@@ -5640,6 +5640,8 @@ RoResolveNamespace                       rex_RoResolveNamespace
 ImageList_ReadEx                         rex_ImageList_ReadEx
 ImageList_WriteEx                        rex_ImageList_WriteEx
 HIMAGELIST_QueryInterface                rex_HIMAGELIST_QueryInterface
+# shimapi12.c: MSIMG32's TransparentBlt goes to it
+GdiTransparentBlt                        rex_TransparentBlt
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -6802,7 +6804,6 @@ ColorMatchToTarget                               rexb_ColorMatchToTarget
 CreateColorSpaceA                                rexb_CreateColorSpaceA
 DeleteColorSpace                                 rexb_DeleteColorSpace
 EnumICMProfilesA                                 rexb_EnumICMProfilesA
-GdiTransparentBlt                                rexb_GdiTransparentBlt
 GetColorSpace                                    rexb_GetColorSpace
 GetEnhMetaFilePixelFormat                        rexb_GetEnhMetaFilePixelFormat
 GetICMProfileA                                   rexb_GetICMProfileA

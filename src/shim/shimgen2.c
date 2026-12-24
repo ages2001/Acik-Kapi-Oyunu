@@ -1196,7 +1196,6 @@ BOOL WINAPI rexb_ColorMatchToTarget(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (v
 PVOID WINAPI rexb_CreateColorSpaceA(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_CreateColorSpaceA); return NULL; }
 BOOL WINAPI rexb_DeleteColorSpace(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_DeleteColorSpace); return FALSE; }
 DWORD WINAPI rexb_EnumICMProfilesA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_EnumICMProfilesA); return 0; }
-BOOL WINAPI rexb_GdiTransparentBlt(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; rexsh_ni((const void *)rexb_GdiTransparentBlt); return FALSE; }
 PVOID WINAPI rexb_GetColorSpace(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_GetColorSpace); return NULL; }
 DWORD WINAPI rexb_GetEnhMetaFilePixelFormat(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetEnhMetaFilePixelFormat); return 0; }
 BOOL WINAPI rexb_GetICMProfileA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetICMProfileA); return FALSE; }

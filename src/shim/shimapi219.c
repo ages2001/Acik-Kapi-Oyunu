@@ -121,5 +121,56 @@ REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n) { K219(PA2
 
 /* a buffer of 32768 characters and more: its bytes do not fit into 16 bits, and
  * the call fails on NT 3.1 (ERROR_MORE_DATA; measured with Wine's path test) */
-REXAPI DWORD WINAPI rex_GetCurrentDirectoryW(DWORD n, LPWSTR b) { return (GetCurrentDirectoryW)(n > 0x7FFE ? 0x7FFE : n, b); }
-REXAPI DWORD WINAPI rex_GetCurrentDirectoryA(DWORD n, LPSTR b) { return (GetCurrentDirectoryA)(n > 0x7FFE ? 0x7FFE : n, b); }
+/* Where RetroExtender keeps the long names (NT 3.1 on FAT, shimapi90.c) the system knows the short ones only, and gives
+ * back "C:\\DATA\\VISUAL~1" for the "Visual Studio 2008" the program had set: its documents were there under two names,
+ * and opened twice (Visual C# 2008 at a breakpoint).  The answer is the long name, as VFAT keeps it. */
+int rexsh_lfn_active(void);
+static int tilde219(LPCWSTR s) { for (; *s; s++) if (*s == '~') return 1; return 0; }
+static DWORD here219(LPWSTR raw, LPWSTR lng)             /* both of CAP219 characters; the length of lng, 0: nothing to do */
+{
+    DWORD r;
+    if (!rexsh_lfn_active()) return 0;
+    r = (GetCurrentDirectoryW)(CAP219 - 1, raw);
+    if (!r || r >= CAP219 - 1 || !tilde219(raw)) return 0;
+    r = path219(raw, lng, CAP219, 0);
+    return r && r < CAP219 ? r : 0;
+}
+REXAPI DWORD WINAPI rex_GetCurrentDirectoryW(DWORD n, LPWSTR b)
+{
+    WCHAR *w = rexsh_lfn_active() ? (WCHAR *)mem219(CAP219 * 2 * sizeof(WCHAR)) : NULL; DWORD r;
+    if (w) {
+        r = here219(w, w + CAP219);
+        if (r) { if (r < n && b) memcpy(b, w + CAP219, (r + 1) * sizeof(WCHAR)); else r++; free219(w); return r; }
+        free219(w);
+    }
+    return (GetCurrentDirectoryW)(n > 0x7FFE ? 0x7FFE : n, b);
+}
+REXAPI DWORD WINAPI rex_GetCurrentDirectoryA(DWORD n, LPSTR b)
+{
+    WCHAR *w = rexsh_lfn_active() ? (WCHAR *)mem219(CAP219 * 2 * sizeof(WCHAR)) : NULL; DWORD r;
+    if (w) {
+        r = here219(w, w + CAP219);
+        if (r) {
+            r = (DWORD)WideCharToMultiByte(CP_ACP, 0, w + CAP219, -1, NULL, 0, NULL, NULL);                    /* (with its zero) */
+            if (r <= n && b) { WideCharToMultiByte(CP_ACP, 0, w + CAP219, -1, b, (int)n, NULL, NULL); r--; }
+            free219(w); return r;
+        }
+        free219(w);
+    }
+    return (GetCurrentDirectoryA)(n > 0x7FFE ? 0x7FFE : n, b);
+}
+/* the same for a path that was made full with it: full (cap characters) begins with the short name of the directory.
+ * The new length, or n as it was. */
+DWORD rexsh_full_long(LPCWSTR given, LPWSTR full, DWORD n, DWORD cap)
+{
+    WCHAR *w; DWORD r, l; int i;
+    if (!n || n >= cap || !given || !given[0] || given[0] == '\\' || given[0] == '/' || given[1] == ':' || !rexsh_lfn_active()) return n;
+    w = (WCHAR *)mem219(CAP219 * 2 * sizeof(WCHAR)); if (!w) return n;
+    r = here219(w, w + CAP219); l = r ? (DWORD)lstrlenW(w) : 0;
+    for (i = 0; r && i < (int)l; i++) if (full[i] != w[i]) r = 0;
+    if (r && (full[l] == 0 || full[l] == '\\') && n - l + r < cap) {
+        memmove(full + r, full + l, (n - l + 1) * sizeof(WCHAR)); memcpy(full, w + CAP219, r * sizeof(WCHAR)); n = n - l + r;
+    }
+    free219(w);
+    return n;
+}

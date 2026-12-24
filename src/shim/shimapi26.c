@@ -699,13 +699,22 @@ REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPW
 REXAPI UINT WINAPI rex_GetTempFileNameA(LPCSTR dir, LPCSTR pre, UINT uniq, LPSTR out)
 { PA(b, dir); { TEMPTRY(GetTempFileNameA(b_, pre, uniq, out)); } }
 
+DWORD rexsh_full_long(LPCWSTR given, LPWSTR full, DWORD n, DWORD cap);      /* shimapi219.c */
 /* GetFullPathName keeps the prefix: "\\?\C:\a\..\b" -> "\\?\C:\b" */
 REXAPI DWORD WINAPI rex_GetFullPathNameW(LPCWSTR f, DWORD cap, LPWSTR out, LPWSTR *part)
 {
     WCHAR b[MAX_PATH * 2], full[MAX_PATH * 2], *fp = NULL; const WCHAR *p;
     DWORD n, add;
     p = devpath0(f, b, MAX_PATH * 2);                /* (the prefix only: the long names stay) */
-    if (p == f) return GetFullPathNameW(f, cap, out, part);
+    if (p == f) {
+        if (!rexsh_lfn_active()) return GetFullPathNameW(f, cap, out, part);
+        n = GetFullPathNameW(f, MAX_PATH * 2, full, &fp);                      /* (a name relative to a directory with a long name) */
+        if (!n || n >= MAX_PATH * 2) return GetFullPathNameW(f, cap, out, part);
+        add = fp ? n - (DWORD)(fp - full) : 0; n = rexsh_full_long(f, full, n, MAX_PATH * 2);
+        if (n >= cap || !out) return n + 1;
+        memcpy(out, full, (n + 1) * sizeof(WCHAR)); if (part) *part = fp ? out + (n - add) : NULL;
+        return n;
+    }
     n = GetFullPathNameW(p, MAX_PATH * 2, full, &fp);
     if (!n || n >= MAX_PATH * 2) return n;
     /* what was removed goes back: "\\?\" in front of X:\..., "\\?\UNC" for \\server, "\\?\" for \\.\ */

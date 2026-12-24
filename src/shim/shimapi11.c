@@ -40,6 +40,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexgtr.h"
 void rexsh_fls_thread(void);                             /* shimapi208.c */
 #include "rexlegacy.h"
 #include "rexvol.h"
@@ -1267,25 +1268,30 @@ REXAPI int WINAPI rex_WSCGetProviderPath(LPGUID id, LPWSTR p, LPINT n, LPINT err
 /*  msimg32 / userenv                                                        */
 /* ======================================================================== */
 typedef struct { LONG x, y; USHORT r, g, b, a; } RX_TRIV;
+static BOOL grad_tri11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh, ULONG nm);
 static BOOL WINAPI impl11_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh, ULONG nm, ULONG mode)
 {
     typedef BOOL (WINAPI *P)(HDC, RX_TRIV *, ULONG, PVOID, ULONG, ULONG);
     P h = (P)host11("MSIMG32.DLL", "GradientFill");
     ULONG i;
     if (h) return h(dc, v, nv, mesh, nm, mode);
-    if (mode > 1) return FALSE;                      /* triangles: not drawn */
+    if (mode == 2) return grad_tri11(dc, v, nv, (const ULONG *)mesh, nm);
+    if (mode > 2) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     for (i = 0; i < nm; i++) {
         ULONG *r = (ULONG *)mesh + 2 * i; RX_TRIV *a = &v[r[0]], *b = &v[r[1]];
-        LONG span = mode ? b->y - a->y : b->x - a->x, k, step = 1;
-        if (span <= 0) continue;
+        LONG span = mode ? b->y - a->y : b->x - a->x, k, step = 1, x0, x1, y0, y1;
+        /* two opposite corners, in any order (the edges of Visual C# 2008's document area were not painted) */
+        if (span < 0) { RX_TRIV *t = a; a = b; b = t; span = -span; }
+        x0 = a->x < b->x ? a->x : b->x; x1 = a->x < b->x ? b->x : a->x; y0 = a->y < b->y ? a->y : b->y; y1 = a->y < b->y ? b->y : a->y;
         if (span > 256) step = span / 256;
         for (k = 0; k < span; k += step) {
             RECT rc; HBRUSH br;
             int R = (a->r + (int)((LONG)(b->r - a->r) * k / span)) >> 8;
             int G = (a->g + (int)((LONG)(b->g - a->g) * k / span)) >> 8;
             int B = (a->b + (int)((LONG)(b->b - a->b) * k / span)) >> 8;
-            if (mode) SetRect(&rc, a->x, a->y + k, b->x, a->y + k + step);
-            else SetRect(&rc, a->x + k, a->y, a->x + k + step, b->y);
+            LONG e = k + step < span ? k + step : span;
+            if (mode) SetRect(&rc, x0, y0 + k, x1, y0 + e);
+            else SetRect(&rc, x0 + k, y0, x0 + e, y1);
             br = CreateSolidBrush(RGB(R, G, B));
             FillRect(dc, &rc, br);
             DeleteObject(br);
@@ -1363,9 +1369,52 @@ static int grad_rows11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh, UL
     }
     return 1;
 }
+/* triangles (GRADIENT_FILL_TRIANGLE): three corners with a colour each, one row of pixels after the other; a pixel
+ * belongs to it when its place lies right of the left edge and left of the right one, the lowest row does not */
+static BOOL grad_tri11(HDC dc, const RX_TRIV *v, ULONG nv, const ULONG *mesh, ULONG nm)
+{
+    ULONG i; BITMAPINFO bi; RECT c;
+    if (!v || !mesh) return FALSE;
+    for (i = 0; i < 3 * nm; i++) if (mesh[i] >= nv) return FALSE;
+    if (GetClipBox(dc, &c) == ERROR) return FALSE;
+    memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biHeight = 1; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    for (i = 0; i < nm; i++) {
+        const RX_TRIV *p[3], *t; LONG y, x, y0, y1; double det, dx, dy; int k; DWORD *px; LONG lo, hi;
+        for (k = 0; k < 3; k++) p[k] = v + mesh[3 * i + k];
+        if (p[0]->y > p[1]->y) { t = p[0]; p[0] = p[1]; p[1] = t; }
+        if (p[1]->y > p[2]->y) { t = p[1]; p[1] = p[2]; p[2] = t; }
+        if (p[0]->y > p[1]->y) { t = p[0]; p[0] = p[1]; p[1] = t; }
+        det = (double)(p[1]->x - p[0]->x) * (p[2]->y - p[0]->y) - (double)(p[2]->x - p[0]->x) * (p[1]->y - p[0]->y);
+        if (det == 0) continue;
+        lo = hi = p[0]->x; for (k = 1; k < 3; k++) { if (p[k]->x < lo) lo = p[k]->x; if (p[k]->x > hi) hi = p[k]->x; }
+        px = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(hi - lo + 1) * 4); if (!px) return FALSE;
+        y0 = p[0]->y > c.top ? p[0]->y : c.top; y1 = p[2]->y < c.bottom ? p[2]->y : c.bottom;
+        for (y = y0; y < y1; y++) {
+            double l = p[0]->x + (double)(p[2]->x - p[0]->x) * (y - p[0]->y) / (p[2]->y - p[0]->y), r; LONG a, b;
+            if (y < p[1]->y) r = p[0]->x + (double)(p[1]->x - p[0]->x) * (y - p[0]->y) / (p[1]->y - p[0]->y);
+            else r = p[2]->y == p[1]->y ? p[1]->x : p[1]->x + (double)(p[2]->x - p[1]->x) * (y - p[1]->y) / (p[2]->y - p[1]->y);
+            if (l > r) { double q = l; l = r; r = q; }
+            a = (LONG)l; if (a < l) a++; b = (LONG)r; if (b < r) b++;                 /* (rounded up: from a to before b) */
+            if (a < c.left) a = c.left; if (b > c.right) b = c.right;
+            if (a >= b) continue;
+            for (x = a; x < b; x++) {
+                double w1, w2, w0; int R, G, B; dx = x - p[0]->x; dy = y - p[0]->y;
+                w1 = (dx * (p[2]->y - p[0]->y) - dy * (p[2]->x - p[0]->x)) / det; w2 = (dy * (p[1]->x - p[0]->x) - dx * (p[1]->y - p[0]->y)) / det; w0 = 1 - w1 - w2;
+#define TRI11(f, o) o = (int)(p[0]->f * w0 + p[1]->f * w1 + p[2]->f * w2) >> 8; if (o < 0) o = 0; if (o > 255) o = 255
+                TRI11(r, R); TRI11(g, G); TRI11(b, B);
+                px[x - a] = (DWORD)R << 16 | (DWORD)G << 8 | (DWORD)B;
+            }
+            bi.bmiHeader.biWidth = b - a;
+            rex_SetDIBitsToDevice(dc, a, y, (DWORD)(b - a), 1, 0, 0, 0, 1, px, &bi, DIB_RGB_COLORS);
+        }
+        HeapFree(GetProcessHeap(), 0, px);
+    }
+    return TRUE;
+}
 REXAPI BOOL WINAPI rex_GradientFill(HDC dc, RX_TRIV *v, ULONG nv, PVOID mesh, ULONG nm, ULONG mode)
 {
     void *p17; BOOL r17;
+    GTR("GradientFill", dc, NULL, 6, dc);
     if (grad_section11(dc, v, nv, (const ULONG *)mesh, nm, mode)) return TRUE;
     if (grad_rows11(dc, v, nv, (const ULONG *)mesh, nm, mode)) return TRUE;
     p17 = rexsh_dib_pre(dc);

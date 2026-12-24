@@ -1202,6 +1202,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RoParseTypeName", "RoGetMetaDataFile", "RoResolveNamespace",
     /* batch 347: image lists of the common controls 6 */
     "ImageList_ReadEx", "ImageList_WriteEx", "HIMAGELIST_QueryInterface",
+    /* batch 12: MSIMG32's TransparentBlt goes to it */
+    "GdiTransparentBlt",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
