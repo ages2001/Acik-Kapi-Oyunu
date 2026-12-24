@@ -462,7 +462,7 @@ static void names(const ZIP *in, int n, int main_, REXAPPX *a)
             const char *s = f[i] + 12; int own = 1;
             if (s[0] == '/' && s[1] == '/') { for (s += 2; *s && *s != '/'; s++) ; own = 0; } else if (*s == '/') own = 0;
             while (*s == '/') s++;
-            wsprintfA(b, "%s%.200s", own ? "Resources/" : "", s); MultiByteToWideChar(CP_ACP, 0, b, -1, p, 340); if (!rexp_get(&pr, p, &q, &v) || (v.kind & 255)) continue;
+            wsprintfA(b, "%s%.200s", own ? "Resources/" : "", s); MultiByteToWideChar(CP_ACP, 0, b, -1, p, 340); if (!rexp_get(&pr, p, &q, &v) && (!own || !rexp_get(&pr, p + 10, &q, &v))) continue; if (v.kind & 255) continue;          /* ("Resources/Name", with its map in front) */
             rexp_text(&v, w, 300); k = WideCharToMultiByte(CP_ACP, 0, w, -1, b, 250, NULL, NULL); if (k > 1) rex_strlcpy(f[i], b, cb[i]);
         }
         free(pr.b);

@@ -273,10 +273,10 @@ static void ready(void *t)                                   /* a class of the p
 }
 static void *xtype(HS name)                                  /* an IXamlType; NULL */
 {
-    void *p, *t = NULL; HRESULT hr;
-    if (!g_app || !g_app->outer || FAILED(QI(g_app->outer, wrt_iid(WUX "Markup.IXamlMetadataProvider"), &p)) || !p) return NULL;
-    { UINT n, i; const WCHAR *w = hs_raw(name, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '<'; i++) ; if (i < n && w[i] == ',') { HS s = hs_new(w, (int)i); hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, s, &t); hs_del(s); } else hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); } RELEASE(p);          /* (.NET names a type with its assembly: "App.MainPage, App, Version=1.0.0.0, ...") */
-    if (FAILED(hr) || !t) return NULL;
+    void *p, *t = NULL; HRESULT hr = 0;
+    if (!g_app || !g_app->outer || FAILED(hr = QI(g_app->outer, wrt_iid(WUX "Markup.IXamlMetadataProvider"), &p)) || !p) { wrt_once("the program does not say what types it has:", g_app && g_app->outer ? "IXamlMetadataProvider" : "Application"); return NULL; }
+    { UINT n, i; const WCHAR *w = hs_raw(name, &n); for (i = 0; i < n && w[i] != ',' && w[i] != '<'; i++) ; if (i < n && w[i] == ',' && SUCCEEDED(((HRESULT (WINAPI *)(void *, HS, int, void **))VT(p)[6])(p, name, 2, &t)) && t) hr = S_OK; else if (i < n && w[i] == ',') { HS s = hs_new(w, (int)i); hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, s, &t); hs_del(s); } else hr = ((HRESULT (WINAPI *)(void *, HS, void **))VT(p)[7])(p, name, &t); } RELEASE(p);          /* (.NET names a type with its assembly: "App.MainPage, App, Version=1.0.0.0, ...") */
+    if (FAILED(hr) || !t) { char m[160]; hs_to_a(name, m, sizeof m); wrt_log("the program knows no type %s: %08lX", m, hr); return NULL; }
     ready(t); return t;
 }
 HS xa_name(void *obj)                                       /* the class of an object; .NET's objects answer with a class of Windows' and tell their own name another way; a reference */
@@ -797,7 +797,8 @@ static int hook(CVIEW *v, UINT m, WPARAM w, LPARAM l, LRESULT *r)
     if (m == WM_ERASEBKGND) { *r = 1; return 1; }
     return 0;
 }
-static void sized(CVIEW *v) { XW *x = (XW *)v->xw; if (x) { x->w = v->w; x->h = v->hh; xw_layout(x); xw_redraw(x); if (x->shown) xw_loaded(x); } }
+void xw_told(XW *w);
+static void sized(CVIEW *v) { XW *x = (XW *)v->xw; if (x) { x->w = v->w; x->h = v->hh; xw_layout(x); xw_redraw(x); if (x->shown) xw_loaded(x); xw_told(x); } }
 static void painted(CVIEW *v, HDC dc, const RECT *r) { XW *x = (XW *)v->xw; if (x) xw_paint(x, dc, r); }
 static int input(CVIEW *v, const char *ev, WO *a);
 static void leaving(CVIEW *v, WO *a) { (void)v; if (g_app) { WO *b = xa_args("Windows.ApplicationModel.EnteredBackgroundEventArgs", NULL); if (b) { wrt_fire_own(g_app, "EnteredBackground", wo_def(b)); wo_rel(b); } wrt_fire_own(g_app, "Suspending", wo_def(a)); } }
@@ -861,6 +862,7 @@ static void failed(const char *what, HRESULT hr)
     if (a) { wsprintfA(b, "%s: %08lX", what, hr); s = hs_a(b); wrt_put_s(a, "Message", s); hs_del(s); wrt_put_i(a, "Exception", (int)hr); if (g_app) wrt_fire_own(g_app, "UnhandledException", wo_def(a)); if (wrt_get_i(a, "Handled", 0)) { wo_rel(a); return; } wo_rel(a); }
     wsprintfA(b, "The program ended with an error of its own (%08lX, %s).", hr, what); MessageBoxA(NULL, b, wrt_package()->display, MB_ICONERROR | MB_OK | MB_SETFOREGROUND); ExitProcess((UINT)hr);
 }
+static void app_stays(void) { static int done; if (done || !g_app) return; done = 1; if (g_app->outer) ADDREF(g_app->outer); else wo_ref(g_app); }          /* XAML keeps the Application: a .NET program does not, and its object would be collected */
 static HRESULT WINAPI ap_load(WF *t, void *comp, void *uri);
 static void started(void *p)                                 /* on the thread of the window */
 {
@@ -869,6 +871,7 @@ static void started(void *p)                                 /* on the thread of
     a = xa_args(WUX "ApplicationInitializationCallbackParams", NULL); hr = ((HRESULT (WINAPI *)(void *, void *))VT(s->cb)[3])(s->cb, a ? wo_def(a) : NULL); if (a) wo_rel(a);
     if (FAILED(hr)) { failed("start", hr); return; }
     if (!g_app) { wrt_log("the program has made no Application"); return; }
+    app_stays();
     if (!g_appxaml && g_app->outer) {                         /* (a program in C++/CX leaves that to the system) */
         HS u = hs_a("ms-appx:///App.xaml"); WO *q = wrt_uri(u); hs_del(u); if (q) { hr = ap_load(NULL, g_app->outer, wo_def(q)); if (FAILED(hr)) wrt_log("App.xaml: %08lX", hr); wo_rel(q); }
     }
@@ -901,7 +904,7 @@ static HRESULT WINAPI ap_load(WF *t, void *comp, void *uri)
 {
     const BYTE *b; DWORD n; HANDLE m; HRESULT hr; (void)t;
     if (!comp) return E_INVALIDARG;
-    if (g_app && wo_inner(comp) == g_app) g_appxaml = 1;
+    if (g_app && wo_inner(comp) == g_app) { g_appxaml = 1; app_stays(); }
     if (FAILED(hr = page_file(uri, &b, &n, &m))) return hr;
     hr = xb_load(b, n, comp, NULL); if (m) { UnmapViewOfFile((LPVOID)b); CloseHandle(m); }
     return hr;
@@ -1048,6 +1051,13 @@ static HRESULT WINAPI sp_chain(XF *t, IUnknown *chain)       /* ISwapChainPanelN
     return S_OK;
 }
 static HRESULT WINAPI sp_handle(XF *t, HANDLE h) { (void)t; (void)h; wrt_once("not there:", "ISwapChainPanelNative2.SetSwapChainHandle"); return E_NOTIMPL; }
+/* IWindowPrivate: nobody has written it down, but Microsoft's own programs ask Window for it (islands whose ground is that of the window around them) */
+static HRESULT WINAPI wp_iids(XF *t, DWORD *n, void **l) { (void)t; if (!n || !l) return E_POINTER; *n = 0; *l = NULL; return S_OK; }
+static HRESULT WINAPI wp_name(XF *t, HS *h) { (void)t; if (!h) return E_POINTER; *h = hs_a(WUX "Window"); return S_OK; }
+static HRESULT WINAPI wp_trust(XF *t, int *l) { (void)t; if (!l) return E_POINTER; *l = 0; return S_OK; }
+static HRESULT WINAPI wp_get(XF *t, BYTE *b) { if (!b) return E_POINTER; *b = (BYTE)wrt_get_i(t->o, "*transparent", 0); return S_OK; }
+static HRESULT WINAPI wp_put(XF *t, BYTE b) { wrt_put_i(t->o, "*transparent", b != 0); return S_OK; }
+static void *const V_WPR[] = { (void *)xi_qi, (void *)xi_add, (void *)xi_rel, (void *)wp_iids, (void *)wp_name, (void *)wp_trust, (void *)wp_get, (void *)wp_put };
 static void *const V_SP[] = { (void *)xi_qi, (void *)xi_add, (void *)xi_rel, (void *)sp_chain, (void *)sp_handle };
 /* CoreIndependentInputSource: the pointer's events on the thread that asked for them */
 typedef struct { void *const *v; LONG ref; WO *src, *args; const char *ev; } POST;
@@ -1096,7 +1106,7 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
     redraw(w);
 }
 static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }
-static void click(XE *e)
+void xe_click(XE *e)
 {
     WO *a, *o = e->o; void *c, *p; BYTE b = 0; int on;
     wo_ref(o);
@@ -1145,7 +1155,7 @@ static int pointer(XW *w, const char *ev, WO *core)
     wo_ref(e->o);
     if (!strcmp(ev, "PointerPressed")) { pressed = e; pk = kind; focus(e); if (e->type == ET_BOX || (e->up && e->up->type == ET_BOX)) xe_changed(e->o, "*caret"); }
     if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; xt_looks(b, 1); redraw(w); }
-    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) click(b); h = 1; }
+    else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) xe_click(b); h = 1; }
     if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { if (h || (b && kind == 1)) { BYTE y = 1; wrt_put(a, "Handled", 'b', &y, 1); } h |= xa_route(e, ev, a); wo_rel(a); }
     if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xw_hit(w, f.x, f.y))) {
         const char *g = pk == 3 ? "RightTapped" : "Tapped"; static DWORD last; static XE *lx; if ((a = point_args(w, e, core, pk == 3 ? WUX "Input.RightTappedRoutedEventArgs" : WUX "Input.TappedRoutedEventArgs")) != NULL) { xa_route(e, g, a); wo_rel(a); }
@@ -1184,6 +1194,24 @@ static const WM M_XMH[] = { { "UnloadObject", (void *)mh_unload }, { NULL, NULL 
 static HRESULT WINAPI ue_into(WF *t) { XE *e = xe_of(t->o); if (e) it_into(e); return S_OK; }
 static HRESULT WINAPI ue_into2(WF *t, void *opt) { (void)opt; return ue_into(t); }
 static const WM M_UE5[] = { { "StartBringIntoView#33", (void *)ue_into }, { "StartBringIntoView#34", (void *)ue_into2 }, { NULL, NULL } };
+/* XamlRoot: the window or the island an element is in */
+static WO *root_of(XW *w) { if (!w) return NULL; if (!w->xroot && (w->xroot = wo_new(WUX "XamlRoot")) != NULL) w->xroot->d = w; return w->xroot; }
+static WO *uictx(XW *w) { if (!w) return NULL; if (!w->uictx) w->uictx = wo_new("Windows.UI.UIContext"); return w->uictx; }
+XW *xw_for(WO *o) { WO *r = wo_of(wrt_get_o(o, "XamlRoot")); if (!r) { WO *f = wo_of(wrt_get_o(o, "*fly")); if (f) r = wo_of(wrt_get_o(f, "XamlRoot")); } return r && r->d ? (XW *)r->d : xw_here(); }
+static HRESULT WINAPI ue_xroot(WF *t, void **out) { XE *e = xe_of(t->o); WO *r = e ? root_of(xe_win(e)) : NULL; void *p; if (!out) return E_POINTER; *out = NULL; if (r) return wo_give(r, out); if ((p = wrt_get_o(t->o, "XamlRoot")) != NULL) { ADDREF(p); *out = p; } return S_OK; }
+static HRESULT WINAPI ue_setxroot(WF *t, void *p) { wrt_put_o(t->o, "XamlRoot", p); return S_OK; }
+static HRESULT WINAPI ue_offset(WF *t, float *v) { XE *e = xe_of(t->o); if (!v) return E_POINTER; v[0] = e ? e->x : 0; v[1] = e ? e->y : 0; v[2] = 0; return S_OK; }
+static HRESULT WINAPI ue_asize(WF *t, float *v) { XE *e = xe_of(t->o); if (!v) return E_POINTER; v[0] = e ? e->w : 0; v[1] = e ? e->h : 0; return S_OK; }
+static HRESULT WINAPI ue_uictx(WF *t, void **out) { XE *e = xe_of(t->o); if (!out) return E_POINTER; *out = NULL; return e ? wo_give(uictx(xe_win(e)), out) : S_OK; }
+static const WM M_UE10[] = { { "get_XamlRoot", (void *)ue_xroot }, { "put_XamlRoot", (void *)ue_setxroot }, { "get_ActualOffset", (void *)ue_offset }, { "get_ActualSize", (void *)ue_asize }, { "get_UIContext", (void *)ue_uictx }, { NULL, NULL } };
+#define XRW ((XW *)t->o->d)
+static HRESULT WINAPI xr_content(WF *t, void **out) { void *p; if (!out) return E_POINTER; *out = NULL; if (XRW && XRW->root && (p = wrt_get_o(XRW->win, "Content")) != NULL) { ADDREF(p); *out = p; } return S_OK; }
+static HRESULT WINAPI xr_size(WF *t, FSIZE *s) { if (!s) return E_POINTER; s->w = XRW ? XRW->w : 0; s->h = XRW ? XRW->h : 0; return S_OK; }
+static HRESULT WINAPI xr_scale(WF *t, double *d) { (void)t; if (!d) return E_POINTER; *d = 1; return S_OK; }
+static HRESULT WINAPI xr_seen(WF *t, BYTE *b) { if (!b) return E_POINTER; *b = (BYTE)(XRW && XRW->v->h && IsWindowVisible(XRW->v->h)); return S_OK; }
+static HRESULT WINAPI xr_uictx(WF *t, void **out) { if (!out) return E_POINTER; *out = NULL; return wo_give(uictx(XRW), out); }
+static const WM M_XR[] = { { "get_Content", (void *)xr_content }, { "get_Size", (void *)xr_size }, { "get_RasterizationScale", (void *)xr_scale }, { "get_IsHostVisible", (void *)xr_seen }, { "get_UIContext", (void *)xr_uictx }, { NULL, NULL } };
+void xw_told(XW *w) { WO *a; if (w && w->xroot && wrt_has(w->xroot, "Changed") && (a = xa_args(WUX "XamlRootChangedEventArgs", NULL)) != NULL) { wrt_fire(w->xroot, "Changed", wo_def(w->xroot), wo_def(a)); wo_rel(a); } }          /* its size, or whether it can be seen */
 static int key(XW *w, const char *ev, WO *core)
 {
     XE *e = w->focus; WO *a; int vk = wrt_get_i(core, "VirtualKey", 0), h = 0, down = !strcmp(ev, "KeyDown"); DWORD st[5]; memset(st, 0, sizeof st); wrt_get(core, "KeyStatus", st, 12);
@@ -1191,6 +1219,7 @@ static int key(XW *w, const char *ev, WO *core)
     if (!e) e = w->root;
     if (!e) return 0;
     if (down) g_bykey = 1;
+    if (down && acc_key(w, w->focus, vk)) { redraw(w); return 1; }
     if ((a = xa_args(WUX "Input.KeyRoutedEventArgs", me(e))) == NULL) return 0;
     wrt_put_i(a, "Key", vk); wrt_put_i(a, "OriginalKey", vk); wrt_put(a, "KeyStatus", 'v', st, 12); h = xa_route(e, ev, a); wo_rel(a);
     if (down && vk == VK_ESCAPE && pop_esc(w)) { redraw(w); return 1; }
@@ -1198,7 +1227,7 @@ static int key(XW *w, const char *ev, WO *core)
     if (down && (e->type == ET_ITEM || e->type == ET_ITEMS) && it_key(e, vk)) { redraw(w); return 1; }
     if (down && e->type == ET_BOX && xe_type(e, 0, vk)) { redraw(w); return 1; }
     if (down && vk == VK_TAB) { int seen = 0; XE *n = next_stop(w->root, e, &seen); if (!n) { seen = 1; n = next_stop(w->root, NULL, &seen); } if (n) focus(n); return 1; }
-    if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; xt_looks(e, 1); } else if (e->down) { e->down = 0; xt_looks(e, 1); click(e); } redraw(w); return 1; }
+    if (e->type >= ET_BUTTON && e->type <= ET_TOGGLE && (vk == VK_SPACE || vk == VK_RETURN)) { if (down) { e->down = 1; xt_looks(e, 1); } else if (e->down) { e->down = 0; xt_looks(e, 1); xe_click(e); } redraw(w); return 1; }
     return 0;
 }
 static int input(CVIEW *v, const char *ev, WO *a) { XW *w = (XW *)v->xw; if (!w) return 0; return !strncmp(ev, "Pointer", 7) ? pointer(w, ev, a) : key(w, ev, a); }
@@ -1215,10 +1244,10 @@ static HRESULT ue_init(WO *o) { XE *e; if (o->d) return S_OK; if ((e = (XE *)wrt
 const WI wrt_i_xaml[] = {
     { WUX "IDependencyObject", M_DO, 0 }, { WUX "IDependencyObject2", M_DO2, 0 }, { WUX "IDependencyPropertyStatics", M_DPS, 0 }, { WUX "IDependencyProperty", M_DP, 0 }, { WUX "IPropertyMetadataStatics", M_PM, 0 }, { WUX "IPropertyMetadataFactory", M_PMF, 0 },
     { WUX "IApplicationStatics", M_APS, 0 }, { WUX "IApplication", M_AP, 0 }, { WUX "IApplicationFactory", M_APF, 0 }, { WUX "IApplicationOverrides", M_APO, 0 }, { WUX "IApplicationOverrides2", M_APO, 0 }, { WUX "IWindowStatics", M_WNS, 0 }, { WUX "IWindow", M_WN, 0 }, { WUX "IWindow2", M_WN2, 0 }, { WUX "IResourceDictionary", M_RD, 0 },
-    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUC "IControlOverrides", M_CO, 1 }, { WUX "Markup.IXamlMarkupHelperStatics", M_XMH, 0 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
+    { WUX "IFrameworkElement", M_FE, 0 }, { WUX "IFrameworkElementOverrides", M_FO, 0 }, { WUX "IUIElement", M_UE, 0 }, { WUX "IUIElement5", M_UE5, 0 }, { WUX "IUIElement10", M_UE10, 0 }, { WUX "IXamlRoot", M_XR, 0 }, { WUX "Input.IFocusManagerStatics*", M_FMAN, 1 }, { WUC "IControlOverrides", M_CO, 1 }, { WUX "Markup.IXamlMarkupHelperStatics", M_XMH, 0 }, { WUX "Media.IGeneralTransform", M_GT, 0 }, { WUX "Media.IVisualTreeHelperStatics", M_VT, 0 },
     { WUC "IControl", M_CT, 0 }, { WUC "IFrame", M_FR, 0 }, { WUC "IFrame2", M_FR2, 0 }, { WUC "IPage", M_PG, 0 }, { WUC "IPageOverrides", M_APO, 0 }, { WUC "ISwapChainPanel", M_SP, 0 }, { "Windows.UI.Core.ICorePointerInputSource", M_CI, 0 },
     { WUX "Input.IPointerRoutedEventArgs", M_PR, 0 }, { WUX "Input.ITappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IRightTappedRoutedEventArgs", M_TA, 0 }, { WUX "Input.IDoubleTappedRoutedEventArgs", M_TA, 0 },
     { WUX "*", M_ANY, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_xaml[] = { { WUX "UIElement", ue_init, 1 }, { WUX "*", x_init, 1 }, { WUX "Application", app_init, 1 }, { NULL, NULL, 0 } };
 #define SPN { 0xF92F19D2, 0x3ADE, 0x45A6, { 0xA2, 0x0C, 0xF6, 0xF1, 0xEA, 0x90, 0x55, 0x4B } }
-const WX wrt_x_xaml[] = { { WUC "SwapChainPanel", SPN, V_SP }, { WUC "SwapChainPanel", { 0xD5A2F60C, 0x37B2, 0x44A2, { 0x93, 0x7B, 0x8D, 0x8E, 0xB9, 0x72, 0x68, 0x21 } }, V_SP }, { WUC "SwapChainBackgroundPanel", { 0x43BEBD4E, 0xADD5, 0x4035, { 0x8F, 0x85, 0x56, 0x08, 0xD0, 0x8E, 0x9D, 0xC9 } }, V_SP }, { NULL } };
+const WX wrt_x_xaml[] = { { WUX "Window", { 0x06636C29, 0x5A17, 0x458D, { 0x8E, 0xA2, 0x24, 0x22, 0xD9, 0x97, 0xA9, 0x22 } }, V_WPR }, { WUC "SwapChainPanel", SPN, V_SP }, { WUC "SwapChainPanel", { 0xD5A2F60C, 0x37B2, 0x44A2, { 0x93, 0x7B, 0x8D, 0x8E, 0xB9, 0x72, 0x68, 0x21 } }, V_SP }, { WUC "SwapChainBackgroundPanel", { 0x43BEBD4E, 0xADD5, 0x4035, { 0x8F, 0x85, 0x56, 0x08, 0xD0, 0x8E, 0x9D, 0xC9 } }, V_SP }, { NULL } };

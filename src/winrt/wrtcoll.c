@@ -160,8 +160,8 @@ RAW(v_replace)
 /* going through one: an object with the vector and a place in it */
 typedef struct { WO *of; DWORD at, stamp; const MIF *pair; } ITR;
 static void ifin(WO *o) { ITR *i = (ITR *)o->d; if (i) { wo_rel(i->of); wrt_free(i); } }
-typedef struct { WVEC k, v; } WMP;
-static int is_map(WO *o); static WO *pair(const MIF *p, WMP *m, DWORD i);
+typedef struct { WVEC k, v; void *lz; int quiet; } WMP;       /* lz: what is not made yet of a compiled dictionary */
+static int is_map(WO *o); static WO *pair(const MIF *p, WMP *m, DWORD i); static WMP *map_of(WO *o);
 RAW(v_first)
 {
     ITR *t; WO *o; const MIF *i = wm_sib(h->inst, WFC "IIterator`1", 0, 1);
@@ -169,6 +169,7 @@ RAW(v_first)
     *(void **)a[1] = NULL;
     if (!i || (o = wo_make(NULL, i)) == NULL) return E_OUTOFMEMORY;
     if ((t = (ITR *)wrt_alloc(sizeof *t)) == NULL) { wo_rel(o); return E_OUTOFMEMORY; }
+    if (is_map(SELF)) { WMP *m = map_of(SELF); if (m && m->lz) xb_lz_all(m->lz); }
     t->of = SELF; wo_ref(t->of); t->stamp = is_map(t->of) ? ((WMP *)t->of->d)->k.stamp : wv_of(t->of) ? wv_of(t->of)->stamp : 0;
     if (is_map(t->of)) { WORD ty = wm_argtype(i, 0).type; t->pair = wm_ty[ty].num != 0xFFFF ? wm_if + wm_ty[ty].num : NULL; }
     o->d = t; o->fin = ifin;
@@ -200,7 +201,7 @@ static const WM M_itr[] = { { "get_Current", (void *)i_cur }, { "get_HasCurrent"
 static const WM M_itb[] = { { "First", (void *)v_first }, { NULL, NULL } };
 
 /* ---- maps --------------------------------------------------------------------------------- */
-static void mfin(WO *o) { WMP *m = (WMP *)o->d; if (!m) return; if (m->k.of) wo_rel(m->k.of); else { vclear(&m->k); vclear(&m->v); } wrt_free(m); o->d = NULL; }
+static void mfin(WO *o) { WMP *m = (WMP *)o->d; if (!m) return; if (m->lz) { void *z = m->lz; m->lz = NULL; xb_lz_free(z); } if (m->k.of) wo_rel(m->k.of); else { vclear(&m->k); vclear(&m->v); } wrt_free(m); o->d = NULL; }
 static int is_map(WO *o) { return o && o->fin == mfin; }
 static WMP *map_of(WO *o) { WMP *m = is_map(o) ? (WMP *)o->d : NULL; return m && m->k.of ? (WMP *)m->k.of->d : m; }
 static int mmake(WO *o, const MIF *i)
@@ -237,10 +238,12 @@ HRESULT wmap_init(WO *o)
     return E_FAIL;
 }
 static long mfind(const WMP *m, const void *key) { DWORD i; for (i = 0; i < m->k.n; i++) if (alike(&m->k.t, m->k.b + i * m->k.z, key)) return (long)i; return -1; }
-void *wmap_find(WO *o, const void *key) { WMP *m = map_of(o); long i = m ? mfind(m, key) : -1; return i < 0 ? NULL : (void *)(m->v.b + i * m->v.z); }
+static long mseek(WMP *m, const void *key) { long i = mfind(m, key); if (i < 0 && m->lz) { xb_lz_get(m->lz, key); i = mfind(m, key); } return i; }
+void **wmap_lazy(WO *o, int **quiet) { WMP *m = is_map(o) ? (WMP *)o->d : NULL; if (!m || m->k.of || m->k.z != 4 || m->k.t.type == NOCASE) return NULL; *quiet = &m->quiet; return &m->lz; }
+void *wmap_find(WO *o, const void *key) { WMP *m = map_of(o); long i = m ? mseek(m, key) : -1; return i < 0 ? NULL : (void *)(m->v.b + i * m->v.z); }
 static void mnote(WO *o, int what, const void *key)
 {
-    WO *e; WMP *m = (WMP *)o->d; const MIF *i; int k;
+    WO *e; WMP *m = (WMP *)o->d; const MIF *i; int k; if (m->quiet) return;
     if (m->k.changed) m->k.changed(o, what, 0);
     if (!wrt_has(o, "MapChanged")) return;
     for (i = NULL, k = 0; k < o->nxi && !i; k++) if (o->xi[k]->na == 2) i = wm_sib(o->xi[k], WFC "IMapChangedEventArgs`1", 0, 1);
@@ -270,13 +273,13 @@ static WO *pair(const MIF *p, WMP *m, DWORD i)
 #define MAP WMP *m = map_of(SELF); if (!m) return E_FAIL; (void)h
 #define KW (1 + (((WMP *)SELF->d)->k.z + 3) / 4)
 /* (a setting that has never been stored: nothing, and no error - programs ask for null) */
-RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER; i = mfind(m, a + 1); if (i < 0) { memset(o, 0, m->v.z); if (SELF->c && !strncmp(NM(SELF->c->name), "Windows.Storage.ApplicationData", 31)) return S_OK; return xa_miss(SELF, a + 1, (void **)o); } take(&m->v.t, o, m->v.b + i * m->v.z); return S_OK; }
-RAW(m_size) { MAP; if (!a[1]) return E_POINTER; *(DWORD *)a[1] = m->k.n; return S_OK; }
-RAW(m_has) { BYTE *o = (BYTE *)a[KW]; MAP; if (!o) return E_POINTER; *o = (BYTE)(mfind(m, a + 1) >= 0 || SUCCEEDED(xa_miss(SELF, a + 1, NULL))); return S_OK; }
-RAW(m_insert) { DWORD k = KW; MAP; return minsert(SELF, m, a + 1, a + k, (BYTE *)a[k + (m->v.z + 3) / 4]); }
+RAW(m_lookup) { long i; DWORD *o = (DWORD *)a[KW]; MAP; if (!o) return E_POINTER; i = mseek(m, a + 1); if (i < 0) { memset(o, 0, m->v.z); if (SELF->c && !strncmp(NM(SELF->c->name), "Windows.Storage.ApplicationData", 31)) return S_OK; return xa_miss(SELF, a + 1, (void **)o); } take(&m->v.t, o, m->v.b + i * m->v.z); return S_OK; }
+RAW(m_size) { MAP; if (!a[1]) return E_POINTER; if (m->lz) xb_lz_all(m->lz); *(DWORD *)a[1] = m->k.n; return S_OK; }
+RAW(m_has) { BYTE *o = (BYTE *)a[KW]; MAP; if (!o) return E_POINTER; *o = (BYTE)(mseek(m, a + 1) >= 0 || SUCCEEDED(xa_miss(SELF, a + 1, NULL))); return S_OK; }
+RAW(m_insert) { DWORD k = KW; MAP; if (m->lz) xb_lz_drop(m->lz, a + 1); return minsert(SELF, m, a + 1, a + k, (BYTE *)a[k + (m->v.z + 3) / 4]); }
 static HRESULT mremove(WO *o, WMP *m, const void *key)
 {
-    BYTE k[64], v[64]; long i = mfind(m, key); if (i < 0) return WE_BOUNDS;
+    BYTE k[64], v[64]; long i = mseek(m, key); if (i < 0) return WE_BOUNDS;
     memcpy(k, m->k.b + i * m->k.z, m->k.z); memcpy(v, m->v.b + i * m->v.z, m->v.z); m->k.n--; m->v.n--; m->k.stamp++;
     memmove(m->k.b + i * m->k.z, m->k.b + (i + 1) * m->k.z, (m->k.n - i) * m->k.z); memmove(m->v.b + i * m->v.z, m->v.b + (i + 1) * m->v.z, (m->v.n - i) * m->v.z);
     mnote(o, 2, k); leave(&m->k.t, k); leave(&m->v.t, v);
@@ -284,7 +287,7 @@ static HRESULT mremove(WO *o, WMP *m, const void *key)
 }
 void wmap_del(WO *o, const void *key) { WMP *m = map_of(o); if (m) mremove(o, m, key); }
 RAW(m_remove) { MAP; return mremove(SELF, m, a + 1); }
-RAW(m_clear) { MAP; vclear(&m->k); vclear(&m->v); mnote(SELF, 0, NULL); return S_OK; }
+RAW(m_clear) { MAP; if (m->lz) { void *z = m->lz; m->lz = NULL; xb_lz_free(z); } vclear(&m->k); vclear(&m->v); mnote(SELF, 0, NULL); return S_OK; }
 RAW(m_view)
 {
     const MIF *i = wm_sib(h->inst, WFC "IMapView`2", 0, 2), *p; WO *o; WMP *m;
@@ -292,6 +295,7 @@ RAW(m_view)
     *(void **)a[1] = NULL; if (!i || (o = wo_make(NULL, i)) == NULL) return E_OUTOFMEMORY;
     if ((p = wm_sib(i, WFC "IKeyValuePair`2", 0, 2)) != NULL && (p = wm_over(p, WFC "IIterable`1")) != NULL) o->xi[o->nxi++] = p;
     if (!mmake(o, i)) { wo_rel(o); return E_OUTOFMEMORY; }
+    m = map_of(SELF); if (m && m->lz) xb_lz_all(m->lz);
     m = (WMP *)o->d; m->k.of = SELF; wo_ref(SELF);
     return wo_out(o, (void *)a[1]);
 }

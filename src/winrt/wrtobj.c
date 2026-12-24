@@ -250,6 +250,9 @@ static HRESULT WINAPI ks_get(WKS *t, void **out)
     wrt_unlock(); *out = w;
     return w ? S_OK : E_OUTOFMEMORY;
 }
+void *wo_weak(WO *o) { WKS s; void *w = NULL; s.v = NULL; s.o = o; ks_get(&s, &w); return w; }                        /* for ourselves; ended by wo_weak_end */
+WO *wo_weak_get(void *k) { WKR *t = (WKR *)k; WO *o; if (!t) return NULL; wrt_lock(); o = t->o; if (o && o->ref > 0 && o->ref < 0x40000000) rexl_add(&o->ref, 1); else o = NULL; wrt_unlock(); if (o) { wo_ref(o); drop(o); } return o; }          /* with a reference (of the program's object around it, if there is one); NULL: it is gone */
+void wo_weak_end(void *k) { if (k) k_rel((WKR *)k); }
 static void *const V_WKS[] = { (void *)ks_qi, (void *)ks_add, (void *)ks_rel, (void *)ks_get };
 
 /* ---- interfaces that are not in the tables --------------------------------------------------------- */
@@ -328,7 +331,9 @@ static HRESULT WINAPI f_iids(WF *t, ULONG *n, GUID **out)
 }
 static HRESULT WINAPI f_name(WF *t, HS *out)
 {
-    char b[300];
+    char b[300]; static LONG in;
+    /* the program's class around it says who it is (unless it asks its base itself) */
+    if (out && t->o->outer && !t->o->fac && ((void **)*(void **)t)[0] == (void *)f_qi && in < 8) { void *p = NULL; HRESULT hr = E_FAIL; *out = NULL; in++; if (SUCCEEDED(QI(t->o->outer, &I_INSP, &p)) && p) { if (p != (void *)t && ((void **)*(void **)p)[4] != (void *)f_name) hr = ((HRESULT (WINAPI *)(void *, HS *))VT(p)[4])(p, out); RELEASE(p); } in--; if (SUCCEEDED(hr) && *out) return hr; }
     if (!out) return E_POINTER;
     if (t->o->c) { *out = hs_a(NM(t->o->c->name)); return S_OK; }
     if (t->o->nxi) { wm_rtname(t->o->xi[t->o->nxi > 1 && t->o->xi[1]->kind == 3 && !strcmp(NM(t->o->xi[0]->name), "Windows.Foundation.IPropertyValue")], b, sizeof b); *out = hs_a(b); return S_OK; }            /* (a value in a box: IReference<T>) */

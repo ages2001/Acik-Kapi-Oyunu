@@ -450,7 +450,7 @@ ENUM211(A, ENUM_SERVICE_STATUSA, char, lstrlenA)
 LONG rexsh_pkg_text(int what, UINT32 *len, PWSTR out); LONG rexsh_pkg_id(UINT32 *len, BYTE *buf); LONG rexsh_pkg_info(UINT32 fl, UINT32 *len, BYTE *buf, UINT32 *count);
 const void *rexsh_package(void);
 #define NOPACK211 15700                                                              /* APPMODEL_ERROR_NO_PACKAGE */
-#define PK211(name, args, call, r) REXAPI LONG WINAPI rex_##name args { typedef LONG (WINAPI *P) args; K211(P, #name); return f ? f call : (r); }
+#define PK211(name, args, call, r) REXAPI LONG WINAPI rex_##name args { typedef LONG (WINAPI *P) args; K211(P, #name); return f && !rexsh_package() ? f call : (r); }
 PK211(GetCurrentPackageInfo, (UINT32 fl, UINT32 *n, BYTE *b, UINT32 *c), (fl, n, b, c), rexsh_pkg_info(fl, n, b, c))
 PK211(GetCurrentPackagePath, (UINT32 *n, PWSTR b), (n, b), rexsh_pkg_text(3, n, b))
 PK211(GetPackagePathByFullName, (PCWSTR name, UINT32 *n, PWSTR b), (name, n, b), !name || !n ? ERROR_INVALID_PARAMETER : ERROR_NOT_FOUND)

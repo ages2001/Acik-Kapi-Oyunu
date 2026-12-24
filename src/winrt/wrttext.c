@@ -97,7 +97,7 @@ static TXF *made(const char *face, int h, int w, int it, int sub)
     for (i = 0; i < NTX; i++) { t = &g_tx[next++ % NTX]; if (!t->used) break; t->used = 0; }          /* (what was asked for just now stays) */
     if (t->f) DeleteObject(t->f); if (t->b) DeleteObject(t->b); drop(t); memset(t, 0, sizeof *t); t->h = h; t->w = w; t->it = it; t->sub = sub; t->soft = soft; wrt_ncpy(t->face, face, 64); t->fc = face_of(face);
     if (soft) t->b = CreateFontA(-h * 4, 0, 0, 0, w, it, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, NONANTIALIASED_QUALITY, DEFAULT_PITCH, face); else t->f = CreateFontA(-h, 0, 0, 0, w, it, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, PROOF_QUALITY, DEFAULT_PITCH, face);
-    o = SelectObject(g_dc, soft ? t->b : t->f); GetTextMetricsA(g_dc, &m); SelectObject(g_dc, o); t->tall = m.tmHeight; t->asc = m.tmAscent; t->over = it ? m.tmHeight / 4 : m.tmOverhang + (soft ? 4 : 0);
+    o = SelectObject(g_dc, soft ? t->b : t->f); GetTextMetricsA(g_dc, &m); SelectObject(g_dc, o); { char real[64]; o = SelectObject(g_dc, soft ? t->b : t->f); GetTextFaceA(g_dc, 63, real); SelectObject(g_dc, o); wrt_log("font %s %d weight %d: %s %ld", face, h, w, real, m.tmWeight); } t->tall = m.tmHeight; t->asc = m.tmAscent; t->over = it ? m.tmHeight / 4 : m.tmOverhang + (soft ? 4 : 0);
     seg = !strncmp(face, "Segoe UI", 8) || !strncmp(face, "RexUI", 5); t->lh = seg ? (h * 2724 + 1024) / 2048 : soft ? (m.tmHeight + 2) / 4 : m.tmHeight; t->base = seg ? (h * 2210 + 1024) / 2048 : soft ? (m.tmAscent + 2) / 4 : m.tmAscent;
     return t;
 }

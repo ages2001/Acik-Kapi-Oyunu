@@ -195,9 +195,12 @@ static void *const V_SS[] = { (void *)s_qi, (void *)s_add, (void *)s_rel, (void 
 static HRESULT WINAPI f_stroke(FF *f, const DWORD *r, const float *dash, UINT n, void **o)      /* startCap, endCap, dashCap, lineJoin, miterLimit, dashStyle, dashOffset */
 { SS *s; if (!o || !r) return E_INVALIDARG; *o = NULL; if ((s = (SS *)mem(sizeof *s)) == NULL) return E_OUTOFMEMORY; s->v = V_SS; s->ref = 1; s->f = f; f_add(f); memcpy(s->d, r, 28); if (n && dash && (s->dash = (float *)mem(n * 4)) != NULL) { memcpy(s->dash, dash, n * 4); s->n = (int)n; } *o = s; return S_OK; }
 static HRESULT WINAPI f_no3(FF *f, void *a, void *b, void **o) { (void)f; (void)a; (void)b; if (o) *o = NULL; return E_NOTIMPL_; }
-static HRESULT WINAPI f_no2(FF *f, void *a, void **o) { (void)f; (void)a; if (o) *o = NULL; return E_NOTIMPL_; }
+HRESULT rexsh_d2_block(void *fac, const void *d, void *trp, void **out); HRESULT rexsh_d2_hwnd(void *fac, const void *prop, const DWORD *hp, void **o); HRESULT rexsh_d2_dc(void *fac, const void *prop, void **o);        /* shimapi428.c */
+static HRESULT WINAPI f_block(FF *f, void *d, void *t, void **o) { return rexsh_d2_block(f, d, t, o); }
+static HRESULT WINAPI f_hwnd(FF *f, void *p, void *h, void **o) { return rexsh_d2_hwnd(f, p, (const DWORD *)h, o); }
+static HRESULT WINAPI f_dc(FF *f, void *p, void **o) { return rexsh_d2_dc(f, p, o); }
 static void *const V_FF[] = { (void *)f_qi, (void *)f_add, (void *)f_rel, (void *)f_metrics, (void *)f_dpi, (void *)f_rect, (void *)f_round, (void *)f_ell, (void *)f_group, (void *)f_tran, (void *)f_path, (void *)f_stroke,
-    (void *)f_no3 /* CreateDrawingStateBlock */, (void *)f_no3 /* CreateWicBitmapRenderTarget */, (void *)f_no3 /* CreateHwndRenderTarget */, (void *)f_no3 /* CreateDxgiSurfaceRenderTarget */, (void *)f_no2 /* CreateDCRenderTarget */ };
+    (void *)f_block /* CreateDrawingStateBlock */, (void *)f_no3 /* CreateWicBitmapRenderTarget */, (void *)f_hwnd /* CreateHwndRenderTarget */, (void *)f_no3 /* CreateDxgiSurfaceRenderTarget */, (void *)f_dc /* CreateDCRenderTarget */ };
 REXAPI HRESULT WINAPI rex_D2D1CreateFactory(int type, REFIID iid, const void *opt, void **out)
 {
     FF *f; HRESULT hr; (void)opt; if (!out) return E_INVALIDARG; *out = NULL; if (type != 0 && type != 1) return E_INVALIDARG;

@@ -36,7 +36,7 @@ typedef struct XE {
     float x, y, w, h;                                        /* its place in the parent, without the margin */
     float dw, dh;                                            /* the size it wants, with the margin */
     float uw, uh;                                            /* ... of what is in it, without */
-    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon; int stamp;          /* tpl: what is in it comes from its template */
+    BYTE live, loaded, swap, hot, down, focus, tab, tpl, sel, icon, waits; int stamp;          /* tpl: what is in it comes from its template */
     struct BD *bd; void *ctx; BYTE ctxed;                     /* its bindings; the DataContext they were done with */
     float ow, oh;                                            /* its size before (stamp: it has changed) */
     float z;                                                 /* Viewbox: how much larger */
@@ -44,12 +44,12 @@ typedef struct XE {
     float slot[4];                                           /* the room it was given, with the margin */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
-typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown, busy; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs; } XW;       /* what a view has of XAML */
+typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown, busy; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs;  WO *xroot, *uictx; } XW;       /* what a view has of XAML */
 XE  *xe_of(WO *o);                                           /* NULL: no UIElement */
 XE  *xe_from(void *p);                                       /* also behind the program's own class */
 XW  *xe_win(XE *e);                                          /* the window it is in; NULL */
 XW  *xw_here(void);                                          /* of this thread */
-XW  *xw_make(CVIEW *v); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
+XW  *xw_make(CVIEW *v); XW *xw_for(WO *o); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
 int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
 void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
@@ -119,6 +119,7 @@ TXF *tx_font(const char *face, int h, int w, int it); void tx_family(const char 
 int  sy_font(HS src, char *face); int  sy_is(WCHAR c); int sy_known(WCHAR c); void sy_draw(HDC dc, WCHAR c, int x, int y, int em);
 extern XW *xw_list;
 WO *xa_args(const char *cls, void *source);                  /* RoutedEventArgs and the like */
+int acc_key(XW *w, XE *focus, int vk); void acc_text(WO *o); void acc_show(XE *e); void acc_wide(WO *menu); void xe_click(XE *e);          /* wrtacc.c: keyboard accelerators; xe_click: what a click on it does */
 int xa_route(XE *e, const char *ev, WO *args);               /* from the element upwards; 1 handled */
 WO *xa_app(void);
 #endif

@@ -148,7 +148,9 @@ HRESULT wv_init(WO *o);                                      /* a class that is 
 WVEC *wv_of(WO *v); int wv_add(WO *v, const void *item); DWORD wv_n(WO *v); void *wv_at(WO *v, DWORD i);              /* the item as pointer or number (no reference) */
 void  wv_del(WO *v, DWORD i); void wv_clear(WO *v);
 WO   *wmap_new(const char *k, const char *v, int kind);      /* kind: 0 IMap, 1 IObservableMap, 2 IMapView; keys and values up to 4 bytes, strings, objects */
-HRESULT wmap_init(WO *o);
+HRESULT wmap_init(WO *o); void **wmap_lazy(WO *o, int **quiet);                 /* a dictionary whose values are made when they are asked for (wrtxbf.c): the place for that */
+void *wo_weak(WO *o); WO *wo_weak_get(void *k); void wo_weak_end(void *k);
+void  xb_lz_get(void *lz, const void *key); void xb_lz_all(void *lz); void xb_lz_drop(void *lz, const void *key); void xb_lz_free(void *lz);
 int   wmap_put(WO *m, const void *key, const void *val); void wmap_del(WO *m, const void *key); void *wmap_find(WO *m, const void *key);           /* the place of the value; NULL */
 enum { PT_EMPTY, PT_U1, PT_I2, PT_U2, PT_I4, PT_U4, PT_I8, PT_U8, PT_F4, PT_F8, PT_CHAR, PT_BOOL, PT_STRING, PT_OBJECT, PT_DATE, PT_SPAN, PT_GUID, PT_POINT, PT_SIZE, PT_RECT, PT_OTHER };        /* Windows.Foundation.PropertyType */
 HRESULT wrt_box(int pt, const void *v, void *out);           /* an IInspectable with that value */
