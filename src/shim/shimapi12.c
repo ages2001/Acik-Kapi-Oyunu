@@ -1548,7 +1548,9 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     BYTE sca = (BYTE)(bf >> 16), fmt = (BYTE)(bf >> 24), *bits;
     HDC m1 = NULL, m2 = NULL; HBITMAP b1 = NULL, b2 = NULL; BITMAPINFO i1, i2; RECT c, b; DWORD st;
     DWORD *dp, *sp = NULL; int x, y, w, h, H, td, solid, ok = FALSE; void *p17;
-    if (!n) n = (P)msimg12("AlphaBlend");
+    /* Not Windows 98's own: with a picture that is stored from the top down it reads in front of the first line (Notepad++
+     * fell at its start: MSIMG32.DLL+1f0e, the source at the picture's address less 3A18h). */
+    if (!n && !(GetVersion() & 0x80000000UL)) n = (P)msimg12("AlphaBlend");
     if (n && !rexsh_dib_emul()) return n(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
     if (dw <= 0 || dh <= 0) return FALSE;
     if (!sca) return TRUE;                               /* nothing to see of it */
@@ -2053,17 +2055,17 @@ REXAPI int WINAPI rex_PropVariantCompareEx(const void *a, const void *b, int u, 
 /* ======================================================================== */
 /*  functions programs import by ordinal (rexpe maps them to these names)   */
 /* ======================================================================== */
+REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int cy, UINT fl);
+REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n);
 /* comctl32 #381 / #380 (Vista): an icon at the system's small / large size */
 REXAPI HRESULT WINAPI rex_LoadIconMetric(HINSTANCE hi, LPCWSTR name, int lims, HICON *out)
 {
-    typedef HANDLE (WINAPI *PL)(HINSTANCE, LPCWSTR, UINT, int, int, UINT);
-    PL li = (PL)U32("LoadImageW");
     int cx = GetSystemMetrics(lims ? SM_CXICON : 49 /* SM_CXSMICON */);
     int cy = GetSystemMetrics(lims ? SM_CYICON : 50 /* SM_CYSMICON */);
     if (!out) return E_INVALIDARG;
     if (!cx) { cx = lims ? 32 : 16; cy = cx; }
-    *out = li ? (HICON)li(hi, name, 1 /* IMAGE_ICON */, cx, cy, 0) : NULL;
-    if (!*out) *out = LoadIconW(hi, name);
+    *out = (HICON)rex_LoadImageW(hi, name, IMAGE_ICON, cx, cy, 0);   /* (alpha, PNG images) */
+    if (!*out) *out = rex_LoadIconW(hi, name);
     return *out ? S_OK : E_FAIL;
 }
 REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int cy, UINT fl);

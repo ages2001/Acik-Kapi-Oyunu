@@ -544,7 +544,7 @@ void rexsh_few9(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, in
     unlock17();
     *rgb = C;
 }
-int rexsh_blit9(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy);             /* shimapi333.c */
+int rexsh_blit9(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop);             /* shimapi333.c */
 
 /* ---- sections of 16 and 256 colours ----
  * On such a display a program's back buffer is usually one: a section in the
@@ -1701,6 +1701,9 @@ static void pattern17(const LOGBRUSH *lb, HBITMAP bm)
     if (lb) { if (lb->lbStyle != BS_PATTERN && lb->lbStyle != 7 /* BS_PATTERN8X8 */) return; bm = (HBITMAP)(ULONG_PTR)lb->lbHatch; }
     if (g_n) { lock17(); d = by_bm(bm); if (d) sync17(d); unlock17(); }
 }
+static int nine17(void) { return (GetVersion() & 0x80000000UL) != 0; }
+typedef struct { BITMAPINFOHEADER h; DWORD c[16]; void *mem; } FEW333;
+const BITMAPINFO *rexsh_few9dib(HDC dc, HBITMAP bm, const BITMAPINFO *bi, const void **bits, UINT rows, UINT use, FEW333 *f);       /* shimapi333.c: Windows 9x, 16 colours */
 void rexsh_editbrush(HBITMAP bm); HBRUSH rexsh_brush95(HBITMAP bm);            /* shimapi331.c */
 REXAPI HBRUSH WINAPI rex_CreatePatternBrush(HBITMAP bm)
 {
@@ -1730,9 +1733,11 @@ REXAPI HPEN WINAPI rex_ExtCreatePen(DWORD style, DWORD w, const LOGBRUSH *lb, DW
 }
 REXAPI int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, const void *bits, const BITMAPINFO *bi, UINT use)
 {
-    RX17_DIB *d = NULL; int r, sel = 0, H, W, bpp, td = 0; BF17 b; const BITMAPINFO *q;
+    RX17_DIB *d = NULL; int r, sel = 0, H, W, bpp, td = 0; BF17 b; const BITMAPINFO *q; FEW333 f9;
     real17();
     if (!r_SetDIBits) return 0;
+    if (bm && (q = rexsh_few9dib(dc, bm, bi, &bits, n, use, &f9)) != NULL) { r = r_SetDIBits(dc, bm, s, n, bits, q, use); VirtualFree(f9.mem, 0, MEM_RELEASE); return r; }
+    if (nine17()) return r_SetDIBits(dc, bm, s, n, bits, bi, use);
     if ((q = plain_bf17(bi, &bits, n, use, &b)) != NULL) {
         r = rex_SetDIBits(dc, bm, s, n, bits, q, use);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
@@ -1773,6 +1778,10 @@ REXAPI HBITMAP WINAPI rex_CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *h, DWOR
     if (!r) r = (P)G17("CreateDIBitmap");
     if (!r) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return NULL; }
     n = !bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) ? 0 : (UINT)(bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight);
+    if (init == CBM_INIT && h && h->biSize >= sizeof *h && dc) {
+        FEW333 f9; const BITMAPINFO *q9 = rexsh_few9dib(dc, NULL, bi, &bits, n, use, &f9); BITMAPINFOHEADER h9;
+        if (q9) { memcpy(&h9, h, sizeof h9); h9.biSize = sizeof h9; h9.biBitCount = 4; h9.biCompression = BI_RGB; h9.biClrUsed = h9.biSizeImage = 0; bm = r(dc, &h9, init, bits, q9, use); VirtualFree(f9.mem, 0, MEM_RELEASE); return bm; }
+    }
     if (h && h->biSize >= sizeof *h && h->biWidth > 0 && h->biHeight && dc && (!init || init == CBM_INIT) && (rexsh_deep_view() || rexsh_dx_mode(NULL, NULL)) && rexsh_screen_dc(dc) &&
         (bm = rex_CreateCompatibleBitmap(dc, (int)h->biWidth, (int)(h->biHeight < 0 ? -h->biHeight : h->biHeight))) != NULL) {
         if (g_loading17 == GetCurrentThreadId()) { RX17_DIB *d; lock17(); d = by_bm(bm); if (d) d->whole = 1; unlock17(); }
@@ -2147,9 +2156,13 @@ REXAPI int WINAPI rex_StretchDIBits(HDC dc, int xd, int yd, int wd, int hd, int 
                                     const void *bits, const BITMAPINFO *bi, UINT use, DWORD rop)
 {
     typedef int (WINAPI *P)(HDC, int, int, int, int, int, int, int, int, const void *, const BITMAPINFO *, UINT, DWORD);
-    RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
+    RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q; FEW333 f9;
     REAL17(f, "GDI32.DLL", "StretchDIBits")
     GTR("StretchDIBits", dc, NULL, 12, xd);
+    if ((q = rexsh_few9dib(dc, NULL, bi, &bits, (UINT)(bi && bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi ? bi->bmiHeader.biHeight : 0), use, &f9)) != NULL) {
+        r = f(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, q, use, rop); VirtualFree(f9.mem, 0, MEM_RELEASE); return r;
+    }
+    if (nine17()) return f(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, bi, use, rop);              /* what follows is for Windows NT 3.x */
     if ((q = plain_bf17(bi, &bits, (UINT)(bi && bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi ? bi->bmiHeader.biHeight : 0), use, &b)) != NULL) {
         r = rex_StretchDIBits(dc, xd, yd, wd, hd, xs, ys, ws, hs, bits, q, use, rop);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
@@ -2191,9 +2204,11 @@ REXAPI int WINAPI rex_SetDIBitsToDevice(HDC dc, int xd, int yd, DWORD w, DWORD h
                                         const void *bits, const BITMAPINFO *bi, UINT use)
 {
     typedef int (WINAPI *P)(HDC, int, int, DWORD, DWORD, int, int, UINT, UINT, const void *, const BITMAPINFO *, UINT);
-    RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q;
+    RX17_DIB *d; int r, W, H, bpp, td = 0; BF17 b; const BITMAPINFO *q; FEW333 f9;
     REAL17(f, "GDI32.DLL", "SetDIBitsToDevice")
     GTR("SetDIBitsToDevice", dc, NULL, 11, xd);
+    if ((q = rexsh_few9dib(dc, NULL, bi, &bits, lines, use, &f9)) != NULL) { r = f(dc, xd, yd, w, h, xs, ys, start, lines, bits, q, use); VirtualFree(f9.mem, 0, MEM_RELEASE); return r; }
+    if (nine17()) return f(dc, xd, yd, w, h, xs, ys, start, lines, bits, bi, use);
     if ((q = plain_bf17(bi, &bits, lines, use, &b)) != NULL) {
         r = rex_SetDIBitsToDevice(dc, xd, yd, w, h, xs, ys, start, lines, bits, q, use);
         if (b.tmp) VirtualFree(b.tmp, 0, MEM_RELEASE);
@@ -2623,7 +2638,7 @@ REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int s
     RX17_DIB *d; BOOL r; int direct = 0;
     REAL17(f, "GDI32.DLL", "BitBlt")
     GTR("BitBlt", dc, src, 8, x);
-    if (rop == SRCCOPY && src && rexsh_blit9(dc, x, y, w, h, src, sx, sy)) return TRUE;
+    if (src && rexsh_blit9(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
     if (g_n && blit17(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
     if (g_n && rop == SRCCOPY && onto17(dc, x, y, w, h, src, sx, sy, &direct)) return TRUE;
     if (direct) return ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, rop);
@@ -2651,7 +2666,7 @@ REXAPI BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, i
     RX17_DIB *d; BOOL r;
     REAL17(f, "GDI32.DLL", "StretchBlt")
     GTR("StretchBlt", dc, src, 10, x);
-    if (rop == SRCCOPY && src && w == sw && h == sh && rexsh_blit9(dc, x, y, w, h, src, sx, sy)) return TRUE;
+    if (src && w == sw && h == sh && rexsh_blit9(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
     if (g_n && src && rop == SRCCOPY && sw > 0 && sh > 0 && w && h) {
         if (w == sw && h == sh) return rex_BitBlt(dc, x, y, w, h, src, sx, sy, rop);
         if (grow17(dc, x, y, w, h, src, sx, sy, sw, sh)) return TRUE;
