@@ -295,6 +295,14 @@ REXAPI BOOL WINAPI rex_EncryptFileW(LPCWSTR f)
 REXAPI BOOL WINAPI rex_FileEncryptionStatusW(LPCWSTR f, LPDWORD st)
 { typedef BOOL (WINAPI *P)(LPCWSTR, LPDWORD); P h = (P)rexl_proc("ADVAPI32.DLL", "FileEncryptionStatusW"); if (h) return h(f, st); if (!st) return no231(ERROR_INVALID_PARAMETER); if (!plain231(f)) return FALSE; *st = 6 /* FILE_SYSTEM_NOT_SUPPORT */; return TRUE; }
 REXAPI BOOL WINAPI rex_DecryptFileA(LPCSTR f, DWORD res) { WCHAR *w = wide231(f); BOOL r = rex_DecryptFileW(w, res); drop231(w); return r; }
+/* the keys of an encrypted file for a new one: where nothing can be encrypted there are none */
+REXAPI DWORD WINAPI rex_DuplicateEncryptionInfoFile(LPCWSTR from, LPCWSTR to, DWORD how, DWORD attr, const SECURITY_ATTRIBUTES *sa)
+{
+    typedef DWORD (WINAPI *P)(LPCWSTR, LPCWSTR, DWORD, DWORD, const SECURITY_ATTRIBUTES *); P f = (P)rexl_proc("ADVAPI32.DLL", "DuplicateEncryptionInfoFile"); DWORD st = 0; char a[MAX_PATH];
+    if (f) return f(from, to, how, attr, sa);
+    if (!from || !to) return ERROR_INVALID_PARAMETER; if (!WideCharToMultiByte(CP_ACP, 0, from, -1, a, MAX_PATH, NULL, NULL)) return ERROR_INVALID_NAME;
+    st = GetFileAttributesA(a); return st == 0xFFFFFFFFUL ? GetLastError() : 6007;          /* ERROR_FILE_NOT_ENCRYPTED */
+}
 REXAPI BOOL WINAPI rex_EncryptFileA(LPCSTR f) { WCHAR *w = wide231(f); BOOL r = rex_EncryptFileW(w); drop231(w); return r; }
 REXAPI BOOL WINAPI rex_FileEncryptionStatusA(LPCSTR f, LPDWORD st) { WCHAR *w = wide231(f); BOOL r = rex_FileEncryptionStatusW(w, st); drop231(w); return r; }
 static DWORD users231(LPCWSTR f, PVOID *o) { if (!o) return ERROR_INVALID_PARAMETER; *o = NULL; return plain231(f) ? 6007 /* ERROR_FILE_NOT_ENCRYPTED */ : GetLastError(); }

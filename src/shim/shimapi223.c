@@ -338,6 +338,25 @@ REXAPI LPCWSTR WINAPI rex_PropVariantToStringWithDefault(const PV223 *pv, LPCWST
     if (pv->vt == VT_LPWSTR || pv->vt == VT_BSTR) return pv->u.s ? pv->u.s : L"";
     return def;
 }
+/* a text, several texts or a safe array of texts: as an array of texts (each and the array from CoTaskMemAlloc) */
+REXAPI HRESULT WINAPI rex_PropVariantToStringVectorAlloc(const PV223 *pv, LPWSTR **out, ULONG *n)
+{
+    typedef HRESULT (WINAPI *P)(const PV223 *, LPWSTR **, ULONG *); H223(P, "PROPSYS.DLL", "PropVariantToStringVectorAlloc"); PCO223 al; PCF223 fr; ULONG i, k, c; LPWSTR *s, *o; LPWSTR one;
+    if (f) return f(pv, out, n);
+    if (out) *out = NULL; if (n) *n = 0; if (!pv || !out || !n) return E_INVALIDARG;
+    if (pv->vt == VT_LPWSTR || pv->vt == VT_BSTR) { one = pv->u.s; s = &one; c = one ? 1 : 0; }
+    else if (pv->vt == (VT_VECTOR | VT_LPWSTR) || pv->vt == (VT_VECTOR | VT_BSTR)) { s = pv->u.v.p; c = pv->u.v.n; }
+    else if (pv->vt == (VT_ARRAY | VT_BSTR)) { SAFEARRAY *a = (SAFEARRAY *)pv->u.s; if (!a || a->cDims != 1 || !a->pvData) return E_INVALIDARG; s = (LPWSTR *)a->pvData; c = a->rgsabound[0].cElements; }
+    else return E_INVALIDARG;
+    al = (PCO223)rexl_proc("OLE32.DLL", "CoTaskMemAlloc"); fr = (PCF223)rexl_proc("OLE32.DLL", "CoTaskMemFree"); if (!al || !fr) return E_FAIL;
+    if (c > 0x1000000UL || (o = (LPWSTR *)al(((SIZE_T)c + 1) * sizeof(LPWSTR))) == NULL) return E_OUTOFMEMORY;
+    for (i = 0; i < c; i++) {
+        for (k = 0; s[i] && s[i][k]; k++) ;
+        if ((o[i] = (LPWSTR)al((k + 1) * sizeof(WCHAR))) == NULL) { while (i) fr(o[--i]); fr(o); return E_OUTOFMEMORY; }
+        if (k) memcpy(o[i], s[i], k * sizeof(WCHAR)); o[i][k] = 0;
+    }
+    *out = o; *n = c; return S_OK;
+}
 HRESULT WINAPI rex_CreateDXGIFactory1(REFIID r, void **o);                   /* shimapi9.c */
 REXAPI HRESULT WINAPI rex_CreateDXGIFactory2(UINT flags, REFIID r, void **o)
 {

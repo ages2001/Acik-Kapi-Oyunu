@@ -651,9 +651,12 @@ REXAPI BOOL WINAPI rex_UnregisterSuspendResumeNotification(PVOID h)
 /* ======================================================================== */
 #define DWM_OFF208 ((LONG)0x80263001UL)                                              /* DWM_E_COMPOSITIONDISABLED */
 #define DWM208(name, args, call, r) REXAPI LONG WINAPI rex_##name args { typedef LONG (WINAPI *P) args; P f = (P)rexl_proc("DWMAPI.DLL", #name); if (f) return f call; return r; }
-DWM208(DwmSetWindowAttribute, (HWND h, DWORD a, LPCVOID p, DWORD n), (h, a, p, n), DWM_OFF208)
-DWM208(DwmGetWindowAttribute, (HWND h, DWORD a, PVOID p, DWORD n), (h, a, p, n), DWM_OFF208)
-DWM208(DwmExtendFrameIntoClientArea, (HWND h, const void *m), (h, m), DWM_OFF208)
+/* a program that takes composition for granted (shimapi429.c) */
+int rexsh_extend29(HWND h, const int *m); int rexsh_setattr29(HWND h, DWORD a, const void *p, DWORD n); int rexsh_getattr29(HWND h, DWORD a, void *p, DWORD n);
+static int asked208; int rexsh_glassoff(void) { return asked208; }
+DWM208(DwmSetWindowAttribute, (HWND h, DWORD a, LPCVOID p, DWORD n), (h, a, p, n), (rexsh_setattr29(h, a, p, n) ? 0 : DWM_OFF208))
+DWM208(DwmGetWindowAttribute, (HWND h, DWORD a, PVOID p, DWORD n), (h, a, p, n), (rexsh_getattr29(h, a, p, n) ? 0 : DWM_OFF208))
+DWM208(DwmExtendFrameIntoClientArea, (HWND h, const void *m), (h, m), (rexsh_extend29(h, (const int *)m) ? 0 : DWM_OFF208))
 DWM208(DwmEnableBlurBehindWindow, (HWND h, const void *b), (h, b), DWM_OFF208)
 DWM208(DwmFlush, (void), (), DWM_OFF208)
 DWM208(DwmEnableMMCSS, (BOOL e), (e), DWM_OFF208)
@@ -675,7 +678,7 @@ REXAPI LONG WINAPI rex_DwmIsCompositionEnabled(BOOL *on)
     typedef LONG (WINAPI *P)(BOOL *); P f = (P)rexl_proc("DWMAPI.DLL", "DwmIsCompositionEnabled");
     if (f) return f(on);
     if (!on) return E_ARG208;
-    *on = FALSE;
+    *on = FALSE; asked208 = 1;
     return 0;
 }
 REXAPI LONG WINAPI rex_DwmGetColorizationColor(DWORD *c, BOOL *o)
@@ -691,9 +694,11 @@ REXAPI LONG WINAPI rex_DwmGetColorizationColor(DWORD *c, BOOL *o)
 /* ======================================================================== */
 #define T_HANDLE208 ((LONG)0x80070006UL)
 #define T_PARAM208  ((LONG)0x80030057UL)                                             /* STG_E_INVALIDPARAMETER, which uxtheme uses */
+int rexsh_istheme29(HANDLE t); int rexsh_font29(int id, LOGFONTW *lf);                 /* shimapi429.c */
 REXAPI LONG WINAPI rex_GetThemeSysFont(HANDLE t, int id, LOGFONTW *lf)
 {
     typedef LONG (WINAPI *P)(HANDLE, int, LOGFONTW *); P f = (P)rexl_proc("UXTHEME.DLL", "GetThemeSysFont"); NONCLIENTMETRICSW m;
+    if (rexsh_istheme29(t)) return rexsh_font29(id, lf) ? 0 : T_PARAM208;
     if (f) return f(t, id, lf);
     if (t) return T_HANDLE208;
     if (id < 801 || id > 806 || !lf) return T_PARAM208;

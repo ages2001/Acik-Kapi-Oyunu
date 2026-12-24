@@ -196,7 +196,7 @@ static void shape(HDC dc, WO *s, const float *up, COLORREF under, float op, int 
     if ((q = wo_of(wrt_get_o(s, "Geometry"))) != NULL) {
         GEO g; HBRUSH b = NULL; HPEN p = NULL; float t = num(s, "StrokeThickness", 1), z = (float)sqrt(fabs(m[0] * m[3] - m[1] * m[2])); memset(&g, 0, sizeof g);
         if (colour(wo_of(wrt_get_o(s, "FillBrush")), op, &c)) b = CreateSolidBrush(on(c, under)); if (t > 0 && colour(wo_of(wrt_get_o(s, "StrokeBrush")), op, &c)) { int w = (int)((wrt_get_i(s, "IsStrokeNonScaling", 0) ? t : t * z) + 0.5f); p = CreatePen(PS_SOLID, w > 1 ? w : 1, on(c, under)); }
-        if ((b || p) && z > 0) { geometry(&g, q); trim(&g, num(q, "TrimStart", 0), num(q, "TrimEnd", 1), num(q, "TrimOffset", 0)); xg_draw(dc, &g, m, b, p, 1); xg_free(&g); } if (b) DeleteObject(b); if (p) DeleteObject(p);
+        if ((b || p) && z > 0) { geometry(&g, q); trim(&g, num(q, "TrimStart", 0), num(q, "TrimEnd", 1), num(q, "TrimOffset", 0)); xg_pen = wrt_get_i(s, "IsStrokeNonScaling", 0) ? t : t * z; xg_draw(dc, &g, m, b, p, 1); xg_pen = 0; xg_free(&g); } if (b) DeleteObject(b); if (p) DeleteObject(p);
     }
 }
 static void visual(HDC dc, WO *v, const float *up, COLORREF under, float op, int depth)

@@ -190,9 +190,20 @@ static BOOL nt5tok60(HANDLE tok, int cls, LPVOID buf, DWORD len, PDWORD ret)
     *(DWORD *)buf = v;
     return TRUE;
 }
+/* GetCurrentProcessToken() and its like: no handles, but numbers that Windows 8 and later take for one (the process's, the
+ * thread's, the one of both that counts) */
+static BOOL pseudo60(HANDLE tok, int cls, LPVOID buf, DWORD len, PDWORD ret, BOOL *r)
+{
+    long w = (long)(LONG_PTR)tok; HANDLE h = NULL; DWORD v = GetVersion(), e; if (w > -4 || w < -6) return FALSE;
+    if (LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 2)) return FALSE;
+    *r = FALSE; if (w != -4 && !OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &h)) { h = NULL; if (w == -5) return TRUE; }
+    if (!h && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &h)) return TRUE;
+    *r = nt5tok60(h, cls, buf, len, ret); e = GetLastError(); CloseHandle(h); if (!*r) SetLastError(e); return TRUE;
+}
 REXAPI BOOL WINAPI rex_GetTokenInformation(HANDLE tok, TOKEN_INFORMATION_CLASS cls, LPVOID buf, DWORD len, PDWORD ret)
 {
-    DWORD need;
+    DWORD need; BOOL r;
+    if (!is9x60() && pseudo60(tok, (int)cls, buf, len, ret, &r)) return r;
     if (!is9x60()) return nt5tok60(tok, (int)cls, buf, len, ret);
     (void)tok;
     switch ((int)cls) {

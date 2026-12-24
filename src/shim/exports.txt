@@ -155,6 +155,7 @@ SymFromAddr                              rex_SymFromAddr
 # reached through the uxtheme.dll whole-DLL redirect, never per-function
 DrawThemeBackgroundEx                    rex_DrawThemeBackgroundEx @47
 OpenThemeData                            rex_OpenThemeData
+EndPaint                                 rex_EndPaint
 OpenThemeDataEx                          rex_OpenThemeDataEx
 CloseThemeData                           rex_CloseThemeData
 IsThemeActive                            rex_IsThemeActive
@@ -4636,6 +4637,7 @@ PowerReadFriendlyName                    rex_PowerReadFriendlyName
 PowerRegisterForEffectivePowerModeNotifications rex_PowerRegisterForEffectivePowerModeNotifications
 PowerUnregisterFromEffectivePowerModeNotifications rex_PowerUnregisterFromEffectivePowerModeNotifications
 PropVariantToStringWithDefault           rex_PropVariantToStringWithDefault
+PropVariantToStringVectorAlloc           rex_PropVariantToStringVectorAlloc
 RegisterGPNotification                   rex_RegisterGPNotification
 RegisterPointerDeviceNotifications       rex_RegisterPointerDeviceNotifications
 RegisterTouchHitTestingWindow            rex_RegisterTouchHitTestingWindow
@@ -5138,6 +5140,7 @@ EnableTraceEx                            rex_EnableTraceEx
 EnableTraceEx2                           rex_EnableTraceEx2
 EncryptFileA                             rex_EncryptFileA
 EncryptFileW                             rex_EncryptFileW
+DuplicateEncryptionInfoFile              rex_DuplicateEncryptionInfoFile
 EnumerateTraceGuids                      rex_EnumerateTraceGuids
 EnumerateTraceGuidsEx                    rex_EnumerateTraceGuidsEx
 FileEncryptionStatusA                    rex_FileEncryptionStatusA

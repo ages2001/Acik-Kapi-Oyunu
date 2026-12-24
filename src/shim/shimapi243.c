@@ -798,7 +798,7 @@ static HRESULT WINAPI fd_QI(FD243 *t, const GUID *iid, void **out)
     if (eq243(iid, &I_UNKNOWN) || eq243(iid, &I_MODAL) || eq243(iid, &I_DIALOG) || eq243(iid, t->save ? &I_SAVE : &I_OPEN)) *out = t;
     else if (eq243(iid, &I_CUSTOMIZE)) *out = &t->vc;
     else if (eq243(iid, &I_OLEWINDOW)) *out = &t->vw;
-    else return H_NOIFACE;
+    else { rexsh_trace("the file dialog is asked for something it has not", "", iid->Data1, *(const DWORD *)&iid->Data2); return H_NOIFACE; }
     InterlockedIncrement(&t->ref);
     return S_OK;
 }
@@ -842,7 +842,9 @@ static HRESULT WINAPI fd_Show(FD243 *t, HWND owner)
     for (i = 0; i < t->nc; i++) if (t->c[i]->kind == K_PLACES) p = t->c[i];
     if (t->nplace && !p && (!nt3_243() || (t->opts & O_FOLDERS))) p = add243(t, K_PLACES, 0, NULL);
     if (p) for (i = p->n; i < t->nplace; i++) additem243(p, (DWORD)i, t->place[i]);
+    rexsh_trace("a file dialog of Vista's kind", t->save ? "(save)" : "(open)", (DWORD)t->opts, (DWORD)(ULONG_PTR)owner);
     hr = t->opts & O_FOLDERS ? folder243(t, owner) : files243(t, owner);
+    rexsh_trace("the file dialog has ended", "", (DWORD)hr, 0);
     if (t->types && !t->typeidx) t->typeidx = 1;
     t->up = 0; t->dlg = t->child = NULL; t->group = g; set243(&t->want, NULL);
     fd_Release(t);

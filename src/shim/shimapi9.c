@@ -1193,8 +1193,7 @@ REXAPI HRESULT WINAPI rex_PropVariantToString(const void *pv, PWSTR out, UINT cc
 
 /* RoInitialize ..., WindowsCreateString ...: shimapi204.c */
 
-REXAPI BOOL WINAPI rex_DwmDefWindowProc(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
-{ (void)h; (void)m; (void)w; (void)l; if (r) *r = 0; return FALSE; }
+/* DwmDefWindowProc: shimapi429.c */
 
 REXAPI BOOL WINAPI rex_BeginPanningFeedback(HWND h) { (void)h; return FALSE; }
 REXAPI BOOL WINAPI rex_EndPanningFeedback(HWND h, BOOL a) { (void)h; (void)a; return FALSE; }

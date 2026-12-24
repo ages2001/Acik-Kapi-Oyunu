@@ -30,6 +30,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* all of them signalled: the number of the last one instead of 0 (shimapi202.c) */
     /* a read from a pipe that CancelSynchronousIo can end (shimapi367.c; Windows NT 3.x and 9x: rexhost.h has it) */
     { "ReadFile", FX_NT4 | FX_W2K | FX_XP },
+    /* what the composition of the desktop does since Windows 8: the title bar inside a program's window (shimapi429.c) */
+    { "EndPaint", FX_ALLNT | FX_9X }, { "OpenThemeData", FX_XP }, { "CloseThemeData", FX_XP }, { "GetThemeSysFont", FX_XP },
     { "WaitForMultipleObjects", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
