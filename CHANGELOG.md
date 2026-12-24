@@ -11,6 +11,12 @@ Windows 95 loader's rules for patched images. **by ages2001**
 
 ### Added
 
+- Direct3D's helper DLLs for programs that bring none ("install DirectX"): D3DX9_24.DLL to
+  D3DX9_43.DLL, D3DCOMPILER_33.DLL to D3DCOMPILER_47.DLL and D3DXOF.DLL (from Wine 11 and
+  VKD3D). Not used by a tested game to the end yet.
+- Windows NT 3.1: VerInstallFile, VerFindFile, LZOpenFile, RegLoadKey and RegSaveKey take long
+  file names.
+
 - ImageList_ReadEx, ImageList_WriteEx and HIMAGELIST_QueryInterface (batch 347). HxD said
   "Failed to write ImageList data to stream." several times at its start.
 - RexUI, a free font with the widths of Segoe UI (made from Microsoft's Selawik, SIL Open Font
@@ -1527,6 +1533,55 @@ Windows 95 loader's rules for patched images. **by ages2001**
   REX_TRACE_WIN=1 every window with the module of its class.
 
 ### Fixed
+
+- PeekMessage with the PM_QS_ flags (which kinds of messages are wanted): Windows NT 3.1 - 4.0
+  and 95 refuse such a call, so that programs lost what they waited for. COM, .NET and Chromium
+  use them.
+- Two COM threads that call each other at the same time no longer sleep over each other's calls
+  (stopping the debugger in Visual C# 2008 hung).
+- RPCRT4: unions with their switch inside a structure are carried between threads and programs,
+  and what a failed call leaves in its [out] parameters is cleared; CoGetCallerTID. Breakpoints
+  of Visual C# 2008 were never reached: their place in the source is such a union.
+- AlphaBlend of pictures of more than 64 KB on Windows NT 3.1 and displays of more than 256
+  colours: the parts of the picture came in the wrong order (header of the lists at the bottom
+  in Visual C# 2008).
+- TransparentBlt of MSIMG32.DLL painted nothing on systems without GDI32's GdiTransparentBlt
+  (edges and pictures with a transparent colour stayed unpainted).
+- GradientFill: corners in any order, the last strip ends where it should, and triangles.
+- Windows NT 3.1, FAT: GetCurrentDirectory and GetFullPathName answer with the long names of
+  folders, so that a program does not know one file under two names.
+- **Windows 95, 98, ME at 16 colours**: toolbar pictures and icons of 256 colours or more keep
+  their greys (the system took white for light grey: Notepad++'s toolbar was pale, disabled
+  buttons could hardly be seen). REXSHIM chooses the colour as on Windows NT.
+- Windows 98: Notepad++ fell at its start (the system's own AlphaBlend reads in front of
+  pictures stored from the top down; REXSHIM's is used now). 7-Zip's file list had no icons. CD
+  Player of Windows 2000 starts (it asks for MCICDA.DLL, which is MCICDA.DRV here). Task Manager
+  lists the programs: there is one window station and one desktop, functions that only say "not
+  implemented" are recognised in a third form (SHELL32's Unicode functions).
+- Windows NT 3.1: set-ups of InstallShield 6 (Java 1.3.1 and many programs of 1999 to 2003) run
+  from start to end, and their uninstallers: calls between two threads through COM no longer
+  stand still, a DLL that is let go hears of it without the system's loader lock, a program that
+  deletes itself after it has run is started.
+- Windows NT 3.1: the folder dialog takes a typed path while "My Computer" is selected.
+- Windows NT 3.x: the separating line of wizard pages is an etched line, not a thick black one.
+- Windows NT 3.x: OpenGL's pixel formats without a back buffer take GDI's drawing too, and the
+  first program that asks for a pixel format gets RetroExtender's OpenGL (Java 1.3 had no
+  windows).
+- Runtime DLLs loaded while a program runs (OpenGL, DBGHELP) also work in programs that bring
+  Visual C++ 6's MSVCRT.DLL along.
+- Prepared copies of runtime DLLs are renewed when an update of RetroExtender brings a newer
+  one.
+- GetDIBits on Windows NT 3.1 takes bitmap headers that are longer than 40 bytes (the toolbar of
+  DeSmuME was black).
+- Visual Studio Code 1.83.1 on Windows NT 3.1: extensions install from a .vsix file and from the
+  marketplace (seen with Dracula, Python, Pylance and Code Runner), the settings page works,
+  language servers start
+- Programs started without RetroExtender's own starter are no longer started twice after an
+  update
+- Electron programs do not ask "The window is not responding" any more while they load on a slow
+  computer
+- Windows NT 3.x: an environment variable that is there and empty is no longer reported as
+  missing (Node.js worker threads, the debugger of Visual Studio Code)
 
 - A COM call to an apartment whose thread has ended comes back with an error; it was waited for
   without end (Visual C# 2008 stopped answering). Visual C# 2008 builds a project and starts it
