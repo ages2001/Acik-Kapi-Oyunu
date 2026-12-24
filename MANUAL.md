@@ -1,6 +1,6 @@
 # RetroExtender - User Manual
 
-*by ages2001*
+*Version 1.0-prerelease1, by ages2001*
 
 RetroExtender (REX) lets programs written for a newer Windows run on an older
 one. This manual shows how to install it, how to start your first program with
@@ -282,7 +282,7 @@ and the old Windows does not have. It cannot add hardware. A program that needs
 a modern graphics card, a 64-bit processor on a 32-bit Windows, or more memory
 than there is will still not run.
 
-This is a development version. What has been tried, on which Windows, and what
+This is prerelease 1 of version 1.0. What has been tried, on which Windows, and what
 was seen is written down honestly in [STATUS.TXT](STATUS.TXT) (what works, what
 is known to be wrong, what is missing) and in
 [docs/COMPAT-MATRIX.md](docs/COMPAT-MATRIX.md).

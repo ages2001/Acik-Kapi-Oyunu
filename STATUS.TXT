@@ -1,7 +1,7 @@
-RetroExtender (REX) - work status
+RetroExtender (REX) 1.0-prerelease1 - work status
 by ages2001
-State of: 2026-12-24 (sections A and B).  This is a development
-state on the way to 1.0, not the release.  Sections 1 - 4 are the notes of
+State of: 2026-12-24 (sections A and B).  This is the first prerelease
+of 1.0, not the release.  Sections 1 - 4 are the notes of
 18 December and earlier, kept for their details; where they differ from A
 and B, A and B are right.
 
@@ -69,7 +69,7 @@ In the common layer
     Windows 10 / 11's sign fonts, for programs that ask for these.
   * Direct3D 9 with shaders 2.0 / 3.0, Direct3D 11 at feature level 9_3,
     OpenGL 3, DirectSound effects, WASAPI; all drawn or mixed by REX itself.
-  * The whole list is in CHANGELOG.md under "Unreleased".
+  * The whole list is in CHANGELOG.md under "1.0-prerelease1".
 
 This build
   * Built completely (x86 and x64); tools/verify_build.py and checkconv.py

@@ -3,7 +3,7 @@
 All notable changes to RetroExtender are recorded here.
 Format loosely follows Keep a Changelog; versions follow SemVer.
 
-## [Unreleased] - towards 1.0
+## [1.0-prerelease1] - 2026-12-24
 
 IrfanView 4.76 and UltraISO 9.7 run on Windows NT 3.1; the Windows 95 text,
 list view and system-parameter behaviour the common controls expect; the
