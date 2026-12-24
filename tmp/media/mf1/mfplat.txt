@@ -1,0 +1,250 @@
+mfplat.c:945: Test marked todo: test.mp4: Got subtype {30323449-0000-0010-8000-00aa00389b71}.
+mfplat.c:953: Test marked todo: test.mp4: Unexpected hr 0.
+mfplat.c:1005: Test marked todo: test.mp4: Got stride 160.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1031: Line has been silenced after 42 occurrences
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1052: Test marked todo: test.mp4: Unexpected stream index 0.
+mfplat.c:1083: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:1104: Test marked todo: test.mp4: Unexpected stream index 1.
+mfplat.c:2240: Test marked todo: vp 0 adv 0: Unexpected hr 0.
+mfplat.c:2474: Test marked todo: vp 0 adv 0: Unexpected hr 0xc00d5212.
+mfplat.c:2573: Test marked todo: vp 0 adv 0: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2573: Test marked todo: vp 0 adv 0: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2602: Test marked todo: vp 0 adv 0: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2602: Test marked todo: vp 0 adv 0: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2632: Test marked todo: vp 0 adv 0: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2632: Test marked todo: vp 0 adv 0: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2240: Test marked todo: vp 1 adv 0: Unexpected hr 0.
+mfplat.c:2250: Test marked todo: vp 1 adv 0: Unexpected hr 0.
+mfplat.c:2333: Test marked todo: vp 1 adv 0: "MF_MT_ALL_SAMPLES_INDEPENDENT" missing, hr 0xc00d36e6
+mfplat.c:2333: Test marked todo: vp 1 adv 0: "MF_MT_DEFAULT_STRIDE" missing, hr 0xc00d36e6
+mfplat.c:2333: Test marked todo: vp 1 adv 0: "MF_MT_INTERLACE_MODE" missing, hr 0xc00d36e6
+mfplat.c:2333: Test marked todo: vp 1 adv 0: "MF_MT_SAMPLE_SIZE" missing, hr 0xc00d36e6
+mfplat.c:2369: Test marked todo: vp 1 adv 0: Unexpected hr 0.
+mfplat.c:2573: Test marked todo: vp 1 adv 0: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2573: Test marked todo: vp 1 adv 0: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2602: Test marked todo: vp 1 adv 0: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2602: Test marked todo: vp 1 adv 0: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2632: Test marked todo: vp 1 adv 0: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2632: Test marked todo: vp 1 adv 0: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2240: Test marked todo: vp 0 adv 1: Unexpected hr 0.
+mfplat.c:2257: Test marked todo: vp 0 adv 1: "MF_MT_ALL_SAMPLES_INDEPENDENT" missing, hr 0xc00d36e6
+mfplat.c:2257: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2257: Test marked todo: vp 0 adv 1: "MF_MT_INTERLACE_MODE" missing, hr 0xc00d36e6
+mfplat.c:2331: Test marked todo: vp 0 adv 1: "MF_MT_ALL_SAMPLES_INDEPENDENT" missing, hr 0xc00d36e6
+mfplat.c:2331: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2331: Test marked todo: vp 0 adv 1: "MF_MT_INTERLACE_MODE" missing, hr 0xc00d36e6
+mfplat.c:2376: Test marked todo: vp 0 adv 1: "MF_MT_ALL_SAMPLES_INDEPENDENT" missing, hr 0xc00d36e6
+mfplat.c:2376: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2376: Test marked todo: vp 0 adv 1: "MF_MT_INTERLACE_MODE" missing, hr 0xc00d36e6
+mfplat.c:2480: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2480: Test marked todo: vp 0 adv 1: "MF_MT_INTERLACE_MODE" mismatch, type 19, value 7
+mfplat.c:2573: Test marked todo: vp 0 adv 1: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2573: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2602: Test marked todo: vp 0 adv 1: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2602: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:2632: Test marked todo: vp 0 adv 1: "MF_MT_AVG_BIT_ERROR_RATE" missing, hr 0xc00d36e6
+mfplat.c:2632: Test marked todo: vp 0 adv 1: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:3236: Test marked todo: "MF_MT_ALL_SAMPLES_INDEPENDENT" missing, hr 0xc00d36e6
+mfplat.c:3236: Test marked todo: "MF_MT_FIXED_SIZE_SAMPLES" missing, hr 0xc00d36e6
+mfplat.c:3236: Test marked todo: "MF_MT_DEFAULT_STRIDE" missing, hr 0xc00d36e6
+mfplat.c:3236: Test marked todo: "MF_MT_SAMPLE_SIZE" missing, hr 0xc00d36e6
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:3429: Test marked todo: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:3429: Test marked todo: "MF_MT_INTERLACE_MODE" missing, hr 0xc00d36e6
+mfplat.c:3442: Test marked todo: Unexpected hr 0.
+mfplat.c:3459: Test marked todo: "MF_MT_COMPRESSED" missing, hr 0xc00d36e6
+mfplat.c:3459: Test marked todo: "MF_MT_INTERLACE_MODE" missing, hr 0xc00d36e6
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:2998: Test marked todo: Got hr 0x80004002, expected 0.
+mfplat.c:3001: Test marked todo: Unexpected hr 0x80004002.
+mfplat.c:2997: Line has been silenced after 42 occurrences
+mfplat.c:2998: Line has been silenced after 42 occurrences
+mfplat.c:3001: Line has been silenced after 42 occurrences

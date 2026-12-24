@@ -1,0 +1,33 @@
+REXDX.DLL - RetroExtender software Direct3D
+CreateDevice: 00000000
+caps: Raster 07712190 Texture 00004c85 Filter 03030300 Ops 039effff Misc 00028ef2 vs 00000000 ps 00000000
+ 0 gouraud and flat triangle                      0.15 ms
+ 1 sprites                                        0.69 ms
+ 2 floor, point, no mip maps                      0.78 ms
+ 3 floor, trilinear                               1.95 ms
+ 4 floor, which mip level                         0.79 ms
+ 5 three kinds of light                         177.27 ms
+ 6 depth                                          0.77 ms
+ 7 fog: vertex, table linear, exp, exp2           0.96 ms
+ 8 alpha test functions                           0.27 ms
+ 9 blend factors                                  2.31 ms
+10 blend operations, write masks                  1.08 ms
+11 texture stage operations                       1.08 ms
+12 stencil                                        2.50 ms
+render target texture 21: 00000000
+render target texture 23: 00000000
+render target texture 24: 00000000
+render target texture 22: 00000000
+13 render to texture, StretchRect                 1.50 ms
+14 texture formats                               16.06 ms
+15 DXT                                            0.31 ms
+16 address modes                                 79.28 ms
+17 texture coordinate generation                187.30 ms
+18 cube map                                     105.18 ms
+19 lines, points, fan, wire frame               180.43 ms
+20 scissor, state block                           0.15 ms
+21 near plane, user clip plane                    1.59 ms
+22 two textures, light                          139.31 ms
+23 a 2D game                                    298.50 ms
+device references left: 0
+Direct3D references left: 0

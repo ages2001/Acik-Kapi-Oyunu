@@ -1,0 +1,118 @@
+diff -ruN a/freetype.c b/freetype.c
+--- a/freetype.c	2026-12-23 09:27:02.563346608 +0300
++++ b/freetype.c	2026-12-23 09:27:24.263649092 +0300
+@@ -85,6 +85,7 @@
+ MAKE_FUNCPTR(FT_Outline_New);
+ MAKE_FUNCPTR(FT_Outline_Transform);
+ MAKE_FUNCPTR(FT_Outline_Translate);
++MAKE_FUNCPTR(FT_Set_Char_Size);
+ MAKE_FUNCPTR(FT_Set_Pixel_Sizes);
+ #undef MAKE_FUNCPTR
+ 
+@@ -151,6 +152,7 @@
+     LOAD_FUNCPTR(FT_Outline_New)
+     LOAD_FUNCPTR(FT_Outline_Transform)
+     LOAD_FUNCPTR(FT_Outline_Translate)
++    LOAD_FUNCPTR(FT_Set_Char_Size)
+     LOAD_FUNCPTR(FT_Set_Pixel_Sizes)
+ #undef LOAD_FUNCPTR
+ 
+@@ -528,6 +530,43 @@
+     return TRUE;
+ }
+ 
++/* RetroExtender: a scale in the transform belongs to the size of the font.  Cairo asks for size 1 and enlarges the
++   outlines by 10.67; fitted to the pixels of a font one pixel high they were crushed first (GTK 3: a, c, e, h and n
++   were black blocks).  What is left in the transform is rotation, slant and a scale that differs by direction. */
++static BOOL take_scale(float *emsize, MATRIX_2X2 *m)
++{
++    float d = m->m11 * m->m22 - m->m12 * m->m21, s, n;
++    int i;
++
++    if (d < 0.0f) d = -d;
++    if (!(d > 0.0001f && d < 1000000.0f) || (d > 0.998f && d < 1.002f)) return FALSE;
++    s = d > 1.0f ? d : 1.0f;
++    for (i = 0; i < 40; i++) /* the square root */
++    {
++        n = 0.5f * (s + d / s);
++        if (n == s) break;
++        s = n;
++    }
++    m->m11 /= s; m->m12 /= s; m->m21 /= s; m->m22 /= s;
++    if (m->m11 > 0.999f && m->m11 < 1.001f && m->m22 > 0.999f && m->m22 < 1.001f &&
++            m->m12 > -0.001f && m->m12 < 0.001f && m->m21 > -0.001f && m->m21 < 0.001f)
++        *m = identity_2x2;
++    *emsize *= s;
++    return TRUE;
++}
++
++static FT_Size set_scaled_size(FT_Face face, float *emsize, MATRIX_2X2 *m)
++{
++    FT_Size size;
++
++    if (!FT_IS_SCALABLE(face) || !take_scale(emsize, m)) return freetype_set_face_size(face, *emsize);
++    if (pFT_New_Size(face, &size)) return NULL;
++    pFT_Activate_Size(size);
++    if (!pFT_Set_Char_Size(face, (FT_F26Dot6)(*emsize * 64.0f + 0.5f), 0, 72, 72)) return size;
++    pFT_Done_Size(size);
++    return NULL;
++}
++
+ static NTSTATUS get_glyph_bbox(void *args)
+ {
+     struct get_glyph_bbox_params *params = args;
+@@ -536,14 +575,16 @@
+     FT_BBox bbox = { 0 };
+     BOOL needs_transform;
+     FT_Matrix m;
++    MATRIX_2X2 t = params->m;
++    float emsize = params->emsize;
+     FT_Size size;
+ 
+     SetRectEmpty(params->bbox);
+ 
+-    if (!(size = freetype_set_face_size(face, params->emsize)))
++    if (!(size = set_scaled_size(face, &emsize, &t)))
+         return STATUS_UNSUCCESSFUL;
+ 
+-    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &params->m, &m);
++    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &t, &m);
+ 
+     if (pFT_Load_Glyph(face, params->glyph, needs_transform ? FT_LOAD_NO_BITMAP : 0))
+     {
+@@ -556,7 +597,7 @@
+     if (needs_transform)
+     {
+         if (params->simulations & DWRITE_FONT_SIMULATIONS_BOLD)
+-            embolden_glyph(glyph, params->emsize);
++            embolden_glyph(glyph, emsize);
+ 
+         /* Includes oblique and user transform. */
+         pFT_Glyph_Transform(glyph, &m, NULL);
+@@ -678,13 +719,15 @@
+     FT_Glyph glyph;
+     FT_Size size;
+     FT_Matrix m;
++    MATRIX_2X2 t = params->m;
++    float emsize = params->emsize;
+ 
+     *params->is_1bpp = 0;
+ 
+-    if (!(size = freetype_set_face_size(face, params->emsize)))
++    if (!(size = set_scaled_size(face, &emsize, &t)))
+         return STATUS_UNSUCCESSFUL;
+ 
+-    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &params->m, &m);
++    needs_transform = FT_IS_SCALABLE(face) && get_glyph_transform(params->simulations, &t, &m);
+ 
+     if (!pFT_Load_Glyph(face, params->glyph, needs_transform ? FT_LOAD_NO_BITMAP : 0))
+     {
+@@ -693,7 +736,7 @@
+         if (needs_transform)
+         {
+             if (params->simulations & DWRITE_FONT_SIMULATIONS_BOLD)
+-                embolden_glyph(glyph, params->emsize);
++                embolden_glyph(glyph, emsize);
+ 
+             /* Includes oblique and user transform. */
+             pFT_Glyph_Transform(glyph, &m, NULL);

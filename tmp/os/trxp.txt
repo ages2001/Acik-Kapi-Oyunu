@@ -1,0 +1,242 @@
+[572031 pid 1148] REXLDR known program C:\REXAPPS\REX\APPS\RUFUS a=00000000 b=00000000
+[578343 pid 1148] REXLDR patched D:\R\GDIPLUS.DLL a=0a280105 b=05010000
+[578937 pid 1148] REXLDR patched D:\R\_REX\RUFUS.ENW a=0a280105 b=05010001
+[579125 pid 1148] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[580625 pid 1612 tid 1596] process start D:\R\RUFUS.EXE a=00000602 b=0000064c err=203
+[580656 pid 1612 tid 1596] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[583859 pid 1612 tid 1596] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[584656 pid 1612 tid 1596] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[587781 pid 1612 tid 1596] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[587796 pid 1612 tid 1596] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[588015 pid 1612 tid 1596] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[588093 pid 1612 tid 1596] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[632203 pid 1612 tid 1596] process end ExitProcess a=0000064c b=00000000 err=203
+[662984 pid 1740] REXLDR: another way of preparing programs 36DBBA68 a=00000000 b=00000000
+[663453 pid 1740] REXLDR patched D:\R\_REX\CRTEST.ENW a=0a280105 b=05010000
+[663578 pid 1740] REXLDR in place D:\R\CRTEST.EXE a=00000000 b=00000000
+[663875 pid 1780 tid 1064] process start D:\R\CRTEST.EXE a=00000601 b=000006f4 err=203
+[663890 pid 1780 tid 1064] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=203
+[664781 pid 1780 tid 1064] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=126
+[664828 pid 1780 tid 1064] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[665765 pid 1780 tid 1064] process end ExitProcess a=000006f4 b=00000000 err=203
+[246125 pid 456] REXLDR: another way of preparing programs 00831A96 a=00000000 b=00000000
+[246171 pid 456] REXLDR patches again (older REX) D:\R\GDIPLUS.DLL a=00000000 b=00000000
+[246890 pid 456] REXLDR patched D:\R\GDIPLUS.DLL a=0a280105 b=05010000
+[247031 pid 456] REXLDR patched D:\R\_REX\CRTEST2.ENW a=0a280105 b=05010000
+[247234 pid 456] REXLDR in place D:\R\CRTEST2.EXE a=00000000 b=00000000
+[247765 pid 496 tid 600] process start D:\R\CRTEST2.EXE a=00000601 b=000001f0 err=203
+[247765 pid 496 tid 600] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=203
+[248125 pid 496 tid 600] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=126
+[248312 pid 496 tid 600] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[249656 pid 672] REXLDR patched C:\REXAPPS\REX\_REX\REXNET.DNW a=0a280105 b=05010000
+[249703 pid 496 tid 600] REXLDR /PREP C:\REXAPPS\REX\REXNET.DLL a=00000000 b=00000000 err=0
+[249953 pid 496 tid 600] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[250046 pid 496] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[250062 pid 496] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[250343 pid 496 tid 600] a signature this system cannot read: checked by REXNET  a=00000000 b=00000000 err=234
+[250343 pid 496 tid 600] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=126
+[250359 pid 496] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[250359 pid 496] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[250453 pid 496 tid 600] a signature this system cannot read: checked by REXNET  a=00000000 b=00000000 err=234
+[250468 pid 496 tid 600] process end ExitProcess a=000001f0 b=00000000 err=203
+[300203 pid 952] REXLDR in place D:\R\CRTEST2.EXE a=00000001 b=00000000
+[300406 pid 964 tid 948] process start D:\R\CRTEST2.EXE a=00000601 b=000003c4 err=203
+[300421 pid 964 tid 948] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=203
+[301125 pid 964 tid 948] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[301187 pid 964] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[301187 pid 964] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[301281 pid 964 tid 948] a signature this system cannot read: checked by REXNET  a=80096010 b=00000000 err=2148098064
+[301296 pid 964] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[301296 pid 964] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[301359 pid 964 tid 948] a signature this system cannot read: checked by REXNET  a=80096010 b=00000000 err=2148098064
+[301390 pid 964 tid 948] process end ExitProcess a=000003c4 b=00000000 err=203
+[332156 pid 1012] REXLDR prepares again (older REX) D:\R\RUFUS.EXE a=00000000 b=00000000
+[333437 pid 1012] REXLDR patched D:\R\_REX\RUFUS.ENW a=0a280105 b=05010001
+[333468 pid 1012] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[333765 pid 1032 tid 1040] process start D:\R\RUFUS.EXE a=00000602 b=00000408 err=203
+[333796 pid 1032 tid 1040] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[336125 pid 1032 tid 1040] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[336703 pid 1032 tid 1040] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[337500 pid 1032 tid 1040] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[337500 pid 1032 tid 1040] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[337531 pid 1032 tid 1040] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[337546 pid 1032 tid 1040] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[341562 pid 1032 tid 1040] CRASH code c0000005 at kernel32.dll+168e, info 00000001 00000000  a=00000000 b=00000000 err=0
+[341578 pid 1032 tid 1040] CRASH eax=00000000 ebx=00000000 ecx=00000000 edx=7c90e4f4 esi=00000000 edi=00000000 ebp=0012d868 esp=0012d838  a=00000000 b=00000000 err=0
+[341578 pid 1032 tid 1040] CRASH stack esp+24: kernel32.dll+39ac0  a=00000000 b=00000000 err=0
+[341593 pid 1032 tid 1040] CRASH stack esp+28: kernel32.dll+10b40  a=00000000 b=00000000 err=0
+[341593 pid 1032 tid 1040] CRASH stack esp+34: RUFUS.EXE+99f0  a=00000000 b=00000000 err=87
+[341593 pid 1032 tid 1040] CRASH stack esp+64: ntdll.dll+101  a=00000000 b=00000000 err=87
+[341593 pid 1032 tid 1040] CRASH stack esp+7c: RUFUS.EXE+1c3a46  a=00000000 b=00000000 err=87
+[341593 pid 1032 tid 1040] CRASH stack esp+2b0: ntdll.dll+d26c  a=00000000 b=00000000 err=87
+[341593 pid 1032 tid 1040] CRASH stack esp+2b4: kernel32.dll+1675  a=00000000 b=00000000 err=87
+[341593 pid 1032 tid 1040] CRASH stack esp+2dc: kernel32.dll+1698  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+304: kernel32.dll+39ac0  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+308: kernel32.dll+10b40  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+310: kernel32.dll+1698  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+32c: RUFUS.EXE+5653d  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+348: RUFUS.EXE+146fd0  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+34c: RUFUS.EXE+1531f4  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+350: RUFUS.EXE+1531f8  a=00000000 b=00000000 err=87
+[341609 pid 1032 tid 1040] CRASH stack esp+354: RUFUS.EXE+153200  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+358: RUFUS.EXE+153208  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+35c: RUFUS.EXE+153210  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+360: RUFUS.EXE+153218  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+364: RUFUS.EXE+153224  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+368: RUFUS.EXE+153230  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+36c: RUFUS.EXE+153238  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+370: RUFUS.EXE+153244  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+374: RUFUS.EXE+153250  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+378: RUFUS.EXE+153258  a=00000000 b=00000000 err=87
+[341625 pid 1032 tid 1040] CRASH stack esp+37c: RUFUS.EXE+153260  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+380: RUFUS.EXE+153268  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+384: RUFUS.EXE+153270  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+388: RUFUS.EXE+153278  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+38c: USER32.dll+199ff  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+390: RUFUS.EXE+153290  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+394: RUFUS.EXE+153298  a=00000000 b=00000000 err=87
+[341640 pid 1032 tid 1040] CRASH stack esp+398: RUFUS.EXE+1532a0  a=00000000 b=00000000 err=87
+[341656 pid 1032 tid 1040] CRASH stack esp+39c: RUFUS.EXE+1532a8  a=00000000 b=00000000 err=87
+[341656 pid 1032 tid 1040] CRASH stack esp+3a0: RUFUS.EXE+1532b0  a=00000000 b=00000000 err=87
+[341656 pid 1032 tid 1040] CRASH stack esp+3a4: RUFUS.EXE+1532b8  a=00000000 b=00000000 err=87
+[341656 pid 1032 tid 1040] CRASH stack esp+3a8: RUFUS.EXE+1532c0  a=00000000 b=00000000 err=87
+[341656 pid 1032 tid 1040] CRASH stack esp+3ac: RUFUS.EXE+1532cc  a=00000000 b=00000000 err=87
+[341671 pid 1032 tid 1040] CRASH stack esp+3b0: RUFUS.EXE+13849c  a=00000000 b=00000000 err=87
+[341671 pid 1032 tid 1040] CRASH stack esp+3b4: RUFUS.EXE+15331c  a=00000000 b=00000000 err=87
+[341671 pid 1032 tid 1040] CRASH stack esp+3b8: RUFUS.EXE+153328  a=00000000 b=00000000 err=87
+[341671 pid 1032 tid 1040] CRASH stack esp+3bc: RUFUS.EXE+153330  a=00000000 b=00000000 err=87
+[341671 pid 1032 tid 1040] CRASH stack esp+3c0: RUFUS.EXE+15333c  a=00000000 b=00000000 err=87
+[341687 pid 1032 tid 1040] CRASH stack esp+3c4: RUFUS.EXE+153344  a=00000000 b=00000000 err=87
+[341687 pid 1032 tid 1040] CRASH stack esp+3c8: RUFUS.EXE+15334c  a=00000000 b=00000000 err=87
+[341687 pid 1032 tid 1040] CRASH stack esp+3cc: RUFUS.EXE+153354  a=00000000 b=00000000 err=87
+[341687 pid 1032 tid 1040] CRASH stack esp+3d0: RUFUS.EXE+15335c  a=00000000 b=00000000 err=87
+[341687 pid 1032 tid 1040] CRASH stack esp+3d4: RUFUS.EXE+1532d8  a=00000000 b=00000000 err=87
+[118734 pid 140] REXLDR: another way of preparing programs E8C3565B a=00000000 b=00000000
+[118843 pid 140] REXLDR prepares again (older REX) D:\R\RUFUS.EXE a=00000000 b=00000000
+[122031 pid 140] REXLDR patches again (older REX) D:\R\GDIPLUS.DLL a=00000000 b=00000000
+[125453 pid 140] REXLDR patched D:\R\GDIPLUS.DLL a=0a280105 b=05010000
+[126203 pid 140] REXLDR patched D:\R\_REX\RUFUS.ENW a=0a280105 b=05010001
+[126828 pid 140] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[128812 pid 212 tid 228] process start D:\R\RUFUS.EXE a=00000602 b=000000d4 err=203
+[128828 pid 212 tid 228] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[130468 pid 212 tid 228] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[130765 pid 212 tid 228] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[131859 pid 212 tid 228] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[131859 pid 212 tid 228] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[131906 pid 212 tid 228] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[131921 pid 212 tid 228] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[131953 pid 212 tid 228] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[135546 pid 212 tid 228] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[135562 pid 212 tid 228] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[137734 pid 212 tid 228] LoadLibrary failed C:\WINDOWS\system32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[208390 pid 212 tid 228] process end ExitProcess a=000000d4 b=00000000 err=203
+[172125 pid 200] REXLDR: another way of preparing programs F4028C5E a=00000000 b=00000000
+[172203 pid 200] REXLDR prepares again (older REX) D:\R\RUFUS.EXE a=00000000 b=00000000
+[174359 pid 200] REXLDR patches again (older REX) D:\R\GDIPLUS.DLL a=00000000 b=00000000
+[175875 pid 200] REXLDR patched D:\R\GDIPLUS.DLL a=0a280105 b=05010000
+[176484 pid 200] REXLDR patched D:\R\_REX\RUFUS.ENW a=0a280105 b=05010001
+[177078 pid 200] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[180109 pid 368 tid 372] process start D:\R\RUFUS.EXE a=00000602 b=00000170 err=203
+[180125 pid 368 tid 372] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[182421 pid 368 tid 372] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[183375 pid 368 tid 372] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[184750 pid 368 tid 372] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[184750 pid 368 tid 372] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[184796 pid 368 tid 372] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[184812 pid 368 tid 372] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[184812 pid 368 tid 372] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[188250 pid 368 tid 372] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[188265 pid 368 tid 372] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[191328 pid 368 tid 372] LoadLibrary failed C:\WINDOWS\system32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[235078 pid 368 tid 372] process end ExitProcess a=00000170 b=00000000 err=203
+[352734 pid 1028] REXLDR in place D:\R\RUFUS.EXE a=00000001 b=00000000
+[354593 pid 1016 tid 1000] process start D:\R\RUFUS.EXE a=00000602 b=000003f8 err=203
+[354656 pid 1016 tid 1000] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[356765 pid 1016 tid 1000] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[357218 pid 1016 tid 1000] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[358953 pid 1016 tid 1000] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[358953 pid 1016 tid 1000] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[359031 pid 1016 tid 1000] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[359062 pid 1016 tid 1000] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[359078 pid 1016 tid 1000] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[362078 pid 1016 tid 1000] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[362093 pid 1016 tid 1000] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[365187 pid 1016 tid 1000] LoadLibrary failed C:\WINDOWS\system32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[402343 pid 1016 tid 1000] process end ExitProcess a=000003f8 b=00000000 err=203
+[438515 pid 1448] REXLDR in place D:\R\RUFUS.EXE a=00000001 b=00000000
+[439500 pid 1568 tid 488] process start D:\R\RUFUS.EXE a=00000602 b=00000620 err=203
+[439546 pid 1568 tid 488] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[440515 pid 1568 tid 488] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[440906 pid 1568 tid 488] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[441734 pid 1568 tid 488] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[441734 pid 1568 tid 488] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[441781 pid 1568 tid 488] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[441796 pid 1568 tid 488] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[441812 pid 1568 tid 488] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[444468 pid 1568 tid 488] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[444484 pid 1568 tid 488] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[447375 pid 1568 tid 488] LoadLibrary failed C:\WINDOWS\system32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[475515 pid 1568 tid 488] process end ExitProcess a=00000620 b=00000000 err=203
+[124390 pid 244] REXLDR in place D:\R\RUFUS.EXE a=00000001 b=00000000
+[125484 pid 348 tid 352] process start D:\R\RUFUS.EXE a=00000602 b=0000015c err=203
+[125500 pid 348 tid 352] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[128171 pid 348 tid 352] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[129500 pid 348 tid 352] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[131187 pid 348 tid 352] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[131187 pid 348 tid 352] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[131296 pid 348 tid 352] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[131359 pid 348 tid 352] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[131375 pid 348 tid 352] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[136390 pid 348 tid 352] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[136406 pid 348 tid 352] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[139984 pid 348 tid 352] LoadLibrary failed C:\WINDOWS\system32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[344375 pid 348 tid 352] process end ExitProcess a=0000015c b=00000000 err=203
+[153687 pid 368] REXLDR in place D:\R\RUFUS.EXE a=00000001 b=00000000
+[154453 pid 380 tid 320] process start D:\R\RUFUS.EXE a=00000602 b=0000017c err=203
+[154468 pid 380 tid 320] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[155421 pid 380 tid 320] GetProcAddress: none FlsGetValue2 a=7c800000 b=00000000 err=127
+[155687 pid 380 tid 320] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[156859 pid 380 tid 320] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[156859 pid 380 tid 320] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[156906 pid 380 tid 320] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[156937 pid 380 tid 320] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[156937 pid 380 tid 320] a program of later Windows' system folder: REXNONE.EXE shown C:\WINDOWS\system32\bcdboot.exe a=00000000 b=00000000 err=2
+[158937 pid 380 tid 320] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[158953 pid 380 tid 320] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[161890 pid 380 tid 320] LoadLibrary failed C:\WINDOWS\system32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[227843 pid 380 tid 620] DeviceIoControl refused: code, error  a=00090083 b=00000057 err=87
+[254234 pid 380 tid 620] DeviceIoControl refused: code, error  a=0009001c b=0000009e err=158
+[255875 pid 380 tid 320] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[255937 pid 380 tid 320] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[259296 pid 380 tid 320] DeviceIoControl refused: code, error  a=00220484 b=00000001 err=1
+[259328 pid 380 tid 320] DeviceIoControl refused: code, error  a=0022045c b=00000001 err=1
+[283593 pid 380 tid 320] process end ExitProcess a=0000017c b=00000000 err=203
+[334078 pid 1860] REXLDR known program C:\REXAPPS\REX\APPS\BOOTICE a=00000000 b=00000000
+[337109 pid 1860] REXLDR patched D:\R\_REX\BOOTICE.ENW a=0a280105 b=05010000
+[337296 pid 1860] REXLDR in place D:\R\BOOTICE.EXE a=00000000 b=00000000
+[338609 pid 1848 tid 1592] process start D:\R\BOOTICE.EXE a=00000501 b=00000738 err=203
+[338640 pid 1848 tid 1592] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=203
+[340687 pid 1848 tid 1592] DeviceIoControl refused: code, error  a=002d1080 b=00000001 err=1
+[342609 pid 1848 tid 1592] LoadLibrary failed virtdisk.dll a=00000002 b=00000000 err=2
+[632718 pid 1848 tid 1592] process end ExitProcess a=00000738 b=00000000 err=203
+[656406 pid 2044] REXLDR patched A:\GDIPLUS.DLL a=0a280105 b=05010000
+[657156 pid 2044] REXLDR patched A:\_REX\SMARTST.ENW a=0a280105 b=05010000
+[657250 pid 2044] REXLDR could not renew A:\REXSHIM.DLL a=00000070 b=00000070
+[657421 pid 2044] REXLDR in place A:\SMARTST.EXE a=00000000 b=00000000
+[1051718 pid 944] REXLDR patched A:\GDIPLUS.DLL a=0a280105 b=05010000
+[1052500 pid 944] REXLDR patched A:\_REX\DRVLIST.ENW a=0a280105 b=05010000
+[1052593 pid 944] REXLDR could not renew A:\REXSHIM.DLL a=00000070 b=00000070
+[1052843 pid 944] REXLDR could not put the prepared file in place A:\DRVLIST.EXE a=00000070 b=00000000
+[1052843 pid 944] REXLDR in place A:\DRVLIST.EXE a=00000002 b=00000000
+[1122015 pid 1012] REXLDR: runtime DLL, patched before C:\GDIPLUS.DLL a=00000000 b=00000000
+[1122437 pid 1012] REXLDR patched C:\_REX\DRVLIST.ENW a=0a280105 b=05010000
+[1122750 pid 1012] REXLDR in place C:\DRVLIST.EXE a=00000000 b=00000000
+[1123437 pid 960 tid 928] process start C:\DRVLIST.EXE a=00000601 b=000003c0 err=203
+[1123453 pid 960 tid 928] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[1123625 pid 960 tid 928] DeviceIoControl refused: code, error  a=00560000 b=00000001 err=1
+[1123625 pid 960 tid 928] DeviceIoControl refused: code, error  a=00560000 b=00000001 err=1
+[1123625 pid 960 tid 928] DeviceIoControl refused: code, error  a=002d1080 b=00000001 err=1
+[1123656 pid 960 tid 928] DeviceIoControl refused: code, error  a=00560000 b=00000001 err=1
+[1123656 pid 960 tid 928] DeviceIoControl refused: code, error  a=00560000 b=00000001 err=1
+[1123656 pid 960 tid 928] DeviceIoControl refused: code, error  a=002d1080 b=00000001 err=1
+[1123687 pid 960 tid 928] process end ExitProcess a=000003c0 b=00000000 err=203

@@ -1,0 +1,42 @@
+ok     SHGetDesktopFolder: 00000000
+ok     the desktop's name: Desktop
+ok     My Computer's list
+ok     My Computer in the desktop: My Computer, attributes B0000000
+ok     its name for parsing: ::{20d04fe0-3aea-1069-a2d8-08002b30309d}
+ok     My Computer as a folder
+ok     My Computer among the desktop's objects: My Computer|Documents|Trash|/
+ok     drive C: in My Computer:  (C:)| (Z:)|Control Panel
+ok     the name of drive C::  (C:)
+ok     folders on drive C:: Program Files|ProgramData|users|windows
+ok     no files in My Computer
+ok     a path parsed: 00000000, attributes F080017F
+ok     its path: C:\users\root\Temp\NSPT
+ok     My Computer is above it
+ok     a path that is not there: 80070002
+ok     bound to the folder: 00000000
+ok     IPersistFolder2: C:\users\root\Temp\NSPT
+FAILED three visible objects: A.DAT|B.TXT|NEW.TXT|ZSUB
+FAILED four with the hidden one: A.DAT|B.TXT|HID.TXT|NEW.TXT|ZSUB
+ok     one of them a folder: ZSUB
+FAILED the order: a:b -1 b:a 1 z:a -1 a:a 0 size b:a 1
+ok     the full name: C:\users\root\Temp\NSPT\A.DAT
+ok     a file's attributes: 40400177
+ok     a folder's attributes: F080017F
+FAILED what both have: F080017F
+ok     IShellFolder2
+ok     the columns: File, Size, Type, Modified
+ok     a file's columns: A.DAT, 2 KB, DAT file, 12/22/2026 11:18 AM
+ok     no column 400
+ok     a file's icon: place: 00000000 index 0 flags 0
+ok     a file's icon
+ok     a folder's icon: place: 00000000 index -5 flags 0
+ok     a folder's icon
+FAILED a file as a stream: 80004001, 0 bytes
+ok     a file is no folder
+ok     a path below the folder
+ok     bound two levels down
+ok     SHBindToParent: B.TXT
+FAILED renamed
+FAILED the list skips, is cloned, begins again: 0 0 0
+ok     SHGetFileInfo of My Computer: My Computer
+34 ok, 7 failed

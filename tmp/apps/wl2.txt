@@ -1,0 +1,78 @@
+
+bc [XLMAIN] "Microsoft Excel - Book1" st 15cf0000 at -4,-4-644,484 client 640x483 upd 0,0-0,0 clip(3) 0,4-640,483
+  cc [EXCEL2] "" st 56000000 at -200,-204--200,-178 client 0x26 upd 0,0-0,0 clip(3) 0,0-0,0
+    100 [MsoCommandBar] "Status Bar" st 56000000 at -200,-204-439,-178 client 639x26 upd 0,0-0,0 clip(3) 0,0-0,0
+      128 [MsoWorkPane] "Status Bar" st 56000000 at -200,-204-439,-178 client 639x26 upd 0,0-0,0 clip(3) 0,0-0,0
+        104 [NUIPane] "" st 52000000 at -200,-204-439,-178 client 639x26 upd 0,0-0,0 clip(3) 0,0-0,0
+  c6 [EXCEL2] "" st 56000000 at -200,-204--200,-36 client 0x168 upd 0,0-0,0 clip(3) 0,0-0,0
+    fe [MsoCommandBar] "Ribbon" st 56000000 at -200,-204-439,-36 client 639x168 upd 0,0-0,0 clip(3) 0,0-0,0
+      126 [MsoWorkPane] "Ribbon" st 56000000 at -200,-204-439,-36 client 639x168 upd 0,0-0,0 clip(3) 0,0-0,0
+        d6 [NUIPane] "" st 52000000 at -200,-204-439,-36 client 639x168 upd 0,0-0,0 clip(3) 0,0-0,0
+  ee [EXCELJ] "" st 56000000 at 0,-4-17,18 client 17x22 upd 0,0-0,0 clip(3) 0,4-4,22
+    f0 [NUIScrollbar] "Vertical" st 42000001 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+      f2 [NetUIHWND] "" st 56000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  ec [EXCELI] "" st 56000000 at 0,-4-0,0 client 0x4 upd 0,0-0,0 clip(3) 0,0-0,0
+  ea [EXCEL;] "" st 56000000 at 0,-54-245,-32 client 245x22 upd 0,0-0,0 clip(3) 0,0-0,0
+    f4 [ComboBox] "" st 40000242 at -1,-56-160,-30 client 161x26 upd 0,0-0,0 clip(3) 0,0-0,0
+      f8 [Edit] "" st 50000380 at -1,-56-136,-30 client 137x26 upd 0,0-0,0 clip(3) 0,0-0,0
+  dc [EXCEL<] "" st 56000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+    de [NUIScrollbar] "Vertical" st 52000001 at 0,-23-0,-23 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+      e0 [NetUIHWND] "" st 56000000 at 0,-23-0,-23 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e8 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e6 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e4 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e2 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  ca [EXCEL2] "" st 46000000 at -200,-204--200,-204 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  c8 [EXCEL2] "" st 46000000 at -200,-204--200,-204 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  be [XLDESK] "" st 56000000 at 0,-5-0,-4 client 0x1 upd 0,0-0,0 clip(3) 0,0-0,0
+    112 [EXCEL7] "Book1" st 56cf0000 at -3,-27-99,36 client 94x36 upd 0,0-0,0 clip(3) 0,0-0,0
+      116 [NUIScrollbar] "Vertical" st 52000001 at 79,2-95,16 client 16x14 upd 0,0-0,0 clip(3) 0,0-0,0
+        118 [NetUIHWND] "" st 56000000 at 79,2-95,16 client 16x14 upd 0,0-0,0 clip(3) 0,0-0,0
+      11a [NUIScrollbar] "Horizontal" st 52000000 at 54,16-73,32 client 19x16 upd 0,0-0,0 clip(3) 0,0-0,0
+        11c [NetUIHWND] "" st 56000000 at 54,16-73,32 client 19x16 upd 0,0-0,0 clip(3) 0,0-0,0
+      11e [XLCTL] "" st 50000000 at 73,16-79,32 client 6x16 upd 0,0-0,0 clip(3) 0,0-0,0
+      120 [XLCTL] "" st 50000000 at 79,-4-95,2 client 16x6 upd 0,0-0,0 clip(3) 0,0-0,0
+      122 [XLCTL] "" st 50000000 at 48,16-54,32 client 6x16 upd 0,0-0,0 clip(3) 0,0-0,0
+      114 [ScrollBar] "" st 54000008 at 79,16-95,32 client 16x16 upd 0,0-0,0 clip(3) 0,0-0,0
+    c4 [EXCEL6] "" st 46000000 at 0,-5-0,-5 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  d4 [MsoWorkPane] "MsoWorkPane" st 46000000 at 0,-4-100,96 client 100x100 upd 0,0-0,0 clip(3) 0,0-0,0
+  102 [MsoWorkPane] "MsoWorkPane" st 46000000 at 0,-4-100,96 client 100x100 upd 0,0-0,0 clip(3) 0,0-0,0
+---- after RedrawWindow 485
+bc [XLMAIN] "Microsoft Excel - Book1" st 15cf0000 at -4,-4-644,484 client 640x483 upd 0,0-0,0 clip(3) 0,4-640,483
+  cc [EXCEL2] "" st 56000000 at -200,-204--200,-178 client 0x26 upd 0,0-0,0 clip(3) 0,0-0,0
+    100 [MsoCommandBar] "Status Bar" st 56000000 at -200,-204-439,-178 client 639x26 upd 0,0-0,0 clip(3) 0,0-0,0
+      128 [MsoWorkPane] "Status Bar" st 56000000 at -200,-204-439,-178 client 639x26 upd 0,0-0,0 clip(3) 0,0-0,0
+        104 [NUIPane] "" st 52000000 at -200,-204-439,-178 client 639x26 upd 0,0-0,0 clip(3) 0,0-0,0
+  c6 [EXCEL2] "" st 56000000 at -200,-204--200,-36 client 0x168 upd 0,0-0,0 clip(3) 0,0-0,0
+    fe [MsoCommandBar] "Ribbon" st 56000000 at -200,-204-439,-36 client 639x168 upd 0,0-0,0 clip(3) 0,0-0,0
+      126 [MsoWorkPane] "Ribbon" st 56000000 at -200,-204-439,-36 client 639x168 upd 0,0-0,0 clip(3) 0,0-0,0
+        d6 [NUIPane] "" st 52000000 at -200,-204-439,-36 client 639x168 upd 0,0-0,0 clip(3) 0,0-0,0
+  ee [EXCELJ] "" st 56000000 at 0,-4-17,18 client 17x22 upd 0,0-0,0 clip(3) 0,4-4,22
+    f0 [NUIScrollbar] "Vertical" st 42000001 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+      f2 [NetUIHWND] "" st 56000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  ec [EXCELI] "" st 56000000 at 0,-4-0,0 client 0x4 upd 0,0-0,0 clip(3) 0,0-0,0
+  ea [EXCEL;] "" st 56000000 at 0,-54-245,-32 client 245x22 upd 0,0-0,0 clip(3) 0,0-0,0
+    f4 [ComboBox] "" st 40000242 at -1,-56-160,-30 client 161x26 upd 0,0-0,0 clip(3) 0,0-0,0
+      f8 [Edit] "" st 50000380 at -1,-56-136,-30 client 137x26 upd 0,0-0,0 clip(3) 0,0-0,0
+  dc [EXCEL<] "" st 56000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+    de [NUIScrollbar] "Vertical" st 52000001 at 0,-23-0,-23 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+      e0 [NetUIHWND] "" st 56000000 at 0,-23-0,-23 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e8 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e6 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e4 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  e2 [EXCELH] "" st 46000000 at 0,-4-0,-4 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  ca [EXCEL2] "" st 46000000 at -200,-204--200,-204 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  c8 [EXCEL2] "" st 46000000 at -200,-204--200,-204 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  be [XLDESK] "" st 56000000 at 0,-5-0,-4 client 0x1 upd 0,0-0,0 clip(3) 0,0-0,0
+    112 [EXCEL7] "Book1" st 56cf0000 at -3,-27-99,36 client 94x36 upd 0,0-0,0 clip(3) 0,0-0,0
+      116 [NUIScrollbar] "Vertical" st 52000001 at 79,2-95,16 client 16x14 upd 0,0-0,0 clip(3) 0,0-0,0
+        118 [NetUIHWND] "" st 56000000 at 79,2-95,16 client 16x14 upd 0,0-0,0 clip(3) 0,0-0,0
+      11a [NUIScrollbar] "Horizontal" st 52000000 at 54,16-73,32 client 19x16 upd 0,0-0,0 clip(3) 0,0-0,0
+        11c [NetUIHWND] "" st 56000000 at 54,16-73,32 client 19x16 upd 0,0-0,0 clip(3) 0,0-0,0
+      11e [XLCTL] "" st 50000000 at 73,16-79,32 client 6x16 upd 0,0-0,0 clip(3) 0,0-0,0
+      120 [XLCTL] "" st 50000000 at 79,-4-95,2 client 16x6 upd 0,0-0,0 clip(3) 0,0-0,0
+      122 [XLCTL] "" st 50000000 at 48,16-54,32 client 6x16 upd 0,0-0,0 clip(3) 0,0-0,0
+      114 [ScrollBar] "" st 54000008 at 79,16-95,32 client 16x16 upd 0,0-0,0 clip(3) 0,0-0,0
+    c4 [EXCEL6] "" st 46000000 at 0,-5-0,-5 client 0x0 upd 0,0-0,0 clip(3) 0,0-0,0
+  d4 [MsoWorkPane] "MsoWorkPane" st 46000000 at 0,-4-100,96 client 100x100 upd 0,0-0,0 clip(3) 0,0-0,0
+  102 [MsoWorkPane] "MsoWorkPane" st 46000000 at 0,-4-100,96 client 100x100 upd 0,0-0,0 clip(3) 0,0-0,0

@@ -1,0 +1,1 @@
+while read u; do [ -z "$u" ] && continue; r=$(curl -sSLI --max-time 40 -o /dev/null -w '%{http_code} %{size_download} %header{content-length} %{content_type}' "$u" 2>&1 | tr '\n' ' '); echo "$r  $u"; done

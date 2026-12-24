@@ -1,0 +1,19 @@
+=== \DosDevices\C:\WINNT31\system32\csrss.exe  cr3=05024000
+  tid 72 teb 7ffe5000 stack 439c000-43a0000 eip 771acc17 esp 439fe68 ebp 42abc70
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb winsrv.dll+105b98
+  tid 9 teb 7ffe6000 stack 438c000-4390000 eip 771acc27 esp 438ffb4 ebp 438fff4
+     winsrv.dll+102f87
+  tid 10 teb 7ffe7000 stack 56d000-570000 eip 771acc27 esp 56fd1c ebp 7f471780
+     winsrv.dll+1645a winsrv.dll+9bf4a winsrv.dll+44fe4 winsrv.dll+9c05b winsrv.dll+9c1d1 winsrv.dll+9c267 winsrv.dll+704cb ADVAPI32.dll+101f KERNEL32.dll+19171
+  tid 12 teb 7ffe8000 stack 53d000-540000 eip 771acc27 esp 53fe80 ebp 53fee8
+     KERNEL32.dll+19c4c
+  tid 15 teb 7ffe9000 stack 51e000-520000 eip 771ac947 esp 51fec8 ebp 0
+     
+  tid 16 teb 7ffea000 stack 50e000-510000 eip 771ac947 esp 50ffb8 ebp 50fff4
+     
+  tid 17 teb 7ffeb000 stack 42d000-430000 eip 771acc27 esp 42fe78 ebp 42fee0
+     
+  tid 18 teb 7ffec000 stack 41e000-420000 eip 771acc27 esp 41fd94 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 WINMM.dll+76c0 KERNEL32.dll+10a98 KERNEL32.dll+b562 KERNEL32.dll+b4c0 WINMM.dll+75b9 WINMM.dll+77b9 mmsndsrv.dll+1169
+  tid 19 teb 7ffed000 stack 3ee000-3f0000 eip 771acc17 esp 3effcc ebp 0
+     winsrv.dll+1003ff

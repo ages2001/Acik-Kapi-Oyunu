@@ -1,0 +1,11 @@
+WindowFromPoint(431,453) = 0002003E
+* 0002003E id     0 Shell_TrayWnd            -2, 452 -  642, 482 vis on  style 96840000 ex 00000188 ''
+    0002003C id   304 Button                    2, 456 -   57, 478 vis on  style 54000D80 ex 00000000 ''
+    00020038 id   303 TrayNotifyWnd           544, 456 -  638, 478 vis on  style 56000000 ex 00020000 ''
+      0002003A id   303 TrayClockWClass         569, 458 -  636, 478 vis on  style 54000000 ex 00000000 '8:32 AM'
+      00020036 id     0 ToolbarWindow32         547, 457 -  568, 477 vis on  style 56008B4D ex 00000080 ''
+    00030022 id 40965 ReBarWindow32            62, 456 -  542, 478 vis on  style 5600B64D ex 00000080 ''
+      0001004C id     0 MSTaskSwWClass          155, 456 -  538, 478 vis on  style 56010000 ex 00000000 ''
+        0001004E id     1 SysTabControl32         155, 456 -  538, 478 vis on  style 5600A704 ex 00000000 ''
+      0001004A id     0 ToolbarWindow32          71, 456 -  140, 478 vis on  style 56018B4D ex 00000080 ''
+end

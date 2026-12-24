@@ -1,0 +1,53 @@
+no function: 00000000 error 1427
+one thread: 00000000 error 1429
+hooks 3c2e68b0 3c2e68c0 3c2e68d0
+first  100 vk 41 scan 1e fl 0
+second 100 vk 41: next says 1
+first  101 vk 41 scan 1e fl 80
+second 101 vk 41: next says 1
+first  100 vk 42 scan 30 fl 0
+second 100 vk 42: next says 0
+window 100 42
+window 102 62
+first  101 vk 42 scan 30 fl 80
+second 101 vk 42: next says 0
+first  100 vk a0 scan 2a fl 0
+second 100 vk a0: next says 0
+window 100 10
+first  100 vk 43 scan 2e fl 0
+second 100 vk 43: next says 0
+window 100 43
+window 102 43
+first  101 vk 43 scan 2e fl 80
+second 101 vk 43: next says 0
+first  101 vk a0 scan 2a fl 80
+second 101 vk a0: next says 0
+first  104 vk a4 scan 38 fl 20
+second 104 vk a4: next says 0
+first  104 vk 77 scan 42 fl 20
+second 104 vk 77: next says 0
+first  105 vk 77 scan 42 fl a0
+second 105 vk 77: next says 0
+first  101 vk a4 scan 38 fl 80
+second 101 vk a4: next says 0
+mouse 201 at 150,180
+window: button
+mouse 202 at 150,180
+first  100 vk 74 scan 3f fl 0
+second 100 vk 74: next says 0
+window 100 74
+unhook 0 1
+first  101 vk 74 scan 3f fl 80
+first  100 vk 41 scan 1e fl 0
+first  101 vk 41 scan 1e fl 80
+first  100 vk 42 scan 30 fl 0
+window 100 42
+window 102 62
+first  101 vk 42 scan 30 fl 80
+first  100 vk 27 scan 4d fl 1
+window 100 27
+first  101 vk 27 scan 4d fl 81
+first  100 vk 1b scan 1 fl 0
+window 100 1b
+unhook 1 1
+counts 21 13 moves 1 buttons 2 arrived 10

@@ -1,0 +1,3 @@
+[50191716 pid 364] REXDX Direct3D 8: device 320x240 format 22, in a window, depth buffer no
+[50198636 pid 364] REXDX 4 frames in 5134 ms; per frame: 278 ms drawing (11 calls, 680 primitives), 171 ms showing, 0 ms waiting
+[50204973 pid 364] REXDX 5 frames in 6337 ms; per frame: 387 ms drawing (13 calls, 28 primitives), 1 ms showing, 0 ms waiting

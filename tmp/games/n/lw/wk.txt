@@ -1,0 +1,363 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+Compiled from "WindowsKeyboard.java"
+final class org.lwjgl.opengl.WindowsKeyboard {
+  private final byte[] key_down_buffer;
+
+  private final byte[] virt_key_down_buffer;
+
+  private final org.lwjgl.opengl.EventQueue event_queue;
+
+  private final java.nio.ByteBuffer tmp_event;
+
+  private boolean has_retained_event;
+
+  private int retained_key_code;
+
+  private byte retained_state;
+
+  private int retained_char;
+
+  private long retained_millis;
+
+  private boolean retained_repeat;
+
+  org.lwjgl.opengl.WindowsKeyboard() throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: sipush        256
+       8: newarray       byte
+      10: putfield      #2                  // Field key_down_buffer:[B
+      13: aload_0
+      14: sipush        256
+      17: newarray       byte
+      19: putfield      #3                  // Field virt_key_down_buffer:[B
+      22: aload_0
+      23: new           #4                  // class org/lwjgl/opengl/EventQueue
+      26: dup
+      27: bipush        18
+      29: invokespecial #5                  // Method org/lwjgl/opengl/EventQueue."<init>":(I)V
+      32: putfield      #6                  // Field event_queue:Lorg/lwjgl/opengl/EventQueue;
+      35: aload_0
+      36: bipush        18
+      38: invokestatic  #7                  // Method java/nio/ByteBuffer.allocate:(I)Ljava/nio/ByteBuffer;
+      41: putfield      #8                  // Field tmp_event:Ljava/nio/ByteBuffer;
+      44: return
+
+  private static native boolean isWindowsNT();
+
+  boolean isKeyDown(int);
+    Code:
+       0: aload_0
+       1: getfield      #2                  // Field key_down_buffer:[B
+       4: iload_1
+       5: baload
+       6: iconst_1
+       7: if_icmpne     14
+      10: iconst_1
+      11: goto          15
+      14: iconst_0
+      15: ireturn
+
+  void poll(java.nio.ByteBuffer);
+    Code:
+       0: aload_0
+       1: bipush        42
+       3: invokevirtual #9                  // Method isKeyDown:(I)Z
+       6: ifeq          30
+       9: sipush        160
+      12: invokestatic  #10                 // Method isKeyPressedAsync:(I)Z
+      15: ifne          30
+      18: aload_0
+      19: bipush        16
+      21: bipush        42
+      23: iconst_0
+      24: iconst_0
+      25: lconst_0
+      26: iconst_0
+      27: invokevirtual #11                 // Method handleKey:(IIZBJZ)V
+      30: aload_0
+      31: bipush        54
+      33: invokevirtual #9                  // Method isKeyDown:(I)Z
+      36: ifeq          60
+      39: sipush        161
+      42: invokestatic  #10                 // Method isKeyPressedAsync:(I)Z
+      45: ifne          60
+      48: aload_0
+      49: bipush        16
+      51: bipush        54
+      53: iconst_0
+      54: iconst_0
+      55: lconst_0
+      56: iconst_0
+      57: invokevirtual #11                 // Method handleKey:(IIZBJZ)V
+      60: aload_1
+      61: invokevirtual #12                 // Method java/nio/ByteBuffer.position:()I
+      64: istore_2
+      65: aload_1
+      66: aload_0
+      67: getfield      #2                  // Field key_down_buffer:[B
+      70: invokevirtual #13                 // Method java/nio/ByteBuffer.put:([B)Ljava/nio/ByteBuffer;
+      73: pop
+      74: aload_1
+      75: iload_2
+      76: invokevirtual #14                 // Method java/nio/ByteBuffer.position:(I)Ljava/nio/Buffer;
+      79: pop
+      80: return
+
+  private static native int MapVirtualKey(int, int);
+
+  private static native int ToUnicode(int, int, java.nio.ByteBuffer, java.nio.CharBuffer, int, int);
+
+  private static native int ToAscii(int, int, java.nio.ByteBuffer, java.nio.ByteBuffer, int);
+
+  private static native int GetKeyboardState(java.nio.ByteBuffer);
+
+  private static native short GetKeyState(int);
+
+  private static native short GetAsyncKeyState(int);
+
+  private void putEvent(int, byte, int, long, boolean);
+    Code:
+       0: aload_0
+       1: getfield      #8                  // Field tmp_event:Ljava/nio/ByteBuffer;
+       4: invokevirtual #15                 // Method java/nio/ByteBuffer.clear:()Ljava/nio/Buffer;
+       7: pop
+       8: aload_0
+       9: getfield      #8                  // Field tmp_event:Ljava/nio/ByteBuffer;
+      12: iload_1
+      13: invokevirtual #16                 // Method java/nio/ByteBuffer.putInt:(I)Ljava/nio/ByteBuffer;
+      16: iload_2
+      17: invokevirtual #17                 // Method java/nio/ByteBuffer.put:(B)Ljava/nio/ByteBuffer;
+      20: iload_3
+      21: invokevirtual #16                 // Method java/nio/ByteBuffer.putInt:(I)Ljava/nio/ByteBuffer;
+      24: lload         4
+      26: ldc2_w        #18                 // long 1000000l
+      29: lmul
+      30: invokevirtual #20                 // Method java/nio/ByteBuffer.putLong:(J)Ljava/nio/ByteBuffer;
+      33: iload         6
+      35: ifeq          42
+      38: iconst_1
+      39: goto          43
+      42: iconst_0
+      43: invokevirtual #17                 // Method java/nio/ByteBuffer.put:(B)Ljava/nio/ByteBuffer;
+      46: pop
+      47: aload_0
+      48: getfield      #8                  // Field tmp_event:Ljava/nio/ByteBuffer;
+      51: invokevirtual #21                 // Method java/nio/ByteBuffer.flip:()Ljava/nio/Buffer;
+      54: pop
+      55: aload_0
+      56: getfield      #6                  // Field event_queue:Lorg/lwjgl/opengl/EventQueue;
+      59: aload_0
+      60: getfield      #8                  // Field tmp_event:Ljava/nio/ByteBuffer;
+      63: invokevirtual #22                 // Method org/lwjgl/opengl/EventQueue.putEvent:(Ljava/nio/ByteBuffer;)Z
+      66: pop
+      67: return
+
+  private static int translateExtended(int, int, boolean);
+    Code:
+       0: iload_0
+       1: tableswitch   { // 16 to 18
+                    16: 28
+                    17: 44
+                    18: 58
+               default: 72
+          }
+      28: iload_1
+      29: bipush        54
+      31: if_icmpne     40
+      34: sipush        161
+      37: goto          43
+      40: sipush        160
+      43: ireturn
+      44: iload_2
+      45: ifeq          54
+      48: sipush        163
+      51: goto          57
+      54: sipush        162
+      57: ireturn
+      58: iload_2
+      59: ifeq          68
+      62: sipush        165
+      65: goto          71
+      68: sipush        164
+      71: ireturn
+      72: iload_0
+      73: ireturn
+
+  private void flushRetained();
+    Code:
+       0: aload_0
+       1: getfield      #23                 // Field has_retained_event:Z
+       4: ifeq          36
+       7: aload_0
+       8: iconst_0
+       9: putfield      #23                 // Field has_retained_event:Z
+      12: aload_0
+      13: aload_0
+      14: getfield      #24                 // Field retained_key_code:I
+      17: aload_0
+      18: getfield      #25                 // Field retained_state:B
+      21: aload_0
+      22: getfield      #26                 // Field retained_char:I
+      25: aload_0
+      26: getfield      #27                 // Field retained_millis:J
+      29: aload_0
+      30: getfield      #28                 // Field retained_repeat:Z
+      33: invokespecial #29                 // Method putEvent:(IBIJZ)V
+      36: return
+
+  private static boolean isKeyPressed(int);
+    Code:
+       0: iload_0
+       1: iconst_1
+       2: iand
+       3: iconst_1
+       4: if_icmpne     11
+       7: iconst_1
+       8: goto          12
+      11: iconst_0
+      12: ireturn
+
+  private static boolean isKeyPressedAsync(int);
+    Code:
+       0: iload_0
+       1: invokestatic  #30                 // Method GetAsyncKeyState:(I)S
+       4: ldc           #31                 // int 32768
+       6: iand
+       7: ifeq          14
+      10: iconst_1
+      11: goto          15
+      14: iconst_0
+      15: ireturn
+
+  void releaseAll(long);
+    Code:
+       0: iconst_0
+       1: istore_3
+       2: iload_3
+       3: aload_0
+       4: getfield      #3                  // Field virt_key_down_buffer:[B
+       7: arraylength
+       8: if_icmpge     39
+      11: aload_0
+      12: getfield      #3                  // Field virt_key_down_buffer:[B
+      15: iload_3
+      16: baload
+      17: invokestatic  #32                 // Method isKeyPressed:(I)Z
+      20: ifeq          33
+      23: aload_0
+      24: iload_3
+      25: iconst_0
+      26: iconst_0
+      27: iconst_0
+      28: lload_1
+      29: iconst_0
+      30: invokevirtual #11                 // Method handleKey:(IIZBJZ)V
+      33: iinc          3, 1
+      36: goto          2
+      39: return
+
+  void handleKey(int, int, boolean, byte, long, boolean);
+    Code:
+       0: iload_1
+       1: iload_2
+       2: iload_3
+       3: invokestatic  #33                 // Method translateExtended:(IIZ)I
+       6: istore_1
+       7: iload         7
+       9: ifne          30
+      12: iload         4
+      14: invokestatic  #32                 // Method isKeyPressed:(I)Z
+      17: aload_0
+      18: getfield      #3                  // Field virt_key_down_buffer:[B
+      21: iload_1
+      22: baload
+      23: invokestatic  #32                 // Method isKeyPressed:(I)Z
+      26: if_icmpne     30
+      29: return
+      30: aload_0
+      31: invokespecial #34                 // Method flushRetained:()V
+      34: aload_0
+      35: iconst_1
+      36: putfield      #23                 // Field has_retained_event:Z
+      39: iload_1
+      40: invokestatic  #35                 // Method org/lwjgl/opengl/WindowsKeycodes.mapVirtualKeyToLWJGLCode:(I)I
+      43: istore        8
+      45: iload         8
+      47: aload_0
+      48: getfield      #2                  // Field key_down_buffer:[B
+      51: arraylength
+      52: if_icmpge     86
+      55: aload_0
+      56: getfield      #2                  // Field key_down_buffer:[B
+      59: iload         8
+      61: iload         4
+      63: bastore
+      64: iload         7
+      66: aload_0
+      67: getfield      #3                  // Field virt_key_down_buffer:[B
+      70: iload_1
+      71: baload
+      72: invokestatic  #32                 // Method isKeyPressed:(I)Z
+      75: iand
+      76: istore        7
+      78: aload_0
+      79: getfield      #3                  // Field virt_key_down_buffer:[B
+      82: iload_1
+      83: iload         4
+      85: bastore
+      86: aload_0
+      87: iload         8
+      89: putfield      #24                 // Field retained_key_code:I
+      92: aload_0
+      93: iload         4
+      95: putfield      #25                 // Field retained_state:B
+      98: aload_0
+      99: lload         5
+     101: putfield      #27                 // Field retained_millis:J
+     104: aload_0
+     105: iconst_0
+     106: putfield      #26                 // Field retained_char:I
+     109: aload_0
+     110: iload         7
+     112: putfield      #28                 // Field retained_repeat:Z
+     115: return
+
+  void handleChar(int, long, boolean);
+    Code:
+       0: aload_0
+       1: getfield      #23                 // Field has_retained_event:Z
+       4: ifeq          18
+       7: aload_0
+       8: getfield      #26                 // Field retained_char:I
+      11: ifeq          18
+      14: aload_0
+      15: invokespecial #34                 // Method flushRetained:()V
+      18: aload_0
+      19: getfield      #23                 // Field has_retained_event:Z
+      22: ifne          38
+      25: aload_0
+      26: iconst_0
+      27: iconst_0
+      28: iload_1
+      29: lload_2
+      30: iload         4
+      32: invokespecial #29                 // Method putEvent:(IBIJZ)V
+      35: goto          43
+      38: aload_0
+      39: iload_1
+      40: putfield      #26                 // Field retained_char:I
+      43: return
+
+  void read(java.nio.ByteBuffer);
+    Code:
+       0: aload_0
+       1: invokespecial #34                 // Method flushRetained:()V
+       4: aload_0
+       5: getfield      #6                  // Field event_queue:Lorg/lwjgl/opengl/EventQueue;
+       8: aload_1
+       9: invokevirtual #36                 // Method org/lwjgl/opengl/EventQueue.copyEvents:(Ljava/nio/ByteBuffer;)V
+      12: return
+}

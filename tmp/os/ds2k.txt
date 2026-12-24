@@ -1,0 +1,757 @@
+GetVersion 08930005  SETUPAPI yes  CFGMGR32 yes
+
+== interfaces DISK: list
+  0:
+    path \\?\scsi#disk&ven_qemu_har&prod_ddisk&rev_2.5+#4&38921def&0&000#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 0 partition 0
+    device SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&38921DEF&0&000  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Disk drive
+      HARDWAREID             SCSI\DiskQEMU_HARDDISK___________2.5+ | SCSI\DiskQEMU_HARDDISK___________ | SCSI\DiskQEMU_HAR | SCSI\QEMU_HARDDISK___________2 | QEMU_HARDDISK___________2 | GenDisk
+      COMPATIBLEIDS          SCSI\Disk | SCSI\RAW
+      UNUSED0                error E0000209
+      SERVICE                disk
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 {4D36E967-E325-11CE-BFC1-08002BE10318}\0001
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           QEMU HAR DDISK SCSI Disk Device
+      LOCATION_INFORMATION   Bus Number 0, Target ID 0, LUN 0
+      PDO_NAME               \Device\Scsi\AHCINT1Port2Path0Target0Lun0
+      CAPABILITIES           00000060
+      ENUMERATOR_NAME        SCSI
+      ADDRESS                00000000
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02\3&267A616A&0&18  [status 0180400A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  1:
+    path \\?\scsi#disk&ven_qemu_har&prod_ddisk&rev_2.5+#4&38921def&0&010#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 1 partition 0
+    device SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&38921DEF&0&010  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Disk drive
+      HARDWAREID             SCSI\DiskQEMU_HARDDISK___________2.5+ | SCSI\DiskQEMU_HARDDISK___________ | SCSI\DiskQEMU_HAR | SCSI\QEMU_HARDDISK___________2 | QEMU_HARDDISK___________2 | GenDisk
+      COMPATIBLEIDS          SCSI\Disk | SCSI\RAW
+      UNUSED0                error E0000209
+      SERVICE                disk
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 {4D36E967-E325-11CE-BFC1-08002BE10318}\0002
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           QEMU HAR DDISK SCSI Disk Device
+      LOCATION_INFORMATION   Bus Number 0, Target ID 1, LUN 0
+      PDO_NAME               \Device\Scsi\AHCINT1Port2Path0Target1Lun0
+      CAPABILITIES           00000060
+      ENUMERATOR_NAME        SCSI
+      ADDRESS                00000001
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02\3&267A616A&0&18  [status 0180400A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  2:
+    path \\?\usbstor#disk&ven_qemu&prod_qemu_harddisk&rev_2.5+#6&16bf0637&0#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 2 partition 0
+    device USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\6&16BF0637&0  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Disk drive
+      HARDWAREID             USBSTOR\DiskQEMU____QEMU_HARDDISK___2.5+ | USBSTOR\DiskQEMU____QEMU_HARDDISK___ | USBSTOR\DiskQEMU____ | USBSTOR\QEMU____QEMU_HARDDISK___2 | QEMU____QEMU_HARDDISK___2 | USBSTOR\GenDisk | GenDisk
+      COMPATIBLEIDS          USBSTOR\Disk | USBSTOR\RAW
+      UNUSED0                error E0000209
+      SERVICE                disk
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 {4D36E967-E325-11CE-BFC1-08002BE10318}\0003
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           QEMU QEMU HARDDISK USB Device
+      PDO_NAME               \Device\00000019
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        USBSTOR
+      ADDRESS                00000001
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent USB\VID_46F4&PID_0001\REX00000001  [status 0180600A problem 0]
+      parent USB\ROOT_HUB\4&2BAF735&0  [status 0180200A problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&20  [status 0180600A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+      child  STORAGE\REMOVABLEMEDIA\7&3134BFEB&0&RM  [status 0180200A problem 0]
+  devices: 3, then error 259
+
+== interfaces CDROM: list
+  0:
+    path \\?\scsi#cdrom&ven_qemu_dvd&prod_-rom&rev_2.5+#4&38921def&0&020#{53f56308-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 2 number 0 partition -1
+    device SCSI\CDROM&VEN_QEMU_DVD&PROD_-ROM&REV_2.5+\4&38921DEF&0&020  class {4D36E965-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             CD-ROM Drive
+      HARDWAREID             SCSI\CdRomQEMU_DVD-ROM____________2.5+ | SCSI\CdRomQEMU_DVD-ROM____________ | SCSI\CdRomQEMU_DVD | SCSI\QEMU_DVD-ROM____________2 | QEMU_DVD-ROM____________2 | GenCdRom
+      COMPATIBLEIDS          SCSI\CdRom | SCSI\RAW
+      UNUSED0                error E0000209
+      SERVICE                cdrom
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASSGUID              {4D36E965-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 {4D36E965-E325-11CE-BFC1-08002BE10318}\0001
+      CONFIGFLAGS            00000000
+      MFG                    (Standard CD-ROM drives)
+      FRIENDLYNAME           QEMU DVD -ROM SCSI CdRom Device
+      LOCATION_INFORMATION   Bus Number 0, Target ID 2, LUN 0
+      PDO_NAME               \Device\Scsi\AHCINT1Port2Path0Target2Lun0
+      CAPABILITIES           00000060
+      ENUMERATOR_NAME        SCSI
+      ADDRESS                00000002
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02\3&267A616A&0&18  [status 0180400A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  devices: 1, then error 259
+
+== interfaces PARTITION: list
+  0:
+    path \\?\storage#removablemedia#7&3134bfeb&0&rm#{53f5630a-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 2 partition 1
+    device STORAGE\REMOVABLEMEDIA\7&3134BFEB&0&RM  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      COMPATIBLEIDS          STORAGE\Volume
+      UNUSED0                error E0000209
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DRIVER                 {71A27CDD-812A-11D0-BEC7-08002BE2092F}\0002
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\Harddisk2\DP(1)0-0+7
+      CAPABILITIES           00000060
+      ENUMERATOR_NAME        STORAGE
+      ADDRESS                00000001
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\6&16BF0637&0  [status 0180200A problem 0]
+      parent USB\VID_46F4&PID_0001\REX00000001  [status 0180600A problem 0]
+      parent USB\ROOT_HUB\4&2BAF735&0  [status 0180200A problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&20  [status 0180600A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  devices: 1, then error 259
+
+== interfaces VOLUME: list
+  0:
+    path \\?\fdc#generic_floppy_drive#5&34923401&0&0#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open; device number: error 1
+    device FDC\GENERIC_FLOPPY_DRIVE\5&34923401&0&0  class {4D36E980-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Floppy disk drive
+      HARDWAREID             FDC\GENERIC_FLOPPY_DRIVE
+      COMPATIBLEIDS          GenFloppyDisk
+      UNUSED0                error E0000209
+      SERVICE                flpydisk
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  FloppyDisk
+      CLASSGUID              {4D36E980-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 {4D36E980-E325-11CE-BFC1-08002BE10318}\0000
+      CONFIGFLAGS            00000000
+      MFG                    (Standard floppy disk drives)
+      PDO_NAME               \Device\FloppyPDO0
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        FDC
+      ADDRESS                00000000
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent ACPI\PNP0700\4&1D401FB5&0  [status 0180000A problem 0]
+      parent PCI\VEN_8086&DEV_7000&SUBSYS_00000000&REV_00\3&267A616A&0&08  [status 0180000A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  1:
+    path \\?\scsi#cdrom&ven_qemu_dvd&prod_-rom&rev_2.5+#4&38921def&0&020#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 2 number 0 partition -1
+    device SCSI\CDROM&VEN_QEMU_DVD&PROD_-ROM&REV_2.5+\4&38921DEF&0&020  class {4D36E965-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             CD-ROM Drive
+      HARDWAREID             SCSI\CdRomQEMU_DVD-ROM____________2.5+ | SCSI\CdRomQEMU_DVD-ROM____________ | SCSI\CdRomQEMU_DVD | SCSI\QEMU_DVD-ROM____________2 | QEMU_DVD-ROM____________2 | GenCdRom
+      COMPATIBLEIDS          SCSI\CdRom | SCSI\RAW
+      UNUSED0                error E0000209
+      SERVICE                cdrom
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASSGUID              {4D36E965-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 {4D36E965-E325-11CE-BFC1-08002BE10318}\0001
+      CONFIGFLAGS            00000000
+      MFG                    (Standard CD-ROM drives)
+      FRIENDLYNAME           QEMU DVD -ROM SCSI CdRom Device
+      LOCATION_INFORMATION   Bus Number 0, Target ID 2, LUN 0
+      PDO_NAME               \Device\Scsi\AHCINT1Port2Path0Target2Lun0
+      CAPABILITIES           00000060
+      ENUMERATOR_NAME        SCSI
+      ADDRESS                00000002
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02\3&267A616A&0&18  [status 0180400A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  2:
+    path \\?\storage#removablemedia#7&3134bfeb&0&rm#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 2 partition 1
+    device STORAGE\REMOVABLEMEDIA\7&3134BFEB&0&RM  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      COMPATIBLEIDS          STORAGE\Volume
+      UNUSED0                error E0000209
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DRIVER                 {71A27CDD-812A-11D0-BEC7-08002BE2092F}\0002
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\Harddisk2\DP(1)0-0+7
+      CAPABILITIES           00000060
+      ENUMERATOR_NAME        STORAGE
+      ADDRESS                00000001
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\6&16BF0637&0  [status 0180200A problem 0]
+      parent USB\VID_46F4&PID_0001\REX00000001  [status 0180600A problem 0]
+      parent USB\ROOT_HUB\4&2BAF735&0  [status 0180200A problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&20  [status 0180600A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+  3:
+    path \\?\storage#volume#1&30a96598&0&signature3689ec77offset7e00length12bb6200#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 1 partition 1
+    device STORAGE\VOLUME\1&30A96598&0&SIGNATURE3689EC77OFFSET7E00LENGTH12BB6200  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      UNUSED0                error E0000209
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DRIVER                 {71A27CDD-812A-11D0-BEC7-08002BE2092F}\0001
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\HarddiskVolume2
+      CAPABILITIES           000000E0
+      ENUMERATOR_NAME        STORAGE
+      ADDRESS                00000002
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent ROOT\FTDISK\0000  [status 4180000B problem 0]
+      parent HTREE\ROOT\0
+  4:
+    path \\?\storage#volume#1&30a96598&0&signature466b3103offset7e00length67f90200#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 0 partition 1
+    device STORAGE\VOLUME\1&30A96598&0&SIGNATURE466B3103OFFSET7E00LENGTH67F90200  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      UNUSED0                error E0000209
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DRIVER                 {71A27CDD-812A-11D0-BEC7-08002BE2092F}\0000
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\HarddiskVolume1
+      CAPABILITIES           000000E0
+      ENUMERATOR_NAME        STORAGE
+      ADDRESS                00000001
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent ROOT\FTDISK\0000  [status 4180000B problem 0]
+      parent HTREE\ROOT\0
+  devices: 5, then error 259
+
+== interfaces FLOPPY: list
+  devices: 0, then error 259
+
+== interfaces STORAGEPORT: list
+  0:
+    path \\?\pci#ven_8086&dev_2922&subsys_11001af4&rev_02#3&267a616a&0&18#{2accfe60-c130-11d2-b082-00a0c91efb8b}  flags 1
+    open; device number: error 1
+    device PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02\3&267A616A&0&18  class {4D36E97B-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             PCI Device
+      HARDWAREID             PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02 | PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4 | PCI\VEN_8086&DEV_2922&CC_010601 | PCI\VEN_8086&DEV_2922&CC_0106
+      COMPATIBLEIDS          PCI\VEN_8086&DEV_2922&REV_02 | PCI\VEN_8086&DEV_2922 | PCI\VEN_8086&CC_010601 | PCI\VEN_8086&CC_0106 | PCI\VEN_8086 | PCI\CC_010601 | PCI\CC_0106
+      UNUSED0                error E0000209
+      SERVICE                AHCINT
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASSGUID              {4D36E97B-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000400
+      LOCATION_INFORMATION   PCI bus 0, device 3, function 0
+      PDO_NAME               \Device\NTPNP_PCI0004
+      CAPABILITIES           00000006
+      UI_NUMBER              00000003
+      BUSTYPEGUID            type 3, 16 bytes {C8EBDFB0-B510-11D0-80E5-00A0C92542E3}
+      LEGACYBUSTYPE          00000005
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        PCI
+      ADDRESS                00030000
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+      child  SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&38921DEF&0&000  [status 0180000A problem 0]
+      child  SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&38921DEF&0&010  [status 0180200A problem 0]
+      child  SCSI\CDROM&VEN_QEMU_DVD&PROD_-ROM&REV_2.5+\4&38921DEF&0&020  [status 0180200A problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_DEVICE: list
+  0:
+    path \\?\usb#vid_46f4&pid_0001#rex00000001#{a5dcbf10-6530-11d2-901f-00c04fb951ed}  flags 1
+    open; device number: error 50
+    device USB\VID_46F4&PID_0001\REX00000001  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             USB Mass Storage Device
+      HARDWAREID             USB\Vid_46f4&Pid_0001&Rev_0000 | USB\Vid_46f4&Pid_0001
+      COMPATIBLEIDS          USB\Class_08&SubClass_06&Prot_50 | USB\Class_08&SubClass_06 | USB\Class_08
+      UNUSED0                error E0000209
+      SERVICE                USBSTOR
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      DRIVER                 {36FC9E60-C465-11CF-8056-444553540000}\0002
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      LOCATION_INFORMATION   QEMU USB HARDDRIVE
+      PDO_NAME               \Device\USBPDO-1
+      CAPABILITIES           00000014
+      BUSTYPEGUID            type 3, 16 bytes {9D7DEBBC-C85D-11D1-9EB4-006008C3A19A}
+      LEGACYBUSTYPE          0000000F
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        USB
+      ADDRESS                00000001
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent USB\ROOT_HUB\4&2BAF735&0  [status 0180200A problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&20  [status 0180600A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+      child  USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\6&16BF0637&0  [status 0180200A problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_HUB: list
+  0:
+    path \\?\usb#root_hub#4&2baf735&0#{f18a0e88-c30c-11d0-8815-00a0c906bed8}  flags 1
+    open; device number: error 50
+    device USB\ROOT_HUB\4&2BAF735&0  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             USB Root Hub
+      HARDWAREID             USB\ROOT_HUB | USB\OTHER_ID
+      UNUSED0                error E0000209
+      SERVICE                usbhub
+      UNUSED1                error E0000209
+      UNUSED2                error E0000209
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      DRIVER                 {36FC9E60-C465-11CF-8056-444553540000}\0001
+      CONFIGFLAGS            00000000
+      MFG                    (Standard USB Host Controller)
+      PDO_NAME               \Device\USBPDO-0
+      CAPABILITIES           00000082
+      UI_NUMBER              00000000
+      BUSTYPEGUID            type 3, 16 bytes {9D7DEBBC-C85D-11D1-9EB4-006008C3A19A}
+      LEGACYBUSTYPE          0000000F
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        USB
+      ADDRESS                00000000
+      DEVICE_POWER_DATA      error E0000209
+      REMOVAL_POLICY         error E0000209
+      REMOVAL_POLICY_HW      error E0000209
+      REMOVAL_POLICY_OVERRIDE error E0000209
+      INSTALL_STATE          error E0000209
+      LOCATION_PATHS         error E0000209
+      BASE_CONTAINERID       error E0000209
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&20  [status 0180600A problem 0]
+      parent ACPI\PNP0A03\0  [status 0180000A problem 0]
+      parent ACPI_HAL\PNP0C08\0  [status 0180000A problem 0]
+      parent ROOT\ACPI_HAL\0000  [status 0180000B problem 0]
+      parent HTREE\ROOT\0
+      child  USB\VID_46F4&PID_0001\REX00000001  [status 0180600A problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_HC: list
+  devices: 0, then error 259
+
+== class DiskDrive: 
+  SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&38921DEF&0&000
+  SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&38921DEF&0&010
+  USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\6&16BF0637&0
+
+== class CDROM: 
+  SCSI\CDROM&VEN_QEMU_DVD&PROD_-ROM&REV_2.5+\4&38921DEF&0&020
+
+== class FloppyDisk: 
+  FDC\GENERIC_FLOPPY_DRIVE\5&34923401&0&0
+
+== class Volume: 
+  STORAGE\REMOVABLEMEDIA\7&3134BFEB&0&RM
+  STORAGE\VOLUME\1&30A96598&0&SIGNATURE3689EC77OFFSET7E00LENGTH12BB6200
+  STORAGE\VOLUME\1&30A96598&0&SIGNATURE466B3103OFFSET7E00LENGTH67F90200
+
+== class USB: 
+  PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&20
+  USB\ROOT_HUB\4&2BAF735&0
+  USB\VID_46F4&PID_0001\REX00000001
+
+== class hdc: 
+  PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4&REV_00\3&267A616A&0&09
+  PCIIDE\IDECHANNEL\4&403BEF5&0&0
+  PCIIDE\IDECHANNEL\4&403BEF5&0&1
+
+== class SCSIAdapter: 
+  PCI\VEN_8086&DEV_2922&SUBSYS_11001AF4&REV_02\3&267A616A&0&18
+
+== ids of service USBSTOR: size 4, length 0
+
+== ids of service UASPSTOR: size 4, length 0
+
+== ids of service disk: size 4, length 0
+
+== ids of service usbhub: size 4, length 0
+
+== ids of service cdrom: size 4, length 0
+
+== ids of service usbccgp: size 4, length 0
+
+== ids of enumerator USB: size 4, length 0
+
+== ids of enumerator USBSTOR: size 4, length 0
+
+== ids of enumerator STORAGE: size 4, length 0
+
+== ids of enumerator PCI: size 4, length 0
+
+== \\.\PhysicalDrive0: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 0 (error 0)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 846 media 12 heads 64 sectors 63 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  DISK_GET_LENGTH_INFO         error 1
+  STORAGE_GET_HOTPLUG_INFO     error 1
+  STORAGE_GET_MEDIA_TYPES_EX   device type 7, 1 media: [type 512 characteristics 80000008 bytes 63]
+  STORAGE_QUERY_PROPERTY 0     bus 1 type 0 removable 0 queueing 0 vendor 'QEMU HAR' product 'DDISK           ' revision '2.5+' serial '(none)' (106 of 106 bytes)
+    header only: version 40 size 106 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 131072 pages 32 align 0 bus 1 version 2.0
+  STORAGE_QUERY_PROPERTY 2      error 87
+  STORAGE_QUERY_PROPERTY 3      error 87
+  STORAGE_QUERY_PROPERTY 5      error 87
+  STORAGE_QUERY_PROPERTY 6      error 87
+  STORAGE_QUERY_PROPERTY 7      error 87
+  STORAGE_QUERY_PROPERTY 8      error 87
+  STORAGE_QUERY_PROPERTY 50     error 87
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature 466B3103
+  DISK_GET_DRIVE_LAYOUT_EX     error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  SCSI_GET_ADDRESS             port 2 bus 0 target 0 unit 0
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             yes
+  DISK_UPDATE_PROPERTIES       error 1
+  sector 0: 512 bytes, signature, mark: 03 31 6B 46
+
+== \\.\PhysicalDrive1: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 1 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 0 (error 0)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 609 media 12 heads 16 sectors 63 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  DISK_GET_LENGTH_INFO         error 1
+  STORAGE_GET_HOTPLUG_INFO     error 1
+  STORAGE_GET_MEDIA_TYPES_EX   device type 7, 1 media: [type 512 characteristics 80000008 bytes 63]
+  STORAGE_QUERY_PROPERTY 0     bus 1 type 0 removable 0 queueing 0 vendor 'QEMU HAR' product 'DDISK           ' revision '2.5+' serial '(none)' (106 of 106 bytes)
+    header only: version 40 size 106 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 131072 pages 32 align 0 bus 1 version 2.0
+  STORAGE_QUERY_PROPERTY 2      error 87
+  STORAGE_QUERY_PROPERTY 3      error 87
+  STORAGE_QUERY_PROPERTY 5      error 87
+  STORAGE_QUERY_PROPERTY 6      error 87
+  STORAGE_QUERY_PROPERTY 7      error 87
+  STORAGE_QUERY_PROPERTY 8      error 87
+  STORAGE_QUERY_PROPERTY 50     error 87
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature 3689EC77
+  DISK_GET_DRIVE_LAYOUT_EX     error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  SCSI_GET_ADDRESS             port 2 bus 0 target 1 unit 0
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             yes
+  DISK_UPDATE_PROPERTIES       error 1
+  sector 0: 512 bytes, signature, mark: 77 EC 89 36
+
+== \\.\PhysicalDrive2: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 2 partition 0
+  VOLUME_DISK_EXTENTS          error 50
+  (a handle without access)    device number 1, geometry_ex 0 (error 0)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 32 media 11 heads 255 sectors 63 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   error 50
+  DISK_GET_LENGTH_INFO         error 50
+  STORAGE_GET_HOTPLUG_INFO     error 50
+  STORAGE_GET_MEDIA_TYPES_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 7 type 0 removable 1 queueing 0 vendor 'QEMU    ' product 'QEMU HARDDISK   ' revision '2.5+' serial '(none)' (107 of 107 bytes)
+    header only: version 40 size 107 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 65536 pages 17 align 0 bus 7 version 1.0
+  STORAGE_QUERY_PROPERTY 2      error 87
+  STORAGE_QUERY_PROPERTY 3      error 87
+  STORAGE_QUERY_PROPERTY 5      error 87
+  STORAGE_QUERY_PROPERTY 6      error 87
+  STORAGE_QUERY_PROPERTY 7      error 87
+  STORAGE_QUERY_PROPERTY 8      error 87
+  STORAGE_QUERY_PROPERTY 50     error 87
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature 5258E001
+  DISK_GET_DRIVE_LAYOUT_EX     error 50
+  DISK_GET_PARTITION_INFO_EX   error 50
+  SCSI_GET_ADDRESS             error 50
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             yes
+  DISK_UPDATE_PROPERTIES       error 50
+  sector 0: 512 bytes, signature, mark: 01 E0 58 52
+
+== \\.\PhysicalDrive3: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive4: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive5: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive6: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive7: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive8: without access no, read no
+  errors 2, 2
+
+== volumes by name
+\\?\Volume{cfd87ac0-be5f-11f1-9867-806d6172696f}\  path names: error 234
+  type fixed  device \Device\HarddiskVolume1
+  label '' serial E89A3A76 names 255 flags 00000006 file system FAT
+  size 1744142336 free 863731712
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 0 start 32256 length 1744372224
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 1 removable 0 vendor 'QEMU HAR' product 'DDISK           '
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MSDOS5.0'
+\\?\Volume{25912745-fee1-11f1-b347-806d6172696f}\  path names: error 0
+  type fixed  device \Device\HarddiskVolume2
+  label 'PROGRAMS' serial 730F4D98 names 255 flags 00000006 file system FAT
+  size 314163200 free 285016064
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 1 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 1 start 32256 length 314270208
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 1 removable 0 vendor 'QEMU HAR' product 'DDISK           '
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MTOO4043'
+\\?\Volume{25912746-fee1-11f1-b347-806d6172696f}\  path names: error 0
+  type cdrom  device \Device\CdRom0
+  volume information: error 21
+  free space: error 21
+  STORAGE_GET_DEVICE_NUMBER    type 2 number 0 partition -1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 1 removable 1 vendor 'QEMU DVD' product '-ROM            '
+  FileFsDeviceInformation      status 00000000 type 2 characteristics 00000123
+  FSCTL_IS_VOLUME_MOUNTED      error 87
+  sector 0: error 87
+\\?\Volume{e7c7d642-be5f-11f1-b3f2-806d6172696f}\  path names: error 87
+  type removable  device \Device\Floppy0
+  label '' serial 730F4D98 names 255 flags 00000006 file system FAT
+  size 1457664 free 1457664
+  STORAGE_GET_DEVICE_NUMBER    error 1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     error 1
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000125
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MTOO4043'
+\\?\Volume{b1ac9138-feea-11f1-b348-f0ec29221441}\  path names: error 0
+  type removable  device \Device\Harddisk2\DP(1)0-0+7
+  label 'REXSTICK' serial 5258E001 names 255 flags 00000006 file system FAT
+  size 267104256 free 267100160
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 2 partition 1
+  VOLUME_DISK_EXTENTS          error 50
+  DISK_GET_PARTITION_INFO_EX   error 50
+  DISK_GET_DRIVE_GEOMETRY_EX   error 50
+  STORAGE_QUERY_PROPERTY 0     bus 7 removable 1 vendor 'QEMU    ' product 'QEMU HARDDISK   '
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000021
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'mkfs.fat'
+FindNextVolume: error 18
+
+== drive letters: mask 0000003D, strings 20: A:\ | C:\ | D:\ | E:\ | F:\
+A:\  \\?\Volume{e7c7d642-be5f-11f1-b3f2-806d6172696f}\
+  (a floppy drive: not read)
+C:\  \\?\Volume{cfd87ac0-be5f-11f1-9867-806d6172696f}\
+  type fixed  device \Device\HarddiskVolume1
+  label '' serial E89A3A76 names 255 flags 00000006 file system FAT
+  size 1744142336 free 863731712
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 0 start 32256 length 1744372224
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 1 removable 0 vendor 'QEMU HAR' product 'DDISK           '
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MSDOS5.0'
+D:\  \\?\Volume{25912745-fee1-11f1-b347-806d6172696f}\
+  type fixed  device \Device\HarddiskVolume2
+  label 'PROGRAMS' serial 730F4D98 names 255 flags 00000006 file system FAT
+  size 314163200 free 284999680
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 1 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 1 start 32256 length 314270208
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 1 removable 0 vendor 'QEMU HAR' product 'DDISK           '
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MTOO4043'
+E:\  \\?\Volume{25912746-fee1-11f1-b347-806d6172696f}\
+  type cdrom  device \Device\CdRom0
+  volume information: error 21
+  free space: error 21
+  STORAGE_GET_DEVICE_NUMBER    type 2 number 0 partition -1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 1 removable 1 vendor 'QEMU DVD' product '-ROM            '
+  FileFsDeviceInformation      status 00000000 type 2 characteristics 00000123
+  FSCTL_IS_VOLUME_MOUNTED      error 87
+  sector 0: error 87
+F:\  \\?\Volume{b1ac9138-feea-11f1-b348-f0ec29221441}\
+  type removable  device \Device\Harddisk2\DP(1)0-0+7
+  label 'REXSTICK' serial 5258E001 names 255 flags 00000006 file system FAT
+  size 267104256 free 267100160
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 2 partition 1
+  VOLUME_DISK_EXTENTS          error 50
+  DISK_GET_PARTITION_INFO_EX   error 50
+  DISK_GET_DRIVE_GEOMETRY_EX   error 50
+  STORAGE_QUERY_PROPERTY 0     bus 7 removable 1 vendor 'QEMU    ' product 'QEMU HARDDISK   '
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000021
+  FSCTL_GET_NTFS_VOLUME_DATA?  128 bytes
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'mkfs.fat'
+
+== hubs: 1
+\\?\usb#root_hub#4&2baf735&0#{f18a0e88-c30c-11d0-8815-00a0c906bed8}: open
+  node type 0 ports 2 characteristics 001B bus powered 0
+  port 1: CONNECTION_INFORMATION_EX error 50
+  port 1: status 1 (connected) VID 46F4 PID 0001 USB 2.00 version 0000 class 00/00/00 configuration 1 speed 0 hub 0 address 2 pipes 2 (57 bytes)
+      device descriptor: 30 bytes: 12 01 00 02 00 00 00 08 F4 46 01 00 00 00 01 02 03 01
+      configuration: 44 bytes: 09 02 20 00 01 01 04 C0 00 09 04 00 00 02 08 06 50 00 07 05 81 02 40 00 00 07 05 02 02 40 00 00
+      languages: 16 bytes: 04 03 09 04
+      manufacturer: 'QEMU'
+      product: 'QEMU USB HARDDRIVE'
+      serial number: 'REX00000001'
+      driver key {36FC9E60-C465-11CF-8056-444553540000}\0002
+      EX_V2: error 50
+  port 2: CONNECTION_INFORMATION_EX error 50
+  port 2: status 0 (no device)
+
+end

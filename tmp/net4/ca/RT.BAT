@@ -1,0 +1,7 @@
+@echo off
+set TEMP=D:\TMP
+set TMP=D:\TMP
+set REX_TRACE=D:\RT\T.TRC
+D:
+cd \RT
+C:\REXAPPS\REX\REXLDR.EXE C:\REXAPPS\REX\MSI\MSIEXEC.EXE /qn /l*v D:\RT\T.LOG /i D:\RT\T.MSI

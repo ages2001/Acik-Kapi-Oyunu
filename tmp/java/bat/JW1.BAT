@@ -1,0 +1,4 @@
+@echo off
+d:
+cd \JT
+C:\REXAPPS\REX\REXLDR.COM D:\%1\BIN\JAVA.EXE -cp D:\JT\JT.JAR JWIN1 > D:\JT\%1W1.TXT 2>&1

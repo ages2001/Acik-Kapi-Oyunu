@@ -1,0 +1,124 @@
+[451275 pid 161] REXLDR in place C:\NODE\NODE.EXE a=00000001 b=00000000
+[451320 pid 158 tid 157] imports filled in before the first start code  a=00000003 b=0000000f err=0
+[451320 pid 158 tid 157] DLLs marked as loaded for good (NT 3.1)  a=0000000d b=0000000f err=0
+[451335 pid 158 tid 157] process start C:\NODE\NODE.EXE a=00000a00 b=0000009e err=0
+[451335 pid 158 tid 157] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[451380 pid 158 tid 157] exception at 771a6d9d, info 1 775d9104 a=c0000005 b=04b1f574 err=0
+[451395 pid 158 tid 157] long name C:\NODE\api-ms-win-core-synch-l1-2-0.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WORK\api-ms-win-core-synch-l1-2-0.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-synch-l1-2-0.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\NODE\api-ms-win-core-fibers-l1-1-1.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WORK\api-ms-win-core-fibers-l1-1-1.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451395 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-fibers-l1-1-1.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\NODE\api-ms-win-core-synch-l1-2-0.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WORK\api-ms-win-core-synch-l1-2-0.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-synch-l1-2-0.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\NODE\api-ms-win-core-fibers-l1-1-1.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WORK\api-ms-win-core-fibers-l1-1-1.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451410 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-fibers-l1-1-1.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-fibers-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\NODE\api-ms-win-core-localization-l1-2-1.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WORK\api-ms-win-core-localization-l1-2-1.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-localization-l1-2-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-localization-l1-2-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-localization-l1-2-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-localization-l1-2-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-localization-l1-2-1.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451425 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-localization-l1-2-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\NODE\api-ms-win-core-synch-l1-2-0.dll > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\WORK\api-ms-win-core-synch-l1-2-0.dll > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.dll > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-synch-l1-2-0.dll > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-synch-l1-2-0.dll > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-synch-l1-2-0.dll > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-synch-l1-2-0.dll > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\NODE\api-ms-win-core-string-l1-1-0.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451440 pid 158 tid 157] long name C:\WORK\api-ms-win-core-string-l1-1-0.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-string-l1-1-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-string-l1-1-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-string-l1-1-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-string-l1-1-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-string-l1-1-0.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-string-l1-1-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\NODE\api-ms-win-core-datetime-l1-1-1.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WORK\api-ms-win-core-datetime-l1-1-1.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-datetime-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-datetime-l1-1-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-datetime-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-datetime-l1-1-1.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-datetime-l1-1-1.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-datetime-l1-1-1.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\NODE\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451455 pid 158 tid 157] long name C:\WORK\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451470 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451470 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451470 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451470 pid 158 tid 157] long name C:\WINNT31\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451470 pid 158 tid 157] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451470 pid 158 tid 157] long name C:\WINNT31\system32\api-ms-win-core-localization-obsolete-l1-2-0.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451500 pid 158 tid 157] long name C:\Program Files\Common Files\SSL/openssl.cnf > C:\PROGRA~1\COMMON~1\SSL\openssl.cnf a=00000000 b=00000000 err=203
+[451500 pid 158 tid 157] CreateFileW: path not found C:\Program Files\Common Files\SSL/openssl.cnf a=00000003 b=80000000 err=3
+[451500 pid 158 tid 157] long name C:\Program Files\Common Files\SSL/openssl.cnf > C:\PROGRA~1\COMMON~1\SSL\openssl.cnf a=00000000 b=00000000 err=87
+[451500 pid 158 tid 157] CreateFileW: path not found C:\Program Files\Common Files\SSL/openssl.cnf a=00000003 b=80000000 err=3
+[451515 pid 158 tid 54] long name C:\NODE\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\NODE\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\WORK\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\WORK\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\WINNT31\system32\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\WINNT31\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\WINNT31\system32\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\WINNT31\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\WINNT31\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\Program Files\Microsoft VS Code\bin\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\PROGRA~1\MICROS~4\bin\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451515 pid 158 tid 54] long name C:\WINNT31\system32\api-ms-win-appmodel-runtime-l1-1-2.DLL > C:\WINNT31\system32\API-MS~1.DLL a=00000000 b=00000000 err=2
+[451560 pid 158 tid 157] exception at 011b32a5, info 0 901 a=80000003 b=04b1abd4 err=87
+[451560 pid 158 tid 157] CRASH code 80000003 at NODE.EXE+db32a5, info 00000000 00000901  a=00000000 b=00000000 err=87
+[451560 pid 158 tid 157] CRASH eax=00000000 ebx=00000001 ecx=00000901 edx=ffffffff esi=04b75640 edi=01aa9c10 ebp=244c4000 esp=04b1abd4  a=00000000 b=00000000 err=87
+[451560 pid 158 tid 157] CRASH stack esp+0: NODE.EXE+a7fc0d  a=00000000 b=00000000 err=87
+[451560 pid 158 tid 157] CRASH stack esp+8: NODE.EXE+a70c87  a=00000000 b=00000000 err=87
+[451560 pid 158 tid 157] CRASH stack esp+10: NODE.EXE+16a9c10  a=00000000 b=00000000 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451560 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451575 pid 158 tid 157] exception at 77888987, info 0 4320000 a=c0000005 b=04b1a324 err=87
+[451590 pid 158 tid 157] process end ExitProcess a=0000009e b=00000000 err=127

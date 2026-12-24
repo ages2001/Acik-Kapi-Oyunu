@@ -1,0 +1,58 @@
+string.c:3409: Test failed: Got 0x20.
+string.c:3419: Test failed: Got 0x20.
+string.c:3429: Test failed: Got 0x20.
+string.c:586: Test marked todo: _ismbblead(0x81) expected 1 got 0
+string.c:587: Test marked todo: _ismbblead(0x83) expected 1 got 0
+string.c:1763: Test marked todo: _ismbclegal (1361) : Expected 0x1, got 0x0 (0x8131)
+string.c:3539: Test failed: _stricmp returned -91
+string.c:3569: Test failed: _stricmp returned 0
+string.c:3571: Test failed: _stricmp returned 65
+string.c:3573: Test failed: _stricmp returned 0
+string.c:3593: Test failed: _stricmp returned 63
+string.c:4294: Test failed: expected > 0, got -1 for AB D, AB-D, 4 for locale English
+string.c:4313: Test failed: expected > 0, got -1 for AB D, AB-D, 4 for locale English
+string.c:4294: Test failed: expected > 0, got -1 for AB D, AB'D, 4 for locale English
+string.c:4313: Test failed: expected > 0, got -1 for AB D, AB'D, 4 for locale English
+string.c:4374: Test failed: expected > 0, got -1 for AB D, AB-D for locale English
+string.c:4393: Test failed: expected > 0, got -1 for AB D, AB-D for locale English
+string.c:4374: Test failed: expected > 0, got -1 for AB D, AB'D for locale English
+string.c:4393: Test failed: expected > 0, got -1 for AB D, AB'D for locale English
+string.c:4698: Test failed: 0) endptr = 00430000, expected 00431AF9
+string.c:4698: Test failed: 1) endptr = 00430000, expected 004369E0
+string.c:4698: Test failed: 2) endptr = 00430000, expected 004369E4
+string.c:4698: Test failed: 3) endptr = 00430000, expected 004369EC
+string.c:4698: Test failed: 4) endptr = 00430000, expected 004369F0
+string.c:4698: Test failed: 5) endptr = 00430000, expected 00436A08
+string.c:4698: Test failed: 6) endptr = 00430000, expected 00436A20
+string.c:4698: Test failed: 7) endptr = 00430000, expected 00436A2B
+string.c:4697: Test marked todo: 8) r = 1
+string.c:4698: Test failed: 8) endptr = 00430000, expected 00436A36
+string.c:4698: Test failed: 9) endptr = 00430000, expected 00436A3F
+string.c:4698: Test failed: 10) endptr = 00430000, expected 00436A4A
+string.c:4698: Test failed: 11) endptr = 00430000, expected 00436A55
+string.c:4698: Test failed: 12) endptr = 00430000, expected 00436A5E
+string.c:4935: Test failed: tests[1]: Got -149.
+string.c:4938: Test failed: tests[1]: Got 149.
+string.c:4935: Test failed: tests[2]: Got -60.
+string.c:4938: Test failed: tests[2]: Got 60.
+string.c:4935: Test failed: tests[4]: Got -50.
+string.c:4938: Test failed: tests[4]: Got 50.
+string.c:4951: Test failed: tests[1]: Got -67.
+string.c:4954: Test failed: tests[1]: Got 67.
+string.c:4951: Test failed: tests[6]: Got 0.
+string.c:4954: Test failed: tests[6]: Got 0.
+string.c:4951: Test failed: tests[7]: Got 0.
+string.c:4954: Test failed: tests[7]: Got 0.
+string.c:4951: Test failed: tests[8]: Got 0.
+string.c:4954: Test failed: tests[8]: Got 0.
+string.c:4969: Test failed: tests[1]: Got -67.
+string.c:4972: Test failed: tests[1]: Got 67.
+string.c:4969: Test failed: tests[6]: Got 0.
+string.c:4972: Test failed: tests[6]: Got 0.
+string.c:4969: Test failed: tests[7]: Got 0.
+string.c:4972: Test failed: tests[7]: Got 0.
+string.c:4969: Test failed: tests[8]: Got 0.
+string.c:4972: Test failed: tests[8]: Got 0.
+string.c:5009: Test failed: Got 0x20.
+string.c:5019: Test failed: Got 0x20.
+0164:string: 410075 tests executed (4 marked as todo, 0 as flaky, 53 failures), 0 skipped.

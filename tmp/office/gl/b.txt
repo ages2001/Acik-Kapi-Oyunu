@@ -1,0 +1,12 @@
+clear and show                                   0.3 ms,   0.00 million pixels/s
+clear                                            0.1 ms,   0.00 million pixels/s
+one colour                                       0.3 ms, 1001.34 million pixels/s
+texture                                          0.9 ms, 355.84 million pixels/s
+texture x colour                                 3.1 ms,  99.51 million pixels/s
+texture x colour, depth                          4.1 ms,  75.65 million pixels/s
+texture x colour, depth, blended                 5.0 ms,  61.32 million pixels/s
+filtered texture, depth                         11.4 ms,  27.05 million pixels/s
+3200 small textured triangles                    5.5 ms,  13.98 million pixels/s
+texture x light map x colour, depth             12.5 ms,  24.55 million pixels/s
+the same with alpha test and fog                14.8 ms,  20.73 million pixels/s
+the same, shown                                 17.8 ms,  17.25 million pixels/s

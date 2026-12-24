@@ -1,0 +1,318 @@
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\wineboot.exe" at 00400000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ws2_32.dll" at 7AE40000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winemenubuilder.exe" at 00400000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\services.exe" at 00400000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\setupapi.dll" at 7A280000: builtin
+003c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\userenv.dll" at 79D60000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\combase.dll" at 7A890000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\coml2.dll" at 79C70000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ole32.dll" at 7A9F0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shcore.dll" at 78E80000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shlwapi.dll" at 78EE0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shell32.dll" at 78FE0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\oleaut32.dll" at 783F0000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\propsys.dll" at 78370000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\windowscodecs.dll" at 787C0000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winedevice.exe" at 00400000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\hal.dll" at 78230000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ntoskrnl.exe" at 78260000: builtin
+0048:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\mountmgr.sys" at 781D0000: builtin
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\setupapi.dll" at 7A280000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winedevice.exe" at 00400000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\hal.dll" at 78230000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ntoskrnl.exe" at 78260000: builtin
+006c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+0074:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\wineusb.sys" at 78110000: builtin
+0074:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\setupapi.dll" at 7A280000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\explorer.exe" at 00400000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+0074:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\hidparse.sys" at 78090000: builtin
+0074:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\winebus.sys" at 780D0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+0080:fixme:hid:handle_IRP_MN_QUERY_ID Unhandled type 00000005
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\plugplay.exe" at 00400000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\hidclass.sys" at 78010000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\winehid.sys" at 78060000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+0080:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+0080:fixme:hid:handle_IRP_MN_QUERY_ID Unhandled type 00000005
+0080:fixme:hid:handle_IRP_MN_QUERY_ID Unhandled type 00000005
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winex11.drv" at 77FB0000: builtin
+00a4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+0080:fixme:hid:handle_IRP_MN_QUERY_ID Unhandled type 00000005
+00b0:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=00000124 ecx=00000000 edx=00000000 esi=009ffe3c edi=009ffda0
+00b0:trace:seh:NtGetContextThread 0xfffffffe: ebp=0200fe58 esp=0200fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+00b0:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+0080:trace:seh:dispatch_exception code=6ba flags=0 addr=7B662597 ip=7b662597
+0080:warn:seh:dispatch_exception RPC_S_SERVER_UNAVAILABLE exception (code=6ba) raised
+0080:trace:seh:dispatch_exception  eax=012bf8b8 ebx=012bf9f0 ecx=00000000 edx=00000000 esi=000000c8 edi=00983ad0
+0080:trace:seh:dispatch_exception  ebp=012bf90c esp=012bf8b8 cs=0023 ss=24002b ds=002b es=002b fs=006b gs=12b0063 flags=00000246
+0080:trace:seh:call_vectored_handlers calling handler at 7826DC00 code=6ba flags=0
+0080:trace:seh:call_vectored_handlers handler at 7826DC00 returned 0
+0080:trace:seh:call_stack_handlers calling handler at 78282D30 code=6ba flags=0
+0080:trace:seh:call_stack_handlers handler at 78282D30 returned 1
+0080:trace:seh:call_stack_handlers calling handler at 78283FA0 code=6ba flags=0
+0080:trace:seh:__regs_RtlUnwind code=6ba flags=2
+0080:trace:seh:__regs_RtlUnwind eax=00000000 ebx=00000000 ecx=000006ba edx=012bfb04 esi=012bf0e8 edi=012bf138
+0080:trace:seh:__regs_RtlUnwind ebp=012beff8 esp=012beff0 eip=78283f36 cs=0023 ds=002b fs=006b gs=0063 flags=00000206
+0080:trace:seh:__regs_RtlUnwind calling handler at 7BD645D0 code=6ba flags=2
+0080:trace:seh:__regs_RtlUnwind handler at 7BD645D0 returned 1
+0080:trace:seh:__regs_RtlUnwind calling handler at 78282D30 code=6ba flags=2
+0080:trace:seh:__regs_RtlUnwind handler at 78282D30 returned 1
+0080:trace:seh:dispatch_exception code=6ba flags=0 addr=7B662597 ip=7b662597
+0080:warn:seh:dispatch_exception RPC_S_SERVER_UNAVAILABLE exception (code=6ba) raised
+0080:trace:seh:dispatch_exception  eax=012bf8b8 ebx=012bf9f0 ecx=00000000 edx=00000000 esi=000000c8 edi=00983ad0
+0080:trace:seh:dispatch_exception  ebp=012bf90c esp=012bf8b8 cs=0023 ss=24002b ds=002b es=002b fs=006b gs=12b0063 flags=00000246
+0080:trace:seh:call_vectored_handlers calling handler at 7826DC00 code=6ba flags=0
+0080:trace:seh:call_vectored_handlers handler at 7826DC00 returned 0
+0080:trace:seh:call_stack_handlers calling handler at 78282D30 code=6ba flags=0
+0080:trace:seh:call_stack_handlers handler at 78282D30 returned 1
+0080:trace:seh:call_stack_handlers calling handler at 78283FA0 code=6ba flags=0
+0080:trace:seh:__regs_RtlUnwind code=6ba flags=2
+0080:trace:seh:__regs_RtlUnwind eax=00000000 ebx=00000000 ecx=000006ba edx=012bfb04 esi=012bf0e8 edi=012bf138
+0080:trace:seh:__regs_RtlUnwind ebp=012beff8 esp=012beff0 eip=78283f36 cs=0023 ds=002b fs=006b gs=0063 flags=00000206
+0080:trace:seh:__regs_RtlUnwind calling handler at 7BD645D0 code=6ba flags=2
+0080:trace:seh:__regs_RtlUnwind handler at 7BD645D0 returned 1
+0080:trace:seh:__regs_RtlUnwind calling handler at 78282D30 code=6ba flags=2
+0080:trace:seh:__regs_RtlUnwind handler at 78282D30 returned 1
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\uxtheme.dll" at 77EF0000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\svchost.exe" at 00400000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\wevtsvc.dll" at 77EC0000: builtin
+00c4:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+00d0:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=00000140 ecx=00000000 edx=00000000 esi=009ffeec edi=009ffe50
+00d0:trace:seh:NtGetContextThread 0xfffffffe: ebp=0230fe58 esp=0230fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+00d0:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\nsiproxy.sys" at 77E90000: builtin
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+004c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=000000dc ecx=00000000 edx=00000000 esi=009f7dbc edi=009f7d20
+004c:trace:seh:NtGetContextThread 0xfffffffe: ebp=0100fe58 esp=0100fe18 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+004c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\dnsapi.dll" at 77D70000: builtin
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\nsi.dll" at 77D40000: builtin
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ws2_32.dll" at 7AE40000: builtin
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\iphlpapi.dll" at 77DC0000: builtin
+0054:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\drivers\\ndis.sys" at 77E50000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shcore.dll" at 78E80000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shlwapi.dll" at 78EE0000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shell32.dll" at 78FE0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shcore.dll" at 78E80000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shlwapi.dll" at 78EE0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\shell32.dll" at 78FE0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\combase.dll" at 7A890000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\coml2.dll" at 79C70000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ole32.dll" at 7A9F0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\oleaut32.dll" at 783F0000: builtin
+0088:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\actxprxy.dll" at 77940000: builtin
+0088:trace:seh:dispatch_exception code=6ba flags=0 addr=7B662597 ip=7b662597
+0088:warn:seh:dispatch_exception RPC_S_SERVER_UNAVAILABLE exception (code=6ba) raised
+0088:trace:seh:dispatch_exception  eax=0069ef3c ebx=0069f074 ecx=00000000 edx=00000000 esi=0000006c edi=01339bf0
+0088:trace:seh:dispatch_exception  ebp=0069ef90 esp=0069ef3c cs=640023 ss=79002b ds=002b es=69002b fs=7b6c006b gs=690063 flags=00000246
+0088:trace:seh:call_stack_handlers calling handler at 7A8B6630 code=6ba flags=0
+0088:trace:seh:call_stack_handlers handler at 7A8B6630 returned 1
+0088:trace:seh:call_stack_handlers calling handler at 7A8B8950 code=6ba flags=0
+0088:trace:seh:__regs_RtlUnwind code=6ba flags=2
+0088:trace:seh:__regs_RtlUnwind eax=00000000 ebx=00000000 ecx=000006ba edx=0069f188 esi=0069e76c edi=0069e7bc
+0088:trace:seh:__regs_RtlUnwind ebp=0069e67c esp=0069e674 eip=7a8b88e6 cs=0023 ds=002b fs=006b gs=0063 flags=00000206
+0088:trace:seh:__regs_RtlUnwind calling handler at 7BD645D0 code=6ba flags=2
+0088:trace:seh:__regs_RtlUnwind handler at 7BD645D0 returned 1
+0088:trace:seh:__regs_RtlUnwind calling handler at 7A8B6630 code=6ba flags=2
+0088:trace:seh:__regs_RtlUnwind handler at 7A8B6630 returned 1
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcss.exe" at 00400000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+00f8:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+0100:trace:seh:NtGetContextThread 0xfffffffe: eax=0000009f ebx=00000034 ecx=00000000 edx=00000000 esi=009a2b54 edi=009a2ab8
+0100:trace:seh:NtGetContextThread 0xfffffffe: ebp=00cbfbd0 esp=00cbfb90 eip=7bd63ecc cs=0023 ss=002b flags=00000246
+0100:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\combase.dll" at 7A890000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\coml2.dll" at 79C70000: builtin
+002c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ole32.dll" at 7A9F0000: builtin
+0024:trace:loaddll:build_module Loaded L"Z:\\tmp\\java\\gl3w\\gl3test.exe" at 00400000: native
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winex11.drv" at 77FB0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\GDI32.dll" at 7A410000: builtin
+0024:trace:loaddll:build_module Loaded L"Z:\\tmp\\java\\gl3w\\OPENGL32.DLL" at 775F0000: native
+0034:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\uxtheme.dll" at 77EF0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winex11.drv" at 77FB0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\uxtheme.dll" at 77EF0000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\combase.dll" at 7A890000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\coml2.dll" at 79C70000: builtin
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ole32.dll" at 7A9F0000: builtin
+0024:fixme:virtual:process_relocation_block Unknown/unsupported relocation 4430
+0024:trace:seh:dispatch_exception code=c0000005 flags=0 addr=7BD65BA0 ip=7bd65ba0
+0024:trace:seh:dispatch_exception  info[0]=00000000
+0024:trace:seh:dispatch_exception  info[1]=6aa0a000
+0024:warn:seh:dispatch_exception EXCEPTION_ACCESS_VIOLATION exception (code=c0000005) raised
+0024:trace:seh:dispatch_exception  eax=00000004 ebx=00249668 ecx=00249668 edx=6aa0a000 esi=00000004 edi=0024966c
+0024:trace:seh:dispatch_exception  ebp=0066f458 esp=0066f44c cs=0023 ss=002b ds=002b es=002b fs=006b gs=0063 flags=00010202
+0024:trace:seh:call_stack_handlers calling handler at 7BD79370 code=c0000005 flags=0
+0024:trace:seh:signal (11, 00000000)
+wine: Unhandled page fault on read access to 6AA0A000 at address 7BD65BA0 (thread 0024), starting debugger...
+0024:trace:seh:start_debugger Starting debugger L"winedbg --auto 32 124"
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winedbg.exe" at 00400000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\dbghelp.dll" at 78BD0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\conhost.exe" at 00400000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernelbase.dll" at 7B650000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\kernel32.dll" at 7BB90000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msvcrt.dll" at 7B2A0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ucrtbase.dll" at 7AEE0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\sechost.dll" at 7B200000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\advapi32.dll" at 7B550000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\zlib1.dll" at 79D20000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winex11.drv" at 77FB0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\uxtheme.dll" at 77EF0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msimg32.dll" at 78BA0000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\combase.dll" at 7A890000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\coml2.dll" at 79C70000: builtin
+0124:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ole32.dll" at 7A9F0000: builtin
+011c:trace:seh:NtGetContextThread 0xfffffffe: eax=0000003a ebx=00000000 ecx=00000000 edx=00000000 esi=00000000 edi=7bd52940
+011c:trace:seh:NtGetContextThread 0xfffffffe: ebp=008afe90 esp=008afe54 eip=7bd6387c cs=0023 ss=002b flags=00000203
+011c:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+0024:trace:seh:NtGetContextThread 0xfffffffe: eax=000000e2 ebx=00000002 ecx=00000000 edx=00000000 esi=00000002 edi=0066eb58
+0024:trace:seh:NtGetContextThread 0xfffffffe: ebp=0066ec68 esp=0066eb28 eip=7bd642fc cs=0023 ss=002b flags=00000246
+0024:trace:seh:NtGetContextThread 0xfffffffe: ds=002b es=002b fs=006b gs=0063
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\win32u.dll" at 79CD0000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\gdi32.dll" at 7A410000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\user32.dll" at 79DA0000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\imm32.dll" at 78150000: builtin
+011c:trace:seh:QueryFullProcessImageNameW NT path: L"\\Device\\HarddiskVolume2\\tmp\\java\\gl3w\\gl3test.exe"
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\winsxs\\x86_microsoft.windows.common-controls_6595b64144ccf1df_6.0.2600.2982_none_deadbeef\\comctl32.dll" at 76030000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\winex11.drv" at 77FB0000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\uxtheme.dll" at 77EF0000: builtin
+011c:trace:seh:__regs_MSVCRT__setjmp buf=008AF150 ebx=008af190 esi=00005764 edi=008af468 ebp=008af474 esp=008af13c eip=79e05f5e frame=008afc24
+011c:trace:seh:__regs_MSVCRT__setjmp buf=01549630 ebx=76171e80 esi=00005764 edi=00000000 ebp=008af510 esp=008af4a0 eip=79db207c frame=008afc24
+011c:trace:seh:__regs_MSVCRT__setjmp buf=008AF150 ebx=008af190 esi=00003d2b edi=008af468 ebp=008af474 esp=008af13c eip=79e05f5e frame=008afc24
+011c:trace:seh:__regs_MSVCRT__setjmp buf=01549630 ebx=7617d7cc esi=00003d2b edi=00000000 ebp=008af510 esp=008af4a0 eip=79db207c frame=008afc24
+011c:trace:seh:__regs_MSVCRT__setjmp buf=008AF150 ebx=008af190 esi=000059c9 edi=008af468 ebp=008af474 esp=008af13c eip=79e05f5e frame=008afc24
+011c:trace:seh:__regs_MSVCRT__setjmp buf=01549630 ebx=761876e0 esi=000059c9 edi=00000000 ebp=008af510 esp=008af4a0 eip=79db207c frame=008afc24
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\rpcrt4.dll" at 7A660000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\combase.dll" at 7A890000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\coml2.dll" at 79C70000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\ole32.dll" at 7A9F0000: builtin
+011c:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\msimg32.dll" at 78BA0000: builtin

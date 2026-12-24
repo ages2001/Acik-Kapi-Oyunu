@@ -1,0 +1,4 @@
+@echo off
+set REX_DEEPCOLOR=0
+set REX_GDITRACE=D:\H.TXT
+C:\REXAPPS\REX\REXLDR.EXE %1 %2 %3 %4

@@ -1,0 +1,171 @@
+[44764 pid 80] REXLDR: another way of preparing programs A356B16D a=00000000 b=00000000
+[44794 pid 80] REXLDR prepares again (older REX) D:\PROCEXP\PROCEXP.EXE a=00000000 b=00000000
+[45405 pid 80] REXLDR patches again (older REX) D:\PROCEXP\RXCOMCTL.DLL a=00000000 b=00000000
+[46216 pid 80] REXLDR TLS entry stub D:\PROCEXP\RXCOMCTL.DLL a=00000000 b=00000000
+[46226 pid 80] REXLDR patched D:\PROCEXP\RXCOMCTL.DLL a=05650004 b=04000000
+[46236 pid 80] REXLDR patches again (older REX) D:\PROCEXP\GDIPLUS.DLL a=00000000 b=00000000
+[46827 pid 80] REXLDR patched D:\PROCEXP\GDIPLUS.DLL a=05650004 b=04000000
+[46947 pid 80] REXLDR patches again (older REX) D:\PROCEXP\MSIMG32.DLL a=00000000 b=00000000
+[47217 pid 80] REXLDR TLS entry stub D:\PROCEXP\MSIMG32.DLL a=00000000 b=00000000
+[47217 pid 80] REXLDR patched D:\PROCEXP\MSIMG32.DLL a=05650004 b=04000000
+[47298 pid 80] REXLDR patches again (older REX) D:\PROCEXP\USP10.DLL a=00000000 b=00000000
+[47648 pid 80] REXLDR TLS entry stub D:\PROCEXP\USP10.DLL a=00000000 b=00000000
+[47648 pid 80] REXLDR patched D:\PROCEXP\USP10.DLL a=05650004 b=04000000
+[47678 pid 80] REXLDR patches again (older REX) D:\PROCEXP\SHLWAPI.DLL a=00000000 b=00000000
+[47908 pid 80] REXLDR TLS entry stub D:\PROCEXP\SHLWAPI.DLL a=00000000 b=00000000
+[47908 pid 80] REXLDR patched D:\PROCEXP\SHLWAPI.DLL a=05650004 b=04000000
+[47938 pid 80] REXLDR patches again (older REX) D:\PROCEXP\RXRICHED.DLL a=00000000 b=00000000
+[48139 pid 80] REXLDR patched D:\PROCEXP\RXRICHED.DLL a=05650004 b=04000000
+[48169 pid 80] REXLDR patches again (older REX) D:\PROCEXP\MSFTEDIT.DLL a=00000000 b=00000000
+[48249 pid 80] REXLDR TLS entry stub D:\PROCEXP\MSFTEDIT.DLL a=00000000 b=00000000
+[48249 pid 80] REXLDR patched D:\PROCEXP\MSFTEDIT.DLL a=05650004 b=04000000
+[50082 pid 80] REXLDR patched D:\PROCEXP\_REX\PROCEXP.ENW a=05650004 b=04000001
+[50312 pid 80] REXLDR in place D:\PROCEXP\PROCEXP.EXE a=00000000 b=00000000
+[50372 pid 80] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000000
+[50412 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\GDIPLUS.DLL a=00000000 b=00000000
+[50462 pid 80] REXLDR: runtime DLL, patched before C:\REXAPPS\REX\COM\GDIPLUS.DLL a=00000000 b=00000000
+[50472 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\MSIMG32.DLL a=00000000 b=00000000
+[50492 pid 80] REXLDR: runtime DLL, patched before C:\REXAPPS\REX\COM\MSIMG32.DLL a=00000000 b=00000000
+[50502 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\USP10.DLL a=00000000 b=00000000
+[50512 pid 80] REXLDR: runtime DLL, patched before C:\REXAPPS\REX\COM\USP10.DLL a=00000000 b=00000000
+[50532 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\SHLWAPI.DLL a=00000000 b=00000000
+[50612 pid 80] REXLDR: runtime DLL, patched before C:\REXAPPS\REX\COM\SHLWAPI.DLL a=00000000 b=00000000
+[50632 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\RXRICHED.DLL a=00000000 b=00000000
+[50933 pid 80] REXLDR patched C:\REXAPPS\REX\COM\RXRICHED.DLL a=05650004 b=04000000
+[51133 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\MSFTEDIT.DLL a=00000000 b=00000000
+[51173 pid 80] REXLDR: runtime DLL, patched before C:\REXAPPS\REX\COM\MSFTEDIT.DLL a=00000000 b=00000000
+[51213 pid 80] REXLDR patches again (older REX) C:\REXAPPS\REX\COM\ACTXPRXY.DLL a=00000000 b=00000000
+[51954 pid 80] REXLDR TLS entry stub C:\REXAPPS\REX\COM\ACTXPRXY.DLL a=00000000 b=00000000
+[51954 pid 80] REXLDR patched C:\REXAPPS\REX\COM\ACTXPRXY.DLL a=05650004 b=04000000
+[53046 pid 80] REXLDR TLS entry stub C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=00000000 b=00000000
+[53056 pid 80] REXLDR patched C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=05650004 b=04000000
+[53176 pid 80] REXLDR COM server C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000001
+[57783 pid 68 tid 46] process start D:\PROCEXP\PROCEXP.EXE a=00000601 b=00000044 err=203
+[57803 pid 68 tid 46] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000004 b=00000004 err=203
+[57953 pid 68 tid 46]  err: a=00000000 b=00000000 err=50
+[57973 pid 68 tid 46]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[57973 pid 68 tid 46]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[58143 pid 68 tid 46]  err: a=00000000 b=00000000 err=50
+[58143 pid 68 tid 46]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[58143 pid 68 tid 46]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[59355 pid 68 tid 46] GetProcAddress: none AllocateAndGetTcpExTable2FromStack a=3c000000 b=00000000 err=127
+[59395 pid 68 tid 46] GetProcAddress: none AllocateAndGetUdpExTable2FromStack a=3c000000 b=00000000 err=127
+[59405 pid 68 tid 46] GetProcAddress: none HungWindowFromGhostWindow a=77e70000 b=00000000 err=127
+[59425 pid 68 tid 46] GetProcAddress: none SymLoadModuleExW a=3c000000 b=00000000 err=127
+[59435 pid 68 tid 46] GetProcAddress: none I_QueryTagInformation a=77dc0000 b=00000000 err=127
+[59445 pid 68 tid 46] LoadLibrary: in none of the folders asked for wow64cpu a=0000007e b=00000800 err=2
+[59445 pid 68 tid 46] GetProcAddress: none CpuGetContext a=00000000 b=00000000 err=127
+[60907 pid 86] RexK calibration (process id offset)  a=00000094 b=00000056
+[60927 pid 86] PREPSYS: driver bound to REXK.SYS C:\WINNT4\System32\Drivers\PROCEXP152.SYS a=0000000e b=00000000
+[61027 pid 68 tid 46] kernel driver: REXLDR /PREPSYS C:\WINNT4\System32\Drivers\PROCEXP152.SYS a=00000000 b=00000000 err=0
+[61278 pid 68 tid 46] kernel driver: NtLoadDriver \Registry\Machine\System\CurrentControlSet\Services\PROCEXP152 a=c00000bb b=00000000 err=0
+[62029 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[62079 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[62099 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[62109 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[62840 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[63301 pid 68 tid 46] not available: ChangeWindowMessageFilter a=00000000 b=00000000 err=1401
+[63341 pid 68 tid 46] GetProcAddress: none D3DKMTOpenAdapterFromDeviceName a=77ed0000 b=00000000 err=127
+[63341 pid 68 tid 46] GetProcAddress: none D3DKMTCloseAdapter a=77ed0000 b=00000000 err=127
+[63351 pid 68 tid 46] GetProcAddress: none D3DKMTQueryStatistics a=77ed0000 b=00000000 err=127
+[63351 pid 68 tid 46] not available: WTSEnumerateSessionsW a=00000000 b=00000000 err=127
+[70571 pid 68 tid 86] own file read from the original D:\PROCEXP\_REX\PROCEXP.EXE a=00000000 b=00000000 err=0
+[71452 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[71472 pid 68 tid 46] LoadLibrary: in none of the folders asked for atlthunk.dll a=0000007e b=00000800 err=2
+[74937 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75118 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75138 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75398 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75458 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75518 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75608 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75648 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75688 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[75708 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76199 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76279 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76329 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76379 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76419 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76459 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76510 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76550 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76640 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76690 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76730 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76790 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76830 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76870 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76890 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76910 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[76970 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77000 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77030 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77050 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77100 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77140 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77170 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77201 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77441 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77471 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77501 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77521 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77561 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77611 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77731 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77771 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77791 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77811 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77821 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77841 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77892 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77912 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77942 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[77972 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78002 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78122 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78162 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78172 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78202 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78222 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78242 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78282 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78302 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78422 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78452 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78462 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78472 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78492 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78522 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78532 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78562 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78572 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78603 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78613 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78623 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[78813 pid 68 tid 93] not available here CryptCATAdminCalcHashFromFileHandle a=00000000 b=00000000 err=0
+[79103 pid 68 tid 93] CRASH code c0000005 at msvcrt.dll+56b2, info 00000000 00000035  a=00000000 b=00000000 err=0
+[79103 pid 68 tid 93] CRASH eax=00000011 ebx=00140bc8 ecx=77fa4760 edx=00000000 esi=00000011 edi=001407e8 ebp=0190ff30 esp=0190fedc  a=00000000 b=00000000 err=0
+[79103 pid 68 tid 93] CRASH stack esp+4: msvcrt.dll+1774  a=00000000 b=00000000 err=0
+[79103 pid 68 tid 93] CRASH stack esp+14: ntdll.dll+9d31  a=00000000 b=00000000 err=0
+[79113 pid 68 tid 93] CRASH stack esp+18: msvcrt.dll+0  a=00000000 b=00000000 err=0
+[79113 pid 68 tid 93] CRASH stack esp+38: msvcrt.dll+164a  a=00000000 b=00000000 err=0
+[79113 pid 68 tid 93] CRASH stack esp+48: ntdll.dll+2f9f4  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+4c: ntdll.dll+3a110  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+58: KERNEL32.dll+1c856  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+60: REXSHIM.DLL+5702c  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+70: ntdll.dll+2f9f4  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+74: ntdll.dll+3a1a0  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+80: KERNEL32.dll+13861  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+88: PROCEXP.EXE+118102  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+8c: PROCEXP.EXE+0  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+94: PROCEXP.EXE+11c80  a=00000000 b=00000000 err=0
+[79123 pid 68 tid 93] CRASH stack esp+9c: PROCEXP.EXE+118282  a=00000000 b=00000000 err=0
+[79133 pid 68 tid 93] CRASH stack esp+a8: PROCEXP.EXE+117fe0  a=00000000 b=00000000 err=0
+[79133 pid 68 tid 93] CRASH stack esp+b4: PROCEXP.EXE+0  a=00000000 b=00000000 err=87
+[79133 pid 68 tid 93] CRASH stack esp+d0: PROCEXP.EXE+104f40  a=00000000 b=00000000 err=87
+[79133 pid 68 tid 93] CRASH stack esp+e0: KERNEL32.dll+4f4a  a=00000000 b=00000000 err=87
+[79133 pid 68 tid 93] CRASH stack esp+e8: PROCEXP.EXE+0  a=00000000 b=00000000 err=87
+[79143 pid 68 tid 93] CRASH stack esp+104: KERNEL32.dll+3ab6c  a=00000000 b=00000000 err=87
+[79143 pid 68 tid 93] CRASH stack esp+108: KERNEL32.dll+3c1a0  a=00000000 b=00000000 err=87
+[79143 pid 68 tid 93] CRASH stack esp+118: PROCEXP.EXE+117f80  a=00000000 b=00000000 err=87

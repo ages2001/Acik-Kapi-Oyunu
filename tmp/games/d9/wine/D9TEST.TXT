@@ -1,0 +1,6 @@
+nvd3dum.dll - NVIDIA GeForce GTX 470
+CreateDevice: 00000000
+caps: Raster 07332191 Texture 0001ec85 Filter 07030700 Ops 03feffff Misc 002ecff2 vs fffe0300 ps ffff0300
+23 a 2D game                                   3782.68 ms
+device references left: 0
+Direct3D references left: 0

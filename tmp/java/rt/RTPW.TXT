@@ -1,0 +1,6 @@
+0: char 0 text "secret"
+1: char 2A text "secret"
+2: char 2A text "secret"
+3: char 23 text "secret"
+4: char CF text "secret"
+5: char 2A text "later"

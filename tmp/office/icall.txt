@@ -1,0 +1,405 @@
+GR5EN32.OLB_1033 not a PE: 'Invalid NT Headers signature. Probably a NE file'
+ACECNFRC.DLL_1033 msvbvm60.dll NO DLL MISSING _CIcos _adj_fptan _adj_fdiv_m64 _adj_fprem1 _adj_fdiv_m32 _adj_fdiv_m16i _adj_fdivr_m16i _CIsin __vbaChkstk EVENT_SINK_AddRef _adj_fpatan EVENT_SINK_Release _CIsqrt EVENT_SINK_QueryInterface __vbaExceptHandler _adj_fprem _adj_fdivr_m64 __vbaFPException _CIlog _adj_fdiv_m32i _adj_fdivr_m32i _adj_fdivr_m32 _adj_fdiv_r #101 #102 #103 #104 #105 _CIatan _allmul _CItan _CIexp 
+FL_Microsoft_VisualStudio_Debugger_DataSet_93196_____x86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vsta_exe_142123_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING LockClrVersion CorBindToRuntimeEx 
+FL_vsta_exe_142123_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 custsat.dll NO DLL MISSING #4 #5 
+microsoft.visualstudio.designer.interfaces_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vsbrowse_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay vsansi.dll NO DLL MISSING LoadStringW RegSetValueExW GetModuleFileNameW RegDeleteValueW RegOpenKeyW PeekMessageW MessageBoxW GetWindowTextLengthW GetWindowTextW DispatchMessageW lstrlenW 
+DW20.EXE_0001 oleacc.dll   S: CreateStdAccessibleObject LresultFromObject
+FL_Microsoft_VisualStudio_ProjectAggregato_116251_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MS.VS.vspSmo.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_UserControlTestContainer_exe_103441_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_VSLangProj_dll_93704_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPPIAPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142489_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 msvcr80.dll  MISSING ?_type_info_dtor_internal_method@type_info@@QEAAXXZ __C_specific_handler ??2@YAPEAX_K@Z __crt_debugger_hook ??3@YAXPEAX@Z 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142489_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 kernel32.dll  MISSING RtlVirtualUnwind RtlLookupFunctionEntry 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142489_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 msvcm80.dll  MISSING ?ThrowModuleLoadException@<CrtImplementationDetails>@@YAXPE$AAVString@System@@PE$AAVException@3@@Z ?DoCallBackInDefaultDomain@<CrtImplementationDetails>@@YAXP6AJPEAX@Z0@Z ?ThrowNestedModuleLoadException@<CrtImplementationDetails>@@YAXPE$AAVException@System@@0@Z ?ThrowModuleLoadException@<CrtImplementationDetails>@@YAXPE$AAVString@System@@@Z ?RegisterModuleUninitializer@<CrtImplementationDetails>@@YAXPE$AAVEventHandler@System@@@Z 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142489_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vshost_exe_72659_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_VSTARemotingServer_dll_x64_142150_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 msvcr80.dll  MISSING ??3@YAXPEAX@Z __C_specific_handler ??2@YAPEAX_K@Z ??_U@YAPEAX_K@Z ??_V@YAXPEAX@Z __crt_debugger_hook 
+FL_VSTARemotingServer_dll_x64_142150_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 kernel32.dll  MISSING RtlLookupFunctionEntry RtlVirtualUnwind 
+FL_microsoft_visualstudio_dll_80044_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_PEVerify_exe_142183_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING GetRequestedRuntimeInfo 
+ACECNFLT.EXE msvbvm60.dll NO DLL MISSING __vbaVarSub __vbaStrI2 _CIcos _adj_fptan __vbaStrI4 __vbaVarVargNofree __vbaFreeVar __vbaLenBstr __vbaStrVarMove __vbaFreeVarList _adj_fdiv_m64 __vbaFreeObjList _adj_fprem1 __vbaResume __vbaStrCat __vbaSetSystemError __vbaHresultCheckObj __vbaLenVar _adj_fdiv_m32 __vbaAryDestruct __vbaForEachCollObj __vbaExitProc #595 __vbaOnError __vbaObjSet _adj_fdiv_m16i __vbaObjSetAddref _adj_fdivr_m16i __vbaStrTextCmp __vbaBoolVarNull _CIsin #631 __vbaErase __vbaVarZero __vbaNextEachCollObj __vbaChkstk EVENT_SINK_AddRef #560 #561 __vbaObjVar __vbaI2I4 DllFunctionCall #670 __vbaCastObjVar _adj_fpatan __vbaLateIdCallLd __vbaRedim EVENT_SINK_Release __vbaNew __vbaUI1I2 _CIsqrt __vbaObjIs EVENT_SINK_QueryInterface #710 __vbaUI1I4 __vbaExceptHandler #712 __vbaStrToUnicode #606 _adj_fprem _adj_fdivr_m64 __vbaFailedFriend __vbaFPException __vbaInStrVar __vbaStrVarVal #534 __vbaVarCat __vbaI2Var __vbaStopExe #644 #645 _CIlog __vbaErrorOverflow __vbaNew2 __vbaInStr _adj_fdiv_m32i _adj_fdivr_m32i __vbaStrCopy #573 __vbaI4Str #681 __vbaFreeStrList __vbaVarTextTstGt _adj_fdivr_m32 _adj_fdiv_r #685 #100 __vbaI4Var __vbaVarAdd __vbaStrToAnsi __vbaVarDup __vbaAryVarVarg __vbaFpI4 #616 #617 __vbaLateMemCallLd _CIatan #618 __vbaStrMove __vbaCastObj _allmul _CItan _CIexp __vbaFreeStr __vbaFreeObj #581 
+FL_ZipExeStub_exe_134932_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_otkloadr_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING CorBindToRuntimeEx 
+ODBC.SAM odbc32.dll NO DLL MISSING #4 #31 #54 #24 #43 #49 #48 #9 #8 #19 #72 #11 #12 #7 #41 #75 #18 #13 #10 
+GROOVEUIFRAMEWORK.DLL advapi32.dll   S: EncryptFileW
+FPWEC.DLL delay fpwel.dll NO DLL MISSING freeWelGlobals ??1VrpcFramework@@UAE@XZ ?startStats@VrpcFramework@@QAEXXZ ?setTransStat@VrpcFramework@@QAEXPAVVtransStat@@@Z CreateRootWeb ??0VrpcFramework@@QAE@XZ 
+OLMAPI32.DLL advapi32.dll   S: SystemFunction040 SystemFunction041 ControlTraceW StartTraceW EnableTrace
+OLMAPI32.DLL delay ntdsapi.dll NO DLL MISSING DsMakeSpnW 
+OLMAPI32.DLL delay iphlpapi.dll   S: SetTcpEntry GetTcpTable
+OLMAPI32.DLL delay mprapi.dll NO DLL  S: MprAdminIsServiceRunning
+OLMAPI32.DLL delay ws2_32.dll   S: WSANSPIoctl
+OLMAPI32.DLL delay rasapi32.dll NO DLL  S: RasGetConnectStatusW RasEnumEntriesA RasEnumConnectionsA RasGetEntryPropertiesA RasHangUpA RasGetErrorStringA RasGetEntryDialParamsA RasGetConnectStatusA RasEditPhonebookEntryA RasDialA RasGetEntryPropertiesW RasHangUpW RasDialW RasGetErrorStringW RasCreatePhonebookEntryA RasCreatePhonebookEntryW RasEditPhonebookEntryW RasEnumEntriesW RasEnumConnectionsW RasGetEntryDialParamsW
+OLMAPI32.DLL delay rasdlg.dll NO DLL MISSING RasDialDlgW RasDialDlgA 
+OLMAPI32.DLL delay netapi32.dll  MISSING DsGetSiteNameW S: NetUserChangePassword NetGetJoinInformation
+OLMAPI32.DLL delay oleacc.dll   S: LresultFromObject CreateStdAccessibleObject
+OLMAPI32.DLL delay activeds.dll NO DLL MISSING #3 
+OLMAPI32.DLL delay wldap32.dll  MISSING #140 #40 #36 #10 #194 #224 
+TlbImp_exe_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+ACCESS.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FORMSPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_RequiredPermissions_dll_93392_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Compsvcspkg_dll_____X86.3643236F_FC70_11D3_A536_9320CF055186 delay vsansi.dll NO DLL MISSING FindResourceW lstrlenW RegDeleteKeyW RegDeleteValueW RegSetValueExW CharNextW GetWindowTextW GetWindowTextLengthW LoadCursorW RegisterWindowMessageW GetModuleFileNameW lstrcpyW CallWindowProcW lstrcmpW GetClassNameW CreateAcceleratorTableW RegEnumKeyW PostMessageW lstrcatW LoadStringW MessageBoxW S: ImageList_LoadImageW
+FL_htmdlgs_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay vsansi.dll NO DLL MISSING LoadCursorW FindResourceW lstrlenW GetTextMetricsW PropertySheetW CharUpperW IsCharAlphaW MessageBoxW GetWindowTextW CallWindowProcW GetModuleFileNameW lstrcpyW CharNextW RegDeleteKeyW RegDeleteValueW RegSetValueExW lstrcatW GetWindowTextLengthW LoadStringW S: ImageList_LoadImageW
+MSPUB.EXE oleacc.dll   S: LresultFromObject AccessibleObjectFromWindow
+UMOUTLOOKADDIN.DLL mapi32.dll  MISSING #135 #75 #17 #140 
+UMOUTLOOKADDIN.DLL oleacc.dll   S: LresultFromObject
+FL_WizardFramework_dll_114516_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VSTADTEProvider_Interop_dll_142135_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_msdatasrc_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_WizardFramework_dll_122546_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+PPTPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VsWebSite_Interop_dll_122119_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MSOLUI80.DLL_0001 msvbvm60.dll NO DLL MISSING EVENT_SINK_GetIDsOfNames _CIcos _adj_fptan __vbaHresultCheck __vbaVarMove __vbaVarVargNofree __vbaFreeVar __vbaStrVarMove __vbaLenBstr __vbaAptOffset #697 __vbaFreeVarList _adj_fdiv_m64 EVENT_SINK_Invoke __vbaFreeObjList _adj_fprem1 __vbaRecAnsiToUni __vbaResume __vbaStrCat __vbaVarTextTstEq __vbaSetSystemError __vbaRecDestruct __vbaHresultCheckObj __vbaVargVarCopy __vbaLenVar #558 _adj_fdiv_m32 Zombie_GetTypeInfo EVENT_SINK2_Release __vbaForEachCollObj __vbaExitProc __vbaObjSet __vbaOnError #595 _adj_fdiv_m16i __vbaObjSetAddref _adj_fdivr_m16i __vbaVarIndexLoad #520 __vbaBoolVar __vbaStrTextCmp __vbaBoolVarNull __vbaRefVarAry _CIsin #631 __vbaNextEachCollObj __vbaChkstk #526 __vbaCyVar __vbaFileClose EVENT_SINK_AddRef __vbaStrCmp __vbaAryConstruct2 #560 __vbaI2I4 #561 DllFunctionCall __vbaVarLateMemSt __vbaLbound _adj_fpatan __vbaLateIdCallLd Zombie_GetTypeInfoCount __vbaRecUniToAnsi EVENT_SINK_Release __vbaNew __vbaUI1I2 _CIsqrt __vbaObjIs EVENT_SINK_QueryInterface __vbaUI1I4 __vbaExceptHandler __vbaStrToUnicode _adj_fprem _adj_fdivr_m64 #607 __vbaFPException #717 __vbaStrVarVal __vbaUbound __vbaVarCat __vbaI2Var #537 #644 _CIlog __vbaErrorOverflow __vbaFileOpen __vbaInStr __vbaNew2 #648 _adj_fdiv_m32i _adj_fdivr_m32i __vbaStrCopy EVENT_SINK2_AddRef __vbaFreeStrList _adj_fdivr_m32 __vbaPowerR8 _adj_fdiv_r #685 #101 #102 #103 #104 #105 __vbaVarAdd __vbaLateMemCall __vbaStrToAnsi __vbaVarDup __vbaFreeVarg #613 __vbaFpI4 #616 __vbaLateMemCallLd __vbaRecDestructAnsi #617 _CIatan __vbaStrMove #618 __vbaCastObj _allmul __vbaLateIdSt _CItan _CIexp __vbaFreeStr __vbaFreeObj #581 
+MSO.DLL advapi32.dll   S: DecryptFileW EncryptFileW
+MSO.DLL delay gdiplus.dll  MISSING GdipConvertToEmfPlusToStream GdipCreateBitmapFromDirectDrawSurface GdipEnumerateMetafileDestPoints GdipEnumerateMetafileDestPointsI GdipEnumerateMetafileSrcRectDestPoint GdipEnumerateMetafileSrcRectDestPointI GdipEnumerateMetafileSrcRectDestPointsI GdipFindNextImageItem GdipGetCustomLineCapStrokeCaps GdipGetEncoderParameterList GdipPlayTSClientRecord GdipSetPenUnit 
+FL_Microsoft_VisualStudio_Debugger_dll_93167_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142768_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Shell_Interop_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MSPCORE.DLL advapi32.dll   S: EncryptFileW
+MSPCORE.DLL delay oleacc.dll   S: LresultFromObject CreateStdAccessibleProxyW
+ul_mfcm80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_VSHelp80_dll_106669_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VSContentInstaller_exe_118327_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_Microsoft_VisualStudio_TemplateWizardIn_134968_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_MakeZipExe_exe_134934_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+Microsoft_mshtml_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VSDesigner_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_System_AddIn_dll_142778_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_wsdl_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+GROOVECRYPTO.DLL crypt32.dll   S: CryptDecryptMessage
+MS.VS.vspSmoEnum.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_msenc71_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay mspdb80.dll NO DLL MISSING ?open@NameMap@@SAHPAUPDB@@HPAPAU1@@Z ?Open2W@PDB@@SAHPBGPBDPAJPAGIPAPAU1@@Z PDBOpenValidate4 ?OpenValidate5@PDB@@SAHPBG0PAXP6AP6AHXZ1W4POVC@@@ZPAJPAGIPAPAU1@@Z ?fGetSymName@@YAHPAUSYMTYPE@@PAPAD@Z ??0TypeTiIter@@QAE@PAUTYPTYPE@@@Z ?next@TypeTiIter@@QAEHXZ ?fNameFromType@@YA_NPAUTYPTYPE@@PAGPAK@Z ?fConvertTypeRecStToSz@@YAHPAUTYPTYPE@@@Z ?MapLeafStToSz@@YAII@Z ??0SymTiIter@@QAE@PAUSYMTYPE@@@Z ?MapSymRecStToSz@@YAII@Z 
+FL_msenc71_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay msobj80.dll NO DLL MISSING ?FCreateW@ObjectCode@objf@@SA_NAAV?$RefPtr@VObjectCode@objf@@@@KPBG1@Z ?FCreateW@Library@objf@@SA_NAAV?$RefPtr@ULibrary@objf@@@@KPBG@Z ?FCreateReader@IDebugSSectionReader@@SA_NPAEIPAPAV1@K@Z ?FCreateW@Image@objf@@SA_NAAV?$RefPtr@UImage@objf@@@@KPBG@Z 
+FL_Microsoft_VisualStudio_HostingProcess_U_119582_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142111_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+WORDPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_Data_ConnectionUI_Dialog_dll_111251_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_tridsn_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay vsansi.dll NO DLL MISSING FindResourceW LoadBitmapW LoadStringW GetModuleFileNameW RegisterClipboardFormatW LoadCursorW CallWindowProcW lstrlenW PostMessageW IsCharAlphaNumericW IsCharAlphaW CharUpperW lstrcpyW CharNextW RegDeleteKeyW RegDeleteValueW RegSetValueExW lstrcatW 
+FL_Microsoft_VisualStudio_Shell_dll_66851_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vsdebug_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay oleacc.dll   S: CreateStdAccessibleObject LresultFromObject
+FL_vsdebug_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay activeds.dll NO DLL MISSING #3 
+FL_vsdebug_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay wtsapi32.dll   S: WTSEnumerateProcessesW
+IPOMHOST.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+mfcm80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING _CorDllMain 
+OUTLFLTR.DLL userenv.dll   S: UnloadUserProfile
+FL_xsd_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+IPOMINT.DLL mscoree.dll NO DLL MISSING CorBindToRuntimeEx _CorDllMain 
+msvcm80.dll.98CB24AD_52FB_DB5F_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING CorBindToRuntimeEx _CorDllMain 
+FL_Microsoft_VisualStudio_VSContentInstall_133634_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_csproj_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING StrongNameErrorInfo StrongNameGetPublicKey StrongNameKeyGen StrongNameTokenFromPublicKey LoadLibraryShim StrongNameKeyDelete StrongNameFreeBuffer GetFileVersion 
+FL_csproj_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay imagehlp.dll   S: ImageRvaToVa
+FL_System_Automation_Runtime_dll_142141_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MS.VS.vspRegSvrEnum.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+OUTLPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+ODEPLOY.EXE dbghelp.dll   S: SymGetLineFromAddr64 SymInitialize SymGetSymFromAddr64
+FL_Microsoft_VisualStudio_ManagedInterface_109376_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_Data_ConnectionUI_dll_111250_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+VSLangProj_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_stdformat_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MSOXEV.DLL.x86 shell32.dll  MISSING #743 
+OMSXP32.DLL mapi32.dll  MISSING #19 #36 #42 #60 #61 #137 #183 #13 #15 #135 #17 #75 #140 #11 
+IPXMLPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+msmgdsrv.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 kernel32.dll   S: BindIoCompletionCallback
+msmgdsrv.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 advapi32.dll   S: ImpersonateAnonymousToken
+msmgdsrv.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 ntdsapi.dll NO DLL MISSING DsMakeSpnW 
+msmgdsrv.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_HostingProcess_U_119581_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+ACDAOPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MDIINK.DLL rtutils.dll NO DLL MISSING TraceVprintfExA 
+MS.VS.vspServiceBrokerEnum.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_WizardFramework_dll_114528_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Package_Language_91915_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_CapiCom_dll_141190_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mssign32.dll NO DLL MISSING SignerTimeStamp 
+msmdlocal.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 kernel32.dll   S: BindIoCompletionCallback
+msmdlocal.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 advapi32.dll   S: ImpersonateAnonymousToken
+msmdlocal.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 ntdsapi.dll NO DLL MISSING DsMakeSpnW 
+msmdlocal.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 delay instapi.dll NO DLL MISSING GetSvcInstanceIDFromName GetInstanceNameFromService 
+DSSM.EXE advapi32.dll   S: DecryptFileW EncryptFileW
+ul_mfcm80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING _CorDllMain 
+MS.VS.vspWmiEnum.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Publish_dll_91752_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_mspdbsrv_exe_92168_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mspdbcore.dll NO DLL MISSING ?SetErrorHandlerAPI@PDB@@SAHP6APAUIPDBError@@PAU1@@Z@Z ?CloseAllTimeoutPDB@PDB@@SAHXZ ?OpenValidate4@PDB@@SAHPBGPBDPBU_GUID@@KKPAJPAGIPAPAU1@@Z ?OpenEx2W@PDB@@SAHPBGPBDJPAJPAGIPAPAU1@@Z ?FOpen@MREngine@@SGHPAPAU1@PAUPDB@@PAUNameMap@@HH@Z ?FOpen@MREngine@@SGHPAPAU1@PAUMreToPdb@@HH@Z ?FOpenW@MREngine@@SGHPAPAU1@PBGAAJPAGIHH@Z ?open@NameMap@@SAHPAUPDB@@HPAPAU1@@Z ?ShutDownTimeoutManager@PDB@@SAHXZ ?SetPDBCloseTimeout@PDB@@SAH_K@Z 
+MS.VS.vspSqlEnum.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_DataTools_dll_74681_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OART.DLL delay t2embed.dll NO DLL MISSING TTGetEmbeddingType TTLoadEmbeddedFont TTEmbedFont TTIsEmbeddingEnabled TTDeleteEmbeddedFont 
+FL_cscompee_dll_66417_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay mscoree.dll NO DLL MISSING LoadLibraryShim GetRealProcAddress ClrCreateManagedInstance 
+MDIMON.DLL kernel32.dll   S: SetDefaultCommConfigW GetDefaultCommConfigW
+IACore.dll.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6 mscoree.dll NO DLL MISSING _CorDllMain 
+MSTAGPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+ul_msvcm80.dll.98CB24AD_52FB_DB5F_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING CorBindToRuntimeEx _CorDllMain 
+ul_mfc80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject CreateStdAccessibleObject
+ul_mfc80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay odbc32.dll NO DLL MISSING #72 #49 #48 #20 #17 #59 #8 #44 #46 #19 #12 #68 #43 #41 #1 #2 #23 #50 #45 #51 #15 #14 #9 #16 #5 #61 #13 #18 #11 #3 #10 #4 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142113_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+F2336_WkWbl90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F delay custsat.dll NO DLL MISSING #2 #16 #22 #46 #4 #47 #15 #5 #8 #9 #10 #11 #13 #12 #29 #33 #31 #30 #32 #18 #19 
+FL_ResGen_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+VBIDEPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Data_Interop_dll_81209_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPEDITOR.DLL userenv.dll   S: UnloadUserProfile
+IPEDITOR.DLL oleacc.dll   S: CreateStdAccessibleObject LresultFromObject
+IPEDITOR.DLL delay activeds.dll NO DLL MISSING #30 #3 #20 #15 #7 
+GROOVEMIGRATOR.EXE dbghelp.dll   S: SymInitialize
+GROOVEMIGRATOR.EXE advapi32.dll   S: IsWellKnownSid
+PORTCONN.DLL activeds.dll NO DLL MISSING #9 
+PAB.SAM mapi32.dll  MISSING #13 #140 #75 #23 #11 #21 #45 #15 #17 
+F2192_Lfpng13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #190 #192 #283 #313 #189 #116 #312 #282 #129 #134 #100 #125 #137 #141 #167 #188 #191 
+OLCTLPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_stdole_dll_120562_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_WizardFrameworkVS_dll_114523_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+GROOVEAUTOPROXY.DLL delay snmpapi.dll NO DLL MISSING SnmpUtilMemAlloc SnmpUtilMemFree 
+IPVSTA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_TextManager_Intero_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_VSHelp_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_mshtml_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vsdebug_dll_____X86.3643236F_FC70_11D3_A536_9320CF055186 delay vsansi.dll NO DLL MISSING CallWindowProcW GetComputerNameW GetDlgItemTextW GetOpenFileNameW GetMessageW DispatchMessageW LoadStringW EnableWindow CharUpperW CharLowerW lstrlenW 
+FL_vsdebug_dll_____X86.3643236F_FC70_11D3_A536_9320CF055186 delay oleacc.dll   S: LresultFromObject CreateStdAccessibleObject
+FL_msvb7_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING LoadLibraryShim StrongNameTokenFromPublicKey CorBindToCurrentRuntime GetRealProcAddress StrongNameErrorInfo GetCORSystemDirectory StrongNameFreeBuffer 
+FL_msvb7_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay vsansi.dll NO DLL MISSING GetTempPathW lstrlenW FindResourceW LoadCursorW GetModuleFileNameW SetWindowsHookExW MessageBoxW LoadBitmapW DispatchMessageW GetMessageW PeekMessageW CharNextW RegDeleteKeyW RegDeleteValueW RegSetValueExW LoadStringW CharLowerBuffW PostMessageW lstrcmpW EnableWindow GetWindowTextW GetWindowTextLengthW CallWindowProcW GetTextMetricsW 
+FL_msvb7_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay oleacc.dll   S: LresultFromObject CreateStdAccessibleObject
+FL_AxImp_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+STSUPLD.DLL_0001 shell32.dll   S: SHGetDataFromIDListW
+FL_msenv_dll_____X86.3643236F_FC70_11D3_A536_9320CF055186 advapi32.dll   S: RegQueryMultipleValuesA
+FL_msenv_dll_____X86.3643236F_FC70_11D3_A536_9320CF055186 delay vsansi.dll NO DLL MISSING RegisterClipboardFormatW GetWindowTextLengthW PropertySheetW LoadStringW MessageBoxW VkKeyScanW FindResourceW GetDlgItemTextW GetClassNameW PostMessageW PeekMessageW GetSystemDirectoryW DefMDIChildProcW DefFrameProcW GetTextMetricsW lstrcmpW CallWindowProcW IsCharAlphaW GetOpenFileNameW GetMessageW DispatchMessageW GetComputerNameW GetTempPathW GetCurrentDirectoryW CharNextW lstrcpyW lstrcatW RegDeleteValueW CharPrevW WNetGetConnectionW CreateMDIWindowW RegCreateKeyW RegOpenKeyW RegQueryValueW GetModuleFileNameW GetWindowTextW RegSetValueExW RegEnumKeyW RegDeleteKeyW RegSetValueW lstrlenW GetTextFaceW S: CreatePropertySheetPageW StgCreateDocfile
+OLTASK.FAE mapi32.dll  MISSING #17 #140 #13 #44 #11 #21 #23 #15 #45 
+MSMDGD80.DLL_0001 mswstr10.dll NO DLL MISSING #2 #1 
+FL_microsoft_visualstudio_shell_interop_8__73678_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+mfcm80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING _CorDllMain 
+EXCELPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_mscspkg_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING ClrCreateManagedInstance GetRealProcAddress LoadLibraryShim 
+FL_autoexpce_dll_137003_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPOMSHRR.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+nosxs_mfc80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject CreateStdAccessibleObject
+nosxs_mfc80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay odbc32.dll NO DLL MISSING #72 #49 #48 #20 #17 #59 #8 #44 #46 #19 #12 #68 #43 #41 #1 #2 #23 #50 #45 #51 #15 #14 #9 #16 #5 #61 #13 #18 #11 #3 #10 #4 
+FL_Microsoft_VisualStudio_CSharp_Services__81071_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_System_AddIn_Contract_dll_142486_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_al_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 alink.dll NO DLL MISSING CreateALink GetALinkMessageDll 
+FL_al_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING LoadLibraryShim GetCORVersion CorBindToCurrentRuntime 
+msenv_dll_3_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 advapi32.dll   S: EncryptFileW RegQueryMultipleValuesW
+msenv_dll_3_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay oleacc.dll   S: CreateStdAccessibleObject LresultFromObject
+msenv_dll_3_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay mscoree.dll NO DLL MISSING GetFileVersion 
+FL_TlbExp_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_Microsoft_VisualStudio_TemplateWizardIn_134970_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPDESIGN.DLL userenv.dll   S: UnloadUserProfile
+IPDESIGN.DLL delay activeds.dll NO DLL MISSING #30 #20 #15 #3 
+FL_csspkg_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay vsansi.dll NO DLL MISSING lstrlenW lstrcpyW CharNextW RegDeleteKeyW RegDeleteValueW RegSetValueExW lstrcatW GetModuleFileNameW FindResourceW LoadCursorW LoadStringW GetWindowTextW GetWindowTextLengthW S: ImageList_LoadImageW
+FL_Microsoft_VisualStudio_Tools_Applicatio_142484_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+F2190_LFCMP13n.DLL.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #222 #294 #292 #174 #175 #183 #101 #179 #134 #116 #312 #285 #308 #125 #137 #129 #100 #221 #248 #141 #249 #310 #189 #188 #190 #109 #191 #283 #192 #282 #284 #293 
+FL_Microsoft_Build_Conversion_dll_134718_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_ExportTemplate_d_118333_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+nosxs_msvcm80.dll.98CB24AD_52FB_DB5F_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING CorBindToRuntimeEx _CorDllMain 
+mscomctl.dll.D0DF3458_A845_11D3_8D0A_0050046416B9 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142774_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+ACCESSPL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+F2332_WkImg90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F wkwbl90.dll NO DLL MISSING ?CwchFromWz@MWblStrings@@SAHPB_W@Z ?CbWzToSz@MWblStrings@@SAHPB_WPADH@Z ??2@YAPAXIPAXK@Z ?BEqualWz@MWblStrings@@SA_NPB_W0W4EStringCompareType@@@Z ?_WksHeapCreate@@YAPAXKKK@Z ?_WksHeapAlloc@@YAPAXPAXKK@Z ??1CWksWaitCursor@@QAE@XZ ??0CWksWaitCursor@@QAE@PB_W_N@Z ?OperatorDelete@@YAXPAX@Z ?CwchSzToWz@MWblStrings@@SAHPBDPA_WH@Z ?WksParseSimpleFontInfo@@YAXPA_WPAH@Z ?CwchLoadWz@MWblIntl@@SAHPAUHINSTANCE__@@IPA_WH@Z ??3@YAXPAX0K@Z ?WzStrStrEx@MWblStrings@@SAPA_WPB_WI0IW4EStringCompareType@@@Z ?PwchFindRightWchInWz@MWblStrings@@SAPA_WPB_W_W@Z ?_WksHeapDestroy@@YAPAXPAX@Z ?LoadUIResourceDLL@MWblIntl@@SAPAUHINSTANCE__@@PB_WPAU2@@Z ?NCompareWz@MWblStrings@@SAHPB_W0_N@Z 
+F2332_WkImg90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F wkwat90.dll NO DLL MISSING ?HrInitWksGen@@YAJK@Z ?WksGetOpenFileName@@YAHPAUtagOFNW@@_N@Z ??0CWatPaletteHandlerImpl@@QAE@PAPAUHWND__@@@Z ?ProcessWindowMessage@CWatPaletteHandlerImpl@@QAEHPAUHWND__@@IIJAAJK@Z ?CleanUpWksGen@@YAXXZ 
+F2332_WkImg90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #197 #151 #108 #119 #125 #110 #106 #132 #139 #111 #112 #114 #309 #140 #148 
+F2332_WkImg90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F delay ltfil13n.dll NO DLL MISSING #101 #103 #119 #151 #157 #111 #104 #102 #135 #100 #115 #134 
+F2332_WkImg90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F delay ltdis13n.dll NO DLL MISSING #178 #179 #183 #121 #122 #129 #126 #123 #125 #182 #136 #132 #138 #120 
+MSDMINE.DLL mswstr10.dll NO DLL MISSING #2 #1 
+IPCLRSMI.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+ACECNF.DLL msvbvm60.dll NO DLL MISSING EVENT_SINK_GetIDsOfNames __vbaVarSub __vbaStrI2 _CIcos _adj_fptan __vbaHresultCheck __vbaStrI4 __vbaVarMove __vbaVarVargNofree __vbaAryMove __vbaFreeVar __vbaGosubReturn __vbaLateIdCall __vbaLenBstr __vbaStrVarMove __vbaAptOffset __vbaFreeVarList _adj_fdiv_m64 #699 EVENT_SINK_Invoke __vbaRaiseEvent __vbaFreeObjList #516 #517 __vbaStrErrVarCopy _adj_fprem1 __vbaRecAnsiToUni __vbaI4Sgn __vbaI2Abs __vbaCopyBytes __vbaResume __vbaStrCat #660 __vbaBoolErrVar __vbaLsetFixstr __vbaVarTextTstEq __vbaStrDate #661 __vbaRecDestruct __vbaSetSystemError __vbaHresultCheckObj #557 __vbaLenVar #558 _adj_fdiv_m32 Zombie_GetTypeInfo __vbaAryDestruct #591 __vbaLateMemSt EVENT_SINK2_Release #592 __vbaBoolStr __vbaForEachCollObj __vbaExitProc __vbaStrBool __vbaI4Abs #595 __vbaOnError __vbaObjSet _adj_fdiv_m16i __vbaObjSetAddref _adj_fdivr_m16i #598 __vbaVarIndexLoad #305 __vbaBoolVar #520 __vbaStrTextCmp __vbaFpR8 __vbaBoolVarNull __vbaRefVarAry _CIsin #709 #631 __vbaErase __vbaNextEachCollObj __vbaVarZero #525 __vbaLateMemStAd __vbaChkstk __vbaGosubFree __vbaFileClose __vbaCyVar EVENT_SINK_AddRef #527 __vbaVarAbs #528 __vbaGenerateBoundsError #529 __vbaStrCmp __vbaExitEachColl __vbaAryConstruct2 __vbaCyI4 #560 #561 __vbaObjVar __vbaI2I4 DllFunctionCall __vbaVarOr #563 __vbaVarLateMemSt #564 __vbaCastObjVar __vbaRedimPreserve __vbaLbound _adj_fpatan __vbaR4Var __vbaFixstrConstruct __vbaLateIdCallLd Zombie_GetTypeInfoCount __vbaRedim __vbaUI1ErrVar __vbaRecUniToAnsi EVENT_SINK_Release __vbaNew __vbaVarTextTstNe #600 __vbaUI1I2 _CIsqrt __vbaVarAnd __vbaObjIs #311 EVENT_SINK_QueryInterface __vbaStr2Vec #710 __vbaVarTextCmpEq __vbaUI1I4 __vbaFpCmpCy __vbaExceptHandler #313 __vbaPrintFile #712 __vbaStrToUnicode __vbaDateStr #606 _adj_fprem _adj_fdivr_m64 __vbaR8ErrVar __vbaGosub __vbaLateIdStAd __vbaI2Str __vbaFailedFriend #531 __vbaFPException __vbaVarTextTstGe __vbaStrCompVar #717 __vbaInStrVar __vbaUbound __vbaStrVarVal #534 __vbaVarCat __vbaCheckType __vbaDateVar __vbaI2Var __vbaStopExe #537 #644 #645 _CIlog __vbaErrorOverflow __vbaFileOpen #647 #648 __vbaR8Str __vbaVar2Vec __vbaInStr __vbaVarLateMemCallLdRf __vbaNew2 _adj_fdiv_m32i _adj_fdivr_m32i #573 __vbaStrCopy EVENT_SINK2_AddRef __vbaI4Str #681 __vbaVarNot __vbaFreeStrList __vbaVarTextTstGt _adj_fdivr_m32 __vbaPowerR8 _adj_fdiv_r #685 #579 #101 #102 __vbaI4Var #103 #104 #610 __vbaFpCy #105 __vbaVarAdd __vbaAryLock __vbaLateMemCall #612 __vbaFreeVarg __vbaStrComp __vbaVarDup __vbaStrToAnsi __vbaVerifyVarObj __vbaAryVarVarg __vbaFpI2 __vbaUnkVar __vbaFpI4 #616 __vbaVarCopy __vbaVarLateMemCallLd __vbaLateMemCallLd __vbaRecDestructAnsi #617 _CIatan #618 __vbaI2ErrVar __vbaStrMove __vbaCastObj __vbaStrVarCopy #650 _allmul __vbaLateIdSt __vbaVarTextCmpNe _CItan __vbaUI1Var __vbaAryUnlock _CIexp __vbaStrCy #580 __vbaI4ErrVar __vbaFreeObj __vbaFreeStr #581 
+ACERCLR.DLL vbajet32.dll NO DLL MISSING #1 
+extensibility_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142137_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPOMSHRD.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+msdatasrc_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+F2194_LTDIS13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #208 #191 #189 #226 #114 #133 #222 #110 #251 #121 #151 #154 #274 #199 #272 #132 #271 #228 #283 #282 #164 #120 #125 #117 #123 #101 #134 #106 #111 #135 #104 #202 #130 #156 #173 #267 #260 #147 #109 #262 #266 #265 #179 #247 #165 #285 #308 #146 #198 #196 #273 #244 #188 #105 #229 #107 #116 #241 #217 #141 #139 #216 #100 #108 #221 #112 #128 #252 #115 #219 #174 #190 #158 #218 #237 #159 #161 #163 #309 #232 #175 #238 #243 #129 #239 #234 #171 #124 #200 #183 #103 
+FL_PEVerify_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING GetRequestedRuntimeInfo 
+ONPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_shmetapdb_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING LoadLibraryShim GetRealProcAddress 
+F4988_wisptis.exe.90B92711_707E_4B8F_BC75_2D5171F9C340 user32.dll   S: OpenDesktopW
+F4988_wisptis.exe.90B92711_707E_4B8F_BC75_2D5171F9C340 hid.dll  MISSING HidP_MaxUsageListLength HidD_GetHidGuid S: HidP_GetCaps HidD_GetAttributes HidD_GetPreparsedData HidP_GetSpecificValueCaps HidP_GetSpecificButtonCaps HidD_FreePreparsedData HidP_GetUsageValue HidD_GetProductString HidP_GetUsages
+ONMAIN.DLL shell32.dll  MISSING #743 
+ONMAIN.DLL delay rapi.dll NO DLL MISSING CeRegOpenKeyEx CeRapiInitEx CeGetVersionEx CeRegCloseKey CeRegQueryValueEx CeRapiUninit 
+ONMAIN.DLL delay winspool.drv  MISSING #204 
+INFOPATH.EXE userenv.dll   S: UnloadUserProfile
+INFOPATH.EXE delay activeds.dll NO DLL MISSING #3 #20 #15 #7 #30 
+FL_sgen_exe_94980_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+GRAPHPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MDIGRAPH.DLL advapi32.dll   S: EncryptFileW
+MDIGRAPH.DLL gdi32.dll  MISSING EngEraseSurface EngLockSurface EngAssociateSurface EngCreateBitmap EngDeleteSurface EngUnlockSurface EngCreatePalette EngDeletePalette STROBJ_bGetAdvanceWidths STROBJ_bEnumPositionsOnly STROBJ_vEnumStart EngPaint CLIPOBJ_bEnum CLIPOBJ_cEnumStart EngStretchBlt EngCopyBits EngBitBlt EngStretchBltROP EngFillPath PATHOBJ_vGetBounds EngStrokeAndFillPath EngTransparentBlt EngPlgBlt EngAlphaBlend EngGradientFill EngLineTo EngStrokePath EngTextOut 
+FL_Microsoft_VisualStudio_HostingProcess_U_119583_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+InkDiv.dll.8F02A4B3_A7D7_4F8C_87BE_FAF06999D9A2 rtutils.dll NO DLL MISSING TracePutsExA TraceRegisterExA TraceDeregisterW 
+FL_Microsoft_VisualStudio_TemplateWizard_d_134969_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VSLangProj2_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_ToolBoxControlIn_133954_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OSETUP.DLL dbghelp.dll   S: SymGetSymFromAddr64 SymGetLineFromAddr64 SymInitialize
+OSETUP.DLL oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject
+FL_Compsvcspkg_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING StrongNameFreeBuffer StrongNameErrorInfo StrongNameKeyGen StrongNameKeyInstall GetCORSystemDirectory LoadLibraryShim GetFileVersion 
+IALoader.dll.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6 mscoree.dll NO DLL MISSING _CorDllMain 
+MSONPPPR.DLL spoolss.dll  MISSING GetJobAttributes SplInitializeWinSpoolDrv 
+MSONPPPR.DLL gdi32.dll  MISSING GdiEndDocEMF GdiDeleteSpoolFileHandle GdiGetPageHandle GdiStartPageEMF GdiGetDevmodeForPage GdiEndPageEMF GdiResetDCEMF GdiPlayPageEMF GdiGetPageCount GdiGetDC GdiGetSpoolFileHandle GdiStartDocEMF 
+FL_envdte80_dll_74860_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_msvbprj_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING StrongNameFreeBuffer StrongNameErrorInfo StrongNameTokenFromPublicKey LoadLibraryShim GetFileVersion CorBindToCurrentRuntime GetCORSystemDirectory GetRealProcAddress StrongNameKeyDelete StrongNameGetPublicKey StrongNameKeyGen 
+FL_msvbprj_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay imagehlp.dll   S: ImageRvaToVa
+MSOLAP80.DLL mswstr10.dll NO DLL MISSING #1 #2 
+MSPOCRDC.EXE_0001 iprop.dll NO DLL  
+FL_Microsoft_XmlEditor_dll_91889_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+COLLIMP.DLL mapi32.dll  MISSING #140 #75 
+COLLIMP.DLL netapi32.dll   S: NetGetJoinInformation
+FL_msenv_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 advapi32.dll   S: EncryptFileW RegQueryMultipleValuesW
+FL_msenv_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay oleacc.dll   S: CreateStdAccessibleObject LresultFromObject
+FL_msenv_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay mscoree.dll NO DLL MISSING GetFileVersion 
+FL_mscorcfg_dll_132200_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_htmed_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay vsansi.dll NO DLL MISSING RegisterClipboardFormatW CallWindowProcW LoadCursorW RegSetValueExW GetTempPathW GetWindowTextW GetModuleFileNameW CharUpperW IsCharAlphaW lstrcpyW CharNextW RegDeleteKeyW RegDeleteValueW lstrcatW FindResourceW GetTextMetricsW LoadBitmapW GetWindowTextLengthW IsCharAlphaNumericW MessageBoxW RegOpenKeyW RegQueryValueW PostMessageW PeekMessageW DispatchMessageW GetMessageW lstrcmpW LoadStringW CharUpperBuffW lstrlenW S: ImageList_LoadImageW
+FL_dexplore_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING CorBindToRuntimeEx LockClrVersion 
+FL_dexplore_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 custsat.dll NO DLL MISSING #5 #4 
+FL_lc_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_VSTADTEProvider_dll_142134_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 msvcr80.dll  MISSING ??3@YAXPEAX@Z __C_specific_handler ??2@YAPEAX_K@Z ??_V@YAXPEAX@Z ??_U@YAPEAX_K@Z __crt_debugger_hook 
+FL_VSTADTEProvider_dll_142134_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 kernel32.dll  MISSING RtlLookupFunctionEntry RtlVirtualUnwind 
+FL_Microsoft_VisualStudio_Shell_dll_134983_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vslog_dll_113994_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 custsat.dll NO DLL MISSING #34 #36 #15 #23 #24 #25 #45 #3 #35 #26 #11 #9 #8 #7 #10 #12 #4 #18 #31 #29 #19 #32 #33 #30 #2 #5 
+IPXMLPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MSONPDRV.DLL advapi32.dll   S: EncryptFileW
+MSONPDRV.DLL gdi32.dll  MISSING EngTextOut EngStrokePath EngLineTo EngGradientFill EngAlphaBlend EngPlgBlt EngTransparentBlt EngStrokeAndFillPath EngFillPath EngStretchBltROP EngBitBlt EngCopyBits EngStretchBlt CLIPOBJ_cEnumStart CLIPOBJ_bEnum EngPaint EngEraseSurface EngLockSurface EngAssociateSurface EngCreateBitmap EngDeleteSurface EngUnlockSurface EngCreatePalette EngDeletePalette XFORMOBJ_iGetXform FONTOBJ_pxoGetXform FONTOBJ_pifi STROBJ_bGetAdvanceWidths STROBJ_bEnumPositionsOnly STROBJ_vEnumStart PATHOBJ_vGetBounds FONTOBJ_cGetGlyphs FONTOBJ_pfdg FONTOBJ_cGetAllGlyphHandles 
+FL_Microsoft_VisualStudio_OLE_Interop_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPOMSEC.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+OLADD.FAE mapi32.dll  MISSING #44 #13 #140 #11 #21 #23 #45 #15 #17 
+adodb_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+stdole_dll_5_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+F2335_WkWat90.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F wkwbl90.dll NO DLL MISSING ?_WksHeapDestroy@@YAPAXPAX@Z ?Init@CWblMessages@@QAEXPAUHINSTANCE__@@@Z ?ShowLangDllError@@YAXXZ ?LoadUIResourceDLL@MWblIntl@@SAPAUHINSTANCE__@@PB_WPAU2@@Z ?_WksHeapCreate@@YAPAXKKK@Z ??0CWblMessages@@QAE@XZ ?FailureMemory@CWblMessages@@QAEXPAUHWND__@@@Z ?CwchFromWz@MWblStrings@@SAHPB_W@Z ?WksParseSimpleFontInfo@@YAXPA_WPAH@Z ?BJapan@MWblIntl@@SA_NK@Z ?NCompareWz@MWblStrings@@SAHPB_W0_N@Z ?DitherBlt@@YAXPAUHDC__@@HHHH0PAUHBITMAP__@@HH@Z ??3@YAXPAX0K@Z ??2@YAPAXIPAXK@Z ?ProcessWindowMessage@CWfxContextHelp@@QAEHPAUHWND__@@IIJAAJK@Z ?GetUILcid@MWblIntl@@SAKXZ ?CwchLoadWz@MWblIntl@@SAHPAUHINSTANCE__@@IPA_WH@Z ??0CWfxContextHelp@@QAE@XZ ?OperatorNew@@YAPAXIPAXK@Z ?CwchFormatWz@MWblStrings@@SAHPB_WPA_WIPAPA_W@Z ?FailureReinstall@CWblMessages@@QAEXPAUHWND__@@PB_W@Z ?CbWzToSz@MWblStrings@@SAHPB_WPADH@Z ?BuildLocalePath@MWblIntl@@SAXKPB_WPA_WIPAUHINSTANCE__@@@Z ?Failure@CWblMessages@@QAEXPAUHWND__@@H@Z ?s_lcidUI@MWblIntl@@0KA ?OperatorDelete@@YAXPAX@Z ?NMessageBoxTitle@CWblMessages@@QAEHPAUHWND__@@IPB_W1@Z 
+msolap90.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 kernel32.dll   S: BindIoCompletionCallback
+msolap90.dll.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29 ntdsapi.dll NO DLL MISSING DsMakeSpnW 
+VSWizardFramework_DLL_2_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+WORDPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+EMSMDB32.DLL_0005 delay netapi32.dll  MISSING DsGetDcNameW 
+ONLIBS.DLL delay advapi32.dll   S: EncryptFileW
+PPTPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+nosxs_mfcm80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING _CorDllMain 
+IPXMLPIA.DLL_0001 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Data_dll_81208_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Design_dll_66783_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+GROOVEUTIL.DLL user32.dll   S: GetGuiResources
+GROOVEUTIL.DLL delay dbghelp.dll   S: SymInitialize
+GROOVEUTIL.DLL delay sfc.dll NO DLL MISSING SfcIsFileProtected 
+MSMDCB80.DLL_0001 mswstr10.dll NO DLL MISSING #1 
+OWSSUPP.DLL_0001 activeds.dll NO DLL MISSING #3 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142773_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_mscormmc11_dll_132201_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING CorBindToRuntimeHost GetRequestedRuntimeInfo GetCORVersion 
+FL_Microsoft_VisualStudio_Shell_Design_dll_66852_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_VSHelp_dll_106668_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_CSharp_Options_d_92880_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_csformatui_dll_76089_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Debugger_Interop_d_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IACom.dll.783ECFD4_8EB3_4611_9A94_5E3DC31F586A mscoree.dll NO DLL MISSING _CorDllMain 
+FL_adodb_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_mdm_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay userenv.dll   S: LoadUserProfileW UnloadUserProfile
+OFFICE.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+IPOMPERM.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+VVIEWER.DLL oleacc.dll   S: LresultFromObject CreateStdAccessibleObject
+GROOVESHELLEXTENSIONS.DLL shell32.dll   S: SHLoadInProc SHGetDataFromIDListW
+MDIPPR.DLL spoolss.dll  MISSING GetJobAttributes SplInitializeWinSpoolDrv 
+MDIPPR.DLL gdi32.dll  MISSING GdiGetDevmodeForPage GdiEndPageEMF GdiResetDCEMF GdiPlayPageEMF GdiGetPageHandle GdiDeleteSpoolFileHandle GdiEndDocEMF GdiStartDocEMF GdiGetPageCount GdiGetDC GdiGetSpoolFileHandle GdiStartPageEMF 
+nosxs_mfcm80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vshost32_exe_107776_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142776_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+Microsoft_stdformat_dll_1_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MSTAGPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MSPFILT.DLL advapi32.dll   S: EncryptFileW
+MSPFILT.DLL iprop.dll NO DLL  S: StgCreatePropStg StgOpenPropStg FreePropVariantArray StgCreatePropSetStg
+ul_mfc80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject CreateStdAccessibleObject
+ul_mfc80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay odbc32.dll NO DLL MISSING #72 #49 #48 #20 #117 #59 #108 #44 #46 #119 #12 #68 #43 #141 #1 #2 #23 #150 #145 #51 #15 #14 #9 #16 #5 #61 #13 #18 #111 #3 #110 #4 
+OLJRNL.FAE mapi32.dll  MISSING #21 #11 #44 #15 #13 #17 #140 #23 
+FL_Microsoft_VisualStudio_DataTools_Intero_74682_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MS.VS.vspConnectionInfo.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Editors_dll_73559_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vdt70_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 oleacc.dll   S: LresultFromObject CreateStdAccessibleObject
+FL_dte_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+F2196_ltimg13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #311 #309 #252 #241 #143 #284 #235 #236 #232 #175 #183 #219 #255 #132 #154 #121 #243 #310 #128 #251 #158 #130 #136 #101 #160 #228 #229 #109 #179 #174 #244 #308 #172 #213 #221 #116 #100 #141 #148 #108 #270 #200 #114 #173 #137 #156 #171 #129 #199 #146 #135 #196 #134 #112 #151 #123 #117 #120 #115 #125 #237 #285 #238 #282 #230 #283 #222 #242 #234 #166 #133 #203 
+F2196_ltimg13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltdis13n.dll NO DLL MISSING #110 #159 #102 #189 #103 #104 #187 #113 #119 #118 #122 #105 #109 #115 #116 #212 
+F2196_ltimg13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltfil13n.dll NO DLL MISSING #101 
+F2196_ltimg13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltefx13n.dll NO DLL MISSING #103 
+F2193_Lfwmf13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #189 #192 #101 #188 #134 #120 #123 #117 #141 #191 #190 #282 #283 #196 #129 #100 #125 
+FL_vsta_ep32_exe_142143_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorExeMain 
+OFFDIAG.EXE_0001 oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject
+MSPVIEW.EXE shell32.dll   S: SHIsFileAvailableOffline
+FL_WizardFrameworkVS_dll_114520_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+PUBPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_VSContentInstall_133635_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPCLRWRP.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+stdole_dll_4_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_CommandBars_dll_109236_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FPSRVUTL.DLL delay odbc32.dll NO DLL MISSING #31 #19 #41 #9 #39 #71 #57 #66 #40 #54 #4 #67 #36 #13 #63 #18 #76 #45 #24 #75 #8 
+FL_autoexp_dll_109316_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_cpdejit_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 icmp.dll NO DLL MISSING IcmpCloseHandle IcmpSendEcho IcmpCreateFile 
+FL_cpdejit_exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay mscoree.dll NO DLL MISSING CorBindToRuntime 
+FL_MSBuildConversion_dll_67854_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OISAPP.DLL shell32.dll   S: SHPathPrepareForWriteW
+mfc80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject CreateStdAccessibleObject
+mfc80.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay odbc32.dll NO DLL MISSING #72 #49 #48 #20 #17 #59 #8 #44 #46 #19 #12 #68 #43 #41 #1 #2 #23 #50 #45 #51 #15 #14 #9 #16 #5 #61 #13 #18 #11 #3 #10 #4 
+FL_Microsoft_VisualStudio_VSHelp80_dll_103586_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OUTLPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+dao.dll.D0DF3458_A845_11D3_8D0A_0050046416B9 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VsWebSite_Interop_dll_107305_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPATHPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MS.VS.vspGridControl.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+PPTVIEW.EXE delay gdiplus.dll  MISSING GdipFindNextImageItem 
+FL_compluslm_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING CoInitializeEE 
+FL_microsoft_visualstudio_textmanager_inte_73679_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OARTCONV.DLL delay t2embed.dll NO DLL MISSING TTGetEmbeddingType TTDeleteEmbeddedFont TTEmbedFont TTIsEmbeddingEnabled TTLoadEmbeddedFont 
+F2189_lfbmp13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #201 #192 #129 #116 #123 #189 #188 #282 #134 #283 #101 #125 #131 #312 #100 #137 #141 #191 #190 
+SSGEN.DLL advapi32.dll   S: RegisterTraceGuidsA
+SSGEN.DLL dbghelp.dll   S: SymInitialize StackWalk SymFunctionTableAccess SymGetModuleBase SymCleanup
+VBIDEPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_msosec_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_microsoft_visualstudio_commonide_dll_73729_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OLMAIL.FAE mapi32.dll  MISSING #21 #11 #44 #15 #13 #17 #140 #23 
+FL_envdte80_dll_74859_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+GROOVEAUDIO.DLL winmm.dll   S: mixerGetNumDevs mixerGetID mixerOpen mixerGetLineInfoW mixerSetControlDetails mixerClose mixerGetControlDetailsW mixerGetLineControlsW
+MDIVWCTL.DLL oleacc.dll   S: CreateStdAccessibleObject LresultFromObject
+FL_mspdbcore_dll_92167_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay msobj80.dll NO DLL MISSING ?FCreateWriter@IDebugSSectionWriter@@SA_N_NPAPAV1@K0@Z ?FCreateReader@IDebugSSectionReader@@SA_NPAEIPAPAV1@KPAW4DSR_EC@@@Z 
+FL_VSLangProj2_dll_93705_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MS.VS.vspBatchParser.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+ODSERV.EXE_0001 kernel32.dll   S: AllocateUserPhysicalPages MapUserPhysicalPages FreeUserPhysicalPages
+FL_VSLangProj80_dll_96424_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Windows_Forms_dl_66786_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_HostingProcess_U_119584_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VSLangProj80_dll_96423_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_cmddef_dll_____X86.3643236F_FC70_11D3_A536_9320CF055186 delay vsansi.dll NO DLL MISSING GetModuleFileNameW lstrlenW 
+IETAG.DLL oleacc.dll   S: LresultFromObject
+FL_microsoft_msxml_dll_74908_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+F2195_ltfil13n.DLL.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #128 #123 #171 #312 #193 #241 #148 #133 #112 #238 #135 #165 #276 #272 #271 #274 #108 #100 #183 #131 #287 #266 #265 #267 #263 #279 #140 #236 #232 #237 #230 #141 #234 #158 #134 #231 #154 #173 #156 #129 #221 #214 #160 #101 #219 #210 #152 #203 #308 #121 #243 #310 #311 #325 #191 #215 #189 #196 #188 #190 #179 #284 #194 #137 #174 #138 #125 #116 #151 #282 #285 #283 #246 #273 #247 #280 #175 
+FL_mscorcfg_dll_133588_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+MSONPMON.DLL kernel32.dll   S: SetDefaultCommConfigW GetDefaultCommConfigW
+FL_cpde_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay msdis150.dll NO DLL MISSING ?PfndwgetregSet@DIS@@QAEP6G_KPBV1@W4REGA@1@@ZP6G_K01@Z@Z ?Dist@DIS@@QBE?AW4DIST@1@XZ ?PvClient@DIS@@QBEPAXXZ ?PdisNew@DIS@@SGPAV1@W4DIST@1@@Z ?PvClientSet@DIS@@QAEPAXPAX@Z ?CchFormatAddr@DIS@@QBEI_KPA_WI@Z ?CchFormatInstr@DIS@@QBEIPA_WI@Z 
+FL_cpde_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 delay symsrv.dll NO DLL MISSING SymbolServerIsStoreW 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142483_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_VSTADTEProvider_Interop_dll_142131_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_extensibility_dll_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OMSMAIN.DLL mapi32.dll  MISSING #183 #30 #75 #140 #139 #135 #13 #15 #17 #136 #21 #11 #23 
+IPFRMCTL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+mfc80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject CreateStdAccessibleObject
+mfc80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay odbc32.dll NO DLL MISSING #72 #49 #48 #20 #117 #59 #108 #44 #46 #119 #12 #68 #43 #141 #1 #2 #23 #150 #145 #51 #15 #14 #9 #16 #5 #61 #13 #18 #111 #3 #110 #4 
+MS.VS.vspSqlTDiagM.dll.27F9E354_F6F7_44D7_9637_42C9575D0C37 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Configuration_dl_66782_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+IPDMCTRL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MSMDUN80.DLL kernel32.dll   S: CommConfigDialogA GetDefaultCommConfigA GetCompressedFileSizeA SetDefaultCommConfigA
+MSMDUN80.DLL user32.dll   S: SetUserObjectInformationA
+MSMDUN80.DLL gdi32.dll   S: EnumICMProfilesA SetICMProfileA GetICMProfileA CreateColorSpaceA GetLogColorSpaceA
+MSMDUN80.DLL advapi32.dll   S: CreateProcessAsUserA LogonUserA
+IPFORMCT.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+ONENOTEM.EXE delay rapi.dll NO DLL MISSING CeRegOpenKeyEx CeRapiUninit CeRegCloseKey CeRegQueryValueEx CeRapiInit CeGetVersionEx 
+FL_Microsoft_VisualStudio_CommandBars_dll_109235_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OLNOTE.FAE mapi32.dll  MISSING #17 #13 #15 #44 #21 #23 #140 #11 
+SETUP.EXE dbghelp.dll   S: SymGetSymFromAddr64 SymInitialize SymGetLineFromAddr64
+IPOMSHDG.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+OLCTLPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142116_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142136_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+envdte_dll_2_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OFFICEPL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+EXCELPIA.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+FL_vslog_dll_113791_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 custsat.dll NO DLL MISSING #34 #36 #15 #23 #24 #25 #45 #3 #35 #26 #11 #9 #8 #7 #10 #12 #4 #18 #31 #29 #19 #32 #33 #30 #2 #5 
+FL_Microsoft_VisualStudio_Zip_dll_118328_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+OUTLOOK.EXE delay shell32.dll   S: SHCreateShellItem
+GRAPHPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+OLAPPT.FAE mapi32.dll  MISSING #23 #21 #11 #44 #13 #140 #17 #15 #45 
+F2329_wkcvqd01.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F delay wkls31.dll NO DLL MISSING #140 #142 #144 #143 #105 #148 #103 #104 #101 #102 #151 #150 #149 #152 #166 #163 #162 #171 #120 #131 #127 
+nosxs_mfc80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay oleacc.dll   S: AccessibleObjectFromWindow LresultFromObject CreateStdAccessibleObject
+nosxs_mfc80u.dll.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E delay odbc32.dll NO DLL MISSING #72 #49 #48 #20 #117 #59 #108 #44 #46 #119 #12 #68 #43 #141 #1 #2 #23 #150 #145 #51 #15 #14 #9 #16 #5 #61 #13 #18 #111 #3 #110 #4 
+F2191_lfgif13n.dll.7D0F94BE_01EA_437E_ACD5_83E665F9465F ltkrn13n.dll NO DLL MISSING #109 #212 #192 #196 #189 #188 #101 #100 #312 #158 #141 #125 #285 #137 #129 #282 #284 #283 #175 #191 #190 #179 
+FL_Microsoft_VisualStudio_Tools_Applicatio_142142_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 mscoree.dll NO DLL MISSING _CorDllMain 
+PUBPOL.DLL mscoree.dll NO DLL MISSING _CorDllMain 
+MSQRY32.EXE odbc32.dll NO DLL MISSING #10 #51 #8 #6 #50 #1 #23 #22 #58 #72 #12 #54 #5 #63 #57 #41 #3 #9 #14 #19 #20 #42 #71 #52 #15 #2 #13 #4 #40 #16 #18 #11 #45 #67 #66 #47 #44 

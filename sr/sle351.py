@@ -1,0 +1,74 @@
+import gdb, struct
+gdb.execute("set architecture i386"); gdb.execute("set pagination off"); gdb.execute("set confirm off")
+gdb.execute("target remote /home/claude/vm/C/gdb.sock")
+inf = gdb.selected_inferior()
+def rd(a, n):
+    try: return bytes(inf.read_memory(a, n))
+    except Exception: return None
+def u32(a):
+    b = rd(a, 4); return struct.unpack('<I', b)[0] if b else None
+BPS = {0x77f42109: 'SetLastError', 0x77fa9364: 'NtTerminateProcess'}
+for a in BPS: gdb.execute("hbreak *0x%x" % a)
+out = open('/home/claude/vm/C/sle351.out', 'w')
+hits = 0
+while hits < 60:
+    try: gdb.execute("continue")
+    except Exception as e: out.write("stop %s\n" % e); break
+    eip = int(gdb.parse_and_eval("$eip")) & 0xffffffff
+    esp = int(gdb.parse_and_eval("$esp")) & 0xffffffff
+    if BPS.get(eip) == 'SetLastError' and u32(esp + 4) != 0x78: continue
+    hits += 1
+    tebs = [pg for pg in range(0x7ffd0000, 0x7ffff000, 0x1000) if u32(pg + 0x18) == pg]
+    teb = None
+    for t in tebs:
+        lo, hi = u32(t + 8), u32(t + 4)
+        if lo and hi and lo <= esp < hi: teb = t
+    peb = u32(teb + 0x30) if teb else None
+    mods = []
+    ldr = u32(peb + 0x0c) if peb else None
+    if ldr:
+        head = ldr + 0x0c; e = u32(head); n = 0
+        while e and e != head and n < 80:
+            base = u32(e + 0x18); ln = rd(e + 0x2c, 8)
+            name = '?'
+            if ln:
+                L, M, B = struct.unpack('<HHI', ln); nm = rd(B, L)
+                if nm: name = nm.decode('utf-16le', 'replace').split('\\')[-1]
+            pe = u32(base + 0x3c) if base else None
+            size = u32(base + pe + 0x50) if (base and pe is not None and pe < 0x1000) else 0
+            mods.append((base or 0, size or 0, name)); e = u32(e); n += 1
+    exe = mods[0][2] if mods else '?'
+    def sym(v):
+        for b, s, nm in mods:
+            if b and b <= v < b + s: return "%s+%x" % (nm, v - b)
+        return None
+    if exe.lower() != __import__('os').environ.get('EXE','firefox.exe'):
+        continue
+    out.write("HIT %s exe=%s esp=%08x teb=%s\n" % (BPS.get(eip, hex(eip)), exe, esp, hex(teb) if teb else None))
+    if BPS.get(eip) == 'NtTerminateProcess':
+        out.write("  args handle=%08x status=%08x\n" % (u32(esp + 4) or 0, u32(esp + 8) or 0))
+    if BPS.get(eip) == 'KiUserExceptionDispatcher':
+        rec = u32(esp); ctx = u32(esp + 4)
+        if rec: out.write("  exc code=%08x addr=%08x %s info=%08x %08x\n" % (u32(rec) or 0, u32(rec + 12) or 0, sym(u32(rec + 12) or 0), u32(rec + 20) or 0, u32(rec + 24) or 0))
+        if ctx and True:
+            regs = dict(zip(['edi','esi','ebx','edx','ecx','eax','ebp','eip','cs','efl','esp'], [u32(ctx + o) or 0 for o in (0x9c,0xa0,0xa4,0xa8,0xac,0xb0,0xb4,0xb8,0xbc,0xc0,0xc4)]))
+            out.write("  ctx %s\n" % ' '.join('%s=%08x' % kv for kv in regs.items()))
+            ce = regs['esp']
+            for k in range(0, 0x400, 4):
+                v = u32(ce + k)
+                if v is None: break
+                sy = sym(v)
+                if sy: out.write("   ctx.esp+%x %s\n" % (k, sy))
+            if hits < 3 or True: [out.write("  mod %08x %08x %s\n" % (b, sz, nm)) for b, sz, nm in sorted(mods) if nm.lower() in ('xul.dll','mozglue.dll','rexshim.dll','rexcore.dll','firefox.exe','nss3.dll','ntdll.dll','kernel32.dll','user32.dll','gdi32.dll','rexdw.dll','ucrtbase.dll')]
+    if BPS.get(eip) == 'NtRaiseHardError':
+        out.write("  status=%08x\n" % (u32(esp + 4) or 0))
+    k = 0; a = esp; cnt = 0
+    while k < 0x1000 and cnt < 40:
+        v = u32(a + k)
+        if v is None: break
+        s = sym(v)
+        if s: out.write("   esp+%x %s\n" % (k, s)); cnt += 1
+        k += 4
+    out.flush()
+out.close()
+gdb.execute("detach")

@@ -1,0 +1,83 @@
+NotepadXamlUI.NotepadSettingsPage 0,0 588x412
+  ScrollViewer "RootScrollViewer" 0,0 588x412 T bg 00FFFFFF
+    Border "Root" 0,0 588x412
+      Grid 0,0 588x412 [588* 0a ] bg 00FFFFFF
+        ScrollContentPresenter "ScrollContentPresenter" 0,0 588x412
+          Grid "RootContainer" 0,16 588x482 [588* ]
+            TextBlock "SettingHeader" 16,0 105x37 al 03 w600 'Settings'
+            Grid "ContentContainer" 16,53 556x413 [556* 0a ]
+              StackPanel 0,0 556x107
+                NotepadXamlUI.ThemeSettingSection "ThemeSettingSection" 0,0 556x55
+                  NotepadXamlUI.ExpanderEx "Expander" 0,0 556x55 T
+                    Grid 0,0 556x55 [556* ]
+                      Microsoft.UI.Xaml.Controls.Expander "InternalExpander" 0,0 556x55 T bg 80F6F6F6
+                        Grid 0,0 556x55 [556* ]
+                          ToggleButton "ExpanderHeader" 0,0 556x55 T al 31 bg B3FFFFFF
+                            Grid "ToggleButtonGrid" 0,0 556x55 [480* 60a ] bg B3FFFFFF
+                              ContentPresenter "ContentPresenter" 16,0 480x55 fg E4000000
+                                NotepadXamlUI.ExpanderExWrapper 0,0 480x55 T
+                                  Grid "RootGrid" 0,0 480x55 [464* 0a ]
+                                    ContentPresenter "MainContentPresenter" 0,8 464x35
+                                      NotepadXamlUI.ExpanderExDescriptor 0,0 464x35 T
+                                        Grid "RootGrid" 0,0 464x35 [16a 432* ]
+                                          ContentPresenter 0,9 16x16 al 11
+                                            NotepadXamlUI.NotepadIcon 0,0 16x16
+                                          StackPanel 32,0 432x35 al 31
+                                            TextBlock "TitleBlock" 0,0 69x19 al 03 fg E4000000 'App theme'
+                                            TextBlock "DescriptionBlock" 0,19 180x16 al 03 fg 9E000000 'Select which app theme to display'
+                                    ContentPresenter "WrapContentPresenter" 480,25 0x0 al 01
+                              Border "ExpandCollapseChevronBorder" 516,11 32x32 bg 00FFFFFF
+                                Microsoft.UI.Xaml.Controls.AnimatedIcon "ExpandCollapseChevron" 10,10 12x12 T al 11 fg E4000000
+                                  Grid 0,0 0x0
+                          Border "ExpanderContentClip" 0,55 556x0
+                            Border "ExpanderContent" 0,0 0x0 collapsed bg 80F6F6F6
+                      NotepadXamlUI.ExpanderExQuadratePanel "InternalQuadratePanel" 0,0 0x0 collapsed T bg B3FFFFFF fg E4000000
+                NotepadXamlUI.FontSettingSection "FontSettingSection" 0,59 556x48
+                  NotepadXamlUI.ExpanderEx "Expander" 0,0 556x48 T
+                    Grid 0,0 556x48 [556* ]
+                      Microsoft.UI.Xaml.Controls.Expander "InternalExpander" 0,0 556x48 T bg 80F6F6F6
+                        Grid 0,0 556x48 [556* ]
+                          ToggleButton "ExpanderHeader" 0,0 556x48 T al 31 bg B3FFFFFF
+                            Grid "ToggleButtonGrid" 0,0 556x48 [480* 60a ] bg B3FFFFFF
+                              ContentPresenter "ContentPresenter" 16,0 480x48 fg E4000000
+                                NotepadXamlUI.ExpanderExWrapper 0,4 480x39 T
+                                  Grid "RootGrid" 0,0 480x39 [464* 0a ]
+                                    ContentPresenter "MainContentPresenter" 0,8 464x19
+                                      NotepadXamlUI.ExpanderExDescriptor 0,0 464x19 T
+                                        Grid "RootGrid" 0,0 464x19 [16a 432* ]
+                                          ContentPresenter 0,1 16x16 al 11
+                                            NotepadXamlUI.NotepadIcon 0,0 16x16
+                                          StackPanel 32,0 432x19 al 31
+                                            TextBlock "TitleBlock" 0,0 28x19 al 03 fg E4000000 'Font'
+                                            TextBlock "DescriptionBlock" 0,0 0x0 collapsed al 03 fg 9E000000
+                                    ContentPresenter "WrapContentPresenter" 480,17 0x0 al 01
+                              Border "ExpandCollapseChevronBorder" 516,8 32x32 bg 00FFFFFF
+                                Microsoft.UI.Xaml.Controls.AnimatedIcon "ExpandCollapseChevron" 10,10 12x12 T al 11 fg E4000000
+                                  Grid 0,0 0x0
+                          Border "ExpanderContentClip" 0,48 556x0
+                            Border "ExpanderContent" 0,0 0x0 collapsed bg 80F6F6F6
+                      NotepadXamlUI.ExpanderExQuadratePanel "InternalQuadratePanel" 0,0 0x0 collapsed T bg B3FFFFFF fg E4000000
+              StackPanel "AboutContainer" 0,131 556x282
+                TextBlock 0,0 556x19 w700 'About this app'
+                TextBlock 0,27 230x38 al 03
+                StackPanel "LinksContainer" -12,81 568x103
+                  HyperlinkButton 0,0 245x33 T al 01 bg 00FFFFFF fg FF0078D6
+                    ContentPresenter "ContentPresenter" 0,0 245x33 bg 00FFFFFF
+                      TextBlock 12,6 221x20 'Microsoft Software License Terms'
+                  HyperlinkButton 0,35 222x33 T al 01 bg 00FFFFFF fg FF0078D6
+                    ContentPresenter "ContentPresenter" 0,0 222x33 bg 00FFFFFF
+                      TextBlock 12,6 198x20 'Microsoft Services Agreement'
+                  HyperlinkButton 0,70 210x33 T al 01 bg 00FFFFFF fg FF0078D6
+                    ContentPresenter "ContentPresenter" 0,0 210x33 bg 00FFFFFF
+                      TextBlock 12,6 186x20 'Microsoft Privacy Statement'
+                StackPanel 0,200 556x82
+                  Button 0,0 121x33 T al 01 bg B3FFFFFF fg E4000000
+                    ContentPresenter "ContentPresenter" 0,0 121x33 bg B3FFFFFF
+                      TextBlock 12,6 97x20 'Send feedback'
+                  Button 0,49 120x33 T al 01 bg B3FFFFFF fg E4000000
+                    ContentPresenter "ContentPresenter" 0,0 120x33 bg B3FFFFFF
+                      TextBlock 44,6 31x20 'Help'
+        Grid 0,0 588x412 [588* ]
+        Grid 0,0 0x0 collapsed
+        Grid 0,0 0x0 collapsed
+        Border "ScrollBarSeparator" 588,412 0x0 bg 00FFFFFF op 0%

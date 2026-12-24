@@ -1,0 +1,2 @@
+/usr/lib/i386-linux-gnu/wine/i386-windows/zlib1.dll rc=0 n=2 
+ lower 0 1 rebase 0 1

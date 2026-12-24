@@ -1,0 +1,6 @@
+d:
+cd \JT
+del TR.TXT
+set REX_TRACE=D:\JT\TR.TXT
+C:\REXAPPS\REX\REXLDR.COM D:\J8\BIN\JAVA.EXE -cp D:\JT\JT.JAR JCON1 D:\JT\C2.TXT datagrams
+echo done > D:\JT\C1D.TXT

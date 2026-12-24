@@ -1,0 +1,88 @@
+diff -u -r a/editor.c b/editor.c
+--- a/editor.c	2026-12-22 10:44:26.583774515 +0300
++++ b/editor.c	2026-12-22 10:45:23.039747737 +0300
+@@ -3602,8 +3602,14 @@
+     ITextHost_TxReleaseDC(editor->texthost, hDC);
+     if (editor->mode & TM_RICHTEXT) {
+       ME_Cursor start;
++      ME_UndoMode mode = editor->nUndoMode;
++      /* RetroExtender: not a step the user could undo.  With one, EM_SETTEXTMODE
++         was refused after it, and what the program set for its plain text (a bold
++         first line in Office's error reporter) stayed without effect. */
++      editor->nUndoMode = umIgnore;
+       ME_SetCursorToStart(editor, &start);
+       ME_SetCharFormat(editor, &start, NULL, &fmt);
++      editor->nUndoMode = mode;
+     }
+     ME_SetDefaultCharFormat(editor, &fmt);
+ 
+diff -u -r a/richole.c b/richole.c
+--- a/richole.c	2026-12-22 10:44:26.583912740 +0300
++++ b/richole.c	2026-12-22 10:45:23.046563991 +0300
+@@ -81,6 +81,12 @@
+ 
+     hr = LoadRegTypeLib(&LIBID_tom, 1, 0, LOCALE_SYSTEM_DEFAULT, &tl);
+     if (FAILED(hr)) {
++        /* RetroExtender: nobody registers it; this DLL has it */
++        extern HINSTANCE dll_instance;
++        WCHAR name[MAX_PATH];
++        if (GetModuleFileNameW(dll_instance, name, ARRAY_SIZE(name))) hr = LoadTypeLibEx(name, REGKIND_NONE, &tl);
++    }
++    if (FAILED(hr)) {
+         ERR("LoadRegTypeLib failed: %08lx\n", hr);
+         return hr;
+     }
+diff -u -r a/txthost.c b/txthost.c
+--- a/txthost.c	2026-12-22 10:45:22.924751230 +0300
++++ b/txthost.c	2026-12-22 10:45:23.046914087 +0300
+@@ -45,6 +45,8 @@
+     unsigned int use_set_rect : 1;
+     unsigned int use_back_colour : 1;
+     unsigned int defer_release : 1;
++    unsigned int own_margins : 2; /* RetroExtender: EM_SETMARGINS set the left (1), right (2) one */
++    int margins[2];
+     PARAFORMAT2 para_fmt;
+     DWORD props, scrollbars, event_mask;
+     RECT client_rect, set_rect;
+@@ -116,6 +118,8 @@
+     host_init_props( texthost );
+     texthost->event_mask = 0;
+     texthost->use_set_rect = 0;
++    texthost->own_margins = 0;
++    texthost->margins[0] = texthost->margins[1] = 0;
+     SetRectEmpty( &texthost->set_rect );
+     GetClientRect( hwnd, &texthost->client_rect );
+     texthost->use_back_colour = 0;
+@@ -362,7 +366,8 @@
+     {
+         *rect = host->client_rect;
+         if (host->client_edge) rect->top += 1;
+-        InflateRect( rect, -1, 0 );
++        rect->left += host->own_margins & EC_LEFTMARGIN ? host->margins[0] : 1;
++        rect->right -= host->own_margins & EC_RIGHTMARGIN ? host->margins[1] : 1;
+     }
+     else *rect = host->set_rect;
+ 
+@@ -1448,6 +1453,22 @@
+         }
+         ITextServices_OnTxPropertyBitsChange( host->text_srv, TXTBIT_CLIENTRECTCHANGE, 0 );
+         break;
++    }
++    case EM_SETMARGINS:
++    {
++        /* RetroExtender: they take the place of the one pixel left free else.
++           (By the font, EC_USEFONTINFO, that pixel stays.) */
++        int i, width[2] = { LOWORD(lparam), HIWORD(lparam) };
++
++        if (wparam == EC_USEFONTINFO) host->own_margins = 0;
++        else for (i = 0; i < 2; i++)
++        {
++            if (!(wparam & (EC_LEFTMARGIN << i))) continue;
++            if (width[i] == EC_USEFONTINFO) host->own_margins &= ~(EC_LEFTMARGIN << i);
++            else { host->margins[i] = width[i]; host->own_margins |= EC_LEFTMARGIN << i; }
++        }
++        ITextServices_OnTxPropertyBitsChange( host->text_srv, TXTBIT_CLIENTRECTCHANGE, 0 );
++        break;
+     }
+     case WM_SETTEXT:
+     {

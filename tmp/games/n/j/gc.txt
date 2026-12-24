@@ -1,0 +1,15 @@
+OpenJDK Client VM (25.514-b01) for windows-x86 JRE (Zulu 8.98.0.201-CA-win32) (1.8.0_514-b01), built on Nov 13 2026 16:23:07 by "zulu_re" with MS VC++ 15.9 (VS2017)
+Memory: 4k page, physical 786496k(694600k free), swap 795032k(766780k free)
+CommandLine flags: -XX:InitialHeapSize=268435456 -XX:MaxHeapSize=335544320 -XX:+PrintGC -XX:+PrintGCTimeStamps -XX:-UseLargePagesIndividualAllocation 
+15.913: [GC (Allocation Failure)  69952K->10699K(253440K), 0.3022733 secs]
+35.319: [GC (Allocation Failure)  80651K->22094K(253440K), 0.3437904 secs]
+45.256: [Full GC (Metadata GC Threshold)  32351K->24165K(253440K), 0.3061433 secs]
+56.877: [GC (Allocation Failure)  94181K->33103K(253504K), 0.1281593 secs]
+63.061: [GC (Allocation Failure)  103119K->39497K(253504K), 0.3862456 secs]
+66.942: [GC (Allocation Failure)  109513K->44714K(253504K), 0.2865289 secs]
+79.362: [GC (Allocation Failure)  114730K->54445K(253504K), 0.3850930 secs]
+89.768: [Full GC (Metadata GC Threshold)  88910K->66708K(253504K), 0.9646890 secs]
+111.508: [GC (Allocation Failure)  136724K->76503K(253504K), 0.6164811 secs]
+128.353: [GC (Allocation Failure)  146519K->83671K(253504K), 0.8607418 secs]
+136.468: [GC (Allocation Failure)  153687K->92184K(253504K), 0.5573856 secs]
+149.923: [GC (Allocation Failure)  162200K->111203K(253504K), 1.7655574 secs]

@@ -1,0 +1,5 @@
+@echo off
+copy A:\CBOTST.EXE D:\
+D:\CBOTST.EXE A:\N.TXT
+C:\REXAPPS\REX\REXLDR.EXE D:\CBOTST.EXE A:\R.TXT
+exit

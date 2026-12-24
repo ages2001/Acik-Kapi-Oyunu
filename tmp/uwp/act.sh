@@ -1,0 +1,2 @@
+# act.sh "S 3;C 100 200;K ret;T text;P name": what is done to the running VM (C click, K key, T typed text, P picture /tmp/uwp/NAME.png)
+source /home/claude/out/uwp/env.sh; IFS=';' read -ra A <<< "$1"; for a in "${A[@]}"; do set -- $a; c=$1; shift; case $c in S) python3 -c "import time; time.sleep($1)";; C) $V q rclick $1 $2 >/dev/null;; D) $V q rdclick $1 $2 >/dev/null;; K) $V q key $1 >/dev/null;; T) $V q type "$*" >/dev/null;; P) $V shot /tmp/uwp/$1.png >/dev/null;; esac; done

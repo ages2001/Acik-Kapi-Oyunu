@@ -1,0 +1,12 @@
+ 0 bits, ground c0c0c0 (is c0c0c0): mask1111000000000000
+ 0 bits, ground ff00ff (is ff00ff): mask1111000000000000
+ 0 bits, ground c6c3c6 (is c0c0c0): mask1111000000000000
+ 8 bits, ground c0c0c0 (is c0c0c0): mask1111000000000000
+ 8 bits, ground ff00ff (is ff00ff): mask1111000000000000
+ 8 bits, ground c6c3c6 (is c6c3c6): mask1111000000000000
+24 bits, ground c0c0c0 (is c0c0c0): mask1111000000000000
+24 bits, ground ff00ff (is ff00ff): mask1111000000000000
+24 bits, ground c6c3c6 (is c6c3c6): mask1111000000000000
+32 bits, ground c0c0c0 (is c0c0c0): mask1111000000000000
+32 bits, ground ff00ff (is ff00ff): mask1111000000000000
+32 bits, ground c6c3c6 (is c6c3c6): mask1111000000000000

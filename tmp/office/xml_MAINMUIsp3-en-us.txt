@@ -1,0 +1,330 @@
+asked for its length: 0, 20231 characters
+too small a buffer: 234 (234 is right), 20231 wanted, "<?xml version="1.0""
+the text: 0, 20231 characters
+<?xml version="1.0"?>
+<MsiPatch xmlns="http://www.microsoft.com/msi/patch_applicability.xsd" SchemaVersion="1.0.0.0" PatchGUID="{AAA19365-932B-49BD-8138-BE28CEE9C4B4}" MinMsiVersion="5">
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0015-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0015-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0015-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0015-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0015-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0015-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0016-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0016-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0016-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0016-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0016-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0016-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0018-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0018-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0018-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0018-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0018-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0018-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0019-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0019-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0019-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0019-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0019-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0019-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-001A-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-001A-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-001A-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-001A-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-001A-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-001A-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-001B-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-001B-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-001B-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-001B-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-001B-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-001B-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0044-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0044-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0044-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0044-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0044-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0044-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-00A1-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-00A1-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-00A1-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-00A1-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-00A1-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-00A1-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-00BA-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-00BA-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-00BA-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-00BA-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-00BA-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-00BA-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0100-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0100-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0100-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0100-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0100-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0100-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0101-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0101-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0101-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0101-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0101-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0101-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0114-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0114-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0114-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0114-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0114-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0114-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0117-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.4518.1014</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0117-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0117-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6215.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0117-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProduct MinMsiVersion="100">
+<TargetProductCode Validate="true">{90120000-0117-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetVersion Validate="true" ComparisonType="Equal" ComparisonFilter="MajorMinorUpdate">12.0.6425.1000</TargetVersion>
+<UpdatedVersion>12.0.6612.1000</UpdatedVersion>
+<TargetLanguage Validate="false">1033</TargetLanguage>
+<UpdatedLanguages>1033</UpdatedLanguages>
+<UpgradeCode Validate="false">{00120000-0117-0000-0000-0000000FF1CE}</UpgradeCode>
+</TargetProduct>
+<TargetProductCode>{90120000-0016-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0044-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0100-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-00A1-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-001A-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0018-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0019-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-001B-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0101-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0015-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-00BA-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0114-0409-0000-0000000FF1CE}</TargetProductCode>
+<TargetProductCode>{90120000-0117-0409-0000-0000000FF1CE}</TargetProductCode></MsiPatch>

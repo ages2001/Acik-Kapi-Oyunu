@@ -1,0 +1,107 @@
+TEBs: [('0x7ff62000', 'tid a6'), ('0x7ff6a000', 'tid 95'), ('0x7ff69000', 'tid 99'), ('0x7ff67000', 'tid 83'), ('0x7ff66000', 'tid 52'), ('0x7ff60000', 'tid bd'), ('0x7ff5f000', 'tid b7'), ('0x7ffee000', 'tid 93'), ('0x7ffeb000', 'tid 9b'), ('0x7ffea000', 'tid 9d'), ('0x7ffe9000', 'tid 91'), ('0x7ffe8000', 'tid 9a'), ('0x7ffe7000', 'tid 97'), ('0x7ffe6000', 'tid 90'), ('0x7ffe5000', 'tid 92'), ('0x7ff7f000', 'tid 8f'), ('0x7ff7e000', 'tid 8e'), ('0x7ff7d000', 'tid 8d'), ('0x7ff7c000', 'tid 8c'), ('0x7ff7b000', 'tid 8b'), ('0x7ff7a000', 'tid 8a'), ('0x7ff79000', 'tid 89'), ('0x7ff78000', 'tid c8'), ('0x7ff77000', 'tid c7'), ('0x7ff76000', 'tid c6'), ('0x7ff5d000', 'tid b3'), ('0x7ff58000', 'tid 98'), ('0x7ff75000', 'tid c3'), ('0x7ff74000', 'tid c2'), ('0x7ff73000', 'tid c1'), ('0x7ff5b000', 'tid b1'), ('0x7ff71000', 'tid bf'), ('0x7ff70000', 'tid be'), ('0x7ff6e000', 'tid bc'), ('0x7ff6d
+modules: javaw.exe=400000 ntdll.dll=771a0000 ADVAPI32.dll=77f50000 KERNEL32.dll=77870000 RPCRT4.dll=76eb0000 USER32.dll=76a00000 GDI32.dll=77c30000 RXCOMCTL.DLL=7bdd0000
+thread 93 stack 7b000..80000
+thread 9b stack 48f000..4a0000
+  user eip 771a3b4f ntdll.dll+3b4f esp 0049e178 (frame at physical f1abf6c, in use)
+      +20 GDI32.dll+1204f, +44 GDI32.dll+1ad11, +198 RXCOMCTL.DLL+a31b0, +1c8 RXCOMCTL.DLL+a68c7, +1ec USER32.dll+7a63, +218 RXCOMCTL.DLL+aaa83, +238 RXCOMCTL.DLL+a2ebf, +31c USER32.dll+ac3f, +334 USER32.dll+12d86, +38c RXCOMCTL.DLL+aa570, +3b0 RXCOMCTL.DLL+aa570, +3dc RXCOMCTL.DLL+aa570, +400 RXCOMCTL.DLL+aa570, +43c RXCOMCTL.DLL+aa570
+thread 9d stack 259c000..25a0000
+  user eip 771acc27 ntdll.dll+cc27 esp 0259fc70 (frame at physical f1edf6c)
+      
+thread 91 stack 25ed000..25f0000
+  user eip 771acc27 ntdll.dll+cc27 esp 025efb68 (frame at physical f1f9f6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1, +11c ntdll.dll+1608f, +13c ntdll.dll+1608f, +160 KERNEL32.dll+36df8, +164 KERNEL32.dll+3b478, +224 ntdll.dll+1608f, +254 KERNEL32.dll+36df8, +258 KERNEL32.dll+3b478, +324 ntdll.dll+56b9, +344 ntdll.dll+4bd7, +348 ntdll.dll+4be5, +378 ntdll.dll+20af0, +37c ntdll.dll+2b060, +3a0 KERNEL32.dll+e56e, +3b8 KERNEL32.dll+e54b, +424 KERNEL32.dll+e5d3, +450 KERNEL32.dll+19171, +458 KERNEL32.dll+e5d3, +468 KERNEL32.dll+36df8, +46c KERNEL32.dll+3b4c0, +480 KERNEL32.dll+251e0
+thread 9a stack 263c000..2640000
+  user eip 771ac3bb ntdll.dll+c3bb esp 0263fe1c (frame at physical f234f6c, in use)
+      +0 KERNEL32.dll+1a429, +1c KERNEL32.dll+1a3ec, +70 ntdll.dll+56b9, +90 ntdll.dll+4bd7, +94 ntdll.dll+4be5, +c4 ntdll.dll+20af0, +c8 ntdll.dll+2b060, +104 ntdll.dll+ce37, +108 ntdll.dll+ce3f, +134 ntdll.dll+c820, +19c KERNEL32.dll+19171, +1b4 KERNEL32.dll+36df8, +1b8 KERNEL32.dll+3b4c0, +1cc KERNEL32.dll+251e0
+thread 97 stack 268f000..2690000
+  user eip 771acc27 ntdll.dll+cc27 esp 0268faf0 (frame at physical f236f6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +194 ntdll.dll+1608f, +1b4 ntdll.dll+1608f, +1d8 KERNEL32.dll+36df8, +1dc KERNEL32.dll+3b478, +23c KERNEL32.dll+36df8, +240 KERNEL32.dll+3b478, +29c ntdll.dll+1608f, +308 ntdll.dll+1608f, +31c ntdll.dll+20af0, +320 ntdll.dll+2b1e0, +39c ntdll.dll+56b9, +3bc ntdll.dll+4bd7, +3c0 ntdll.dll+4be5, +3f0 ntdll.dll+20af0, +3f4 ntdll.dll+2b060, +430 ntdll.dll+ce37, +434 ntdll.dll+ce3f, +49c KERNEL32.dll+e5d3, +4c8 KERNEL32.dll+19171, +4d0 KERNEL32.dll+e5d3, +4e0 KERNEL32.dll+36df8, +4e4 KERNEL32.dll+3b4c0, +4f8 KERNEL32.dll+251e0
+thread 90 stack 379f000..37a0000
+  user eip 771acc27 ntdll.dll+cc27 esp 0379fb48 (frame at physical f238f6c)
+      
+thread 92 stack 37ef000..37f0000
+  user eip 771acc27 ntdll.dll+cc27 esp 037efd70 (frame at physical f23af6c)
+      
+thread 8f stack 385f000..3860000
+  user eip 771acc27 ntdll.dll+cc27 esp 0385fc38 (frame at physical f23cf6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +dc javaw.exe+18278, +ec javaw.exe+31b8, +1c0 ntdll.dll+1608f, +1d4 ntdll.dll+20af0, +1d8 ntdll.dll+2b1e0, +254 ntdll.dll+56b9, +274 ntdll.dll+4bd7, +278 ntdll.dll+4be5, +2a8 ntdll.dll+20af0, +2ac ntdll.dll+2b060, +2e8 ntdll.dll+ce37, +2ec ntdll.dll+ce3f, +354 KERNEL32.dll+e5d3, +380 KERNEL32.dll+19171, +388 KERNEL32.dll+e5d3, +398 KERNEL32.dll+36df8, +39c KERNEL32.dll+3b4c0, +3b0 KERNEL32.dll+251e0
+thread 8e stack 3e0e000..3e10000
+  user eip 771acc27 ntdll.dll+cc27 esp 03e0fbf0 (frame at physical fb2cf6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1, +198 ntdll.dll+15d99, +19c ntdll.dll+1608f, +1fc ntdll.dll+1608f, +2c4 KERNEL32.dll+19c4c, +2d4 KERNEL32.dll+1a66e, +330 ntdll.dll+ce37, +334 ntdll.dll+ce3f, +39c KERNEL32.dll+e5d3, +3c8 KERNEL32.dll+19171, +3d0 KERNEL32.dll+e5d3, +3e0 KERNEL32.dll+36df8, +3e4 KERNEL32.dll+3b4c0, +3f8 KERNEL32.dll+251e0
+thread 8d stack 3e5b000..3e60000
+  user eip 771acc27 ntdll.dll+cc27 esp 03e5fa24 (frame at physical fb6ff6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +4bc ntdll.dll+20af0, +4c0 ntdll.dll+2b060, +4fc ntdll.dll+ce37
+thread 8c stack 3eab000..3eb0000
+  user eip 771acc27 ntdll.dll+cc27 esp 03eaf764 (frame at physical fb97f6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1
+thread 8b stack 410f000..4110000
+  user eip 771acc27 ntdll.dll+cc27 esp 0410fab0 (frame at physical fd23f6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +1d4 ntdll.dll+1608f, +1f4 ntdll.dll+1608f, +218 KERNEL32.dll+36df8, +21c KERNEL32.dll+3b478, +27c KERNEL32.dll+36df8, +280 KERNEL32.dll+3b478, +2dc ntdll.dll+1608f, +348 ntdll.dll+1608f, +35c ntdll.dll+20af0, +360 ntdll.dll+2b1e0, +37c ntdll.dll+d8df, +3dc ntdll.dll+56b9, +3fc ntdll.dll+4bd7, +400 ntdll.dll+4be5, +430 ntdll.dll+20af0, +434 ntdll.dll+2b060, +470 ntdll.dll+ce37, +474 ntdll.dll+ce3f, +4dc KERNEL32.dll+e5d3
+thread 8a stack 415f000..4160000
+thread 89 stack 41af000..41b0000
+thread c8 stack 41fc000..4200000
+  user eip 771acc27 ntdll.dll+cc27 esp 041fec20 (frame at physical fd3ef6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1
+thread c7 stack 424f000..4250000
+thread c6 stack 429f000..42a0000
+  user eip 771acc27 ntdll.dll+cc27 esp 0429fe2c (frame at physical fd87f6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1, +160 KERNEL32.dll+e5d3, +18c KERNEL32.dll+19171, +194 KERNEL32.dll+e5d3, +1a4 KERNEL32.dll+36df8, +1a8 KERNEL32.dll+3b4c0, +1bc KERNEL32.dll+251e0
+thread c3 stack 623a000..6240000
+  user eip 771acc27 ntdll.dll+cc27 esp 0623f930 (frame at physical 10397f6c)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1
+thread c2 stack 6382000..6390000
+thread c1 stack 63d5000..63e0000
+  user eip 771acc27 ntdll.dll+cc27 esp 063df704 (frame at physical 14bdff6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1
+thread bf stack 677b000..6780000
+  user eip 771acc27 ntdll.dll+cc27 esp 0677f844 (frame at physical 1612bf6c, in use)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +4e8 KERNEL32.dll+36df8, +4ec KERNEL32.dll+3b478
+thread be stack 68cb000..68d0000
+  user eip 771acc27 ntdll.dll+cc27 esp 068cf954 (frame at physical 16479f6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +9c ntdll.dll+1608f
+thread bc stack 24998000..249a0000
+thread bb stack 24ff2000..25000000
+  user eip 771acc27 ntdll.dll+cc27 esp 24fff64c (frame at physical 177f1f6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1
+thread ba stack 2504b000..25050000
+  user eip 771acc27 ntdll.dll+cc27 esp 2504f884 (frame at physical 17804f6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +4d0 ntdll.dll+1608f, +4f8 ntdll.dll+1608f
+thread b9 stack 25d39000..25d40000
+  user eip 771acc27 ntdll.dll+cc27 esp 25d3f7f4 (frame at physical 1757ff6c, in use)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1
+thread 95 stack 2bcdd000..2bce0000
+  user eip 771acc17 ntdll.dll+cc17 esp 2bcdfedc (frame at physical ea60f6c)
+      
+thread 99 stack 2d9f8000..2da00000
+  user eip 771acc27 ntdll.dll+cc27 esp 2d9ff904 (frame at physical e9f7f6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1
+thread 83 stack 2da97000..2daa0000
+  user eip 771acc27 ntdll.dll+cc27 esp 2da9f94c (frame at physical 15581f6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1
+thread 52 stack 3a089000..3a090000
+  user eip 771acc17 ntdll.dll+cc17 esp 3a08fa74 (frame at physical 130bbf6c, in use)
+      +0 KERNEL32.dll+1a3ac, +38 KERNEL32.dll+1a2bb, +46c ntdll.dll+20af0, +470 ntdll.dll+2b060, +4ac ntdll.dll+ce37, +4b0 ntdll.dll+ce3f
+thread b5 stack 39fd9000..39fe0000
+  user eip 771acc27 ntdll.dll+cc27 esp 39fdf9d0 (frame at physical 1b1c4f6c)
+      
+thread a6 stack 389c7000..389d0000
+  user eip 771acc27 ntdll.dll+cc27 esp 389cf7bc (frame at physical 18d76f6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1, +4c8 ntdll.dll+1608f
+thread bd stack 2dcc7000..2dcd0000
+  user eip 771acc27 ntdll.dll+cc27 esp 2dccf9cc (frame at physical acaff6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1
+thread b7 stack 2e9eb000..2e9f0000
+  user eip 771acc17 ntdll.dll+cc17 esp 2e9ef7b4 (frame at physical 5af5f6c)
+      +0 KERNEL32.dll+1a3ac, +38 KERNEL32.dll+1a2bb, +4d0 ntdll.dll+1608f
+thread b3 stack 3709b000..370a0000
+  user eip 771acc27 ntdll.dll+cc27 esp 3709f804 (frame at physical 10d4df6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1
+thread b1 stack 397db000..397e0000
+  user eip 771acc27 ntdll.dll+cc27 esp 397df954 (frame at physical 15c5ef6c)
+      +0 KERNEL32.dll+1a264, +14 KERNEL32.dll+1a1d0, +24 KERNEL32.dll+1a1e1, +4f0 ntdll.dll+5d87
+thread b2 stack 39bdb000..39be0000
+  user eip 771acc27 ntdll.dll+cc27 esp 39bdfa6c (frame at physical 1f181f6c)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1, +ac ntdll.dll+1f653
+thread 98 stack 3a0db000..3a0e0000
+  user eip 771acc27 ntdll.dll+cc27 esp 3a0df64c (frame at physical 134b9f6c, in use)
+      +0 KERNEL32.dll+1a264, +24 KERNEL32.dll+1a1e1

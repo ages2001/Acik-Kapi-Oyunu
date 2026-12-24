@@ -1,0 +1,31 @@
+java                    ok   17.0.21.1, OpenJDK Client VM 17.0.21.1+2-LTS on Windows 7 6.1  [60 ms]
+channel: write, read    ok   300000 bytes, scattered reads, truncated  [2130 ms]
+channel: transfer       ok   1000 more from a position  [4680 ms]
+mapped file             ok   1 MB, three views, order BIG_ENDIAN  [2115 ms]
+file lock               ok   another process: refused given; shared: true  [13995 ms]
+character sets          ok   11 of 11 tried, 173 there  [15600 ms]
+pipe                    ok   through the pipe  [14925 ms]
+java.lang.RuntimeException: wrong: 0 0 0
+	at JCON2.need(JCON2.java:45)
+	at JCON2$8.run(JCON2.java:82)
+	at JCON2$T.go(JCON2.java:40)
+	at JCON2.main(JCON2.java:82)
+selector                FAIL java.lang.RuntimeException: wrong: 0 0 0  [32205 ms]
+java.lang.RuntimeException: wrong: 0 of 75 arrived
+	at JCON2.need(JCON2.java:45)
+	at JCON2$9.run(JCON2.java:87)
+	at JCON2$T.go(JCON2.java:40)
+	at JCON2.main(JCON2.java:87)
+selector: 150 channels  FAIL java.lang.RuntimeException: wrong: 0 of 75 arrived  [26175 ms]
+regular expressions     ok   3 parts  [405 ms]
+logging                 ok   4 lines in the file  [8235 ms]
+preferences             ok   written, read, removed  [1965 ms]
+pictures: formats       ok   bytes: png 6311 jpg 903 gif 2751 bmp 9270  [22410 ms]
+sound: devices          ok   2 mixers (Primary Sound Driver; SigmaTel STAC9700/9783/9784), 4 MIDI devices  [3075 ms]
+sound: a file           ok   88244 bytes  [2550 ms]
+sound: played           ok   1 s of sound in 1155 ms, 22050 frames  [2370 ms]
+XML                     ok   DOM, SAX, XSLT  [39105 ms]
+encryption              ok   AES 16 bytes, HMAC 20, TLS sun.security.ssl.SSLSocketFactoryImpl  [16920 ms]
+network cards           ok   2 with 127.0.0.1 10.0.2.15  [30 ms]
+temporary files         ok   12 characters in C:\TEMP  [120 ms]
+18 ok, 2 failed

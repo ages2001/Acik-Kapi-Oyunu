@@ -1,0 +1,2 @@
+copy A:\*.* C:\REXAPPS\REX
+del C:\REXAPPS\REX\GO.BAT

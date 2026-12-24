@@ -1,0 +1,168 @@
+[247203 pid 304] REXLDR known program C:\REXAPPS\REX\APPS\RUFUS a=00000000 b=00000000
+[249500 pid 304] REXLDR patched D:\R\GDIPLUS.DLL a=08930005 b=05000000
+[249718 pid 304] REXLDR TLS entry stub D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[249718 pid 304] REXLDR patched D:\R\MSFTEDIT.DLL a=08930005 b=05000000
+[250046 pid 304] REXLDR patched D:\R\_REX\RUFUS.ENW a=08930005 b=05000001
+[250359 pid 304] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[250781 pid 304] REXLDR TLS entry stub C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=00000000 b=00000000
+[250781 pid 304] REXLDR patched C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=08930005 b=05000000
+[250843 pid 304] REXLDR COM server C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000000
+[251250 pid 304] REXLDR COM server registered C:\REXAPPS\REX\COM\MSXML3.DLL a=000001ee b=00000000
+[251328 pid 304] REXLDR patched C:\REXAPPS\REX\COM\_REX\DMSCRIPT.DNW a=08930005 b=05000000
+[251343 pid 304] REXLDR COM server C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000000
+[251421 pid 304] REXLDR COM server registered C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000060 b=00000000
+[251468 pid 304] REXLDR patched C:\REXAPPS\REX\COM\_REX\DSWAVE.DNW a=08930005 b=05000000
+[251484 pid 304] REXLDR COM server C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000000
+[251484 pid 304] REXLDR COM server registered C:\REXAPPS\REX\COM\DSWAVE.DLL a=0000000b b=00000000
+[251578 pid 288 tid 256] process start D:\R\RUFUS.EXE a=00000602 b=00000120 err=203
+[251593 pid 288 tid 256] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[252156 pid 288 tid 256] GetProcAddress: none FlsGetValue2 a=77e80000 b=00000000 err=127
+[252250 pid 288 tid 256] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[252812 pid 288 tid 256] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[252812 pid 288 tid 256] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[252859 pid 288 tid 256] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[252859 pid 288 tid 256] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[325859 pid 288 tid 256] process end ExitProcess a=00000120 b=00000000 err=1411
+[66562 pid 768] REXLDR: another way of preparing programs 3D3E1CA3 a=00000000 b=00000000
+[66562 pid 768] REXLDR patches again (older REX) D:\R\GDIPLUS.DLL a=00000000 b=00000000
+[67609 pid 768] REXLDR patched D:\R\GDIPLUS.DLL a=08930005 b=05000000
+[67734 pid 768] REXLDR patches again (older REX) D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[67828 pid 768] REXLDR TLS entry stub D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[67828 pid 768] REXLDR patched D:\R\MSFTEDIT.DLL a=08930005 b=05000000
+[67984 pid 768] REXLDR patched D:\R\_REX\CRTEST.ENW a=08930005 b=05000000
+[68281 pid 768] REXLDR in place D:\R\CRTEST.EXE a=00000000 b=00000000
+[68406 pid 768] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000000
+[68781 pid 768] REXLDR TLS entry stub C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=00000000 b=00000000
+[68781 pid 768] REXLDR patched C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=08930005 b=05000000
+[68812 pid 768] REXLDR COM server C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000001
+[68859 pid 768] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000000
+[69031 pid 768] REXLDR patched C:\REXAPPS\REX\COM\_REX\DMSCRIPT.DNW a=08930005 b=05000000
+[69062 pid 768] REXLDR COM server C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000001
+[69078 pid 768] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000000
+[69187 pid 768] REXLDR patched C:\REXAPPS\REX\COM\_REX\DSWAVE.DNW a=08930005 b=05000000
+[69203 pid 768] REXLDR COM server C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000001
+[69343 pid 768] REXLDR patched C:\REXAPPS\REX\COM\_REX\DXDIAGN.DNW a=08930005 b=05000000
+[69406 pid 768] REXLDR COM server C:\REXAPPS\REX\COM\DXDIAGN.DLL a=00000000 b=00000000
+[69437 pid 768] REXLDR COM server registered C:\REXAPPS\REX\COM\DXDIAGN.DLL a=0000000b b=00000000
+[69953 pid 776 tid 780] process start D:\R\CRTEST.EXE a=00000601 b=00000308 err=203
+[69968 pid 776 tid 780] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=203
+[72109 pid 788] REXLDR patched C:\REXAPPS\REX\_REX\REXNET.DNW a=08930005 b=05000000
+[72187 pid 776 tid 780] REXLDR /PREP C:\REXAPPS\REX\REXNET.DLL a=00000000 b=00000000 err=3
+[72390 pid 776 tid 780] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[72484 pid 776 tid 780] CryptAcquireContext: the provider with AES is REXNET's  a=00000001 b=00000000 err=0
+[73031 pid 776 tid 780] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=126
+[73156 pid 776 tid 780] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[73203 pid 776] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[73250 pid 776] REXNET fixme cryptasn:CryptDecodeObjectEx Unsupported decoder for lpszStructType 1.3.6.1.4.1.311.2.1.4
+[74421 pid 776 tid 780] process end ExitProcess a=00000308 b=00000000 err=203
+[95281 pid 764] REXLDR prepares again (older REX) D:\R\RUFUS.EXE a=00000000 b=00000000
+[97343 pid 764] REXLDR patched D:\R\_REX\RUFUS.ENW a=08930005 b=05000001
+[97390 pid 764] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[97671 pid 780 tid 776] process start D:\R\RUFUS.EXE a=00000602 b=0000030c err=203
+[97781 pid 780 tid 776] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[99265 pid 780 tid 776] GetProcAddress: none FlsGetValue2 a=77e80000 b=00000000 err=127
+[99562 pid 780 tid 776] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[99890 pid 780 tid 776] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[100765 pid 780 tid 776] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[100781 pid 780 tid 776] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[100843 pid 780 tid 776] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[100843 pid 780 tid 776] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[103343 pid 780 tid 776] LoadLibrary failed C:\WINNT\System32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[556093 pid 780 tid 776] process end ExitProcess a=0000030c b=00000000 err=203
+[49046 pid 776] REXLDR: another way of preparing programs 2948AD02 a=00000000 b=00000000
+[49109 pid 776] REXLDR prepares again (older REX) D:\R\RUFUS.EXE a=00000000 b=00000000
+[51000 pid 776] REXLDR patches again (older REX) D:\R\GDIPLUS.DLL a=00000000 b=00000000
+[52312 pid 776] REXLDR patched D:\R\GDIPLUS.DLL a=08930005 b=05000000
+[52328 pid 776] REXLDR patches again (older REX) D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[52359 pid 776] REXLDR TLS entry stub D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[52359 pid 776] REXLDR patched D:\R\MSFTEDIT.DLL a=08930005 b=05000000
+[52921 pid 776] REXLDR patched D:\R\_REX\RUFUS.ENW a=08930005 b=05000001
+[53078 pid 776] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[53234 pid 776] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000000
+[53484 pid 776] REXLDR TLS entry stub C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=00000000 b=00000000
+[53484 pid 776] REXLDR patched C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=08930005 b=05000000
+[53500 pid 776] REXLDR COM server C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000001
+[53531 pid 776] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000000
+[53625 pid 776] REXLDR patched C:\REXAPPS\REX\COM\_REX\DMSCRIPT.DNW a=08930005 b=05000000
+[53656 pid 776] REXLDR COM server C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000001
+[53656 pid 776] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000000
+[53750 pid 776] REXLDR patched C:\REXAPPS\REX\COM\_REX\DSWAVE.DNW a=08930005 b=05000000
+[53781 pid 776] REXLDR COM server C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000001
+[53796 pid 776] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DXDIAGN.DLL a=00000000 b=00000000
+[53890 pid 776] REXLDR patched C:\REXAPPS\REX\COM\_REX\DXDIAGN.DNW a=08930005 b=05000000
+[53906 pid 776] REXLDR COM server C:\REXAPPS\REX\COM\DXDIAGN.DLL a=00000000 b=00000001
+[54171 pid 792 tid 796] process start D:\R\RUFUS.EXE a=00000602 b=00000318 err=203
+[54359 pid 792 tid 796] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[55703 pid 792 tid 796] GetProcAddress: none FlsGetValue2 a=77e80000 b=00000000 err=127
+[55984 pid 792 tid 796] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[57734 pid 764] REXLDR patched C:\REXAPPS\REX\_REX\REXNET.DNW a=08930005 b=05000000
+[57859 pid 792 tid 796] REXLDR /PREP C:\REXAPPS\REX\REXNET.DLL a=00000000 b=00000000 err=2
+[58046 pid 792 tid 796] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[58921 pid 792 tid 796] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[58937 pid 792 tid 796] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[58968 pid 792 tid 796] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[58984 pid 792 tid 796] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[59000 pid 792 tid 796] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[60578 pid 792 tid 796] DeviceIoControl refused: code, error  a=00560000 b=00000032 err=50
+[63281 pid 792 tid 796] LoadLibrary failed C:\WINNT\System32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[139375 pid 792 tid 796] process end ExitProcess a=00000318 b=00000000 err=203
+[77796 pid 772] REXLDR in place D:\R\RUFUS.EXE a=00000001 b=00000000
+[78703 pid 780 tid 776] process start D:\R\RUFUS.EXE a=00000602 b=0000030c err=203
+[78718 pid 780 tid 776] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[81187 pid 780 tid 776] GetProcAddress: none FlsGetValue2 a=77e80000 b=00000000 err=127
+[81640 pid 780 tid 776] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[83906 pid 456] REXLDR patched C:\REXAPPS\REX\_REX\REXNET.DNW a=08930005 b=05000000
+[84015 pid 780 tid 776] REXLDR /PREP C:\REXAPPS\REX\REXNET.DLL a=00000000 b=00000000 err=2
+[84218 pid 780 tid 776] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[85937 pid 780 tid 776] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[85953 pid 780 tid 776] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[85968 pid 780 tid 776] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[86000 pid 780 tid 776] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[86015 pid 780 tid 776] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[87468 pid 780 tid 776] DeviceIoControl refused: code, error  a=00560000 b=00000032 err=50
+[90562 pid 780 tid 776] LoadLibrary failed C:\WINNT\System32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[219890 pid 668] REXLDR in place D:\R\TBWTEST.EXE a=00000002 b=00000000
+[221812 pid 668] REXLDR patched D:\R\_REX\GDIPLUS.DLL a=08930005 b=05000000
+[221937 pid 668] REXLDR TLS entry stub D:\R\_REX\MSFTEDIT.DLL a=00000000 b=00000000
+[221937 pid 668] REXLDR patched D:\R\_REX\MSFTEDIT.DLL a=08930005 b=05000000
+[625390 pid 780 tid 776] process end ExitProcess a=0000030c b=00000000 err=203
+[76750 pid 772] REXLDR: another way of preparing programs A47EEEC7 a=00000000 b=00000000
+[76828 pid 772] REXLDR prepares again (older REX) D:\R\RUFUS.EXE a=00000000 b=00000000
+[81171 pid 772] REXLDR patches again (older REX) D:\R\GDIPLUS.DLL a=00000000 b=00000000
+[81906 pid 772] REXLDR patched D:\R\GDIPLUS.DLL a=08930005 b=05000000
+[81984 pid 772] REXLDR patches again (older REX) D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[82046 pid 772] REXLDR TLS entry stub D:\R\MSFTEDIT.DLL a=00000000 b=00000000
+[82062 pid 772] REXLDR patched D:\R\MSFTEDIT.DLL a=08930005 b=05000000
+[82406 pid 772] REXLDR patched D:\R\_REX\RUFUS.ENW a=08930005 b=05000001
+[82593 pid 772] REXLDR in place D:\R\RUFUS.EXE a=00000000 b=00000000
+[82625 pid 772] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000000
+[83078 pid 772] REXLDR TLS entry stub C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=00000000 b=00000000
+[83078 pid 772] REXLDR patched C:\REXAPPS\REX\COM\_REX\MSXML3.DNW a=08930005 b=05000000
+[83156 pid 772] REXLDR COM server C:\REXAPPS\REX\COM\MSXML3.DLL a=00000000 b=00000001
+[83218 pid 772] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000000
+[83328 pid 772] REXLDR patched C:\REXAPPS\REX\COM\_REX\DMSCRIPT.DNW a=08930005 b=05000000
+[83359 pid 772] REXLDR COM server C:\REXAPPS\REX\COM\DMSCRIPT.DLL a=00000000 b=00000001
+[83375 pid 772] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000000
+[83500 pid 772] REXLDR patched C:\REXAPPS\REX\COM\_REX\DSWAVE.DNW a=08930005 b=05000000
+[83531 pid 772] REXLDR COM server C:\REXAPPS\REX\COM\DSWAVE.DLL a=00000000 b=00000001
+[83578 pid 772] REXLDR prepares again (older REX) C:\REXAPPS\REX\COM\DXDIAGN.DLL a=00000000 b=00000000
+[83718 pid 772] REXLDR patched C:\REXAPPS\REX\COM\_REX\DXDIAGN.DNW a=08930005 b=05000000
+[83765 pid 772] REXLDR COM server C:\REXAPPS\REX\COM\DXDIAGN.DLL a=00000000 b=00000001
+[84546 pid 804 tid 800] process start D:\R\RUFUS.EXE a=00000602 b=00000324 err=203
+[84562 pid 804 tid 800] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=203
+[88453 pid 804 tid 800] GetProcAddress: none FlsGetValue2 a=77e80000 b=00000000 err=127
+[89406 pid 804 tid 800] read as it was before REX prepared it: D:\R\RUFUS.EXE a=00000000 b=00000000 err=0
+[91875 pid 428] REXLDR patched C:\REXAPPS\REX\_REX\REXNET.DNW a=08930005 b=05000000
+[92000 pid 804 tid 800] REXLDR /PREP C:\REXAPPS\REX\REXNET.DLL a=00000000 b=00000000 err=2
+[92281 pid 804 tid 800] REXNET.DLL C:\REXAPPS\REX\REXNET.DLL a=5a000000 b=00000000 err=2
+[93250 pid 804 tid 800] LoadLibrary: in none of the folders asked for Wldp a=0000007e b=00000800 err=2
+[93250 pid 804 tid 800] GetProcAddress: none WldpQueryWindowsLockdownMode a=00000000 b=00000000 err=127
+[93312 pid 804 tid 800] DeviceIoControl refused: code, error  a=006d003c b=00000001 err=1
+[93375 pid 804 tid 800] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[93406 pid 804 tid 800] a program of later Windows' system folder: REXNONE.EXE shown C:\WINNT\System32\bcdboot.exe a=00000000 b=00000000 err=2
+[95718 pid 804 tid 800] DeviceIoControl refused: code, error  a=00560000 b=00000032 err=50
+[98703 pid 804 tid 800] LoadLibrary failed C:\WINNT\System32\en-US\shell32.dll.mui a=0000007e b=00000000 err=2
+[180187 pid 804 tid 300] DeviceIoControl refused: code, error  a=00090083 b=00000057 err=87
+[222781 pid 804 tid 300] DeviceIoControl refused: code, error  a=0009001c b=0000009e err=158
+[227484 pid 804 tid 800] DeviceIoControl refused: code, error  a=00560000 b=00000032 err=50
+[231671 pid 804 tid 800] DeviceIoControl refused: code, error  a=00560000 b=00000032 err=50

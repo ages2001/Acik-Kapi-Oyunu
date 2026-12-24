@@ -1,0 +1,14 @@
+REXSHIM.DLL: loaded
+ok     CoCreateInstance(CNetCfg)          hr=00000000
+ok     INetCfgLock                        hr=00000000
+ok     AcquireWriteLock                   hr=00000000
+ok     IsWriteLocked                      hr=00000000
+ok     Initialize                         hr=00000000
+ok     Initialize again                   hr=8004a020
+ok     FindComponent                      hr=00000000
+ok     QueryNetCfgClass                   hr=00000000
+ok     DeInstall                          hr=00000000
+ok     FindComponent after it             hr=00000001
+ok     Uninitialize                       hr=00000000
+ok     ReleaseWriteLock                   hr=00000000
+0 failed

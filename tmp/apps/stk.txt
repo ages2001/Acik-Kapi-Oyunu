@@ -1,0 +1,37 @@
+The target architecture is set to "i386".
+determining executable automatically.  Try using the "file" command.
+0x801602e7 in ?? ()
+
+Breakpoint -1, 0x77887650 in ?? ()
+eax            0x7ffee000          2147409920
+ecx            0x7e                126
+edx            0x1                 1
+ebx            0x0                 0
+esp            0xaff38             0xaff38
+ebp            0x0                 0x0
+esi            0x0                 0
+edi            0x771acb74          1998244724
+eip            0x77887650          0x77887650
+eflags         0x246               [ IOPL=0 IF ZF PF ]
+cs             0x1b                27
+ss             0x23                35
+ds             0x23                35
+es             0x23                35
+fs             0x38                56
+gs             0x0                 0
+fs_base        0x7ffee000          2147409920
+gs_base        0x0                 0
+k_gs_base      0x0                 0
+cr0            0x80050031          [ PG AM WP NE ET PE ]
+cr2            0x3c10e393          1007739795
+cr3            0x25fe6000          [ PDBR=155622 PCID=0 ]
+cr4            0x600               [ OSFXSR OSXMMEXCPT ]
+cr8            0x0                 0
+efer           0x0                 [ ]
+
+000aff38: 3c17186d
+000aff54: 03b1106f
+000aff60: 03b11101
+000aff94: 03b10f36
+000affa8: 03b01255
+[Inferior 1 (process 1) detached]

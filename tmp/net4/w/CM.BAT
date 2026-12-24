@@ -1,0 +1,7 @@
+SET REX_TRACE=D:\CM.TRC
+COPY A:\CM.CS C:\CM.CS
+C:\REXAPPS\REX\REXLDR.EXE C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\csc.exe /out:C:\CM.EXE /r:C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\CustomMarshalers.dll C:\CM.CS > C:\CSC.TXT
+C:\REXAPPS\REX\REXLDR.EXE C:\CM.EXE
+copy C:\CM.TXT A:\CM.TXT
+copy C:\CSC.TXT A:\CSC.TXT
+COPY D:\CM.TRC A:\CM.TRC

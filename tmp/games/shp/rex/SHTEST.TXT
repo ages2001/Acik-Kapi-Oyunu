@@ -1,0 +1,6 @@
+REXDX.DLL - RetroExtender software Direct3D
+CreateDevice: 00000000
+caps: Raster 07712190 Texture 0001ec05 Filter 03030300 Ops 039effff Misc 001acef2 vs fffe0300 ps ffff0300
+15 instancing, a vertex texture                  12.57 ms
+device references left: 0
+Direct3D references left: 0

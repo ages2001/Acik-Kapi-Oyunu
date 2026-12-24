@@ -1,0 +1,1 @@
+A:\LB.EXE A:\LB.TXT

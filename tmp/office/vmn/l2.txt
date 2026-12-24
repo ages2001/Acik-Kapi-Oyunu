@@ -1,0 +1,16 @@
+REXSHIM.DLL: loaded
+ok     CoCreateInstance(CNetCfg)          hr=00000000
+ok     INetCfgLock                        hr=00000000
+ok     Initialize                         hr=00000000
+ok     Initialize again                   hr=8004a020
+ok     EnumComponents(all)                hr=00000000
+       class 74  chr 4490  {fe5b3d65-401b-4585-..}  Cntx_VPCNetS2  Virtual Machine Network Services  VPCNetS2
+       class 75  chr 00a0  {da9aa9d1-48ac-8a9b-..}  ms_tcpip  Internet Protocol (TCP/IP)  Tcpip
+       class 74  chr 0080  {65c8b417-0180-859f-..}  ms_server  File and Printer Sharing for Microsoft Networks  LanmanServer
+       class 72  chr 0084  {621418b3-4ec8-8406-..}  {00000001-0000-0000-0000-4E6574446576}  lo  {00000001-0000-0000-0000-4E6574446576}
+       class 72  chr 0084  {c0e29fd0-d02b-87a3-..}  {00000002-0000-0000-0000-4E6574446576}  ifb0  {00000002-0000-0000-0000-4E6574446576}
+       class 72  chr 0084  {5666e1f5-4cee-8cdd-..}  {00000003-0000-0000-0000-4E6574446576}  ifb1  {00000003-0000-0000-0000-4E6574446576}
+       class 72  chr 0084  {7777d9ea-7141-8263-..}  {00000004-0000-0000-0000-4E6574446576}  eth0  {00000004-0000-0000-0000-4E6574446576}
+       7 components
+ok     Uninitialize                       hr=00000000
+0 failed

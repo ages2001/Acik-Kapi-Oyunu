@@ -1,0 +1,330 @@
+66b20 ret 4
+66b23 int3 
+66b24 int3 
+66b25 int3 
+66b26 int3 
+66b27 int3 
+66b28 mov edi, edi
+66b2a push ebp
+66b2b mov ebp, esp
+66b2d push ecx
+66b2e and dword ptr [ebp - 4], 0
+66b32 push esi
+66b33 mov esi, dword ptr [ebp + 8]
+66b36 mov eax, dword ptr [esi + 0xc]
+66b39 lea ecx, [ebp - 4]
+66b3c push ecx
+66b3d push 0
+66b3f push 0
+66b41 push 6
+66b43 push dword ptr [ebp + 0xc]
+66b46 lea ecx, [esi + 0xc]
+66b49 call dword ptr [eax + 0x18]
+66b4c test eax, eax
+66b4e jne 0x10066b66 ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+3e
+66b50 call dword ptr [0x100010fc] ; GetLastError
+66b56 test eax, eax
+66b58 jle 0x10066bc4 ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+9c
+66b5a and eax, 0xffff
+66b5f or eax, 0x80070000
+66b64 jmp 0x10066bc4 ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+9c
+66b66 push ebx
+66b67 push dword ptr [ebp - 4]
+66b6a push 0x40
+66b6c call dword ptr [0x100011e0] ; LocalAlloc
+66b72 mov ebx, eax
+66b74 test ebx, ebx
+66b76 jne 0x10066b7f ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+57
+66b78 mov eax, 0x8007000e
+66b7d jmp 0x10066bc3 ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+9b
+66b7f mov eax, dword ptr [esi + 0xc]
+66b82 lea ecx, [ebp - 4]
+66b85 push ecx
+66b86 push ebx
+66b87 push 0
+66b89 push 6
+66b8b push dword ptr [ebp + 0xc]
+66b8e lea ecx, [esi + 0xc]
+66b91 call dword ptr [eax + 0x18]
+66b94 test eax, eax
+66b96 jne 0x10066bae ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+86
+66b98 call dword ptr [0x100010fc] ; GetLastError
+66b9e test eax, eax
+66ba0 jle 0x10066bc3 ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+9b
+66ba2 and eax, 0xffff
+66ba7 or eax, 0x80070000
+66bac jmp 0x10066bc3 ; IronMan::FileSignatureT<>::GetDateFromCryptMsg+9b
+66bae push dword ptr [ebp + 0x10]
+66bb1 push ebx
+66bb2 push esi
+66bb3 call 0x10068337 ; IronMan::FileSignatureT<>::GetSigningTimeOfCounterSigner+0
+66bb8 push ebx
+66bb9 mov esi, eax
+66bbb call dword ptr [0x10001330] ; LocalFree
+66bc1 mov eax, esi
+66bc3 pop ebx
+66bc4 pop esi
+66bc5 leave 
+66bc6 ret 0xc
+66bc9 int3 
+66bca int3 
+66bcb int3 
+66bcc int3 
+66bcd int3 
+66bce mov edi, edi
+66bd0 push ebp
+66bd1 mov ebp, esp
+66bd3 push ecx
+66bd4 push ecx
+66bd5 and dword ptr [ebp - 4], 0
+66bd9 push ebx
+66bda push esi
+66bdb mov esi, eax
+66bdd push 0
+66bdf call 0x10078d91 ; ATL::CSimpleStringT<>::PrepareWrite+0
+66be4 mov ecx, dword ptr [ebp + 8]
+66be7 mov ecx, dword ptr [ecx]
+66be9 mov edx, dword ptr [edi]
+66beb lea ebx, [ebp - 4]
+66bee push ebx
+66bef push eax
+66bf0 mov ebx, 0x10006d4c ; L"LocalPackage"+0
+66bf5 push ebx
+66bf6 push ecx
+66bf7 mov ecx, edi
+66bf9 call dword ptr [edx + 0x38]
+66bfc mov dword ptr [ebp - 8], eax
+66bff cmp eax, 0xea
+66c04 jne 0x10066c2c ; IronMan::PatchesFilteredT<>>::GetMsiLocalCachedPackagePath+5e
+66c06 inc dword ptr [ebp - 4]
+66c09 push dword ptr [ebp - 4]
+66c0c call 0x10078d91 ; ATL::CSimpleStringT<>::PrepareWrite+0
+66c11 mov dword ptr [ebp - 8], eax
+66c14 mov eax, dword ptr [ebp + 8]
+66c17 mov ecx, dword ptr [eax]
+66c19 mov eax, dword ptr [edi]
+66c1b lea edx, [ebp - 4]
+66c1e push edx
+66c1f push dword ptr [ebp - 8]
+66c22 push ebx
+66c23 push ecx
+66c24 mov ecx, edi
+66c26 call dword ptr [eax + 0x38]
+66c29 mov dword ptr [ebp - 8], eax
+66c2c or eax, 0xffffffff
+66c2f call 0x10078afc ; ATL::CSimpleStringT<>::ReleaseBuffer+0
+66c34 mov eax, dword ptr [ebp - 8]
+66c37 pop esi
+66c38 pop ebx
+66c39 leave 
+66c3a ret 4
+66c3d int3 
+66c3e int3 
+66c3f int3 
+66c40 int3 
+66c41 int3 
+66c42 push 0
+66c44 mov eax, 0x1008d771 ; ___mtold12+1113
+66c49 call 0x10086e1a ; __EH_prolog3+0
+66c4e mov esi, ecx
+66c50 mov eax, dword ptr [ebp + 8]
+66c53 imul esi, esi, 0xc
+66c56 add esi, dword ptr [eax]
+66c58 mov dword ptr [ebp + 8], esi
+66c5b mov dword ptr [ebp - 4], 0
+66c62 je 0x10066c9d ; IronMan::PatchInfoT<>>>::InternalSetAtIndex+5b
+66c64 mov eax, dword ptr [edi]
+66c66 sub eax, 0x10
+66c69 call 0x10078eab ; ATL::CSimpleStringT<>::CloneData+0
+66c6e add eax, 0x10
+66c71 mov dword ptr [esi], eax
+66c73 mov byte ptr [ebp - 4], 1
+66c77 mov eax, dword ptr [edi + 4]
+66c7a sub eax, 0x10
+66c7d call 0x10078eab ; ATL::CSimpleStringT<>::CloneData+0
+66c82 add eax, 0x10
+66c85 mov dword ptr [esi + 4], eax
+66c88 mov byte ptr [ebp - 4], 2
+66c8c mov eax, dword ptr [edi + 8]
+66c8f sub eax, 0x10
+66c92 call 0x10078eab ; ATL::CSimpleStringT<>::CloneData+0
+66c97 add eax, 0x10
+66c9a mov dword ptr [esi + 8], eax
+66c9d call 0x10086f06 ; __EH_epilog3+0
+66ca2 ret 4
+66ca5 int3 
+66ca6 int3 
+66ca7 int3 
+66ca8 int3 
+66ca9 int3 
+66caa push 0x30
+66cac mov eax, 0x100987c1 ; ___mtold12+c163
+66cb1 call 0x10086e1a ; __EH_prolog3+0
+66cb6 xor esi, esi
+66cb8 xor ebx, ebx
+66cba cmp dword ptr [ebp + 0x10], esi
+66cbd je 0x10066d3e ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+94
+66cbf push 2
+66cc1 pop ebx
+66cc2 cmp dword ptr [ebp + 0x10], ebx
+66cc5 je 0x10066d3e ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+94
+66cc7 mov ecx, dword ptr [ebp + 0x14]
+66cca mov edx, dword ptr [ebp + 8]
+66ccd lea eax, [ebp - 0x24]
+66cd0 push eax
+66cd1 call 0x10062f49 ; IronMan::PatchesFilteredT<>::PatchesFilteredT<>+0
+66cd6 mov dword ptr [ebp - 4], esi
+66cd9 xor ecx, ecx
+66cdb cmp dword ptr [ebp - 0x1c], esi
+66cde jle 0x10066cfd ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+53
+66ce0 mov eax, dword ptr [ebp - 0x20]
+66ce3 add eax, 4
+66ce6 cmp ecx, esi
+66ce8 jl 0x10066d56 ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+ac
+66cea cmp ecx, dword ptr [ebp - 0x1c]
+66ced jge 0x10066d56 ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+ac
+66cef cmp byte ptr [eax], 0
+66cf2 jne 0x10066d32 ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+88
+66cf4 inc ecx
+66cf5 add eax, 8
+66cf8 cmp dword ptr [ebp - 0x1c], ecx
+66cfb jg 0x10066ce6 ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+3c
+66cfd push dword ptr [ebp + 0x14]
+66d00 lea eax, [ebp - 0x3c]
+66d03 push dword ptr [ebp + 0xc]
+66d06 push eax
+66d07 call 0x1005d2f0 ; IronMan::OrphanedLdrBaselinerT<>::OrphanedLdrBaselinerT<>+0
+66d0c lea ecx, [ebp - 0x3c]
+66d0f mov byte ptr [ebp - 4], 1
+66d13 call 0x10061d49 ; IronMan::OrphanedLdrBaselinerT<>::IsLdrInstalled+0
+66d18 test al, al
+66d1a jne 0x10066d1f ; IronMan::OrphanedLdrBaselinerT<>>::SQMInstallTrain+75
+66d1c xor ebx, ebx
+66d1e inc ebx
+66d1f mov eax, dword ptr [ebp - 0x2c]
+66d22 add eax, -0x10
+66d25 call 0x10078f0e ; ATL::CStringData::Release+0
+66d2a lea edi, [ebp - 0x38]
+66d2d call 0x10063d11 ; IronMan::PatchInfoT<>>>::RemoveAll+0
+66d32 or dword ptr [ebp - 4], 0xffffffff
+66d36 lea esi, [ebp - 0x20]
+66d39 call 0x1006b06a ; IronMan::PatchesFilteredT<>::MspInstallInfo>>+0
+66d3e push dword ptr [ebp + 0xc]
+66d41 mov edx, dword ptr [ebp + 8]
+66d44 push dword ptr [ebp + 0x18]
+66d47 mov ecx, ebx
+66d49 call 0x1006c970 ; >+0
+66d4e call 0x10086f06 ; __EH_epilog3+0
+66d53 ret 0x14
+66d56 call 0x100778c8 ; ATL::_AtlRaiseException+0
+66d5b int3 
+66d5c int3 
+66d5d int3 
+66d5e int3 
+66d5f int3 
+66d60 int3 
+66d61 push 0x20
+66d63 mov eax, 0x1008ee79 ; ___mtold12+281b
+66d68 call 0x10086e1a ; __EH_prolog3+0
+66d6d xor ebx, ebx
+66d6f mov dword ptr [ebp - 0x10], ebx
+66d72 xor edi, edi
+66d74 inc edi
+66d75 mov dword ptr [ebp - 4], edi
+66d78 mov eax, dword ptr [0x100aee70] ; class ATL::CAtlStringMgr ATL::g_strmgr+0
+66d7d mov esi, 0x100aee70 ; class ATL::CAtlStringMgr ATL::g_strmgr+0
+66d82 mov ecx, esi
+66d84 call dword ptr [eax + 0xc]
+66d87 mov ecx, dword ptr [ebp + 8]
+66d8a add eax, 0x10
+66d8d mov dword ptr [ecx], eax
+66d8f mov dword ptr [ebp - 0x10], edi
+66d92 mov dword ptr [ebp - 0x24], ebx
+66d95 mov dword ptr [ebp - 0x20], ebx
+66d98 push ebx
+66d99 push 0x80
+66d9e push 3
+66da0 push edi
+66da1 push 0x80000000
+66da6 mov byte ptr [ebp - 4], 2
+66daa push dword ptr [ebp + 0xc]
+66dad lea edi, [ebp - 0x24]
+66db0 call 0x1002809d ; ATL::CAtlFile::Create+0
+66db5 cmp eax, ebx
+66db7 jge 0x10066e36 ; IronMan::CDhtmlLoggerT<>::ReadFile+d5
+66db9 mov eax, dword ptr [0x100aee70] ; class ATL::CAtlStringMgr ATL::g_strmgr+0
+66dbe mov ecx, esi
+66dc0 call dword ptr [eax + 0xc]
+66dc3 add eax, 0x10
+66dc6 mov dword ptr [ebp + 0x10], eax
+66dc9 mov byte ptr [ebp - 4], 3
+66dcd mov eax, dword ptr [ebp + 0xc]
+66dd0 add eax, -0x10
+66dd3 call 0x10078eab ; ATL::CSimpleStringT<>::CloneData+0
+66dd8 lea esi, [eax + 0x10]
+66ddb mov dword ptr [ebp - 0x18], esi
+66dde push esi
+66ddf lea eax, [ebp + 0x10]
+66de2 push 0x100152ac ; L"File: %s"+0
+66de7 push eax
+66de8 mov byte ptr [ebp - 4], 4
+66dec call 0x10078b7a ; ATL::ChTraitsCRT<>>>::Format+0
+66df1 add esp, 0xc
+66df4 lea eax, [esi - 0x10]
+66df7 mov byte ptr [ebp - 4], 3
+66dfb call 0x10078f0e ; ATL::CStringData::Release+0
+66e00 lea eax, [ebp + 0x10]
+66e03 push eax
+66e04 lea eax, [ebp - 0x2c]
+66e07 push eax
+66e08 call 0x10028329 ; IronMan::CDetailException::CDetailException+0
+66e0d mov esi, 0x10018808 ; const IronMan::CNotFoundException::`vftable'+0
+66e12 mov dword ptr [ebp - 0x2c], esi
+66e15 lea eax, [ebp - 0x2c]
+66e18 push eax
+66e19 lea ecx, [ebp - 0x1c]
+66e1c mov byte ptr [ebp - 4], 5
+66e20 call 0x1002a3bc ; IronMan::CDetailException::CDetailException+0
+66e25 push 0x1009befc ; __TI3?AUCNotFoundException@IronMan@@+0
+66e2a lea eax, [ebp - 0x1c]
+66e2d push eax
+66e2e mov dword ptr [ebp - 0x1c], esi
+66e31 call 0x100814aa ; __CxxThrowException@8+0
+66e36 push dword ptr [ebp + 0x10]
+66e39 mov esi, dword ptr [ebp + 8]
+66e3c call 0x10077865 ; ATL::CSimpleStringT<>::GetBuffer+0
+66e41 push ebx
+66e42 lea ecx, [ebp - 0x14]
+66e45 push ecx
+66e46 push dword ptr [ebp + 0x10]
+66e49 push eax
+66e4a push dword ptr [ebp - 0x24]
+66e4d call dword ptr [0x10001100] ; ReadFile
+66e53 cmp eax, ebx
+66e55 jne 0x10066e5c ; IronMan::CDhtmlLoggerT<>::ReadFile+fb
+66e57 call 0x100789c8 ; ATL::AtlHresultFromLastError+0
+66e5c mov eax, dword ptr [ebp - 0x14]
+66e5f call 0x1005fe25 ; ATL::CSimpleStringT<>::ReleaseBuffer+0
+66e64 cmp dword ptr [ebp - 0x24], ebx
+66e67 je 0x10066e72 ; IronMan::CDhtmlLoggerT<>::ReadFile+111
+66e69 push dword ptr [ebp - 0x24]
+66e6c call dword ptr [0x100010f4] ; CloseHandle
+66e72 mov eax, dword ptr [ebp + 0xc]
+66e75 add eax, -0x10
+66e78 call 0x10078f0e ; ATL::CStringData::Release+0
+66e7d mov eax, esi
+66e7f call 0x10086f06 ; __EH_epilog3+0
+66e84 ret 0xc
+66e87 int3 
+66e88 int3 
+66e89 int3 
+66e8a int3 
+66e8b int3 
+66e8c mov edi, edi
+66e8e push ebp
+66e8f mov ebp, esp
+66e91 and esp, 0xfffffff8
+66e94 push -1
+66e96 push 0x10094d96 ; ___mtold12+8738
+66e9b mov eax, dword ptr fs:[0]
+66ea1 push eax

@@ -1,0 +1,13 @@
+Uniscribe (ReactOS's USP10.DLL) asks a font for its GSUB, GPOS and GDEF
+tables at every piece of text it shapes, and keeps them only when they are
+there.  A font of 1993 has none.  On Windows NT 3.x every such question is a
+message to CSRSS and back: a profile of NT 3.1 during the typing of 25
+letters into a RichEdit field (setup of Office 2007) showed 27 000 changes of
+address space a second, with GetFontData on the stack of a third of the
+samples.  REXSHIM's GetFontData remembers by the font's handle that a table is
+not there, until the font is deleted.
+
+rexsh_bm_get32: the size of the transfer was set and compared in one
+expression whose order is the compiler's choice.
+
+Compiled only; not run on Windows NT 3.1 yet (Office's setup is running).

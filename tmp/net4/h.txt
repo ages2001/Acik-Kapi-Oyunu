@@ -1,0 +1,22 @@
+[363285 pid 131] REXLDR in place C:\PROGRA~1\HXD\HxD.exe a=00000001 b=00000000
+[363510 pid 130 tid 136] imports filled in before the first start code  a=0000000a b=00000016 err=0
+[363510 pid 130 tid 136] DLLs marked as loaded for good (NT 3.1)  a=00000011 b=00000016 err=0
+[363570 pid 130 tid 136] process start C:\PROGRA~1\HXD\HxD.exe a=00000601 b=00000082 err=0
+[363570 pid 130 tid 136] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000004 b=00000004 err=0
+[363660 pid 130 tid 136]  err: a=00000000 b=00000000 err=50
+[363675 pid 130 tid 136]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[363675 pid 130 tid 136]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[363780 pid 130 tid 136]  err: a=00000000 b=00000000 err=50
+[363780 pid 130 tid 136]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[363780 pid 130 tid 136]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[363795 pid 130 tid 136] exception at 771a6d9d, info 1 775d9104 a=c0000005 b=0012f574 err=0
+[364200 pid 130 tid 136] CreateFileW: path not found C:\REXDATA\COMAPP\Mael Horz\HxD Hex Editor\HxD Hex Editor.lang a=00000003 b=80000000 err=3
+[364575 pid 130 tid 136] CreateFileW: path not found C:\REXDATA\COMAPP\Mael Horz\HxD Hex Editor\HxD Hex Editor.lang a=00000003 b=80000000 err=3
+[364785 pid 130 tid 136] LoadCursor: a cursor this system does not have  a=00007f89 b=00000000 err=1814
+[364800 pid 130 tid 136] LoadCursor: a cursor this system does not have  a=00007f8b b=00000000 err=1814
+[365055 pid 130 tid 136] TLS index for a DLL loaded at run time C:\PROGRA~1\HXD\msimg32.dll a=00000004 b=00000004 err=0
+[365235 pid 130 tid 136] LoadLibrary failed kernel.dll a=0000007e b=00000000 err=2
+[365235 pid 130 tid 136] timeBeginPeriod shorter than this clock can: its shortest a=00000001 b=0000000f err=126
+[365295 pid 130 tid 136] PATH: folder of a DLL loaded by its path C:\REXAPPS\REX\RT a=00000000 b=00000000 err=126
+[365325 pid 130 tid 136] runtime DLL C:\REXAPPS\REX\RT\olepro32.dll a=6bbc0000 b=00000000 err=203
+[368895 pid 130 tid 136] process end ExitProcess a=00000082 b=00000000 err=127

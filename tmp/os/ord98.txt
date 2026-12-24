@@ -1,0 +1,114 @@
+2 SHChangeNotifyRegister | host:  0xa3ca 558bec83ec208b451453 
+3 SHDefExtractIconA | host:  0x1df84 558bec5151565733ff39 
+4 SHChangeNotifyDeregister | host:  0x4b3d0 5356ff15e010ce7f8bd8 
+6 SHDefExtractIconW | host:  0x4963a 558bec81ec0401000056 
+15 ILGetDisplayName | host:  0x5305d 6a00ff74240cff74240c 
+16 ILFindLastID | host:  0x3f9e 8b44240485c08bc87414 
+17 ILRemoveLastID | host:  0x13adf 8b4c240433c085c97413 
+18 ILClone | host:  0x23ea 568b74240885f6742a57 
+19 ILCloneFirst | host:  0x20fbe 568b7424080fb7064040 
+20 ILGlobalClone | host:  0x6a27 568b74240885f60f8416 
+21 ILIsEqual | host:  0x834a 6a01e8d0a0ffff8b08ff 
+23 ILIsParent | host:  0x8598 558bec8b4d08535633f6 
+24 ILFindChild | host:  0x194af 568b742408578b7c2410 
+25 ILCombine | host:  0x2cd0 558bec33c05339450856 
+26 ILLoadFromStream | host:  0xab67 558bec5153568b750c33 
+27 ILSaveToStream | host:  0x23d20 558bec5156ff750ce870 
+28 SHILCreateFromPath | host:  0x6437 558bec81ec0c02000056 
+29 PathIsRootW | host:  0x5cf8f ff742404ff15d417ce7f 
+30 PathBuildRootW | host:  0x34aa 8a4c24088b44240480c1 
+31 PathFindExtensionW | host:  0x5cf27 ff742404ff15f417ce7f 
+32 PathAddBackslashW | host:  0x5cf68 ff742404ff15d817ce7f 
+33 PathRemoveBlanksW | host:  0x5cf41 ff742404ff150818ce7f 
+34 PathFindFileNameW | host:  0x5cf75 ff742404ff150418ce7f 
+35 PathRemoveFileSpecW | host:  0x5cf5b ff742404ff15e817ce7f 
+36 PathAppendW | host:  0x6f44 8b44240880385c507410 
+37 PathCombineW | host:  0x3534 558bec81ec0401000053 
+38 PathStripPathW | host:  0x5cf82 ff742404ff151817ce7f 
+39 PathIsUNCW | host:  0x50e0 8b44240480385c740533 
+40 PathIsRelativeW | host:  0x1a0f 568b7424088a0684c074 
+41 IsLFNDriveA | host:  0x6ee3 558bec81ec0801000053 shared by 2
+42 IsLFNDriveW | host:  0x5c348 558bec81ec040100008b 
+43 PathIsExe | host:  0x154cc ff742404ff15f417ce7f 
+45 PathFileExistsW | host:  0x6c32 558bec8d450850ff7508 
+46 PathMatchSpecW | host:  0x5cfcb ff742408ff742408ff15 
+47 PathMakeUniqueName | host:  0x5cd9f 558bec6a01ff7518ff75 
+48 PathSetDlgItemPathW | host:  0x5cf9c ff74240cff74240cff74 
+49 PathQualify | host:  0x2169b 6a006a00ff74240ce88a 
+50 PathStripToRootW | host:  0x5cf4e ff742404ff15ec17ce7f 
+51 PathResolve | host:  0x14b6c 558bec83ec248b451053 
+52 PathGetArgsW | host:  0x5cefc ff742404ff159017ce7f 
+53 DoEnvironmentSubstW | host:  0x661a7 558bec81ec940000008d 
+55 PathQuoteSpacesW | host:  0x5cfbe ff742404ff157817ce7f 
+56 PathUnquoteSpacesW | host:  0x5cfb1 ff742404ff159417ce7f 
+57 PathGetDriveNumberW | host:  0x6cf1 568b7424088a0650ff15 
+61 RunFileDlg | host:  0x75701 558bec51568d45fc5733 
+63 GetFileNameFromBrowse | host:  0x75356 558bec680c101000ff75 
+64 DriveType | host:  0x7dc7 6a01ff742408e8f4b6ff 
+65 InvalidateDriveType | host:  0x50dac 558bec81ec6c0100008b 
+66 IsNetDrive | host:  0x50d4f 558bec81ec08010000ff 
+67 Shell_MergeMenus | host:  0x1553b 558bec81ec380100008b 
+71 Shell_GetImageLists | host:  0xa39d 6a00e8f7ceffff8b4424 
+75 PathYetAnotherMakeUniqueName | host:  0x22901 558bec81ec0c02000053 
+83 CIDLData_CreateFromIDArray | host:  0x1adf9 ff7424106a00ff742414 
+88 SHDoDragDrop | host:  0x5beba 558bec5156e84f0efbff 
+89 SHCloneSpecialIDList | host:  0x9929 558bec518d45fc565033 
+90 SHFindFiles | host:  0x7718e 566880000000e8a1a8f8 
+92 PathGetShortPath | host:  0x5cdbc 558bec81ec040100008d 
+93 Win32CreateDirectory | host:  0x5c296 56ff74240cff74240cff 
+94 Win32RemoveDirectory | host:  0x5c2c0 53568b74240c578b3d58 
+98 SHGetRealIDL | host:  0x22db9 558bec518365fc00538b 
+100 SHRestricted | host:  0x1a3a 558bec83ec6c535633f6 
+102 SHCoCreateInstance | host:  0x91fd 558bec6a00ff7518ff75 
+119 IsLFNDriveW | host:  0x6ee3 558bec81ec0801000053 shared by 2
+129 DAD_AutoScroll | host:  0x70eb1 51535657ff150816ce7f 
+131 DAD_DragEnterEx | host:  0x45c9d 558bec833d5873d67f00 
+132 DAD_DragLeave | host:  0x45daa a15873d67f85c0743b83 
+134 DAD_DragMove | host:  0x45d75 558beca15873d67f85c0 
+136 DAD_SetDragImage | host:  0x45a29 837c2404ff56753f33f6 
+137 DAD_ShowDragImage | host:  0x458af 558beca15873d67f5356 
+145 PathFindOnPathW | host:  0x5cf16 ff742408ff742408ff15 
+147 SHCLSIDFromString | host:  0x3883 837c2404000f84150e02 
+152 ILGetSize | host:  0x239d 8b54240433c085d27414 
+153 ILGetNext | host:  0x195f0 8b4c240433c085c9740f 
+154 ILAppendID | host:  0x1dba8 558bec538b5d08565785 
+155 ILFree | host:  0x2360 837c2404007409ff7424 
+156 ILGlobalFree | host:  0x1b8b4 837c240400740aff7424 
+157 ILCreateFromPathW | host:  0x6415 558bec8d45086a0050ff shared by 2
+158 PathFindExtensionW | host:  0x5c9bc ff742404ff15f417ce7f 
+159 PathIsDirectoryW | host:  0x17650 558bec81ec2402000056 
+162 SHSimpleIDListFromPath | host:  0x1d9a3 558bec51568d45fc5750 
+164 Win32DeleteFile | host:  0x5c22d 538b1dd813ce7f55568b 
+165 SHCreateDirectory | host:  0x3be8c 6a00ff74240cff74240c 
+171 PathCleanupSpec | host:  0x227ba 81ec3401000053555657 
+175 SHGetSpecialFolderPathW | host:  0x6ca7 568b74240c5733ffff74 shared by 2
+178 SHObjectProperties | host:  0x526d1 558bec83ec3c8b450c53 
+179 SHGetNewLinkInfoA | host:  0x225e9 558bec81ecfc03000083 shared by 2
+180 SHGetNewLinkInfoW | host:  0xc632 33c0c21400558bec837d shared by 2
+182 ShellMessageBoxW | host:  0xf380 33c0c38b4424048b4048 shared by 2
+183 ShellMessageBoxA | host:  0x55416 558bec83ec50568b7514 
+189 ILCreateFromPathA | host:  0x6415 558bec8d45086a0050ff shared by 2
+190 ILCreateFromPathW | host:  0x53027 558bec81ec0401000033 
+191 SHUpdateImageA | host:  0x4b114 558bec81ec080200008d 
+192 SHUpdateImageW | host:  0x4b151 558bec81ec2802000056 
+193 SHHandleUpdateImage | host:  0x4b202 558bec81ec0802000053 
+195 SHFree | host:  0x2373 558bec518d45fc50e83c 
+196 SHAlloc | host:  0x23be 558bec518d45fc50e8f1 
+236 SHTestTokenPrivilegeW | host: ExtractVersionResource16W 0x48b05 558bec83ec54535633c0 
+241 SHGetUserDisplayName | host: InternalExtractIconListA 0xc62d 33c0c20c0033c0c21400 shared by 4
+245 SHTestTokenMembership | host: InternalExtractIconListW 0xc62d 33c0c20c0033c0c21400 shared by 4
+249 PathParseIconLocationW | host:  0x5cfed ff742404ff15a817ce7f 
+250 PathRemoveExtensionW | host:  0x5cf34 ff742404ff15e417ce7f 
+251 PathRemoveArgsW | host:  0x5cf09 ff742404ff157c17ce7f 
+524 RealDriveType | host:  0x34c6 558bec83ec288b450856 
+526 SHFlushSFCache | host:  0x5c3fb 680871d67fff152c15ce 
+644 SHChangeNotification_Lock | host:  0x1eb0c 56ff74240cff74240cff 
+645 SHChangeNotification_Unlock | host:  0x1eb75 568b742408ff7608ff15 
+650 PathIsSameRootW | host:  0x5cfdc ff742408ff742408ff15 
+652 WriteCabinetState | host:  0x3803b 558bec83ec1053568b75 
+654 ReadCabinetState | host:  0x75bc 558bec83ec3853566a0c 
+680 IsUserAnAdmin | host:  0xf380 33c0c38b4424048b4048 shared by 2
+703 GUIDFromStringA | host:  0x38ac 558bec8b45085356578a 
+704 GUIDFromStringW | host:  0x5bf94 558bec83ec2833c08d4d 
+727 SHGetImageList -- absent
+743 SHCreateFileExtractIconW -- absent

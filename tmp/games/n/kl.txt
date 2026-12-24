@@ -1,0 +1,8 @@
+start: name 00000409, handle 04090409
+1 layouts
+activate 04090409: 04090409 err 0
+  : name 00000409, handle 04090409
+one that is not loaded: 00000000 err 1457
+  : name 00000409, handle 04090409
+load Turkish: 00000000 err 0
+  : name 00000409, handle 04090409

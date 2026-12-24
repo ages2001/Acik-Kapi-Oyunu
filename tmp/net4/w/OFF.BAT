@@ -1,0 +1,1 @@
+del D:\TR.ON

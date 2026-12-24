@@ -1,0 +1,159 @@
+display: 4 bits, 1 planes; CreateDIBSection there
+ok     32 bits            SetDIBitsToDevice
+ok     32 bits            StretchDIBits
+ok     32 bits            StretchDIBits, double size
+ok     32 bits            SetDIBits
+ok     32 bits            CreateDIBitmap
+ok     32 bits            section, bottom-up: made
+ok     32 bits            section, bottom-up: written pixels are blitted
+ok     32 bits            section, bottom-up: GDI's drawing is in the pixels
+ok     32 bits            section, bottom-up: and written again
+ok     32 bits            section, bottom-up: GetObject
+ok     32 bits            section, bottom-up: GetDIBits says its format
+ok     32 bits            section, top-down: made
+ok     32 bits            section, top-down: written pixels are blitted
+ok     32 bits            section, top-down: GDI's drawing is in the pixels
+ok     32 bits            section, top-down: and written again
+ok     32 bits            section, top-down: GetObject
+ok     32 bits            section, top-down: GetDIBits says its format
+ok     32 masks RGB       SetDIBitsToDevice
+ok     32 masks RGB       StretchDIBits
+ok     32 masks RGB       StretchDIBits, double size
+ok     32 masks RGB       SetDIBits
+ok     32 masks RGB       CreateDIBitmap
+ok     32 masks RGB       GetDIBits names its masks
+ok     32 masks RGB       section, bottom-up: made
+ok     32 masks RGB       section, bottom-up: written pixels are blitted
+ok     32 masks RGB       section, bottom-up: GDI's drawing is in the pixels
+ok     32 masks RGB       section, bottom-up: and written again
+ok     32 masks RGB       section, bottom-up: GetObject
+ok     32 masks RGB       section, bottom-up: GetDIBits says its format
+ok     32 masks RGB       section, top-down: made
+ok     32 masks RGB       section, top-down: written pixels are blitted
+ok     32 masks RGB       section, top-down: GDI's drawing is in the pixels
+ok     32 masks RGB       section, top-down: and written again
+ok     32 masks RGB       section, top-down: GetObject
+ok     32 masks RGB       section, top-down: GetDIBits says its format
+ok     32 masks BGR       SetDIBitsToDevice
+ok     32 masks BGR       StretchDIBits
+ok     32 masks BGR       StretchDIBits, double size
+ok     32 masks BGR       SetDIBits
+ok     32 masks BGR       CreateDIBitmap
+ok     32 masks BGR       GetDIBits names its masks
+ok     32 masks BGR       section, bottom-up: made
+ok     32 masks BGR       section, bottom-up: written pixels are blitted
+ok     32 masks BGR       section, bottom-up: GDI's drawing is in the pixels
+ok     32 masks BGR       section, bottom-up: and written again
+ok     32 masks BGR       section, bottom-up: GetObject
+ok     32 masks BGR       section, bottom-up: GetDIBits says its format
+ok     32 masks BGR       section, top-down: made
+ok     32 masks BGR       section, top-down: written pixels are blitted
+ok     32 masks BGR       section, top-down: GDI's drawing is in the pixels
+ok     32 masks BGR       section, top-down: and written again
+ok     32 masks BGR       section, top-down: GetObject
+ok     32 masks BGR       section, top-down: GetDIBits says its format
+ok     32 masks RGBX      SetDIBitsToDevice
+ok     32 masks RGBX      StretchDIBits
+ok     32 masks RGBX      StretchDIBits, double size
+ok     32 masks RGBX      SetDIBits
+ok     32 masks RGBX      CreateDIBitmap
+ok     32 masks RGBX      GetDIBits names its masks
+ok     32 masks RGBX      section, bottom-up: made
+ok     32 masks RGBX      section, bottom-up: written pixels are blitted
+ok     32 masks RGBX      section, bottom-up: GDI's drawing is in the pixels
+ok     32 masks RGBX      section, bottom-up: and written again
+ok     32 masks RGBX      section, bottom-up: GetObject
+ok     32 masks RGBX      section, bottom-up: GetDIBits says its format
+ok     32 masks RGBX      section, top-down: made
+ok     32 masks RGBX      section, top-down: written pixels are blitted
+ok     32 masks RGBX      section, top-down: GDI's drawing is in the pixels
+ok     32 masks RGBX      section, top-down: and written again
+ok     32 masks RGBX      section, top-down: GetObject
+ok     32 masks RGBX      section, top-down: GetDIBits says its format
+ok     32 masks 10-10-10  SetDIBitsToDevice
+ok     32 masks 10-10-10  StretchDIBits
+ok     32 masks 10-10-10  StretchDIBits, double size
+ok     32 masks 10-10-10  SetDIBits
+ok     32 masks 10-10-10  CreateDIBitmap
+ok     32 masks 10-10-10  GetDIBits names its masks
+ok     32 masks 10-10-10  section, bottom-up: made
+ok     32 masks 10-10-10  section, bottom-up: written pixels are blitted
+ok     32 masks 10-10-10  section, bottom-up: GDI's drawing is in the pixels
+ok     32 masks 10-10-10  section, bottom-up: and written again
+ok     32 masks 10-10-10  section, bottom-up: GetObject
+ok     32 masks 10-10-10  section, bottom-up: GetDIBits says its format
+ok     32 masks 10-10-10  section, top-down: made
+ok     32 masks 10-10-10  section, top-down: written pixels are blitted
+ok     32 masks 10-10-10  section, top-down: GDI's drawing is in the pixels
+ok     32 masks 10-10-10  section, top-down: and written again
+ok     32 masks 10-10-10  section, top-down: GetObject
+ok     32 masks 10-10-10  section, top-down: GetDIBits says its format
+ok     16 bits            SetDIBitsToDevice
+ok     16 bits            StretchDIBits
+ok     16 bits            StretchDIBits, double size
+ok     16 bits            SetDIBits
+ok     16 bits            CreateDIBitmap
+ok     16 bits            section, bottom-up: made
+ok     16 bits            section, bottom-up: written pixels are blitted
+ok     16 bits            section, bottom-up: GDI's drawing is in the pixels
+ok     16 bits            section, bottom-up: and written again
+ok     16 bits            section, bottom-up: GetObject
+ok     16 bits            section, bottom-up: GetDIBits says its format
+ok     16 bits            section, top-down: made
+ok     16 bits            section, top-down: written pixels are blitted
+ok     16 bits            section, top-down: GDI's drawing is in the pixels
+ok     16 bits            section, top-down: and written again
+ok     16 bits            section, top-down: GetObject
+ok     16 bits            section, top-down: GetDIBits says its format
+ok     16 masks 5-5-5     SetDIBitsToDevice
+ok     16 masks 5-5-5     StretchDIBits
+ok     16 masks 5-5-5     StretchDIBits, double size
+ok     16 masks 5-5-5     SetDIBits
+ok     16 masks 5-5-5     CreateDIBitmap
+ok     16 masks 5-5-5     section, bottom-up: made
+ok     16 masks 5-5-5     section, bottom-up: written pixels are blitted
+ok     16 masks 5-5-5     section, bottom-up: GDI's drawing is in the pixels
+ok     16 masks 5-5-5     section, bottom-up: and written again
+ok     16 masks 5-5-5     section, bottom-up: GetObject
+ok     16 masks 5-5-5     section, bottom-up: GetDIBits says its format
+ok     16 masks 5-5-5     section, top-down: made
+ok     16 masks 5-5-5     section, top-down: written pixels are blitted
+ok     16 masks 5-5-5     section, top-down: GDI's drawing is in the pixels
+ok     16 masks 5-5-5     section, top-down: and written again
+ok     16 masks 5-5-5     section, top-down: GetObject
+ok     16 masks 5-5-5     section, top-down: GetDIBits says its format
+ok     16 masks 5-6-5     SetDIBitsToDevice
+ok     16 masks 5-6-5     StretchDIBits
+ok     16 masks 5-6-5     StretchDIBits, double size
+ok     16 masks 5-6-5     SetDIBits
+ok     16 masks 5-6-5     CreateDIBitmap
+ok     16 masks 5-6-5     section, bottom-up: made
+ok     16 masks 5-6-5     section, bottom-up: written pixels are blitted
+ok     16 masks 5-6-5     section, bottom-up: GDI's drawing is in the pixels
+ok     16 masks 5-6-5     section, bottom-up: and written again
+ok     16 masks 5-6-5     section, bottom-up: GetObject
+ok     16 masks 5-6-5     section, bottom-up: GetDIBits says its format
+ok     16 masks 5-6-5     section, top-down: made
+ok     16 masks 5-6-5     section, top-down: written pixels are blitted
+ok     16 masks 5-6-5     section, top-down: GDI's drawing is in the pixels
+ok     16 masks 5-6-5     section, top-down: and written again
+ok     16 masks 5-6-5     section, top-down: GetObject
+ok     16 masks 5-6-5     section, top-down: GetDIBits says its format
+ok     16 masks 4-4-4     SetDIBitsToDevice
+ok     16 masks 4-4-4     StretchDIBits
+ok     16 masks 4-4-4     StretchDIBits, double size
+ok     16 masks 4-4-4     SetDIBits
+ok     16 masks 4-4-4     CreateDIBitmap
+ok     16 masks 4-4-4     section, bottom-up: made
+ok     16 masks 4-4-4     section, bottom-up: written pixels are blitted
+ok     16 masks 4-4-4     section, bottom-up: GDI's drawing is in the pixels
+ok     16 masks 4-4-4     section, bottom-up: and written again
+ok     16 masks 4-4-4     section, bottom-up: GetObject
+ok     16 masks 4-4-4     section, bottom-up: GetDIBits says its format
+ok     16 masks 4-4-4     section, top-down: made
+ok     16 masks 4-4-4     section, top-down: written pixels are blitted
+ok     16 masks 4-4-4     section, top-down: GDI's drawing is in the pixels
+ok     16 masks 4-4-4     section, top-down: and written again
+ok     16 masks 4-4-4     section, top-down: GetObject
+ok     16 masks 4-4-4     section, top-down: GetDIBits says its format
+157 ok, 0 failed

@@ -1,0 +1,3 @@
+# r.sh [secs] : build REXWRT, run Calculator under Wine, show what is new in the trace after the marker
+cd /home/claude/wt/uwp; if [ -z "$NB" ]; then bash build/build.sh winrt 2>&1 | grep -i "error\|warn" | head -20 | tee /tmp/uwp/b.txt; grep -q "ERROR\|Error" /tmp/uwp/b.txt && { echo "NOT BUILT"; exit 1; }; fi; bash /tmp/uwp/calc.sh ${1:-25} /tmp/uwp/w1.png "$2"
+grep -n "not there\|cannot\|not done\|80004001\|= 8\|CRASH code\|answers 8\|exception at\|FailFast\|damaged\|not known\|asks for\|names what\|no such\|not followed\|OnLaunched" /tmp/uwp/c.txt | grep -v "exception at .*e06d7363" | cut -c1-200 | grep -v "resources.pri" | awk "!s[\$0]++" | head -${N:-60}

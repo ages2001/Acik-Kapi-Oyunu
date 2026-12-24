@@ -1,0 +1,6 @@
+@echo off
+set TEMP=D:\TMP
+set TMP=D:\TMP
+D:
+cd \NET48
+C:\REXAPPS\REX\REXLDR.EXE D:\NET48\SETUP.EXE /x86 /x64

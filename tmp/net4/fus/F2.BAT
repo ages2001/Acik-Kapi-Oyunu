@@ -1,0 +1,5 @@
+@echo off
+D:
+cd \FUS
+set REX_TRACE=D:\FUS.TRC
+C:\REXAPPS\REX\REXLDR.EXE D:\FUS\FUS.EXE > D:\FUS.TXT

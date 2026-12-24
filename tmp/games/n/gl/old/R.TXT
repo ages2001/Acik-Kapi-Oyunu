@@ -1,0 +1,6 @@
+window, pixel format, context      ok   step 0, error 0
+version                            ok   2.1 Mesa 8.0.5 | RetroExtender software renderer (Mesa swrast) | Brian Paul
+extensions                         ok   144 extensions
+clear                              ok   336699, expected 336699
+coloured quad                      ok   FF0000, expected FF0000
+outside of it                      ok   336699, expected 336699

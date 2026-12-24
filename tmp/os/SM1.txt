@@ -1,0 +1,10 @@
+(GET_VERSION) GET_VERSION      error 50
+(RCV) RCV IDENTIFY     error 50
+(RCV) RCV ATTRIBUTES   error 50
+(RCV) RCV THRESHOLDS   error 50
+(SEND) SEND STATUS      error 50
+(IDE) IDE_PASS         error 50
+(ATA) ATA_PASS         error 50
+(ATA) ATA_PASS         error 50
+(ATA) ATA_PASS         error 50
+end

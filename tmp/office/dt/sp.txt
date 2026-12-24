@@ -1,0 +1,14 @@
+display: 1 planes, 32 bits
+SetDIBits, 400 x 300 of 32 bits, GDI                    0.04 ms
+GetDIBits, GDI                                          0.01 ms
+SetDIBits, REXSHIM                                      0.15 ms
+random colours: 120000 of 120000 found as GDI does
+GetDIBits: 120000 of 120000 as GDI's
+GetDIBits, REXSHIM                                      0.01 ms
+BitBlt section to bitmap, nothing changed               0.68 ms
+the same, every pixel changed before                    1.91 ms
+the same, a smooth picture                              0.84 ms
+StretchDIBits to the screen                             7.09 ms
+AlphaBlend, a tenth not empty, to a bitmap              8.27 ms
+AlphaBlend, all of it                                   9.64 ms
+end

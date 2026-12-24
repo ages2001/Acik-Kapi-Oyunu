@@ -1,0 +1,35 @@
+### Added (.NET track)
+- .NET: the CLR 2.0 (2.0.50727.3053) runs console and Windows Forms programs on Windows NT 3.1 (menus, tool and status strips, tab control, list and tree views with images).
+- Microsoft's original .NET Framework 2.0 SP1 setup starts and installs on NT 3.1 (in work - to be verified to its end).
+- Windows Installer version 4.5 (ReactOS's msi.dll) stands where a program looks for it: a file of the system folder that is not there, but among RetroExtender's runtime DLLs, is read from there (version, attributes, contents).
+- Runtime DLLs a program asks for at run time (LoadLibrary, delay load) come from `RT\` in RetroExtender's folder, prepared once for all programs.
+- Program descriptions: `Match=<file>[:<text>]` recognises a setup by a file beside it.
+- The version values in the registry (CSDVersion, CurrentVersion, CurrentBuildNumber, ProductName ...) follow the compatibility mode, as GetVersion does.
+- SETUPAPI: 27 functions that read INF files (checked against Wine's on 4 files, 17469 fields: no difference).
+- Waitable timers, context help ids, EnumUILanguages; code pages CP_THREAD_ACP and CP_SYMBOL; windowscodecs (picture decoders) as a runtime DLL.
+### Fixed
+- 16-bit USER.EXE, GDI.EXE, KRNL386.EXE of NT 3.x have version information (their 32-bit counterpart's): setup programs read the system's language there.
+- GDI+ pictures with a transparent colour lost their black pixels on displays with 256 colours or fewer (check marks, radio dots, arrows of Windows Forms).
+- memcpy, memmove, memset, memcmp work word by word: installations through Windows Installer spent most of their time in memmove.
+- Profile files with lines without "=" (list sections) are read whole.
+- **Pictures on displays of 16 and 256 colours** (`src/shim/fewpic.h`, shimapi17.c): photographs are found among the pixels a program draws (many colours, few repeats, next to more of that kind) and mixed from the few colours in a 4 x 4 pattern; windows, text and icons stay as they are. For DIB sections, SetDIBitsToDevice, StretchDIBits and StretchBlt (also scaled: averaged in HALFTONE mode), SetDIBits, CreateDIBitmap and LoadBitmap. Seen on NT 3.1 with 16 colours. `REX_NOMIX=1` switches it off.
+- **Windows Installer of Wine 11** in place of ReactOS's MSI.DLL (`src/wine/msi.patch`): rows are found by their key at once (.NET Framework 2.0 SP2 goes in in 7 minutes on the test machine; one of its patches alone had taken 13), files in use are moved aside, properties the package hides stay out of the log. MSPATCHA.DLL, WINDOWSCODECS.DLL, PRNTVPT.DLL of Wine 11.
+- **.NET Framework 3.5 SP1's own setup** on NT 3.1: shown Windows XP (`packages/NETFX35`), finds its packages (a program's parent process is known there now, `src/common/rexppid.h`), .NET Framework 2.0 SP2 goes in completely.
+- Version resources: the neutral language comes first, then the user's (setups compared the wrong one: "File version mismatch").
+- A program started by another goes by that program's compatibility mode (REX_PROFILE), not by the one before it.
+- CreateProcess: a path with blanks and without quotation marks on NT 3.1's FAT. Services of `NT AUTHORITY\LocalService` and `NetworkService` before Windows XP run as LocalSystem. IsValidDevmode.
+- Services: failure actions and descriptions (ChangeServiceConfig2) are kept where Windows NT 3.x has no place for them; a service whose command line is longer than NT 3.x takes is started through a short one (.NET's NGEN service: error 123 before).
+- Windows NT 3.x: a program or DLL REX has prepared, and one an installer has just written, is written through to the disk before it is started (an image page could still show what stood there before: .NET Framework 3.5's clwireg.exe ended with exit code 128).
+- Performance counters: a service's performance DLL this system cannot load is moved to the value RexLibrary, and programs run through REX get its counters all the same. Before, Dr. Watson and Performance Monitor of NT 3.1 failed with "Entry Point Not Found" after .NET had been installed.
+- Batch 119: NtSecureConnectPort (with a SID: "the server is somebody else", as nobody can tell before Windows 2000), WTSRegisterSessionNotification for one session.
+- Vectored exception handlers work while REX_TRACE is set (.NET ended with "CLR error: 80004005" in every trace).
+- Windows NT 3.1's FAT: a DLL loaded by its long path is found by its bare long name afterwards, in LoadLibrary and GetModuleHandle (WPF: "Unable to load DLL 'wpfgfx_v0300.dll'").
+- NONCLIENTMETRICS and ICONMETRICS: fonts have a weight (400) where the system says "any"; WPF takes 1 to 999 only.
+- Batch 340: timeBeginPeriod / timeEndPeriod take a period shorter than NT 3.x's clock can as its shortest one; Direct3DCreate9Ex answers "not available", as Windows Vista without a display driver of its model does.
+- Direct3D 8/9: GetAdapterMonitor gives the handle EnumDisplayMonitors and MonitorFromPoint give (WPF looked for it among them, and drew nothing).
+- Batch 341: LoadCursor and LoadImage give the cursors NT 3.x does not have (hand, help, "no", arrow with hourglass, four arrows); WPF's pages with a Cursor="Hand" ended with a XamlParseException.
+- Batch 342: WPF's composite fonts name fonts that are there (Lucida Sans Unicode, REXFONTS): password dots, arrows and boxes were empty.
+- Direct3D 9: software device (RegisterSoftwareDevice, D3DDEVTYPE_SW), additional swap chains with their own parameters; WPF's render thread takes its own software path instead of one it could not draw with.
+- The .NET set-up's RGB9Rast_2.dll answers for RGB9Rast.dll, the name Windows Vista has.
+- A program's first window comes to the front also when it takes minutes to appear, unless the user has turned to another window.
+- Pictures on 16 colours: a program's own flat colours and the driver's version of them are no longer mixed.

@@ -1,0 +1,17 @@
+3 devices
+\\.\PhysicalDrive0 'QEMU HARDDISK'
+  enumerator IDE bus ATA 1.0 block 512/512 size 10737418240 table mbr raw \\.\PhysicalDrive0
+  removable 0 system 1 readonly 0 usb 0 scsi 0 card 0 virtual 0 uas 0
+  error ''
+  mounted at C:\
+\\.\PhysicalDrive1 'QEMU HARDDISK'
+  enumerator IDE bus ATA 1.0 block 512/512 size 314302464 table mbr raw \\.\PhysicalDrive1
+  removable 0 system 1 readonly 0 usb 0 scsi 0 card 0 virtual 0 uas 0
+  error ''
+  mounted at D:\
+\\.\PhysicalDrive2 'QEMU QEMU HARDDISK USB Device'
+  enumerator USBSTOR bus USB 1.0 block 512/512 size 268435456 table mbr raw \\.\PhysicalDrive2
+  removable 1 system 0 readonly 0 usb 1 scsi 0 card 0 virtual 0 uas 0
+  error ''
+  mounted at F:\
+end

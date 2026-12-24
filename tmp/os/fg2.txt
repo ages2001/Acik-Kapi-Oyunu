@@ -1,0 +1,3 @@
+    30 00070044 pid 60 ConsoleWindowClass 'cmd' vis 1
+   240 000100de pid 86 #32770 'The Microsoft Hearts Network' vis 1
+   390 000000d8 pid 86 AfxFrameOrView42u 'The Microsoft Hearts Network' vis 1

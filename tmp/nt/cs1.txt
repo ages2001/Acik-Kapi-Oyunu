@@ -1,0 +1,13 @@
+/tmp/nt/p1.png | PuTTY 0.85 | + | configuration window, all categories
+/tmp/nt/p2.png | Everything 1.4.1 | + | main window (search itself not tried yet)
+/tmp/nt/p4b.png | Process Explorer 17 | o | process tree, icons, tray icon right; the coloured columns are dotted on 16 colours; the licence text at the first start was missing
+/tmp/nt/p5.png | HxD 2.5 | o | main window right; pictures of disabled toolbar buttons missing | 88 88 482 320
+/tmp/nt/p7.png | BOOTICE 1.3.4 | o | main window with its tabs; letters too bold (its font is not on NT 4.0)
+/tmp/nt/p6.png | Rufus 4.16 | o | main window; letters too bold, window higher than the 480 lines of this screen
+/home/claude/out/nt/08-nt4-cpuz-main.png | CPU-Z 3.02 | o | main window right; its kernel driver was not found at this start (error 2), so clocks only from the TSC
+/home/claude/out/nt/12-nt4-npp-main-first.png | Notepad++ 8.9.9.1, original installer | o | typing, menus, tabs; pictures of disabled toolbar buttons missing, the pin on the tab is a black square
+/tmp/nt/n2.png | 7-Zip File Manager 26.06, original installer | o | window, menu, toolbar; icons in the list missing | 68 66 480 322
+/home/claude/out/nt/15-nt4-irfanview-main.png | IrfanView 4.76, original installer | + | main window with toolbar | 0 0 470 353
+/tmp/nt/n3b.png | WinRAR 7.01, original installer | o | main window; toolbar pictures missing, the file list is not painted | 88 90 482 320
+/home/claude/out/nt/17-nt4-winamp-setup-welcome.png | Winamp 5.92, original installer | o | installed to its last page; the bullets are bars; asks for the VC++ runtime although RetroExtender has it | 68 34 504 386
+/tmp/nt/p3.png | SumatraPDF 3.6.1 | o | start page; its light grey is dotted; no PDF opened yet | 146 0 350 452

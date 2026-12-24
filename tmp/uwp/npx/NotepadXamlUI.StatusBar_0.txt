@@ -1,0 +1,98 @@
+namespace 0 
+  namespace 1 x
+  namespace 2 d
+  namespace 3 local
+  namespace 4 mc
+  namespace 5 muxc
+  is a UserControl
+  connect 1i
+  x:Class NotepadXamlUI.StatusBar
+  set Control.Background = #00FFFFFF
+  new XamlControlsResources {
+    into ResourceDictionary.MergedDictionaries {
+      new ResourceDictionary {
+        into ResourceDictionary.ThemeDictionaries {
+          new ResourceDictionary {
+            DATA kind 10 part 1 static [] theme []
+              KEY 'MainBackgroundBrush'
+                new Media.SolidColorBrush {
+                  set Media.Brush.Opacity = 0.65
+                  set Media.SolidColorBrush.Color = #FFF3F3F3
+                } give
+              KEY 'BorderHairLineBrush'
+                new Media.SolidColorBrush {
+                  set Media.Brush.Opacity = 0.0578
+                  set Media.SolidColorBrush.Color = #FF000000
+                } give
+          } give
+          add with key 'Default'
+          new ResourceDictionary {
+            DATA kind 10 part 2 static [] theme []
+              KEY 'MainBackgroundBrush'
+                new Media.SolidColorBrush {
+                  set Media.Brush.Opacity = 0.8
+                  set Media.SolidColorBrush.Color = #FF202020
+                } give
+              KEY 'BorderHairLineBrush'
+                new Media.SolidColorBrush {
+                  set Media.Brush.Opacity = 0.1
+                  set Media.SolidColorBrush.Color = #FF000000
+                } give
+          } give
+          add with key 'Dark'
+          new ResourceDictionary {
+            DATA kind 10 part 3 static [] theme []
+              KEY 'MainBackgroundBrush'
+                new Media.SolidColorBrush {
+                  set Media.SolidColorBrush.Color = {Theme 'SystemColorWindowColor'}
+                } give
+              KEY 'BorderHairLineBrush'
+                new Media.SolidColorBrush {
+                  set Media.SolidColorBrush.Color = {Theme 'SystemColorWindowTextColor'}
+                } give
+          } give
+          add with key 'HighContrast'
+        }
+      } give
+      add
+    }
+  } give
+  set FrameworkElement.Resources = last
+  new Grid {
+    connect 2i
+    x:Name 'RootGrid'
+    set FrameworkElement.Height = 32
+    set Panel.Background = {Theme 'MainBackgroundBrush'}
+    into Grid.RowDefinitions {
+      new RowDefinition {
+        set RowDefinition.Height = grid(auto,1)
+      } give
+      add
+      new RowDefinition {
+        set RowDefinition.Height = grid(*,1)
+      } give
+      add
+    }
+    into Panel.Children {
+      new Canvas {
+        connect 3i
+        x:Name 'HairLine'
+        set Grid.Row = 0i
+        set FrameworkElement.Height = 1
+        set Panel.Background = {Theme 'BorderHairLineBrush'}
+      } give
+      add
+      new StackPanel {
+        connect 4i
+        x:Name 'Container'
+        set Grid.Row = 1i
+        set FrameworkElement.Margin = thick(-2,0,-2,0)
+        set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+        set FrameworkElement.VerticalAlignment = enum(?type2ac,1)
+        set StackPanel.Orientation = enum(?type281,1)
+      } give
+      add
+    }
+  } give
+  set UserControl.Content = last
+} give

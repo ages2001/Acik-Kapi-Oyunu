@@ -1,0 +1,5 @@
+@echo off
+set REX_TRACE=D:\GAL.TRC
+set TEMP=D:\TMP
+set TMP=D:\TMP
+C:\REXAPPS\REX\REXLDR.EXE D:\GAL.EXE

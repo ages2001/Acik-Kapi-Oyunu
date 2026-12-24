@@ -1,0 +1,28 @@
+ok     functions of NTDLL
+ok     the device opened: 0
+ok     its completion port: error 0
+ok     notification mode: error 0
+ok     poll of a listener: 103 (expected 103)
+ok     nothing before there is a connection
+ok     a connection to accept: this poll, status 0, 1 ready, events 80 (expected 80)
+ok     after 340 ms (it was made after 300)
+ok     accepted
+ok     connect without waiting: 10035
+ok     connected: this poll, status 0, 1 ready, events 4 (expected 4)
+ok     room to send, asked with data: this poll, status 0, 1 ready, events 4 (expected 4)
+ok     data: this poll, status 0, 1 ready, events 1 (expected 1)
+ok     still data: this poll, status 0, 1 ready, events 1 (expected 1)
+ok     5 bytes read
+ok     time ran out: came, status 102, 0 ready, after 254 ms
+ok     cancelled: 0
+ok     the cancelled poll: came, status C0000120
+ok     cancelled once more: C0000225 (expected C0000225)
+ok     the end of a connection: came, events 8 (8 expected among them)
+ok     the end by force: came, events 10 (10 expected among them)
+ok     nobody there: came, events 100 (100 expected among them)
+ok     a datagram: this poll, status 0, 1 ready, events 1 (expected 1)
+ok     an empty datagram: this poll, status 0, 1 ready, events 1 (expected 1)
+ok     closed here: came, events 20 (20 expected among them)
+ok     forty sockets: 20 polls came, 20 of them right (20, 20)
+ok     the device closed
+27 ok, 0 failed

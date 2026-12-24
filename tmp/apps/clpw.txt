@@ -1,0 +1,48 @@
+ 1 1                                  1 | box 2 0,0-640,164 | rgn 0 type 2 1,2-3,4 | vp 0,0 wo 0,0
+ 2 SelectClipRgn(d, r)                2 | box 2 0,0-52,52 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,0
+ 3 SetWindowOrgEx(d, 0, 4, NULL)      1 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+ 4 SaveDC(d)                          1 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+ 5 SetWindowOrgEx(d, 0, -57, NULL)    1 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+ 6 GetClipRgn(d, k)                   1 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+ 7 IntersectClipRect(d, 0, 0, 640, 103) 1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+ 8 GetClipRgn(d, e)                   1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+ 9 SelectClipRgn(d, k)                2 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+10 IntersectClipRect(d, 0, 0, 640, 103) 1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+11 ExtSelectClipRgn(d, k, RGN_COPY)   2 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+12 IntersectClipRect(d, 0, 0, 640, 103) 1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+13 SaveDC(d)                          2 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+14 IntersectClipRect(d, 0, 0, 10, 10) 1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+15 RestoreDC(d, -1)                   1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+16 ExtSelectClipRgn(d, r, RGN_OR)     2 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+17 ExtSelectClipRgn(d, NULL, RGN_COPY) 2 | box 2 0,-57-640,107 | rgn 0 type 2 1,2-3,4 | vp 0,0 wo 0,-57
+18 SelectClipRgn(d, r)                2 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+19 IntersectClipRect(d, 0, 0, 640, 103) 1 | box 1 0,-57-0,-57 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,-57
+20 SelectClipRgn(d, NULL)             2 | box 2 0,-57-640,107 | rgn 0 type 2 1,2-3,4 | vp 0,0 wo 0,-57
+21 SelectClipRgn(d, r)                2 | box 2 0,-57-52,-5 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,-57
+22 RestoreDC(d, -1)                   1 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+23 RestoreDC(d, -1)                   0 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+24 SelectClipRgn(d, r)                2 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+25 SelectClipRgn(d, e)                1 | box 1 0,4-0,4 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,4
+26 SelectClipRgn(d, r)                2 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+27 ExtSelectClipRgn(d, e, RGN_AND)    1 | box 1 0,4-0,4 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,4
+28 ExtSelectClipRgn(d, r, RGN_COPY)   2 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+29 SaveDC(d)                          1 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+30 ExtSelectClipRgn(d, e, RGN_AND)    1 | box 1 0,4-0,4 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,4
+31 RestoreDC(d, -1)                   1 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+32 OffsetClipRgn(d, 5, 5)             2 | box 2 5,9-57,61 | rgn 1 type 2 5,5-57,57 | vp 0,0 wo 0,4
+33 ExcludeClipRect(d, -100, -100, 700, 700) 1 | box 1 0,4-0,4 | rgn 1 type 1 0,0-0,0 | vp 0,0 wo 0,4
+34 ExtSelectClipRgn(d, r, RGN_COPY)   2 | box 2 0,4-52,56 | rgn 1 type 2 0,0-52,52 | vp 0,0 wo 0,4
+35 SetViewportOrgEx(d, 10, 20, NULL)  1 | box 2 -10,-16-42,36 | rgn 1 type 2 0,0-52,52 | vp 10,20 wo 0,4
+36 SetWindowOrgEx(d, 0, 0, NULL)      1 | box 2 -10,-20-42,32 | rgn 1 type 2 0,0-52,52 | vp 10,20 wo 0,0
+37 IntersectClipRect(d, 0, 0, 10, 10) 2 | box 2 0,0-10,10 | rgn 1 type 2 10,20-20,30 | vp 10,20 wo 0,0
+38 OffsetViewportOrgEx(d, 3, 3, NULL) 1 | box 2 -3,-3-7,7 | rgn 1 type 2 10,20-20,30 | vp 13,23 wo 0,0
+39 OffsetWindowOrgEx(d, 3, 3, NULL)   1 | box 2 0,0-10,10 | rgn 1 type 2 10,20-20,30 | vp 13,23 wo 3,3
+40 SelectClipRgn(d, NULL)             2 | box 2 -10,-20-630,144 | rgn 0 type 2 1,2-3,4 | vp 13,23 wo 3,3
+41 ExtSelectClipRgn(d, r, RGN_DIFF)   3 | box 2 -10,-20-630,144 | rgn 1 type 3 0,0-640,164 | vp 13,23 wo 3,3
+42 ExtSelectClipRgn(d, r, RGN_XOR)    2 | box 2 -10,-20-630,144 | rgn 1 type 2 0,0-640,164 | vp 13,23 wo 3,3
+43 ExtSelectClipRgn(d, r, RGN_AND)    2 | box 2 -10,-20-42,32 | rgn 1 type 2 0,0-52,52 | vp 13,23 wo 3,3
+44 PtVisible(d, 0, 0)                 1 | box 2 -10,-20-42,32 | rgn 1 type 2 0,0-52,52 | vp 13,23 wo 3,3
+45 CombineRgn(k, r, e, RGN_AND)       1 | box 2 -10,-20-42,32 | rgn 1 type 2 0,0-52,52 | vp 13,23 wo 3,3
+46 SelectClipRgn(d, k)                1 | box 1 -10,-20--10,-20 | rgn 1 type 1 0,0-0,0 | vp 13,23 wo 3,3
+47 GetClipRgn(d, k)                   1 | box 1 -10,-20--10,-20 | rgn 1 type 1 0,0-0,0 | vp 13,23 wo 3,3
+48 IntersectClipRect(d, 0, 0, 100, 100) 1 | box 1 -10,-20--10,-20 | rgn 1 type 1 0,0-0,0 | vp 13,23 wo 3,3

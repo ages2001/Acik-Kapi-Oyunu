@@ -1,0 +1,54 @@
+### Added
+- Low-level keyboard and mouse hooks (WH_KEYBOARD_LL, WH_MOUSE_LL) on Windows NT 3.x, NT 4.0 before SP3, 95, 98 and ME, made from the messages the program itself gets: 86Box 7.0 heard no key at all.
+- MSVCRT.DLL's functions with times of 32 bits (_mkgmtime32 ...) and _putenv_s for programs built with MSYS2.
+- CLSID_TaskbarList on systems without it; what the system's taskbar cannot do is answered with "not implemented" (Eclipse: "No more handles").
+
+- Direct3D 9: vertex and pixel shaders 2.0 and 3.0 (branches, loops, predicates, gradients, vertex textures), four render targets, floating point targets and textures, volume and depth textures, sRGB, occlusion queries, instancing. Drawn with SSE2 where the system lets programs use it, else shader level 1.4 is offered.
+- DirectSound: all effects (chorus, compressor, distortion, echo, flanger, gargle, parametric equaliser, Waves' reverb, I3DL2 reverb) with SetFX and GetObjectInPath. GameMaker games (Undertale) said "No sound device detected" without them.
+- OpenGL 3: a context takes 50 MB instead of 200.
+- RICHED32.DLL and OLEPRO32.DLL (Wine 11.0) where the system has none: Delphi and GameMaker 8 programs.
+- OPENGL32: WGL_EXT_swap_control; the fast whole-number triangles of REXDX in it too.
+- The web browser control (IEFRAME.DLL of Wine 11.0: Internet Explorer's window inside a program, without the pages themselves), registered where a system has none. Undertale's demo stopped without the class.
+- XAudio 2.7 and 2.8, X3DAudio 1.7, XAPOFX 1.5 and XACT 3.7 (Wine 11.0 with FAudio, over RetroExtender's WASAPI): Snes9x has sound.
+- DirectMusic with its synthesizer (nine DLLs of Wine 11.0), registered where a system has none.
+- A program that imports Direct3D 8 or later is shown a true-colour screen on a display of 16 colours, and a program that set a mode through DirectDraw reads that mode from GetDeviceCaps.
+- DXDIAGN.DLL (what DxDiag knows; Wine 11.0) where a system has none, and the DirectX version in the registry: PopCap's installers said "requires at least DirectX 3.0".
+
+### Fixed
+- Windows NT 3.x, 95, 98 and ME: no black window for every console program that a program with windows starts in the background (CREATE_NO_WINDOW: Java and Ant from NetBeans).
+- Java 9 and later: programs with windows start on systems without Direct2D (awt.dll imports D2D1.DLL by number).
+- A DLL that needs a Visual C++ runtime RetroExtender has no copy of keeps the runtime's own name, so that one the program has loaded from elsewhere is found (NetBeans: "Error: loading: jvm.dll").
+- Windows NT 3.1 with the WINVBE 1.3 display driver: programs that come with RetroExtender's OPENGL32.DLL start again (the driver gives GDI32.DLL functions that lead to whatever OPENGL32.DLL is loaded).
+- Edit fields show their whole text after every change of their size, not only after the first.
+- Windows NT 3.x: DragDetect no longer stops the keyboard and the mouse of the whole system (every click in Eclipse).
+- Windows NT 3.x: flat toolbars no longer show what was on the screen before; edit fields with a 3D edge are high enough for their text; check boxes and radio buttons in group boxes have the window's colour; a minimised window shows the icon it was given.
+- Windows NT 3.x / 4.0: pictures of 24 and 32 bits are filled with exactly the colour of a brush (dark red corners in Eclipse).
+- Windows NT 3.1: edit fields answer EM_GETLIMITTEXT, EM_POSFROMCHAR and EM_CHARFROMPOS (Eclipse and other SWT programs: all text fields stayed empty).
+- Windows NT 3.x: a menu item that opens a submenu is found by the identifier the program gave it, for its state, its text and when it is taken out (Eclipse: "Cannot get the enabled state", "Item not removed").
+- Programs with SDL 1.2 on a display of 16 colours are shown true colour (DOSBox 0.74-3: "Invalid bits per pixel").
+
+- Windows NT 3.x and 4.0: the XMM registers survive an exception a program handles (Java lost them each time one of its threads was stopped; Minecraft 1.16.5 crashed with a NullPointerException).
+- MultiByteToWideChar / WideCharToMultiByte with CP_UTF8: a length question is answered whatever the target pointer is (Snes9x: "Valid.Ext could not be found or created").
+- Packed DLLs whose unpacker checks the DLL's own header (Petite 2; BASS.DLL in many games: "This file has been tampered with and MAY BE INFECTED BY A VIRUS!") start on systems for which the header has to be changed.
+- Programs with GCC's symbol table behind their last section are prepared (BlastEm: "no header room for a new section").
+- Windows NT 3.1: a section without a name ("[]") of a settings file is found, and written once (Mario Forever kept its keys there: no key moved the player).
+- REXLDR says in plain words that a program is a 64-bit one, instead of "Failed to start the patched application".
+- SDL 2 and 3 programs on a display of 16 colours are shown true colour (Chocolate Doom was black), and GetDIBits names the format of a 16 or 32 bit bitmap as Windows NT does.
+- A DLL that another DLL uses before its own start keeps its data: MinGW programs with libgcc and libwinpthread ended with "requested the Runtime to terminate in an unusual way".
+- GetTokenInformation: elevation, elevation type and integrity level on Windows NT before 6.0, by the groups of the token ("This product must be installed using an administrator account").
+- Programs linked with the Microsoft Layer for Unicode find RetroExtender's functions on Windows NT before 5.0 without a profile entry (Plants vs. Zombies: crash at address 0).
+- REXLDR's command line ends with a blank, as Explorer's does (PopCap's trial games: "Invalid command line parameter").
+- Windows NT 3.x: GetForegroundWindow asked over and over within one tick of the clock does not go to the window server each time (emulators).
+- The mouse is where the picture has it in a full-screen mode that is shown enlarged or shrunk (Plants vs. Zombies in 800x600 on a 640x480 display), and such a program is told the size of its mode.
+- OpenGL programs on Windows NT 3.1's 16-colour display: their pictures are mixed for the palette the screen really has, also when the program is told a newer Windows (Minecraft: brown earth was pink and teal).
+- Windows NT before 5.0: FindNextFile and FindClose with a handle that is none return "invalid handle" as later systems do; ePSXe ended with an access violation.
+- RegConnectRegistry without a computer's name opens the user's own key, too, on Windows before 2000 (ePSXe keeps its settings that way).
+- File dialog: a folder to start with that is no full path (".") is shown with its name in "Look in".
+
+- A program with more than 24 DLLs of its own with long names finds them all on a drive without long names (QEMU for Windows: "libspice-server-1.dll could not be found").
+- Windows NT 3.1: a DLL that another one uses before its own start code has run finds its functions (QEMU for Windows, SDL 2 with libgcc: "failed to initialize properly (0xc0000005)").
+- Windows NT 3.x: Shift, Ctrl and Alt work in Qt 5 programs (Alt+F4 and Alt+Space in MultiMC).
+- DirectWrite (REXDW.DLL): text of programs that enlarge the letters by a transform is drawn sharp (GTK 3 and cairo, QEMU's menus: a, c, e, h, n were black blocks).
+- Windows NT 3.1: GTK 3 programs no longer stop the keyboard and the mouse of the whole system (keyboard layouts by handle).
+- Windows NT 3.1: GTK 3 programs take keys and mouse clicks (QEMU's menus); GetQueueStatus answered "nothing" for kinds of messages that came later.
+- Pictures and games on displays of 16 colours keep their colours when the screen is looked at scaled (brown earth and blue skies looked pink and purple).

@@ -1,0 +1,203 @@
+ 
+ a60db00: push   ebp
+ a60db01: mov    ebp,esp
+ a60db03: push   edi
+ a60db04: push   esi
+ a60db05: mov    esi,edx
+ a60db07: mov    eax,DWORD PTR [edx+0xc]
+ a60db0a: xor    edx,edx
+ a60db0c: mov    DWORD PTR [esi+0xc],edx
+ a60db0f: lea    edi,[ecx+0x10]
+ a60db12: push   0x158975f0
+ a60db17: push   0x16615e10
+ a60db1c: push   edx
+ a60db1d: push   edi
+ a60db1e: push   edx
+ a60db1f: push   edx
+ a60db20: push   edx
+ a60db21: push   0x16616440
+ a60db26: push   0x1e2dfef4
+ a60db2b: push   eax
+ a60db2c: push   esi
+ a60db2d: call   0x39ecd40
+ a60db32: mov    ecx,esi
+ a60db34: call   0x37ebed0
+ a60db39: mov    eax,DWORD PTR [esi+0xc]
+ a60db3c: test   eax,eax
+ a60db3e: je     0xa60db4f
+ a60db40: lock dec DWORD PTR [eax+0x4]
+ a60db44: jne    0xa60db4f
+ a60db46: push   eax
+ a60db47: call   0x511b250
+ a60db4c: add    esp,0x4
+ a60db4f: pop    esi
+ a60db50: pop    edi
+ a60db51: pop    ebp
+ a60db52: ret
+ a60db60: push   ebp
+ a60db61: mov    ebp,esp
+ a60db63: push   edi
+ a60db64: push   esi
+ a60db65: mov    esi,edx
+ a60db67: mov    eax,DWORD PTR [edx+0xc]
+ a60db6a: xor    edx,edx
+ a60db6c: mov    DWORD PTR [esi+0xc],edx
+ a60db6f: lea    edi,[ecx+0x10]
+ a60db72: push   0x158975f0
+ a60db77: push   0x16613660
+ a60db7c: push   edx
+ a60db7d: push   edi
+ a60db7e: push   0x4
+ a60db80: push   0x1edc2044
+ a60db85: push   edx
+ a60db86: push   0x16613b40
+ a60db8b: push   0x1e2dfce4
+ a60db90: push   eax
+ a60db91: push   esi
+ a60db92: call   0x39ecd40
+ a60db97: mov    ecx,esi
+ a60db99: call   0x37ebed0
+ a60db9e: mov    eax,DWORD PTR [esi+0xc]
+ a60dba1: test   eax,eax
+ a60dba3: je     0xa60dbb4
+ a60dba5: lock dec DWORD PTR [eax+0x4]
+ a60dba9: jne    0xa60dbb4
+ a60dbab: push   eax
+ a60dbac: call   0x511b250
+ a60dbb1: add    esp,0x4
+ a60dbb4: pop    esi
+ a60dbb5: pop    edi
+ a60dbb6: pop    ebp
+ a60dbb7: ret
+ a60dbc0: push   ebp
+ a60dbc1: mov    ebp,esp
+ a60dbc3: push   esi
+ a60dbc4: mov    esi,ecx
+ a60dbc6: call   0xa607950
+ a60dbcb: test   BYTE PTR [ebp+0x8],0x1
+ a60dbcf: je     0xa60dbdf
+ a60dbd1: push   0x3b0
+ a60dbd6: push   esi
+ a60dbd7: call   0x37c4fa0
+ a60dbdc: add    esp,0x8
+ a60dbdf: mov    eax,esi
+ a60dbe1: pop    esi
+ a60dbe2: pop    ebp
+ a60dbe3: ret    0x4
+ a60dbf0: push   ebp
+ a60dbf1: mov    ebp,esp
+ a60dbf3: push   esi
+ a60dbf4: mov    esi,ecx
+ a60dbf6: movzx  eax,BYTE PTR [ebp+0x8]
+ a60dbfa: push   eax
+ a60dbfb: push   0x0
+ a60dbfd: call   0x25ba590
+ a60dc02: mov    eax,esi
+ a60dc04: pop    esi
+ a60dc05: pop    ebp
+ a60dc06: ret    0x4
+ a60dc10: push   ebp
+ a60dc11: mov    ebp,esp
+ a60dc13: push   esi
+ a60dc14: mov    esi,ecx
+ a60dc16: mov    DWORD PTR [ecx],0x1de52948
+ a60dc1c: mov    eax,DWORD PTR [ecx+0x58]
+ a60dc1f: test   eax,eax
+ a60dc21: je     0xa60dc32
+ a60dc23: lock dec DWORD PTR [eax+0x4]
+ a60dc27: jne    0xa60dc32
+ a60dc29: push   eax
+ a60dc2a: call   0x511b250
+ a60dc2f: add    esp,0x4
+ a60dc32: lea    ecx,[esi+0x8]
+ a60dc35: call   0xb1d38c0
+ a60dc3a: mov    eax,DWORD PTR [esi+0x4]
+ a60dc3d: mov    ecx,eax
+ a60dc3f: shr    ecx,0xe
+ a60dc42: mov    edx,eax
+ a60dc44: shr    edx,0x13
+ a60dc47: mov    edx,DWORD PTR [edx*4+0x1f8c2398]
+ a60dc4e: bt     edx,ecx
+ a60dc51: jae    0xa60dc5c
+ a60dc53: push   eax
+ a60dc54: call   0x37da9c0
+ a60dc59: add    esp,0x4
+ a60dc5c: mov    DWORD PTR [esi+0x4],0x0
+ a60dc63: pop    esi
+ a60dc64: pop    ebp
+ a60dc65: ret
+ a60dc70: push   ebp
+ a60dc71: mov    ebp,esp
+ a60dc73: push   ebx
+ a60dc74: push   edi
+ a60dc75: push   esi
+ a60dc76: sub    esp,0x8
+ a60dc79: mov    esi,DWORD PTR [ebp+0x8]
+ a60dc7c: mov    eax,ds:0x1f7ac040
+ a60dc81: xor    eax,ebp
+ a60dc83: mov    DWORD PTR [ebp-0x10],eax
+ a60dc86: cmp    BYTE PTR [ecx+0x5c],0x1
+ a60dc8a: je     0xa60dcc8
+ a60dc8c: xor    eax,eax
+ a60dc8e: lea    ebx,[ebp-0x14]
+ a60dc91: mov    DWORD PTR [ebx],eax
+ a60dc93: mov    DWORD PTR [esi],eax
+ a60dc95: mov    eax,DWORD PTR [ebp+0xc]
+ a60dc98: add    ecx,0x8
+ a60dc9b: push   ebx
+ a60dc9c: push   DWORD PTR [ebp+0x10]
+ a60dc9f: push   ecx
+ a60dca0: push   eax
+ a60dca1: push   esi
+ a60dca2: call   0xb1d8710
+ a60dca7: add    esp,0x14
+ a60dcaa: mov    edi,DWORD PTR [ebx]
+ a60dcac: test   edi,edi
+ a60dcae: je     0xa60dce2
+ a60dcb0: mov    eax,DWORD PTR [ebp+0x10]
+ a60dcb3: mov    eax,DWORD PTR [eax]
+ a60dcb5: mov    ebx,DWORD PTR [eax+0x8]
+ a60dcb8: mov    ecx,ebx
+ a60dcba: call   DWORD PTR ds:0x1f79e984
+ a60dcc0: mov    ecx,DWORD PTR [ebp+0x10]
+ a60dcc3: push   edi
+ a60dcc4: call   ebx
+ a60dcc6: jmp    0xa60dce2
+ a60dcc8: push   0xd6802bf0
+ a60dccd: push   0x2c
+ a60dccf: call   0x37d14a0
+ a60dcd4: add    esp,0x8
+ a60dcd7: mov    edi,eax
+ a60dcd9: mov    ecx,eax
+ a60dcdb: call   0xb1d9b60
+ a60dce0: mov    DWORD PTR [esi],edi
+ a60dce2: mov    eax,DWORD PTR [ebp-0x10]
+ a60dce5: xor    eax,ebp
+ a60dce7: mov    ecx,DWORD PTR ds:0x1f7ac040
+ a60dced: cmp    ecx,eax
+ a60dcef: jne    0xa60dcfd
+ a60dcf1: mov    eax,esi
+ a60dcf3: add    esp,0x8
+ a60dcf6: pop    esi
+ a60dcf7: pop    edi
+ a60dcf8: pop    ebx
+ a60dcf9: pop    ebp
+ a60dcfa: ret    0xc
+ a60dcfd: mov    ecx,DWORD PTR [ebp-0x10]
+ a60dd00: xor    ecx,ebp
+ a60dd02: call   0x5162c60
+ a60dd10: push   ebp
+ a60dd11: mov    ebp,esp
+ a60dd13: mov    eax,DWORD PTR [ecx+0x4]
+ a60dd16: mov    eax,DWORD PTR [eax+0x61c]
+ a60dd1c: mov    eax,DWORD PTR [eax+0x174]
+ a60dd22: pop    ebp
+ a60dd23: ret
+ a60dd30: push   ebp
+ a60dd31: mov    ebp,esp
+ a60dd33: push   esi
+ a60dd34: mov    esi,ecx
+ a60dd36: call   0xa60dc10
+ a60dd3b: test   BYTE PTR [ebp+0x8],0x1
+ a60dd3f: .byte 0x74
+ 

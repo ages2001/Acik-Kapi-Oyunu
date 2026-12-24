@@ -1,0 +1,3 @@
+scanf.c:356: Test failed: got 0
+scanf.c:359: Test failed: got 0x0
+0154:scanf: 151 tests executed (0 marked as todo, 0 as flaky, 2 failures), 0 skipped.

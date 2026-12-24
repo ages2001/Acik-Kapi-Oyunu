@@ -1,0 +1,26 @@
+first 6 D:\DX\TT\zzz6.tmp
+mkdir D:\DX\TT\zzz12.tmp 1
+mkdir D:\DX\TT\zzz13.tmp 1
+mkdir D:\DX\TT\zzz14.tmp 1
+mkdir D:\DX\TT\zzz15.tmp 1
+next four are folders        A -> 16 "D:\DX\TT\zzz16.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        A -> 17 "D:\DX\TT\zzz17.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        A -> 18 "D:\DX\TT\zzz18.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        A -> 19 "D:\DX\TT\zzz19.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        A -> 1a "D:\DX\TT\zzz1A.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+mkdir D:\DX\TT\zzz1c.tmp 1
+mkdir D:\DX\TT\zzz1d.tmp 1
+mkdir D:\DX\TT\zzz1e.tmp 1
+mkdir D:\DX\TT\zzz1f.tmp 1
+next four are folders        W -> 20 "D:\DX\TT\zzz20.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        W -> 21 "D:\DX\TT\zzz21.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        W -> 22 "D:\DX\TT\zzz22.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        W -> 23 "D:\DX\TT\zzz23.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        W -> 24 "D:\DX\TT\zzz24.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+now 25 D:\DX\TT\zzz25.tmp
+next two are files           A -> 28 "D:\DX\TT\zzz28.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+again                        W -> 29 "D:\DX\TT\zzz29.tmp" err 0 attr 20, DeleteFile 1 (0), CreateDirectory 1 (0)
+CreateFile(CREATE_NEW) on a folder: 0 err 5
+folder D:\DX\TT\LF: made 1, file 1, file 1, delete 1, RemoveDirectoryA with one left 0 (145), delete 1, then 1 (0), attributes ffffffff
+folder D:\DX\TT\LF: made 1, file 1, file 1, delete 1, RemoveDirectoryW with one left 0 (145), delete 1, then 1 (0), attributes ffffffff
+done

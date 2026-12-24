@@ -1,0 +1,20 @@
+src/winrt/wrtvexp.c(112): Error! E1077: Missing '}'
+src/winrt/wrtvexp.c(112): Error! E1077: Missing '}'
+src/winrt/wrtvexp.c(112): Error! E1077: Missing '}'
+src/winrt/wrtvexp.c(112): Error! E1077: Missing '}'
+src/winrt/wrtvexp.c(112): Warning! W107: Missing return value for function 'sample'
+src/winrt/wrtvexp.c(112): Error! E1099: Statement must be inside function. Probable cause: missing {
+src/winrt/wrtvexp.c(112): Error! E1009: Expecting ',' but found '+'
+src/winrt/wrtvexp.c(112): Error! E1116: An id list not allowed except for function definition
+src/winrt/wrtvexp.c(112): Warning! W304: Return type 'int' assumed for function 'memcpy'
+src/winrt/wrtvexp.c(112): Error! E1062: Inconsistent return type for function 'memcpy'
+src/winrt/wrtvexp.c(112): Error! E1099: Statement must be inside function. Probable cause: missing {
+src/winrt/wrtvexp.c(112): Error! E1009: Expecting ')' but found 'sizeof'
+src/winrt/wrtvexp.c(112): Warning! W304: Return type 'int' assumed for function 'memcpy'
+src/winrt/wrtvexp.c(112): Error! E1062: Inconsistent return type for function 'memcpy'
+src/winrt/wrtvexp.c(112): Error! E1026: Invalid declarator
+src/winrt/wrtvexp.c(112): Error! E1009: Expecting ',' but found 'sizeof'
+src/winrt/wrtvexp.c(112): Error! E1009: Expecting ',' but found ')'
+src/winrt/wrtvexp.c(112): Error! E1026: Invalid declarator
+src/winrt/wrtvexp.c(112): Error! E1022: Missing or misspelled data type near 'have'
+src/winrt/wrtvexp.c(112): Error! E1024: Declared symbol 'have' is not in parameter list

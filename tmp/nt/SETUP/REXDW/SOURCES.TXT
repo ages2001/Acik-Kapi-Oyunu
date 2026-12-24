@@ -1,0 +1,15 @@
+REXDW.DLL - DirectWrite for Windows versions before Windows 7 (RetroExtender, by ages2001)
+
+Built by tools/mkdwrite.sh from:
+
+  Wine 11.0, dlls/dwrite          https://dl.winehq.org/wine/source/
+      GNU Lesser General Public License 2.1 or later (WINE-LGPL.TXT)
+      changed by src/dwrite/wine-dwrite.patch of the RetroExtender sources
+  FreeType 2.14.3                    https://download.savannah.gnu.org/releases/freetype/
+      FreeType License (FREETYPE-FTL.TXT).  Portions of this software are
+      copyright (C) The FreeType Project (www.freetype.org).  All rights reserved.
+  src/dwrite/ of the RetroExtender sources (glue; same licence as RetroExtender)
+
+REXDW.DLL as a whole is distributed under the LGPL 2.1 or later.  You may
+replace it with your own build: tools/mkdwrite.sh rebuilds it from the
+sources named above.

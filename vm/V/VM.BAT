@@ -1,0 +1,4 @@
+SET REX_MSGTRACE=1
+SET REX_TRACE_WIN=1
+SET REX_TRACE=D:\VM.TRC
+C:\REXAPPS\REX\REXLDR.EXE "C:\Program Files\Microsoft Visual Studio 9.0\Common7\IDE\VCSExpress.exe"

@@ -1,0 +1,15 @@
+1500 flags 0000 000016c6 16x16x4: c0c0c0 808080 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff ffffff ffffff ffffff ffffff ffffff 808080 808080 c0c0c0 corner c0c0c0
+1500 flags 0020 000016ca 16x16x4: ffffff 808080 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff ffffff ffffff ffffff ffffff ffffff 808080 808080 ffffff corner ffffff
+1500 flags 1000 000016ce 16x16x4: c0c0c0 808080 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff ffffff ffffff ffffff ffffff ffffff 808080 808080 c0c0c0 corner c0c0c0
+1500 flags 1020 000016d2 16x16x4: c0c0c0 808080 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff ffffff ffffff ffffff ffffff ffffff 808080 808080 c0c0c0 corner c0c0c0
+1500 flags 2000 000016d6 16x16x8: c0c0c0 c6946b e7bda5 ce9c73 d6b594 c6845a e7bda5 ffffff ffffff ffffff ffffff ffffff ffffff dea584 bd7b52 c0c0c0 corner c0c0c0
+1507 flags 0000 000016da 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 808000 corner c0c0c0
+1507 flags 0020 000016de 16x16x4: ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff ffffff 808000 corner ffffff
+1507 flags 1000 000016e2 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 808000 corner c0c0c0
+1507 flags 1020 000016e6 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 808000 corner c0c0c0
+1507 flags 2000 000016ea 16x16x8: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 bd8452 corner c0c0c0
+1509 flags 0000 000016ee 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 c0c0c0 c0c0c0 c0c0c0 corner c0c0c0
+1509 flags 0020 000016f2 16x16x4: ffffff ffffff ffffff ffffff ffffff ffffff ffffff ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 ffffff ffffff ffffff corner ffffff
+1509 flags 1000 000016f6 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 c0c0c0 c0c0c0 c0c0c0 corner c0c0c0
+1509 flags 1020 000016fa 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 c0c0c0 c0c0c0 c0c0c0 corner c0c0c0
+1509 flags 2000 000016fe 16x16x4: c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 c0c0c0 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 c0c0c0 c0c0c0 c0c0c0 corner c0c0c0

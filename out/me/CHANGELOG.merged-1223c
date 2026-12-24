@@ -1,0 +1,9 @@
+### Added
+- ImageList_ReadEx, ImageList_WriteEx and HIMAGELIST_QueryInterface (batch 347). HxD said "Failed to write ImageList data to stream." several times at its start.
+- RexUI, a free font with the widths of Segoe UI (made from Microsoft's Selawik, SIL Open Font License): programs that ask for Segoe UI, Segoe UI Light / Semibold / Semilight get it from 14 pixels on; own SEG*.TTF files go before it when they lie in REXFONTS.
+### Fixed
+- A COM call to an apartment whose thread has ended comes back with an error; it was waited for without end (Visual C# 2008 stopped answering). Visual C# 2008 builds a project and starts it with F5 on Windows NT 3.1.
+- A window that RetroExtender shapes or makes see-through (SetWindowRgn, layered windows on systems without them) tells the program its own window procedure, and takes a new one behind it: Delphi programs free what they are told (HxD ended with an access violation).
+- FillRect and FrameRect with the DC brush fill with the DC's colour, not with white; a new DC with an old handle begins with white and black.
+- What the system's own window procedures draw into a memory DC (WM_ERASEBKGND, WM_PRINT ...) is kept (black band beside the tabs of Notepad++ on Windows NT 3.1).
+- The set-up package names every runtime DLL in 8.3 form (XAUDIO27.DLL, XACTEN37.DLL).

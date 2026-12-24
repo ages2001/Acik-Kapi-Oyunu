@@ -1,0 +1,5 @@
+[25012622 pid 32] REXLDR patched Z:\tmp\apps\dpx\_REX\dibpal.eNW a=23f00206 b=06020000
+[25012833 pid 32] REXLDR in place Z:\tmp\apps\dpx\dibpal.exe a=00000000 b=00000000
+[25015480 pid 292 tid 296] process start Z:\tmp\apps\dpx\dibpal.exe a=00000601 b=00000124 err=0
+[25015492 pid 292 tid 296] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000020 err=0
+[25016540 pid 292 tid 296] process end ExitProcess a=00000124 b=00000000 err=126

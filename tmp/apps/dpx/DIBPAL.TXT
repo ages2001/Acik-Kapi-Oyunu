@@ -1,0 +1,110 @@
+== 8 bits, 24 colours: section 
+written 104cda71
+fillrect 02 09 01 01 01 01 01 01
+black/white/invert 12 01 00 00 00 00 00 00 00 00
+after rops 346db810
+setpixel e2b954 getpixel e2b954 6447c6 clr0 c8030a
+pixel 08 0f 16 02 0c 13 02 09
+object 24: 152x32 1 8 152
+table 256 0e1b23fd
+query 32: 152x32 8 bits comp 0 size 4864
+own format 32 2d56b80d table 0e1b23fd guard whole
+24 bits top-down 32 2c418ba0 3d 36 57 d5 5e 2f d5 5e 2f
+32 bits lines 5..11 7 901c3bcf
+setdibits 32
+lowest row 18 18 18 18 18 18 18 18 18 18 18 18
+setdibits lines 4 fbabc9fe
+blt copy 05d8bcbb
+blt rops 3ddfbdc8
+blt overlapping 7806c1f4
+new table 256 pixel b4eb3c
+new colours 32 45ead675
+heap sound
+== 8 bits, 0 colours: section 
+written 3d397708
+fillrect 12 19 01 01 01 01 01 01
+black/white/invert 2a 31 00 00 00 00 00 00 00 00
+after rops 9f68f279
+setpixel e2b954 getpixel e2b954 1417f6 clr0 c8030a
+pixel 60 67 6e 02 7c 83 8a 91
+object 24: 152x32 1 8 152
+table 256 52357e90
+query 32: 152x32 8 bits comp 0 size 4864
+own format 32 8f92f206 table 52357e90 guard whole
+24 bits top-down 32 c8845e4e 0d e6 a7 d5 5e 2f d5 5e 2f
+32 bits lines 5..11 7 6a172e27
+setdibits 32
+lowest row f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2
+setdibits lines 4 b6f82400
+blt copy ff1cfa78
+blt rops 2a6891be
+blt overlapping 52abad4d
+new table 256 pixel 148b5c
+new colours 32 e922eea5
+heap sound
+== 4 bits, 0 colours: section 
+written cd60b6fd
+fillrect 09 11 11 11 11 11 11 11
+black/white/invert 95 00 00 00 00 00 00 00 00 ff
+after rops 6fb17f3d
+setpixel e2b954 getpixel e2b954 ef1479 clr0 c8030a
+pixel 30 32 3e 45 4c 53 5a 61
+object 24: 152x32 1 4 76
+table 16 dd561669
+query 32: 152x32 4 bits comp 0 size 2432
+own format 32 69c67f38 table dd561669 guard whole
+24 bits top-down 32 25b329b6 3d 36 57 d5 5e 2f d5 5e 2f
+32 bits lines 5..11 7 ea8cd299
+setdibits 32
+lowest row 99 99 99 99 97 77 77 77 77 77 77 77
+setdibits lines 4 73f6e9f9
+blt copy 8ffb8570
+blt rops 3dcc39a1
+blt overlapping 66c036c3
+new table 16 pixel 1bfc09
+new colours 32 305ec2c2
+heap sound
+== 1 bits, 0 colours: section 
+written a7293a50
+fillrect ac 00 00 00 00 cf d6 dd
+black/white/invert cf 00 00 ff ff 0d 06 00 07 0e
+after rops 7c532980
+setpixel 00c8ff getpixel 00c8ff 000000 clr0 000000
+pixel 50 57 5e 65 6c 73 7a 81
+object 24: 152x32 1 1 20
+table 2 045e01c8
+query 32: 152x32 1 bits comp 0 size 640
+own format 32 a79619a0 table 045e01c8 guard whole
+24 bits top-down 32 2b2be700 00 00 00 00 00 00 00 00 00
+32 bits lines 5..11 7 e1a1ac65
+setdibits 32
+lowest row 00 00 00 00 00 3f f0 00 00 00 1f ff
+setdibits lines 4 412d5285
+blt copy 1e172cbb
+blt rops 8a56091a
+blt overlapping 0b0f0521
+new table 2 pixel 09fe03
+new colours 32 22415084
+heap sound
+== 8 bits, 256 colours: section 
+written 3d397708
+fillrect 12 19 01 01 01 01 01 01
+black/white/invert 2a 31 00 00 00 00 00 00 00 00
+after rops 9f68f279
+setpixel e2b954 getpixel e2b954 1417f6 clr0 c8030a
+pixel 60 67 6e 02 7c 83 8a 91
+object 24: 152x32 1 8 152
+table 256 52357e90
+query 32: 152x32 8 bits comp 0 size 4864
+own format 32 8f92f206 table 52357e90 guard whole
+24 bits top-down 32 c8845e4e 0d e6 a7 d5 5e 2f d5 5e 2f
+32 bits lines 5..11 7 6a172e27
+setdibits 32
+lowest row f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2
+setdibits lines 4 b6f82400
+blt copy ff1cfa78
+blt rops 2a6891be
+blt overlapping 52abad4d
+new table 256 pixel 148b5c
+new colours 32 e922eea5
+heap sound

@@ -1,0 +1,116 @@
+[721710 pid 75] REXLDR in place C:\REXAPPS\REX\MSI\MSIEXEC.EXE a=00000001 b=00000000
+[722970 pid 60 tid 89] process start C:\REXAPPS\REX\MSI\MSIEXEC.EXE a=00000601 b=0000003c err=0
+[723000 pid 60 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=0000000a b=0000000a err=0
+[723060 pid 60 tid 89]  err: a=00000000 b=00000000 err=50
+[723075 pid 60 tid 89]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[723075 pid 60 tid 89]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[723105 pid 60 tid 89]  err: a=00000000 b=00000000 err=50
+[723120 pid 60 tid 89]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[723120 pid 60 tid 89]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[723195 pid 60 tid 89] GetProcAddress: none _set_invalid_parameter_handler a=7c4e0000 b=00000000 err=127
+[723285 pid 60 tid 89] long name C:\WINNT31\Installer\ > C:\WINNT31\INSTAL~1 a=00000001 b=00000000 err=0
+[723300 pid 60 tid 89] long name C:\WINNT31\Installer\955.msi > C:\WINNT31\INSTAL~1\955.msi a=00000001 b=00000000 err=0
+[723300 pid 60 tid 89] long name C:\WINNT31\Installer\955.msi > C:\WINNT31\INSTAL~1\955.msi a=00000001 b=00000000 err=0
+[723330 pid 60 tid 89] long name C:\WINNT31\Installer\955.msi > C:\WINNT31\INSTAL~1\955.msi a=00000000 b=00000000 err=0
+[723345 pid 60 tid 89] long name C:\WINNT31\Installer\955.msi > C:\WINNT31\INSTAL~1\955.msi a=00000000 b=00000000 err=0
+[723870 pid 60 tid 89] long name C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\fusion.dll > C:\WINNT31\MICROS~1.NET\FRAMEW~1\V20~1.507\fusion.dll a=00000000 b=00000000 err=3
+[723885 pid 60 tid 89] long name C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\fusion.dll > C:\WINNT31\MICROS~1.NET\FRAMEW~1\V20~1.507\fusion.dll a=00000000 b=00000000 err=3
+[724200 pid 60 tid 89] PATH: folder of a DLL loaded by its path C:\REXAPPS\REX\SHADOW a=00000000 b=00000000 err=0
+[724200 pid 60 tid 89] the prepared copy of a Windows folder file C:\REXAPPS\REX\SHADOW\mscoree.dll a=00000000 b=00000000 err=0
+[724290 pid 60 tid 89] long name C:\REXAPPS\REX\SHADOW\mscoree.dll.local > C:\REXAPPS\REX\SHADOW\MSCORE~1.LOC a=00000000 b=00000000 err=2
+[724320 pid 60 tid 89] long name D:\NETFX\v1.0.3705\fusion.dll > D:\NETFX\V10~1.370\fusion.dll a=00000000 b=00000000 err=3
+[724320 pid 60 tid 89] PATH: folder of a DLL loaded by its path D:\NETFX\V10~1.370 a=00000000 b=00000000 err=31
+[724350 pid 60 tid 89] LoadLibrary failed D:\NETFX\V10~1.370\fusion.dll a=0000007e b=00000008 err=126
+[724350 pid 60 tid 89] long name D:\NETFX\v1.1.4322\fusion.dll > D:\NETFX\V11~1.432\fusion.dll a=00000000 b=00000000 err=3
+[724365 pid 60 tid 89] PATH: folder of a DLL loaded by its path D:\NETFX\V11~1.432 a=00000000 b=00000000 err=31
+[724365 pid 60 tid 89] LoadLibrary failed D:\NETFX\V11~1.432\fusion.dll a=0000007e b=00000008 err=126
+[724380 pid 60 tid 89] long name D:\NETFX\v2.0.50727\fusion.dll > D:\NETFX\V20~1.507\fusion.dll a=00000000 b=00000000 err=3
+[724395 pid 60 tid 89] PATH: folder of a DLL loaded by its path D:\NETFX\V20~1.507 a=00000000 b=00000000 err=31
+[724410 pid 60 tid 89] LoadLibrary failed D:\NETFX\V20~1.507\fusion.dll a=0000007e b=00000008 err=126
+[724410 pid 60 tid 89] long name D:\NETFX\v4.0.30319\fusion.dll > D:\NETFX\V40~1.303\fusion.dll a=00000000 b=00000000 err=3
+[724410 pid 60 tid 89] PATH: folder of a DLL loaded by its path D:\NETFX\V40~1.303 a=00000000 b=00000000 err=31
+[724425 pid 60 tid 89] LoadLibrary failed D:\NETFX\V40~1.303\fusion.dll a=0000007e b=00000008 err=126
+[724815 pid 60 tid 89] CreateProcess: Windows Installer server -> RetroExtender's C:\REXAPPS\REX\MSI\MSIEXEC.EXE a=00000000 b=00000000 err=2
+[724845 pid 60 tid 89] CreateProcess "C:\REXAPPS\REX\MSI\MSIEXEC.EXE" -Embedding 60 a=00000080 b=00000049 err=183
+[725025 pid 73 tid 82] process start C:\REXAPPS\REX\MSI\MSIEXEC.EXE a=00000601 b=00000049 err=0
+[725055 pid 73 tid 82] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=0000000a b=0000000a err=0
+[725175 pid 73 tid 82]  err: a=00000000 b=00000000 err=50
+[725175 pid 73 tid 82]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[725175 pid 73 tid 82]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[725250 pid 73 tid 82]  err: a=00000000 b=00000000 err=50
+[725250 pid 73 tid 82]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[725250 pid 73 tid 82]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[725340 pid 73 tid 82] GetProcAddress: none _set_invalid_parameter_handler a=7c4e0000 b=00000000 err=127
+[725370 pid 73 tid 82] started: normal priority again  a=00000000 b=00000000 err=0
+[725370 pid 60 tid 89]  err: a=00000000 b=00000000 err=535
+[725385 pid 60 tid 89]  (dll/win32/msi/custom.c:674)  a=00000000 b=00000000 err=535
+[725385 pid 60 tid 89]  failed to connect to custom action server: 535 a=00000000 b=00000000 err=535
+[725985 pid 124] REXLDR patches again (older REX) C:\TEMP\RXRPCRT4.DLL a=00000000 b=00000000
+[726135 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\RXRPCRT4.DLL a=00000000 b=00000000
+[726240 pid 124] REXLDR patches again (older REX) C:\TEMP\RXCOMCTL.DLL a=00000000 b=00000000
+[726480 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\RXCOMCTL.DLL a=00000000 b=00000000
+[726495 pid 124] REXLDR patches again (older REX) C:\TEMP\MSVCRT.DLL a=00000000 b=00000000
+[726510 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\MSVCRT.DLL a=00000000 b=00000000
+[726825 pid 124] REXLDR patches again (older REX) C:\TEMP\GDIPLUS.DLL a=00000000 b=00000000
+[727350 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\GDIPLUS.DLL a=00000000 b=00000000
+[727770 pid 124] REXLDR patches again (older REX) C:\TEMP\MSIMG32.DLL a=00000000 b=00000000
+[727875 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\MSIMG32.DLL a=00000000 b=00000000
+[727920 pid 124] REXLDR patches again (older REX) C:\TEMP\USP10.DLL a=00000000 b=00000000
+[727980 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\USP10.DLL a=00000000 b=00000000
+[727995 pid 124] REXLDR patches again (older REX) C:\TEMP\SHLWAPI.DLL a=00000000 b=00000000
+[728070 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\SHLWAPI.DLL a=00000000 b=00000000
+[728085 pid 124] REXLDR patches again (older REX) C:\TEMP\IMM32.DLL a=00000000 b=00000000
+[728145 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\IMM32.DLL a=00000000 b=00000000
+[728490 pid 124] REXLDR patches again (older REX) C:\TEMP\RICHED20.DLL a=00000000 b=00000000
+[728550 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\RICHED20.DLL a=00000000 b=00000000
+[728895 pid 124] REXLDR patches again (older REX) C:\TEMP\MSFTEDIT.DLL a=00000000 b=00000000
+[728925 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\MSFTEDIT.DLL a=00000000 b=00000000
+[728925 pid 124] REXLDR patches again (older REX) C:\TEMP\OLE32.DLL a=00000000 b=00000000
+[729000 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\OLE32.DLL a=00000000 b=00000000
+[729030 pid 124] REXLDR patches again (older REX) C:\TEMP\OLEAUT32.DLL a=00000000 b=00000000
+[729150 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\OLEAUT32.DLL a=00000000 b=00000000
+[729420 pid 124] REXLDR patches again (older REX) C:\TEMP\CABINET.DLL a=00000000 b=00000000
+[729450 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\CABINET.DLL a=00000000 b=00000000
+[729795 pid 124] REXLDR patches again (older REX) C:\TEMP\SXS.DLL a=00000000 b=00000000
+[729840 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\SXS.DLL a=00000000 b=00000000
+[730200 pid 124] REXLDR patches again (older REX) C:\TEMP\MSI.DLL a=00000000 b=00000000
+[730305 pid 124] REXLDR: runtime DLL, patched before C:\TEMP\MSI.DLL a=00000000 b=00000000
+[732120 pid 124] REXLDR patched C:\TEMP\_REX\msi77.tNW a=02100a03 b=030a0001
+[733020 pid 73 tid 131] REXLDR /PREP C:\TEMP\msi77.tmp a=00000000 b=00000000 err=2
+[734805 pid 73 tid 131] CRASH code e06d7363 at KERNEL32.dll+1a932, info 00000000 00000000  a=00000000 b=00000000 err=203
+[734820 pid 73 tid 131] CRASH eax=00a4fe58 ebx=00000000 ecx=08040701 edx=00000000 esi=00a4ff9c edi=771c0af0 ebp=00a4fec4 esp=00a4fe54  a=00000000 b=00000000 err=203
+[734820 pid 73 tid 131] CRASH stack esp+10: KERNEL32.dll+1a932  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+54: msi77.tmp+10cb  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+74: msi.dll+77664  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+7c: ntdll.dll+20af0  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+84: msi.dll+79d66  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+88: msi77.tmp+1094  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+b8: ntdll.dll+20af0  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+bc: msi77.tmp+1094  a=00000000 b=00000000 err=87
+[734820 pid 73 tid 131] CRASH stack esp+c0: msi77.tmp+0  a=00000000 b=00000000 err=87
+[734835 pid 73 tid 131] CRASH stack esp+d8: ntdll.dll+20af0  a=00000000 b=00000000 err=87
+[734835 pid 73 tid 131] CRASH stack esp+dc: ntdll.dll+2b130  a=00000000 b=00000000 err=87
+[734835 pid 73 tid 131] CRASH stack esp+e4: msi.dll+82ef3  a=00000000 b=00000000 err=87
+[734835 pid 73 tid 131] CRASH stack esp+ec: msi.dll+9fce8  a=00000000 b=00000000 err=87
+[734835 pid 73 tid 131] CRASH stack esp+128: ntdll.dll+2b130  a=00000000 b=00000000 err=87
+[734850 pid 73 tid 131] CRASH stack esp+12c: ntdll.dll+20af0  a=00000000 b=00000000 err=87
+[734850 pid 73 tid 131] CRASH stack esp+134: MSIEXEC.EXE+124e  a=00000000 b=00000000 err=87
+[734850 pid 73 tid 131] CRASH stack esp+158: KERNEL32.dll+1916a  a=00000000 b=00000000 err=87
+[734865 pid 73 tid 131] CRASH stack esp+164: KERNEL32.dll+19171  a=00000000 b=00000000 err=87
+[734865 pid 73 tid 131] CRASH stack esp+16c: ntdll.dll+20af0  a=00000000 b=00000000 err=87
+[734865 pid 73 tid 131] CRASH stack esp+170: ntdll.dll+2b130  a=00000000 b=00000000 err=87
+[734865 pid 73 tid 131] CRASH stack esp+17c: KERNEL32.dll+36df8  a=00000000 b=00000000 err=87
+[734880 pid 73 tid 131] CRASH stack esp+180: KERNEL32.dll+3b4c0  a=00000000 b=00000000 err=87
+[734880 pid 73 tid 131] CRASH stack esp+1a0: MSIEXEC.EXE+11fd  a=00000000 b=00000000 err=87
+[734910 pid 73 tid 131] custom action ended by an exception  a=e06d7363 b=00000643 err=87
+[735255 pid 60 tid 89] read as it was before REX prepared it: C:\TEMP\msi77.tmp a=00000000 b=00000000 err=0
+[737790 pid 60 tid 89] read as it was before REX prepared it: C:\TEMP\msi77.tmp a=00000000 b=00000000 err=0
+[738090 pid 73 tid 132] custom action ended by an exception  a=e06d7363 b=00000643 err=203
+[738135 pid 60 tid 89] read as it was before REX prepared it: C:\TEMP\msi77.tmp a=00000000 b=00000000 err=0
+[738195 pid 73 tid 132] custom action ended by an exception  a=40000015 b=00000643 err=203
+[738225 pid 60 tid 89] read as it was before REX prepared it: C:\TEMP\msi77.tmp a=00000000 b=00000000 err=0
+[740010 pid 60 tid 89] process end ExitProcess a=0000003c b=00000000 err=127
+[745575 pid 73 tid 82]  err: a=00000000 b=00000000 err=109
+[745590 pid 73 tid 82]  (base/system/msiexec/msiexec.c:446)  a=00000000 b=00000000 err=109
+[745605 pid 73 tid 82]  Failed to read from custom action server pipe: 109 a=00000000 b=00000000 err=109
+[745620 pid 73 tid 82] process end ExitProcess a=00000049 b=00000000 err=127

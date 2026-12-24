@@ -1,0 +1,751 @@
+[80700 pid 45] REXLDR patched C:\REXT\_REX\RXCOMCTL.DLL a=02100a03 b=030a0001
+[81360 pid 45] REXLDR patched C:\REXT\_REX\MSVCRT.DLL a=02100a03 b=030a0001
+[81645 pid 45] REXLDR patched C:\REXT\_REX\GDIPLUS.DLL a=02100a03 b=030a0001
+[81780 pid 45] REXLDR patched C:\REXT\_REX\MSIMG32.DLL a=02100a03 b=030a0001
+[81945 pid 45] REXLDR patched C:\REXT\_REX\USP10.DLL a=02100a03 b=030a0001
+[82260 pid 45] REXLDR patched C:\REXT\_REX\SHLWAPI.DLL a=02100a03 b=030a0001
+[82485 pid 45] REXLDR patched C:\REXT\_REX\IMM32.DLL a=02100a03 b=030a0001
+[111390 pid 45] REXLDR patched C:\REXT\_REX\FFSETUP.EXE a=02100a03 b=030a0001
+[111780 pid 60 tid 77] process start C:\REXT\_REX\FFSETUP.EXE a=00000601 b=0000003c err=0
+[111795 pid 60 tid 79] common controls: class not registered msctls_progress32 a=00000000 b=00000000 err=1411
+[111825 pid 60 tid 45] process start C:\REXT\_REX\FFSETUP.EXE a=00000601 b=0000003c err=0
+[111825 pid 60 tid 94] process start C:\REXT\_REX\FFSETUP.EXE a=00000601 b=0000003c err=0
+[111825 pid 60 tid 52] process start C:\REXT\_REX\FFSETUP.EXE a=00000601 b=0000003c err=0
+[159360 pid 60 tid 79] dialog classic template a=00000000 b=80c808c0 err=87
+[159840 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\RXCOMCTL.DLL a=02100a03 b=030a0001
+[161010 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\MSVCRT.DLL a=02100a03 b=030a0001
+[161385 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\GDIPLUS.DLL a=02100a03 b=030a0001
+[161790 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\MSIMG32.DLL a=02100a03 b=030a0001
+[162135 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\USP10.DLL a=02100a03 b=030a0001
+[162765 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\SHLWAPI.DLL a=02100a03 b=030a0001
+[163260 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\IMM32.DLL a=02100a03 b=030a0001
+[163890 pid 45] REXLDR patched D:\TEMP\7zSC30895B1\setup.exe a=02100a03 b=030a0001
+[164175 pid 60 tid 79] REXLDR /PREP D:\TEMP\7zSC30895B1\setup.exe a=00000000 b=00000000 err=0
+[164250 pid 60 tid 79] CreateProcess .\setup.exe a=00000000 b=0000004d err=0
+[166350 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\APPHELP.dll a=0000007e b=00000008 err=126
+[166380 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\CRYPTBASE.dll a=0000007e b=00000008 err=126
+[166395 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\CLBCATQ.dll a=0000007e b=00000008 err=126
+[166395 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\NTMARTA.dll a=0000007e b=00000008 err=126
+[166440 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\SHFOLDER.dll a=0000007e b=00000008 err=126
+[166665 pid 77 tid 45] own file read from the original D:\TEMP\7zSC30895B1\_REX\setup.exe a=00000000 b=00000000 err=0
+[167490 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\RXCOMCTL.DLL a=02100a03 b=030a0001
+[168210 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\MSVCRT.DLL a=02100a03 b=030a0001
+[168885 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\GDIPLUS.DLL a=02100a03 b=030a0001
+[169260 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\MSIMG32.DLL a=02100a03 b=030a0001
+[169440 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\USP10.DLL a=02100a03 b=030a0001
+[169980 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\SHLWAPI.DLL a=02100a03 b=030a0001
+[170295 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\IMM32.DLL a=02100a03 b=030a0001
+[170355 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\System.dll a=02100a03 b=030a0001
+[170400 pid 77 tid 45] REXLDR /PREP D:\TEMP\nsq7.tmp\System.dll a=00000000 b=00000000 err=0
+[171210 pid 52] REXLDR patched D:\TEMP\nsq7.tmp\UAC.dll a=02100a03 b=030a0001
+[171210 pid 77 tid 45] REXLDR /PREP D:\TEMP\nsq7.tmp\UAC.dll a=00000000 b=00000000 err=0
+[171825 pid 77 tid 45] ini set [Settings] RTL  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[171840 pid 77 tid 45] ini set [Settings] RTL  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[171915 pid 77 tid 45] ini set [Settings] RTL  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[171960 pid 77 tid 45] ini set [Settings] RTL  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[172080 pid 77 tid 45] ini set [Settings] RTL  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[172095 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172110 pid 77 tid 45] ini set [Field 1] Type  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172125 pid 77 tid 45] ini set [Field 1] Text  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172155 pid 77 tid 45] ini set [Field 1] Left  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172170 pid 77 tid 45] ini set [Field 1] Right  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172185 pid 77 tid 45] ini set [Field 1] Top  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172200 pid 77 tid 45] ini set [Field 1] Bottom  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172230 pid 77 tid 45] ini set [Field 2] Type  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172245 pid 77 tid 45] ini set [Field 2] Text  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172260 pid 77 tid 45] ini set [Field 2] Left  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172290 pid 77 tid 45] ini set [Field 2] Right  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172305 pid 77 tid 45] ini set [Field 2] Top  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172470 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172485 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172515 pid 77 tid 45] ini set [Field 2] Flags  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172530 pid 77 tid 45] ini set [Field 3] Type  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172545 pid 77 tid 45] ini set [Field 3] Text  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172575 pid 77 tid 45] ini set [Field 3] Left  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172590 pid 77 tid 45] ini set [Field 3] Right  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172605 pid 77 tid 45] ini set [Field 3] Top  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172620 pid 77 tid 45] ini set [Field 3] Bottom  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172650 pid 77 tid 45] ini set [Field 3] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172665 pid 77 tid 45] ini set [Field 4] Type  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172680 pid 77 tid 45] ini set [Field 4] Text  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172695 pid 77 tid 45] ini set [Field 4] Left  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172710 pid 77 tid 45] ini set [Field 4] Right  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172740 pid 77 tid 45] ini set [Field 4] Top  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172755 pid 77 tid 45] ini set [Field 4] Bottom  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172770 pid 77 tid 45] ini set [Field 5] Type  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172800 pid 77 tid 45] ini set [Field 5] Text  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172815 pid 77 tid 45] ini set [Field 5] Left  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172830 pid 77 tid 45] ini set [Field 5] Right  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172845 pid 77 tid 45] ini set [Field 5] Top  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172875 pid 77 tid 45] ini set [Field 5] Bottom  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[172890 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[172905 pid 77 tid 45] ini set [Field 1] Type  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[172920 pid 77 tid 45] ini set [Field 1] Text  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[172950 pid 77 tid 45] ini set [Field 1] Left  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[172965 pid 77 tid 45] ini set [Field 1] Right  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[172980 pid 77 tid 45] ini set [Field 1] Top  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[172995 pid 77 tid 45] ini set [Field 1] Bottom  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173010 pid 77 tid 45] ini set [Field 2] Type  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173025 pid 77 tid 45] ini set [Field 2] Text  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173040 pid 77 tid 45] ini set [Field 2] Left  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173070 pid 77 tid 45] ini set [Field 2] Right  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173085 pid 77 tid 45] ini set [Field 2] Top  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173100 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173115 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173145 pid 77 tid 45] ini set [Field 2] Flags  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173145 pid 77 tid 45] ini set [Field 3] Type  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173160 pid 77 tid 45] ini set [Field 3] Text  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173175 pid 77 tid 45] ini set [Field 3] Left  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173175 pid 77 tid 45] ini set [Field 3] Right  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173190 pid 77 tid 45] ini set [Field 3] Top  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173190 pid 77 tid 45] ini set [Field 3] Bottom  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173205 pid 77 tid 45] ini set [Field 3] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173220 pid 77 tid 45] ini set [Field 4] Type  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173220 pid 77 tid 45] ini set [Field 4] Text  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173235 pid 77 tid 45] ini set [Field 4] Left  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173250 pid 77 tid 45] ini set [Field 4] Right  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173250 pid 77 tid 45] ini set [Field 4] Top  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173265 pid 77 tid 45] ini set [Field 4] Bottom  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173280 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[173295 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173310 pid 77 tid 45] ini set [Field 1] Type  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173310 pid 77 tid 45] ini set [Field 1] Text  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173325 pid 77 tid 45] ini set [Field 1] Left  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173340 pid 77 tid 45] ini set [Field 1] Right  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173340 pid 77 tid 45] ini set [Field 1] Top  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173355 pid 77 tid 45] ini set [Field 1] Bottom  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173370 pid 77 tid 45] ini set [Field 2] Type  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173385 pid 77 tid 45] ini set [Field 2] Text  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173385 pid 77 tid 45] ini set [Field 2] Left  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173400 pid 77 tid 45] ini set [Field 2] Right  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173400 pid 77 tid 45] ini set [Field 2] Top  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173415 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173415 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173430 pid 77 tid 45] ini set [Field 2] Flags  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[173430 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173445 pid 77 tid 45] ini set [Field 1] Type  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173445 pid 77 tid 45] ini set [Field 1] Text  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173460 pid 77 tid 45] ini set [Field 1] Left  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173460 pid 77 tid 45] ini set [Field 1] Right  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173475 pid 77 tid 45] ini set [Field 1] Top  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173475 pid 77 tid 45] ini set [Field 1] Bottom  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173475 pid 77 tid 45] ini set [Field 1] State  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173490 pid 77 tid 45] ini set [Field 1] Flags  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173490 pid 77 tid 45] ini set [Field 2] Type  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173505 pid 77 tid 45] ini set [Field 2] Text  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173505 pid 77 tid 45] ini set [Field 2] Left  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173520 pid 77 tid 45] ini set [Field 2] Right  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173520 pid 77 tid 45] ini set [Field 2] Top  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[173535 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\extensions.ini a=00000001 b=00000000 err=0
+[174060 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\RichEd20.dll a=0000007e b=00000008 err=126
+[174060 pid 77 tid 45] LoadLibrary failed C:\WINNT31\system32\RichEd32.dll a=0000007e b=00000008 err=126
+[174450 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\InstallOptions.dll a=02100a03 b=030a0001
+[174465 pid 77 tid 45] REXLDR /PREP D:\TEMP\nsq7.tmp\InstallOptions.dll a=00000000 b=00000000 err=0
+[174585 pid 77 tid 45] ini set [Settings] RTL  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174615 pid 77 tid 45] ini set [Field 1] Text  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174720 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174735 pid 77 tid 45] ini set [Settings] NextButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174750 pid 77 tid 45] ini set [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174780 pid 77 tid 45] ini set [Field 2] Text  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174780 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174795 pid 77 tid 45] ini set [Field 3] Top  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174825 pid 77 tid 45] ini set [Field 3] Bottom  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[174990 pid 77 tid 45] ini set [Field 3] Text  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175020 pid 77 tid 45] ini get (default) [Settings] Title  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175020 pid 77 tid 45] ini get (default) [Settings] CancelButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175020 pid 77 tid 45] ini get [Settings] NextButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175020 pid 77 tid 45] ini get (default) [Settings] BackButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175020 pid 77 tid 45] ini int [Settings] NumFields  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175035 pid 77 tid 45] ini int [Settings] Rect  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175035 pid 77 tid 45] ini int (default) [Settings] BackEnabled  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175035 pid 77 tid 45] ini int [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175035 pid 77 tid 45] ini int (default) [Settings] CancelShow  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175035 pid 77 tid 45] ini int [Settings] RTL  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175035 pid 77 tid 45] ini get [Field 1] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000006 b=00000000 err=0
+[175035 pid 77 tid 45] ini get [Field 1] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000b b=00000000 err=0
+[175035 pid 77 tid 45] ini get (default) [Field 1] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175035 pid 77 tid 45] ini get (default) [Field 1] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175035 pid 77 tid 45] ini get [Field 1] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000022 b=00000000 err=0
+[175035 pid 77 tid 45] ini get (default) [Field 1] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175035 pid 77 tid 45] ini get (default) [Field 1] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175035 pid 77 tid 45] ini get (default) [Field 1] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[175035 pid 77 tid 45] ini int [Field 1] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175035 pid 77 tid 45] ini int [Field 1] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int [Field 1] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int [Field 1] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int (default) [Field 1] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini int (default) [Field 1] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini int (default) [Field 1] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get [Field 2] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000005 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 2] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 2] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 2] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get [Field 2] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000002b b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 2] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 2] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 2] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[175050 pid 77 tid 45] ini int [Field 2] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int [Field 2] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int [Field 2] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int [Field 2] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175050 pid 77 tid 45] ini int (default) [Field 2] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini int (default) [Field 2] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini int (default) [Field 2] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get [Field 3] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000005 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 3] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 3] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175050 pid 77 tid 45] ini get (default) [Field 3] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175065 pid 77 tid 45] ini get [Field 3] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000011f b=00000000 err=0
+[175065 pid 77 tid 45] ini get (default) [Field 3] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175065 pid 77 tid 45] ini get (default) [Field 3] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175065 pid 77 tid 45] ini get (default) [Field 3] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[175065 pid 77 tid 45] ini int [Field 3] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175065 pid 77 tid 45] ini int [Field 3] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175065 pid 77 tid 45] ini int [Field 3] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175065 pid 77 tid 45] ini int [Field 3] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175065 pid 77 tid 45] ini int (default) [Field 3] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175065 pid 77 tid 45] ini int (default) [Field 3] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175065 pid 77 tid 45] ini int (default) [Field 3] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[175065 pid 77 tid 45] dialog classic template a=000000bc b=40000440 err=87
+[175065 pid 77 tid 45] ini set [Field 1] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175215 pid 77 tid 45] ini set [Field 2] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175215 pid 77 tid 45] ini set [Field 3] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[175215 pid 77 tid 45] ini get [Field 2] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000003 b=00000000 err=0
+[175215 pid 77 tid 45] ini get [Field 3] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000003 b=00000000 err=0
+[175215 pid 77 tid 45] ini get [Field 1] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000003 b=00000000 err=0
+[279735 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[279840 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Settings] Title  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Settings] CancelButtonText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Settings] NextButtonText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Settings] BackButtonText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int [Settings] NumFields  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Settings] Rect  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Settings] BackEnabled  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Settings] CancelShow  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int [Settings] RTL  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini get [Field 1] TYPE  D:\TEMP\nsq7.tmp\options.ini a=00000005 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Field 1] Flags  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Field 1] State  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Field 1] ListItems  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get [Field 1] TEXT  D:\TEMP\nsq7.tmp\options.ini a=00000035 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Field 1] ROOT  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Field 1] ValidateText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get (default) [Field 1] Filter  D:\TEMP\nsq7.tmp\options.ini a=0000000d b=00000000 err=0
+[280320 pid 77 tid 45] ini int [Field 1] LEFT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini int [Field 1] TOP  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini int [Field 1] RIGHT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini int [Field 1] BOTTOM  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Field 1] MinLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Field 1] MaxLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini int (default) [Field 1] TxtColor  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280320 pid 77 tid 45] ini get [Field 2] TYPE  D:\TEMP\nsq7.tmp\options.ini a=0000000b b=00000000 err=0
+[280335 pid 77 tid 45] ini get [Field 2] Flags  D:\TEMP\nsq7.tmp\options.ini a=00000005 b=00000000 err=0
+[280335 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 2] ListItems  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get [Field 2] TEXT  D:\TEMP\nsq7.tmp\options.ini a=00000009 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 2] ROOT  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 2] ValidateText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 2] Filter  D:\TEMP\nsq7.tmp\options.ini a=0000000d b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 2] LEFT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 2] TOP  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 2] RIGHT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 2] BOTTOM  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int (default) [Field 2] MinLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini int (default) [Field 2] MaxLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini int (default) [Field 2] TxtColor  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get [Field 3] TYPE  D:\TEMP\nsq7.tmp\options.ini a=0000000b b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 3] Flags  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get [Field 3] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 3] ListItems  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get [Field 3] TEXT  D:\TEMP\nsq7.tmp\options.ini a=00000007 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 3] ROOT  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 3] ValidateText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini get (default) [Field 3] Filter  D:\TEMP\nsq7.tmp\options.ini a=0000000d b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 3] LEFT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 3] TOP  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 3] RIGHT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int [Field 3] BOTTOM  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280335 pid 77 tid 45] ini int (default) [Field 3] MinLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini int (default) [Field 3] MaxLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280335 pid 77 tid 45] ini int (default) [Field 3] TxtColor  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get [Field 4] TYPE  D:\TEMP\nsq7.tmp\options.ini a=00000005 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 4] Flags  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 4] State  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 4] ListItems  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get [Field 4] TEXT  D:\TEMP\nsq7.tmp\options.ini a=00000037 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 4] ROOT  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 4] ValidateText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 4] Filter  D:\TEMP\nsq7.tmp\options.ini a=0000000d b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 4] LEFT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 4] TOP  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 4] RIGHT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 4] BOTTOM  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int (default) [Field 4] MinLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini int (default) [Field 4] MaxLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini int (default) [Field 4] TxtColor  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get [Field 5] TYPE  D:\TEMP\nsq7.tmp\options.ini a=00000005 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 5] Flags  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 5] State  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 5] ListItems  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get [Field 5] TEXT  D:\TEMP\nsq7.tmp\options.ini a=00000055 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 5] ROOT  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 5] ValidateText  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280350 pid 77 tid 45] ini get (default) [Field 5] Filter  D:\TEMP\nsq7.tmp\options.ini a=0000000d b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 5] LEFT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 5] TOP  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 5] RIGHT  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int [Field 5] BOTTOM  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280350 pid 77 tid 45] ini int (default) [Field 5] MinLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280365 pid 77 tid 45] ini int (default) [Field 5] MaxLen  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280365 pid 77 tid 45] ini int (default) [Field 5] TxtColor  D:\TEMP\nsq7.tmp\options.ini a=00000000 b=00000000 err=0
+[280365 pid 77 tid 45] dialog classic template a=000400bc b=40000440 err=87
+[280365 pid 77 tid 45] ini set [Field 1] HWND  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280365 pid 77 tid 45] ini set [Field 2] HWND  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280365 pid 77 tid 45] ini set [Field 3] HWND  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280365 pid 77 tid 45] ini set [Field 4] HWND  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[280365 pid 77 tid 45] ini set [Field 5] HWND  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[330975 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331035 pid 77 tid 45] ini set [Field 3] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331065 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331080 pid 77 tid 45] ini get [Settings] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331080 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331095 pid 77 tid 45] ini get [Field 3] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331455 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331455 pid 77 tid 45] ini set [Field 3] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331455 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\options.ini a=00000001 b=00000000 err=0
+[331485 pid 77 tid 45] dialog extended template a=000600bc b=40000448 err=31
+[353595 pid 52] REXLDR patched D:\TEMP\nsq7.tmp\ServicesHelper.dll a=02100a03 b=030a0001
+[353595 pid 77 tid 45] REXLDR /PREP D:\TEMP\nsq7.tmp\ServicesHelper.dll a=00000000 b=00000000 err=0
+[353670 pid 136] REXLDR patched D:\TEMP\nsq7.tmp\UserInfo.dll a=02100a03 b=030a0001
+[353670 pid 77 tid 45] REXLDR /PREP D:\TEMP\nsq7.tmp\UserInfo.dll a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Settings] Title  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Settings] CancelButtonText  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Settings] NextButtonText  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Settings] BackButtonText  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini int [Settings] NumFields  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353685 pid 77 tid 45] ini int (default) [Settings] Rect  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini int (default) [Settings] BackEnabled  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini int (default) [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini int (default) [Settings] CancelShow  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini int [Settings] RTL  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353685 pid 77 tid 45] ini get [Field 1] TYPE  D:\TEMP\nsq7.tmp\components.ini a=00000005 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Field 1] Flags  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Field 1] State  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Field 1] ListItems  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get [Field 1] TEXT  D:\TEMP\nsq7.tmp\components.ini a=00000054 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Field 1] ROOT  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Field 1] ValidateText  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353685 pid 77 tid 45] ini get (default) [Field 1] Filter  D:\TEMP\nsq7.tmp\components.ini a=0000000d b=00000000 err=0
+[353685 pid 77 tid 45] ini int [Field 1] LEFT  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353685 pid 77 tid 45] ini int [Field 1] TOP  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353685 pid 77 tid 45] ini int [Field 1] RIGHT  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353685 pid 77 tid 45] ini int [Field 1] BOTTOM  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353685 pid 77 tid 45] ini int (default) [Field 1] MinLen  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini int (default) [Field 1] MaxLen  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini int (default) [Field 1] TxtColor  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini get [Field 2] TYPE  D:\TEMP\nsq7.tmp\components.ini a=00000008 b=00000000 err=0
+[353700 pid 77 tid 45] ini get [Field 2] Flags  D:\TEMP\nsq7.tmp\components.ini a=00000005 b=00000000 err=0
+[353700 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353700 pid 77 tid 45] ini get (default) [Field 2] ListItems  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini get [Field 2] TEXT  D:\TEMP\nsq7.tmp\components.ini a=0000001c b=00000000 err=0
+[353700 pid 77 tid 45] ini get (default) [Field 2] ROOT  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini get (default) [Field 2] ValidateText  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini get (default) [Field 2] Filter  D:\TEMP\nsq7.tmp\components.ini a=0000000d b=00000000 err=0
+[353700 pid 77 tid 45] ini int [Field 2] LEFT  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353700 pid 77 tid 45] ini int [Field 2] TOP  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353700 pid 77 tid 45] ini int [Field 2] RIGHT  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353700 pid 77 tid 45] ini int [Field 2] BOTTOM  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353700 pid 77 tid 45] ini int (default) [Field 2] MinLen  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini int (default) [Field 2] MaxLen  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] ini int (default) [Field 2] TxtColor  D:\TEMP\nsq7.tmp\components.ini a=00000000 b=00000000 err=0
+[353700 pid 77 tid 45] dialog classic template a=000000cc b=40000440 err=87
+[353700 pid 77 tid 45] ini set [Field 1] HWND  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[353700 pid 77 tid 45] ini set [Field 2] HWND  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377040 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377085 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377100 pid 77 tid 45] ini get [Settings] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377115 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377145 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377160 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\components.ini a=00000001 b=00000000 err=0
+[377220 pid 77 tid 45] ini get (default) [Settings] Title  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377220 pid 77 tid 45] ini get (default) [Settings] CancelButtonText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377235 pid 77 tid 45] ini get (default) [Settings] NextButtonText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377235 pid 77 tid 45] ini get (default) [Settings] BackButtonText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377235 pid 77 tid 45] ini int [Settings] NumFields  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377250 pid 77 tid 45] ini int (default) [Settings] Rect  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377250 pid 77 tid 45] ini int (default) [Settings] BackEnabled  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377250 pid 77 tid 45] ini int (default) [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377250 pid 77 tid 45] ini int (default) [Settings] CancelShow  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377265 pid 77 tid 45] ini int [Settings] RTL  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377265 pid 77 tid 45] ini get [Field 1] TYPE  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000005 b=00000000 err=0
+[377265 pid 77 tid 45] ini get (default) [Field 1] Flags  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377265 pid 77 tid 45] ini get (default) [Field 1] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377265 pid 77 tid 45] ini get (default) [Field 1] ListItems  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377280 pid 77 tid 45] ini get [Field 1] TEXT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000019 b=00000000 err=0
+[377280 pid 77 tid 45] ini get (default) [Field 1] ROOT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377280 pid 77 tid 45] ini get (default) [Field 1] ValidateText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377280 pid 77 tid 45] ini get (default) [Field 1] Filter  D:\TEMP\nsq7.tmp\shortcuts.ini a=0000000d b=00000000 err=0
+[377280 pid 77 tid 45] ini int [Field 1] LEFT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377280 pid 77 tid 45] ini int [Field 1] TOP  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377280 pid 77 tid 45] ini int [Field 1] RIGHT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377280 pid 77 tid 45] ini int [Field 1] BOTTOM  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377295 pid 77 tid 45] ini int (default) [Field 1] MinLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377295 pid 77 tid 45] ini int (default) [Field 1] MaxLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377295 pid 77 tid 45] ini int (default) [Field 1] TxtColor  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377295 pid 77 tid 45] ini get [Field 2] TYPE  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000008 b=00000000 err=0
+[377295 pid 77 tid 45] ini get [Field 2] Flags  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000005 b=00000000 err=0
+[377295 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377295 pid 77 tid 45] ini get (default) [Field 2] ListItems  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377310 pid 77 tid 45] ini get [Field 2] TEXT  D:\TEMP\nsq7.tmp\shortcuts.ini a=0000000e b=00000000 err=0
+[377310 pid 77 tid 45] ini get (default) [Field 2] ROOT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377310 pid 77 tid 45] ini get (default) [Field 2] ValidateText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377310 pid 77 tid 45] ini get (default) [Field 2] Filter  D:\TEMP\nsq7.tmp\shortcuts.ini a=0000000d b=00000000 err=0
+[377310 pid 77 tid 45] ini int [Field 2] LEFT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377310 pid 77 tid 45] ini int [Field 2] TOP  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377310 pid 77 tid 45] ini int [Field 2] RIGHT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377310 pid 77 tid 45] ini int [Field 2] BOTTOM  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377325 pid 77 tid 45] ini int (default) [Field 2] MinLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377325 pid 77 tid 45] ini int (default) [Field 2] MaxLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377325 pid 77 tid 45] ini int (default) [Field 2] TxtColor  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377325 pid 77 tid 45] ini get [Field 3] TYPE  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000008 b=00000000 err=0
+[377325 pid 77 tid 45] ini get (default) [Field 3] Flags  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377325 pid 77 tid 45] ini get [Field 3] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377325 pid 77 tid 45] ini get (default) [Field 3] ListItems  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377340 pid 77 tid 45] ini get [Field 3] TEXT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000021 b=00000000 err=0
+[377340 pid 77 tid 45] ini get (default) [Field 3] ROOT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377340 pid 77 tid 45] ini get (default) [Field 3] ValidateText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377340 pid 77 tid 45] ini get (default) [Field 3] Filter  D:\TEMP\nsq7.tmp\shortcuts.ini a=0000000d b=00000000 err=0
+[377340 pid 77 tid 45] ini int [Field 3] LEFT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377340 pid 77 tid 45] ini int [Field 3] TOP  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377340 pid 77 tid 45] ini int [Field 3] RIGHT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377355 pid 77 tid 45] ini int [Field 3] BOTTOM  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377355 pid 77 tid 45] ini int (default) [Field 3] MinLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377355 pid 77 tid 45] ini int (default) [Field 3] MaxLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377355 pid 77 tid 45] ini int (default) [Field 3] TxtColor  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377355 pid 77 tid 45] ini get [Field 4] TYPE  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000008 b=00000000 err=0
+[377355 pid 77 tid 45] ini get (default) [Field 4] Flags  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377355 pid 77 tid 45] ini get [Field 4] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377355 pid 77 tid 45] ini get (default) [Field 4] ListItems  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377370 pid 77 tid 45] ini get [Field 4] TEXT  D:\TEMP\nsq7.tmp\shortcuts.ini a=0000000e b=00000000 err=0
+[377370 pid 77 tid 45] ini get (default) [Field 4] ROOT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377370 pid 77 tid 45] ini get (default) [Field 4] ValidateText  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377370 pid 77 tid 45] ini get (default) [Field 4] Filter  D:\TEMP\nsq7.tmp\shortcuts.ini a=0000000d b=00000000 err=0
+[377370 pid 77 tid 45] ini int [Field 4] LEFT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377370 pid 77 tid 45] ini int [Field 4] TOP  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377370 pid 77 tid 45] ini int [Field 4] RIGHT  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377370 pid 77 tid 45] ini int [Field 4] BOTTOM  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377370 pid 77 tid 45] ini int (default) [Field 4] MinLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377370 pid 77 tid 45] ini int (default) [Field 4] MaxLen  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377370 pid 77 tid 45] ini int (default) [Field 4] TxtColor  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000000 b=00000000 err=0
+[377370 pid 77 tid 45] dialog classic template a=000200cc b=40000440 err=87
+[377385 pid 77 tid 45] ini set [Field 1] HWND  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377385 pid 77 tid 45] ini set [Field 2] HWND  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377385 pid 77 tid 45] ini set [Field 3] HWND  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[377385 pid 77 tid 45] ini set [Field 4] HWND  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395145 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395190 pid 77 tid 45] ini set [Field 3] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395205 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395235 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395250 pid 77 tid 45] ini get [Settings] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395265 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395280 pid 77 tid 45] ini get [Field 3] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395280 pid 77 tid 45] ini get [Field 4] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395310 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395310 pid 77 tid 45] ini set [Field 3] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395325 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395340 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\shortcuts.ini a=00000001 b=00000000 err=0
+[395385 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395385 pid 77 tid 45] ini set [Field 1] Type  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395385 pid 77 tid 45] ini set [Field 1] Text  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395400 pid 77 tid 45] ini set [Field 1] Left  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395400 pid 77 tid 45] ini set [Field 1] Right  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395415 pid 77 tid 45] ini set [Field 1] Top  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395415 pid 77 tid 45] ini set [Field 1] Bottom  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395430 pid 77 tid 45] ini set [Field 2] Type  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395430 pid 77 tid 45] ini set [Field 2] state  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395430 pid 77 tid 45] ini set [Field 2] Left  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395445 pid 77 tid 45] ini set [Field 2] Right  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395445 pid 77 tid 45] ini set [Field 2] Top  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395460 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395460 pid 77 tid 45] ini set [Field 2] flags  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395475 pid 77 tid 45] ini set [Field 3] Type  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395475 pid 77 tid 45] ini set [Field 3] Left  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395475 pid 77 tid 45] ini set [Field 3] Right  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395475 pid 77 tid 45] ini set [Field 3] Top  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395490 pid 77 tid 45] ini set [Field 3] Bottom  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395490 pid 77 tid 45] ini set [Field 3] Text  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395490 pid 77 tid 45] ini set [Settings] NextButtonText  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395490 pid 77 tid 45] ini set [Field 4] (null)  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395505 pid 77 tid 45] ini set [Settings] NumFields  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395505 pid 77 tid 45] ini set [Field 4] Type  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395505 pid 77 tid 45] ini set [Field 4] Text  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395505 pid 77 tid 45] ini set [Field 4] Left  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395520 pid 77 tid 45] ini set [Field 4] Right  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395520 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395520 pid 77 tid 45] ini set [Field 4] Top  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395520 pid 77 tid 45] ini set [Field 4] Bottom  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395535 pid 77 tid 45] ini get (default) [Settings] Title  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini get (default) [Settings] CancelButtonText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini get (default) [Settings] NextButtonText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini get (default) [Settings] BackButtonText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini int [Settings] NumFields  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395535 pid 77 tid 45] ini int (default) [Settings] Rect  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini int (default) [Settings] BackEnabled  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini int (default) [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395535 pid 77 tid 45] ini int (default) [Settings] CancelShow  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini int [Settings] RTL  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395550 pid 77 tid 45] ini get [Field 1] TYPE  D:\TEMP\nsq7.tmp\summary.ini a=00000005 b=00000000 err=0
+[395550 pid 77 tid 45] ini get (default) [Field 1] Flags  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini get (default) [Field 1] State  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini get (default) [Field 1] ListItems  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini get [Field 1] TEXT  D:\TEMP\nsq7.tmp\summary.ini a=00000034 b=00000000 err=0
+[395550 pid 77 tid 45] ini get (default) [Field 1] ROOT  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini get (default) [Field 1] ValidateText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini get (default) [Field 1] Filter  D:\TEMP\nsq7.tmp\summary.ini a=0000000d b=00000000 err=0
+[395550 pid 77 tid 45] ini int [Field 1] LEFT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395550 pid 77 tid 45] ini int [Field 1] TOP  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395550 pid 77 tid 45] ini int [Field 1] RIGHT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395550 pid 77 tid 45] ini int [Field 1] BOTTOM  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395550 pid 77 tid 45] ini int (default) [Field 1] MinLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395550 pid 77 tid 45] ini int (default) [Field 1] MaxLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini int (default) [Field 1] TxtColor  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini get [Field 2] TYPE  D:\TEMP\nsq7.tmp\summary.ini a=00000004 b=00000000 err=0
+[395565 pid 77 tid 45] ini get [Field 2] Flags  D:\TEMP\nsq7.tmp\summary.ini a=00000008 b=00000000 err=0
+[395565 pid 77 tid 45] ini get [Field 2] State  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini get (default) [Field 2] ListItems  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini get (default) [Field 2] TEXT  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini get (default) [Field 2] ROOT  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini get (default) [Field 2] ValidateText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini get (default) [Field 2] Filter  D:\TEMP\nsq7.tmp\summary.ini a=0000000d b=00000000 err=0
+[395565 pid 77 tid 45] ini int [Field 2] LEFT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395565 pid 77 tid 45] ini int [Field 2] TOP  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395565 pid 77 tid 45] ini int [Field 2] RIGHT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395565 pid 77 tid 45] ini int [Field 2] BOTTOM  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395565 pid 77 tid 45] ini int (default) [Field 2] MinLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395565 pid 77 tid 45] ini int (default) [Field 2] MaxLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini int (default) [Field 2] TxtColor  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get [Field 3] TYPE  D:\TEMP\nsq7.tmp\summary.ini a=00000005 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 3] Flags  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 3] State  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 3] ListItems  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get [Field 3] TEXT  D:\TEMP\nsq7.tmp\summary.ini a=0000001a b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 3] ROOT  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 3] ValidateText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 3] Filter  D:\TEMP\nsq7.tmp\summary.ini a=0000000d b=00000000 err=0
+[395580 pid 77 tid 45] ini int [Field 3] LEFT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395580 pid 77 tid 45] ini int [Field 3] TOP  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395580 pid 77 tid 45] ini int [Field 3] RIGHT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395580 pid 77 tid 45] ini int [Field 3] BOTTOM  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395580 pid 77 tid 45] ini int (default) [Field 3] MinLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini int (default) [Field 3] MaxLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini int (default) [Field 3] TxtColor  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get [Field 4] TYPE  D:\TEMP\nsq7.tmp\summary.ini a=00000008 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 4] Flags  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get [Field 4] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 4] ListItems  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get [Field 4] TEXT  D:\TEMP\nsq7.tmp\summary.ini a=00000026 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 4] ROOT  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 4] ValidateText  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395580 pid 77 tid 45] ini get (default) [Field 4] Filter  D:\TEMP\nsq7.tmp\summary.ini a=0000000d b=00000000 err=0
+[395580 pid 77 tid 45] ini int [Field 4] LEFT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395580 pid 77 tid 45] ini int [Field 4] TOP  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395595 pid 77 tid 45] ini int [Field 4] RIGHT  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395595 pid 77 tid 45] ini int [Field 4] BOTTOM  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395595 pid 77 tid 45] ini int (default) [Field 4] MinLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395595 pid 77 tid 45] ini int (default) [Field 4] MaxLen  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395595 pid 77 tid 45] ini int (default) [Field 4] TxtColor  D:\TEMP\nsq7.tmp\summary.ini a=00000000 b=00000000 err=0
+[395595 pid 77 tid 45] dialog classic template a=000500cc b=40000440 err=87
+[395595 pid 77 tid 45] ini set [Field 1] HWND  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395595 pid 77 tid 45] ini set [Field 2] HWND  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395595 pid 77 tid 45] ini set [Field 3] HWND  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395595 pid 77 tid 45] ini set [Field 4] HWND  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[395610 pid 77 tid 45] ini get [Field 2] HWND  D:\TEMP\nsq7.tmp\summary.ini a=00000006 b=00000000 err=0
+[413775 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[413820 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[413865 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[413910 pid 77 tid 45] ini set [Field 2] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[413925 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[413955 pid 77 tid 45] ini set [Settings] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[414240 pid 77 tid 45] dialog extended template a=000700cc b=40000448 err=6
+[414240 pid 77 tid 136] process start D:\TEMP\7zSC30895B1\setup.exe a=00000601 b=0000004d err=0
+[414420 pid 135] REXLDR patched D:\TEMP\nsq7.tmp\CityHash.dll a=02100a03 b=030a0001
+[414420 pid 77 tid 136] REXLDR /PREP D:\TEMP\nsq7.tmp\CityHash.dll a=00000000 b=00000000 err=0
+[415245 pid 83] REXLDR patched D:\Firefox\RXCOMCTL.DLL a=02100a03 b=030a0001
+[416490 pid 83] REXLDR patched D:\Firefox\MSVCRT.DLL a=02100a03 b=030a0001
+[417255 pid 83] REXLDR patched D:\Firefox\GDIPLUS.DLL a=02100a03 b=030a0001
+[417810 pid 83] REXLDR patched D:\Firefox\MSIMG32.DLL a=02100a03 b=030a0001
+[417945 pid 83] REXLDR patched D:\Firefox\USP10.DLL a=02100a03 b=030a0001
+[418665 pid 83] REXLDR patched D:\Firefox\SHLWAPI.DLL a=02100a03 b=030a0001
+[419355 pid 83] REXLDR patched D:\Firefox\IMM32.DLL a=02100a03 b=030a0001
+[419460 pid 83] REXLDR patched D:\Firefox\AccessibleMarshal.dll a=02100a03 b=030a0001
+[419580 pid 83] REXLDR patched D:\Firefox\VCRUNTIME140.dll a=02100a03 b=030a0001
+[420945 pid 83] REXLDR patched D:\Firefox\ucrtbase.dll a=02100a03 b=030a0001
+[421020 pid 77 tid 136] REXLDR /PREP D:\Firefox\AccessibleMarshal.dll a=00000000 b=00000000 err=0
+[425130 pid 77 tid 136] NdrDllRegisterProxy D:\Firefox\AccessibleMarshal.dll a=00000000 b=00000000 err=127
+[425595 pid 77 tid 136] ini get (default) [STARTMENU] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425595 pid 77 tid 136] ini set [STARTMENU] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425595 pid 77 tid 136] ini get (default) [QUICKLAUNCH] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425595 pid 77 tid 136] ini set [QUICKLAUNCH] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425610 pid 77 tid 136] ini get (default) [DESKTOP] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425610 pid 77 tid 136] ini set [DESKTOP] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425625 pid 77 tid 136] ini get [STARTMENU] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=0000000b b=00000000 err=0
+[425625 pid 77 tid 136] ini get (default) [STARTMENU] Shortcut1  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425625 pid 77 tid 136] ini get [QUICKLAUNCH] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=0000000b b=00000000 err=0
+[425640 pid 77 tid 136] ini get (default) [QUICKLAUNCH] Shortcut1  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425640 pid 77 tid 136] ini get (default) [SMPROGRAMS] RelativePathToDir  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425655 pid 77 tid 136] ini get [STARTMENU] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=0000000b b=00000000 err=0
+[425655 pid 77 tid 136] ini get (default) [STARTMENU] Shortcut1  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425655 pid 77 tid 136] ini get [QUICKLAUNCH] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=0000000b b=00000000 err=0
+[425655 pid 77 tid 136] ini get (default) [QUICKLAUNCH] Shortcut1  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[425655 pid 77 tid 136] ini get (default) [SMPROGRAMS] RelativePathToDir  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[427845 pid 135] REXLDR patched D:\TEMP\nsq7.tmp\ShellLink.dll a=02100a03 b=030a0001
+[427845 pid 77 tid 136] REXLDR /PREP D:\TEMP\nsq7.tmp\ShellLink.dll a=00000000 b=00000000 err=0
+[429315 pid 83] REXLDR patched D:\TEMP\nsq7.tmp\ApplicationID.dll a=02100a03 b=030a0001
+[429315 pid 77 tid 136] REXLDR /PREP D:\TEMP\nsq7.tmp\ApplicationID.dll a=00000000 b=00000000 err=0
+[432360 pid 77 tid 136] ini get [STARTMENU] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=0000000b b=00000000 err=0
+[432360 pid 77 tid 136] ini get (default) [STARTMENU] Shortcut1  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[432375 pid 77 tid 136] ini set [STARTMENU] Shortcut1  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[432390 pid 77 tid 136] shell link: save failed  a=80070003 b=00000000 err=3
+[433305 pid 135] REXLDR patched D:\Firefox\default-browser-agent.exe a=02100a03 b=030a0001
+[434115 pid 135] REXLDR patched D:\Firefox\MSVCP140.dll a=02100a03 b=030a0001
+[434160 pid 77 tid 136] REXLDR /PREP D:\Firefox\default-browser-agent.exe a=00000000 b=00000000 err=80
+[434220 pid 77 tid 136] CreateProcess "D:\Firefox\default-browser-agent.exe" register-task 53D9F4F1D7BF8C3A a=04000000 b=00000053 err=80
+[441540 pid 83 tid 135] process end ExitProcess a=00000053 b=00000000 err=127
+[442125 pid 135] REXLDR patched D:\Firefox\firefox.exe a=02100a03 b=030a0001
+[443010 pid 135] REXLDR patched D:\Firefox\mozglue.dll a=02100a03 b=030a0001
+[443160 pid 77 tid 136] REXLDR /PREP D:\Firefox\firefox.exe a=00000000 b=00000000 err=80
+[443430 pid 77 tid 136] CreateProcess "D:\Firefox\firefox.exe" --backgroundtask install a=04000000 b=00000053 err=80
+[445500 pid 83 tid 135] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[445605 pid 83 tid 135] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[446700 pid 83 tid 133] process start D:\Firefox\firefox.exe a=00000601 b=00000053 err=0
+[446745 pid 83 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[446820 pid 83 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[446925 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[447030 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[447360 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[447600 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[447810 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[447930 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[448080 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[448230 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[448410 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[448650 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[449205 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[452565 pid 131] REXLDR patched D:\Firefox\nss3.dll a=02100a03 b=030a0001
+[452610 pid 83 tid 135] REXLDR /PREP D:\Firefox\nss3.dll a=00000000 b=00000000 err=0
+[457455 pid 130] REXLDR patched D:\Firefox\lgpllibs.dll a=02100a03 b=030a0001
+[457470 pid 83 tid 135] REXLDR /PREP D:\Firefox\lgpllibs.dll a=00000000 b=00000000 err=0
+[458010 pid 83 tid 135] REXLDR /PREP D:\Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[528750 pid 130] REXLDR patched D:\Firefox\xul.dll a=02100a03 b=030a0001
+[528840 pid 83 tid 135] REXLDR /PREP D:\Firefox\xul.dll a=00000000 b=00000000 err=0
+[544800 pid 83 tid 130] process start D:\Firefox\firefox.exe a=00000601 b=00000053 err=0
+[544890 pid 83 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[544890 pid 83 tid 131] process start D:\Firefox\firefox.exe a=00000601 b=00000053 err=0
+[545385 pid 83 tid 123] process start D:\Firefox\firefox.exe a=00000601 b=00000053 err=0
+[545505 pid 77 tid 136] ini get [Field 4] State  D:\TEMP\nsq7.tmp\summary.ini a=00000001 b=00000000 err=0
+[545535 pid 135] REXLDR patched D:\TEMP\nsq7.tmp\AppAssocReg.dll a=02100a03 b=030a0001
+[545535 pid 77 tid 136] REXLDR /PREP D:\TEMP\nsq7.tmp\AppAssocReg.dll a=00000000 b=00000000 err=0
+[545640 pid 77 tid 136] ini get (default) [TASKBAR] Migrated  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[545640 pid 77 tid 136] ini set [TASKBAR] Migrated  D:\Firefox\uninstall\shortcuts_log.ini a=00000001 b=00000000 err=0
+[545640 pid 77 tid 136] ini get [STARTMENU] Shortcut0  D:\Firefox\uninstall\shortcuts_log.ini a=0000000b b=00000000 err=0
+[545760 pid 131] REXLDR patched D:\TEMP\nsq7.tmp\InvokeShellVerb.dll a=02100a03 b=030a0001
+[545760 pid 77 tid 136] REXLDR /PREP D:\TEMP\nsq7.tmp\InvokeShellVerb.dll a=00000000 b=00000000 err=0
+[545760 pid 77 tid 136] ini get [TASKBAR] Migrated  D:\Firefox\uninstall\shortcuts_log.ini a=00000004 b=00000000 err=0
+[545790 pid 123] REXLDR patched D:\TEMP\nsq7.tmp\nsJSON.dll a=02100a03 b=030a0001
+[545790 pid 77 tid 136] REXLDR /PREP D:\TEMP\nsq7.tmp\nsJSON.dll a=00000000 b=00000000 err=0
+[545820 pid 77 tid 45] ini set [Settings] NextButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545820 pid 77 tid 45] ini set [Field 2] Bottom  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545820 pid 77 tid 45] ini set [Field 3] Top  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545820 pid 77 tid 45] ini set [Field 2] Text  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545820 pid 77 tid 45] ini set [Field 3] Bottom  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545820 pid 77 tid 45] ini set [Field 3] Text  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] Type  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] Text  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] Left  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] Right  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] Top  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] Bottom  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Field 4] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545835 pid 77 tid 45] ini set [Settings] Numfields  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545850 pid 77 tid 45] ini set [settings] cancelenabled  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545850 pid 77 tid 45] ini get (default) [Settings] Title  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545850 pid 77 tid 45] ini get (default) [Settings] CancelButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545850 pid 77 tid 45] ini get [Settings] NextButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000007 b=00000000 err=0
+[545850 pid 77 tid 45] ini get (default) [Settings] BackButtonText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545850 pid 77 tid 45] ini int [Settings] NumFields  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545850 pid 77 tid 45] ini int [Settings] Rect  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545850 pid 77 tid 45] ini int (default) [Settings] BackEnabled  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545850 pid 77 tid 45] ini int [Settings] CancelEnabled  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545850 pid 77 tid 45] ini int (default) [Settings] CancelShow  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545850 pid 77 tid 45] ini int [Settings] RTL  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545850 pid 77 tid 45] ini get [Field 1] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000006 b=00000000 err=0
+[545850 pid 77 tid 45] ini get [Field 1] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000b b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 1] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 1] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 1] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000022 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 1] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 1] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 1] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 1] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 1] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 1] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 1] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 1] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 1] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 1] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 2] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000005 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 2] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 2] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 2] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 2] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000002b b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 2] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 2] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 2] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 2] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 2] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 2] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 2] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 2] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 2] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 2] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 3] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000005 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 3] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 3] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 3] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 3] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000005e b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 3] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 3] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 3] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 3] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 3] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 3] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 3] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 3] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 3] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 3] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 4] TYPE  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000008 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 4] Flags  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 4] State  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 4] ListItems  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get [Field 4] TEXT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000013 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 4] ROOT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 4] ValidateText  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini get (default) [Field 4] Filter  D:\TEMP\nsq7.tmp\ioSpecial.ini a=0000000d b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 4] LEFT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 4] TOP  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 4] RIGHT  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int [Field 4] BOTTOM  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 4] MinLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545865 pid 77 tid 45] ini int (default) [Field 4] MaxLen  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545880 pid 77 tid 45] ini int (default) [Field 4] TxtColor  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000000 b=00000000 err=0
+[545880 pid 77 tid 45] dialog classic template a=000d00d2 b=40000440 err=87
+[545880 pid 77 tid 45] ini set [Field 1] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545970 pid 77 tid 45] ini set [Field 2] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545970 pid 77 tid 45] ini set [Field 3] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[545970 pid 77 tid 45] ini set [Field 4] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000001 b=00000000 err=0
+[546000 pid 77 tid 45] ini get [Field 2] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000003 b=00000000 err=0
+[546000 pid 77 tid 45] ini get [Field 3] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000003 b=00000000 err=0
+[546015 pid 77 tid 45] ini get [Field 1] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000007 b=00000000 err=0
+[546090 pid 77 tid 45] ini get [Field 4] HWND  D:\TEMP\nsq7.tmp\ioSpecial.ini a=00000003 b=00000000 err=0

@@ -1,0 +1,4 @@
+D:
+cd \DEMO
+A:\MBT.EXE
+copy MBT.TXT MBT2.TXT

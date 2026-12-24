@@ -1,0 +1,81 @@
+[85484 pid 75] REXLDR in place D:\Firefox\firefox.exe a=00000001 b=00000000
+[86406 pid 92 tid 76] process start D:\Firefox\firefox.exe a=00000601 b=0000005c err=0
+[86421 pid 92 tid 76] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[87015 pid 92 tid 76] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=2
+[87078 pid 92 tid 76] LoadLibrary failed C:\WINNT351\System32\cryptbase.dll a=0000007e b=00000800 err=2
+[87234 pid 92 tid 76] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[87328 pid 92 tid 76] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[88062 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[88265 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[88453 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[88640 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[88828 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[89015 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[89203 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[89390 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[89578 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[89765 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[89953 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[90453 pid 92 tid 76] REXLDR /PREP D:\Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[113234 pid 92 tid 76] TLS index for a DLL loaded at run time D:\Firefox\xul.dll a=00000002 b=00000218 err=0
+[113781 pid 92 tid 76] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[113812 pid 92 tid 75] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[113828 pid 92 tid 75] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[114046 pid 92 tid 64] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bef0000 b=00000000 err=127
+[115171 pid 92 tid 76] LoadLibrary failed C:\WINNT351\System32\webauthn.dll a=0000007e b=00000800 err=2
+[115453 pid 92 tid 76] LoadLibrary failed C:\WINNT351\System32\shcore a=0000007e b=00000800 err=2
+[121281 pid 92 tid 127] TLS index for a DLL loaded at run time D:\Firefox\nssckbi.dll a=00000003 b=00000001 err=0
+[127109 pid 92 tid 127] REXLDR /PREP D:\Firefox\firefox.exe a=00000001 b=00000000 err=122
+[127109 pid 92 tid 127] CreateProcess "D:\Firefox\firefox.exe" -contentproc --channel="92.0.1339358106\470311915" -childID 1 -isForBrowser -prefsHandle 1816 -prefMapHandle 2000 -prefsLen 22821 -prefMapSize 243190 -jsInitHandle 484 -jsIni a=00000400 b=000000ac err=122
+[128765 pid 92 tid 76] TLS index for a DLL loaded at run time D:\Firefox\msimg32.dll a=00000004 b=00000004 err=0
+[129578 pid 172 tid 169] process start D:\Firefox\firefox.exe a=00000601 b=000000ac err=0
+[129593 pid 172 tid 169] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[129859 pid 172 tid 169] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=2
+[129859 pid 172 tid 169] LoadLibrary failed C:\WINNT351\System32\cryptbase.dll a=0000007e b=00000800 err=2
+[136265 pid 92 tid 127] REXLDR /PREP D:\Firefox\firefox.exe a=00000001 b=00000000 err=122
+[136265 pid 92 tid 127] CreateProcess "D:\Firefox\firefox.exe" -contentproc --channel="92.1.1677135736\200959740" -childID 2 -isForBrowser -prefsHandle 1744 -prefMapHandle 1588 -prefsLen 27441 -prefMapSize 243190 -jsInitHandle 484 -jsIni a=00000400 b=000000a5 err=122
+[138562 pid 165 tid 171] process start D:\Firefox\firefox.exe a=00000601 b=000000a5 err=0
+[138593 pid 165 tid 171] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[138953 pid 172 tid 169] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[139250 pid 165 tid 171] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=2
+[139250 pid 165 tid 171] LoadLibrary failed C:\WINNT351\System32\cryptbase.dll a=0000007e b=00000800 err=2
+[139859 pid 172 tid 169] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[148171 pid 165 tid 171] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[150843 pid 92 tid 127] REXLDR /PREP D:\Firefox\firefox.exe a=00000001 b=00000000 err=122
+[150843 pid 92 tid 127] CreateProcess "D:\Firefox\firefox.exe" -contentproc --channel="92.2.1990008252\1045291359" -childID 3 -isForBrowser -prefsHandle 2536 -prefMapHandle 1612 -prefsLen 27441 -prefMapSize 243190 -jsInitHandle 484 -jsIn a=00000400 b=000000d6 err=122
+[151343 pid 214 tid 213] process start D:\Firefox\firefox.exe a=00000601 b=000000d6 err=0
+[151359 pid 214 tid 213] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[152140 pid 214 tid 213] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=2
+[152171 pid 214 tid 213] LoadLibrary failed C:\WINNT351\System32\cryptbase.dll a=0000007e b=00000800 err=2
+[152734 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[152953 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[153187 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[153421 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[153625 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[153859 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[154125 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[154359 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[154562 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[154796 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[155046 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[155437 pid 214 tid 213] REXLDR /PREP D:\Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[157156 pid 214 tid 213] TLS index for a DLL loaded at run time D:\Firefox\xul.dll a=00000002 b=00000218 err=0
+[157656 pid 214 tid 213] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[157734 pid 214 tid 209] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[157828 pid 214 tid 209] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[157859 pid 214 tid 213] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[158531 pid 214 tid 213] LoadLibrary failed C:\WINNT351\System32\webauthn.dll a=0000007e b=00000800 err=2
+[159656 pid 214 tid 213] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bef0000 b=00000000 err=127
+[163937 pid 92 tid 127] REXLDR /PREP D:\Firefox\firefox.exe a=00000001 b=00000000 err=122
+[163953 pid 92 tid 127] CreateProcess "D:\Firefox\firefox.exe" -contentproc --channel="92.3.927515457\1503810564" -childID 4 -isForBrowser -prefsHandle 2772 -prefMapHandle 2780 -prefsLen 25178 -prefMapSize 243190 -jsInitHandle 484 -jsIni a=00000400 b=000000a8 err=122
+[164265 pid 168 tid 78] process start D:\Firefox\firefox.exe a=00000601 b=000000a8 err=0
+[164281 pid 168 tid 78] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[164500 pid 168 tid 78] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=2
+[164515 pid 168 tid 78] LoadLibrary failed C:\WINNT351\System32\cryptbase.dll a=0000007e b=00000800 err=2
+[165500 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[167140 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[167796 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[168812 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[169546 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[171046 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[175328 pid 168 tid 78] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0

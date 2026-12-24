@@ -1,0 +1,633 @@
+The target architecture is set to "i386".
+0x8015e4ea in ?? ()
+Breakpoint 1 at 0x3c02636c
+Breakpoint 2 at 0x3c026471
+Breakpoint 3 at 0x3c02563a
+Breakpoint 4 at 0x3c029107
+Breakpoint 5 at 0x3c029249
+Breakpoint 6 at 0x3c03200f
+Breakpoint 7 at 0x3c018181
+Breakpoint 8 at 0x3c024a1f
+Breakpoint 9 at 0x3c023df2
+Breakpoint 10 at 0x3c016ee8
+Breakpoint 11 at 0x3c023423
+Breakpoint 12 at 0x3c022288
+Breakpoint 13 at 0x3c021c13
+Breakpoint 14 at 0x3c0242e6
+Breakpoint 15 at 0x3c026503
+Breakpoint 16 at 0x3c01825c
+Breakpoint 17 at 0x3c020b60
+no InvalidateRgn
+no InvalidateRect
+no BeginPaint
+Breakpoint 18 at 0x3c023868
+
+Breakpoint 4, 0x3c029107 in ?? ()
+CALL ExtTextOutW from 3a2f7a53 67026d 0 0 2 10aec28 0 0 0
+
+Breakpoint 1, 0x3c02636c in ?? ()
+CALL BitBlt from 3a2f8583 1028d 0 0 48 21 67026d 16 34 cc0020
+
+Breakpoint 1, 0x3c02636c in ?? ()
+CALL BitBlt from 3a2f8583 67026d 16 34 48 21 1028d 0 0 cc0020
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+CALL ExtTextOutW from 3a2f7a53 67026d 0 0 2 10aec28 0 0 0
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 4, 0x3c029107 in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+
+Breakpoint 1, 0x3c02636c in ?? ()
+hits 300 in 82 s
+N 286 BitBlt
+N 14 ExtTextOutW
+F 286 BitBlt 3a2f8583
+F 14 ExtTextOutW 3a2f7a53
+[Inferior 1 (process 1) detached]

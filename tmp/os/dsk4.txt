@@ -1,0 +1,306 @@
+GetVersion 1DB10106  SETUPAPI yes  CFGMGR32 yes
+
+== interfaces DISK: list
+  0:
+    path \\?\esdi#generic_ide__disk_type95_#mf&child0000&pci&ven_8086&dev_7010&bus_00&dev_01&func_0100#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 0 partition 0
+    device ESDI\GENERIC_IDE__DISK_TYPE95_\MF&CHILD0000&PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_0100  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             GENERIC IDE  DISK TYPE95
+      HARDWAREID             GENERIC_IDE__DISK_TYPE95_ | GenDisk | ESDI\GENERIC_IDE__DISK_TYPE95_
+      SERVICE                disk
+      CLASS                  DiskDrive
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 DiskDrive\0006
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           GENERIC IDE  DISK TYPE95
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        ESDI
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      parent MF\CHILD0000\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01  [status 01800008 problem 0]
+      parent PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  STORAGE\VOLUME\1&30A96598&0&SIGNATUREA856A856OFFSET7E00LENGTH3FFB8200  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces CDROM: list
+  devices: 0, then error 259
+
+== interfaces PARTITION: list
+  devices: 0, then error 259
+
+== interfaces VOLUME: list
+  0:
+    path \\?\storage#volume#1&30a96598&0&signaturea856a856offset7e00length3ffb8200#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 0 partition 1
+    device STORAGE\VOLUME\1&30A96598&0&SIGNATUREA856A856OFFSET7E00LENGTH3FFB8200  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        STORAGE
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      parent ESDI\GENERIC_IDE__DISK_TYPE95_\MF&CHILD0000&PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_0100  [status 01800008 problem 0]
+      parent MF\CHILD0000\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01  [status 01800008 problem 0]
+      parent PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces FLOPPY: list
+  devices: 0, then error 259
+
+== interfaces STORAGEPORT: list
+  0:
+    path \\?\pci#ven_8086&dev_7010#bus_00&dev_01&func_01#{2accfe60-c130-11d2-b082-00a0c91efb8b}  flags 1
+    open (no access): error 53
+    device PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01  class {4D36E96A-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Standard Dual PCI IDE Controller
+      HARDWAREID             PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4 | PCI\VEN_8086&DEV_7010
+      COMPATIBLEIDS          PCI\CC_010180 | PCI\CC_0101
+      CLASS                  hdc
+      CLASSGUID              {4D36E96A-E325-11CE-BFC1-08002BE10318}
+      DRIVER                 hdc\0000
+      CONFIGFLAGS            00000000
+      MFG                    (Standard hard disk drivers)
+      LOCATION_INFORMATION   PCI bus 0, device 1, function 1
+      UI_NUMBER              00000001
+      BUSTYPEGUID            type 3, 16 bytes {C8EBDFB0-B510-11D0-80E5-00A0C92542E3}
+      LEGACYBUSTYPE          00000005
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        PCI
+      ADDRESS                00010001
+      INSTALL_STATE          00000000
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  MF\CHILD0000\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01  [status 01800008 problem 0]
+      child  MF\CHILD0001\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_DEVICE: list
+  0:
+    path \\?\usb#vid_46f4&pid_0001#rex00000001#{a5dcbf10-6530-11d2-901f-00c04fb951ed}  flags 1
+    open (no access): error 53
+    device USB\VID_46F4&PID_0001\REX00000001  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             USB Mass Storage Device
+      HARDWAREID             USB\VID_46F4&PID_0001&REV_0000 | USB\VID_46F4&PID_0001
+      COMPATIBLEIDS          USB\Class_08&SubClass_06&Prot_50 | USB\Class_08&SubClass_06 | USB\Class_08
+      SERVICE                USBSTOR
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      CONFIGFLAGS            00000000
+      MFG                    QEMU
+      LOCATION_INFORMATION   Port_#0001.Hub_#0001
+      CAPABILITIES           00000094
+      BUSTYPEGUID            type 3, 16 bytes {9D7DEBBC-C85D-11D1-9EB4-006008C3A19A}
+      LEGACYBUSTYPE          0000000F
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        USB
+      ADDRESS                00000001
+      REMOVAL_POLICY         00000003
+      REMOVAL_POLICY_HW      00000003
+      INSTALL_STATE          00000000
+      parent USB\ROOT_HUB\4&73B87F0B&0  [status 01800008 problem 0]
+      parent PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_\REX00000001&0  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_HUB: list
+  0:
+    path \\?\usb#root_hub#4&73b87f0b&0#{f18a0e88-c30c-11d0-8815-00a0c906bed8}  flags 1
+    open; device number: error 50
+    device USB\ROOT_HUB\4&73B87F0B&0  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             USB Root Hub
+      HARDWAREID             USB\ROOT_HUB&VID8086&PID7020 | USB\ROOT_HUB
+      SERVICE                usbhub
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard USB Host Controller)
+      CAPABILITIES           00000000
+      BUSTYPEGUID            type 3, 16 bytes {9D7DEBBC-C85D-11D1-9EB4-006008C3A19A}
+      LEGACYBUSTYPE          0000000F
+      ENUMERATOR_NAME        USB
+      INSTALL_STATE          00000000
+      parent PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  USB\VID_46F4&PID_0001\REX00000001  [status 01804008 problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_HC: list
+  0:
+    path \\?\pci#ven_8086&dev_7020#bus_00&dev_03&func_00#{3abf6f2d-71c4-462a-8a92-1e6861e6af27}  flags 1
+    open; device number: error 50
+    device PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             WINUSB USB 1.1 UHCI Universal Host Controller
+      HARDWAREID             PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01 | PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4 | PCI\VEN_8086&DEV_7020&REV_01 | PCI\VEN_8086&DEV_7020
+      COMPATIBLEIDS          PCI\CC_0C03
+      SERVICE                usbuhci
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      DRIVER                 USB\0000
+      CONFIGFLAGS            00000000
+      MFG                    WINDRV
+      LOCATION_INFORMATION   PCI bus 0, device 3, function 0
+      UI_NUMBER              00000003
+      BUSTYPEGUID            type 3, 16 bytes {C8EBDFB0-B510-11D0-80E5-00A0C92542E3}
+      LEGACYBUSTYPE          00000005
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        PCI
+      ADDRESS                00030000
+      INSTALL_STATE          00000000
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  USB\ROOT_HUB\4&73B87F0B&0  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== class DiskDrive: 
+  ESDI\GENERIC_IDE__DISK_TYPE95_\MF&CHILD0000&PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_0100
+  ESDI\WINUSB__QEMU_QEMU_HARDDI1\WINUSB&VID_46F4&PID_0001&B00D03F0P100
+  USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_\REX00000001&0
+
+== class CDROM: 
+
+== class FloppyDisk: 
+
+== class Volume: 
+  STORAGE\VOLUME\1&30A96598&0&SIGNATUREA856A856OFFSET7E00LENGTH3FFB8200
+
+== class USB: 
+  PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00
+  USB\ROOT_HUB\4&73B87F0B&0
+  USB\VID_46F4&PID_0001\REX00000001
+
+== class hdc: 
+  MF\CHILD0000\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01
+  MF\CHILD0001\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01
+  PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01
+
+== class SCSIAdapter: 
+
+== ids of service USBSTOR: size 0, length 35, list 0: USB\VID_46F4&PID_0001\REX00000001
+
+== ids of service UASPSTOR: size 0, length 2, list 0: 
+
+== ids of service disk: size 0, length 220, list 0: ESDI\GENERIC_IDE__DISK_TYPE95_\MF&CHILD0000&PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_0100 | ESDI\WINUSB__QEMU_QEMU_HARDDI1\WINUSB&VID_46F4&PID_0001&B00D03F0P100 | USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_\REX00000001&0
+
+== ids of service usbhub: size 0, length 27, list 0: USB\ROOT_HUB\4&73B87F0B&0
+
+== ids of service cdrom: size 0, length 2, list 0: 
+
+== ids of service usbccgp: size 0, length 2, list 0: 
+
+== ids of enumerator USB: size 0, length 61, list 0: USB\ROOT_HUB\4&73B87F0B&0 | USB\VID_46F4&PID_0001\REX00000001
+
+== ids of enumerator USBSTOR: size 0, length 61, list 0: USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_\REX00000001&0
+
+== ids of enumerator STORAGE: size 0, length 71, list 0: STORAGE\VOLUME\1&30A96598&0&SIGNATUREA856A856OFFSET7E00LENGTH3FFB8200
+
+== ids of enumerator PCI: size 0, length 265, list 0: PCI\VEN_8086&DEV_1237\BUS_00&DEV_00&FUNC_00 | PCI\VEN_8086&DEV_7000\BUS_00&DEV_01&FUNC_00 | PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01 | PCI\VEN_8086&DEV_7113\BUS_00&DEV_01&FUNC_03 | PCI\VEN_1234&DEV_1111\BUS_00&DEV_02&FUNC_00 | PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00
+
+== \\.\PhysicalDrive0: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 1 (error 0)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 520 media 12 heads 64 sectors 63 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 1073479680 (32 bytes)
+  DISK_GET_LENGTH_INFO         1073479680
+  STORAGE_GET_HOTPLUG_INFO     media removable 0 media hotplug 0 device hotplug 0 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 3 type 0 removable 0 queueing 0 vendor 'GENERIC ' product 'IDE  DISK TYPE95' revision '    ' serial '(none)' (71 of 71 bytes)
+    header only: version 40 size 71 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1      error 1
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature A856A856
+  DISK_GET_DRIVE_LAYOUT_EX     style 0, 4 entries, signature A856A856 (624 bytes)
+    style 0 start 32256 length 1073447424 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 63
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 0 length 1073479680 number 0 rewrite 0 type 00 boot 0 recognized 0 hidden 0
+  SCSI_GET_ADDRESS             error 1
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             yes
+  DISK_UPDATE_PROPERTIES       yes
+  sector 0: 512 bytes, signature, mark: 56 A8 56 A8
+
+== \\.\PhysicalDrive1: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive2: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive3: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive4: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive5: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive6: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive7: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive8: without access no, read no
+  errors 2, 2
+
+== volumes by name
+\\?\Volume{52455856-0000-0000-0000-000000000043}\  on C:\
+  type no root  device: error 126
+  volume information: error 53
+  size 1073152000 free 275644416
+  open for reading: error 53
+  open: error 53
+\\?\Volume{52455856-0000-0000-0000-000000000044}\  on D:\
+  type no root  device: error 126
+  volume information: error 53
+  size 267104256 free 267100160
+  open for reading: error 53
+  open: error 53
+FindNextVolume: error 18
+
+== drive letters: mask 0000000C, strings 8: C:\ | D:\
+C:\  \\?\Volume{52455856-0000-0000-0000-000000000043}\
+  type fixed  device: error 126
+  label 'WIN95RTM' serial E14D1670 names 255 flags 00004006 file system FAT
+  size 1073152000 free 275644416
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 0 start 32256 length 1073447424
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 32256 length 1073447424 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 63
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 1073447424
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 0 vendor 'GENERIC ' product 'IDE  DISK TYPE95'
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MSWIN4.0'
+D:\  \\?\Volume{52455856-0000-0000-0000-000000000044}\
+  type fixed  device: error 126
+  label 'REXSTICK' serial 5258E001 names 255 flags 00004006 file system FAT
+  size 267104256 free 267100160
+  STORAGE_GET_DEVICE_NUMBER    error 1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 267386880
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 0 vendor 'WINUSB  ' product 'QEMU QEMU HARDDI'
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'mkfs.fat'
+
+== hubs: 1
+\\?\usb#root_hub#4&73b87f0b&0#{f18a0e88-c30c-11d0-8815-00a0c906bed8}: open
+  USB_GET_NODE_INFORMATION: error 50
+
+end

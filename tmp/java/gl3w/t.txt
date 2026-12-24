@@ -1,0 +1,24 @@
+first context                      ok   2.1 Mesa 8.0.5
+context of version 3.2, core       ok   
+version                            ok   3.3 (Core Profile) Mesa 24.3.3 | softpipe | GLSL 3.30
+extensions one by one              ok   191 extensions, the first GL_3DFX_texture_compression_FXT1
+vertex shader (GLSL 1.50)          ok   
+fragment shader (GLSL 1.50)        ok   
+program linked                     ok   
+texture x light map                ok   0F3C1E, expected 0F3C1E
+texture x colour                   ok   200000, expected 200000
+depth test                         ok   208040, expected 208040
+fog in the shader                  ok   7F99E5
+framebuffer object                 ok   status 8CD5
+picture blown up from it           ok   336699, expected 336699
+mapped vertices                    ok   006600, expected 006600
+fence                              ok   911A
+vertex shader (GLSL 1.50)          ok   
+geometry shader (GLSL 1.50)        ok   
+fragment shader (GLSL 1.50)        ok   
+program with a geometry shader     ok   
+its first instance                 ok   FF0000, expected FF0000
+its second instance                ok   FF00FF, expected FF00FF
+no error left                      ok   0000
+SwapBuffers                        ok   
+23 ok, 0 failed

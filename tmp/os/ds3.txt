@@ -1,0 +1,660 @@
+GetVersion 1DB10106  SETUPAPI yes  CFGMGR32 yes
+
+== interfaces DISK: list
+  0:
+    path \\?\scsi#disk&ven_qemu_har&prod_ddisk&rev_2.5+#4&3c4ca689&0&000000#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 0 partition 0
+    device SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&3C4CA689&0&000000  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Disk drive
+      HARDWAREID             SCSI\DiskQEMU_HARDDISK___________2.5+ | SCSI\DiskQEMU_HARDDISK___________ | SCSI\DiskQEMU_HAR | SCSI\QEMU_HARDDISK___________2 | QEMU_HARDDISK___________2 | GenDisk
+      COMPATIBLEIDS          SCSI\Disk | SCSI\RAW
+      SERVICE                disk
+      CLASS                  DiskDrive
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           QEMU HAR DDISK SCSI Disk Device
+      LOCATION_INFORMATION   Bus Number 0, Target Id 0, LUN 0
+      PDO_NAME               \Device\Harddisk0\Partition0
+      CAPABILITIES           00000000
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        SCSI
+      ADDRESS                00000000
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      LOCATION_PATHS         PCIROOT(0)#PCI(0101)#SCSI(P00T00L00)
+      parent PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4&REV_00\3&267A616A&0&09  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  1:
+    path \\?\scsi#disk&ven_qemu_har&prod_ddisk&rev_2.5+#4&3c4ca689&0&000100#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 1 partition 0
+    device SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&3C4CA689&0&000100  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Disk drive
+      HARDWAREID             SCSI\DiskQEMU_HARDDISK___________2.5+ | SCSI\DiskQEMU_HARDDISK___________ | SCSI\DiskQEMU_HAR | SCSI\QEMU_HARDDISK___________2 | QEMU_HARDDISK___________2 | GenDisk
+      COMPATIBLEIDS          SCSI\Disk | SCSI\RAW
+      SERVICE                disk
+      CLASS                  DiskDrive
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           QEMU HAR DDISK SCSI Disk Device
+      LOCATION_INFORMATION   Bus Number 0, Target Id 1, LUN 0
+      PDO_NAME               \Device\Harddisk1\Partition0
+      CAPABILITIES           00000000
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        SCSI
+      ADDRESS                00010000
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      LOCATION_PATHS         PCIROOT(0)#PCI(0101)#SCSI(P00T01L00)
+      parent PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4&REV_00\3&267A616A&0&09  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  2:
+    path \\?\usbstor#disk&ven_qemu&prod_qemu_harddisk&rev_2.5+#rex00000001&0#{53f56307-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 2 partition 0
+    device USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\REX00000001&0  class {4D36E967-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Disk drive
+      HARDWAREID             USBSTOR\DiskQEMU____QEMU_HARDDISK___2.5+ | USBSTOR\DiskQEMU____QEMU_HARDDISK___ | USBSTOR\DiskQEMU____ | USBSTOR\QEMU____QEMU_HARDDISK___2 | QEMU____QEMU_HARDDISK___2 | USBSTOR\GenDisk | GenDisk
+      COMPATIBLEIDS          USBSTOR\Disk | USBSTOR\RAW
+      SERVICE                disk
+      CLASS                  DiskDrive
+      CLASSGUID              {4D36E967-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard disk drives)
+      FRIENDLYNAME           QEMU QEMU HARDDISK USB Device
+      PDO_NAME               \Device\Harddisk2\Partition0
+      CAPABILITIES           00000010
+      ENUMERATOR_NAME        USBSTOR
+      REMOVAL_POLICY         00000003
+      REMOVAL_POLICY_HW      00000003
+      INSTALL_STATE          00000000
+      parent USB\VID_46F4&PID_0001\REX00000001  [status 01804008 problem 0]
+      parent USB\ROOT_HUB\4&5D5EF269&0  [status 01800008 problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&18  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  STORAGE\REMOVABLEMEDIA\7&ACECCC89&0&RM  [status 01800008 problem 0]
+  devices: 3, then error 259
+
+== interfaces CDROM: list
+  devices: 0, then error 259
+
+== interfaces PARTITION: list
+  devices: 0, then error 259
+
+== interfaces VOLUME: list
+  0:
+    path \\?\fdc#generic_floppy_drive#5&e8ded8cc&0&0#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open; device number: error 1
+    device FDC\GENERIC_FLOPPY_DRIVE\5&E8DED8CC&0&0  class {4D36E980-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Floppy disk drive
+      HARDWAREID             FDC\GENERIC_FLOPPY_DRIVE
+      COMPATIBLEIDS          GenFloppyDisk
+      SERVICE                flpydisk
+      CLASS                  FloppyDisk
+      CLASSGUID              {4D36E980-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard floppy disk drives)
+      PDO_NAME               \device\floppy0
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        FDC
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  1:
+    path \\?\storage#volume#1&30a96598&0&signatured66b3581offset7e00length18ea4200#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 0 partition 1
+    device STORAGE\VOLUME\1&30A96598&0&SIGNATURED66B3581OFFSET7E00LENGTH18EA4200  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\Harddisk0\Partition1
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        STORAGE
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      parent ROOT\FTDISK\0000  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  2:
+    path \\?\storage#volume#1&30a96598&0&signature0offset7e00length7c867e00#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 1 partition 1
+    device STORAGE\VOLUME\1&30A96598&0&SIGNATURE0OFFSET7E00LENGTH7C867E00  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\Volume
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\Harddisk1\Partition1
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        STORAGE
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      parent ROOT\FTDISK\0000  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  3:
+    path \\?\storage#removablemedia#7&aceccc89&0&rm#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open: device type 7 number 2 partition 1
+    device STORAGE\REMOVABLEMEDIA\7&ACECCC89&0&RM  class {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      DEVICEDESC             Generic volume
+      HARDWAREID             STORAGE\RemovableMedia
+      CLASS                  Volume
+      CLASSGUID              {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+      CONFIGFLAGS            00000000
+      MFG                    Microsoft
+      PDO_NAME               \Device\Harddisk2\Partition1
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        STORAGE
+      REMOVAL_POLICY         00000003
+      REMOVAL_POLICY_HW      00000003
+      INSTALL_STATE          00000000
+      parent USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\REX00000001&0  [status 01800008 problem 0]
+      parent USB\VID_46F4&PID_0001\REX00000001  [status 01804008 problem 0]
+      parent USB\ROOT_HUB\4&5D5EF269&0  [status 01800008 problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&18  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  devices: 4, then error 259
+
+== interfaces FLOPPY: list
+  0:
+    path \\?\fdc#generic_floppy_drive#5&e8ded8cc&0&0#{53f56311-b6bf-11d0-94f2-00a0c91efb8b}  flags 1
+    open; device number: error 1
+    device FDC\GENERIC_FLOPPY_DRIVE\5&E8DED8CC&0&0  class {4D36E980-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Floppy disk drive
+      HARDWAREID             FDC\GENERIC_FLOPPY_DRIVE
+      COMPATIBLEIDS          GenFloppyDisk
+      SERVICE                flpydisk
+      CLASS                  FloppyDisk
+      CLASSGUID              {4D36E980-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard floppy disk drives)
+      PDO_NAME               \device\floppy0
+      CAPABILITIES           00000000
+      ENUMERATOR_NAME        FDC
+      REMOVAL_POLICY         00000001
+      REMOVAL_POLICY_HW      00000001
+      INSTALL_STATE          00000000
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces STORAGEPORT: list
+  0:
+    path \\?\pci#ven_8086&dev_7010&subsys_11001af4&rev_00#3&267a616a&0&09#{2accfe60-c130-11d2-b082-00a0c91efb8b}  flags 1
+    open (no access): error 2
+    device PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4&REV_00\3&267A616A&0&09  class {4D36E96A-E325-11CE-BFC1-08002BE10318}
+      DEVICEDESC             Standard Dual Channel PCI IDE Controller
+      HARDWAREID             PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4&REV_00 | PCI\VEN_8086&DEV_7010&SUBSYS_11001AF4 | PCI\VEN_8086&DEV_7010&CC_010180 | PCI\VEN_8086&DEV_7010&CC_0101
+      COMPATIBLEIDS          PCI\VEN_8086&DEV_7010&REV_00 | PCI\VEN_8086&DEV_7010 | PCI\VEN_8086&CC_010180 | PCI\VEN_8086&CC_0101 | PCI\VEN_8086 | PCI\CC_010180 | PCI\CC_0101
+      CLASS                  hdc
+      CLASSGUID              {4D36E96A-E325-11CE-BFC1-08002BE10318}
+      CONFIGFLAGS            00000000
+      MFG                    Intel Corporation
+      LOCATION_INFORMATION   PCI bus 0, device 1, function 1
+      CAPABILITIES           00000020
+      UI_NUMBER              00000001
+      BUSTYPEGUID            type 3, 16 bytes {C8EBDFB0-B510-11D0-80E5-00A0C92542E3}
+      LEGACYBUSTYPE          00000005
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        PCI
+      ADDRESS                00010001
+      INSTALL_STATE          00000000
+      LOCATION_PATHS         PCIROOT(0)#PCI(0101)
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&3C4CA689&0&000000  [status 01800008 problem 0]
+      child  SCSI\DISK&VEN_QEMU_HAR&PROD_DDISK&REV_2.5+\4&3C4CA689&0&000100  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_DEVICE: list
+  0:
+    path \\?\usb#vid_46f4&pid_0001#rex00000001#{a5dcbf10-6530-11d2-901f-00c04fb951ed}  flags 1
+    open (no access): error 2
+    device USB\VID_46F4&PID_0001\REX00000001  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             USB Mass Storage Device
+      HARDWAREID             USB\VID_46F4&PID_0001&REV_0000 | USB\VID_46F4&PID_0001
+      COMPATIBLEIDS          USB\Class_08&SubClass_06&Prot_50 | USB\Class_08&SubClass_06 | USB\Class_08
+      SERVICE                USBSTOR
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      CONFIGFLAGS            00000000
+      MFG                    QEMU
+      LOCATION_INFORMATION   Port_#0001.Hub_#0001
+      CAPABILITIES           00000094
+      BUSTYPEGUID            type 3, 16 bytes {9D7DEBBC-C85D-11D1-9EB4-006008C3A19A}
+      LEGACYBUSTYPE          0000000F
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        USB
+      ADDRESS                00000001
+      REMOVAL_POLICY         00000003
+      REMOVAL_POLICY_HW      00000003
+      INSTALL_STATE          00000000
+      LOCATION_PATHS         PCIROOT(0)#PCI(0300)#USBROOT(0)#USB(1)
+      parent USB\ROOT_HUB\4&5D5EF269&0  [status 01800008 problem 0]
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&18  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  USBSTOR\DISK&VEN_QEMU&PROD_QEMU_HARDDISK&REV_2.5+\REX00000001&0  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_HUB: list
+  0:
+    path \\?\usb#root_hub#4&5d5ef269&0#{f18a0e88-c30c-11d0-8815-00a0c906bed8}  flags 1
+    open; device number: error 1
+    device USB\ROOT_HUB\4&5D5EF269&0  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             USB Root Hub
+      HARDWAREID             USB\ROOT_HUB&VID8086&PID7020 | USB\ROOT_HUB
+      SERVICE                usbhub
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      CONFIGFLAGS            00000000
+      MFG                    (Standard USB Host Controller)
+      CAPABILITIES           00000000
+      BUSTYPEGUID            type 3, 16 bytes {9D7DEBBC-C85D-11D1-9EB4-006008C3A19A}
+      LEGACYBUSTYPE          0000000F
+      ENUMERATOR_NAME        USB
+      INSTALL_STATE          00000000
+      LOCATION_PATHS         PCIROOT(0)#PCI(0300)#USBROOT(0)
+      parent PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&18  [status 01800008 problem 0]
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  USB\VID_46F4&PID_0001\REX00000001  [status 01804008 problem 0]
+  devices: 1, then error 259
+
+== interfaces USB_HC: list
+  0:
+    path \\?\pci#ven_8086&dev_7020&subsys_11001af4&rev_01#3&267a616a&0&18#{3abf6f2d-71c4-462a-8a92-1e6861e6af27}  flags 1
+    open; device number: error 1
+    device PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01\3&267A616A&0&18  class {36FC9E60-C465-11CF-8056-444553540000}
+      DEVICEDESC             Standard Universal PCI to USB Host Controller
+      HARDWAREID             PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01 | PCI\VEN_8086&DEV_7020&SUBSYS_11001AF4 | PCI\VEN_8086&DEV_7020&CC_0C0300 | PCI\VEN_8086&DEV_7020&CC_0C03
+      COMPATIBLEIDS          PCI\VEN_8086&DEV_7020&REV_01 | PCI\VEN_8086&DEV_7020 | PCI\VEN_8086&CC_0C0300 | PCI\VEN_8086&CC_0C03 | PCI\VEN_8086 | PCI\CC_0C0300 | PCI\CC_0C03
+      SERVICE                usbuhci
+      CLASS                  USB
+      CLASSGUID              {36FC9E60-C465-11CF-8056-444553540000}
+      CONFIGFLAGS            00000000
+      MFG                    Intel Corporation
+      LOCATION_INFORMATION   PCI bus 0, device 3, function 0
+      CAPABILITIES           00000020
+      UI_NUMBER              00000003
+      BUSTYPEGUID            type 3, 16 bytes {C8EBDFB0-B510-11D0-80E5-00A0C92542E3}
+      LEGACYBUSTYPE          00000005
+      BUSNUMBER              00000000
+      ENUMERATOR_NAME        PCI
+      ADDRESS                00030000
+      INSTALL_STATE          00000000
+      LOCATION_PATHS         PCIROOT(0)#PCI(0300)
+      parent HTREE\ROOT\0  [status 01800008 problem 0]
+      child  USB\ROOT_HUB\4&5D5EF269&0  [status 01800008 problem 0]
+  devices: 1, then error 259
+
+== class DiskDrive: 
+
+== class CDROM: 
+
+== class FloppyDisk: 
+
+== class Volume: 
+
+== class USB: 
+
+== class hdc: 
+
+== class SCSIAdapter: 
+  ROOT\LEGACY_ATAPI\0000
+
+== ids of service USBSTOR: size 4, length 0
+
+== ids of service UASPSTOR: size 4, length 0
+
+== ids of service disk: size 4, length 0
+
+== ids of service usbhub: size 4, length 0
+
+== ids of service cdrom: size 4, length 0
+
+== ids of service usbccgp: size 4, length 0
+
+== ids of enumerator USB: size 4, length 0
+
+== ids of enumerator USBSTOR: size 4, length 0
+
+== ids of enumerator STORAGE: size 4, length 0
+
+== ids of enumerator PCI: size 4, length 0
+
+== \\.\PhysicalDrive0: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 1 (error 1)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 810 media 12 heads 16 sectors 63 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 418037760 (32 bytes)
+  DISK_GET_LENGTH_INFO         418037760
+  STORAGE_GET_HOTPLUG_INFO     media removable 0 media hotplug 0 device hotplug 0 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   device type 7, 1 media: [type 512 characteristics 80000008 bytes 63]
+  STORAGE_QUERY_PROPERTY 0     bus 3 type 0 removable 0 queueing 0 vendor 'QEMU HAR' product 'DDISK' revision '2.5+' serial '(none)' (60 of 60 bytes)
+    header only: version 40 size 60 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 65536 pages 16 align 0 bus 3 version 1.0
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature D66B3581
+  DISK_GET_DRIVE_LAYOUT_EX     style 0, 4 entries, signature D66B3581 (624 bytes)
+    style 0 start 32256 length 418005504 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 63
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 0 length 418037760 number 0 rewrite 0 type 00 boot 0 recognized 0 hidden 0
+  SCSI_GET_ADDRESS             port 0 bus 0 target 0 unit 0
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             error 1117
+  DISK_UPDATE_PROPERTIES       yes
+  sector 0: 512 bytes, signature, mark: 81 35 6B D6
+
+== \\.\PhysicalDrive1: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 1 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 1 (error 1)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 1012 media 12 heads 64 sectors 63 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 2089221120 (32 bytes)
+  DISK_GET_LENGTH_INFO         2089221120
+  STORAGE_GET_HOTPLUG_INFO     media removable 0 media hotplug 0 device hotplug 0 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   device type 7, 1 media: [type 512 characteristics 80000008 bytes 63]
+  STORAGE_QUERY_PROPERTY 0     bus 3 type 0 removable 0 queueing 0 vendor 'QEMU HAR' product 'DDISK' revision '2.5+' serial '(none)' (60 of 60 bytes)
+    header only: version 40 size 60 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 65536 pages 16 align 0 bus 3 version 1.0
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature 00000000
+  DISK_GET_DRIVE_LAYOUT_EX     style 0, 4 entries, signature 00000000 (624 bytes)
+    style 0 start 32256 length 2089188864 number 1 rewrite 0 type 06 boot 0 recognized 1 hidden 63
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 0 length 2089221120 number 0 rewrite 0 type 00 boot 0 recognized 0 hidden 0
+  SCSI_GET_ADDRESS             port 0 bus 0 target 1 unit 0
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             error 1117
+  DISK_UPDATE_PROPERTIES       yes
+  sector 0: 512 bytes, signature, mark: 00 00 00 00
+
+== \\.\PhysicalDrive2: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 2 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 1 (error 1)
+  DISK_GET_DRIVE_GEOMETRY      cylinders 256 media 11 heads 64 sectors 32 bytes 512
+  DISK_GET_DRIVE_GEOMETRY_EX   media 11 size 268435456 (32 bytes)
+  DISK_GET_LENGTH_INFO         268435456
+  STORAGE_GET_HOTPLUG_INFO     media removable 1 media hotplug 0 device hotplug 1 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   device type 7, 1 media: [type 512 characteristics 80000008 bytes 32]
+  STORAGE_QUERY_PROPERTY 0     bus 7 type 0 removable 1 queueing 0 vendor 'QEMU' product 'QEMU HARDDISK' revision '2.5+' serial 'REX00000001' (76 of 76 bytes)
+    header only: version 40 size 76 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 1048576 pages 257 align 1 bus 7 version 1.0
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        4 entries, signature 5258E001
+  DISK_GET_DRIVE_LAYOUT_EX     style 0, 4 entries, signature 5258E001 (624 bytes)
+    style 0 start 1048576 length 267386880 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 2048
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 0 length 268435456 number 0 rewrite 0 type 00 boot 0 recognized 0 hidden 0
+  SCSI_GET_ADDRESS             port 2 bus 0 target 0 unit 0
+  STORAGE_CHECK_VERIFY         yes
+  STORAGE_CHECK_VERIFY2        yes
+  DISK_CHECK_VERIFY            yes
+  DISK_IS_WRITABLE             yes
+  DISK_UPDATE_PROPERTIES       yes
+  sector 0: 512 bytes, signature, mark: 01 E0 58 52
+
+== \\.\PhysicalDrive3: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 3 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 0 (error 1)
+  DISK_GET_DRIVE_GEOMETRY      error 21
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  DISK_GET_LENGTH_INFO         error 1
+  STORAGE_GET_HOTPLUG_INFO     media removable 1 media hotplug 0 device hotplug 1 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 7 type 0 removable 1 queueing 0 vendor '(none)' product '(none)' revision '(none)' serial '(none)' (40 of 40 bytes)
+    header only: version 40 size 40 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 1048576 pages 257 align 1 bus 7 version 2.0
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        error 87
+  DISK_GET_DRIVE_LAYOUT_EX     error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  SCSI_GET_ADDRESS             port 2 bus 0 target 1 unit 0
+  STORAGE_CHECK_VERIFY         error 21
+  STORAGE_CHECK_VERIFY2        error 1
+  DISK_CHECK_VERIFY            error 21
+  DISK_IS_WRITABLE             error 1117
+  DISK_UPDATE_PROPERTIES       error 87
+  sector 0: error 87
+
+== \\.\PhysicalDrive4: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 4 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 0 (error 1)
+  DISK_GET_DRIVE_GEOMETRY      error 21
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  DISK_GET_LENGTH_INFO         error 1
+  STORAGE_GET_HOTPLUG_INFO     media removable 1 media hotplug 0 device hotplug 1 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 7 type 0 removable 1 queueing 0 vendor '(none)' product '(none)' revision '(none)' serial '(none)' (40 of 40 bytes)
+    header only: version 40 size 40 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 1048576 pages 257 align 1 bus 7 version 2.0
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        error 87
+  DISK_GET_DRIVE_LAYOUT_EX     error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  SCSI_GET_ADDRESS             port 2 bus 0 target 2 unit 0
+  STORAGE_CHECK_VERIFY         error 21
+  STORAGE_CHECK_VERIFY2        error 1
+  DISK_CHECK_VERIFY            error 21
+  DISK_IS_WRITABLE             error 1117
+  DISK_UPDATE_PROPERTIES       error 87
+  sector 0: error 87
+
+== \\.\PhysicalDrive5: without access yes, read yes
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 5 partition 0
+  VOLUME_DISK_EXTENTS          error 1
+  (a handle without access)    device number 1, geometry_ex 0 (error 1)
+  DISK_GET_DRIVE_GEOMETRY      error 21
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  DISK_GET_LENGTH_INFO         error 1
+  STORAGE_GET_HOTPLUG_INFO     media removable 1 media hotplug 0 device hotplug 1 write cache 0
+  STORAGE_GET_MEDIA_TYPES_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 7 type 0 removable 1 queueing 0 vendor '(none)' product '(none)' revision '(none)' serial '(none)' (40 of 40 bytes)
+    header only: version 40 size 40 (8 bytes)
+  STORAGE_QUERY_PROPERTY 1     adapter: max transfer 1048576 pages 257 align 1 bus 7 version 2.0
+  STORAGE_QUERY_PROPERTY 2      error 1
+  STORAGE_QUERY_PROPERTY 3      error 1
+  STORAGE_QUERY_PROPERTY 5      error 1
+  STORAGE_QUERY_PROPERTY 6      error 1
+  STORAGE_QUERY_PROPERTY 7      error 1
+  STORAGE_QUERY_PROPERTY 8      error 1
+  STORAGE_QUERY_PROPERTY 50     error 1
+  DISK_GET_DRIVE_LAYOUT        error 87
+  DISK_GET_DRIVE_LAYOUT_EX     error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  SCSI_GET_ADDRESS             port 2 bus 0 target 3 unit 0
+  STORAGE_CHECK_VERIFY         error 21
+  STORAGE_CHECK_VERIFY2        error 1
+  DISK_CHECK_VERIFY            error 21
+  DISK_IS_WRITABLE             error 1117
+  DISK_UPDATE_PROPERTIES       error 87
+  sector 0: error 87
+
+== \\.\PhysicalDrive6: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive7: without access no, read no
+  errors 2, 2
+
+== \\.\PhysicalDrive8: without access no, read no
+  errors 2, 2
+
+== volumes by name
+\\?\Volume{52455856-0000-0000-0000-000000000043}\  on C:\
+  type fixed  device \Device\Harddisk0\Partition1
+  label '' serial D86B3583 names 255 flags 00000006 file system FAT
+  size 417783808 free 43122688
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 0 start 32256 length 418005504
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 32256 length 418005504 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 63
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 418037760
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 0 vendor 'QEMU HAR' product 'DDISK'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MSDOS5.0'
+\\?\Volume{52455856-0000-0000-0000-000000000044}\  on D:\
+  type fixed  device \Device\Harddisk1\Partition1
+  label 'PROGRAMS' serial 2E5F30D7 names 255 flags 00000006 file system FAT
+  size 2088894464 free 1419345920
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 1 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 1 start 32256 length 2089188864
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 32256 length 2089188864 number 1 rewrite 0 type 06 boot 0 recognized 1 hidden 63
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 2089221120
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 0 vendor 'QEMU HAR' product 'DDISK'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MTOO4043'
+\\?\Volume{52455856-0000-0000-0000-000000000041}\  on A:\
+  type removable  device \Device\Floppy0
+  label '' serial 7570331F names 255 flags 00000006 file system FAT
+  size 1457664 free 1457664
+  STORAGE_GET_DEVICE_NUMBER    error 1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 0 length 1474560 number 0 rewrite 0 type 00 boot 0 recognized 0 hidden 0
+  DISK_GET_DRIVE_GEOMETRY_EX   media 2 size 1474560
+  STORAGE_QUERY_PROPERTY 0     bus 0 removable 1 vendor '(none)' product '(none)'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000025
+  FSCTL_IS_VOLUME_MOUNTED      error 1
+  sector 0: 512 bytes, 'MTOO4043'
+\\?\Volume{52455856-0000-0000-0000-000000000045}\  on E:\
+  type cdrom  device \Device\CdRom0
+  volume information: error 21
+  free space: error 21
+  STORAGE_GET_DEVICE_NUMBER    type 2 number 0 partition -1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 1 vendor 'QEMU' product 'QEMU DVD-ROM'
+  FileFsDeviceInformation      status 00000000 type 2 characteristics 00000023
+  FSCTL_IS_VOLUME_MOUNTED      error 1
+  sector 0: error 87
+\\?\Volume{52455856-0000-0000-0000-000000000046}\  on F:\
+  type removable  device \Device\Harddisk2\Partition1
+  label 'REXSTICK' serial 5258E001 names 255 flags 00000006 file system FAT
+  size 267104256 free 267100160
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 2 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 2 start 1048576 length 267386880
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 1048576 length 267386880 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 2048
+  DISK_GET_DRIVE_GEOMETRY_EX   media 11 size 268435456
+  STORAGE_QUERY_PROPERTY 0     bus 7 removable 1 vendor 'QEMU' product 'QEMU HARDDISK'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000021
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'mkfs.fat'
+FindNextVolume: error 18
+
+== drive letters: mask 0000003D, strings 20: A:\ | C:\ | D:\ | E:\ | F:\
+A:\  \\?\Volume{52455856-0000-0000-0000-000000000041}\
+  (a floppy drive: not read)
+C:\  \\?\Volume{52455856-0000-0000-0000-000000000043}\
+  type fixed  device \Device\Harddisk0\Partition1
+  label '' serial D86B3583 names 255 flags 00000006 file system FAT
+  size 417783808 free 43147264
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 0 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 0 start 32256 length 418005504
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 32256 length 418005504 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 63
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 418037760
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 0 vendor 'QEMU HAR' product 'DDISK'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MSDOS5.0'
+D:\  \\?\Volume{52455856-0000-0000-0000-000000000044}\
+  type fixed  device \Device\Harddisk1\Partition1
+  label 'PROGRAMS' serial 2E5F30D7 names 255 flags 00000006 file system FAT
+  size 2088894464 free 1419345920
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 1 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 1 start 32256 length 2089188864
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 32256 length 2089188864 number 1 rewrite 0 type 06 boot 0 recognized 1 hidden 63
+  DISK_GET_DRIVE_GEOMETRY_EX   media 12 size 2089221120
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 0 vendor 'QEMU HAR' product 'DDISK'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000020
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'MTOO4043'
+E:\  \\?\Volume{52455856-0000-0000-0000-000000000045}\
+  type cdrom  device \Device\CdRom0
+  volume information: error 21
+  free space: error 21
+  STORAGE_GET_DEVICE_NUMBER    type 2 number 0 partition -1
+  VOLUME_DISK_EXTENTS          error 1
+  DISK_GET_PARTITION_INFO_EX   error 1
+  DISK_GET_DRIVE_GEOMETRY_EX   error 1
+  STORAGE_QUERY_PROPERTY 0     bus 3 removable 1 vendor 'QEMU' product 'QEMU DVD-ROM'
+  FileFsDeviceInformation      status 00000000 type 2 characteristics 00000023
+  FSCTL_IS_VOLUME_MOUNTED      error 1
+  sector 0: error 87
+F:\  \\?\Volume{52455856-0000-0000-0000-000000000046}\
+  type removable  device \Device\Harddisk2\Partition1
+  label 'REXSTICK' serial 5258E001 names 255 flags 00000006 file system FAT
+  size 267104256 free 267100160
+  STORAGE_GET_DEVICE_NUMBER    type 7 number 2 partition 1
+  VOLUME_DISK_EXTENTS          1: disk 2 start 1048576 length 267386880
+  DISK_GET_PARTITION_INFO_EX
+    style 0 start 1048576 length 267386880 number 1 rewrite 0 type 06 boot 1 recognized 1 hidden 2048
+  DISK_GET_DRIVE_GEOMETRY_EX   media 11 size 268435456
+  STORAGE_QUERY_PROPERTY 0     bus 7 removable 1 vendor 'QEMU' product 'QEMU HARDDISK'
+  FileFsDeviceInformation      status 00000000 type 7 characteristics 00000021
+  FSCTL_IS_VOLUME_MOUNTED      yes
+  sector 0: 512 bytes, 'mkfs.fat'
+
+== hubs: 1
+\\?\usb#root_hub#4&5d5ef269&0#{f18a0e88-c30c-11d0-8815-00a0c906bed8}: open
+  node type 0 ports 2 characteristics 0000 bus powered 0
+  port 1: status 1 (connected) VID 46F4 PID 0001 USB 2.00 version 0000 class 00/00/00 configuration 1 speed 1 hub 0 address 1 pipes 0 (35 bytes)
+      device descriptor: 30 bytes: 12 01 00 02 00 00 00 00 F4 46 01 00 00 00 01 02 03 00
+      configuration: error 31
+      languages: 16 bytes: 04 03 09 04
+      manufacturer: 'QEMU'
+      product: 'QEMU USB HARDDRIVE'
+      serial number: 'REX00000001'
+      driver key: error 31
+      EX_V2: protocols 1 flags 0
+  port 2: status 0 (no device)
+
+end

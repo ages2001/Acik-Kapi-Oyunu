@@ -1,0 +1,91 @@
+; ---- the driver's own window
+open D:\MED\SWEEP.MPG alias film
+status film window visible
+= false
+info film window text
+= SWEEP.MPG
+play film notify
+@wait 800
+status film window visible
+= true
+where film window
+where film destination
+= 0 0 320 240
+put film window at 300 20 260 230
+where film window
+= 300 20 260 230
+where film destination
+window film text "Another title"
+info film window text
+= Another title
+@wait 1500
+window film state show minimized
+status film window minimized
+= true
+@wait 500
+window film state show normal
+status film window minimized
+= false
+@wait 500
+window film state hide
+status film window visible
+= false
+play film from 8500 notify
+@note 4
+@end
+@note 1
+status film window visible
+= true
+; ---- the whole display, then back
+play film from 7000 fullscreen wait
+status film mode
+= stopped
+status film position
+~ 10000 60
+@wait 500
+close film
+; ---- a window that is a child of ours
+open D:\MED\SWEEP.MPG type mpegvideo alias film parent %w style child
+put film window at 20 20 200 150
+where film window
+play film from 3000 to 5000 notify
+@wait 1000
+@shot M6_1.BMP
+@end
+@note 1
+; ---- the parent goes first
+@kill
+!346 status film window handle
+close film
+@size 320 240
+; ---- our window goes while the film plays in it
+open D:\MED\SWEEP.MPG type mpegvideo alias film
+window film handle %w
+play film notify
+@wait 700
+@kill
+@wait 300
+close film
+@size 320 240
+; ---- sound files by their names
+open D:\MED\SWEEP.MP3 alias snd
+capability snd device type
+= digitalvideo
+status snd length
+~ 10000 100
+play snd from 8000 notify
+@end
+@note 1
+!346 window snd state hide
+!293 set snd time format frames
+close snd
+open D:\MED\SWEEP.WMA alias snd
+status snd length
+play snd from 9000 wait
+close snd
+; ---- what must fail
+!275 open D:\MED\NONE.MPG alias film
+!* open D:\MED\P11.BAT type mpegvideo alias film
+!* open new type mpegvideo alias film
+sysinfo all quantity open
+= 0

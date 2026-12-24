@@ -1,0 +1,376 @@
+namespace 0 
+  namespace 1 x
+  namespace 2 d
+  namespace 3 local
+  namespace 4 mc
+  namespace 5 util
+  is a UserControl
+  connect 1i
+  x:Class NotepadXamlUI.NotepadSettingsPage
+  set Control.IsTabStop = False
+  into FrameworkElement.Resources {
+    DATA kind 10 part 1 static [] theme []
+      KEY 'WidePageThresholdWidth'
+        new Double from 958 {
+        } give
+      KEY 'ShowAnimation'
+        new Media.Animation.Storyboard {
+          connect 2i
+          x:Name 'ShowAnimation'
+          into Media.Animation.Storyboard.Children {
+            new Media.Animation.DoubleAnimation {
+              set Media.Animation.Storyboard.TargetName = 'RootContainer'
+              set Media.Animation.Storyboard.TargetProperty = 'Opacity'
+              set Media.Animation.DoubleAnimation.From = 0
+              set Media.Animation.DoubleAnimation.To = 1
+              set Media.Animation.Timeline.Duration = '0:0:0.50'
+            } give
+            add
+            new Media.Animation.DoubleAnimation {
+              set Media.Animation.Storyboard.TargetName = 'RootTranslateTransform'
+              set Media.Animation.Storyboard.TargetProperty = 'X'
+              set Media.Animation.DoubleAnimation.From = -50
+              set Media.Animation.DoubleAnimation.To = 0
+              set Media.Animation.Timeline.Duration = '0:0:0.32'
+            } give
+            add
+          }
+        } give
+      KEY 'MediumPageThresholdWidth'
+        new Double from 646 {
+        } give
+      KEY 'HideAnimation'
+        new Media.Animation.Storyboard {
+          connect 3i
+          x:Name 'HideAnimation'
+          into Media.Animation.Storyboard.Children {
+            new Media.Animation.DoubleAnimation {
+              set Media.Animation.Storyboard.TargetName = 'RootContainer'
+              set Media.Animation.Storyboard.TargetProperty = 'Opacity'
+              set Media.Animation.DoubleAnimation.From = 1
+              set Media.Animation.DoubleAnimation.To = 0
+              set Media.Animation.Timeline.Duration = '0:0:0.24'
+            } give
+            add
+            new Media.Animation.DoubleAnimation {
+              set Media.Animation.Storyboard.TargetName = 'RootTranslateTransform'
+              set Media.Animation.Storyboard.TargetProperty = 'X'
+              set Media.Animation.DoubleAnimation.From = 0
+              set Media.Animation.DoubleAnimation.To = -50
+              set Media.Animation.Timeline.Duration = '0:0:0.32'
+            } give
+            add
+          }
+        } give
+      also keys ['ShowAnimation', 'HideAnimation']
+  }
+  new ScrollViewer {
+    connect 4i
+    x:Name 'RootScrollViewer'
+    set ScrollViewer.HorizontalScrollMode = enum(?type292,0)
+    set ScrollViewer.VerticalScrollBarVisibility = enum(?type28e,1)
+    new Grid {
+      connect 5i
+      x:Name 'RootContainer'
+      set FrameworkElement.Margin = thick(0,28,0,0)
+      set UIElement.RenderTransformOrigin = '0.5,0.5'
+      new Media.TranslateTransform {
+        connect 6i
+        x:Name 'RootTranslateTransform'
+      } give
+      set UIElement.RenderTransform = last
+      into Grid.RowDefinitions {
+        new RowDefinition {
+          set RowDefinition.Height = grid(auto,1)
+        } give
+        add
+        new RowDefinition {
+          set RowDefinition.Height = grid(*,1)
+        } give
+        add
+      }
+      into Panel.Children {
+        new TextBlock {
+          connect 7i
+          x:Name 'SettingHeader'
+          set FrameworkElement.Margin = thick(52,0,0,0)
+          set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+          set TextBlock.FontSize = 40
+          set TextBlock.FontWeight = 'SemiBold'
+          set FrameworkElement.Style = {Theme 'HeaderTextBlockStyle'}
+          new ResourceString {
+            set ResourceString.Name = 'SettingHeader'
+          } give
+          setmarkup TextBlock.Text = last
+        } give
+        add
+        new Grid {
+          connect 8i
+          x:Name 'ContentContainer'
+          set Grid.Row = 1i
+          set FrameworkElement.Margin = thick(52,24,52,24)
+          set Grid.ColumnSpacing = 56
+          into Grid.RowDefinitions {
+            new RowDefinition {
+              set RowDefinition.Height = grid(auto,1)
+            } give
+            add
+            new RowDefinition {
+              set RowDefinition.Height = grid(auto,1)
+            } give
+            add
+          }
+          into Grid.ColumnDefinitions {
+            new ColumnDefinition {
+              set ColumnDefinition.Width = grid(*,1)
+            } give
+            add
+            new ColumnDefinition {
+              set ColumnDefinition.Width = grid(auto,1)
+            } give
+            add
+          }
+          into Panel.Children {
+            new StackPanel {
+              set StackPanel.Spacing = 4
+              into Panel.Children {
+                new ThemeSettingSection {
+                  connect 15i
+                  x:Name 'ThemeSettingSection'
+                } give
+                add
+                new FontSettingSection {
+                  connect 16i
+                  x:Name 'FontSettingSection'
+                } give
+                add
+              }
+            } give
+            add
+            new StackPanel {
+              connect 9i
+              x:Name 'AboutContainer'
+              set Grid.Column = 1i
+              into Panel.Children {
+                new TextBlock {
+                  set TextBlock.FontWeight = 'Bold'
+                  set FrameworkElement.Style = {Static 'BodyTextBlockStyle'}
+                  new ResourceString {
+                    set ResourceString.Name = 'SettingAboutHeader'
+                  } give
+                  setmarkup TextBlock.Text = last
+                } give
+                add
+                new TextBlock {
+                  set FrameworkElement.Margin = thick(0,8,0,8)
+                  set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+                  set TextBlock.IsTextSelectionEnabled = True
+                  set FrameworkElement.Style = {Static 'BodyTextBlockStyle'}
+                  into TextBlock.Inlines {
+                    new Documents.Run {
+                      connect 13i
+                    } give
+                    add
+                    new Documents.LineBreak {
+                    } give
+                    add
+                    new Documents.Run {
+                      connect 14i
+                    } give
+                    add
+                  }
+                } give
+                add
+                new StackPanel {
+                  connect 10i
+                  x:Name 'LinksContainer'
+                  set FrameworkElement.Margin = thick(-12,8,0,8)
+                  set StackPanel.Spacing = 2
+                  into Panel.Children {
+                    new HyperlinkButton {
+                      new ResourceString {
+                        set ResourceString.Name = 'SettingLicenseTerms'
+                      } give
+                      setmarkup ContentControl.Content = last
+                      set HyperlinkButton.NavigateUri = 'https://go.microsoft.com/fwlink/?LinkID=529064'
+                    } give
+                    add
+                    new HyperlinkButton {
+                      new ResourceString {
+                        set ResourceString.Name = 'SettingServicesAgreement'
+                      } give
+                      setmarkup ContentControl.Content = last
+                      set HyperlinkButton.NavigateUri = 'https://go.microsoft.com/fwlink/?LinkID=822631'
+                    } give
+                    add
+                    new HyperlinkButton {
+                      new ResourceString {
+                        set ResourceString.Name = 'SettingPrivacyStatement'
+                      } give
+                      setmarkup ContentControl.Content = last
+                      set HyperlinkButton.NavigateUri = 'https://go.microsoft.com/fwlink/?LinkID=521839'
+                    } give
+                    add
+                  }
+                } give
+                add
+                new StackPanel {
+                  set FrameworkElement.Margin = thick(0,8,0,0)
+                  set StackPanel.Spacing = 16
+                  into Panel.Children {
+                    new Button {
+                      connect 11i
+                      set FrameworkElement.MinWidth = 120
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+                      new ResourceString {
+                        set ResourceString.Name = 'SettingFeedback'
+                      } give
+                      setmarkup ContentControl.Content = last
+                    } give
+                    add
+                    new Button {
+                      connect 12i
+                      set FrameworkElement.MinWidth = 120
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+                      new ResourceString {
+                        set ResourceString.Name = 'SettingHelp'
+                      } give
+                      setmarkup ContentControl.Content = last
+                    } give
+                    add
+                  }
+                } give
+                add
+              }
+            } give
+            add
+          }
+        } give
+        add
+      }
+    } give
+    set ContentControl.Content = last
+    into VisualStateManager.VisualStateGroups {
+      DATA kind 5 part 2 static [] theme []
+        state -> group [0, 0, 1, 1]
+        STATE 'SplitState' group 1 f 1 props [] trig? [[1]] [] [33, 48] 0
+        STATE 'CombineState' group 1 f 1 props [83, 100, 117, 152] trig? [[1, 0]] [] [63, 80] 0
+        STATE 'WideState' group 1 f 1 props [] trig? [[1]] [] [204, 219] 0
+        STATE 'NarrowState' group 1 f 1 props [254, 289, 306, 341] trig? [[1, 0]] [] [234, 251] 0
+        GROUP 'LayoutGroup' 1 4
+        GROUP 'SizeGroup' 1 175
+        x 2
+        y []
+        z []
+        q 1
+        names ['17', 'LayoutGroup', 'SplitState', 'CombineState', 'SizeGroup', 'WideState', 'NarrowState']
+        --- its part 2
+          {
+            into VisualStateManager.VisualStateGroups {
+              new VisualStateGroup {
+                connect 17i
+                x:Name 'LayoutGroup'
+                into VisualStateGroup.States {
+                  new VisualState {
+                    connect 21i
+                    x:Name 'SplitState'
+                    into VisualState.StateTriggers {
+                      new AdaptiveTrigger {
+                        set AdaptiveTrigger.MinWindowWidth = {Static 'WidePageThresholdWidth'}
+                      } give
+                      add
+                    }
+                  } give
+                  add
+                  new VisualState {
+                    connect 22i
+                    x:Name 'CombineState'
+                    into VisualState.StateTriggers {
+                      new AdaptiveTrigger {
+                        set AdaptiveTrigger.MinWindowWidth = 0
+                      } give
+                      add
+                    }
+                    into VisualState.Setters {
+                      new Setter {
+                        set Setter.Target = 'AboutContainer.(Grid.Row)'
+                        set Setter.Value = '1'
+                      } give
+                      add
+                      new Setter {
+                        set Setter.Target = 'AboutContainer.(Grid.Column)'
+                        set Setter.Value = '0'
+                      } give
+                      add
+                      new Setter {
+                        set Setter.Target = 'AboutContainer.Margin'
+                        set Setter.Value = '0,24,0,0'
+                      } give
+                      add
+                      new Setter {
+                        set Setter.Target = 'ContentContainer.ColumnSpacing'
+                        set Setter.Value = '0'
+                      } give
+                      add
+                    }
+                  } give
+                  add
+                }
+              } give
+              add
+              new VisualStateGroup {
+                connect 18i
+                x:Name 'SizeGroup'
+                into VisualStateGroup.States {
+                  new VisualState {
+                    connect 19i
+                    x:Name 'WideState'
+                    into VisualState.StateTriggers {
+                      new AdaptiveTrigger {
+                        set AdaptiveTrigger.MinWindowWidth = {Static 'MediumPageThresholdWidth'}
+                      } give
+                      add
+                    }
+                  } give
+                  add
+                  new VisualState {
+                    connect 20i
+                    x:Name 'NarrowState'
+                    into VisualState.StateTriggers {
+                      new AdaptiveTrigger {
+                        set AdaptiveTrigger.MinWindowWidth = 0
+                      } give
+                      add
+                    }
+                    into VisualState.Setters {
+                      new Setter {
+                        set Setter.Target = 'RootContainer.Margin'
+                        set Setter.Value = '0,16,0,0'
+                      } give
+                      add
+                      new Setter {
+                        set Setter.Target = 'ContentContainer.Margin'
+                        set Setter.Value = '16'
+                      } give
+                      add
+                      new Setter {
+                        set Setter.Target = 'SettingHeader.Margin'
+                        set Setter.Value = '16,0,0,0'
+                      } give
+                      add
+                      new Setter {
+                        set Setter.Target = 'SettingHeader.FontSize'
+                        set Setter.Value = '28'
+                      } give
+                      add
+                    }
+                  } give
+                  add
+                }
+              } give
+              add
+            }
+    }
+  } give
+  set UserControl.Content = last
+} give

@@ -1,0 +1,11 @@
+SMARTST  host GetVersion=0x1db10106  \\.\PhysicalDrive0
+GET_VERSION      error 50
+RCV IDENTIFY     error 50
+RCV ATTRIBUTES   error 50
+RCV THRESHOLDS   error 50
+SEND STATUS      error 50
+IDE_PASS         error 50
+ATA_PASS         error 50
+ATA_PASS         error 50
+ATA_PASS         error 50
+end

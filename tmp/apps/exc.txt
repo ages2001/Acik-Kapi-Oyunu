@@ -1,0 +1,519 @@
+The target architecture is set to "i386".
+warning: No executable has been specified and target does not support
+determining executable automatically.  Try using the "file" command.
+0x80161180 in ?? ()
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:32 cr3 21c16000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:41 cr3 21c16000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:41 cr3 21c16000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:41 cr3 21c16000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:42 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:44 cr3 201ff000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:45 cr3 201ff000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:46 cr3 201ff000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:15:49 cr3 201ff000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:02 cr3 04c88000 code c0000037 at 77df236a info 1001f 796f7274
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:03 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:05 cr3 2b109000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:05 cr3 2b109000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:05 cr3 2b109000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:05 cr3 2b109000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:06 cr3 04c88000 code c0000037 at 77df236a info 1001f 594ed77c
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:07 cr3 1225b000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:08 cr3 1225b000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:08 cr3 1225b000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:10 cr3 1225b000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:42 cr3 04c88000 code c0000037 at 77df236a info 1001f 72a7544
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:59 cr3 1a64e000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:59 cr3 1a64e000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:59 cr3 1a64e000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:16:59 cr3 1a64e000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:11 cr3 04c88000 code c0000037 at 77df236a info 1001f 630078
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:14 cr3 04c88000 code c0000037 at 77df236a info 1001f 222e7475
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:14 cr3 04c88000 code c0000037 at 77df236a info 1001f 610072
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:18 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 5
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 5
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:26 cr3 04c88000 code c0000037 at 77df236a info 1001f 694d223a
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:17:31 cr3 04c88000 code c0000037 at 77df236a info 1001f 12
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:19:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 7e2
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:21:11 cr3 04c88000 code c0000037 at 77df236a info 1001f 650072
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:22:55 cr3 04c88000 code c0000037 at 77df236a info 1001f 61757369
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:24:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:26:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 65707865
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:27:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 5dcfee8
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:00 cr3 0f37d000 code c0000005 at 771a6d9d info 1 132930c
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:01 cr3 0549a000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:01 cr3 0549a000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:23 cr3 11dda000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:24 cr3 11dda000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:24 cr3 11dda000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:24 cr3 11dda000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 4
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:27 cr3 24b98000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:27 cr3 24b98000 code c0000005 at 771acf13 info 0 8044e038
+edi=00400000 esi=00400000 ebx=0022f9b0 edx=8044e038 ecx=0022f80c eax=0022f874 ebp=0022f818 eip=771acf13 cs=0000001b fl=00000206 esp=0022f7e8
+code 45e8000000008b45100bc074108b550c | 8b0a03ce8908eb0805000000008b550c
+stack 771ad00a 771acea8 77881286 778964b9 7788180e 771b2420 778965dd 7789679b 77896968 771b4c8f 771b608f 771b6c32 771b6e04 771a3dcf 771a3f54 771a331c 771a97fb 771a97fb 76a0b545 76a0b560 7787e8d1 7787e9c7 771a64dc 771a5bec 771a5467 771a4b7a 771ace37 771a2b01 771b2420
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:28 cr3 24b98000 code c0000005 at 771acf13 info 0 8044e068
+edi=00400000 esi=00400000 ebx=0022f9b0 edx=8044e068 ecx=0022f80c eax=0022f874 ebp=0022f818 eip=771acf13 cs=0000001b fl=00000206 esp=0022f7e8
+code 45e8000000008b45100bc074108b550c | 8b0a03ce8908eb0805000000008b550c
+stack 771ad00a 771acea8 77881286 778964b9 7788180e 771b2420 778965dd 7789679b 77896968 771b4c8f 771b608f 771b6c32 771b6e04 771a3dcf 771a3f54 771a331c 771a97fb 771a97fb 76a0b545 76a0b560 7787e8d1 7787e9c7 771a64dc 771a5bec 771a5467 771a4b7a 771ace37 771a2b01 771b2420
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:30 cr3 0451c000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:30 cr3 0451c000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:30 cr3 0451c000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:31 cr3 0451c000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:31 cr3 04c88000 code c0000037 at 77df236a info 1001f 7d227473
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:34 cr3 25fe8000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:39 cr3 25fe8000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:51 cr3 1ba56000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:52 cr3 1ba56000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:52 cr3 1ba56000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:52 cr3 1ba56000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:53 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:32:58 cr3 0402c000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:00 cr3 0402c000 code c0000005 at 771acf13 info 0 8044e038
+edi=00400000 esi=00400000 ebx=0022f9b0 edx=8044e038 ecx=0022f80c eax=0022f874 ebp=0022f818 eip=771acf13 cs=0000001b fl=00000206 esp=0022f7e8
+code 45e8000000008b45100bc074108b550c | 8b0a03ce8908eb0805000000008b550c
+stack 771ad00a 771acea8 77881286 778964b9 7788180e 771b2420 778965dd 7789679b 77896968 771b4c8f 771b608f 771b6c32 771b6e04 771a3dcf 771a3f54 771a331c 771a97fb 771a97fb 76a0b545 76a0b560 7787e8d1 7787e9c7 771a64dc 771a5bec 771a5467 771a4b7a 771ace37 771a2b01 771b2420
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:01 cr3 0402c000 code c0000005 at 771acf13 info 0 8044e068
+edi=00400000 esi=00400000 ebx=0022f9b0 edx=8044e068 ecx=0022f80c eax=0022f874 ebp=0022f818 eip=771acf13 cs=0000001b fl=00000206 esp=0022f7e8
+code 45e8000000008b45100bc074108b550c | 8b0a03ce8908eb0805000000008b550c
+stack 771ad00a 771acea8 77881286 778964b9 7788180e 771b2420 778965dd 7789679b 77896968 771b4c8f 771b608f 771b6c32 771b6e04 771a3dcf 771a3f54 771a331c 771a97fb 771a97fb 76a0b545 76a0b560 7787e8d1 7787e9c7 771a64dc 771a5bec 771a5467 771a4b7a 771ace37 771a2b01 771b2420
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:06 cr3 19b12000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:06 cr3 19b12000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:07 cr3 19b12000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:07 cr3 19b12000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:07 cr3 04c88000 code c0000037 at 77df236a info 1001f 5f6d6165
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:08 cr3 1647a000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:09 cr3 1647a000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:10 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:11 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:12 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:13 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:25 cr3 04c88000 code c0000037 at 77df236a info 1001f c20cec5
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:27 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:33:28 cr3 04c88000 code c0000037 at 77df236a info 1001f 65677261
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:38:47 cr3 13cde000 code 000006ba at 7788a932 info 1001f f16e2591
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:38:47 cr3 2ab6a000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:38:50 cr3 2ab6a000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:38:51 cr3 2ab6a000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:38:52 cr3 2ab6a000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:38:56 cr3 17eeb000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:39:02 cr3 13cde000 code 000006bf at 7788a932 info 1001f f16e2591
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:39:02 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:40:59 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:41:45 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:14 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 7788a932 info 1001f 630065
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 20607d27
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 7788a932 info 1001f 72a7544
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 720022
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 66006f
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 20776f6c
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:15 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 650070
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 11
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 364e5555
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 86a9700
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 6e223a22
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:16 cr3 04c88000 code c0000037 at 77df236a info 1001f 20746961
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:23 cr3 04c88000 code c0000037 at 77df236a info 1001f f354efd
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 65707865
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 65756c61
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:23 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 7070612e
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 610064
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 630078
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:24 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 23
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 7788a932 info 1001f 2
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 49668148
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 77df236a info 1001f a340349
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:25 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:26 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:26 cr3 04c88000 code c0000037 at 77df236a info 1001f c0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:26 cr3 04c88000 code c0000037 at 77df236a info 1001f 203a726f
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:26 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:26 cr3 0704c000 code c0000005 at 771a6d9d info 1 77f89494
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:27 cr3 0704c000 code c0000005 at 771a6d9d info 1 7689d304
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:27 cr3 0704c000 code c0000005 at 771a6d9d info 1 77e2b234
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:27 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:27 cr3 04c88000 code c0000037 at 77df236a info 1001f 65687722
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:27 cr3 0704c000 code c0000005 at 771a6d9d info 1 775d9104
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:32 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:32 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 77207365
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f f16e2591
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 2e563d65
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:33 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:34 cr3 04c88000 code c0000037 at 7788a932 info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:34 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:36 cr3 04c88000 code c0000037 at 7788a932 info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:36 cr3 04c88000 code c0000037 at 77df251f info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:36 cr3 04c88000 code c0000037 at 77df236a info 1001f 0
+
+Breakpoint -1, 0x771ace40 in ?? ()
+00:42:38 cr3 04c88000 code c0000037 at 77df236a info 1001f 2c0030
+Python Exception <class 'gdb.error'>: Remote communication error.  Target disconnected: error while writing: Broken pipe.
+Error occurred in Python: Remote communication error.  Target disconnected: error while writing: Broken pipe.

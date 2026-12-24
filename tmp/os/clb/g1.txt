@@ -1,0 +1,10 @@
+object 24 bits 32 planes 1 bits 81efbd88
+section 84 compr 0 sizeimage 1024
+GetDIBits 32 height 16 sizeimage 1024 sel 0: 16 err 0 first 80000000 last 800000ff
+GetDIBits 32 height -16 sizeimage 1024 sel 0: 16 err 0 first 800000f0 last 8000000f
+GetDIBits 32 height 16 sizeimage 0 sel 0: 16 err 0 first 80000000 last 800000ff
+GetDIBits 32 height -16 sizeimage 0 sel 0: 16 err 0 first 800000f0 last 8000000f
+GetDIBits 32 height 16 sizeimage 1024 sel 1: 16 err 0 first 80000000 last 800000ff
+GetDIBits 32 height -16 sizeimage 1024 sel 1: 16 err 0 first 800000f0 last 8000000f
+mask height 16: 16 err 0
+mask height -16: 16 err 0

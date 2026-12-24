@@ -1,0 +1,13 @@
+connect -1, 10035
+       SO_ERROR 0 (0, last 0)  getpeername -1 (last 10057)
+   420 at once                      select 0  read 0 write 0 except 0
+ 10275 up to 25 s                   select 1  read 0 write 0 except 1
+ 10470 again                        select 1  read 0 write 0 except 1
+       SO_ERROR 0 (0, last 0)  getpeername -1 (last 10057)
+ 10470 again after SO_ERROR         select 1  read 0 write 0 except 1
+ 10470 again, 2 s                   select 1  read 0 write 0 except 1
+connect again -1, 10035
+ 10380 except alone: 1, set 1
+ 10380 again: 1, set 1
+       SO_ERROR 0 (0, last 0)  getpeername -1 (last 10057)
+end

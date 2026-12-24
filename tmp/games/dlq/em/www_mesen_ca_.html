@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" style="min-height: 100%; font-family: -apple-system,system-ui,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif; font-size:16px">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content="Mesen is a multi-system emulator for Windows, Linux and macOS.">
+    <meta name="author" content="">
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+	<style>
+		a {
+			color: inherit;
+		}
+		.button {
+			box-shadow: 0px 3px 1px -2px rgba(0, 0, 0, 0.2),0px 2px 2px 0px rgba(0, 0, 0, 0.14),0px 1px 5px 0px rgba(0,0,0,.12);
+			border-radius: 4px;
+			display: inline-block;
+			border: 1px solid #ccc;
+			padding:5px;
+			min-width: 150px;
+			background:#fff;
+			padding-right:5px;
+		}
+		.button:hover {
+			background: #eee;
+		}
+		.container {
+			width: 425px;
+			margin: auto;
+			position: fixed;
+			top:50%;
+			left:50%;
+			margin-left: -212px;
+			margin-top: -250px;
+		}
+		
+		.flexContainer {
+			flex-wrap: nowrap;
+		}		
+		
+		.separator {
+			width: 50px
+		}
+		
+		.footer {
+			position: fixed;
+			bottom: 5px;
+			text-align: center;
+			width: 100%;
+			color: #AAA;
+			font-size: 75%
+		}
+		
+		@media (max-width:850px), (max-height:775px) {
+			.container {
+				padding: 5px;
+				box-sizing: border-box;
+				width: 100%;
+				margin: auto;
+				position: static;
+			}
+			.flexContainer {
+				flex-wrap: wrap;
+			}					
+			.separator {
+				width: 0
+			}
+			.footer {
+				position: static;
+			}
+		}
+
+		.outer {
+			position: relative;
+		}
+ 
+		.outer > a {
+			position: absolute;
+			top: 0; left: 0; bottom: 0; right: 0;
+		}
+ 
+		.inner {
+			position: relative;
+			pointer-events: none;
+			z-index: 1;
+		}
+ 
+		.inner a {
+			pointer-events: all;
+			color: #2020C0;
+		}
+		
+		.inner a:hover {
+			color: #7070FF;
+		}
+
+		ul > li {
+			text-align: left;
+		}
+	</style>
+    <title>Mesen - Emulator</title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#333; position: relative;">
+	<div class="container">
+		<div class="flexContainer" style="display: flex;">
+			<div style="height: 500px; position: relative; flex: 1 1 405px; margin-bottom: 10px; padding: 5px; border:2px solid #555; background: rgba(222,230,249,1);">
+				
+			<div style="display: flex;">
+				<img src="images/blueRed48.png" width="48" height="48" />
+				<div style="margin: 5px; line-height:18px">
+					<span style="font-size: 155%">Mesen</span>
+					<br/>
+					Multi-system emulator
+				</div>
+			</div>
+			<p style="margin: 5px 0">
+				Mesen is a multi-system emulator for Windows, Linux and macOS. It supports the following consoles:
+			</p>
+			<div>
+				<ul style="columns:2; list-style: none; padding: 0 30px; text-align:center; font-size:14px; margin: 0;">
+					<li>NES</li>
+					<li>SNES</li>
+					<li>Game Boy (Color)</li>
+					<li>Game Boy Advance</li>
+					<li>PC Engine</li>
+					<li>SMS/Game Gear</li>
+					<li>WonderSwan (Color)</li>
+				</ul>
+			</div>
+			<p></p>
+			<p>Latest version: <b>2.2.1</b> (June 5, 2026)</p>
+						
+			<span class="outer button" style="display: inline-block">
+				<a href="https://github.com/nesdev-org/MesenCE/releases/download/2.2.1/Mesen_2.2.1_Windows.zip"></a>
+				<div class="inner">
+					<span style="display: flex; flex-direction: row; align-items: center">
+						<svg width="28" height="28" version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 122.46 122.88" style="enable-background:new 0 0 122.46 122.88" xml:space="preserve"><style type="text/css"><![CDATA[
+	.st0{fill:#0078D6;}
+]]></style><g><path class="st0" d="M0,17.53v41.52h50.07v-48.4L0,17.53L0,17.53z M56.11,9.68L122.46,0v58.63H56.11V9.68L56.11,9.68z M0,64.16 v41.52l50.07,7.01V64.16H0L0,64.16z M56.11,64.81h66.35v58.07l-66.35-9.4V64.81L56.11,64.81z"/></g></svg>
+						<span style="display: flex; flex-direction: column; margin-left: 10px;">
+							<span>
+								Windows
+							</span>
+							<span style="font-size: 11px">Requirements: <strong>Windows 10+</strong></span>
+						</span>
+					</span>
+				</div>
+			</span>
+			<div style="height: 10px"></div>
+			<a href="https://github.com/nesdev-org/MesenCE/releases/download/2.2.1/Mesen_2.2.1_Linux_x64.zip">
+				<span class="button">
+					<span style="display: flex; flex-direction: row; align-items: center">
+						<svg width="28" height="28" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+							<path fill-rule="evenodd" clip-rule="evenodd" d="M4.53918 2.40715C4.82145 1.0075 6.06066 0 7.49996 0C8.93926 0 10.1785 1.0075 10.4607 2.40715L10.798 4.07944C10.9743 4.9539 11.3217 5.78562 11.8205 6.52763L12.4009 7.39103C12.7631 7.92978 12.9999 8.5385 13.0979 9.17323C13.6747 9.22167 14.1803 9.58851 14.398 10.1283L14.8897 11.3474C15.1376 11.962 14.9583 12.665 14.4455 13.0887L12.5614 14.6458C12.0128 15.0992 11.2219 15.1193 10.6506 14.6944L9.89192 14.1301C9.88189 14.1227 9.87197 14.1151 9.86216 14.1074C9.48973 14.2075 9.09793 14.261 8.69355 14.261H6.30637C5.90201 14.261 5.51023 14.2076 5.13782 14.1074C5.12802 14.1151 5.11811 14.1227 5.10808 14.1301L4.34942 14.6944C3.77811 15.1193 2.98725 15.0992 2.43863 14.6458L0.55446 13.0887C0.0417175 12.665 -0.1376 11.962 0.110281 11.3474L0.602025 10.1283C0.819715 9.58854 1.32527 9.2217 1.90198 9.17324C2 8.5385 2.2368 7.92978 2.59897 7.39103L3.17938 6.52763C3.67818 5.78562 4.02557 4.9539 4.20193 4.07944L4.53918 2.40715ZM10.8445 9.47585C10.6345 9.63293 10.4642 9.84382 10.3561 10.0938L9.58799 11.8713C9.20026 12.0979 8.75209 12.2237 8.28465 12.2237H6.7153C6.24789 12.2237 5.79975 12.0979 5.41203 11.8714L4.64386 10.0938C4.53581 9.8438 4.36552 9.6329 4.15546 9.47582C4.18121 9.15355 4.2689 8.83503 4.41853 8.53826L5.67678 6.04259L5.68433 6.05007C6.68715 7.04458 8.31304 7.04458 9.31585 6.05007L9.32324 6.04274L10.5814 8.53825C10.7311 8.83504 10.8187 9.15357 10.8445 9.47585ZM9.04068 4.26906V3.05592H8.01353V3.85713C8.23151 3.90123 8.44506 3.97371 8.64848 4.07458L9.04068 4.26906ZM6.98638 3.85718V3.05592H5.95923V4.26919L6.3517 4.07458C6.55504 3.97375 6.7685 3.90129 6.98638 3.85718ZM2.03255 10.1864C1.82255 10.1864 1.6337 10.3132 1.55571 10.5066L1.06397 11.7257C0.981339 11.9306 1.04111 12.1649 1.21203 12.3062L3.0962 13.8633C3.27907 14.0144 3.54269 14.0211 3.73313 13.8795L4.49179 13.3152C4.6813 13.1743 4.74901 12.923 4.6557 12.7071L3.69976 10.4951C3.61884 10.3078 3.43316 10.1864 3.22771 10.1864H2.03255ZM13.4443 10.5066C13.3663 10.3132 13.1775 10.1864 12.9674 10.1864H11.7723C11.5668 10.1864 11.3812 10.3078 11.3002 10.4951L10.3443 12.7071C10.251 12.923 10.3187 13.1743 10.5082 13.3152L11.2669 13.8795C11.4573 14.0211 11.7209 14.0144 11.9038 13.8633L13.788 12.3062C13.9589 12.1649 14.0187 11.9306 13.936 11.7257L13.4443 10.5066ZM6.81106 4.98568C7.24481 4.7706 7.75537 4.7706 8.18912 4.98568L8.68739 5.23275L8.58955 5.32978C7.98786 5.92649 7.01232 5.92649 6.41063 5.32978L6.31279 5.23275L6.81106 4.98568Z" fill="#000000"/>
+						</svg>
+						<span style="display: flex; flex-direction: column; margin-left: 10px;">
+							<span>
+								Linux
+							</span>
+							<span style="font-size: 11px">Requirements: <strong>SDL2</strong></span>
+						</span>
+					</span>
+				</span>
+			</a>
+			<div style="height: 10px"></div>
+			<a href="https://github.com/nesdev-org/MesenCE/releases/download/2.2.1/Mesen_2.2.1_macOS_ARM64_AppleSilicon.zip">
+				<span class="button">
+					<span style="display: flex; flex-direction: row; align-items: center">
+						<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" image-rendering="optimizeQuality" fill-rule="evenodd" clip-rule="evenodd" viewBox="0 0 640 640"><path d="M494.782 340.02c-.803-81.025 66.084-119.907 69.072-121.832-37.595-54.993-96.167-62.552-117.037-63.402-49.843-5.032-97.242 29.362-122.565 29.362-25.253 0-64.277-28.607-105.604-27.85-54.32.803-104.4 31.594-132.403 80.245C29.81 334.457 71.81 479.58 126.816 558.976c26.87 38.882 58.914 82.56 100.997 81 40.512-1.594 55.843-26.244 104.848-26.244 48.993 0 62.753 26.245 105.64 25.406 43.606-.803 71.232-39.638 97.925-78.65 30.887-45.12 43.548-88.75 44.316-90.994-.969-.437-85.029-32.634-85.879-129.439l.118-.035zM414.23 102.178C436.553 75.095 451.636 37.5 447.514-.024c-32.162 1.311-71.163 21.437-94.253 48.485-20.729 24.012-38.836 62.28-33.993 99.036 35.918 2.8 72.591-18.248 94.926-45.272l.036-.047z"/></svg>
+						<span style="display: flex; flex-direction: column; margin-left: 10px;">
+							<span>
+								macOS (Apple silicon)
+							</span>
+							<span style="font-size: 11px">Requirements: <strong>SDL2</strong></span>
+						</span>
+					</span>
+				</span>
+			</a>
+			<div style="height: 10px"></div>
+			<a href="https://github.com/nesdev-org/MesenCE/releases/download/2.2.1/Mesen_2.2.1_macOS_x64_Intel.zip">
+				<span class="button">
+					<span style="display: flex; flex-direction: row; align-items: center">
+						<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" image-rendering="optimizeQuality" fill-rule="evenodd" clip-rule="evenodd" viewBox="0 0 640 640"><path d="M494.782 340.02c-.803-81.025 66.084-119.907 69.072-121.832-37.595-54.993-96.167-62.552-117.037-63.402-49.843-5.032-97.242 29.362-122.565 29.362-25.253 0-64.277-28.607-105.604-27.85-54.32.803-104.4 31.594-132.403 80.245C29.81 334.457 71.81 479.58 126.816 558.976c26.87 38.882 58.914 82.56 100.997 81 40.512-1.594 55.843-26.244 104.848-26.244 48.993 0 62.753 26.245 105.64 25.406 43.606-.803 71.232-39.638 97.925-78.65 30.887-45.12 43.548-88.75 44.316-90.994-.969-.437-85.029-32.634-85.879-129.439l.118-.035zM414.23 102.178C436.553 75.095 451.636 37.5 447.514-.024c-32.162 1.311-71.163 21.437-94.253 48.485-20.729 24.012-38.836 62.28-33.993 99.036 35.918 2.8 72.591-18.248 94.926-45.272l.036-.047z"/></svg>
+						<span style="display: flex; flex-direction: column; margin-left: 10px;">
+							<span>
+								macOS (Intel)
+							</span>
+							<span style="font-size: 11px">Requirements: <strong>SDL2</strong></span>
+						</span>
+					</span>
+				</span>
+			</a>
+
+
+										
+			<a href="https://www.github.com/nesdev-org/MesenCE/">
+				<div class="button" style="position: absolute; right: 5px; bottom: 5px; min-width: initial">
+					<img src="images/GitHub-Mark-32px.png" style="vertical-align: middle;margin-right:3px;margin-top:-1px;margin-bottom:1px" />
+					<span>
+						GitHub
+					</span>
+				</div>
+			</a>
+					</div>
+		</div>
+		<span style="color: #ccc;">
+			<div style="text-align:center;margin-top:25px">
+				<a href="https://www.mesen.ca/oldindex.php">
+					Older versions
+				</a>
+			</div>
+		</span>
+			</div>
+	<div class="footer">
+			</div>
+  </body>

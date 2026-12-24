@@ -1,0 +1,17 @@
+CRTEST  host GetVersion=0x1db10106  functions from ADVAPI32.DLL
+CryptAcquireContext(PROV_RSA_FULL, VERIFYCONTEXT): ok
+MD5      size 16, "abc" -> 900150983cd24fb0d6963f7d28e17f72  right
+         more data after the value: refused (error 0x8009000c)
+SHA-1    size 20, "abc" -> a9993e364706816aba3e25717850c26c9cd0d89d  right
+         more data after the value: refused (error 0x8009000c)
+SHA-256  CryptCreateHash FAILED, error 0x80090008
+CryptDuplicateHash after "a", then "bc" into the copy: a9993e364706816aba3e25717850c26c9cd0d89d  right
+CryptCreateHash(an algorithm that does not exist, 0x8fff): refused (error 0x80090008)
+CryptGenRandom: ok, two 16-byte results differ
+CryptReleaseContext: ok
+MD4      "abc" -> a448017aaf21d8525fc10ae87aa6729d  right
+AES-128  FIPS-197 example -> 69c4e0d86a7b0430d8cdb78070b4c55a  right
+RSA      signature of 64 bytes: verified; one bit changed: refused (error 0x80090006)
+CRYPT32 loaded, WINTRUST loaded
+CryptQueryObject(D:\R\RUFUS.EXE): error 0x80092009
+WinVerifyTrust: 0x8009200d (last error 0x8009200d, 937 ms)   0 trusted, 800b0100 no signature, 80096010 changed, 800b0109 root not trusted

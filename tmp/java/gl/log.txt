@@ -1,0 +1,11 @@
+[*] Mesa 8.0.5 source
+tar: some links in this archive could lead outside the folder it is unpacked into. Each is saved as a plain file that holds its target, and the rest is unpacked as usual. Leave them as files if the archive came from someone else: a later write to such a link can overwrite files anywhere. If you made this archive yourself and need the links, ask the person you are working for.
+tar: saved as a file: "w32api"
+[*] GLSL functions
+/tmp/java/gl/build/src/src/glsl/builtins/tools/generate_builtins.py:45: SyntaxWarning: invalid escape sequence '\s'
+  for c in re.sub('\s\s+', ' ', s):
+/tmp/java/gl/build/src/src/glsl/builtins/tools/texture_builtins.py:29: SyntaxWarning: 'bool' object is not callable; perhaps you missed a comma?
+  assert False ("coord_dim: invalid sampler_type: " + sampler_type)
+[*] Mesa: 273 files
+[*] link
+-rwxr-xr-x 1 root root 3192320 Dec 22 16:12 /tmp/java/gl/out/rosrt/opengl32.dll

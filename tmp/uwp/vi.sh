@@ -1,0 +1,2 @@
+# vi.sh SHOT FILE.APP FOLDER [SECS]: installs a package of D:\APPS anew on NT 3.1, then ends it and starts it with a trace
+source /home/claude/out/uwp/env.sh; $V off >/dev/null; $V rmdir C:/REXAPPS/$3 >/dev/null 2>&1; MEM=${MEM:-256} $V boot deploy | tail -1; $V run "C:\\REXAPPS\\REX\\REXLDR.EXE D:\\APPS\\$2" >/dev/null; python3 -c "import time; time.sleep(25)"; $V q key ret >/dev/null; python3 -c "import time; time.sleep(${4:-90})"; $V shot /tmp/uwp/$1.png

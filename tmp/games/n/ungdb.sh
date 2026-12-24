@@ -1,0 +1,1 @@
+source /tmp/games/n/g.sh; pkill -f 'n/g[0-9].gdb'; $Q hmp 'gdbserver none'; $Q hmp 'gdbserver unix:/home/claude/vm/games/gdb.sock,server=on,wait=off'; sleep 1; timeout 20 gdb -q -batch -ex 'set architecture i386' -ex 'target remote /home/claude/vm/games/gdb.sock' -ex detach >/dev/null 2>&1; $Q hmp 'gdbserver none'; $Q hmp cont; $Q hmp 'info status'

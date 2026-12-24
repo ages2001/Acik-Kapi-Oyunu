@@ -1,0 +1,7 @@
+MNUSUB  host GetVersion=0x02100a03
+made                                         ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+no SetMenuItemInfoW
+ModifyMenu(bar, 102 below, command)          ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+ModifyMenu(bar, 0, the same submenu)         ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+ModifyMenu(bar, 0, a string)                 ok:  [0 'Plain' no submenu]  [1 'Edit' 2 items, 1 is a popup of 3]
+end

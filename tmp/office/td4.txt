@@ -1,0 +1,127 @@
+=== \SystemRoot\System32\smss.exe  cr3=023df000
+  tid 22 teb 7ffe9000 stack 73f000-740000 eip ntdll.dll+c947 esp 73ffb8 ebp 73fff4
+     ntdll.dll+46fa
+  tid 23 teb 7ffea000 stack 63f000-640000 eip ntdll.dll+c947 esp 63ff2c ebp 7
+     smss.exe+4cb1
+  tid 24 teb 7ffeb000 stack 53f000-540000 eip ntdll.dll+c947 esp 53ff50 ebp 103
+     smss.exe+4e26
+  tid 26 teb 7ffec000 stack 42f000-430000 eip ntdll.dll+c947 esp 42fec4 ebp 103
+     smss.exe+4493 ntdll.dll+581c ntdll.dll+16c32 ntdll.dll+16e04
+  tid 27 teb 7ffed000 stack 32f000-330000 eip ntdll.dll+c947 esp 32fec4 ebp 103
+     smss.exe+4493
+  tid 29 teb 7ffee000 stack 12f000-130000 eip ntdll.dll+cc17 esp 12ff1c ebp 12ffbc
+     smss.exe+111a ntdll.dll+15d99 ntdll.dll+1608f ntdll.dll+17e58 smss.exe+140a
+=== \DosDevices\C:\WINNT31\system32\csrss.exe  cr3=029e4000
+  tid 72 teb 7ffe5000 stack 7cc000-7d0000 eip ntdll.dll+cc17 esp 7cfe68 ebp 17f530
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb winsrv.dll+105b98 ntdll.dll+ce37 ntdll.dll+ce3f
+  tid 9 teb 7ffe6000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bffb4 ebp 7bfff4
+     winsrv.dll+102f87
+  tid 10 teb 7ffe7000 stack 56d000-570000 eip ntdll.dll+cc27 esp 56fd1c ebp 7f471780
+     winsrv.dll+1645a winsrv.dll+9bf4a winsrv.dll+44fe4 winsrv.dll+9c05b winsrv.dll+9c1d1 winsrv.dll+9c267 CSRSRV.dll+25bc ntdll.dll+1608f winsrv.dll+704cb CSRSRV.dll+22c1 ntdll.dll+1608f ADVAPI32.dll+101f ntdll.dll+56b9 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171 ntdll.dll+1608f
+  tid 12 teb 7ffe8000 stack 53d000-540000 eip ntdll.dll+c947 esp 53fee8 ebp 53fff4
+     CSRSRV.dll+2ea8 ntdll.dll+16e04
+  tid 15 teb 7ffe9000 stack 51e000-520000 eip ntdll.dll+c947 esp 51fec8 ebp 0
+     CSRSRV.dll+28d9
+  tid 16 teb 7ffea000 stack 50e000-510000 eip ntdll.dll+c947 esp 50ffb8 ebp 50fff4
+     ntdll.dll+46fa
+  tid 17 teb 7ffeb000 stack 42d000-430000 eip ntdll.dll+c947 esp 42fee8 ebp 42fff4
+     CSRSRV.dll+2ea8
+  tid 18 teb 7ffec000 stack 41e000-420000 eip ntdll.dll+cc27 esp 41fd94 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 WINMM.dll+76c0 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+a2c8 ntdll.dll+656b ntdll.dll+6f83 ntdll.dll+7df7 ntdll.dll+16e04 ntdll.dll+86b0 KERNEL32.dll+10a98 ntdll.dll+12420 KERNEL32.dll+b562 KERNEL32.dll+b4c0 WINMM.dll+75b9 WINMM.dll+77b9 mmsndsrv.dll+1169
+  tid 19 teb 7ffed000 stack 3ee000-3f0000 eip ntdll.dll+cc17 esp 3effcc ebp 0
+     winsrv.dll+1003ff
+=== \DosDevices\C:\WINNT31\system32\winlogon.exe  cr3=02cdb000
+  tid 11 teb 7ffed000 stack 45f000-460000 eip 771acc27 esp 45ff9c ebp 45ffec
+     WINMM.dll+7060
+  tid 14 teb 7ffee000 stack 12e000-130000 eip 771a3b4f esp 12f948 ebp 12f964
+     
+=== C:\WINNT31\system32\screg.exe  cr3=02d9f000
+  tid 50 teb 7ffeb000 stack 5df000-5e0000 eip ntdll.dll+cc17 esp 5dfef4 ebp 0
+     rpclts1.dll+1e5a RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a9cc RPCRT4.dll+aa23 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 67 teb 7ffec000 stack 4df000-4e0000 eip ntdll.dll+cc17 esp 4dfef4 ebp 4dffec
+     rpclts1.dll+1e5a ntdll.dll+ce37 RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a987 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 69 teb 7ffed000 stack 3cf000-3d0000 eip ntdll.dll+c3bb esp 3cff88 ebp 3cffec
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec screg.exe+10ae KERNEL32.dll+19171
+  tid 71 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+cc17 esp 12ff08 ebp 140d90
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb screg.exe+e4f7 screg.exe+89e0 screg.exe+1ce7 screg.exe+1034 screg.exe+1043 screg.exe+15d39
+=== C:\WINNT31\system32\lsass.exe  cr3=02dfc000
+  tid 51 teb 7ff7f000 stack cdf000-ce0000 eip ntdll.dll+cc17 esp cdfef4 ebp 134518
+     rpclts1.dll+1e5a ntdll.dll+a5f0 RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a9cc RPCRT4.dll+aa23 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 53 teb 7ffe6000 stack adf000-ae0000 eip ntdll.dll+cc27 esp adff70 ebp adffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 LSASRV.dll+217e3 KERNEL32.dll+19171
+  tid 54 teb 7ffe7000 stack 9df000-9e0000 eip ntdll.dll+c947 esp 9dfedc ebp 9dffec
+     LSASRV.dll+5be6 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 55 teb 7ffe8000 stack 8df000-8e0000 eip ntdll.dll+c947 esp 8dfedc ebp 8dffec
+     LSASRV.dll+5be6 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 56 teb 7ffe9000 stack 7df000-7e0000 eip ntdll.dll+c947 esp 7dfedc ebp 7dffec
+     LSASRV.dll+5be6 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 57 teb 7ffea000 stack 6df000-6e0000 eip ntdll.dll+c947 esp 6dfedc ebp 0
+     LSASRV.dll+5be6 ntdll.dll+1608f KERNEL32.dll+1a264 KERNEL32.dll+19171
+  tid 58 teb 7ffeb000 stack 5df000-5e0000 eip ntdll.dll+c947 esp 5dfedc ebp 0
+     LSASRV.dll+5be6 ntdll.dll+97fb KERNEL32.dll+19171
+  tid 59 teb 7ffec000 stack 4df000-4e0000 eip ntdll.dll+cc17 esp 4dfef4 ebp 134518
+     rpclts1.dll+1e5a RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a9cc RPCRT4.dll+aa23 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 64 teb 7ffed000 stack 3df000-3e0000 eip ntdll.dll+c947 esp 3dfd9c ebp 3dffec
+     LSASRV.dll+19449 ntdll.dll+d8df ntdll.dll+5d87 ntdll.dll+56b9 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+=== C:\WINNT31\system32\spoolss.exe  cr3=02e0d000
+  tid 45 teb 7ffe9000 stack 7cc000-7d0000 eip ntdll.dll+cc27 esp 7cff50 ebp 7cffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 localspl.dll+d8a6 KERNEL32.dll+19171
+  tid 90 teb 7ffea000 stack 6cf000-6d0000 eip ntdll.dll+c947 esp 6cff68 ebp 0
+     RPCRT4.dll+a038 RPCRT4.dll+a987 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 61 teb 7ffec000 stack 4c0000-4d0000 eip ntdll.dll+c3bb esp 4cf950 ebp 208
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec SPOOLSS.DLL+20b1 RPCRT4.dll+6f0e ntdll.dll+1608f ADVAPI32.dll+101f ntdll.dll+56b9 ntdll.dll+4bd7 ntdll.dll+4be5 RPCRT4.dll+6f0e ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171 RPCRT4.dll+6f0e
+  tid 62 teb 7ffed000 stack 3cf000-3d0000 eip ntdll.dll+cc17 esp 3cfef4 ebp 3cffec
+     rpclts1.dll+1e5a ntdll.dll+ce37 RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a987 RPCRT4.dll+afcd KERNEL32.dll+19171
+=== C:\WINNT31\system32\EventLog.exe  cr3=02f5c000
+  tid 42 teb 7ffea000 stack 86f000-870000 eip ntdll.dll+cc27 esp 86ff88 ebp 86ffec
+     EventLog.exe+2047 KERNEL32.dll+19171
+  tid 43 teb 7ffeb000 stack 76f000-770000 eip ntdll.dll+c947 esp 76ff74 ebp 0
+     EventLog.exe+39d9 EventLog.exe+3a4e KERNEL32.dll+19171
+  tid 44 teb 7ffec000 stack 66f000-670000 eip ntdll.dll+cc17 esp 66fef4 ebp 0
+     rpclts1.dll+1e5a RPCRT4.dll+b035 RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a9cc RPCRT4.dll+aa23 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 49 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+c8ab esp 12fe64 ebp 12fec8
+     KERNEL32.dll+a4f6 KERNEL32.dll+a661 ADVAPI32.dll+249d4 ADVAPI32.dll+24359 ADVAPI32.dll+2494f ADVAPI32.dll+242d8 EventLog.exe+1baa EventLog.exe+add1
+=== C:\WINNT31\system32\netdde.exe  cr3=03002000
+  tid 100 teb 7ffe9000 stack 7c9000-7d0000 eip ntdll.dll+3b4f esp 7cff24 ebp 7cff40
+     USER32.dll+3e8d ADVAPI32.dll+ae5a USER32.dll+3f59 ADVAPI32.dll+ae5a USER32.dll+49c9 netdde.exe+1086 KERNEL32.dll+19171 ADVAPI32.dll+ae5a
+  tid 101 teb 7ffea000 stack 6cf000-6d0000 eip ntdll.dll+cc17 esp 6cfef4 ebp 132588
+     rpclts1.dll+1e5a RPCRT4.dll+ce50 RPCRT4.dll+cf43 RPCRT4.dll+a9cc RPCRT4.dll+aa23 RPCRT4.dll+afcd KERNEL32.dll+19171
+  tid 102 teb 7ffeb000 stack 5cf000-5d0000 eip ntdll.dll+cc27 esp 5cff68 ebp 5cffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 netdde.exe+123dd ADVAPI32.dll+24c0f KERNEL32.dll+19171
+  tid 103 teb 7ffec000 stack 4cf000-4d0000 eip ntdll.dll+cc27 esp 4cff34 ebp 0
+     RPCRT4.dll+71eb RPCRT4.dll+6ef0 RPCRT4.dll+10983 RPCRT4.dll+12498 RPCRT4.dll+102c5 ADVAPI32.dll+ae5a RPCRT4.dll+10b52 netdde.exe+12910 KERNEL32.dll+19171 ADVAPI32.dll+ae5a
+  tid 104 teb 7ffed000 stack 3cf000-3d0000 eip ntdll.dll+cc27 esp 3cff68 ebp 3cffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 netdde.exe+124dd ADVAPI32.dll+24c0f KERNEL32.dll+19171
+  tid 66 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+c8ab esp 12fe5c ebp 12fec0
+     KERNEL32.dll+a4f6 KERNEL32.dll+a661 ADVAPI32.dll+249d4 ADVAPI32.dll+24359 ADVAPI32.dll+2494f ADVAPI32.dll+2411c netdde.exe+122e8 netdde.exe+1220d KERNEL32.dll+251ec
+=== C:\WINNT31\system32\clipsrv.exe  cr3=030d4000
+  tid 96 teb 7ffed000 stack 3cf000-3d0000 eip ntdll.dll+3b4f esp 3cff14 ebp 3cff30
+     USER32.dll+3e8d USER32.dll+3f59 USER32.dll+49c9 clipsrv.exe+1137 ADVAPI32.dll+24c0f KERNEL32.dll+19171
+  tid 98 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+c8ab esp 12fe78 ebp 12fedc
+     KERNEL32.dll+a4f6 KERNEL32.dll+a661 ADVAPI32.dll+249d4 ADVAPI32.dll+24359 ADVAPI32.dll+2494f ADVAPI32.dll+2411c clipsrv.exe+105e clipsrv.exe+6ec1
+=== C:\WINNT31\system32\nddeagnt.exe  cr3=03322000
+  tid 92 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+3b4f esp 12ff00 ebp 12ff1c
+     USER32.dll+3e8d USER32.dll+3f59 USER32.dll+49c9 nddeagnt.exe+110d CRTDLL.dll+1185 nddeagnt.exe+190d KERNEL32.dll+251ec
+=== C:\WINNT31\system32\progman.exe  cr3=0345b000
+  tid 79 teb 7ffed000 stack 45f000-460000 eip ntdll.dll+3b4f esp 45ff0c ebp 45ff28
+     USER32.dll+3e8d USER32.dll+3f59 USER32.dll+49c9 progman.exe+13c0 KERNEL32.dll+19171
+  tid 88 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+cc17 esp 12feec ebp 143c10
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d progman.exe+8b84
+=== C:\WINNT31\system32\ntvdm.exe  cr3=0347a000
+  tid 75 teb 7ffeb000 stack 1b2e000-1b30000 eip ntdll.dll+cc27 esp 1b2fe20 ebp 1b2ff04
+     KERNEL32.dll+1c8b0 WSOCK32.dll+6093 ntdll.dll+56b9 WOW32.dll+1acef KERNEL32.dll+19171
+  tid 84 teb 7ffec000 stack 14cd000-14d0000 eip ntdll.dll+cc17 esp 14cff6c ebp 0
+     ntvdm.exe+25657 ntvdm.exe+3f3dd ntdll.dll+97fb KERNEL32.dll+19171 ntdll.dll+97fb
+  tid 52 teb 7ffed000 stack 13bd000-13c0000 eip ntdll.dll+c977 esp 13bf47c ebp 13bf498
+     ntdll.dll+3dcf KERNEL32.dll+2c04c ntdll.dll+1608f KERNEL32.dll+f4c3 KERNEL32.dll+1a264 KERNEL32.dll+2c16d ntvdm.exe+36050 ntdll.dll+1608f ADVAPI32.dll+101f ntdll.dll+56b9 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 86 teb 7ffee000 stack 111e000-1120000 eip ntdll.dll+3b4f esp 111f698 ebp 111f6b4
+     USER32.dll+3e8d USER32.dll+3f59 USER32.dll+49c9 WOW32.dll+8228 ntdll.dll+1608f KERNEL32.dll+13898 KERNEL32.dll+13908 KERNEL32.dll+7276 USER32.dll+7bd0 ntdll.dll+1677 ntdll.dll+12420 USER32.dll+3e8d USER32.dll+71ce ntdll.dll+1677 ntdll.dll+12420 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+2b01 ntdll.dll+12420 ntdll.dll+1c4a6 ntdll.dll+16e04 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+498b ntdll.dll+185e4 ntvdm.exe+27825 ntvdm.exe+27592 ntvdm.exe+275cc ntvdm.exe+2765d ntvdm.exe+27674 ntvdm.exe+26591 ntvdm.exe+5db5 ntvdm.exe+5a27 ntvdm.exe+5e0a ntvdm.exe+d4b0 WOW32.dll+108b WOW32.dll+305d WOW32.dll+17419 ntdll.dll+12400 KERNEL32.dll+d0f0 KERNEL32.dll+d1db KERNEL32.dll+b312 KERNEL32.dll+b347 KERNEL32.dll+b562 KERNEL32.dll+a906 ntdll.dll+16c32 ntdll.dll+16e04 WOW32.dll+b45b WOW32.dll+174fd WOW32.dll+17503 WOW32.dll+108b WOW32.dll+305d ntvdm.exe+28918 ntvdm.exe+14e81
+=== C:\WINNT31\system32\CMD.exe  cr3=03b4d000
+  tid 47 teb 7ffee000 stack 12e000-130000 eip ntdll.dll+cc27 esp 12fbbc ebp 3
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CMD.exe+3317 CMD.exe+7e32 CMD.exe+7c4b CMD.exe+7bb9 CMD.exe+19b6 CMD.exe+1205 CMD.exe+122e CMD.exe+5af1 CMD.exe+5902 CMD.exe+7c74 CMD.exe+7bb9 CMD.exe+19b6 CMD.exe+8d98 CMD.exe+78b1 CMD.exe+8d98 CMD.exe+78b1 CMD.exe+8d98 CMD.exe+78b1 CMD.exe+8d98 CMD.exe+78b1 CMD.exe+8d98 CMD.exe+78b1 CMD.exe+8d98 CMD.exe+78b1 CMD.exe+8d98 CMD.exe+8b52 CMD.exe+e873 CMD.exe+d7b1 CMD.exe+122e CMD.exe+10a9 CMD.exe+f9c8 CMD.exe+11db1 ntdll.dll+16e04
+=== A:\DATATEST.EXE  cr3=03ba4000
+  tid 76 teb 7ffee000 stack 120000-130000 eip ntdll.dll+cc27 esp 12e834 ebp 12f088
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+7415 ntdll.dll+1677 ntdll.dll+12420 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16c32 ntdll.dll+66a1 ntdll.dll+86b0 KERNEL32.dll+10ee9 REXCORE.DLL+76b9 REXCORE.DLL+97f3 ntdll.dll+202fc KERNEL32.dll+9563 KERNEL32.dll+10ae8 KERNEL32.dll+109dc KERNEL32.dll+1093e REXCORE.DLL+6560 REXCORE.DLL+b908 REXCORE.DLL+b6fc ntdll.dll+1677 ntdll.dll+12420 ntdll.dll+12420 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+16c32 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16c32 ntdll.dll+66a1 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+202fc ntdll.dll+17d38 REXCORE.DLL+1c00 REXCORE.DLL+277a REXCORE.DLL+3a7f ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+19866 KERNEL32.dll+1ada5 REXCORE.DLL+407c REXCORE.DLL+4052 REXCORE.DLL+434f ntdll.dll+1677 ntdll.dll+12420 ntdll.dll+1608f ntdll.dll+d8df ntdll.dll+d5a1 ntdll.dll+d8df ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+cea8 ntdll.dll+2b01 ntdll.dll+12420
+=== C:\REXAPPS\REX\REXLDR.EXE  cr3=03cc9000
+  tid 89 teb 7ffee000 stack 120000-130000 eip ntdll.dll+c8ab esp 12c18c ebp 12c1f0
+     KERNEL32.dll+a4f6 REXLDR.EXE+9211 REXLDR.EXE+924b ntdll.dll+1890 ntdll.dll+1677 ntdll.dll+12420 KERNEL32.dll+ccc9 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+2b01 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1890 ntdll.dll+1677 ntdll.dll+202fc KERNEL32.dll+9563 KERNEL32.dll+b926 KERNEL32.dll+19924 REXLDR.EXE+8a71 REXLDR.EXE+18d1c REXLDR.EXE+18d1c REXLDR.EXE+99ea REXLDR.EXE+9d02 ntdll.dll+1677 ntdll.dll+12420 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+202fc ADVAPI32.DLL+23609 ADVAPI32.DLL+1ae0a ADVAPI32.DLL+1ae51 KERNEL32.dll+ed99 ntdll.dll+12420 KERNEL32.dll+edac KERNEL32.dll+18f2d KERNEL32.dll+1a016 KERNEL32.dll+1a03c KERNEL32.dll+18fa9 KERNEL32.dll+1a264 REXLDR.EXE+9ff2 REXLDR.EXE+becf ntdll.dll+21859 ntdll.dll+2164d ntdll.dll+1608f ntdll.dll+17d38 ntdll.dll+133b5 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+498b ntdll.dll+185c4 ntdll.dll+1b6c1 KERNEL32.dll+2db23 KERNEL32.dll+2dc9b ntdll.dll+3dcf ntdll.dll+3f54 ntdll.dll+331c ntdll.dll+97fb KERNEL32.dll+2fbda USER32.dll+dc6b ntdll.dll+1608f

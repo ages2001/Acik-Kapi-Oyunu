@@ -1,0 +1,21 @@
+-- style 13
+WM_MEASUREITEM id 1 item -1 height given 14
+WM_MEASUREITEM id 1 item 0 height given 20
+WM_DRAWITEM id 1 item 0 action 1 state 1000 rc 3,3-100,20 clip type 2 3,3-100,20
+WM_DRAWITEM id 1 item 0 action 1 state 1000 rc 3,3-100,20 clip type 2 3,3-100,20
+  field 23 high, client 23; CB_GETITEMHEIGHT -1: 19, 0: 15
+-- style 23
+WM_MEASUREITEM id 2 item -1 height given 14
+WM_MEASUREITEM id 2 item 0 height given 16
+WM_MEASUREITEM id 2 item 1 height given 16
+WM_DRAWITEM id 2 item 0 action 1 state 1000 rc 3,3-100,20 clip type 2 3,3-100,20
+WM_DRAWITEM id 2 item 0 action 1 state 1000 rc 3,3-100,20 clip type 2 3,3-100,20
+  field 23 high, client 23; CB_GETITEMHEIGHT -1: 19, 0: 15
+-- style 3
+  field 23 high, client 23; CB_GETITEMHEIGHT -1: 19, 0: 15
+-- style 13
+WM_MEASUREITEM id 4 item -1 height given 14
+WM_MEASUREITEM id 4 item 0 height given 20
+WM_DRAWITEM id 4 item 0 action 1 state 1000 rc 3,3-100,18 clip type 2 3,3-100,18
+WM_DRAWITEM id 4 item 0 action 1 state 1000 rc 3,3-100,18 clip type 2 3,3-100,18
+  field 21 high, client 21; CB_GETITEMHEIGHT -1: 17, 0: 15

@@ -1,0 +1,292 @@
+csrss.exe=1360000 WINSPOOL.DRV=76390000 winsrv.dll=766f0000 WINMM.dll=76880000 vga.dll=76920000 USER32.dll=76a00000 RPCRT4.dll=76eb0000 ntdll.dll=771a0000 mmsndsrv.dll=775c0000 mmdrv.dll=775d0000 KERNEL32.dll=77870000 KBDUS.DLL=77900000 GDI32.dll=77c30000 CSRSRV.dll=77df0000 basesrv.dll=77ef0000 ADVAPI32.dll=77f50000
+threads of the process object: 145 ['0x7ffed000', '0x7ffec000', '0x7ffeb000', '0x7ffea000', '0x7ffe9000', '0x7ffe8000', '0x7ffe7000', '0x7ffe6000', '0x7ffe5000', '0x7fd7f000', '0x7fd7e000', '0x7fd7d000', '0x7fd7c000', '0x7fd7b000', '0x7fd7a000', '0x7fd79000', '0x7fd78000', '0x7fd77000', '0x7fd76000', '0x7fd75000', '0x7fd74000', '0x7fd72000', '0x7fd6f000', '0x7fd6e000', '0x7fd6d000', '0x7fd6c000', '0x7fd6a000', '0x7fd68000', '0x7fd66000', '0x7fd65000', '0x7fd5f000', '0x7fd5e000', '0x7fd5d000', '0x7fd5c000', '0x7fd5b000', '0x7fd5a000', '0x7fd59000', '0x7fd58000', '0x7fd57000', '0x7fd56000', '0x7fd55000', '0x7fd54000', '0x7fd4f000', '0x7fd4e000', '0x7fd4d000', '0x7fd4c000', '0x7fd4b000', '0x7fd4a000', '0x7fd49000', '0x7fd48000', '0x7fd47000', '0x7fd46000', '0x7fd3f000', '0x7fd3e000', '0x7fd3d000', '0x7fd3c000', '0x7fd3b000', '0x7fd3a000', '0x7fd39000', '0x7fd38000']
+tid 4026591623 eip ntdll+cb8f args 
+     
+tid 456 eip None args 130528 43348c0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 394 eip None args 130528 4334730 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 396 eip None args 130528 43345a0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 397 eip None args 130528 4334510 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 398 eip None args 130528 4334480 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 401 eip None args 130528 43340f0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 405 eip None args 130528 4333e60 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 406 eip None args 130528 4333e10 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 411 eip None args 130528 4333740 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 413 eip None args 130528 43336d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 415 eip None args 130528 43335e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 419 eip None args 130528 4332740 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 361 eip None args 130528 4331f80 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 362 eip None args 130528 4331080 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 380 eip None args 130528 43310d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 364 eip None args 130528 4331db0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 365 eip None args 130528 4331d20 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 366 eip None args 130528 4331c90 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 367 eip None args 130528 4331c20 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 369 eip None args 130528 4331710 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 370 eip None args 130528 42ac920 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 377 eip None args 130528 4331310 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 379 eip None args 130528 4331180 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 381 eip None args 130528 4330f90 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 384 eip None args 130528 4330d00 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 387 eip None args 130528 4330b70 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 390 eip None args 130528 43307d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 332 eip None args 130528 432fff0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 333 eip None args 130528 437ae80 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 340 eip ntdll+cc27 args 14ac 1 0 20bf 0
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0
+tid 300 eip None args 130528 4379f90 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 346 eip None args 130528 432f480 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 350 eip None args 130528 432de70 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 353 eip None args 130528 432e3d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 343 eip None args 130528 432fd10 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 297 eip None args 130528 432f730 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 356 eip None args 130528 43255d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 352 eip None args 130528 432f7e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 359 eip None args 130528 432ff00 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 302 eip None args 130528 437a640 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 305 eip ntdll+cc53 args 13fc 771b608f 130528 43237d0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 130 eip ntdll+cc27 args 13b4 0 771c9138 6 43306d0
+     ntdll+a515 ntdll+29138 ntdll+4bd7 KERNEL32.dll+19c4c ntdll+a5f0 ntdll+c11c
+tid 319 eip None args 130528 4324610 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 320 eip None args 130528 4324580 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 322 eip None args 130528 43243f0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 323 eip None args 130528 4324360 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 324 eip None args 130528 43242d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 325 eip None args 130528 4324140 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 328 eip None args 130528 4323fb0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 267 eip None args 130528 4323d20 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 270 eip None args 130528 4323a90 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 272 eip None args 130528 4323900 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 279 eip None args 130528 43233c0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 281 eip None args 130528 4320ca0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 262 eip None args 130528 43208e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 283 eip None args 130528 4320850 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 287 eip None args 130528 43204c0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 289 eip None args 130528 4320430 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 290 eip None args 130528 43203a0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 291 eip None args 130528 4322e90 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 292 eip None args 130528 4322680 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 295 eip None args 130528 22e670 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 263 eip None args 130528 22e600 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 205 eip None args 130528 4320be0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 235 eip None args 130528 4322710 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 237 eip None args 130528 4320d90 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 238 eip None args 130528 4322590 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 240 eip None args 130528 4322400 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 241 eip None args 130528 4322370 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 243 eip None args 130528 43221e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 246 eip None args 130528 4321f50 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 249 eip None args 130528 4321cc0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 252 eip None args 130528 4321a20 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 258 eip None args 130528 4321240 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 260 eip None args 130528 4320d40 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 264 eip None args 130528 4320fd0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 202 eip None args 130528 4320f80 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 204 eip None args 130528 4320910 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 329 eip ntdll+cc53 args 154c 771b608f 130528 4332b70 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 210 eip None args 130528 4320100 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 216 eip None args 130528 431f920 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 217 eip None args 130528 431f890 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 219 eip None args 130528 431f700 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 221 eip None args 130528 431f570 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 223 eip None args 130528 431f3e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 226 eip None args 130528 431f150 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 227 eip None args 130528 431f0c0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 228 eip None args 130528 431f030 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 232 eip None args 130528 431eca0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 169 eip None args 130528 431ec10 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 171 eip None args 130528 431ea80 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 174 eip None args 130528 431e7f0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 178 eip None args 130528 431dda0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 184 eip None args 130528 431dc80 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 186 eip None args 130528 431daf0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 187 eip None args 130528 431da60 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 188 eip None args 130528 431d9d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 189 eip None args 130528 431ddd0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 191 eip None args 130528 431d800 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 194 eip None args 130528 431d570 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 195 eip None args 130528 431d4e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 198 eip None args 130528 431d250 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 200 eip None args 130528 431d0c0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 142 eip None args 130528 431cb30 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 143 eip None args 130528 431caa0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 148 eip None args 130528 431c610 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 150 eip None args 130528 431c480 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 152 eip None args 130528 431b3d0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 164 eip None args 130528 431a4e0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 165 eip None args 130528 431abf0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 160 eip None args 130528 431b9b0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 156 eip None args 130528 431a750 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 158 eip None args 130528 42afba0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 157 eip None args 130528 42afb70 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 154 eip None args 130528 431afb0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 155 eip None args 130528 431af20 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 159 eip None args 130528 431a920 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 161 eip None args 130528 431a0a0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 105 eip None args 130528 4319e20 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 111 eip None args 130528 4319930 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 117 eip None args 130528 42af960 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 123 eip ntdll+cc27 args c84 1 0 20bf 7f484e00
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0
+tid 125 eip None args 130528 43184f0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 129 eip None args 130528 43181b0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 136 eip None args 130528 42d6ab0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 60 eip None args 130528 42d6120 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 75 eip ntdll+cc27 args b80 1 0 20bf 0
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0
+tid 79 eip ntdll+cc27 args b78 1 0 7f47a210 0
+     winsrv.dll+15cbc winsrv.dll+16403 winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f
+tid 81 eip None args 130528 1603a0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 82 eip ntdll+cc27 args f1c 0 0 4321290 4321920
+     ntdll+1608f
+tid 83 eip ntdll+cc27 args b20 1 0 20bf 0
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c winsrv.dll+150e10 ntdll+3b84 winsrv.dll+150e0c USER32.dll+3e8d USER32.dll+3f59
+tid 91 eip ntdll+cc27 args a74 1 0 20bf 0
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0
+tid 95 eip ntdll+cc27 args aa0 1 0 20bf 0
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0
+tid 99 eip ntdll+cc27 args 9bc 1 0 20bf 0
+     winsrv.dll+1645a winsrv.dll+15ddc winsrv.dll+15dbb winsrv.dll+1607f winsrv.dll+1678c ntdll+1608f winsrv.dll+704cb ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0
+tid 68 eip None args 130528 22b9a0 0 0 0
+     ntdll+1608f ADVAPI32.dll+0 ADVAPI32.dll+101f ADVAPI32.dll+0 ntdll+56b9 mmdrv.dll+0 ntdll+4bd7 ntdll+4be5 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f
+tid 72 eip ntdll+cc17 args 2 42abc70 0 0 0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb winsrv.dll+105b98 ntdll+20af0 ntdll+2b060 ntdll+ce37 ntdll+ce3f winsrv.dll+10ae8 winsrv.dll+14b210
+tid 9 eip ntdll+cc27 args 8b8 1 0 5 4
+     winsrv.dll+102f87 winsrv.dll+10ae8 winsrv.dll+14b0d0 winsrv.dll+102e96
+tid 10 eip ntdll+cc27 args 130 1 0 0 7f170940
+     winsrv.dll+1645a winsrv.dll+9bf4a winsrv.dll+44fe4 winsrv.dll+9c05b ntdll+20af0 ntdll+2b240 winsrv.dll+9c1d1 winsrv.dll+9c267
+tid 12 eip ntdll+cc27 args 13b4 0 771c9138 6 4332170
+     ntdll+a515 ntdll+29138 basesrv.dll+3031 ntdll+c11c
+tid 15 eip ntdll+c947 args 168 0 51feec 51feec 0
+     
+tid 16 eip ntdll+c947 args a4 0 0 50ffd0 4
+     ntdll+46fa ntdll+46e0
+tid 17 eip ntdll+cc27 args 13b4 0 771c9138 1 4332640
+     ntdll+a515 ntdll+29138 KERNEL32.dll+19c4c ntdll+a5f0 ntdll+c11c ntdll+16c32 ntdll+10000
+tid 18 eip ntdll+cc27 args 198 0 0 5 4
+     KERNEL32.dll+1a264 WINMM.dll+f3a8 KERNEL32.dll+1a1e1 WINMM.dll+76c0 ntdll+16c32 ntdll+16e04 WINMM.dll+1000 ntdll+20af0 ntdll+2b240 WINMM.dll+1000 WINMM.dll+f2a0 ntdll+a2c8 ntdll+656b ntdll+6570 ntdll+20af0 ntdll+2b0c0
+tid 19 eip ntdll+cc17 args 2 7682f350 1 1 0
+     winsrv.dll+1003ff winsrv.dll+13f350

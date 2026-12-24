@@ -1,0 +1,6 @@
+@echo off
+D:
+cd \G\VBAM
+set REX_TRACE=D:\T.TRC
+del D:\T.TRC
+C:\REXAPPS\REX\REXLDR.EXE VISUAL~1.EXE

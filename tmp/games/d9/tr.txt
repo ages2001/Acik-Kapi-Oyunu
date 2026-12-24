@@ -1,0 +1,2 @@
+[59504117 pid 300] REXDX Direct3D 9 device: 320x240 format 22 windowed, flags 20: 0
+[59509464 pid 300] REXDX 22 frames in 5156 ms; per frame: 13 ms drawing (12 calls, 0 of them by vertex and 0 by pixel shaders, 491 primitives), 24 ms showing, 0 ms waiting

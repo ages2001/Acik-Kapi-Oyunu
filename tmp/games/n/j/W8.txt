@@ -1,0 +1,2 @@
+watched folder          ok   [ENTRY_CREATE, ENTRY_DELETE, ENTRY_MODIFY]  [20970 ms]
+1 ok, 0 failed

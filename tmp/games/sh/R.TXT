@@ -1,0 +1,22 @@
+vs_1_1 with dp4              good
+m4x4                         good
+c[a0.x + 4]                  good
+no oPos                      refused: no position is written
+r1 never written             refused: mov reads r1 before it is written
+c96 in 1.1                   refused: mul: c96 does not exist
+v1 not declared              refused: mov: v1 was not declared
+pow in 1.1                   refused: instruction 00000020 is not in version 1.1
+dp4 with one source          refused: dp4: 3 DWORDs
+no end mark                  refused: no end mark
+vs_2_0                       good
+wrong length in vs_2_0       refused: mov: 3 DWORDs
+ps_1_1                       good
+t0 without tex               refused: mul reads t0 before it is written
+r2 in ps_1_1                 refused: mov: r2 does not exist
+r0.a after phase             refused: mul reads r0 before it is written
+ps_1_4                       good
+ps_2_0                       good
+s0 not declared              refused: tex: s0 was not declared
+version 4.0                  refused: fffe0400 is no shader version
+a comment                    good
+VSHTEST: 78 checks, 0 wrong

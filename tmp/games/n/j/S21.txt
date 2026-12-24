@@ -1,0 +1,3 @@
+selector                ok   accepted, connected, read twice; woken after 615 ms  [22125 ms]
+selector: 150 channels  ok   75 datagrams, each at its channel  [7005 ms]
+2 ok, 0 failed

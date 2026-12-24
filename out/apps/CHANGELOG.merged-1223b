@@ -1,0 +1,44 @@
+### Added
+- Chrome 159 (win32) on Windows NT 3.1: window, address bar and web pages over HTTPS
+- Windows NT 3.1: a running object table for OLE programs (RXRPCSS.DLL, Wine 11's server as an ordinary process of the user, started when it is asked for): Word no longer says "This document could not be registered"; links between documents and GetObject have what they need (not tested with a second program yet)
+- Displays of fewer than 256 colours: programs linked with Visual C++ 2005 or later are shown a display of 32 bits, the colours are mixed by RetroExtender; Office 2007's ribbon has its Office button, frames and pictures on a 16-colour VGA display
+### Fixed
+- Windows NT 3.1: empty clip regions are called empty (Office 2007 drew parts of its windows one over the other); title bars programs draw themselves are left alone when the window loses the focus; drawing is on the screen before a program waits for messages; the caret's timer message has the number of later systems (Word 2007 did nothing in the background any more)
+- Windows NT 3.1: what is typed into Word 2007 appears at once (RedrawWindow with a region marked another one); fonts an installer puts into the Windows folder are there after a restart (Calibri, Cambria); Office's Save As no longer hangs; programs are told that long file names are kept where RetroExtender keeps them
+- Excel 2007 on Windows NT 3.1 shows its window, sheets and charts: GetClassLong gives a program its own window procedure (NT 3.x and 4.0), a window that was made maximized gets the WM_SIZE of its first ShowWindow (NT 3.1)
+- A program's own DLL that has the name of one of RetroExtender's runtime DLLs (Office 2007's RICHED20.DLL and USP10.DLL) is no longer replaced after an update of RetroExtender; one that was replaced gets its original back
+- GetMonitorInfoA says the monitor's device name: programs with their own GDI+ paint on their windows again (bars and lines of Excel's charts)
+- PowerPoint 2007 on Windows NT 3.1 runs (SendMessageTimeout without a place for the answer); window procedures that do not give registers back are survived on Windows NT 3.x and 4.0, as on later systems
+- The file dialog of Windows Vista on Windows NT 3.x: controls a program hides take no room, the dialog follows when that changes and stays on the screen, places a program adds are in the list of "Look in"; the "Read-only" row goes when it is not wanted
+- File types whose icons lie in folders with long names (Windows Installer's) have them on 8.3 drives
+- Colour gradients inside round or complex clip regions keep their colours on displays of 16 colours (Office 2007's tooltips can be read)
+- Windows NT 3.1 shuts down without "RunDLL cannot respond to the End Task request" after an OLE program was used
+- Windows NT 3.1: threads that use a lock for the first time no longer wait for each other for ever while another thread starts (Chrome 159 shows its window)
+- Windows NT 3.x: a thread of higher priority that never pauses no longer keeps the others from the processor for ever
+- Programs started with a list of handles (STARTUPINFOEX) keep the locks of NTDLL and do not end with error c0000022 or c0000024 any more (Windows NT 3.1 to XP; seen with Chrome 159 on NT 3.1)
+- Windows NT 3.1: programs that look up a thread's COM apartment in the thread block find it (Chrome 159 ended itself when its updater started)
+- Windows NT 3.x: window properties with a name can be read by other processes (no black frames round the menus and bubbles of Chrome)
+- The see-through edges of layered windows follow what is drawn beside them later
+- Windows NT 3.x: no title bar of the system over the one a program draws itself (Chrome, Office 2007)
+- Windows NT 3.x: WSADuplicateSocket - sockets can be handed to another process (Chrome 159's pages no longer end with "took too long to respond")
+- Windows NT 3.x: threads that wait for the processor for more than a second and a half get a turn, however busy the others are
+- Installers made with Inno Setup that ask for a newer Windows are shown the version they ask for (Visual Studio Code)
+- RichEdit shows the text of links and other fields of RTF files (licence pages)
+- Shortcuts can keep properties such as the AppUserModelID; set-ups no longer stop with "Interface not supported"
+- GetModuleHandle finds DLLs RetroExtender stands in for under their path as well (Visual Studio Code ended at once)
+- Windows NT 3.1: programs in folders with long names are started with command lines of any length, and by several threads at once
+- LoadLibrary takes names with the prefix \\?\ (native modules of Node.js and Electron programs)
+- GetHostNameW (Node.js 18 and later)
+- CancelSynchronousIo for reads of pipes before Windows Vista (Visual Studio Code and Node.js programs end when they are closed, instead of taking the whole processor)
+- Windows NT 3.x: windows with a title bar of their own (Chrome, Visual Studio Code) are empty until they paint, no longer full of what was on the screen before
+- Windows NT 3.x: pipe names of the form \\?\pipe\name (child processes of Node.js and Electron programs, language servers of Visual Studio Code)
+- Pseudo consoles (CreatePseudoConsole, Windows 10): the terminal of Visual Studio Code and of other programs made with it works on older Windows, seen on Windows NT 3.1
+- Windows NT 3.x: no title bar of the system in windows that draw their own while they are loading
+- Node.js 14 to 18 (32-bit) runs on Windows NT 3.1
+- Executable memory asked for with the Control Flow Guard flag of Windows 10 is given on systems that do not know it
+- The end of a child process's output is no error for Node.js programs any more ("read UNKNOWN")
+- GetFinalPathNameByHandle names the program's own file, not RetroExtender's copy of it (Git for Windows)
+- Windows NT 3.1: a program that watches folders gets the end of the watch reported when it closes them (Visual Studio Code no longer stays in memory after it was closed)
+- Windows NT 3.x: a program that ends while its threads come and go always ends, with its own result (Windows NT 3.1 itself leaves some of them standing)
+- Console programs that a window program runs without a window (CREATE_NO_WINDOW) no longer show one on Windows NT 3.x, 95, 98 and ME
+- ReadDirectoryChangesW calls completion routines on Windows NT 3.x (the folder watcher of Visual Studio Code)

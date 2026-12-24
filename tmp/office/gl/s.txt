@@ -1,0 +1,8 @@
+separate 0 texture 0 flat 0: 224 153 255 255
+separate 1 texture 0 flat 0: 224 153 255 255
+separate 0 texture 1 flat 0: 224 153 255 255
+separate 1 texture 1 flat 0: 224 153 255 255
+separate 0 texture 0 flat 1: 224 153 255 255
+separate 1 texture 0 flat 1: 224 153 255 255
+separate 0 texture 1 flat 1: 224 153 255 255
+separate 1 texture 1 flat 1: 224 153 255 255

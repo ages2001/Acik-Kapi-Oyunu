@@ -1,0 +1,16 @@
+open D:\MED\SWCINE.AVI type mpegvideo alias film
+window film handle %w
+@wait 200
+@shot S3_0.BMP
+play film from 0 to 1000 notify
+@wait 700
+status film window handle
+where film destination
+@shot S3_1.BMP
+@end
+close film
+open D:\MED\SWCINE.AVI type mpegvideo alias film
+play film from 0 to 2000 notify
+@wait 1000
+@end
+close film

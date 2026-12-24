@@ -1,0 +1,263 @@
+
+ ad36860:	f1                   	int1
+ ad36861:	e8 ea 11 00 00       	call   0xad37a50
+ ad36866:	84 c0                	test   al,al
+ ad36868:	0f 85 c2 fd ff ff    	jne    0xad36630
+ ad3686e:	8b 7e 08             	mov    edi,DWORD PTR [esi+0x8]
+ ad36871:	85 ff                	test   edi,edi
+ ad36873:	74 13                	je     0xad36888
+ ad36875:	31 c0                	xor    eax,eax
+ ad36877:	40                   	inc    eax
+ ad36878:	f0 0f c1 47 04       	lock xadd DWORD PTR [edi+0x4],eax
+ ad3687d:	3d ff ff ff 7f       	cmp    eax,0x7fffffff
+ ad36882:	0f 84 ac 00 00 00    	je     0xad36934
+ ad36888:	8d 54 24 10          	lea    edx,[esp+0x10]
+ ad3688c:	89 32                	mov    DWORD PTR [edx],esi
+ ad3688e:	8d 4c 24 08          	lea    ecx,[esp+0x8]
+ ad36892:	c7 01 e0 62 d3 1a    	mov    DWORD PTR [ecx],0x1ad362e0
+ ad36898:	c7 41 04 00 00 00 00 	mov    DWORD PTR [ecx+0x4],0x0
+ ad3689f:	e8 5c 29 00 00       	call   0xad39200
+ ad368a4:	89 44 24 14          	mov    DWORD PTR [esp+0x14],eax
+ ad368a8:	8d 74 24 20          	lea    esi,[esp+0x20]
+ ad368ac:	68 a7 02 00 00       	push   0x2a7
+ ad368b1:	68 80 42 fe 1e       	push   0x1efe4280
+ ad368b6:	68 65 41 fe 1e       	push   0x1efe4165
+ ad368bb:	56                   	push   esi
+ ad368bc:	e8 af ab a9 f8       	call   0x37d1470
+ ad368c1:	83 c4 10             	add    esp,0x10
+ ad368c4:	8b 44 24 14          	mov    eax,DWORD PTR [esp+0x14]
+ ad368c8:	89 f9                	mov    ecx,edi
+ ad368ca:	50                   	push   eax
+ ad368cb:	56                   	push   esi
+ ad368cc:	e8 bf 01 02 fa       	call   0x4d56a90
+ ad368d1:	85 ff                	test   edi,edi
+ ad368d3:	0f 84 57 fd ff ff    	je     0xad36630
+ ad368d9:	f0 ff 4f 04          	lock dec DWORD PTR [edi+0x4]
+ ad368dd:	0f 85 4d fd ff ff    	jne    0xad36630
+ ad368e3:	8b 07                	mov    eax,DWORD PTR [edi]
+ ad368e5:	8b 70 04             	mov    esi,DWORD PTR [eax+0x4]
+ ad368e8:	89 f1                	mov    ecx,esi
+ ad368ea:	ff 15 84 e9 79 1f    	call   DWORD PTR ds:0x1f79e984
+ ad368f0:	89 f9                	mov    ecx,edi
+ ad368f2:	6a 01                	push   0x1
+ ad368f4:	ff d6                	call   esi
+ ad368f6:	e9 35 fd ff ff       	jmp    0xad36630
+ ad368fb:	8d 94 24 c0 00 00 00 	lea    edx,[esp+0xc0]
+ ad36902:	89 f1                	mov    ecx,esi
+ ad36904:	e8 c7 0f 00 00       	call   0xad378d0
+ ad36909:	e9 58 ff ff ff       	jmp    0xad36866
+ ad3690e:	8d 94 24 c0 00 00 00 	lea    edx,[esp+0xc0]
+ ad36915:	89 f1                	mov    ecx,esi
+ ad36917:	e8 84 0e 00 00       	call   0xad377a0
+ ad3691c:	e9 45 ff ff ff       	jmp    0xad36866
+ ad36921:	0f 0b                	ud2
+ ad36923:	8b 8c 24 e8 00 00 00 	mov    ecx,DWORD PTR [esp+0xe8]
+ ad3692a:	31 e9                	xor    ecx,ebp
+ ad3692c:	e8 2f c3 42 fa       	call   0x5162c60
+ ad36931:	cc                   	int3
+ ad36932:	0f 0b                	ud2
+ ad36934:	cc                   	int3
+ ad36935:	0f 0b                	ud2
+ ad36937:	cc                   	int3
+ ad36938:	cc                   	int3
+ ad36939:	cc                   	int3
+ ad3693a:	cc                   	int3
+ ad3693b:	cc                   	int3
+ ad3693c:	cc                   	int3
+ ad3693d:	cc                   	int3
+ ad3693e:	cc                   	int3
+ ad3693f:	cc                   	int3
+ ad36940:	55                   	push   ebp
+ ad36941:	89 e5                	mov    ebp,esp
+ ad36943:	53                   	push   ebx
+ ad36944:	57                   	push   edi
+ ad36945:	56                   	push   esi
+ ad36946:	83 e4 f8             	and    esp,0xfffffff8
+ ad36949:	83 ec 30             	sub    esp,0x30
+ ad3694c:	a1 40 c0 7a 1f       	mov    eax,ds:0x1f7ac040
+ ad36951:	31 e8                	xor    eax,ebp
+ ad36953:	89 44 24 28          	mov    DWORD PTR [esp+0x28],eax
+ ad36957:	8b 41 40             	mov    eax,DWORD PTR [ecx+0x40]
+ ad3695a:	89 44 24 04          	mov    DWORD PTR [esp+0x4],eax
+ ad3695e:	8d 7c 24 20          	lea    edi,[esp+0x20]
+ ad36962:	89 0f                	mov    DWORD PTR [edi],ecx
+ ad36964:	8d 5c 24 18          	lea    ebx,[esp+0x18]
+ ad36968:	c7 03 20 6a d3 1a    	mov    DWORD PTR [ebx],0x1ad36a20
+ ad3696e:	c7 43 04 00 00 00 00 	mov    DWORD PTR [ebx+0x4],0x0
+ ad36975:	68 0b 4b e1 ee       	push   0xeee14b0b
+ ad3697a:	6a 78                	push   0x78
+ ad3697c:	e8 1f ab a9 f8       	call   0x37d14a0
+ ad36981:	83 c4 08             	add    esp,0x8
+ ad36984:	89 c6                	mov    esi,eax
+ ad36986:	89 c1                	mov    ecx,eax
+ ad36988:	89 da                	mov    edx,ebx
+ ad3698a:	ff 75 0c             	push   DWORD PTR [ebp+0xc]
+ ad3698d:	57                   	push   edi
+ ad3698e:	e8 ed f0 ff ff       	call   0xad35a80
+ ad36993:	83 c4 08             	add    esp,0x8
+ ad36996:	89 74 24 24          	mov    DWORD PTR [esp+0x24],esi
+ ad3699a:	8d 74 24 08          	lea    esi,[esp+0x8]
+ ad3699e:	68 3d 02 00 00       	push   0x23d
+ ad369a3:	68 80 42 fe 1e       	push   0x1efe4280
+ ad369a8:	68 58 40 fe 1e       	push   0x1efe4058
+ ad369ad:	56                   	push   esi
+ ad369ae:	e8 bd aa a9 f8       	call   0x37d1470
+ ad369b3:	83 c4 10             	add    esp,0x10
+ ad369b6:	8b 44 24 24          	mov    eax,DWORD PTR [esp+0x24]
+ ad369ba:	8b 4c 24 04          	mov    ecx,DWORD PTR [esp+0x4]
+ ad369be:	50                   	push   eax
+ ad369bf:	56                   	push   esi
+ ad369c0:	e8 cb 00 02 fa       	call   0x4d56a90
+ ad369c5:	68 ba 5e dd 80       	push   0x80dd5eba
+ ad369ca:	6a 14                	push   0x14
+ ad369cc:	e8 cf aa a9 f8       	call   0x37d14a0
+ ad369d1:	8b 55 08             	mov    edx,DWORD PTR [ebp+0x8]
+ ad369d4:	83 c4 08             	add    esp,0x8
+ ad369d7:	c7 00 01 00 00 00    	mov    DWORD PTR [eax],0x1
+ ad369dd:	c7 40 04 20 39 03 10 	mov    DWORD PTR [eax+0x4],0x10033920
+ ad369e4:	c7 40 08 30 24 33 10 	mov    DWORD PTR [eax+0x8],0x10332430
+ ad369eb:	c7 40 0c 50 ed 7d 13 	mov    DWORD PTR [eax+0xc],0x137ded50
+ ad369f2:	89 02                	mov    DWORD PTR [edx],eax
+ ad369f4:	8b 44 24 28          	mov    eax,DWORD PTR [esp+0x28]
+ ad369f8:	31 e8                	xor    eax,ebp
+ ad369fa:	8b 0d 40 c0 7a 1f    	mov    ecx,DWORD PTR ds:0x1f7ac040
+ ad36a00:	39 c1                	cmp    ecx,eax
+ ad36a02:	75 0c                	jne    0xad36a10
+ ad36a04:	89 d0                	mov    eax,edx
+ ad36a06:	8d 65 f4             	lea    esp,[ebp-0xc]
+ ad36a09:	5e                   	pop    esi
+ ad36a0a:	5f                   	pop    edi
+ ad36a0b:	5b                   	pop    ebx
+ ad36a0c:	5d                   	pop    ebp
+ ad36a0d:	c2 08 00             	ret    0x8
+ ad36a10:	8b 4c 24 28          	mov    ecx,DWORD PTR [esp+0x28]
+ ad36a14:	31 e9                	xor    ecx,ebp
+ ad36a16:	e8 45 c2 42 fa       	call   0x5162c60
+ ad36a1b:	cc                   	int3
+ ad36a1c:	cc                   	int3
+ ad36a1d:	cc                   	int3
+ ad36a1e:	cc                   	int3
+ ad36a1f:	cc                   	int3
+ ad36a20:	55                   	push   ebp
+ ad36a21:	89 e5                	mov    ebp,esp
+ ad36a23:	53                   	push   ebx
+ ad36a24:	57                   	push   edi
+ ad36a25:	56                   	push   esi
+ ad36a26:	83 e4 f8             	and    esp,0xfffffff8
+ ad36a29:	81 ec c8 00 00 00    	sub    esp,0xc8
+ ad36a2f:	89 ce                	mov    esi,ecx
+ ad36a31:	a1 40 c0 7a 1f       	mov    eax,ds:0x1f7ac040
+ ad36a36:	31 e8                	xor    eax,ebp
+ ad36a38:	89 84 24 c0 00 00 00 	mov    DWORD PTR [esp+0xc0],eax
+ ad36a3f:	e8 dc 4f ce 00       	call   0xba1ba20
+ ad36a44:	83 f8 02             	cmp    eax,0x2
+ ad36a47:	0f 85 cd 01 00 00    	jne    0xad36c1a
+ ad36a4d:	8d 5c 24 18          	lea    ebx,[esp+0x18]
+ ad36a51:	53                   	push   ebx
+ ad36a52:	e8 f9 70 fa f9       	call   0x4cddb50
+ ad36a57:	83 c4 04             	add    esp,0x4
+ ad36a5a:	8b 03                	mov    eax,DWORD PTR [ebx]
+ ad36a5c:	8b 4b 04             	mov    ecx,DWORD PTR [ebx+0x4]
+ ad36a5f:	89 46 50             	mov    DWORD PTR [esi+0x50],eax
+ ad36a62:	89 4e 54             	mov    DWORD PTR [esi+0x54],ecx
+ ad36a65:	89 4e 5c             	mov    DWORD PTR [esi+0x5c],ecx
+ ad36a68:	89 46 58             	mov    DWORD PTR [esi+0x58],eax
+ ad36a6b:	89 4e 6c             	mov    DWORD PTR [esi+0x6c],ecx
+ ad36a6e:	89 46 68             	mov    DWORD PTR [esi+0x68],eax
+ ad36a71:	31 c0                	xor    eax,eax
+ ad36a73:	89 46 64             	mov    DWORD PTR [esi+0x64],eax
+ ad36a76:	89 46 60             	mov    DWORD PTR [esi+0x60],eax
+ ad36a79:	80 be 90 00 00 00 01 	cmp    BYTE PTR [esi+0x90],0x1
+ ad36a80:	75 07                	jne    0xad36a89
+ ad36a82:	c6 86 90 00 00 00 00 	mov    BYTE PTR [esi+0x90],0x0
+ ad36a89:	8b 7d 08             	mov    edi,DWORD PTR [ebp+0x8]
+ ad36a8c:	66 0f 76 c0          	pcmpeqd xmm0,xmm0
+ ad36a90:	f3 0f 7f 86 98 00 00 	movdqu XMMWORD PTR [esi+0x98],xmm0
+ ad36a97:	00 
+ ad36a98:	80 be b3 00 00 00 00 	cmp    BYTE PTR [esi+0xb3],0x0
+ ad36a9f:	78 12                	js     0xad36ab3
+ ad36aa1:	66 c7 86 a8 00 00 00 	mov    WORD PTR [esi+0xa8],0x0
+ ad36aa8:	00 00 
+ ad36aaa:	c6 86 b3 00 00 00 00 	mov    BYTE PTR [esi+0xb3],0x0
+ ad36ab1:	eb 15                	jmp    0xad36ac8
+ ad36ab3:	8b 86 a8 00 00 00    	mov    eax,DWORD PTR [esi+0xa8]
+ ad36ab9:	66 c7 00 00 00       	mov    WORD PTR [eax],0x0
+ ad36abe:	c7 86 ac 00 00 00 00 	mov    DWORD PTR [esi+0xac],0x0
+ ad36ac5:	00 00 00 
+ ad36ac8:	89 f1                	mov    ecx,esi
+ ad36aca:	89 fa                	mov    edx,edi
+ ad36acc:	e8 4f 01 00 00       	call   0xad36c20
+ ad36ad1:	85 c0                	test   eax,eax
+ ad36ad3:	0f 88 e9 00 00 00    	js     0xad36bc2
+ ad36ad9:	6a 47                	push   0x47
+ ad36adb:	68 80 42 fe 1e       	push   0x1efe4280
+ ad36ae0:	e8 db 38 82 f9       	call   0x455a3c0
+ ad36ae5:	83 c4 08             	add    esp,0x8
+ ad36ae8:	85 c0                	test   eax,eax
+ ad36aea:	7e 58                	jle    0xad36b44
+ ad36aec:	8d 4c 24 18          	lea    ecx,[esp+0x18]
+ ad36af0:	6a ff                	push   0xffffffff
+ ad36af2:	68 58 02 00 00       	push   0x258
+ ad36af7:	68 80 42 fe 1e       	push   0x1efe4280
+ ad36afc:	e8 7f 99 5f f5       	call   0x330480
+ ad36b01:	8d 44 24 20          	lea    eax,[esp+0x20]
+ ad36b05:	6a 2d                	push   0x2d
+ ad36b07:	68 c7 42 fe 1e       	push   0x1efe42c7
+ ad36b0c:	50                   	push   eax
+ ad36b0d:	e8 3e bb 51 f9       	call   0x4252650
+ ad36b12:	83 c4 0c             	add    esp,0xc
+ ad36b15:	89 44 24 04          	mov    DWORD PTR [esp+0x4],eax
+ ad36b19:	89 f9                	mov    ecx,edi
+ ad36b1b:	e8 00 b6 ae f8       	call   0x3822120
+ ad36b20:	0f be 48 0b          	movsx  ecx,BYTE PTR [eax+0xb]
+ ad36b24:	85 c9                	test   ecx,ecx
+ ad36b26:	79 05                	jns    0xad36b2d
+ ad36b28:	8b 48 04             	mov    ecx,DWORD PTR [eax+0x4]
+ ad36b2b:	8b 00                	mov    eax,DWORD PTR [eax]
+ ad36b2d:	51                   	push   ecx
+ ad36b2e:	50                   	push   eax
+ ad36b2f:	ff 74 24 0c          	push   DWORD PTR [esp+0xc]
+ ad36b33:	e8 18 bb 51 f9       	call   0x4252650
+ ad36b38:	83 c4 0c             	add    esp,0xc
+ ad36b3b:	8d 4c 24 18          	lea    ecx,[esp+0x18]
+ ad36b3f:	e8 ec 42 9e f5       	call   0x71ae30
+ ad36b44:	8b 7e 08             	mov    edi,DWORD PTR [esi+0x8]
+ ad36b47:	85 ff                	test   edi,edi
+ ad36b49:	74 13                	je     0xad36b5e
+ ad36b4b:	31 c0                	xor    eax,eax
+ ad36b4d:	40                   	inc    eax
+ ad36b4e:	f0 0f c1 47 04       	lock xadd DWORD PTR [edi+0x4],eax
+ ad36b53:	3d ff ff ff 7f       	cmp    eax,0x7fffffff
+ ad36b58:	0f 84 bf 00 00 00    	je     0xad36c1d
+ ad36b5e:	8d 54 24 10          	lea    edx,[esp+0x10]
+ ad36b62:	89 32                	mov    DWORD PTR [edx],esi
+ ad36b64:	8d 4c 24 08          	lea    ecx,[esp+0x8]
+ ad36b68:	c7 01 e0 62 d3 1a    	mov    DWORD PTR [ecx],0x1ad362e0
+ ad36b6e:	c7 41 04 00 00 00 00 	mov    DWORD PTR [ecx+0x4],0x0
+ ad36b75:	e8 86 26 00 00       	call   0xad39200
+ ad36b7a:	89 44 24 14          	mov    DWORD PTR [esp+0x14],eax
+ ad36b7e:	68 5b 02 00 00       	push   0x25b
+ ad36b83:	68 80 42 fe 1e       	push   0x1efe4280
+ ad36b88:	68 1f 4c 2c 1e       	push   0x1e2c4c1f
+ ad36b8d:	53                   	push   ebx
+ ad36b8e:	e8 dd a8 a9 f8       	call   0x37d1470
+ ad36b93:	83 c4 10             	add    esp,0x10
+ ad36b96:	8b 44 24 14          	mov    eax,DWORD PTR [esp+0x14]
+ ad36b9a:	89 f9                	mov    ecx,edi
+ ad36b9c:	50                   	push   eax
+ ad36b9d:	53                   	push   ebx
+ ad36b9e:	e8 ed fe 01 fa       	call   0x4d56a90
+ ad36ba3:	85 ff                	test   edi,edi
+ ad36ba5:	74 48                	je     0xad36bef
+ ad36ba7:	f0 ff 4f 04          	lock dec DWORD PTR [edi+0x4]
+ ad36bab:	75 42                	jne    0xad36bef
+ ad36bad:	8b 07                	mov    eax,DWORD PTR [edi]
+ ad36baf:	8b 70 04             	mov    esi,DWORD PTR [eax+0x4]
+ ad36bb2:	89 f1                	mov    ecx,esi
+ ad36bb4:	ff 15 84 e9 79 1f    	call   DWORD PTR ds:0x1f79e984
+ ad36bba:	89 f9                	mov    ecx,edi
+ ad36bbc:	6a 01                	push   0x1
+ ad36bbe:	ff d6                	call   esi
+ ad36bc0:	eb 2d                	jmp    0xad36bef
+ ad36bc2:	31 c9                	xor    ecx,ecx
+

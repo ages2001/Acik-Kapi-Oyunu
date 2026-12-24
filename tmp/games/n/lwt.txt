@@ -1,0 +1,11 @@
+18945 key 30 true char 97 rep false active true
+18945 key 30 false char 0 rep false active true
+19845 key 48 true char 98 rep false active true
+19860 key 48 false char 0 rep false active true
+21660 key 46 true char 99 rep false active true
+21660 key 46 false char 0 rep false active true
+22560 key 32 true char 100 rep false active true
+22560 key 32 false char 0 rep false active true
+24360 key 18 true char 101 rep false active true
+24360 key 18 false char 0 rep false active true
+25260 key 17 true char 119 rep false active true

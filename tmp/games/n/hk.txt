@@ -1,0 +1,15 @@
+kind 12, all threads: 00000000 err 1426
+kind 12, this thread: 00000000 err 1426
+kind 13, all threads: 00000000 err 1426
+kind 13, this thread: 00000000 err 1426
+kind 14, all threads: 00000000 err 1426
+kind 14, this thread: 00000000 err 1426
+kind 15, all threads: 00000000 err 1426
+kind 15, this thread: 00000000 err 1426
+kind 99, all threads: 00000000 err 1426
+kind 99, this thread: 00000000 err 1426
+13 stays: 00000000
+msg 100 w=41, hook calls so far 0
+msg 201 w=1, hook calls so far 0
+msg 100 w=42, hook calls so far 0
+end, hook calls 0

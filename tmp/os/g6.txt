@@ -1,0 +1,16 @@
+The target architecture is set to "i386".
+warning: No executable has been specified and target does not support
+determining executable automatically.  Try using the "file" command.
+0x00006a0a in ?? ()
+Hardware assisted breakpoint 1 at 0x3c5023fd
+
+Breakpoint 1, 0x3c5023fd in ?? ()
+esp da6694
+CONTEXT? at da65f4 eip 0 esp dafde0 ebp 774357 eax 10 ebx 220 ecx 83e700 edx dadeec esi 5d1609 edi 5d15ec
+CONTEXT? at da6990 eip 771972 esp da6c08 ebp da6c24 eax da6c18 ebx 19930520 ecx c339358f edx da6c34 esi c2ebd2b7 edi 8af76c
+CONTEXT? at da6b20 eip 771972 esp da6c08 ebp da6c24 eax da6c18 ebx 19930520 ecx c339358f edx da6c34 esi c2ebd2b7 edi 8af76c
+RECORD at da6c48 flags da6c90 next 0 addr 81ef8ff4 n 770b0e info c0000005 da6c90
+RECORD at da6c5c flags da6c90 next da6ee4 addr da6e2c n 770c64 info c33935cf 8a27c0
+RECORD at da6ee4 flags 0 next 0 addr ea1f0e n 2 info 0 81ef8ff4
+CONTEXT? at da6f00 eip ea1f0e esp da6fdc ebp da6fe4 eax 284 ebx da7254 ecx 142 edx 284 esi 81ef8ff4 edi 82fb09f0
+[Inferior 1 (process 1) detached]

@@ -1,0 +1,588 @@
+[616275 pid 76] REXLDR patched D:\CRTT\_REX\msvcrt.dNW a=02100a03 b=030a0001
+[616650 pid 76] REXLDR in place D:\CRTT\cpp.exe a=00000001 b=00000000
+[617235 pid 89 tid 73] process start D:\CRTT\cpp.exe a=00000601 b=00000059 err=0
+[617250 pid 89 tid 73] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[618150 pid 89 tid 73] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[618165 pid 89 tid 73] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[618195 pid 89 tid 73] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[618210 pid 89 tid 73] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[618225 pid 89 tid 73] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[618240 pid 89 tid 73] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[618255 pid 89 tid 73] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[618450 pid 89] msvcrt warn msvcrt:symbol_demangle Failed at ".a@@QAE@XZ"
+[618480 pid 89 tid 73] process end ExitProcess a=00000059 b=00000000 err=127
+[619020 pid 60] REXLDR in place D:\CRTT\data.exe a=00000001 b=00000000
+[619230 pid 73 tid 89] process start D:\CRTT\data.exe a=00000601 b=00000049 err=0
+[619245 pid 73 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[619320 pid 73 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[619320 pid 73 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[619335 pid 73 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[619335 pid 73 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[619350 pid 73 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[619350 pid 73 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[619350 pid 73 tid 89] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[619365 pid 73 tid 89] long name C:\TEMP\wine_test > C:\TEMP\WINE_T~1 a=00000001 b=00000000 err=2
+[619395 pid 73 tid 89] long name C:\TEMP\wine_test\a > C:\TEMP\WINE_T~1\a a=00000001 b=00000000 err=0
+[619410 pid 73 tid 89] long name C:\TEMP\wine_test\test > C:\TEMP\WINE_T~1\test a=00000001 b=00000000 err=0
+[620250 pid 73 tid 89] REXLDR /PREP D:\CRTT\data.exe a=00000001 b=00000000 err=127
+[620385 pid 135 tid 134] process start D:\CRTT\data.exe a=00000601 b=00000087 err=0
+[620400 pid 135 tid 134] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[620475 pid 135 tid 134] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[620475 pid 135 tid 134] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[620490 pid 135 tid 134] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[620490 pid 135 tid 134] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[620490 pid 135 tid 134] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[620505 pid 135 tid 134] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[620505 pid 135 tid 134] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[620520 pid 135 tid 134] long name C:\TEMP\wine_test/* > C:\TEMP\WINE_T~1\* a=00000000 b=00000000 err=0
+[620520 pid 135 tid 134] long name C:\TEMP\wine_test/* > C:\TEMP\WINE_T~1\* a=00000000 b=00000000 err=0
+[620535 pid 135 tid 134] long name C:\TEMP\wine_test/b > C:\TEMP\WINE_T~1\b a=00000001 b=00000000 err=0
+[620535 pid 135 tid 134] long name C:\TEMP\wine_test/* > C:\TEMP\WINE_T~1\* a=00000000 b=00000000 err=0
+[620535 pid 135 tid 134] long name C:\TEMP\wine_test/* > C:\TEMP\WINE_T~1\* a=00000000 b=00000000 err=0
+[620535 pid 135 tid 134] long name C:\TEMP\wine_test/b > C:\TEMP\WINE_T~1\b a=00000000 b=00000000 err=0
+[620550 pid 135 tid 134] process end ExitProcess a=00000087 b=00000000 err=127
+[620565 pid 73 tid 89] long name C:\TEMP\wine_test\test > C:\TEMP\WINE_T~1\test a=00000000 b=00000000 err=0
+[620580 pid 73 tid 89] long name C:\TEMP\wine_test\a > C:\TEMP\WINE_T~1\a a=00000000 b=00000000 err=0
+[620580 pid 73 tid 89] long name C:\TEMP\wine_test > C:\TEMP\WINE_T~1 a=00000000 b=00000000 err=0
+[620595 pid 73 tid 89] process end ExitProcess a=00000049 b=00000000 err=127
+[621210 pid 76] REXLDR in place D:\CRTT\dir.exe a=00000001 b=00000000
+[621645 pid 89 tid 73] process start D:\CRTT\dir.exe a=00000601 b=00000059 err=0
+[621675 pid 89 tid 73] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[621735 pid 89 tid 73] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[621735 pid 89 tid 73] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[621750 pid 89 tid 73] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[621750 pid 89 tid 73] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[621750 pid 89 tid 73] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[621765 pid 89 tid 73] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[621765 pid 89 tid 73] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[621780 pid 89 tid 73] long name C:\TEMP\msvcrt-test\ > C:\TEMP\MSVCRT~1 a=00000001 b=00000000 err=2
+[621780 pid 89 tid 73] long name C:\TEMP\msvcrt-test\nextlevel\ > C:\TEMP\MSVCRT~1\NEXTLE~1 a=00000001 b=00000000 err=2
+[621795 pid 89 tid 73] long name C:\TEMP\msvcrt-test\nextlevel\ > C:\TEMP\MSVCRT~1\NEXTLE~1 a=00000000 b=00000000 err=0
+[621810 pid 89 tid 73] long name C:\TEMP\msvcrt-test\nextlevel\ > C:\TEMP\MSVCRT~1\NEXTLE~1 a=00000000 b=00000000 err=0
+[621810 pid 89 tid 73] long name C:\TEMP\msvcrt-test\ > C:\TEMP\MSVCRT~1 a=00000000 b=00000000 err=0
+[621915 pid 89] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[621915 pid 89] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[621915 pid 89 tid 73] long name C:\TEMP\\search_env_test > C:\TEMP\SEARCH~1 a=00000001 b=00000000 err=2
+[621915 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1 > C:\TEMP\SEARCH~1\dir1 a=00000001 b=00000000 err=0
+[621930 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2 > C:\TEMP\SEARCH~1\dir2 a=00000001 b=00000000 err=0
+[621945 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir3longer > C:\TEMP\SEARCH~1\DIR3LO~1 a=00000001 b=00000000 err=2
+[621945 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000001 b=00000000 err=0
+[621960 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\2.dat > C:\TEMP\SEARCH~1\dir1\2.dat a=00000001 b=00000000 err=0
+[621960 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\1.dat > C:\TEMP\SEARCH~1\dir2\1.dat a=00000001 b=00000000 err=0
+[621960 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000001 b=00000000 err=0
+[621960 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir3longer\3.dat > C:\TEMP\SEARCH~1\DIR3LO~1\3.dat a=00000001 b=00000000 err=0
+[621975 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\fail > C:\TEMP\SEARCH~1\dir1\fail a=00000000 b=00000000 err=0
+[621975 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\fail > C:\TEMP\SEARCH~1\dir2\fail a=00000000 b=00000000 err=0
+[621990 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir3longer\fail > C:\TEMP\SEARCH~1\DIR3LO~1\fail a=00000000 b=00000000 err=0
+[621990 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\fail > C:\TEMP\SEARCH~1\dir1\fail a=00000000 b=00000000 err=0
+[622005 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\fail > C:\TEMP\SEARCH~1\dir2\fail a=00000000 b=00000000 err=0
+[622005 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir3longer\fail > C:\TEMP\SEARCH~1\DIR3LO~1\fail a=00000000 b=00000000 err=0
+[622020 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622020 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622035 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622050 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622050 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622065 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622065 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622080 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622080 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622110 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622140 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622170 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622425 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622590 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622710 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622770 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622815 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622830 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622875 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622890 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622905 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622905 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622935 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\3.dat > C:\TEMP\SEARCH~1\dir1\3.dat a=00000000 b=00000000 err=0
+[622935 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[622965 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[622980 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1;\1.dat > C:\TEMP\SEARCH~1\DIR1_~1\1.dat a=00000000 b=00000000 err=2
+[622995 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir3longer\3.dat > C:\TEMP\SEARCH~1\DIR3LO~1\3.dat a=00000000 b=00000000 err=0
+[622995 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\3.dat > C:\TEMP\SEARCH~1\dir2\3.dat a=00000000 b=00000000 err=0
+[623010 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2\1.dat > C:\TEMP\SEARCH~1\dir2\1.dat a=00000000 b=00000000 err=0
+[623025 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\2.dat > C:\TEMP\SEARCH~1\dir1\2.dat a=00000000 b=00000000 err=0
+[623025 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1\1.dat > C:\TEMP\SEARCH~1\dir1\1.dat a=00000000 b=00000000 err=0
+[623040 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir3longer > C:\TEMP\SEARCH~1\DIR3LO~1 a=00000000 b=00000000 err=0
+[623040 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir2 > C:\TEMP\SEARCH~1\dir2 a=00000000 b=00000000 err=0
+[623055 pid 89 tid 73] long name C:\TEMP\\search_env_test\dir1 > C:\TEMP\SEARCH~1\dir1 a=00000000 b=00000000 err=0
+[623055 pid 89 tid 73] long name C:\TEMP\\search_env_test > C:\TEMP\SEARCH~1 a=00000000 b=00000000 err=0
+[623085 pid 89 tid 73] process end ExitProcess a=00000059 b=00000000 err=127
+[623610 pid 60] REXLDR in place D:\CRTT\environ.exe a=00000001 b=00000000
+[623925 pid 73 tid 89] process start D:\CRTT\environ.exe a=00000601 b=00000049 err=0
+[623940 pid 73 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[623985 pid 73 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[623985 pid 73 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[624000 pid 73 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[624000 pid 73 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[624000 pid 73 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[624000 pid 73 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[624000 pid 73 tid 89] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[624015 pid 73] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[624015 pid 73] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[624015 pid 73] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[624030 pid 73] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[624030 pid 73] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[624030 pid 73] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[629850 pid 73 tid 89] REXLDR /PREP D:\CRTT\environ.exe a=00000001 b=00000000 err=127
+[630870 pid 135 tid 134] process start D:\CRTT\environ.exe a=00000601 b=00000087 err=0
+[630900 pid 135 tid 134] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[631125 pid 135 tid 134] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[631155 pid 135 tid 134] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[631500 pid 135 tid 134] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[631635 pid 135 tid 134] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[631845 pid 135 tid 134] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[631890 pid 135 tid 134] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[631965 pid 135 tid 134] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[632085 pid 135 tid 134] process end ExitProcess a=00000087 b=00000000 err=127
+[632310 pid 73 tid 89] CreateProcess C:\WINNT31\system32\cmd.exe /c echo OK a=00000400 b=00000083 err=127
+[632445 pid 73 tid 89] process end ExitProcess a=00000049 b=00000000 err=127
+[632865 pid 76] REXLDR in place D:\CRTT\file.exe a=00000001 b=00000000
+[633075 pid 89 tid 73] process start D:\CRTT\file.exe a=00000601 b=00000059 err=0
+[633090 pid 89 tid 73] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[633165 pid 89 tid 73] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[633165 pid 89 tid 73] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[633180 pid 89 tid 73] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[633180 pid 89 tid 73] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[633195 pid 89 tid 73] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[633195 pid 89 tid 73] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[633210 pid 89 tid 73] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[647190 pid 89 tid 73] REXLDR /PREP D:\CRTT\file.exe a=00000001 b=00000000 err=127
+[647355 pid 89 tid 73] CreateProcess file.exe file inherit 3 a=00000400 b=00000088 err=0
+[650220 pid 136 tid 135] process start D:\CRTT\file.exe a=00000601 b=00000088 err=0
+[650250 pid 136 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[651465 pid 136 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[651525 pid 136 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[651675 pid 136 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[651750 pid 136 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[651930 pid 136 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[652095 pid 136 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[652215 pid 136 tid 135] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[652485 pid 136 tid 135] process end ExitProcess a=00000088 b=00000000 err=127
+[655725 pid 89 tid 73] REXLDR /PREP D:\CRTT\file.exe a=00000001 b=00000000 err=0
+[655725 pid 89 tid 73] CreateProcess file.exe file inherit_no 3 a=00000400 b=00000085 err=0
+[656025 pid 133 tid 134] process start D:\CRTT\file.exe a=00000601 b=00000085 err=0
+[656085 pid 133 tid 134] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[656580 pid 133 tid 134] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[656610 pid 133 tid 134] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[656685 pid 133 tid 134] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[656715 pid 133 tid 134] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[656745 pid 133 tid 134] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[656760 pid 133 tid 134] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[656790 pid 133 tid 134] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[656835 pid 133 tid 134] process end ExitProcess a=00000085 b=00000000 err=127
+[669735 pid 89 tid 73] REXLDR /PREP D:\CRTT\file.exe a=00000001 b=00000000 err=0
+[669840 pid 89 tid 73] CreateProcess file.exe tests/file.c inherit 5 a=00000400 b=00000088 err=0
+[673635 pid 136 tid 135] process start D:\CRTT\file.exe a=00000601 b=00000088 err=0
+[673665 pid 136 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[726150 pid 89 tid 132] process end ExitProcess a=00000059 b=00000000 err=127
+[726315 pid 136 tid 133] process end ExitProcess a=00000088 b=00000000 err=127
+[735900 pid 136] REXLDR in place D:\CRTT\heap.exe a=00000001 b=00000000
+[736170 pid 135 tid 89] process start D:\CRTT\heap.exe a=00000601 b=00000087 err=0
+[736185 pid 135 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[736260 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[736260 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[736260 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[736275 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[736290 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[736305 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[736320 pid 135 tid 89] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[736425 pid 135 tid 89] process end ExitProcess a=00000087 b=00000000 err=127
+[737295 pid 76] REXLDR in place D:\CRTT\locale.exe a=00000001 b=00000000
+[737535 pid 89 tid 135] process start D:\CRTT\locale.exe a=00000601 b=00000059 err=0
+[737565 pid 89 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[737700 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[737715 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[737730 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[737745 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[737760 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[737760 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[737775 pid 89 tid 135] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[737790 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 1, wstr 00411C5E(1), 0022FDBC) partial stub
+[737790 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 2, wstr 00411C5E(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 4, wstr 00411C5E(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 1, wstr 00411C62(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 2, wstr 00411C62(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 4, wstr 00411C62(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 1, wstr 00411C66(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 2, wstr 00411C66(1), 0022FDBC) partial stub
+[737805 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 4, wstr 00411C66(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 1, wstr 00411C6A(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 2, wstr 00411C6A(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 4, wstr 00411C6A(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 1, wstr 00411C6E(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 2, wstr 00411C6E(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 4, wstr 00411C6E(1), 0022FDBC) partial stub
+[737820 pid 89] msvcrt fixme msvcrt:__crtGetStringTypeW (unk 0, type 3, wstr 00411C5E(1), 0022FDBE) partial stub
+[737835 pid 89] msvcrt warn msvcrt:setlocale 4 Polish failed
+[737835 pid 89] msvcrt warn msvcrt:setlocale 0 english failed
+[737865 pid 89] msvcrt warn msvcrt:setlocale 0 chinese failed
+[737910 pid 89] msvcrt warn msvcrt:setlocale 0 chinese failed
+[738795 pid 136] REXLDR in place D:\CRTT\misc.exe a=00000001 b=00000000
+[739335 pid 135 tid 89] process start D:\CRTT\misc.exe a=00000601 b=00000087 err=0
+[739350 pid 135 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[739425 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[739425 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[739440 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[739440 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[739440 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[739455 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[739455 pid 135 tid 89] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[739635 pid 135 tid 89] CreateProcess C:\WINNT31\system32\cmd.exe /c "D:\CRTT\misc.exe" misc popen 3 a=00000000 b=0000004a err=127
+[740040 pid 73 tid 132] process start D:\CRTT\MISC.EXE a=00000601 b=00000049 err=0
+[740055 pid 73 tid 132] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[740115 pid 73 tid 132] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740115 pid 73 tid 132] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740130 pid 73 tid 132] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740130 pid 73 tid 132] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740130 pid 73 tid 132] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740145 pid 73 tid 132] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740145 pid 73 tid 132] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[740175 pid 73 tid 132] process end ExitProcess a=00000049 b=00000000 err=127
+[740205 pid 135 tid 89] CreateProcess C:\WINNT31\system32\cmd.exe /c "D:\CRTT\misc.exe" misc popen_read a=00000000 b=00000086 err=127
+[740775 pid 73 tid 130] process start D:\CRTT\MISC.EXE a=00000601 b=00000049 err=0
+[740805 pid 73 tid 130] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[740865 pid 73 tid 130] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740865 pid 73 tid 130] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740880 pid 73 tid 130] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740880 pid 73 tid 130] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740895 pid 73 tid 130] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740895 pid 73 tid 130] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[740895 pid 73 tid 130] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[740940 pid 73 tid 130] process end ExitProcess a=00000049 b=00000000 err=127
+[740970 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[741360 pid 135] msvcrt warn msvcrt:_endthread tls=00234790 tls->handle=FFFFFFFF
+[741525 pid 135] msvcrt warn msvcrt:_endthread tls=002348C0 tls->handle=FFFFFFFF
+[741600 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[741615 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[741630 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[741645 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[741795 pid 135 tid 89] process end ExitProcess a=00000087 b=00000000 err=127
+[742785 pid 76] REXLDR in place D:\CRTT\printf.exe a=00000001 b=00000000
+[743025 pid 89 tid 135] process start D:\CRTT\printf.exe a=00000601 b=00000059 err=0
+[743055 pid 89 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[743190 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[743205 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[743250 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[743265 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[743295 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[743310 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[743340 pid 89 tid 135] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[743460 pid 89] msvcrt warn msvcrt:setlocale 0 Japanese_Japan.932 failed
+[743700 pid 89 tid 135] process end ExitProcess a=00000059 b=00000000 err=127
+[744435 pid 136] REXLDR in place D:\CRTT\scanf.exe a=00000001 b=00000000
+[744615 pid 135 tid 89] process start D:\CRTT\scanf.exe a=00000601 b=00000087 err=0
+[744645 pid 135 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[744855 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[744870 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[744900 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[744930 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[744990 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[745020 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[745080 pid 135 tid 89] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[745305 pid 135 tid 89] process end ExitProcess a=00000087 b=00000000 err=127
+[745740 pid 76] REXLDR in place D:\CRTT\signal.exe a=00000001 b=00000000
+[745905 pid 89 tid 135] process start D:\CRTT\signal.exe a=00000601 b=00000059 err=0
+[745920 pid 89 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[745980 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[745980 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[745995 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[745995 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[746010 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[746010 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[746010 pid 89 tid 135] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[746025 pid 89 tid 135] process end ExitProcess a=00000059 b=00000000 err=127
+[746640 pid 136] REXLDR in place D:\CRTT\string.exe a=00000001 b=00000000
+[747075 pid 135 tid 89] process start D:\CRTT\string.exe a=00000601 b=00000087 err=0
+[747105 pid 135 tid 89] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[747165 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[747180 pid 135 tid 89] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[747180 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[747180 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[747195 pid 135 tid 89] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[747195 pid 135 tid 89] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[747210 pid 135 tid 89] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[747270 pid 135] msvcrt warn msvcrt:setlocale 0 us failed
+[747270 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747285 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 1250 not found
+[747285 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747285 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747450 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747450 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747510 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747510 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 949 not found
+[747540 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747540 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 950 not found
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt warn msvcrt:setlocale 0 .936 failed
+[747570 pid 135] msvcrt warn msvcrt:setlocale 0 .936 failed
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 1361 not found
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747570 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747570 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 939 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 950 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 1361 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 939 not found
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747585 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 950 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 1361 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 939 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 950 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 1361 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747600 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747615 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747615 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[747630 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747630 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747660 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747660 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 949 not found
+[747675 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747675 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 950 not found
+[747705 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747705 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 1361 not found
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747750 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747765 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747765 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747765 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747765 pid 135] msvcrt warn msvcrt:setlocale 0 Polish failed
+[747765 pid 135] msvcrt warn msvcrt:setlocale 0 Japanese_Japan.932 failed
+[747765 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747780 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747795 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747795 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747795 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747795 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747795 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[747795 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[747795 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 936 not found
+[747810 pid 135] msvcrt warn msvcrt:setlocale 0 chinese-traditional failed
+[747840 pid 135] msvcrt warn msvcrt:setlocale 0 chinese-traditional failed
+[747840 pid 135] msvcrt warn msvcrt:setlocale 0 Japanese_Japan.932 failed
+[749580 pid 135] msvcrt warn msvcrt:setlocale 0 polish failed
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt warn msvcrt:setlocale 0 polish failed
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[749580 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[749580 pid 135] msvcrt warn msvcrt:setlocale 0 english failed
+[749580 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[749580 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[749580 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 Turkish failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 Turkish failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 English failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 Turkish failed
+[751500 pid 135] msvcrt warn msvcrt:setlocale 0 Turkish failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Arabic_Algeria failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Chinese_China failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 English_Australia failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 French_Belgium failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 German_Austria failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Greek failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Hindi failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Japanese failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Korean failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Polish failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Portuguese_Brazil failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Russian failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Spanish_Argentina failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Swedish_Finland failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Ukrainian failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Vietnamese failed
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Can't assign LCID to codepage (-1)
+[751515 pid 135] msvcrt warn msvcrt:create_mbcinfo Codepage 932 not found
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 english failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 .936 failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 chinese-simplified failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 .936 failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 English_United States failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Polish failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Japanese_Japan.932 failed
+[751515 pid 135] msvcrt warn msvcrt:setlocale 0 Chinese_China.936 failed
+[751530 pid 135 tid 89] process end ExitProcess a=00000087 b=00000000 err=127
+[751545 pid 76] REXLDR in place D:\CRTT\time.exe a=00000001 b=00000000
+[751545 pid 89 tid 135] process start D:\CRTT\time.exe a=00000601 b=00000059 err=0
+[751560 pid 89 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[751560 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[751560 pid 89 tid 135] long name D:\CRTT\libgcc_s_dw2-1.dll > D:\CRTT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[751560 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[751560 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[751560 pid 89 tid 135] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[751560 pid 89 tid 135] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[751560 pid 89 tid 135] GetProcAddress: none wine_server_call a=771a0000 b=00000000 err=127
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format C
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format D
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format e
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format F
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format h
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format n
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format R
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format t
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format T
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format u
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:strftime_impl unknown format e
+[751560 pid 89] msvcrt err msvcrt:_invalid_parameter (null):0 (null): (null) 0
+[751560 pid 89] msvcrt warn msvcrt:setlocale 0 Japanese_Japan.932 failed
+[751560 pid 89 tid 135] process end ExitProcess a=00000059 b=00000000 err=127

@@ -1,0 +1,16 @@
+5445 classes
+dkd$1: java.lang.NoClassDefFoundError: com/google/gson/reflect/TypeToken
+dxb$2$1: java.lang.NoClassDefFoundError: io/netty/channel/SimpleChannelInboundHandler
+dxb$2: java.lang.NoClassDefFoundError: io/netty/channel/ChannelInitializer
+round 1: 5090 loaded, 0 NullPointerExceptions, 355 others, 36 s
+round 2: 10180 loaded, 0 NullPointerExceptions, 710 others, 24 s
+round 3: 15270 loaded, 0 NullPointerExceptions, 1065 others, 37 s
+round 4: 20360 loaded, 0 NullPointerExceptions, 1420 others, 26 s
+round 5: 25450 loaded, 0 NullPointerExceptions, 1775 others, 29 s
+round 6: 30540 loaded, 0 NullPointerExceptions, 2130 others, 37 s
+round 7: 35630 loaded, 0 NullPointerExceptions, 2485 others, 36 s
+round 8: 40720 loaded, 0 NullPointerExceptions, 2840 others, 22 s
+round 9: 45810 loaded, 0 NullPointerExceptions, 3195 others, 23 s
+round 10: 50900 loaded, 0 NullPointerExceptions, 3550 others, 22 s
+round 11: 55990 loaded, 0 NullPointerExceptions, 3905 others, 43 s
+round 12: 61080 loaded, 0 NullPointerExceptions, 4260 others, 37 s

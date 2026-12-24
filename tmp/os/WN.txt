@@ -1,0 +1,3 @@
+WindowFromPoint(300,141) = 000500A6
+* 000500A6 id     0 ConsoleWindowClass       -6,  44 -  662, 375 vis on  style 14EF0000 ex 00040310 'D:\R\WNDAT.EXE'
+end

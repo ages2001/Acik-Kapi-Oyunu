@@ -1,0 +1,740 @@
+PERF: TickCount=201570 Name=OBootStrapper::Run Description=Begin function
+Operating System version: 6.1.7601 Service Pack 1. Platform ID: 2
+Running on a 32-bit operating system.
+Command line: "D:\O12\SETUP.EXE"
+No command line arguments given
+Verify file signature in "D:\O12\SETUP.EXE"
+Verify file signature in "D:\O12\Enterprise.WW\OSETUP.DLL"
+Using setup controller dll at [D:\O12\Enterprise.WW\OSETUP.DLL].
+PERF: TickCount=206145 Name=OBootStrapper::Run Description=Calling RunSetup
+Opening log file C:\TEMP\SetupExe(202612221758014A).log.
+=========================================================================
+PERF: TickCount=206205 Name=RunSetup Description=Begin function
+Catalyst execution began: 12/22/2026 17:58:01.
+Setupexe Resiliency Mode is set to [PerformIfApplicable]; thus Resiliency is [disabled] for the [InstallExecutionMode]
+Searching for updated versions of resource files under the 'updates' folder [D:\O12\updates].
+Found [0] resource files under the update folder.
+Searching for default versions of resource files under the folder [D:\O12].
+Resource File Manager : Found (CultureTag=en-US) resource file at [D:\O12\Office.en-us\OSETUPUI.DLL].
+Found [1] resource files under the default folder.
+Resource File Manager : Current user's LCID is [1033].
+Resource File Manager : Selecting resource file (File=D:\O12\Office.en-us\OSETUPUI.DLL) for CultureTag [en-US].
+Running in [InstallExecutionMode]. Run from TEMP folder at [C:\TEMP\Setup0000004a].
+Loaded resource file [C:\TEMP\Setup0000004a\OSETUPUI.DLL] (CultureTag=en-US).
+Loaded Dll : D:\O12\ENTERP~1.WW\OSETUP.DLL.
+Catalyst version is : 12.0.4518.1014
+JobExecutionMode is InstallExecutionMode.
+Adjusted window Y position to be on the screen.
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0117-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0030-0000-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0016-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0114-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0044-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0115-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0116-0409-1000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-00A1-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-001A-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0018-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0019-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-0010-0409-0000-0000000FF1CE}"
+LIS: start parsing setup xml
+LIS: finished parsing LIS package "{90120000-001B-0409-0000-0000000FF1CE}"
+Product: ENTERPRISE
+  AddOnGroup Culture: en-us
+    AddOnId: ONENOTE.EN-US
+    AddOnId: OFFICE.EN-US
+    AddOnId: ACCESS.EN-US
+    AddOnId: WORD.EN-US
+    AddOnId: PUBLISHER.EN-US
+    AddOnId: PROOFING.EN-US
+    AddOnId: INFOPATH.EN-US
+    AddOnId: GROOVE.EN-US
+    AddOnId: POWERPOINT.EN-US
+    AddOnId: OUTLOOK.EN-US
+    AddOnId: EXCEL.EN-US
+No upgradable applications found
+Parsing config.xml at: D:\O12\Enterprise.WW\config.xml
+Preferred product specified in config.xml to be: ENTERPRISE
+Product Deployment Mode: PerMachineManaged
+Target Deployment Account Security Identifier: S-1-5-0
+Loading package metadata: D:\O12\Office.en-us\OfficeMUI.xml
+Loading package metadata: D:\O12\Office.en-us\OfficeMUISet.xml
+Loading package metadata: D:\O12\Excel.en-us\ExcelMUI.xml
+Loading package metadata: D:\O12\Outlook.en-us\OutlookMUI.xml
+Loading package metadata: D:\O12\PowerPoint.en-us\PowerPointMUI.xml
+Loading package metadata: D:\O12\Groove.en-us\Groove.en-us\GrooveMUI.xml
+Loading package metadata: D:\O12\Groove.en-us\GrooveMUISet.xml
+Loading package metadata: D:\O12\InfoPath.en-us\InfoPathMUI.xml
+Loading package metadata: D:\O12\Proofing.en-us\Proof.es\Proof.xml
+Loading package metadata: D:\O12\Proofing.en-us\Proof.fr\Proof.xml
+Loading package metadata: D:\O12\Proofing.en-us\Proof.en\Proof.xml
+Loading package metadata: D:\O12\Proofing.en-us\Proofing.xml
+Loading package metadata: D:\O12\Publisher.en-us\PublisherMUI.xml
+Loading package metadata: D:\O12\Word.en-us\WordMUI.xml
+Loading package metadata: D:\O12\Access.en-us\Access.en-us\AccessMUI.xml
+Loading package metadata: D:\O12\Access.en-us\AccessMUISet.xml
+Loading package metadata: D:\O12\OneNote.en-us\OneNoteMUI.xml
+Loading package metadata: D:\O12\Enterprise.WW\EnterpriseWW.xml
+BRANDING: Parsing SkuredData...
+BRANDING: Parsing Branding Data...
+Kicking off chained install...
+PERF: TickCount=280905 Name=Job::DoCacheWork Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running Source Engine process detected
+Running version: 12.0.4518.1014
+OSE is running
+Running OSE version 12.0.4518.1014
+LIS: start caching package "{90120000-0115-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0115-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0115-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0115-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0115-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0115-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0016-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0016-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0016-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-001A-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-001A-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-001A-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0018-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0018-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0018-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0114-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0114-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0114-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0114-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0114-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0114-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0044-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0044-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0044-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-002C-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-002C-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-002C-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-002C-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-002C-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0019-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0019-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0019-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-001B-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-001B-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-001B-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0117-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0117-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0117-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0117-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0117-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0117-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-00A1-0409-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-00A1-0409-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-00A1-0409-0000-0000000FF1CE}"
+LIS: start caching package "{90120000-0030-0000-0000-0000000FF1CE}"
+LIS: creating download package "{90120000-0030-0000-0000-0000000FF1CE}-C"
+LIS: finished starting caching package "{90120000-0030-0000-0000-0000000FF1CE}"
+PERF: TickCount=322350 Name=Job::DoCacheWork Description=End function
+OptionDependency: Setting InstallState of WhiteRabbitHidden to Local
+OptionDependency: Setting InstallState of OCR_3082 to Local
+OptionDependency: Setting InstallState of WORDSharedFiles to Local
+OptionDependency: Setting InstallState of DCubeHidden to Local
+OptionDependency: Setting InstallState of XDocsXmlEditVerb64 to Local
+OptionDependency: Setting InstallState of OfficeVBAHelpHidden to Local
+OptionDependency: Setting InstallState of WordXmlEditVerb64 to Local
+OptionDependency: Setting InstallState of WISPHidden to Local
+OptionDependency: Setting InstallState of OCR_1033 to Local
+OptionDependency: Setting InstallState of XDOCSEditorFiles to Local
+OptionDependency: Setting InstallState of OCR_1036 to Local
+OptionDependency: Setting InstallState of PPTXmlEditVerb64 to Local
+OptionDependency: Setting InstallState of ExcelXmlEditVerb64 to Local
+Final Option Tree:
+  AlwaysInstalled:local
+  Gimme_OnDemandData:local
+  ProductFiles:local
+    VSCommonPIAHidden:absent
+    dummy_MSCOMCTL_PIA:absent
+    dummy_Office_PIA:absent
+    ACCESSFiles:local
+      Access_PIA:absent
+      AccessWizards:local
+      CalendarControl:local
+      DeveloperWizards:local
+      AccessHelpFiles:local
+      AccessTemplatesIntl:local
+    EXCELFiles:local
+      Excel_PIA:absent
+      ExcelAddinFiles:local
+        ExcelAddInEuroToolFiles:advertised
+        ExcelAddinHTMLFiles:local
+        ExcelAddinATPFiles:advertised
+        ExcelAddinLookupFiles:advertised
+        ExcelAddinSolverFiles:advertised
+        ExcelAddinSumIfFiles:advertised
+      ExcelHelpFiles:local
+      ExcelSampleFiles:local
+    GrooveFiles:local
+    OneNoteFiles:local
+      OneNoteHandwritingFonts:local
+      OneNotePIA:absent
+      OneNoteToAddIns:local
+        OneNoteToIEAddin:local
+        OneNoteToOLAddin:local
+      OneNoteMobile:local
+        OneNoteMobileSyncDesktop:local
+        OneNoteMobileDeviceFiles:local
+      OneNoteHelpFiles:local
+    OUTLOOKFiles:local
+      Outlook_PIA:absent
+      OutlookImportExportFiles:local
+        OutlookDVExtensionsFiles:local
+          OutlookDVAct3Files:local
+          OutlookDVCsvDosFiles:local
+          OutlookDVCsvWinFiles:local
+          OutlookDVDbaseFiles:local
+          OutlookDVOrg97Files:local
+          OutlookDVPabFiles:local
+      OutlookVBScript:local
+      OutlookMessaging:local
+        OutlookMAPI2:local
+          OutlookMAPICONTAB2:local
+          OutlookMAPIEMS2:local
+          OutlookMAPILDAP2:local
+          OutlookMAPIPST2:local
+      OutlookAddIns:local
+        OutlookAddIn_SPS:local
+        OutlookAuxDsp:local
+      OutlookOms:local
+      OutlookHelpFiles:local
+      OutlookStationeryFiles:local
+        OutlookStationeryBasicFiles:local
+        OutlookStationeryExtended:local
+      OutlookTemplateFiles:absent
+    PPTFiles:local
+      OrgChartFiles:absent
+      PowerPoint_PIA:absent
+      PPTPresentationTemplates:local
+      PPTSoundFiles:local
+      PPTViewerFiles:local
+      PPTHelpFiles:local
+    PubPrimary:local
+      PubComPrinting:local
+        PubComPrintingEnRGBCMYK:local
+      Publisher_PIA:absent
+      PubPaperDirect:local
+      PubWizards:local
+        PubWizardsTier2:local
+        PubWizardsTier3:local
+      PublisherFontSchemes:local
+      PublisherHelpFiles:local
+    SHAREDFiles:local
+      AceRepl:local
+      CAGFiles:local
+        CAGCategoryFiles:local
+          CAGCat10:local
+            CAGCat10Clips:local
+          CAGOffice10:local
+            CAGOffice10Clips:local
+      ConvertersFiltersFile:local
+        GraphicsFiltersFile:local
+          GraphicsFiltersCGMFiles:local
+          GraphicsFiltersEPSFiles:local
+          GraphicsFiltersGIFFiles:local
+          GraphicsFiltersJPEGFiles:local
+          GraphicsFiltersPICTFiles:local
+          GraphicsFiltersPNGFiles:local
+          GraphicsFiltersWPGFiles:local
+        TextConverters:local
+          TCWorks7Files:local
+          TCRecoverFiles:local
+          TCWP5Files:local
+          TCWP6Files:local
+        WordConverter12Files:local
+      InternationalSupportFiles:local
+        InternationalSupportFiles_ArialUni:local
+        InternationalSupportFiles_JPN:absent
+      OArt_DocTheme:local
+      OfficeDigitalSFiles:local
+      OsaNonBoot:absent
+      ProofingTools:local
+        TranslationCore:local
+        ProofingTools_1033:local
+          FindAllWordFormsFiles_1033:local
+          HyphenationFiles_1033:local
+          OCR_1033:local
+          SpellingAndGrammarFiles_1033:local
+          ThesaurusFiles_1033:local
+        ProofingTools_1036:local
+          FindAllWordFormsFiles_1036:local
+          HyphenationFiles_1036:local
+          OCR_1036:local
+          SpellingAndGrammarFiles_1036:local
+          ThesaurusFiles_1036:local
+          TranslationFiles_1036:local
+        ProofingTools_3082:local
+          FindAllWordFormsFiles_3082:local
+          HyphenationFiles_3082:local
+          OCR_3082:local
+          SpellingAndGrammarFiles_3082:local
+          ThesaurusFiles_3082:local
+          TranslationFiles_3082:local
+      PubFontsSys:local
+        PubFontsBalanceSys:local
+      TCDRegistration:local
+      THEMESFiles:local
+        ThemesAdditionalFiles:local
+        ThemesTypicalFiles:local
+      VBAFiles:local
+        VBAHelpFiles:local
+      WISPFiles:local
+    TOOLSFiles:local
+      DocServicesFiles:local
+      Forms_PIA:absent
+      GRAPHFiles:local
+        Graph_PIA:absent
+        GraphHelpFiles:local
+      HTMLSourceEditing:local
+        WebScripting:local
+          WebDebugging:absent
+      MsInfoFiles:local
+      MSOfficeDocumentImaging:advertised
+        DocumentImagingUtils:absent
+        MSPPRTDRIVER:advertised
+        MSPHELP:absent
+      MSTagPluginsFiles:local
+        MetricConverter:local
+        MSTagPluginBiblioFiles:local
+        MSTagPluginDateFiles:local
+        MSTagPluginNamesFiles:local
+        MSTagPluginPlacesFiles:local
+        MSTagPluginStockFiles:local
+      OISFiles:local
+      OSESupp:local
+        LISTFiles:local
+        WebDiscussFiles:local
+      QueryFiles:local
+      RefIEBarFiles:local
+      SetLanguageFiles:local
+        SetLanguageHelpFiles:local
+      SmartTag_PIA:absent
+      WebDriveFiles:local
+      EquationEditorFiles:local
+    Visio64Files:local
+    VisioPreviewerFiles:local
+    WORDFiles:local
+      Word_PIA:absent
+      WordBibliographyFiles:local
+      WORDBordersFiles:local
+      WORDDocumentTemplates:local
+      WORDHelpFiles:local
+      WordQuickFormatsFiles:local
+    XDOCSFiles:local
+      XDocs_PIA:absent
+        XDocsProgrammabilityFiles:absent
+          VSTAIDEFiles:absent
+      XDocsRegFormFiles:local
+      XDOCSHelpFiles:local
+      XDocsSamples:local
+        XDocsSolutionSamples:local
+        XDocsSolutionsFiles:local
+          XDocsSolutionAbsenceRequest:local
+          XDocsSolutionApplicantRating:local
+          XDocsSolutionAssetTracking:local
+          XDocsSolutionChangeOrder:local
+          XDocsSolutionExpenseReport:local
+          XDocsSolutionExpenseReportDom:local
+          XDocsSolutionInvoiceMultiTaxRates:local
+          XDocsSolutionInvoiceRequest:local
+          XDocsSolutionInvoiceSingleTaxRate:local
+          XDocsSolutionIssueTrackingDtl:local
+          XDocsSolutionIssueTrackingSimple:local
+          XDocsSolutionMeetingAgenda:local
+          XDocsSolutionPerformanceReview:local
+          XDocsSolutionProjectPlan:local
+          XDocsSolutionPurchaseOrder:local
+          XDocsSolutionPurchaseRequest:local
+          XDocsSolutionResume:local
+          XDocsSolutionSalesReport:local
+          XDocsSolutionServiceRequest:local
+          XDocsSolutionStatusReport:local
+          XDocsSolutionTimeCardDetailed:local
+          XDocsSolutionTimeCardSimple:local
+          XDocsSolutionTravelItinerary:local
+          XDocsSolutionTravelRequest:local
+          XDocsSolutionVendorInformation:local
+    WORDSharedFiles:local
+    XDOCSEditorFiles:local
+    WhiteRabbitHidden:local
+    WISPHidden:local
+    DCubeHidden:local
+    ExcelXmlEditVerb64:local
+    PPTXmlEditVerb64:local
+    WAC_XmlEditVerb64EWD:absent
+    WAC_XmlEditVerb64FPAC:absent
+    WAC_XmlEditVerb64SPD:absent
+    WordXmlEditVerb64:local
+    XDocsXmlEditVerb64:local
+    VisioPreviewerIntl:local
+    OfficeVBAHelpHidden:local
+"Installed" sku component file D:\O12\InfoPath.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\InfoPath.en-us\setup.xml.
+"Installed" sku component file D:\O12\Proofing.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Proofing.en-us\setup.xml.
+"Installed" sku component file D:\O12\Publisher.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Publisher.en-us\setup.xml.
+"Installed" sku component file D:\O12\Access.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Access.en-us\setup.xml.
+"Installed" sku component file D:\O12\Groove.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Groove.en-us\setup.xml.
+"Installed" sku component file D:\O12\Office.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Office.en-us\setup.xml.
+"Installed" sku component file D:\O12\PowerPoint.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\PowerPoint.en-us\setup.xml.
+"Installed" sku component file D:\O12\Enterprise.WW\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\ENTERPRISE\setup.xml.
+"Installed" sku component file D:\O12\Excel.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Excel.en-us\setup.xml.
+"Installed" sku component file D:\O12\OneNote.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\OneNote.en-us\setup.xml.
+"Installed" sku component file D:\O12\Outlook.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Outlook.en-us\setup.xml.
+"Installed" sku component file D:\O12\Word.en-us\setup.xml to C:\Program Files\Common Files\Microsoft Shared\OFFICE12\Office Setup Controller\Word.en-us\setup.xml.
+Determining ARP entry registry values.
+Executing chained package: OfficeMUI.en-us
+12/22/2026 18:00:03 Configuring chained package: OfficeMUI.en-us
+PERF: TickCount=328920 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0115-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0115-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=334935 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: OfficeMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0115-0409-0000-0000000FF1CE}-C\OfficeMUI.msi
+    Command Line:  ADDLOCAL=MetricConverterIntl_1033,AlwaysInstalledIntl_1033,MSTagPluginStockFilesIntl_1033,VBAHelpFilesIntl_1033,GraphicsFiltersCGMFilesIntl_1033,EquationEditorFilesIntl_1033,GraphicsFiltersEPSFilesIntl_1033,CAGCat10Intl_1033,MSTagPluginNamesFilesIntl_1033,MsoInstalledPackagesScope
+Successfully configured package: OfficeMUI.en-us product code:{90120000-006E-0409-0000-0000000FF1CE}
+Executing chained package: OfficeMUISet.en-us
+12/22/2026 18:02:13 Configuring chained package: OfficeMUISet.en-us
+PERF: TickCount=458955 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0115-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0115-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=465630 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: OfficeMUISet.en-us
+    File: C:\MSOCache\All Users\{90120000-0115-0409-0000-0000000FF1CE}-C\OfficeMUISet.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,SetupXmlFiles,SetupControllerFiles,MsoInstalledPackagesScopedIntl_1033 ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_CONTACT="" ARPENTRY_HELPLINK="" ARPENTRY_NOREPAIR="#1" ARPENTRY_SHELLUITRANSFORMLANGUAGE="en-US" ARPENTRY_SKUCOMPONENTS="[~]
+Successfully configured package: OfficeMUISet.en-us product code:{90120000-0115-0409-0000-0000000FF1CE}
+Executing chained package: ExcelMUI.en-us
+12/22/2026 18:02:52 Configuring chained package: ExcelMUI.en-us
+PERF: TickCount=497970 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0016-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0016-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=501780 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: ExcelMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0016-0409-0000-0000000FF1CE}-C\ExcelMUI.msi
+    Command Line:  ADDLOCAL=WhiteRabbitHiddenIntl_1033,Gimme_OnDemandData,EXCELFilesIntl_1033,ExcelHelpFilesIntl_1033,MsoInstalledPackagesScopedIntl_1033,EXCELNonBootFilesIntl_1033,SetupControllerFiles,SetupXmlFiles,ExcelSampleFilesIntl_1033 ADVERTISE=ExcelAddinSumIfFilesIntl_1033,ExcelAddinATPFiles
+Successfully configured package: ExcelMUI.en-us product code:{90120000-0016-0409-0000-0000000FF1CE}
+Executing chained package: OutlookMUI.en-us
+12/22/2026 18:05:38 Configuring chained package: OutlookMUI.en-us
+PERF: TickCount=664035 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-001A-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-001A-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=666780 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: OutlookMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-001A-0409-0000-0000000FF1CE}-C\OutlookMUI.msi
+    Command Line:  ADDLOCAL=WORDSharedFilesIntl_1033,SetupXmlFiles,WhiteRabbitHiddenIntl_1033,OutlookDVPabFilesIntl_1033,SetupControllerFiles,OUTLOOKFilesIntl_1033,OutlookDVCsvDosFilesIntl_1033,OutlookDVExtensionsFilesIntl_1033,OutlookMAPI2Intl_1033,OutlookOmsIntl_1033,OUTLOOKNonBootFilesIntl_1033,O
+Successfully configured package: OutlookMUI.en-us product code:{90120000-001A-0409-0000-0000000FF1CE}
+Executing chained package: PowerPointMUI.en-us
+12/22/2026 18:08:23 Configuring chained package: PowerPointMUI.en-us
+PERF: TickCount=828525 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0018-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0018-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=831195 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: PowerPointMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0018-0409-0000-0000000FF1CE}-C\PowerPointMUI.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,ExcelConverter12Intl_1033,PPTNonBootFilesIntl_1033,PPTFilesIntl_1033,MsoInstalledPackagesScopedIntl_1033,PPTHelpFilesIntl_1033,PPTPresentationTemplatesIntl_1033,PPTViewerFilesIntl_1033,SetupControllerFiles,SetupXmlFiles REMOVE=OrgChartFilesIntl_1033 ARP
+Successfully configured package: PowerPointMUI.en-us product code:{90120000-0018-0409-0000-0000000FF1CE}
+Executing chained package: GrooveMUI.en-us
+12/22/2026 18:12:48 Configuring chained package: GrooveMUI.en-us
+PERF: TickCount=1093290 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0114-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0114-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1100790 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: GrooveMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0114-0409-0000-0000000FF1CE}-C\Groove.en-us\GrooveMUI.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,SetupXmlFiles,SetupControllerFiles,GrooveFilesIntl_1033,MsoInstalledPackagesScopedIntl_1033 ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_CONTACT="" ARPENTRY_HELPLINK="" ARPENTRY_NOREPAIR="#1" ARPENTRY_SHELLUITRANSFORMLANGUAGE="en-US" ARPENT
+Successfully configured package: GrooveMUI.en-us product code:{90120000-00BA-0409-0000-0000000FF1CE}
+Executing chained package: GrooveMUISet.en-us
+12/22/2026 18:16:58 Configuring chained package: GrooveMUISet.en-us
+PERF: TickCount=1343880 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0114-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0114-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1348155 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: GrooveMUISet.en-us
+    File: C:\MSOCache\All Users\{90120000-0114-0409-0000-0000000FF1CE}-C\GrooveMUISet.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,SetupXmlFiles,SetupControllerFiles,MsoInstalledPackagesScopedIntl_1033 ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_CONTACT="" ARPENTRY_HELPLINK="" ARPENTRY_NOREPAIR="#1" ARPENTRY_SHELLUITRANSFORMLANGUAGE="en-US" ARPENTRY_SKUCOMPONENTS="[~]
+Successfully configured package: GrooveMUISet.en-us product code:{90120000-0114-0409-0000-0000000FF1CE}
+Executing chained package: InfoPathMUI.en-us
+12/22/2026 18:17:40 Configuring chained package: InfoPathMUI.en-us
+PERF: TickCount=1385310 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0044-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0044-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1391445 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: InfoPathMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0044-0409-0000-0000000FF1CE}-C\InfoPathMUI.msi
+    Command Line:  ADDLOCAL=XDocsSolutionAbsenceRequestIntl_1033,XDocsSolutionSalesReportIntl_1033,XDocsSolutionExpenseReportDomIntl_1033,XDocsSolutionTimeCardDetailedIntl_1033,XDocsSolutionTravelRequestIntl_1033,XDocsSolutionTravelItineraryIntl_1033,XDocsSolnInvoiceMultiTaxRatesIntl_1033,XDocsSolut
+Successfully configured package: InfoPathMUI.en-us product code:{90120000-0044-0409-0000-0000000FF1CE}
+Executing chained package: Proof.es-es
+12/22/2026 18:20:00 Configuring chained package: Proof.es-es
+PERF: TickCount=1525770 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-002C-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-002C-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1530300 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: Proof.es-es
+    File: C:\MSOCache\All Users\{90120000-002C-0409-0000-0000000FF1CE}-C\Proof.es\Proof.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,SpellingAndGrammarFiles_3082,OCR_3082,FindAllWordFormsFiles_3082,HyphenationFiles_3082,ThesaurusFiles_3082,MsoInstalledPackagesScopedIntl_3082,SetupControllerFiles,SetupXmlFiles,TranslationFiles_3082 ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPE
+Successfully configured package: Proof.es-es product code:{90120000-001F-0C0A-0000-0000000FF1CE}
+Executing chained package: Proof.fr-fr
+12/22/2026 18:20:35 Configuring chained package: Proof.fr-fr
+PERF: TickCount=1560735 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-002C-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-002C-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1565385 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: Proof.fr-fr
+    File: C:\MSOCache\All Users\{90120000-002C-0409-0000-0000000FF1CE}-C\Proof.fr\Proof.msi
+    Command Line:  ADDLOCAL=MsoInstalledPackagesScopedIntl_1036,Gimme_OnDemandData,OCR_1036,SpellingAndGrammarFiles_1036,SetupControllerFiles,ThesaurusFiles_1036,TranslationFiles_1036,FindAllWordFormsFiles_1036,HyphenationFiles_1036,SetupXmlFiles ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPE
+Successfully configured package: Proof.fr-fr product code:{90120000-001F-040C-0000-0000000FF1CE}
+Executing chained package: Proof.en-us
+12/22/2026 18:21:16 Configuring chained package: Proof.en-us
+PERF: TickCount=1601445 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-002C-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-002C-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1608885 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: Proof.en-us
+    File: C:\MSOCache\All Users\{90120000-002C-0409-0000-0000000FF1CE}-C\Proof.en\Proof.msi
+    Command Line:  ADDLOCAL=FindAllWordFormsFiles_1033,Gimme_OnDemandData,SpellingAndGrammarFiles_1033,ThesaurusFiles_1033,MsoInstalledPackagesScopedIntl_1033,HyphenationFiles_1033,OCR_1033,SetupControllerFiles,SetupXmlFiles ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_CONTACT="" ARPENT
+Successfully configured package: Proof.en-us product code:{90120000-001F-0409-0000-0000000FF1CE}
+Executing chained package: Proofing.en-us
+12/22/2026 18:22:12 Configuring chained package: Proofing.en-us
+PERF: TickCount=1657425 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-002C-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-002C-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1662225 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: Proofing.en-us
+    File: C:\MSOCache\All Users\{90120000-002C-0409-0000-0000000FF1CE}-C\Proofing.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,SetupXmlFiles,SetupControllerFiles,MsoInstalledPackagesScopedIntl_1033 ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_CONTACT="" ARPENTRY_HELPLINK="" ARPENTRY_NOREPAIR="#1" ARPENTRY_SHELLUITRANSFORMLANGUAGE="en-US" ARPENTRY_SKUCOMPONENTS="[~]
+Successfully configured package: Proofing.en-us product code:{90120000-002C-0409-0000-0000000FF1CE}
+Executing chained package: PublisherMUI.en-us
+12/22/2026 18:22:47 Configuring chained package: PublisherMUI.en-us
+PERF: TickCount=1692885 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0019-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0019-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1695885 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: PublisherMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0019-0409-0000-0000000FF1CE}-C\PublisherMUI.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,PubPrimaryIntl_1033,PubPaperDirectLetterIntl_1033,PubPaperDirectA4Intl_1033,PublisherFontSchemesIntl_1033,MsoInstalledPackagesScopedIntl_1033,PubCoreWizardFilesIntl_1033,PublisherHelpFilesIntl_1033,SetupControllerFiles,SetupXmlFiles ARPENTRY_HELPTELEPHO
+Successfully configured package: PublisherMUI.en-us product code:{90120000-0019-0409-0000-0000000FF1CE}
+Executing chained package: WordMUI.en-us
+12/22/2026 18:23:57 Configuring chained package: WordMUI.en-us
+PERF: TickCount=1762230 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-001B-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-001B-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1763895 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: WordMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-001B-0409-0000-0000000FF1CE}-C\WordMUI.msi
+    Command Line:  ADDLOCAL=WordDocumentPartsFilesIntl_1033,WhiteRabbitHiddenIntl_1033,ExcelConverter12Intl_1033,WORDSharedFilesIntl_1033,WordBibliographyFilesIntl_1033,WORDNonBootFilesIntl_1033,WORDHelpFilesIntl_1033,WORDDocumentTemplatesIntl_1033,MsoInstalledPackagesScopedIntl_1033,WordQuickFormat
+Successfully configured package: WordMUI.en-us product code:{90120000-001B-0409-0000-0000000FF1CE}
+Executing chained package: AccessMUI.en-us
+12/22/2026 18:25:18 Configuring chained package: AccessMUI.en-us
+PERF: TickCount=1843230 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0117-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0117-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1849500 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: AccessMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-0117-0409-0000-0000000FF1CE}-C\Access.en-us\AccessMUI.msi
+    Command Line:  ADDLOCAL=AccessTemplatesIntl_1033,ACCESSNonBootFilesIntl_1033,Gimme_OnDemandData,AccessHelpFilesIntl_1033,CalendarControlIntl_1033,ACCESSFilesIntl_1033,MsoInstalledPackagesScopedIntl_1033,SetupControllerFiles,SetupXmlFiles ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_
+Successfully configured package: AccessMUI.en-us product code:{90120000-0015-0409-0000-0000000FF1CE}
+Executing chained package: AccessMUISet.en-us
+12/22/2026 18:26:30 Configuring chained package: AccessMUISet.en-us
+PERF: TickCount=1915905 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0117-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0117-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1918275 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: AccessMUISet.en-us
+    File: C:\MSOCache\All Users\{90120000-0117-0409-0000-0000000FF1CE}-C\AccessMUISet.msi
+    Command Line:  ADDLOCAL=Gimme_OnDemandData,SetupXmlFiles,SetupControllerFiles,MsoInstalledPackagesScopedIntl_1033 ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" ARPENTRY_CONTACT="" ARPENTRY_HELPLINK="" ARPENTRY_NOREPAIR="#1" ARPENTRY_SHELLUITRANSFORMLANGUAGE="en-US" ARPENTRY_SKUCOMPONENTS="[~]
+Successfully configured package: AccessMUISet.en-us product code:{90120000-0117-0409-0000-0000000FF1CE}
+Executing chained package: OneNoteMUI.en-us
+12/22/2026 18:26:46 Configuring chained package: OneNoteMUI.en-us
+PERF: TickCount=1931100 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-00A1-0409-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-00A1-0409-0000-0000000FF1CE}" caching completed
+PERF: TickCount=1932645 Name=Completed verify local install source Description=End function
+Catalyst Package Configuration...
+    Package: OneNoteMUI.en-us
+    File: C:\MSOCache\All Users\{90120000-00A1-0409-0000-0000000FF1CE}-C\OneNoteMUI.msi
+    Command Line:  ADDLOCAL=OneNoteMobileDeviceFiles_1033,OneNoteNonBootFilesIntl_1033,Gimme_OnDemandData,OneNoteFilesIntl_1033,OneNoteToIEAddinIntl_1033,MsoInstalledPackagesScopedIntl_1033,OneNoteHelpFilesIntl_1033,SetupControllerFiles,SetupXmlFiles ARPENTRY_HELPTELEPHONE="" ARPENTRY_NOREMOVE="#0" 
+Successfully configured package: OneNoteMUI.en-us product code:{90120000-00A1-0409-0000-0000000FF1CE}
+Executing chained package: EnterpriseWW
+12/22/2026 18:28:00 Installing chained package: EnterpriseWW
+PERF: TickCount=2005170 Name=Verify MSI local install source Description=Begin function
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+LIS: wait for package "{90120000-0030-0000-0000-0000000FF1CE}" to complete caching
+LIS: package "{90120000-0030-0000-0000-0000000FF1CE}" caching completed
+PERF: TickCount=2010465 Name=Completed verify local install source Description=End function
+Use Shell UI transform : LIS\{90120000-0115-0409-0000-0000000FF1CE}\ShellUI.MST
+Current transform is at path: LIS\{90120000-0115-0409-0000-0000000FF1CE}\ShellUI.MST
+OSE is detected as a registered service. Service binary is reported at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+OSE service binary is detected at location: C:\PROGRA~1\COMMON~1\MICROS~1\SOURCE~1\OSE.EXE
+Running OSE version 12.0.4518.1014
+Using transform at path: C:\MSOCache\All Users\{90120000-0115-0409-0000-0000000FF1CE}-C\ShellUI.MST
+Catalyst Package Install...
+    Package: EnterpriseWW
+    File: C:\MSOCache\All Users\{90120000-0030-0000-0000-0000000FF1CE}-C\EnterpriseWW.msi
+    Command Line: ADDLOCAL=PPTPresentationTemplates,OfficeOLESupport,VisioPreviewerFiles,ThemesAdditionalFiles,OneNoteToIEAddin,OutlookAuxDsp,WORDBibliographyFiles,PPTFiles,OfficeAppSupport,ACCESSNonBootMiscFullFiles,DeveloperWizards,MsoInstalledPackagesScoped,ProductFiles_B2TR,XDOCSEditorFiles,Outl
+PERF: TickCount=2011410 Name=MsiPackage::Install Description=Calling OMsiInstaller::InstallProduct for package file "C:\MSOCache\All Users\{90120000-0030-0000-0000-0000000FF1CE}-C\EnterpriseWW.msi"
+PERF: TickCount=5829000 Name=MsiPackage::Install Description=Returned from OMsiInstaller::InstallProduct
+Successfully installed package: EnterpriseWW path:C:\MSOCache\All Users\{90120000-0030-0000-0000-0000000FF1CE}-C\EnterpriseWW.msi
+

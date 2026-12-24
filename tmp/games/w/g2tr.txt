@@ -1,0 +1,24 @@
+[26551765 pid 1244] REXDX DirectDraw 1: primary surface 640x480 format 22, 0 back buffers, in a window
+[26551932 pid 1244] REXDX DirectDraw mode 640x480, 16 bits
+[26551932 pid 1244] REXDX DirectDraw 4: primary surface 640x480 format 23, 1 back buffers, full screen
+[26551933 pid 1244] REXDX DirectInput 500: mouse
+[26552455 pid 1244] REXDX Direct3D 3: device on a surface 640x480 format 23, depth buffer no
+[26554025 pid 1244] REXDX sound: waveOut -1, 44100 Hz 16 bits 2 channels: 0
+[26554026 pid 1244] REXDX DirectInput 500: keyboard
+[26556955 pid 1244] REXDX DirectDraw: 40 pictures shown in 5020 ms, 1 ms each; 112 blits, 30 ms together
+[26561978 pid 1244] REXDX DirectDraw: 152 pictures shown in 5023 ms, 1 ms each; 456 blits, 186 ms together
+[26566993 pid 1244] REXDX DirectDraw: 152 pictures shown in 5015 ms, 0 ms each; 456 blits, 100 ms together
+[26572003 pid 1244] REXDX DirectDraw: 152 pictures shown in 5010 ms, 0 ms each; 456 blits, 130 ms together
+[26573009 pid 1244] REXDX DirectInput 500: keyboard
+[26577007 pid 1244] REXDX DirectDraw: 94 pictures shown in 5004 ms, 2 ms each; 87 blits, 46 ms together
+[26582078 pid 1244] REXDX DirectDraw: 71 pictures shown in 5071 ms, 2 ms each; 0 blits, 0 ms together
+[26587125 pid 1244] REXDX DirectDraw: 73 pictures shown in 5047 ms, 3 ms each; 0 blits, 0 ms together
+[26592126 pid 1244] REXDX DirectDraw: 88 pictures shown in 5001 ms, 5 ms each; 0 blits, 0 ms together
+[26597151 pid 1244] REXDX DirectDraw: 91 pictures shown in 5025 ms, 3 ms each; 0 blits, 0 ms together
+[26602170 pid 1244] REXDX DirectDraw: 88 pictures shown in 5019 ms, 2 ms each; 0 blits, 0 ms together
+[26606032 pid 1244] REXDX DirectInput 500: keyboard
+[26607197 pid 1244] REXDX DirectDraw: 100 pictures shown in 5027 ms, 2 ms each; 63 blits, 18 ms together
+[26612210 pid 1244] REXDX DirectDraw: 152 pictures shown in 5013 ms, 0 ms each; 304 blits, 127 ms together
+[26617231 pid 1244] REXDX DirectDraw: 152 pictures shown in 5021 ms, 0 ms each; 304 blits, 122 ms together
+[26622246 pid 1244] REXDX DirectDraw: 152 pictures shown in 5015 ms, 1 ms each; 304 blits, 251 ms together
+[26627264 pid 1244] REXDX DirectDraw: 152 pictures shown in 5018 ms, 1 ms each; 304 blits, 292 ms together

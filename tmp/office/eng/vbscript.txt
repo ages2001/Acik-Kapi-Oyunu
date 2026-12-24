@@ -1,0 +1,20 @@
+OLE32 7a470000 OLEAUT32 79cb0000
+VBSCRIPT.DLL: 79b60000, error 0, 1 ms
+class factory 00000000
+engine 00000000
+IActiveScriptParse 00000000
+InitNew 00000000
+SetScriptSite 00000000
+SetScriptState 00000000
+ok   6*7 = 42
+ok   UCase("abc") & Len("hello") = ABC5
+ok   Hex(255) = FF
+ok   FormatNumber(1234.5,2) = 1,234.50
+ok   Year(DateSerial(2007,1,30)) = 2007
+ok   Split("a;b;c",";")(1) = b
+ok   Replace("abc","b","X") = aXc
+ok   Round(2.567,2) = 2.57
+ok   ScriptEngine & " " & ScriptEngineMajorVersion & "." & ScriptEngineMinorVersion & "." & ScriptEngineBuildVersion = VBScript 5.8.16428
+ok   1/0 = hr=80020101 error 800a000b line 0 col 0: Division by zero
+Close 00000000
+10 right, 0 wrong

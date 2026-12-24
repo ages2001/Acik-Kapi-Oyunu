@@ -1,0 +1,25 @@
+UNINST~1.CMD	uninstall_imdisk.cmd
+RGB9RA~1.DLL	rgb9rast_2.dll
+MSXML6.DLL	msxml6.dll
+MSXML6R.DLL	msxml6r.dll
+MSCOREE.DLL|mscoree.dll
+NETFXP~1.DLL|netfxperf.dll
+MSCORIES.DLL	mscories.dll
+MSCORIER.DLL|mscorier.dll
+DFSHIM.DLL|dfshim.dll
+ICARDAGT.EXE	icardagt.exe
+ICARDRES.DLL	icardres.dll
+ICARDR~1.MUI	icardres.dll.mui
+INFOCA~1.CPL	infocardcpl.cpl
+INFOCA~1.DLL	infocardapi.dll
+PRESEN~1.DLL	PresentationCFFRasterizerNative_v0300.dll
+PRESEN~2.DLL|PresentationHostProxy.dll
+PRESEN~3.DLL	PresentationNative_v0300.dll
+UIAUTO~1.DLL|UIAutomationCore.dll
+EN-US	en-US
+PRESEN~1.EXE|PresentationHost.exe
+DXVA2.DLL|dxva2.dll
+EVR.DLL|evr.dll
+TSWPFWRP.EXE	TsWpfWrp.exe
+XPSVIE~1	XPSViewer
+MSVCR1~1.DLL	msvcr100_clr0400.dll

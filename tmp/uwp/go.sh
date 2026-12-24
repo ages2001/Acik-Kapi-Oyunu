@@ -1,0 +1,2 @@
+# go.sh NAME shot [seconds]: boots with the build, opens NAME.APPX, says yes, waits, takes a picture
+source /home/claude/out/uwp/env.sh; $V off >/dev/null; : > /tmp/uwp/TR.TXT; $V put /tmp/uwp/TR.TXT D:/APPS >/dev/null; cp $REPO/build/obj/uwpt/$1.APPX /tmp/uwp/$1.APP; $V put /tmp/uwp/$1.APP D:/APPS >/dev/null; $V boot deploy $BOOTX | tail -1; timeout 100 $V run "D:\\APPS\\${BAT:-T.BAT} D:\\APPS\\$1.APP"; timeout 60 $V change 50; $V q key ret; timeout ${3:-60} $V settle 6 ${3:-50}; $V shot $2

@@ -1,0 +1,18 @@
+REXSHIM.DLL: loaded
+ok     CoCreateInstance(CNetCfg)          hr=00000000
+ok     INetCfgLock                        hr=00000000
+ok     AcquireWriteLock                   hr=00000000
+ok     IsWriteLocked                      hr=00000000
+ok     Initialize                         hr=00000000
+ok     Initialize again                   hr=8004a020
+ok     SetupCopyOEMInf                    hr=00000000
+       C:\windows\inf\VMNetSrv.inf
+ok     QueryNetCfgClass(NetService)       hr=00000000
+ok     Install(unknown) is refused        hr=80070002
+ok     Install                            hr=00000000
+       class 74  chr 4490  {fe5b3d65-401b-4585-..}  Cntx_VPCNetS2  Virtual Machine Network Services  VPCNetS2
+ok     Apply                              hr=00000000
+ok     FindComponent                      hr=00000000
+ok     Uninitialize                       hr=00000000
+ok     ReleaseWriteLock                   hr=00000000
+0 failed

@@ -1,0 +1,244 @@
+7 DirectInputCreateA(0500)                           00000000
+7 DirectInput8Create                                 00000000
+7 ---- DirectInput 8 ----  what, expected, got
+7 EnumDevices                                               0        0
+7 one stick                                                 1        1
+7   Test stick, type 214
+7 it is a joystick                                         20       20
+7 CreateDevice                                              0        0
+7 GetCapabilities                                           0        0
+7 axes                                                      6        6
+7 buttons                                                  10       10
+7 hats                                                      1        1
+7 SetDataFormat                                             0        0
+7 SetCooperativeLevel                                       0        0
+7   object X Axis         ofs   0 type 00000002 flags 8100
+7 range of an axis                                          0        0
+7   object Y Axis         ofs   4 type 00000102 flags 8100
+7 range of an axis                                          0        0
+7   object Z Axis         ofs   8 type 00000202 flags 8100
+7 range of an axis                                          0        0
+7   object Z Rotation     ofs  20 type 00000302 flags 8100
+7 range of an axis                                          0        0
+7   object Slider 1       ofs  24 type 00000402 flags 8100
+7 range of an axis                                          0        0
+7   object Slider 2       ofs  28 type 00000502 flags 8100
+7 range of an axis                                          0        0
+7   object Button 0       ofs  48 type 00000004 flags 8000
+7   object Button 1       ofs  49 type 00000104 flags 8000
+7   object Button 2       ofs  50 type 00000204 flags 8000
+7   object Button 3       ofs  51 type 00000304 flags 8000
+7   object Button 4       ofs  52 type 00000404 flags 8000
+7   object Button 5       ofs  53 type 00000504 flags 8000
+7   object Button 6       ofs  54 type 00000604 flags 8000
+7   object Button 7       ofs  55 type 00000704 flags 8000
+7   object Button 8       ofs  56 type 00000804 flags 8000
+7   object Button 9       ofs  57 type 00000904 flags 8000
+7   object Hat Switch     ofs  32 type 00000010 flags 8000
+7 EnumObjects                                               0        0
+7 objects                                                  17       17
+7 Poll before Acquire                                -2147024884 -2147024884
+7 Acquire                                                   0        0
+7 Poll                                                      0        0
+7 GetDeviceState                                            0        0
+7 in the middle: X                                          0        0
+7 in the middle: Y                                          0        0
+7 in the middle: Z                                          0        0
+7 in the middle: Rz                                         0        0
+7 in the middle: slider 1                                   0        0
+7 in the middle: slider 2                                   0        0
+7 in the middle: hat                                       -1       -1
+7 in the middle: button 1                                   0        0
+7 in the middle: button 10                                  0        0
+7 in the middle: buttons 1-4                                0        0
+7 no second hat, no rotation about X and Y                 -1       -1
+7 Poll                                                      0        0
+7 GetDeviceState                                            0        0
+7 at its ends: X                                        -1000    -1000
+7 at its ends: Y                                         1000     1000
+7 at its ends: Z                                        -1000    -1000
+7 at its ends: Rz                                        1000     1000
+7 at its ends: slider 1                                 -1000    -1000
+7 at its ends: slider 2                                  1000     1000
+7 at its ends: hat                                          0        0
+7 at its ends: button 1                                   128      128
+7 at its ends: button 10                                    0        0
+7 at its ends: buttons 1-4                                  1        1
+7 no second hat, no rotation about X and Y                 -1       -1
+7 Poll                                                      0        0
+7 GetDeviceState                                            0        0
+7 between: X                                             -500     -500
+7 between: Y                                              500      500
+7 between: Z                                             -750     -750
+7 between: Rz                                             750      750
+7 between: slider 1                                       -23      -23
+7 between: slider 2                                         7        7
+7 between: hat                                           9000     9000
+7 between: button 1                                         0        0
+7 between: button 10                                      128      128
+7 between: buttons 1-4                                     10       10
+7 no second hat, no rotation about X and Y                 -1       -1
+7 dead zone 20 %                                            0        0
+7 saturation 80 %                                           0        0
+7 dead zone asked for                                       0        0
+7 dead zone                                              2000     2000
+7 dead zone above 100 %                              -2147024809 -2147024809
+7 dead zone of the whole device                      -2147467263 -2147467263
+7 range asked for                                           0        0
+7 range: least                                          -1000    -1000
+7 range: most                                            1000     1000
+7 X at 32767                                                0        0
+7 X at 36044                                                0        0
+7 X at 39321                                                0        0
+7 X at 49151                                              500      500
+7 X at 58981                                             1000     1000
+7 X at 65535                                             1000     1000
+7 X at 16383                                             -500     -500
+7 SetProperty(BUFFERSIZE) while acquired             -2147024726 -2147024726
+7 SetProperty(BUFFERSIZE)                                   0        0
+7 SetEventNotification                                      0        0
+7 Acquire                                                   0        0
+7 event: nothing happened                                 258      258
+7 Poll                                                      0        0
+7 event: something happened                                 0        0
+7 GetDeviceData                                             0        0
+7 what happened                                             2        2
+7 Y moved                                                   4        4
+7 to                                                     1000     1000
+7 button 2                                                 49       49
+7 pressed                                                 128      128
+7 one look, one number                                      1        1
+7 GetDeviceData after 5 changes, room for 4                 1        1
+7 pulled out: Poll                                   -2147024866 -2147024866
+7 GetDeviceState                                     -2147024866 -2147024866
+7 GetDeviceData                                      -2147024866 -2147024866
+7 Acquire                                            -2147220983 -2147220983
+7 GetDeviceState after that                          -2147024884 -2147024884
+7 Unacquire                                                 1        1
+7 back: Acquire                                             0        0
+7 GetDeviceState                                            0        0
+7 Y                                                      1000     1000
+7 references                                                0        0
+7 ---- DirectInput 5 ----  what, expected, got
+7 EnumDevices                                               0        0
+7 one stick                                                 1        1
+7   Test stick, type 204
+7 it is a joystick                                          4        4
+7 CreateDevice                                              0        0
+7 GetCapabilities                                           0        0
+7 axes                                                      6        6
+7 buttons                                                  10       10
+7 hats                                                      1        1
+7 SetDataFormat                                             0        0
+7 SetCooperativeLevel                                       0        0
+7   object X Axis         ofs   0 type 00000002 flags 8100
+7 range of an axis                                          0        0
+7   object Y Axis         ofs   4 type 00000102 flags 8100
+7 range of an axis                                          0        0
+7   object Z Axis         ofs   8 type 00000202 flags 8100
+7 range of an axis                                          0        0
+7   object Z Rotation     ofs  20 type 00000302 flags 8100
+7 range of an axis                                          0        0
+7   object Slider 1       ofs  24 type 00000402 flags 8100
+7 range of an axis                                          0        0
+7   object Slider 2       ofs  28 type 00000502 flags 8100
+7 range of an axis                                          0        0
+7   object Button 0       ofs  48 type 00000004 flags 8000
+7   object Button 1       ofs  49 type 00000104 flags 8000
+7   object Button 2       ofs  50 type 00000204 flags 8000
+7   object Button 3       ofs  51 type 00000304 flags 8000
+7   object Button 4       ofs  52 type 00000404 flags 8000
+7   object Button 5       ofs  53 type 00000504 flags 8000
+7   object Button 6       ofs  54 type 00000604 flags 8000
+7   object Button 7       ofs  55 type 00000704 flags 8000
+7   object Button 8       ofs  56 type 00000804 flags 8000
+7   object Button 9       ofs  57 type 00000904 flags 8000
+7   object Hat Switch     ofs  32 type 00000010 flags 8000
+7 EnumObjects                                               0        0
+7 objects                                                  17       17
+7 Poll before Acquire                                -2147024884 -2147024884
+7 Acquire                                                   0        0
+7 Poll                                                      0        0
+7 GetDeviceState                                            0        0
+7 in the middle: X                                          0        0
+7 in the middle: Y                                          0        0
+7 in the middle: Z                                          0        0
+7 in the middle: Rz                                         0        0
+7 in the middle: slider 1                                   0        0
+7 in the middle: slider 2                                   0        0
+7 in the middle: hat                                       -1       -1
+7 in the middle: button 1                                   0        0
+7 in the middle: button 10                                  0        0
+7 in the middle: buttons 1-4                                0        0
+7 no second hat, no rotation about X and Y                 -1       -1
+7 Poll                                                      0        0
+7 GetDeviceState                                            0        0
+7 at its ends: X                                        -1000    -1000
+7 at its ends: Y                                         1000     1000
+7 at its ends: Z                                        -1000    -1000
+7 at its ends: Rz                                        1000     1000
+7 at its ends: slider 1                                 -1000    -1000
+7 at its ends: slider 2                                  1000     1000
+7 at its ends: hat                                          0        0
+7 at its ends: button 1                                   128      128
+7 at its ends: button 10                                    0        0
+7 at its ends: buttons 1-4                                  1        1
+7 no second hat, no rotation about X and Y                 -1       -1
+7 Poll                                                      0        0
+7 GetDeviceState                                            0        0
+7 between: X                                             -500     -500
+7 between: Y                                              500      500
+7 between: Z                                             -750     -750
+7 between: Rz                                             750      750
+7 between: slider 1                                       -23      -23
+7 between: slider 2                                         7        7
+7 between: hat                                           9000     9000
+7 between: button 1                                         0        0
+7 between: button 10                                      128      128
+7 between: buttons 1-4                                     10       10
+7 no second hat, no rotation about X and Y                 -1       -1
+7 dead zone 20 %                                            0        0
+7 saturation 80 %                                           0        0
+7 dead zone asked for                                       0        0
+7 dead zone                                              2000     2000
+7 dead zone above 100 %                              -2147024809 -2147024809
+7 dead zone of the whole device                      -2147467263 -2147467263
+7 range asked for                                           0        0
+7 range: least                                          -1000    -1000
+7 range: most                                            1000     1000
+7 X at 32767                                                0        0
+7 X at 36044                                                0        0
+7 X at 39321                                                0        0
+7 X at 49151                                              500      500
+7 X at 58981                                             1000     1000
+7 X at 65535                                             1000     1000
+7 X at 16383                                             -500     -500
+7 SetProperty(BUFFERSIZE) while acquired             -2147024726 -2147024726
+7 SetProperty(BUFFERSIZE)                                   0        0
+7 SetEventNotification                                      0        0
+7 Acquire                                                   0        0
+7 event: nothing happened                                 258      258
+7 Poll                                                      0        0
+7 event: something happened                                 0        0
+7 GetDeviceData                                             0        0
+7 what happened                                             2        2
+7 Y moved                                                   4        4
+7 to                                                     1000     1000
+7 button 2                                                 49       49
+7 pressed                                                 128      128
+7 one look, one number                                      1        1
+7 GetDeviceData after 5 changes, room for 4                 0        0
+7 pulled out: Poll                                   -2147024866 -2147024866
+7 GetDeviceState                                     -2147024866 -2147024866
+7 GetDeviceData                                      -2147024866 -2147024866
+7 Acquire                                            -2147220983 -2147220983
+7 GetDeviceState after that                          -2147024884 -2147024884
+7 Unacquire                                                 1        1
+7 back: Acquire                                             0        0
+7 GetDeviceState                                            0        0
+7 Y                                                      1000     1000
+7 references                                                0        0
+0 wrong
+0 Release(DirectInput)                               00000000
+0 Release(DirectInput8)                              00000000
+end

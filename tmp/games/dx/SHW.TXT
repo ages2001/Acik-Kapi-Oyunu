@@ -1,0 +1,8 @@
+0: 320x240 32 bits in 320x240: 40 frames in 135 ms, 0 bytes differ
+1: 317x201 32 bits in 317x201: 40 frames in 225 ms, 0 bytes differ
+2: 160x120 32 bits in 480x360: 40 frames in 540 ms, 0 bytes differ
+3: 320x240 16 bits in 320x240: 40 frames in 165 ms, 0 bytes differ
+4: 320x200 16 bits in 640x400: 40 frames in 630 ms, 0 bytes differ
+5: 400x300 32 bits in 320x240: 40 frames in 315 ms, 0 bytes differ
+6: 320x240 32 bits in 500x333: 40 frames in 1005 ms, 0 bytes differ
+all equal

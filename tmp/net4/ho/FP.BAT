@@ -1,0 +1,4 @@
+@echo off
+copy A:\FRP.EXE D:\FRP.EXE
+set REX_TRACE=D:\FP.TRC
+C:\REXAPPS\REX\REXLDR.EXE D:\FRP.EXE

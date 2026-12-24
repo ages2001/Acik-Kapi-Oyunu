@@ -1,0 +1,2 @@
+NETFXC~1.MSI	netfx_Core_x86.msi
+NETFXC~1.MZZ	netfx_Core.mzz

@@ -1,0 +1,4 @@
+d:
+cd \JT
+copy A:\ST.JAR D:\JT
+C:\REXAPPS\REX\REXLDR.COM D:\J8\BIN\JAVA.EXE -Xmx64m -cp D:\JT\ST.JAR st.ST 240 3 > D:\JT\ST.TXT 2>&1

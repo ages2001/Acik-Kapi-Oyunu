@@ -1,0 +1,1 @@
+NtSetValueKey:0x77f68074 NtCreateKey:0x77f67704 NtDeleteValueKey:0x77f67834 NtDeleteKey:0x77f67814 NtSetSecurityObject:0x77f68004 NtRestoreKey:0x77f67eac NtLoadKey:0x77f679ac NtReplaceKey:0x77f67e3c NtFlushKey:0x77f678e4 NtSetInformationKey:0x77f67f70 NtRaiseHardError:0x77f67dbc NtUnloadKey:0x77f68130

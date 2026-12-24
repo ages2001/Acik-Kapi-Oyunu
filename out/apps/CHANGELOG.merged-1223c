@@ -1,0 +1,2 @@
+- Window programs that write into a file or a pipe get it from REXLDR.COM too, and are waited for (the command line of Visual Studio Code)
+- Windows NT 3.x, 95: programs built with libuv (Node.js, Electron) no longer wait for ever for data that has already come

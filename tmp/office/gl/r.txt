@@ -1,0 +1,35 @@
+window, pixel format, context      ok   step 0, error 0
+version                            ok   2.1 Mesa 8.0.5 | RetroExtender software renderer (Mesa swrast) | Brian Paul
+extensions                         ok   144 extensions
+clear                              ok   336699, expected 336699
+coloured quad                      ok   FF0000, expected FF0000
+outside of it                      ok   336699, expected 336699
+depth test                         ok   00FF00, expected 00FF00
+blending                           ok   807E00, expected 7F7F00
+scissor inside                     ok   000000, expected 000000
+scissor outside                    ok   807E00, expected 7F7F00
+texture, left half                 ok   FF8000, expected FF8000
+texture, right half                ok   0080FF, expected 0080FF
+texture times colour               ok   804000, expected 804000
+linear filter                      ok   668098
+alpha test                         ok   336699, expected 336699
+stencil inside                     ok   FFFF00, expected FFFF00
+stencil outside                    ok   336699, expected 336699
+fog                                ok   7F7F7F
+lighting                           ok   CC0000
+vertex arrays                      ok   00FFFF, expected 00FFFF
+display list                       ok   FF00FF, expected FF00FF
+vertex buffer                      ok   FFFFFF, expected FFFFFF
+two textures                       ok   804000, expected 804000
+framebuffer object                 ok   status 8CD5
+texture drawn into                 ok   008000, expected 008000
+shader program                     ok   
+its uniform                        ok   8000FF, expected 8000FF
+its varying                        ok   00FF00, expected 00FF00
+wglUseFontBitmaps                  ok   
+text drawn                         ok   103 white pixels
+no error left                      ok   0000
+SwapBuffers                        ok   
+the window shows it                ok   000000 on the screen
+a function there is not            ok   
+34 ok, 0 failed

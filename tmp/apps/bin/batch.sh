@@ -1,0 +1,4 @@
+#!/bin/bash
+# batch.sh SECS "line" "line" ... : lines run by cmd in the guest (REX = REXLDR.COM), output of all of them on stdout
+source /home/claude/out/office/env.sh; s=$1; shift; { printf '@echo off\r\nset REX=C:\\REXAPPS\\REX\\REXLDR.COM\r\nC:\r\ncd \\WORK\r\n'; [ -n "$TRACE" ] && printf 'set REX_TRACE=C:\\PRB\\TR.TXT\r\nif exist C:\\PRB\\TR.TXT del C:\\PRB\\TR.TXT\r\n'; printf 'echo start > C:\\PRB\\B.TXT\r\n'; for l in "$@"; do printf 'echo --- %s >> C:\\PRB\\B.TXT\r\n%s >> C:\\PRB\\B.TXT 2>&1\r\n' "$(echo "$l" | tr -d '<>|&%' | sed 's/%/%%/g')" "$l"; done; printf 'copy C:\\PRB\\B.TXT A:\\B.TXT\r\necho end > A:\\END.TXT\r\nexit\r\n'; } > /tmp/apps/BB.BAT
+$V fl $EXTRAF /tmp/apps/BB.BAT >/dev/null; $V ${HOW:-run} 'A:\BB.BAT' >/dev/null; t0=$(date +%s); while [ $(( $(date +%s)-t0 )) -lt $s ]; do sleep 2; $V flget END.TXT 2>/dev/null | grep -q end && break; done; sleep 1; $V flget B.TXT 2>/dev/null || { echo "(not finished)"; $V get C:/PRB/B.TXT; }

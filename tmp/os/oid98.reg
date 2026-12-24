@@ -1,0 +1,246 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.15]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcPeImageDataEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2004]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcPeImageDataEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.25]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2008]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.20]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2009]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.28]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2005]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.30]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSigInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2130]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSigInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.4]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcIndirectDataContentEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2003]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcIndirectDataContentEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.10]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpAgencyInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2000]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpAgencyInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.26]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcMinimalCriteriaInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2001]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcMinimalCriteriaInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.27]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcFinancialCriteriaInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2002]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcFinancialCriteriaInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.11]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcStatementTypeEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2006]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcStatementTypeEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.12.2.1]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatNameValueEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2221]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatNameValueEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.12.2.2]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatMemberInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2222]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatMemberInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.2.1.12]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpOpusInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\#2007]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpOpusInfoEncode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllEncodeObject\1.3.6.1.4.1.311.16.1.1]
+"Dll"="cryptdlg.dll"
+"FuncName"="EncodeAttrSequence"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.15]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcPeImageDataDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2004]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcPeImageDataDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.25]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2008]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.20]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2009]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.28]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2005]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcLinkDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.30]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSigInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2130]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSigInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.4]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcIndirectDataContentDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2003]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcIndirectDataContentDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.10]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpAgencyInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2000]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpAgencyInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.26]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcMinimalCriteriaInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2001]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcMinimalCriteriaInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.27]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcFinancialCriteriaInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2002]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcFinancialCriteriaInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.11]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcStatementTypeDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2006]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcStatementTypeDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.12.2.1]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatNameValueDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2221]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatNameValueDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.12.2.2]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatMemberInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2222]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509CatMemberInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.2.1.12]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpOpusInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\#2007]
+"Dll"="WINTRUST.DLL"
+"FuncName"="OssX509SpcSpOpusInfoDecode"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllDecodeObject\1.3.6.1.4.1.311.16.1.1]
+"Dll"="cryptdlg.dll"
+"FuncName"="DecodeAttrSequence"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CertDllVerifyCTLUsage]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CertDllVerifyCTLUsage\DEFAULT]
+"Dll"=hex(7):4d,53,43,54,4c,2e,44,4c,4c,00,00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CertDllVerifyRevocation]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CertDllVerifyRevocation\DEFAULT]
+"Dll"=hex(7):76,73,72,65,76,6f,6b,65,2e,64,6c,6c,00,00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllFormatObject]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllFormatObject\2.5.29.32]
+"Dll"="cryptdlg.dll"
+"FuncName"="FormatVerisignExtension"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography\OID\EncodingType 1\CryptDllFormatObject\1.3.6.1.5.5.7.3.4]
+"Dll"="cryptdlg.dll"
+"FuncName"="FormatPKIXEmailProtection"
+

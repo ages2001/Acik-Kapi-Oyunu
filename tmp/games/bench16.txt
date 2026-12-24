@@ -1,0 +1,18 @@
+GetVersion=02100a03 display 640x480, planes 1 bits 4, RASTERCAPS 7e99, SIZEPALETTE 0, NUMRESERVED 20, NUMCOLORS 16, COLORRES 18
+compatible bitmap: 640x480, WidthBytes 320, planes 1, bits 4
+GetSystemPaletteEntries rc=16
+  000000 800000 008000 808000 000080 800080 008080 808080 c0c0c0 ff0000 00ff00 ffff00 0000ff ff00ff 00ffff ffffff
+raw bits of the 16 VGA colours (GetBitmapBits rc=64): 01 23 45 67 89 ab cd ef 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+SetDIBitsToDevice 4 bpp, driver's 16 colours           22.5 ms per frame, rc=480 err=87
+StretchDIBits 4 bpp                                    58.5 ms per frame, rc=480 err=87
+SetDIBits into a bitmap 4 bpp + BitBlt                 30.0 ms per frame, rc=1 err=87
+SetBitmapBits raw + BitBlt                              9.7 ms per frame, rc=153600 err=87
+SetBitmapBits only                                      1.5 ms per frame, rc=153600 err=87
+BitBlt only                                            59.2 ms per frame, rc=1 err=87
+SetBitmapBits raw + BitBlt, bands of 32 rows           21.7 ms per frame, rc=10240 err=87
+SetDIBitsToDevice 4 bpp, bands of 32 rows              60.7 ms per frame, rc=32 err=87
+SetDIBitsToDevice 1 bpp                                 0.7 ms per frame, rc=480 err=87
+SetDIBitsToDevice 8 bpp, grey table                    66.7 ms per frame, rc=480 err=87
+SetDIBitsToDevice 24 bpp                              246.0 ms per frame, rc=480 err=87
+SetDIBitsToDevice 32 bpp                              213.7 ms per frame, rc=480 err=87
+StretchDIBits 32 bpp to half size                    2614.5 ms per frame, rc=480 err=87

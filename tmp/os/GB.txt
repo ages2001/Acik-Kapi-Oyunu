@@ -1,0 +1,7 @@
+GBBTEST  host GetVersion=0xc0000a04
+   8x4    32 bits, 32 bytes a row: Get 128 of 128 (error 0), rows turned round; Set 128 (error 0), rows turned round
+   8x-4   32 bits, 32 bytes a row: Get 128 of 128 (error 0), rows as in memory; Set 128 (error 0), rows as given
+   5x4    24 bits, 16 bytes a row: Get 64 of 64 (error 0), rows turned round; Set 64 (error 0), rows turned round
+ 200x100  32 bits, 800 bytes a row: Get 80000 of 80000 (error 0), rows turned round; Set 80000 (error 0), rows turned round
+ 200x-100 32 bits, 800 bytes a row: Get 80000 of 80000 (error 0), rows as in memory; Set 80000 (error 0), rows as given
+end

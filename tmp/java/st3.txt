@@ -1,0 +1,114 @@
+==== pid 146, 26 modules
+-- tid 145 state 5 wait 6 switches 10648 cpu 10710 ms prio 7 eip ntdll.dll+cc17
+    KERNEL32.dll+1a3ac(2; 3931fe0) KERNEL32.dll+1a2bb(2; 3935c50) USER32.dll+1d18d(2; 3935c50) REXSHIM.dll+12ad7d(1; 12e174) USER32.dll+183b7(12e224->4b0000,1341d0; d4) OLE32.DLL+d1b8(1; 340d3e4)
+    USER32.dll+3e8d(d4; 76a063d4) USER32.dll+63d4(12e24c->4b0000,4b0024; 136420) USER32.dll+183b7(12e2f4->12e2f8,7788a264; d4) OLE32.DLL+d1b8(1; 340d3e4) KERNEL32.dll+1a264(1b8; 0) OLE32.DLL+917f(0; ffffffff)
+    RPCRT4.DLL+12a93(6dbd3b6c->18031b,40027; 0) RPCRT4.DLL+1743b(1fcac0->6dbe06e0,3; 12e44c) RPCRT4.DLL+2f018 ntdll.dll+16e04 ntdll.dll+16e04 KERNEL32.dll+f36f
+    REXSHIM.dll+e126e RPCRT4.DLL+1a1d6 KERNEL32.dll+31e27 ntdll.dll+202fc ADVAPI32.dll+1aee1 REXCORE.dll+1bb5
+    ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1862c ntdll.dll+17e58 REXSHIM.dll+4e514 REXSHIM.dll+4e51f
+    ntdll.dll+1677 KERNEL32.dll+31e27 ntdll.dll+202fc REXCORE.dll+1bad9 REXCORE.dll+1baf2 RPCRT4.DLL+1a1d6
+    RPCRT4.DLL+19fa2 ntdll.dll+1ddc5 ntdll.dll+1dd72 RPCRT4.DLL+1a1d6 RPCRT4.DLL+19fa2 KERNEL32.dll+f3e6
+    ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+6f83 REXSHIM.dll+18624e ntdll.dll+86b0 ntdll.dll+17d38
+    ntdll.dll+185c4 KERNEL32.dll+f12b KERNEL32.dll+10fa8 KERNEL32.dll+10fc6 REXCORE.dll+354e REXCORE.dll+3a03
+    REXCORE.dll+3a03 REXCORE.dll+3a03 ntdll.dll+16e04 msvcrt.dll+1cb03 msvcrt.dll+34634 KERNEL32.dll+e6ef
+    OLEAUT32.DLL+64cf5 ntdll.dll+1608f ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16c32 ntdll.dll+16e04
+    ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1c596 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1608f
+    ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16e04 GDI32.dll+4ed3
+    GDI32.dll+272d REXSHIM.dll+1c022 REXSHIM.dll+21d4e ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+9895
+    ntdll.dll+16c32 ntdll.dll+16c32 ntdll.dll+16e04 OLE32.DLL+3df79 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+    OLE32.DLL+501dd OLE32.DLL+3fd74 ntdll.dll+16c32 OLE32.DLL+49687 ntdll.dll+16c32 ntdll.dll+1608f
+    RPCRT4.DLL+1061 OLE32.DLL+4658f ntdll.dll+16e04 ntdll.dll+1608f ntdll.dll+9895 OLE32.DLL+4649b
+    OLE32.DLL+82b9 ISRT.dll+267fc ISRT.dll+314e6 ISRT.dll+31489 ISRT.dll+2fac2 ISRT.dll+2fb5a
+    ntdll.dll+83df OLE32.DLL+3df79 IScript.DLL+1b5e1 KERNEL32.dll+10b1a REXCORE.dll+1471d IScript.DLL+10000
+    IScript.DLL+29eb IScript.DLL+298d IScript.DLL+f29a IScript.DLL+1d0b9 IScript.DLL+1ce87 IScript.DLL+ed50
+    OLE32.DLL+3df79 IScript.DLL+c45f ctor.DLL+5693 ctor.DLL+54fe ctor.DLL+5bfe IScript.DLL+10000
+    ctor.DLL+54f4 ctor.DLL+5bf4 ctor.DLL+54ea ctor.DLL+5bea ctor.DLL+5217 IScript.DLL+c89d
+    ctor.DLL+5514 ctor.DLL+54fe ctor.DLL+5bfe IScript.DLL+10000 ctor.DLL+54f4 ctor.DLL+5bf4
+    ctor.DLL+54ea ctor.DLL+5bea ctor.DLL+5217 ctor.DLL+5c1f ctor.DLL+4ef8 RPCRT4.DLL+9029
+    RPCRT4.DLL+188f1 RPCRT4.DLL+24cfa RPCRT4.DLL+24d87 OLE32.DLL+4bf0a OLE32.DLL+4ec60 OLE32.DLL+47744
+    ntdll.dll+16c32 ntdll.dll+16e04 OLE32.DLL+3fd74 REXSHIM.dll+a0d2 RPCRT4.DLL+2575f ntdll.dll+16c32
+    ntdll.dll+16e04 msvcrt.dll+2e351 msvcrt.dll+2e351 msvcrt.dll+2ea1e OLE32.DLL+33cc8 ntdll.dll+16c32
+    ntdll.dll+16e04 msvcrt.dll+2e351 msvcrt.dll+2e351 msvcrt.dll+2ea1e RPCRT4.DLL+25576 RPCRT4.DLL+15c29
+    RPCRT4.DLL+e21a msvcrt.dll+2e351 EXE+5a5f7 msvcrt.dll+2ea1e RPCRT4.DLL+1a7a2 EXE+465ea
+    RPCRT4.DLL+15b13 RPCRT4.DLL+1a6c6 RPCRT4.DLL+17044 objectps.dll+13b5 objectps.dll+136e RPCRT4.DLL+9fc9
+    RPCRT4.DLL+a098 ntdll.dll+16e04 RPCRT4.DLL+1013 RPCRT4.DLL+9fc9 msvcrt.dll+2e2fd msvcrt.dll+2ea34
+    KERNEL32.dll+19c4c OLE32.DLL+4b541 ntdll.dll+16c32 REXSHIM.dll+185f38 OLE32.DLL+3fe98 REXSHIM.dll+186227
+    REXSHIM.dll+17680a USER32.dll+4147 USER32.dll+4e07 REXSHIM.dll+1741d3 REXSHIM.dll+174072 REXSHIM.dll+17410e
+    EXE+30f8c EXE+30f9a EXE+5cf9b ntdll.dll+12420 EXE+5be18 EXE+4002e
+    EXE+4002e EXE+4002e EXE+4002e EXE+4002e
+-- tid 142 state 5 wait 13 switches 9 cpu 0 ms prio 7 eip ntdll.dll+cc37
+    KERNEL32.dll+10bf1(0; 0) USER32.dll+10b41(400000->905a4d,3; 3dfd20) ntdll.dll+1608f(130528->771c9d68,ffffffff; 2) REXCORE.dll+6363(79879020->0,0; 4) ntdll.dll+97fb(771c9cc0->771c9cd8,ffffffff; 771a9800) ntdll.dll+1608f(130528->771c9d68,ffffffff; 0)
+    KERNEL32.dll+e5a6(ffffffff; 2d0f60) ntdll.dll+d8df(771a3dcf->8c0fc00b,ae; 68) ntdll.dll+3dcf(68; 3dfe70) ntdll.dll+388d(130000->59,100; 0) ntdll.dll+4bd7(771a4be5->f87d83,7d80187d; 3dff30) ntdll.dll+4be5(3dff30->76a03d9c,133e20; 12f9dc)
+    ntdll.dll+ce37(3dffec->0,0; 76a107f2) USER32.dll+107f2(0; 76a03d9c) USER32.dll+3d9c USER32.dll+16b85 USER32.dll+16a56 USER32.dll+17d4b
+    REXCORE.dll+9dd4 USER32.dll+d288 KERNEL32.dll+19171 USER32.dll+d288
+-- tid 140 state 5 wait 6 switches 4 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(28; 0) KERNEL32.dll+1a1e1(28; ffffffff) EXE+30d17(28; ffffffff) EXE+30d9e(77889171->458b30eb,8b008bf4; 498f80) KERNEL32.dll+19171(498f80->84,400000; 771c0af0)
+-- tid 139 state 5 wait 6 switches 63 cpu 30 ms prio 7 eip ntdll.dll+cc17
+    KERNEL32.dll+1a3ac(3; 340d720) REXSHIM.dll+12a7b2(3; 136f60) RPCRT4.DLL+347c4(3; 136f60) RPCRT4.DLL+1edfa(1368b0->6c7c14bc,6c7b9188; 3) ADVAPI32.dll+1ac9e(1; 89ffec) KERNEL32.dll+19171(1368b0->6c7c14bc,6c7b9188; 1)
+    ADVAPI32.dll+1ac9e(1368b0->6c7c14bc,6c7b9188; ffffffff)
+-- tid 200 state 5 wait 6 switches 38 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(e0; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; e0) KERNEL32.dll+1a1e1(e0; ffffffff) RPCRT4.DLL+3043a(e0; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(1384c0->1,1; 99feac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(138c28->4e0360,ffffffff; 1aac20) RPCRT4.DLL+1cb20(1384c0->1,1; 176290) KERNEL32.dll+1a475(ffffffff; 0)
+    KERNEL32.dll+19f34(0; 99ff38) msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee KERNEL32.dll+19171
+-- tid 194 state 5 wait 6 switches 5 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(c0; 0) KERNEL32.dll+1a1e1(c0; ffffffff) RPCRT4.DLL+3043a(c0; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0) RPCRT4.DLL+1dfd2(139340->1,1; bbfeac)
+    msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(139298->4e0420,ffffffff; 138ca0) RPCRT4.DLL+1cb20(139340->1,1; 138ca0) KERNEL32.dll+19f34(0; bbff38) msvcrt.dll+2e2fd(0; 0)
+    RPCRT4.DLL+1e9ee(139340->1,1; bbff8c) KERNEL32.dll+19171(139340->1,1; 0)
+-- tid 192 state 5 wait 6 switches 5 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(b8; 0) KERNEL32.dll+1a1e1(b8; ffffffff) RPCRT4.DLL+3043a(b8; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0) RPCRT4.DLL+1dfd2(139720->1,1; cbfeac)
+    msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(139ba8->4e0480,ffffffff; 13a090) RPCRT4.DLL+1cb20(139720->1,1; 13a090) KERNEL32.dll+19f34(0; cbff38) msvcrt.dll+2e2fd(0; 0)
+    RPCRT4.DLL+1e9ee(139720->1,1; cbff8c) KERNEL32.dll+19171(139720->1,1; 0)
+-- tid 191 state 5 wait 6 switches 5 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(198; 0) KERNEL32.dll+1a1e1(198; ffffffff) RPCRT4.DLL+3043a(198; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0) RPCRT4.DLL+1dfd2(1441a0->1,1; dbfeac)
+    msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(148bb8->4e0450,ffffffff; 14b900) RPCRT4.DLL+1cb20(1441a0->1,1; 140a50) KERNEL32.dll+19f34(0; dbff38) msvcrt.dll+2e2fd(0; 0)
+    RPCRT4.DLL+1e9ee(1441a0->1,1; dbff8c) KERNEL32.dll+19171(1441a0->1,1; 0)
+-- tid 156 state 5 wait 6 switches 11 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(18c; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 18c) KERNEL32.dll+1a1e1(18c; ffffffff) RPCRT4.DLL+3043a(18c; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(171de0->1,1; ebfeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(171168->4e0630,ffffffff; 17abf0) RPCRT4.DLL+1cb20(171de0->1,1; 1a6f30) KERNEL32.dll+19f34(0; ebff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(171de0->1,1; ebff8c) KERNEL32.dll+19171
+-- tid 190 state 5 wait 6 switches 8 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(180; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 180) KERNEL32.dll+1a1e1(180; ffffffff) RPCRT4.DLL+3043a(180; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(1720f0->1,1; fbfeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(172da8->4e0690,ffffffff; 17acc0) RPCRT4.DLL+1cb20(1720f0->1,1; 17b080) KERNEL32.dll+19f34(0; fbff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(1720f0->1,1; fbff8c) KERNEL32.dll+19171
+-- tid 189 state 5 wait 6 switches 14 cpu 15 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(178; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 178) KERNEL32.dll+1a1e1(178; ffffffff) RPCRT4.DLL+3043a(178; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(1731a0->1,1; 10bfeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(174948->4e06f0,ffffffff; 17b770) RPCRT4.DLL+1cb20(1731a0->1,1; 176290) KERNEL32.dll+19f34(0; 10bff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(1731a0->1,1; 10bff8c) KERNEL32.dll+19171
+-- tid 188 state 5 wait 6 switches 6 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(16c; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 16c) KERNEL32.dll+1a1e1(16c; ffffffff) RPCRT4.DLL+3043a(16c; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(17aaa0->1,1; 11bfeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(174bc8->4e0750,ffffffff; 17b660) RPCRT4.DLL+1cb20(17aaa0->1,1; 174c10) KERNEL32.dll+19f34(0; 11bff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(17aaa0->1,1; 11bff8c) KERNEL32.dll+19171
+-- tid 179 state 5 wait 6 switches 176 cpu 30 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(1a4; 0) KERNEL32.dll+1a1e1(1a4; ffffffff) OLE32.DLL+436c3(1a4; ffffffff) RPCRT4.DLL+2f902(1f83c0->20dad0,10; 13cfed8) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 1b7ae0)
+    RPCRT4.DLL+2f7ce(130014->2,0; 7c50e351) msvcrt.dll+2e351(130030->24fc,130528; 0) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 1f2da0) RPCRT4.DLL+1f68b(771cb240->ffffffff,771b6de1; ffffffff) RPCRT4.DLL+edc3(1b60e0->0,0; 77888fa9)
+    KERNEL32.dll+18fa9(7530; ffffd8f0) REXSHIM.dll+b7bb0(1f1e40->48544100,6c79f500; 7c50ea1e) msvcrt.dll+2ea1e REXSHIM.dll+b7c78 KERNEL32.dll+19171 msvcrt.dll+2ea1e
+   
+-- tid 186 state 5 wait 6 switches 6 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(154; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 154) KERNEL32.dll+1a1e1(154; ffffffff) RPCRT4.DLL+3043a(154; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(176380->1,1; 15efeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(1b7838->4e07e0,ffffffff; 1ba7f0) RPCRT4.DLL+1cb20(176380->1,1; 1895c0) KERNEL32.dll+19f34(0; 15eff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(176380->1,1; 15eff8c) KERNEL32.dll+19171
+-- tid 185 state 5 wait 6 switches 6 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(138; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 138) KERNEL32.dll+1a1e1(138; ffffffff) RPCRT4.DLL+3043a(138; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(1a5ed0->1,1; 16efeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(133028->4e0780,ffffffff; 1aac20) RPCRT4.DLL+1cb20(1a5ed0->1,1; 1917c0) KERNEL32.dll+19f34(0; 16eff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(1a5ed0->1,1; 16eff8c) KERNEL32.dll+19171
+-- tid 177 state 5 wait 6 switches 6 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(200; 0) KERNEL32.dll+e6ef(7788a1e1->50008c2,0; 200) KERNEL32.dll+1a1e1(200; ffffffff) RPCRT4.DLL+3043a(200; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0)
+    RPCRT4.DLL+1dfd2(1b7ae0->1,1; 17efeac) msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(18d678->4e0810,ffffffff; 17abf0) RPCRT4.DLL+1cb20(1b7ae0->1,1; 17abf0) KERNEL32.dll+19f34(0; 17eff38)
+    msvcrt.dll+2e2fd(0; 0) RPCRT4.DLL+1e9ee(1b7ae0->1,1; 17eff8c) KERNEL32.dll+19171
+-- tid 175 state 5 wait 13 switches 5818 cpu 1215 ms prio 7 eip ntdll.dll+cc37
+    ntdll.dll+a3e8(1e1f78c->229e9b0,0; 393b850) KERNEL32.dll+199ea(393b850->4e07b0,ffffffff; 3c146c75) REXSHIM.dll+146c75(393b850->4e07b0,ffffffff; 393b840) OLE32.DLL+4e8ca(393b850->4e07b0,ffffffff; 1e1f6e8) OLE32.DLL+3e68a(6dbd1e20->6dbd1e00,ffffffff; 1e1f820) RPCRT4.DLL+2971f(393b840->200a00,1e9f94; 393a090)
+    USER32.dll+4916(1e1f748->1e9f74,6dbb0185; 393b848) OLE32.DLL+4e8af(0; 0) OLE32.DLL+4eb90(1e9f74->4e0ea0,ffffffff; 1e1f788) RPCRT4.DLL+12bfc(393b840->200a00,1e9f94; 393b840) OLE32.DLL+30185(1e9f74->4e0ea0,ffffffff; 5) RPCRT4.DLL+35813(1e1f820->12e44c,1a55b0; 394ae48)
+    RPCRT4.DLL+9029(1a4b90->6dbde874,3; 1) RPCRT4.DLL+188f1(6dbb0080->53565755,8b4cec83; 394ae40) IUser.DLL+bf17 IUser.DLL+10ca1 IUser.DLL+24ea IUser.DLL+aeb2
+    OLEAUT32.DLL+636cc ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+16f9d KERNEL32.dll+27330 KERNEL32.dll+554e
+    USER32.dll+3e8d USER32.dll+4590 USER32.dll+1d89c USER32.dll+ac3f USER32.dll+12d86 ntdll.dll+16c32
+    ntdll.dll+16e04 GDI32.dll+e512 ntdll.dll+16c32 ntdll.dll+16e04 GDI32.dll+914e GDI32.dll+9313
+    GDI32.dll+53c4 GDI32.dll+4ed3 GDI32.dll+4ed3 GDI32.dll+272d GDI32.dll+6f5b REXSHIM.dll+13ceb
+    REXSHIM.dll+3b8ed USER32.dll+3e8d USER32.dll+84ea USER32.dll+50cf USER32.dll+5981 REXSHIM.dll+95633
+    USER32.dll+ac3f USER32.dll+bdc6 RPCRT4.DLL+a098 REXSHIM.dll+93d33 IUser.DLL+5620 RPCRT4.DLL+9fc9
+    msvcrt.dll+2e2fd msvcrt.dll+2ea34 USER32.dll+ac3f OLE32.DLL+4b541 REXSHIM.dll+46380 REXSHIM.dll+185f38
+    OLE32.DLL+3fe98 REXSHIM.dll+186227 REXSHIM.dll+17680a USER32.dll+4147 USER32.dll+4e07 REXSHIM.dll+1741d3
+    USER32.dll+4282 EXE+35e46 EXE+5ba79 KERNEL32.dll+19171 REXSHIM.dll+187c7c REXSHIM.dll+186c15
+    REXSHIM.dll+187c7c REXSHIM.dll+186c15 REXSHIM.dll+187c7c REXSHIM.dll+186c15
+-- tid 172 state 5 wait 6 switches 6 cpu 0 ms prio 7 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(1a8; 0) KERNEL32.dll+1a1e1(1a8; ffffffff) RPCRT4.DLL+3043a(1a8; ffffffff) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 0) RPCRT4.DLL+1dfd2(2080a0->2,1; 219feac)
+    msvcrt.dll+2e2fd(130030->24fc,130528; 0) ntdll.dll+1608f(130528->771c9d68,ffffffff; 6c79f560) RPCRT4.DLL+1d902(200cc8->1f304e0,ffffffff; 1f2da0) RPCRT4.DLL+1cb20(2080a0->2,1; 2018b0) KERNEL32.dll+19f34(0; 219ff38) msvcrt.dll+2e2fd(0; 0)
+    RPCRT4.DLL+1e9ee(2080a0->2,1; 219ff8c) KERNEL32.dll+19171(2080a0->2,1; 0) EXE+60065 EXE+60065

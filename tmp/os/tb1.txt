@@ -1,0 +1,12 @@
+== C:\WINNT\SYSTEM32\COMCTL32.DLL: C:\WINNT\SYSTEM32\COMCTL32.DLL
+  list 0: 00000000, picture -1, -1 x -1; ideal 12 (answer 1), padding 7 x 6, button 28 x 7, item 0..12, version 0
+  list 1: 00142fb8, picture 0, 16 x 16; ideal 27 (answer 1), padding 7 x 6, button 27 x 22, item 0..27, version 0
+  list 2: 001435b8, picture 0, 16 x 16; ideal 27 (answer 1), padding 7 x 6, button 27 x 22, item 0..27, version 0
+  NOPARENTALIGN|NODIVIDER (Rufus)    parent 492: made 0, SetWindowPos 100: 360 x 26, AUTOSIZE: 630 x 26, WM_SIZE: 900, max 69 x 22
+  NOPARENTALIGN|TOP                  parent 492: made 0, SetWindowPos 100: 360 x 28, AUTOSIZE: 630 x 28, WM_SIZE: 900, max 69 x 22
+  NOPARENTALIGN|BOTTOM               parent 492: made 0, SetWindowPos 100: 360 x 28, AUTOSIZE: 630 x 28, WM_SIZE: 900, max 69 x 22
+  NOPARENTALIGN|NORESIZE             parent 492: made 0, SetWindowPos 100: 100 x 24, AUTOSIZE: 100 x 24, WM_SIZE: 100, max 69 x 22
+  NORESIZE                           parent 492: made 0, SetWindowPos 100: 100 x 24, AUTOSIZE: 100 x 24, WM_SIZE: 100, max 69 x 22
+  TOP                                parent 492: made 492, SetWindowPos 100: 492 x 28, AUTOSIZE: 492 x 28, WM_SIZE: 492, max 69 x 22
+  none                               parent 492: made 492, SetWindowPos 100: 492 x 28, AUTOSIZE: 492 x 28, WM_SIZE: 492, max 69 x 22
+end

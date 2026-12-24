@@ -1,0 +1,51 @@
+; ---- AVI films: the system's driver refuses them, ours plays them
+open D:\MED\SWCINE.AVI alias film
+info film product
+= Video for Windows
+status film time format
+= frames
+status film length
+= 250
+window film handle %w
+@shot M7_0.BMP
+play film to 50 notify
+@end
+@note 1
+status film position
+= 50
+@shot M7_1.BMP
+seek film to 120
+@shot M7_2.BMP
+play film from 200 notify
+@wait 300
+@end
+@note 1
+close film
+open D:\MED\SWEEP.AVI type avivideo alias film
+status film length
+~ 251 1
+window film handle %w
+play film from 200 notify
+@end
+@note 1
+close film
+open avivideo!D:\MED\MSVIDEO1.AVI alias film
+status film length
+= 75
+window film handle %w
+play film wait
+close film
+@open avivideo D:\MED\SWCINE.AVI film
+close film
+@opena avivideo D:\MED\SWCINE.AVI film
+close film
+@opena - D:\MED\SWCINE.AVI film
+close film
+@open 520 D:\MED\SWCINE.AVI film
+close film
+open mpegvideo!D:\MED\SWEEP.MPG alias film
+status film length
+~ 10000 60
+close film
+!275 open D:\MED\NONE.AVI alias film
+!275 open avivideo!D:\MED\NONE.AVI alias film

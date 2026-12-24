@@ -1,0 +1,9 @@
+locale.c:158: Chinese_China.936=Chinese (Simplified)_China.936
+locale.c:856: Test failed: expected valid locale
+locale.c:906: Test failed: Got wrong ctype1 data.
+locale.c:908: Test failed: Got wrong pclmap data.
+locale.c:910: Test failed: Got wrong pcumap data.
+locale.c:967: Test failed: Got wrong ctype1 data.
+locale.c:969: Test failed: Got wrong pclmap data.
+locale.c:971: Test failed: Got wrong pcumap data.
+01d4:locale: 452 tests executed (0 marked as todo, 0 as flaky, 7 failures), 0 skipped.

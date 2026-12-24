@@ -1,0 +1,55 @@
+TEBs: [('0x7ffed000', 'tid 13'), ('0x7ffec000', 'tid 12'), ('0x7ffeb000', 'tid 11'), ('0x7ffea000', 'tid 10'), ('0x7ffe9000', 'tid f'), ('0x7ffe8000', 'tid c'), ('0x7ffe7000', 'tid a'), ('0x7ffe6000', 'tid 9'), ('0x7ffe5000', 'tid 48'), ('0x7fd7f000', 'tid 44'), ('0x7fd7e000', 'tid 59'), ('0x7fd7d000', 'tid 55'), ('0x7fd6a000', 'tid ae'), ('0x7fd7c000', 'tid 7f'), ('0x7fd7b000', 'tid 6b'), ('0x7fd7a000', 'tid a7'), ('0x7fd79000', 'tid a5'), ('0x7fd78000', 'tid a1'), ('0x7fd76000', 'tid 94'), ('0x7fd74000', 'tid 9e'), ('0x7fd72000', 'tid 3c'), ('0x7fd73000', 'tid c4'), ('0x7fd6f000', 'tid 76'), ('0x7fd69000', 'tid c5'), ('0x7fd6d000', 'tid b4')]
+modules: csrss.exe=1360000 ntdll.dll=771a0000 CSRSRV.dll=77df0000 basesrv.dll=77ef0000 winsrv.dll=766f0000 ADVAPI32.dll=77f50000 KERNEL32.dll=77870000 RPCRT4.dll=76eb0000 USER32.dll=76a00000 GDI32.dll=77c30000 WINSPOOL.DRV=76390000 vga.dll=76920000 mmsndsrv.dll=775c0000 WINMM.dll=76880000 mmdrv.dll=775d0000 audiont.dll=6f000000 msacm32.drv=763c0000 KBDUS.DLL=77900000
+thread 13 stack 3ee000..3f0000
+  user eip 771acc17 ntdll.dll+cc17 esp 003effcc (frame at physical 3920f6c, in use)
+      +0 winsrv.dll+1003ff, +8 winsrv.dll+13f350
+thread 12 stack 41e000..420000
+  user eip 771acc27 ntdll.dll+cc27 esp 0041fd94 (frame at physical 19793f6c)
+      +0 KERNEL32.dll+1a264, +20 WINMM.dll+82bd, +24 KERNEL32.dll+1a1e1, +34 WINMM.dll+76c0, +78 ntdll.dll+20af0, +7c ntdll.dll+2b240, +98 WINMM.dll+f2a0, +a4 ntdll.dll+a2c8, +c4 ntdll.dll+656b, +d4 ntdll.dll+6570, +e8 ntdll.dll+20af0, +ec ntdll.dll+2b0c0, +f4 WINMM.dll+119a4, +108 ntdll.dll+6f83, +118 WINMM.dll+119a4, +11c WINMM.dll+11c30, +144 ntdll.dll+7df7, +148 ntdll.dll+7ea5, +15c ntdll.dll+20af0, +160 ntdll.dll+2b1e0, +16c ntdll.dll+16e04, +178 WINMM.dll+11c30, +17c WINMM.dll+119a4, +188 ntdll.dll+86b0, +1a4 ntdll.dll+86d0, +1d0 KERNEL32.dll+10a98, +1e4 ntdll.dll+12420, +1e8 ntdll.dll+29260, +1ec KERNEL32.dll+b562, +228 KERNEL32.dll+b4c0, +244 WINMM.dll+75b9, +258 WINMM.dll+77b9, +260 mmsndsrv.dll+1169
+thread 11 stack 42d000..430000
+  user eip 771ac947 ntdll.dll+c947 esp 0042fee8 (frame at physical 39fef6c, in use)
+      +0 CSRSRV.dll+2ea8, +34 ntdll.dll+185c4, +c4 CSRSRV.dll+68b8, +c8 CSRSRV.dll+8050
+thread 10 stack 51e000..520000
+thread f stack 52e000..530000
+  user eip 77df28b0 CSRSRV.dll+28b0 esp 0052fff8 (frame at physical 3a77fe4)
+      
+thread c stack 54d000..550000
+  user eip 771ac947 ntdll.dll+c947 esp 0054fee8 (frame at physical 3ab0f6c, in use)
+      +0 CSRSRV.dll+2ea8, +c4 CSRSRV.dll+68b8, +c8 CSRSRV.dll+8050, +fc CSRSRV.dll+2dd0
+thread a stack 57d000..580000
+  user eip 771acc27 ntdll.dll+cc27 esp 0057fd1c (frame at physical 3b55f6c)
+      +0 winsrv.dll+1645a, +2c winsrv.dll+9bf4a, +34 winsrv.dll+44fe4, +44 winsrv.dll+9c05b, +5c ntdll.dll+20af0, +60 ntdll.dll+2b240, +80 winsrv.dll+9c1d1, +c0 winsrv.dll+9c267, +fc CSRSRV.dll+25bc, +10c ntdll.dll+1608f, +118 winsrv.dll+704cb, +11c CSRSRV.dll+22c1, +128 ntdll.dll+1608f, +14c ntdll.dll+20af0, +150 ntdll.dll+2b098, +170 ntdll.dll+56b9, +18c WINSPOOL.DRV+31a00, +190 ntdll.dll+4bd7, +194 ntdll.dll+4be5, +1c4 ntdll.dll+20af0, +1c8 ntdll.dll+2b060, +204 ntdll.dll+ce37, +208 ntdll.dll+ce3f, +254 CSRSRV.dll+68b8, +258 CSRSRV.dll+8040, +29c KERNEL32.dll+19171, +2a4 ntdll.dll+1608f, +2b4 KERNEL32.dll+36df8, +2b8 KERNEL32.dll+3b4c0, +2c4 CSRSRV.dll+21e0, +2cc KERNEL32.dll+251e0, +2d8 CSRSRV.dll+21e0
+thread 9 stack 7cc000..7d0000
+  user eip 771acc27 ntdll.dll+cc27 esp 007cffb4 (frame at physical 3cb7f6c, in use)
+      +0 winsrv.dll+102f87, +20 winsrv.dll+10ae8, +24 winsrv.dll+14b0d0, +30 winsrv.dll+102e96
+thread 48 stack 7dc000..7e0000
+thread 44 stack 84e000..850000
+thread 59 stack 8be000..8c0000
+thread 55 stack 8ed000..8f0000
+thread 7f stack 93e000..940000
+thread 6b stack 98c000..990000
+thread a7 stack 9ac000..9b0000
+thread a5 stack a2d000..a30000
+thread a1 stack a4d000..a50000
+thread 94 stack 13dd000..13e0000
+  user eip 771acc27 ntdll.dll+cc27 esp 013dfd88 (frame at physical e6fdf6c, in use)
+      +0 winsrv.dll+1645a, +28 winsrv.dll+15ddc, +30 winsrv.dll+15dbb, +34 winsrv.dll+1607f, +70 winsrv.dll+1678c, +90 CSRSRV.dll+25bc, +a0 ntdll.dll+1608f, +ac winsrv.dll+704cb, +b0 CSRSRV.dll+22c1, +bc ntdll.dll+1608f, +e0 ntdll.dll+20af0, +e4 ntdll.dll+2b098, +104 ntdll.dll+56b9, +124 ntdll.dll+4bd7, +128 ntdll.dll+4be5, +158 ntdll.dll+20af0, +15c ntdll.dll+2b060, +198 ntdll.dll+ce37, +19c ntdll.dll+ce3f, +1e8 CSRSRV.dll+68b8, +1ec CSRSRV.dll+8040, +230 KERNEL32.dll+19171, +238 ntdll.dll+1608f, +248 KERNEL32.dll+36df8, +24c KERNEL32.dll+3b4c0, +258 CSRSRV.dll+21e0, +260 KERNEL32.dll+251e0, +26c CSRSRV.dll+21e0
+thread 9e stack 245d000..2460000
+thread c4 stack 24bc000..24c0000
+  user eip 76750830 winsrv.dll+60830 esp 024bf784 (frame at physical 102f1f6c, in use)
+      +34 winsrv.dll+5fa28, +94 winsrv.dll+5e51a, +a8 winsrv.dll+606c7, +b0 winsrv.dll+605b1, +c0 winsrv.dll+60cb0, +e0 winsrv.dll+156254, +198 winsrv.dll+5fc93, +1c4 winsrv.dll+5dbc5, +1e4 winsrv.dll+5da8b, +1f8 winsrv.dll+5dcf7, +208 winsrv.dll+5bf2c, +21c winsrv.dll+5e815, +240 winsrv.dll+5e604, +2b8 winsrv.dll+5e940, +2ec winsrv.dll+5d8cb, +318 winsrv.dll+10ae8, +31c winsrv.dll+14b320, +328 winsrv.dll+4f520, +33c winsrv.dll+345f5, +35c winsrv.dll+52d1a, +398 winsrv.dll+13acb, +3d0 winsrv.dll+9b1a1, +448 winsrv.dll+5d8cb, +478 winsrv.dll+15384c, +480 winsrv.dll+28f80, +490 winsrv.dll+2915d, +4a8 winsrv.dll+4df2d, +4e0 winsrv.dll+47d4e, +4e4 winsrv.dll+15384c, +4f4 winsrv.dll+15384c, +4f8 winsrv.dll+48481
+thread 3c stack 27de000..27e0000
+  user eip 77df2321 CSRSRV.dll+2321 esp 027dfe44 (frame at physical c4b8f6c)
+      +0 ntdll.dll+1608f, +24 ntdll.dll+20af0, +28 ntdll.dll+2b098, +48 ntdll.dll+56b9, +68 ntdll.dll+4bd7, +6c ntdll.dll+4be5, +9c ntdll.dll+20af0, +a0 ntdll.dll+2b060, +dc ntdll.dll+ce37, +e0 ntdll.dll+ce3f, +12c CSRSRV.dll+68b8, +130 CSRSRV.dll+8040, +174 KERNEL32.dll+19171, +17c ntdll.dll+1608f, +18c KERNEL32.dll+36df8, +190 KERNEL32.dll+3b4c0, +19c CSRSRV.dll+21e0, +1a4 KERNEL32.dll+251e0, +1b0 CSRSRV.dll+21e0
+thread 76 stack 28fe000..2900000
+  user eip 77df2321 CSRSRV.dll+2321 esp 028ffe44 (frame at physical 16770f6c)
+      +0 ntdll.dll+1608f, +24 ntdll.dll+20af0, +28 ntdll.dll+2b098, +48 ntdll.dll+56b9, +68 ntdll.dll+4bd7, +6c ntdll.dll+4be5, +9c ntdll.dll+20af0, +a0 ntdll.dll+2b060, +dc ntdll.dll+ce37, +e0 ntdll.dll+ce3f, +12c CSRSRV.dll+68b8, +130 CSRSRV.dll+8040, +174 KERNEL32.dll+19171, +17c ntdll.dll+1608f, +18c KERNEL32.dll+36df8, +190 KERNEL32.dll+3b4c0, +19c CSRSRV.dll+21e0, +1a4 KERNEL32.dll+251e0, +1b0 CSRSRV.dll+21e0
+thread b4 stack 293e000..2940000
+  user eip 77df2321 CSRSRV.dll+2321 esp 0293fe44 (frame at physical 1b218f6c)
+      +0 ntdll.dll+1608f, +24 ntdll.dll+20af0, +28 ntdll.dll+2b098, +48 ntdll.dll+56b9, +68 ntdll.dll+4bd7, +6c ntdll.dll+4be5, +9c ntdll.dll+20af0, +a0 ntdll.dll+2b060, +dc ntdll.dll+ce37, +e0 ntdll.dll+ce3f, +12c CSRSRV.dll+68b8, +130 CSRSRV.dll+8040, +174 KERNEL32.dll+19171, +17c ntdll.dll+1608f, +18c KERNEL32.dll+36df8, +190 KERNEL32.dll+3b4c0, +19c CSRSRV.dll+21e0, +1a4 KERNEL32.dll+251e0, +1b0 CSRSRV.dll+21e0
+thread ae stack 289e000..28a0000
+  user eip 77df2321 CSRSRV.dll+2321 esp 0289fe44 (frame at physical 4bcbf6c)
+      +0 ntdll.dll+1608f, +24 ntdll.dll+20af0, +28 ntdll.dll+2b098, +48 ntdll.dll+56b9, +68 ntdll.dll+4bd7, +6c ntdll.dll+4be5, +9c ntdll.dll+20af0, +a0 ntdll.dll+2b060, +dc ntdll.dll+ce37, +e0 ntdll.dll+ce3f, +12c CSRSRV.dll+68b8, +130 CSRSRV.dll+8040, +174 KERNEL32.dll+19171, +17c ntdll.dll+1608f, +18c KERNEL32.dll+36df8, +190 KERNEL32.dll+3b4c0, +19c CSRSRV.dll+21e0, +1a4 KERNEL32.dll+251e0, +1b0 CSRSRV.dll+21e0
+thread c5 stack 28be000..28c0000
+  user eip 77df2321 CSRSRV.dll+2321 esp 028bfe44 (frame at physical 1031df6c)
+      +0 ntdll.dll+1608f, +24 ntdll.dll+20af0, +28 ntdll.dll+2b098, +48 ntdll.dll+56b9, +68 ntdll.dll+4bd7, +6c ntdll.dll+4be5, +9c ntdll.dll+20af0, +a0 ntdll.dll+2b060, +dc ntdll.dll+ce37, +e0 ntdll.dll+ce3f, +12c CSRSRV.dll+68b8, +130 CSRSRV.dll+8040, +174 KERNEL32.dll+19171, +17c ntdll.dll+1608f, +18c KERNEL32.dll+36df8, +190 KERNEL32.dll+3b4c0, +19c CSRSRV.dll+21e0, +1a4 KERNEL32.dll+251e0, +1b0 CSRSRV.dll+21e0

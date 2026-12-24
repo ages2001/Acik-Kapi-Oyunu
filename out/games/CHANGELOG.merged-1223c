@@ -1,0 +1,4 @@
+### Added
+
+### Fixed
+- Windows NT 3.x, 95, 98 and ME: a console program that is started without its console (CREATE_NO_WINDOW) shows its own windows (Java programs with a window, run from NetBeans).

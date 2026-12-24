@@ -1,0 +1,1 @@
+[59492266 pid 32] REXDX Direct3D 8: device 320x240 format 22, in a window, depth buffer no

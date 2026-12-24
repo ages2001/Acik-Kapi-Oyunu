@@ -1,0 +1,5 @@
+@echo off
+rem JW2.BAT FOLDER LOOK [TAB]
+d:
+cd \JT
+C:\REXAPPS\REX\REXLDR.COM D:\%1\BIN\JAVA.EXE -cp D:\JT\JT.JAR JWIN2 %2 %3 > D:\JT\%1W2.TXT 2>&1

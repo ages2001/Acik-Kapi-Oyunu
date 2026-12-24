@@ -1,0 +1,5 @@
+#include "windef.h"
+#include "winbase.h"
+#include "initguid.h"
+#include "objbase.h"
+#include "tom.h"

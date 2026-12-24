@@ -1,0 +1,73 @@
+WRONG vshtest.c:65 an instruction before the version: 00000000
+WRONG vshtest.c:65 0 messages instead of 2
+WRONG vshtest.c:65 messages 0, 0
+WRONG vshtest.c:65 lines 0, 0
+WRONG vshtest.c:66 End after that: 00000000, 0 messages
+WRONG vshtest.c:67 Begin after that: 00000000, 0 messages, 0
+WRONG vshtest.c:67 Begin without a callback: 00000000
+WRONG vshtest.c:68 references left
+WRONG vshtest.c:73 1: 0 messages, 0
+WRONG vshtest.c:73 1: End 00000000
+WRONG vshtest.c:73 2: 0 messages, 0
+WRONG vshtest.c:73 2: End 00000000
+vs_1_1 with dp4              good
+m4x4                         good
+c[a0.x + 4]                  good
+no oPos                      good
+WRONG vshtest.c:78 no oPos: 00000000, 0 messages
+WRONG vshtest.c:78 no oPos: 0 messages
+r1 never written             good
+WRONG vshtest.c:78 r1 never written: 00000000, 0 messages
+WRONG vshtest.c:78 r1 never written: 0 messages
+WRONG vshtest.c:78 r1 never written: found at instruction -1 instead of 3
+c96 in 1.1                   good
+WRONG vshtest.c:78 c96 in 1.1: 00000000, 0 messages
+WRONG vshtest.c:78 c96 in 1.1: 0 messages
+WRONG vshtest.c:78 c96 in 1.1: found at instruction -1 instead of 3
+v1 not declared              good
+WRONG vshtest.c:78 v1 not declared: 00000000, 0 messages
+WRONG vshtest.c:78 v1 not declared: 0 messages
+WRONG vshtest.c:78 v1 not declared: found at instruction -1 instead of 3
+WRONG vshtest.c:78 v1 not declared: message 0
+pow in 1.1                   good
+WRONG vshtest.c:78 pow in 1.1: 00000000, 0 messages
+WRONG vshtest.c:78 pow in 1.1: 0 messages
+WRONG vshtest.c:78 pow in 1.1: found at instruction -1 instead of 3
+dp4 with one source          good
+WRONG vshtest.c:78 dp4 with one source: 00000000, 0 messages
+WRONG vshtest.c:78 dp4 with one source: 0 messages
+WRONG vshtest.c:78 dp4 with one source: found at instruction -1 instead of 3
+no end mark                  good
+WRONG vshtest.c:78 no end mark: 00000000, 0 messages
+WRONG vshtest.c:78 no end mark: 0 messages
+vs_2_0                       good
+wrong length in vs_2_0       good
+WRONG vshtest.c:78 wrong length in vs_2_0: 00000000, 0 messages
+WRONG vshtest.c:78 wrong length in vs_2_0: 0 messages
+WRONG vshtest.c:78 wrong length in vs_2_0: found at instruction -1 instead of 3
+ps_1_1                       good
+t0 without tex               good
+WRONG vshtest.c:78 t0 without tex: 00000000, 0 messages
+WRONG vshtest.c:78 t0 without tex: 0 messages
+WRONG vshtest.c:78 t0 without tex: found at instruction -1 instead of 2
+r2 in ps_1_1                 good
+WRONG vshtest.c:78 r2 in ps_1_1: 00000000, 0 messages
+WRONG vshtest.c:78 r2 in ps_1_1: 0 messages
+WRONG vshtest.c:78 r2 in ps_1_1: found at instruction -1 instead of 2
+r0.a after phase             good
+WRONG vshtest.c:78 r0.a after phase: 00000000, 0 messages
+WRONG vshtest.c:78 r0.a after phase: 0 messages
+WRONG vshtest.c:78 r0.a after phase: found at instruction -1 instead of 4
+ps_1_4                       good
+ps_2_0                       good
+s0 not declared              good
+WRONG vshtest.c:78 s0 not declared: 00000000, 0 messages
+WRONG vshtest.c:78 s0 not declared: 0 messages
+WRONG vshtest.c:78 s0 not declared: found at instruction -1 instead of 3
+WRONG vshtest.c:78 s0 not declared: message 0
+version 4.0                  good
+WRONG vshtest.c:78 version 4.0: 00000000, 0 messages
+WRONG vshtest.c:78 version 4.0: 0 messages
+WRONG vshtest.c:78 version 4.0: found at instruction -1 instead of 1
+a comment                    good
+VSHTEST: 78 checks, 51 wrong

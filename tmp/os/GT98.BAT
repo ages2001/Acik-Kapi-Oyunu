@@ -1,0 +1,4 @@
+@echo off
+del C:\GT.TXT
+set REX_GDITRACE=C:\GT.TXT
+C:\REXAPPS\REX\REXLDR.EXE %1 %2 %3 %4

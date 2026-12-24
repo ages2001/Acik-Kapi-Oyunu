@@ -1,0 +1,2 @@
+A: c   exit 7
+W: c   exit 7

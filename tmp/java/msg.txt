@@ -1,0 +1,18 @@
+Batch 264: \Device\Afd for Windows NT 3.1 - waiting for sockets as newer programs do
+
+Java 17 and later (every Selector, wepoll in NIO.DLL), Rust's mio, ZeroMQ and
+others ask the driver below Winsock for the state of their sockets and get the
+answer at a completion port.  NT 3.1 has no such driver: Java 17's selectors
+reported nothing at all (JCON2: accept, connect, read 0 0 0; 0 of 75
+datagrams), without an error.  NtCreateFile, NtDeviceIoControlFile
+(IOCTL_AFD_POLL) and NtCancelIoFile(Ex) answer for it now, with select().
+
+New probe AFDTEST: 27 checks, all right under Wine 9.0, whose own driver gives
+the expected values.  Built; not run on NT 3.1 yet.
+
+Java 17.0.21.1 (Zulu) on NT 3.1 with the build before this: JCON1 38 of 38,
+JCON2 18 of 20 (the two selectors), JCON3 16 of 17 (the watched folder, fixed
+since).  Java 21.0.13.1 (Liberica): `java -version` and the first checks.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XPLMLg1dkVTfMDTLcPG2qr

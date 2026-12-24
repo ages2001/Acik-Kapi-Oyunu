@@ -1,0 +1,14 @@
+SMARTST  host GetVersion=0x1db10106  \\.\PhysicalDrive2
+GET_VERSION      1.1 map 04 caps 5 (24 bytes)
+RCV IDENTIFY     model 'REXSATA' serial 'AHCIDISK01' firmware '2.5+' SMART on
+                 last word that is not 0: 169; words 0 0040, 47 8010, 49 0b00, 53 0007, 60 0000 0008, 63 0007, 80 00f0, 82 4021, 85 4021, 88 203f
+RCV ATTRIBUTES   checksum right; 1=100/0 3=100/16 4=100/100 5=100/0 9=100/1 12=100/0 190=69/522125343
+RCV THRESHOLDS   checksum right; 1=0/0 3=0/0 4=0/0 5=0/0 9=0/0 12=0/0 190=0/0
+SEND STATUS      cylinder registers 4f c2: healthy
+IDE_PASS         status 50 model 'REXSATA' serial 'AHCIDISK01' firmware '2.5+' SMART on
+                 last word that is not 0: 169; words 0 0040, 47 8010, 49 0b00, 53 0007, 60 0000 0008, 63 0007, 80 00f0, 82 4021, 85 4021, 88 203f
+ATA_PASS         status 50, 552 bytes: model 'REXSATA' serial 'AHCIDISK01' firmware '2.5+' SMART on
+                 last word that is not 0: 169; words 0 0040, 47 8010, 49 0b00, 53 0007, 60 0000 0008, 63 0007, 80 00f0, 82 4021, 85 4021, 88 203f
+ATA_PASS         status 50, 552 bytes: checksum right; 1=100/0 3=100/16 4=100/100 5=100/0 9=100/1 12=100/0 190=69/522125343
+ATA_PASS         status 50, 40 bytes: cylinder registers 4f c2
+end

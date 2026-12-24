@@ -1,0 +1,4 @@
+D:
+cd \DEMO
+A:\WINLIST.EXE > NUL
+copy WINLIST.TXT W1.TXT

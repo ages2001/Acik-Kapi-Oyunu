@@ -1,0 +1,6 @@
+busy: down 60 up 60 chars 60 "abcdefghijklmnopqrstabcdefghijklmnopqrstabcdefghijklmnopqrst"
+busy: down 27 up 27 chars 27 "nopqrstabcdefghijklmnopqrst"
+busy: down 0 up 0 chars 0 ""
+busy click: down 20 up 20 chars 20 "abcdefghijabcdefghij"
+now click: down 10 (repeats 0) up 10 chars 10 "abcdefghij" 001E0001 ^C01E0001 00300001 ^C0300001 002E0001 ^C02E0001 00200001 ^C0200001 00120001 ^C0120001 
+busy click: down 5 (repeats 0) up 5 chars 5 "abcde" 001E0001 ^C01E0001 00300001 ^C0300001 002E0001 ^C02E0001 00200001 ^C0200001 00120001 ^C0120001 

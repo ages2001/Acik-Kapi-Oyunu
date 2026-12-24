@@ -1,0 +1,7 @@
+@echo off
+copy A:\86BOX.CFG D:\G\B70\86BOX.CFG
+D:
+cd \G\B70
+set REX_TRACE=D:\T.TRC
+del D:\T.TRC
+C:\REXAPPS\REX\REXLDR.EXE 86BOX.EXE -P D:\G\B70

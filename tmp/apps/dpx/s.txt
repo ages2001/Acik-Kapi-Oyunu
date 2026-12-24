@@ -1,0 +1,182 @@
+== 8 bits, 24 colours: two sections
+written 104cda71
+fillrect 02 09 01 01 01 01 01 01
+black/white/invert 12 01 00 00 00 00 00 00 00 00
+after them 346db810
+setpixel e2b954, getpixel e2b954 6447c6, number 0 c8030a
+pixel 08 0f 16 02 0c 13 02 09
+object 24: 152x32 1 8 152
+table 256 0e1b23fd
+query 32: 152x32 8 bits, compression 0, size 4864
+own format 32 2d56b80d table 0e1b23fd guard whole
+24 bits top-down 32 2c418ba0
+its pixels 3d 36 57 d5 5e 2f d5 5e 2f
+32 bits, lines 5 to 11: 7 901c3bcf
+setdibits 32
+lowest row 18 18 18 18 18 18 18 18 18 18 18 18
+setdibits, lines 3 to 6: 4 d942c883
+copy 6089bb8f
+and, or, xor 912fbd9d
+within itself 41efc1d7
+new table 256, pixel b4eb3c
+new colours 32 45ead675
+heap whole
+== 8 bits, 0 colours: two sections
+written 3d397708
+fillrect 12 19 01 01 01 01 01 01
+black/white/invert 2a 31 00 00 00 00 00 00 00 00
+after them 9f68f279
+setpixel e2b954, getpixel e2b954 1417f6, number 0 c8030a
+pixel 60 67 6e 02 7c 83 8a 91
+object 24: 152x32 1 8 152
+table 256 52357e90
+query 32: 152x32 8 bits, compression 0, size 4864
+own format 32 8f92f206 table 52357e90 guard whole
+24 bits top-down 32 c8845e4e
+its pixels 0d e6 a7 d5 5e 2f d5 5e 2f
+32 bits, lines 5 to 11: 7 6a172e27
+setdibits 32
+lowest row f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2
+setdibits, lines 3 to 6: 4 f0374e5c
+copy 1ed41c21
+and, or, xor d28eb667
+within itself 739acf44
+new table 256, pixel 148b5c
+new colours 32 e922eea5
+heap whole
+== 4 bits, 0 colours: two sections
+written cd60b6fd
+fillrect 09 11 11 11 11 11 11 11
+black/white/invert 95 00 00 00 00 00 00 00 00 ff
+after them 6fb17f3d
+setpixel e2b954, getpixel e2b954 ef1479, number 0 c8030a
+pixel 30 32 3e 45 4c 53 5a 61
+object 24: 152x32 1 4 76
+table 16 dd561669
+query 32: 152x32 4 bits, compression 0, size 2432
+own format 32 69c67f38 table dd561669 guard whole
+24 bits top-down 32 25b329b6
+its pixels 3d 36 57 d5 5e 2f d5 5e 2f
+32 bits, lines 5 to 11: 7 ea8cd299
+setdibits 32
+lowest row 99 99 99 99 97 77 77 77 77 77 77 77
+setdibits, lines 3 to 6: 4 73f6e9f9
+copy 8ffb8570
+and, or, xor 3dcc39a1
+within itself 66c036c3
+new table 16, pixel 1bfc09
+new colours 32 305ec2c2
+heap whole
+== 1 bits, 0 colours: two sections
+written a7293a50
+fillrect ac 00 00 00 00 cf d6 dd
+black/white/invert cf 00 00 ff ff 0d 06 00 07 0e
+after them 7c532980
+setpixel 00c8ff, getpixel 00c8ff 000000, number 0 000000
+pixel 50 57 5e 65 6c 73 7a 81
+object 24: 152x32 1 1 20
+table 2 045e01c8
+query 32: 152x32 1 bits, compression 0, size 640
+own format 32 7c532980 table 045e01c8 guard whole
+24 bits top-down 32 2b2be700
+its pixels 00 00 00 00 00 00 00 00 00
+32 bits, lines 5 to 11: 7 e1a1ac65
+setdibits 32
+lowest row 00 00 00 00 00 3f f0 00 00 00 1f ff
+setdibits, lines 3 to 6: 4 412d5285
+copy 1e172cbb
+and, or, xor 8a56091a
+within itself 19930049
+new table 2, pixel 09fe03
+new colours 32 22415084
+heap whole
+== 8 bits, 256 colours: two sections
+written 3d397708
+fillrect 12 19 01 01 01 01 01 01
+black/white/invert 2a 31 00 00 00 00 00 00 00 00
+after them 9f68f279
+setpixel e2b954, getpixel e2b954 1417f6, number 0 c8030a
+pixel 60 67 6e 02 7c 83 8a 91
+object 24: 152x32 1 8 152
+table 256 52357e90
+query 32: 152x32 8 bits, compression 0, size 4864
+own format 32 8f92f206 table 52357e90 guard whole
+24 bits top-down 32 c8845e4e
+its pixels 0d e6 a7 d5 5e 2f d5 5e 2f
+32 bits, lines 5 to 11: 7 6a172e27
+setdibits 32
+lowest row f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2 f2
+setdibits, lines 3 to 6: 4 f0374e5c
+copy 1ed41c21
+and, or, xor d28eb667
+within itself 739acf44
+new table 256, pixel 148b5c
+new colours 32 e922eea5
+heap whole
+== 32 bits in a region: two sections
+origin 0: region kind 3, box 4,1-139,30
+fill a7e6e348
+invert 9b0d7adf
+copy 2f8932e3
+xor, and, or 64c5503d
+stretchdibits 20 dfdb3f88
+origin 1: region kind 3, box 4,1-139,30
+fill 78ff0e22
+invert 7832c234
+copy 449deed3
+xor, and, or 0cd676d5
+stretchdibits 20 6cd70391
+without a region e52f0670
+== 24 bits in a region: two sections
+origin 0: region kind 3, box 4,1-139,30
+fill c776e348
+invert f2e4b877
+copy ecc01cc5
+xor, and, or 1f3f9084
+stretchdibits 20 b3a0ff5d
+origin 1: region kind 3, box 4,1-139,30
+fill 311e10c6
+invert d1b6f7f6
+copy 0a779de7
+xor, and, or 0ad4d8df
+stretchdibits 20 1b9c1d52
+without a region f3b020c3
+== 16 bits in a region: two sections
+origin 0: region kind 3, box 4,1-139,30
+fill 09daa297
+invert cb196fa5
+copy a218d014
+xor, and, or 91fa117b
+stretchdibits 20 b9ca6b9d
+origin 1: region kind 3, box 4,1-139,30
+fill c09baf34
+invert df298127
+copy 82bde820
+xor, and, or 1da0f884
+stretchdibits 20 04f128b3
+without a region 04cdaf76
+== 8 bits in a region: two sections
+origin 0: region kind 3, box 4,1-139,30
+fill f5d905f9
+invert dc01c46e
+copy c0cc5248
+xor, and, or 2d7f41f8
+origin 1: region kind 3, box 4,1-139,30
+fill e7c7b176
+invert aad6315b
+copy f11d1665
+xor, and, or fa01112c
+without a region cbdb6de5
+== 4 bits in a region: two sections
+origin 0: region kind 3, box 4,1-139,30
+fill 54813263
+invert 20556ea7
+copy 3a8f270d
+xor, and, or 61f47ca6
+origin 1: region kind 3, box 4,1-139,30
+fill bf41c3ff
+invert f2008cf6
+copy 3d301679
+xor, and, or 7cd3613a
+without a region 9a5c8daf
+heap whole

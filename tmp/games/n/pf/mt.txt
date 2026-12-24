@@ -1,0 +1,3 @@
+memory 768 MB, free 683 MB, page file and memory free 748 MB
+580 MB filled after 4980 ms
+35 rounds, 0 wrong (0 of them 0)

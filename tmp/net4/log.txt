@@ -1,0 +1,2597 @@
+Installation Log
+Message Types:
+Errors
+Verbose
+Messages
+Message Details:
+Date Time
+© 2009 Microsoft Corporation. All rights reserved. Terms of Use.
+OS Version Information:
+...
+OS Version = 5.1.2600, Platform 2, Service Pack 3
+OS Description = WinXP - x86 Professional Service Pack 3
+OS Version Information
+Environment details:
+...
+CommandLine = C:\E2E808~1\Setup.exe   /x86 /x64
+TimeZone = GMT
+Initial LCID = 1033
+Environment details
+Loading localized engine data for language 1033 from C:\e2e80826523e05822b7f3c\1033\LocalizedData.xml
+Entering Function: LocalizedData::CreateLocalizedData
+...
+exiting function/method
+succeeded
+Entering Function: EngineData::CreateEngineData
+...
+Current SetupVersion = 1.0
+SetupVersion specified in ParameterInfo.xml is '1.0'
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "MSI", local path RGB9RAST_x86.msi
+Adding Item type "MSI", local path RGB9RAST_x64.msi
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "File", local path Windows6.0-KB956250-v6001-x86.msu
+Adding Item type "Exe", local path Windows6.0-KB956250-v6001-x86.msu
+Adding Item type "File", local path Windows6.0-KB956250-v6001-x64.msu
+Adding Item type "Exe", local path Windows6.0-KB956250-v6001-x64.msu
+Adding Item type "File", local path Windows6.0-KB956250-v6001-ia64.msu
+Adding Item type "Exe", local path Windows6.0-KB956250-v6001-ia64.msu
+Adding Item type "File", local path Windows6.1-KB958488-v6001-x86.msu
+Adding Item type "Exe", local path Windows6.1-KB958488-v6001-x86.msu
+Adding Item type "File", local path Windows6.1-KB958488-v6001-x64.msu
+Adding Item type "Exe", local path Windows6.1-KB958488-v6001-x64.msu
+Adding Item type "File", local path Windows6.1-KB958488-v6001-ia64.msu
+Adding Item type "Exe", local path Windows6.1-KB958488-v6001-ia64.msu
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "File", local path netfx_Core.mzz
+Adding Item type "File", local path netfx_Core.mzz
+Adding Item type "File", local path netfx_Core.mzz
+Adding Item type "MSI", local path netfx_Core_x86.msi
+Adding Item type "MSI", local path netfx_Core_x86.msi
+Adding Item type "MSI", local path netfx_Core_x64.msi
+Adding Item type "MSI", local path netfx_Core_x64.msi
+Adding Item type "MSI", local path netfx_Core_ia64.msi
+Adding Item type "MSI", local path netfx_Core_ia64.msi
+Adding Item type "File", local path netfx_Extended.mzz
+Adding Item type "File", local path netfx_Extended.mzz
+Adding Item type "File", local path netfx_Extended.mzz
+Adding Item type "MSI", local path netfx_Extended_x86.msi
+Adding Item type "MSI", local path netfx_Extended_x86.msi
+Adding Item type "MSI", local path netfx_Extended_x64.msi
+Adding Item type "MSI", local path netfx_Extended_x64.msi
+Adding Item type "MSI", local path netfx_Extended_ia64.msi
+Adding Item type "MSI", local path netfx_Extended_ia64.msi
+Adding Item type "Exe", local path dotNetFx40LP_Full_x86en.exe
+Adding Item type "Exe", local path dotNetFx40LP_Full_x86_x64en.exe
+Adding Item type "Exe", local path dotNetFx40LP_Full_x86_ia64en.exe
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "ServiceControl", local path (not applicable)
+No ProcessBlock element
+No ServiceBlock element
+Disabled CommandLineSwitch added: createlayout
+Using Simultaneous Download and Install mechanism
+exiting function/method
+succeeded
+MaintenanceMode determination: evaluating EnterMaintenanceModeIf
+...
+evaluating EnterMaintenanceModeIf:
+Or: evaluating
+...
+Or: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+And evaluated to false
+Exists: evaluating
+...
+Exists evaluated to true
+And evaluated to false
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Exists: evaluating
+...
+MsiGetProductInfo with product code {8E34682C-8118-31F1-BC4C-98CD9675E1C2} found no matches
+Exists evaluated to false
+And evaluated to false
+Exists: evaluating
+...
+Exists evaluated to true
+And evaluated to false
+Or evaluated to false
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Exists: evaluating
+...
+MsiGetProductInfo with product code {394244F5-63DB-3B52-A1AB-3FF407A07E9B} found no matches
+Exists evaluated to false
+And evaluated to false
+Exists: evaluating
+...
+Exists evaluated to false
+And evaluated to false
+Or evaluated to false
+MaintenanceMode determination evaluates to 'not in maintenance mode'
+Operation Type:
+...
+Operation: Installing
+Operation Type
+Package details: Microsoft .NET Framework 4 Setup
+...
+Package Name = Microsoft .NET Framework 4 Setup
+Package Version = 4.0.30319
+Package details
+User Experience Data Collection Policy:
+...
+User Experience Data Collection Policy: UserControlled
+User Experience Data Collection Policy
+Entering Function: UiDataT
+::CreateUiDataT
+...
+CoCreateInstance of DOMDocument60 failed with hr = 0x80040154 (Class not registered)
+Stopping XML schema validation of UI information and continuing
+Successfuly found file C:\e2e80826523e05822b7f3c\1033\SetupResources.dll
+Successfuly found file C:\e2e80826523e05822b7f3c\Strings.xml
+exiting function/method
+succeeded
+Global Block Checks: Checking for global blockers
+...
+BlockIf: Microsoft .NET Framework 4 is already a part of this operating system.  You do not need to install the .NET Framework 4 redistributable.
+More information
+.
+...
+Microsoft .NET Framework 4 is already a part of this operating system.  You do not need to install the .NET Framework 4 redistributable.
+More information
+.
+evaluating BlockIf:
+Equals: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\CBS does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+BlockIf evaluated to false
+BlockIf: Same or higher version of .NET Framework 4 has already been installed on this computer.
+...
+Same or higher version of .NET Framework 4 has already been installed on this computer.
+evaluating BlockIf:
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: false
+LessThanOrEqualTo evaluated to false
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The setup cannot run in compatibility mode. For more information, see the
+Readme file
+.
+...
+The setup cannot run in compatibility mode. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+Exists: evaluating
+...
+Not In OS Compatability Mode
+Exists evaluated to false
+BlockIf evaluated to false
+BlockIf: Microsoft .NET Framework 4 is already a part of this operating system, but it is currently turned off.  To enable the .NET Framework 4, use Turn Windows features on or off in Control Panel.
+More information
+.
+...
+Microsoft .NET Framework 4 is already a part of this operating system, but it is currently turned off.  To enable the .NET Framework 4, use Turn Windows features on or off in Control Panel.
+More information
+.
+evaluating BlockIf:
+Equals: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\OS Integration\v4 does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+BlockIf evaluated to false
+BlockIf: You do not have sufficient privileges to complete this operation for all users of this computer. Log on as an administrator and rerun Setup.
+...
+You do not have sufficient privileges to complete this operation for all users of this computer. Log on as an administrator and rerun Setup.
+evaluating BlockIf:
+Not: evaluating
+...
+Exists: evaluating
+...
+IsAdministrator:  IS a member of the Administrators group
+Exists evaluated to true
+Not evaluated to false
+BlockIf evaluated to false
+BlockIf: The .NET Framework 4 Client Profile and the .NET Framework 4 Extended must be removed separately. Please use Control Panel to uninstall these programs. For more information, see the
+Readme file
+.
+...
+The .NET Framework 4 Client Profile and the .NET Framework 4 Extended must be removed separately. Please use Control Panel to uninstall these programs. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+BlockIf evaluated to false
+BlockIf: Setup cannot continue because a previous installation requires your computer to be restarted. Please restart your computer and rerun Setup.
+...
+Setup cannot continue because a previous installation requires your computer to be restarted. Please restart your computer and rerun Setup.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Exists: evaluating
+...
+CoCreateInstance failed for ISystemInformation with an error of 0x80040154, RebootPending will default to FALSE
+RebootPending:  No reboot pending
+Exists evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Or evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: You cannot use this setup program to install the .NET Framework.  For more information, see the
+Readme file
+.
+...
+You cannot use this setup program to install the .NET Framework.  For more information, see the
+Readme file
+.
+evaluating BlockIf:
+Not: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+Not evaluated to false
+BlockIf evaluated to false
+BlockIf: This setup program requires IA64 or x86 computer. It cannot be installed on x64 computer. For more information, see the
+Readme file
+.
+...
+This setup program requires IA64 or x86 computer. It cannot be installed on x64 computer. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Or evaluated to true
+Not evaluated to false
+And evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: This setup program requires x64 or x86 computer. It cannot be installed on IA64 computer. For more information, see the
+Readme file
+.
+...
+This setup program requires x64 or x86 computer. It cannot be installed on IA64 computer. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Not: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Or evaluated to true
+Not evaluated to false
+And evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: This setup program requires an x86 computer. It cannot be installed on x64 or IA64 computers. For more information, see the
+Readme file
+.
+...
+This setup program requires an x86 computer. It cannot be installed on x64 or IA64 computers. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+And: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+Not: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Or evaluated to true
+Not evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The .NET Framework 4 is not supported on this operating system. For more information, see the
+Readme file
+.
+...
+The .NET Framework 4 is not supported on this operating system. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The .NET Framework 4 is not supported on this operating system. For more information, see the
+Readme file
+.
+...
+The .NET Framework 4 is not supported on this operating system. For more information, see the
+Readme file
+.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\InstallationType does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: Cannot install the .NET Framework 4. Other applications on your computer are not compatible with this program. For more information, see
+Release Notes
+.
+...
+Cannot install the .NET Framework 4. Other applications on your computer are not compatible with this program. For more information, see
+Release Notes
+.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Full\SBSDisabled\Install does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Core\SBSDisabled\Install does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: You must install the 32-bit Windows Imaging Component (WIC) before you run Setup. Please visit the
+Microsoft Download Center
+to install WIC, and then rerun Setup.
+...
+You must install the 32-bit Windows Imaging Component (WIC) before you run Setup. Please visit the
+Microsoft Download Center
+to install WIC, and then rerun Setup.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+And: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to false
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to true
+And evaluated to false
+And: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to true
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+And evaluated to false
+Or evaluated to false
+GreaterThan: evaluating
+...
+FileVersion for C:\WINNT31\system32\windowscodecs.dll is 6.0.6001.17009
+all numeric characters - canonicalizing
+GreaterThan evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: You must install the 64-bit Windows Imaging Component (WIC) before you run Setup. Please visit the
+Microsoft Download Center
+to install WIC, and then rerun Setup.
+...
+You must install the 64-bit Windows Imaging Component (WIC) before you run Setup. Please visit the
+Microsoft Download Center
+to install WIC, and then rerun Setup.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+And: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to false
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to true
+And evaluated to false
+And: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to true
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+And evaluated to false
+Or evaluated to false
+GreaterThan: evaluating
+...
+FileVersion for C:\WINNT31\system32\windowscodecs.dll is 6.0.6001.17009
+all numeric characters - canonicalizing
+GreaterThan evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+Global Block Checks no blocking conditions found
+OpenFileMapping fails with last error: 6
+The handle to the section is Null
+OpenFileMapping fails with last error: 6
+The handle to the section is Null
+Successfuly found file C:\e2e80826523e05822b7f3c\1033\EULA.rtf
+Applicability for Installing: evaluating each item
+...
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\RGB9RAST_x86.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to true
+GreaterThan: evaluating
+...
+FileVersion for C:\WINNT31\system32\rgb9rast_2.dll is 9.15.735.0
+all numeric characters - canonicalizing
+GreaterThan evaluated to false
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\RGB9RAST_x86.msi - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\RGB9RAST_x64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+GreaterThan: evaluating
+...
+FileVersion for C:\WINNT31\system32\rgb9rast_2.dll is 9.15.735.0
+all numeric characters - canonicalizing
+GreaterThan evaluated to false
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\RGB9RAST_x64.msi - not applicable
+Determining state:  of clr_optimization_v2.0.50727_32
+...
+evaluating ApplicableIf:
+Exists: evaluating
+...
+FileVersion for C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\mscorsvw.exe is 2.0.50727.3053
+Exists evaluated to true
+evaluating IsPresent:
+returning false
+Determining state of clr_optimization_v2.0.50727_32 - payload not required for this item to perform action.
+Determining state:  of clr_optimization_v2.0.50727_64
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Or evaluated to false
+Exists: evaluating
+...
+FileVersion for C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\mscorsvw.exe is 2.0.50727.3053
+Exists evaluated to true
+And evaluated to false
+Determining state of clr_optimization_v2.0.50727_64 - not applicable
+Determining state:  of clr_optimization_v4.0.30319_32
+...
+evaluating ApplicableIf:
+Exists: evaluating
+...
+No FileVersion found for C:\WINNT31\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe
+Exists evaluated to false
+Determining state of clr_optimization_v4.0.30319_32 - not applicable
+Determining state:  of clr_optimization_v4.0.30319_64
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Or evaluated to false
+Exists: evaluating
+...
+No FileVersion found for C:\WINNT31\Microsoft.NET\Framework\v4.0.30319\mscorsvw.exe
+Exists evaluated to false
+And evaluated to false
+Determining state of clr_optimization_v4.0.30319_64 - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to true
+evaluating IsPresent:
+returning false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x64.msu - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x64.msu - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.0-KB956250-v6001-ia64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.0-KB956250-v6001-ia64.msu - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.0-KB956250-v6001-ia64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.0-KB956250-v6001-ia64.msu - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to true
+evaluating IsPresent:
+returning false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x64.msu - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x64.msu - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.1-KB958488-v6001-ia64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.1-KB958488-v6001-ia64.msu - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.1-KB958488-v6001-ia64.msu
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\Windows6.1-KB958488-v6001-ia64.msu - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core.mzz
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core.mzz - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core.mzz
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core.mzz - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core.mzz
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core.mzz - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi - authored action for this item is NoOp
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core_x64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {F5B09CFD-F0B2-36AF-8DF4-1DF6B63FC7B4} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core_x64.msi - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Core_x64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Core_x64.msi - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Core_ia64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {8846F987-82AA-3412-BDD2-2EBBEE0F57AA} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Core_ia64.msi - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Core_ia64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Core_ia64.msi - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended.mzz
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended.mzz - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended.mzz
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended.mzz - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended.mzz
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended.mzz - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - available but not verified yet
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi - authored action for this item is NoOp
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended_x64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {8E34682C-8118-31F1-BC4C-98CD9675E1C2} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended_x64.msi - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\netfx_Extended_x64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\netfx_Extended_x64.msi - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Extended_ia64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {394244F5-63DB-3B52-A1AB-3FF407A07E9B} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Extended_ia64.msi - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Extended_ia64.msi
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\netfx_Extended_ia64.msi - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\dotNetFx40LP_Full_x86en.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Lcid value is 1033
+all numeric characters - canonicalizing
+Equals evaluated to true
+Not evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\1033\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\dotNetFx40LP_Full_x86en.exe - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\dotNetFx40LP_Full_x86_x64en.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Exists: evaluating
+...
+No FileVersion found for C:\e2e80826523e05822b7f3c\dotNetFx40LP_Full_x86_x64en.exe
+Exists evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Or evaluated to false
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Lcid value is 1033
+all numeric characters - canonicalizing
+Equals evaluated to true
+Not evaluated to false
+And evaluated to false
+And evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\1033\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\dotNetFx40LP_Full_x86_x64en.exe - not applicable
+Determining state:  of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\dotNetFx40LP_Full_x86_ia64en.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Exists: evaluating
+...
+No FileVersion found for C:\e2e80826523e05822b7f3c\dotNetFx40LP_Full_x86_ia64en.exe
+Exists evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Or evaluated to false
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Lcid value is 1033
+all numeric characters - canonicalizing
+Equals evaluated to true
+Not evaluated to false
+And evaluated to false
+And evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\1033\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+Determining state of D:\TMP\Microsoft .NET Framework 4 Setup_4.0.30319\dotNetFx40LP_Full_x86_ia64en.exe - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+Not: evaluating
+...
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Exists: evaluating
+...
+Exists evaluated to false
+And evaluated to false
+Not evaluated to true
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Exists: evaluating
+...
+Exists evaluated to false
+And evaluated to false
+And evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - not applicable
+Determining state:  of C:\e2e80826523e05822b7f3c\SetupUtility.exe
+...
+evaluating ApplicableIf:
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Path: C:\WINNT31\Microsoft.NET\Framework\v4.0.20506 does NOT exist.
+Exists evaluated to false
+Exists: evaluating
+...
+Path: C:\WINNT31\Microsoft.NET\Framework64\v4.0.20506 does NOT exist.
+Exists evaluated to false
+Or evaluated to false
+Exists: evaluating
+...
+Path: C:\WINNT31\Microsoft.NET\Framework\v4.0.21006 does NOT exist.
+Exists evaluated to false
+Or evaluated to false
+Exists: evaluating
+...
+Path: C:\WINNT31\Microsoft.NET\Framework64\v4.0.21006 does NOT exist.
+Exists evaluated to false
+Or evaluated to false
+Exists: evaluating
+...
+Path: C:\WINNT31\Microsoft.NET\Framework\v4.0.30128 does NOT exist.
+Exists evaluated to false
+Or evaluated to false
+Exists: evaluating
+...
+Path: C:\WINNT31\Microsoft.NET\Framework64\v4.0.30128 does NOT exist.
+Exists evaluated to false
+Or evaluated to false
+Determining state of C:\e2e80826523e05822b7f3c\SetupUtility.exe - not applicable
+Determining state:  of MSIServer
+...
+evaluating ApplicableIf:
+returning true
+evaluating IsPresent:
+returning false
+Determining state of MSIServer - payload not required for this item to perform action.
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to true
+evaluating IsPresent:
+returning false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 5.1.3
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+And evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to true
+evaluating IsPresent:
+returning false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Client\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+evaluating ApplicableIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Version does NOT exist.
+returning BoolWhenNonExistent's value: true
+GreaterThanOrEqualTo evaluated to true
+And evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to true
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+Or evaluated to true
+And evaluated to true
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {0A0CADCF-78DA-33C4-A350-CD51849B9702} found no matches
+Exists evaluated to false
+Applicability for Installing determination is complete
+Applicability Result Count:
+...
+Number of applicable items: 8
+Applicability Result Count
+Action: System Requirement Checks
+...
+Action: Disk space check for items being downloaded
+...
+Drive:[D:\] Bytes Needed:[0] Bytes Available:[915537920]
+Action complete
+Action: Disk space check for items being downloaded
+...
+Drive:[C:\WINNT31\system32] Bytes Needed:[882106754] Bytes Available:[946929664]
+Action complete
+Action: Enumerating incompatible processes
+...
+No Blocking Processes
+Action complete
+Action: Enumerating incompatible services
+...
+No Blocking Services
+Action complete
+Action complete
+Launching Download and Install operations simultaneously.
+Action: Downloading and/or Verifying Items
+...
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu
+C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu: Verifying signature for Windows6.0-KB956250-v6001-x86.msu
+...
+evaluating IsPresent:
+returning false
+C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu -  Signature verified successfully for Windows6.0-KB956250-v6001-x86.msu
+C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu Signature verified successfully for Windows6.0-KB956250-v6001-x86.msu
+Signature verification succeeded for Windows6.0-KB956250-v6001-x86.msu
+File C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu, locked for install.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\Windows6.0-KB956250-v6001-x86.msu Success
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu
+C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu: Verifying signature for Windows6.1-KB958488-v6001-x86.msu
+...
+C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu -  Signature verified successfully for Windows6.1-KB958488-v6001-x86.msu
+C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu Signature verified successfully for Windows6.1-KB958488-v6001-x86.msu
+Signature verification succeeded for Windows6.1-KB958488-v6001-x86.msu
+File C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu, locked for install.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\Windows6.1-KB958488-v6001-x86.msu Success
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Core.mzz
+C:\e2e80826523e05822b7f3c\netfx_Core.mzz: Verifying signature for netfx_Core.mzz
+...
+C:\e2e80826523e05822b7f3c\netfx_Core.mzz -  Signature verified successfully for netfx_Core.mzz
+C:\e2e80826523e05822b7f3c\netfx_Core.mzz Signature verified successfully for netfx_Core.mzz
+Signature verification succeeded for netfx_Core.mzz
+File C:\e2e80826523e05822b7f3c\netfx_Core.mzz, locked for install.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Core.mzz Success
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi
+C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi: Verifying signature for netfx_Core_x86.msi
+...
+C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi -  Signature verified successfully for netfx_Core_x86.msi
+C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi Signature verified successfully for netfx_Core_x86.msi
+Signature verification succeeded for netfx_Core_x86.msi
+File C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi, locked for install.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi Success
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\SetupUtility.exe
+C:\e2e80826523e05822b7f3c\SetupUtility.exe: Verifying signature for SetupUtility.exe
+...
+C:\e2e80826523e05822b7f3c\SetupUtility.exe -  Signature verified successfully for SetupUtility.exe
+C:\e2e80826523e05822b7f3c\SetupUtility.exe Signature verified successfully for SetupUtility.exe
+Signature verification succeeded for SetupUtility.exe
+File lock postponed for C:\e2e80826523e05822b7f3c\SetupUtility.exe.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\SetupUtility.exe Success
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Extended.mzz
+C:\e2e80826523e05822b7f3c\netfx_Extended.mzz: Verifying signature for netfx_Extended.mzz
+...
+C:\e2e80826523e05822b7f3c\netfx_Extended.mzz -  Signature verified successfully for netfx_Extended.mzz
+C:\e2e80826523e05822b7f3c\netfx_Extended.mzz Signature verified successfully for netfx_Extended.mzz
+Signature verification succeeded for netfx_Extended.mzz
+File C:\e2e80826523e05822b7f3c\netfx_Extended.mzz, locked for install.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Extended.mzz Success
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi
+C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi: Verifying signature for netfx_Extended_x86.msi
+...
+C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi -  Signature verified successfully for netfx_Extended_x86.msi
+C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi Signature verified successfully for netfx_Extended_x86.msi
+Signature verification succeeded for netfx_Extended_x86.msi
+File C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi, locked for install.
+Verifying Digital Signatures: C:\e2e80826523e05822b7f3c\netfx_Extended_x86.msi Success
+Action complete
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+Starting install of item '.NET Framework 4 Client Profile' at tickCount = 560010
+evaluating IsPresent:
+returning false
+evaluating IsPresent:
+returning false
+evaluating IsPresent:
+returning false
+evaluating IsPresent:
+Exists: evaluating
+...
+MsiGetProductInfo with product code {3C3901C5-3455-3E0A-A214-0B093A5070A6} found no matches
+Exists evaluated to false
+calling PerformAction on an installing performer
+Action: Performing actions on all Items
+...
+Wait for Item (clr_optimization_v2.0.50727_32) to be available
+clr_optimization_v2.0.50727_32 is now available to install
+Creating new Performer for ServiceControl item
+Action: ServiceControl - Stop clr_optimization_v2.0.50727_32
+...
+ServiceControl operation succeeded!
+Action complete
+Error 0 is mapped to Custom Error:
+Wait for Item (Windows6.0-KB956250-v6001-x86.msu) to be available
+Windows6.0-KB956250-v6001-x86.msu is now available to install
+Created new DoNothingPerformer for File item
+No CustomError defined for this item.
+Wait for Item (Windows6.1-KB958488-v6001-x86.msu) to be available
+Windows6.1-KB958488-v6001-x86.msu is now available to install
+Created new DoNothingPerformer for File item
+No CustomError defined for this item.
+Wait for Item (netfx_Core.mzz) to be available
+netfx_Core.mzz is now available to install
+Created new DoNothingPerformer for File item
+No CustomError defined for this item.
+Wait for Item (netfx_Core_x86.msi) to be available
+netfx_Core_x86.msi is now available to install
+Creating new Performer for MSI item
+Action: Performing Action on MSI at C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi
+...
+Log File D:\TMP\Microsoft .NET Framework 4 Setup_20261223_043107875-MSI_netfx_Core_x86.msi.txt exists and will be added to the Watson upload list
+Calling MsiInstallProduct(C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi, EXTUI=1
+Returning IDOK. INSTALLMESSAGE_ERROR [There is a problem with this Windows Installer package. Please refer to the setup log for more information.
+]
+MSI (C:\e2e80826523e05822b7f3c\netfx_Core_x86.msi) Installation failed.  Msi Log:
+Microsoft .NET Framework 4 Setup_20261223_043107875-MSI_netfx_Core_x86.msi.txt
+PerformOperation returned 1603 (translates to HRESULT = 0x80070643)
+Action complete
+OnFailureBehavior for this item is to Rollback.
+Action: Performing actions on all Items
+...
+Action complete
+Action complete
+Final Result: Installation failed with error code: (0x80070643) (Elapsed time: 0 00:18:26).

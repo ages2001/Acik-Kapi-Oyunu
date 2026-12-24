@@ -1,0 +1,11 @@
+MNUSUB  host GetVersion=0x05650004
+made                                         ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+SetMenuItemInfo(bar, 0, position, text)      ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+SetMenuItemInfo(bar, 1, position, text)      ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+SetMenuItemInfo(popup, 1, position, text)    ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+SetMenuItemInfo(popup, 1, position, state)   ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+SetMenuItemInfo(bar, 103 below, command)     ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+ModifyMenu(bar, 102 below, command)          ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+ModifyMenu(bar, 0, the same submenu)         ok:  [0 'File' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+ModifyMenu(bar, 0, a string)                 ok:  [0 'Plain' 2 items]  [1 'Edit' 2 items, 1 is a popup of 3]
+end

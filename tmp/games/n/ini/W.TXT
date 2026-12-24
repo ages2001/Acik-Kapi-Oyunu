@@ -1,0 +1,60 @@
+INITEST version c0000a04 REXSHIM loaded
+UTF-16LE with byte order mark: Z:\tmp\games\n\ini\INIU.INI
+  file: 166 bytes, starts FF FE 5B 00 53 00 65 00 74 00 74 00 69 00 6E 00
+  GetPrivateProfileIntW(Settings, NumFields) = 3 (3 expected)
+  GetPrivateProfileStringW(Field 1, Type) = 6 'bitmap' (6 'bitmap' expected)
+  GetPrivateProfileStringW(Field 1, Text) = 7 chars: 011F 0069 015F 002E 0062 006D 0070
+  GetPrivateProfileStringA(Settings, Rect) = 4 '1044' (4 '1044' expected)
+  GetPrivateProfileSectionW(Settings) = 22, first 'NumFields=3'
+  WritePrivateProfileStringW(Settings, RTL, 0) = 1 err=0
+  file: 180 bytes, starts FF FE 5B 00 53 00 65 00 74 00 74 00 69 00 6E 00
+  read back RTL = 0 (0 expected), NumFields = 3 (3 expected)
+  GetPrivateProfileSectionNamesW, 64 characters = 17:Settings|Field 1||??
+  GetPrivateProfileSectionNamesW, 12 characters = 10:Settings|F||
+  GetPrivateProfileSectionNamesA, 64 characters = 17:Settings|Field 1|||U
+  WritePrivateProfileStructW = 1 err=0
+  as text '01ABFF00802B' (01ABFF00802B expected)
+  GetPrivateProfileStructW = 1 err=0 equal
+  GetPrivateProfileStructA = 1 err=0 equal
+  ... with 4 bytes = 0 err=24
+  ... with a wrong sum = 0 err=13
+  WritePrivateProfileStructA(no data) = 1, the key is 'gone'
+ANSI: Z:\tmp\games\n\ini\INIA.INI
+  file: 82 bytes, starts 5B 53 65 74 74 69 6E 67 73 5D 0D 0A 4E 75 6D 46
+  GetPrivateProfileIntW(Settings, NumFields) = 3 (3 expected)
+  GetPrivateProfileStringW(Field 1, Type) = 6 'bitmap' (6 'bitmap' expected)
+  GetPrivateProfileStringW(Field 1, Text) = 7 chars: 0078 0069 0078 002E 0062 006D 0070
+  GetPrivateProfileStringA(Settings, Rect) = 4 '1044' (4 '1044' expected)
+  GetPrivateProfileSectionW(Settings) = 22, first 'NumFields=3'
+  WritePrivateProfileStringW(Settings, RTL, 0) = 1 err=87
+  file: 89 bytes, starts 5B 53 65 74 74 69 6E 67 73 5D 0D 0A 4E 75 6D 46
+  read back RTL = 0 (0 expected), NumFields = 3 (3 expected)
+  GetPrivateProfileSectionNamesW, 64 characters = 17:Settings|Field 1||??
+  GetPrivateProfileSectionNamesW, 12 characters = 10:Settings|F||
+  GetPrivateProfileSectionNamesA, 64 characters = 17:Settings|Field 1||UU
+  WritePrivateProfileStructW = 1 err=87
+  as text '01ABFF00802B' (01ABFF00802B expected)
+  GetPrivateProfileStructW = 1 err=0 equal
+  GetPrivateProfileStructA = 1 err=0 equal
+  ... with 4 bytes = 0 err=24
+  ... with a wrong sum = 0 err=13
+  WritePrivateProfileStructA(no data) = 1, the key is 'gone'
+keys under []: Z:\tmp\games\n\ini\INITE0.INI
+  GetPrivateProfileStringA("", right) = 5 'Right' err=0
+  GetPrivateProfileIntA("", scroll) = 7
+  GetPrivateProfileSectionA("") = 21, first 'right=Right'
+  WritePrivateProfileStringA("", left) = 1, read back 'Left'
+  the file now: []| right=Right| scroll=7| left=Left| [Next]| right=no| 
+keys before any section: Z:\tmp\games\n\ini\INITE1.INI
+  GetPrivateProfileStringA("", right) = 8 '(absent)' err=0
+  GetPrivateProfileIntA("", scroll) = -1
+  GetPrivateProfileSectionA("") = 0, first ''
+  WritePrivateProfileStringA("", left) = 1, read back 'Left'
+  the file now: right=Right| scroll=7| [Next]| right=no| []| left=Left| 
+no such section: Z:\tmp\games\n\ini\INITE2.INI
+  GetPrivateProfileStringA("", right) = 8 '(absent)' err=0
+  GetPrivateProfileIntA("", scroll) = -1
+  GetPrivateProfileSectionA("") = 0, first ''
+  WritePrivateProfileStringA("", left) = 1, read back 'Left'
+  the file now: [Next]| right=no| []| left=Left| 
+done

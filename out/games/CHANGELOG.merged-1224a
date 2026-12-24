@@ -1,0 +1,12 @@
+### Added
+- Direct3D's helper DLLs for programs that bring none ("install DirectX"): D3DX9_24.DLL to D3DX9_43.DLL, D3DCOMPILER_33.DLL to D3DCOMPILER_47.DLL and D3DXOF.DLL (from Wine 11 and VKD3D). Not used by a tested game to the end yet.
+- Windows NT 3.1: VerInstallFile, VerFindFile, LZOpenFile, RegLoadKey and RegSaveKey take long file names.
+
+### Fixed
+- Windows NT 3.1: set-ups of InstallShield 6 (Java 1.3.1 and many programs of 1999 to 2003) run from start to end, and their uninstallers: calls between two threads through COM no longer stand still, a DLL that is let go hears of it without the system's loader lock, a program that deletes itself after it has run is started.
+- Windows NT 3.1: the folder dialog takes a typed path while "My Computer" is selected.
+- Windows NT 3.x: the separating line of wizard pages is an etched line, not a thick black one.
+- Windows NT 3.x: OpenGL's pixel formats without a back buffer take GDI's drawing too, and the first program that asks for a pixel format gets RetroExtender's OpenGL (Java 1.3 had no windows).
+- Runtime DLLs loaded while a program runs (OpenGL, DBGHELP) also work in programs that bring Visual C++ 6's MSVCRT.DLL along.
+- Prepared copies of runtime DLLs are renewed when an update of RetroExtender brings a newer one.
+- GetDIBits on Windows NT 3.1 takes bitmap headers that are longer than 40 bytes (the toolbar of DeSmuME was black).

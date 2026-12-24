@@ -1,0 +1,50 @@
+### Added
+- .NET Framework 4.0's set-up has its description (`packages/NETFX40`): it is shown Windows XP SP3, for which it brings Windows Installer packages.
+### Fixed
+- GetModuleFileName gives the long name on NT 3.1's FAT again (REXCORE's own answer for programs on a CD hid REXSHIM's): .NET's NGEN service took its version from the folder "V20~1.507" and found no service of that name, so no native images were made and every .NET program started slowly.
+- A description's `Match=` finds a file with a long name on NT 3.1's FAT.
+- GDI+ shapes drawn into a 32-bit buffer (a memory DC with a DIB section) appear on NT 3.1: they are clipped to a region of many rectangles, and pixels went back into the program's own bitmap through a single rectangle only (GPTEST's third row).
+- GDI+ (Wine 11): text drawn from the glyphs' outlines has its underline and strike-out lines, and no grey edges where the system has no smooth fonts or the program asks for none (`.NET` LinkLabel).
+- The true-colour view of a 16-colour display (batch 261) is not switched on for .NET programs: Windows Forms and WPF have their own way of drawing for few colours.
+- **Certificates: a chain that ends at an unknown issuer is refused** (CertVerifyCertificateChainPolicy: base, Authenticode and SSL policies; `src/net/wine-net.patch`). Wine called such a "partial chain" good, so SChannel's own check and WinVerifyTrust accepted certificates and signatures of authorities nobody knows. CERT_E_CHAINING now, as Windows says.
+- REXNET.DLL knows Microsoft's own root certificates and those of the companies that sold certificates for signing programs (VeriSign, Thawte, GlobalSign ...: 133, `tools/msroots.py`, taken from Microsoft's signed list); the latter count for signed programs and time stamps only, never for web servers. The set-up of the .NET Framework 4 stopped with 0x800B010B without them.
+- Check boxes and radio buttons with BS_TOP / BS_BOTTOM have their box beside the text on NT 3.x.
+- A wizard whose pages have no title keeps the title its program gave it (set-up of the .NET Framework 4).
+- Signatures: WinVerifyTrust knows Windows Installer packages (.msi, .msp, .mst), and compares the hash of cabinets, packages and of files named in a catalog with the file; before, a changed cabinet with a good signature passed.
+- Windows NT 3.x: a program that shows a picture while it starts gets its next window to the front as well (it stayed behind Program Manager).
+- Pictures of many colours loaded from a file or a resource (installers, wizards) are mixed whole on a display of 16 colours; smooth ones came out as patches.
+- Description for the set-ups of .NET Framework 4.5 - 4.8 (packages/NETFX45); AppArgs of a description may begin with "/".
+- Windows Installer: a failed or cancelled installation puts files, registry values and services back that were there before (they were removed with the package's own); error 1603 when a custom action's program fails.
+- NT 3.1 on FAT: a program can import DLLs other products put into the system folder under long names (the C runtime of .NET 4).
+- Windows NT 3.x: LoadStringW with a length of 0 gives the string's address (batch 343); the Windows Installer's own messages have their text.
+- Windows Installer: a log (/l) has every message its mode asks for, also those a set-up program shows itself.
+- Fixed: _vsnprintf / _vsnwprintf of REX's NTDLL functions: a text that fills the buffer exactly fits (n, no closing zero, as Windows'), %I64, %ll, %o, '+', '#', precision for numbers; a number that no longer fitted ended in an endless loop.
+- Fixed: a DLL with a long name in the system folder (.NET 4's MSVCR100_CLR0400.dll) keeps its own functions: those with names REXSHIM has as well (_vsnwprintf, sprintf_s) no longer go to REXSHIM. .NET 4.0 could not put mscorlib into the assembly cache (0x8007007A).
+- CreateThread / CreateRemoteThread with STACK_SIZE_PARAM_IS_A_RESERVATION before Windows 2000: the size is no longer committed at once when the program's header reserves as much anyway (a megabyte for each thread), and a larger stack keeps its guard page.
+- SetThreadStackGuarantee also for stacks whose memory was given from the start, and for a new thread with the number of one that was ended from outside. .NET 4's finalizer thread never ran on Windows NT 3.1: NGEN waited for ever.
+- Private namespaces before Windows Vista: CreateBoundaryDescriptor, AddSIDToBoundaryDescriptor, CreatePrivateNamespace, OpenPrivateNamespace, ClosePrivateNamespace; "alias\name" for mutexes, events, semaphores and file mappings. Probe NSTEST: 15 of 15 on NT 3.1.
+- WerRegisterRuntimeExceptionModule / WerUnregisterRuntimeExceptionModule keep the registration. .NET 4 programs ended with "CLR error: 80070078" / "80004005" on Windows NT 3.1 without these two.
+- Push buttons with a picture on NT 3.x: their edges are drawn again too (a caption wider than the button left points on them: the "Save" button of Microsoft's set-ups).
+- A program on a floppy disk or another drive with less than 24 MB free is prepared as a copy in RetroExtender's folder, as on a CD ("REXCORE.DLL could not be found" before).
+- The Windows Installer is a service (MSIServer) on systems that have none: .NET 4.8's set-up asks for it first. Seen on NT 3.1: started, listed, stopped with "net".
+- REXLDR no longer crashes after it prepared a program as a copy (CD, floppy disk).
+- A program file that another program keeps open is started from a prepared copy ("%1 is not a valid Windows NT application" before).
+- Windows Installer: a file that cannot be read or written is named in the message and the log (errors 1309 and 1310), with "Retry".
+- Windows NT 3.x: a program's next window comes to the front when the one before it was there (batch 345).
+- Fixed (Windows NT 3.1): a program that loads and frees DLLs again and again (plug-ins, custom actions of a set-up) no longer vanishes without a word. NT 3.1 counted KERNEL32's users wrongly, five too few each time, and threw it out after about ten rounds; the DLLs a program starts with are now marked as loaded for good, as on every later NT. .NET 4.8's set-up ended with 0x80070643 because of it.
+- Windows Installer's log names the real error code of a custom action, and its "Return value" lines have Windows Installer's own numbers (1 done, 2 cancelled, 3 failed).
+- .NET Framework 4.5 - 4.8 on systems without a MSCOREE.DLL (it is part of Windows 7, their set-up does not bring it): RXMSCOR.DLL, written for this, is put into the system folder and registered as Windows 7 has it; REXUNINS takes it away. Package keys SystemDll and [SystemReg].
+- Fixed (Windows NT 3.x): programs that use OLE's drag and drop took no files from File Manager any more since they get the runtime's OLE32.DLL (7-Zip).
+- OLEAUT32, MSXML3 and CABINET of the runtime come from Wine 11 now (before: ReactOS 0.4.15).
+- Fixed (serious): a service without a TEMP folder that loaded a DLL of the system folder made RetroExtender prepare Windows' own KERNEL32, USER32 and GDI32 in place; Windows NT 3.1 stopped at the next start ("STOP c0000221 Bad Image Checksum"). Files of the system folder are never taken for temporary ones.
+- Fixed: DLLs of the runtime that were unloaded left an entry in NTDLL's list of critical sections' debugging data; the next one made in the process ended in an access violation (Windows NT 3.1; .NET 4.8's programs).
+- .NET Framework 4.8 runs on Windows NT 3.1 (seen: set-up, C# / Visual Basic / JScript compilers, Windows Forms, WPF with 3D and XAML). For it: programs told a Windows before 8 find no COMBASE.DLL; the DPI awareness of a thread is kept and read back (GetThreadDpiAwarenessContext and nine relatives, batch 346); a DLL loaded by its long path is found by its name in a call with LOAD_LIBRARY_SEARCH_*; RGB9RAST.DLL is REXDX where Direct3D is.
+- Fixed: a program that loaded and freed Direct3D (WPF's drawing thread does it at every try) ended in an access violation at the next message, REXSHIM called the DLL that had gone. DLLs of RetroExtender's that take the place of a system one stay loaded.
+- OLE32, RPCRT4 and the server for running objects (RXRPCSS) come from Wine 11 now, with an object context for each apartment (IContextCallback) and the functions later systems have (before: ReactOS 0.4.15). Visual Studio's hosting process and debugger connect to each other with them.
+- C++/CLI assemblies (CustomMarshalers.dll, System.Transactions ...) are prepared so that .NET's own loader accepts them: "DLL initialization routine failed (0x8007045A)" when a project was made in Visual C# 2008.
+- Windows NT 3.1: GetTempPathW writes behind the caller's buffer; REXSHIM answers it (Visual C# 2008: "Attempted to read or write protected memory").
+- One copy of each runtime DLL in a process, also when parts of a program lie in several folders.
+- A runtime DLL loaded from RetroExtender's folder of stand-ins tells its name in the system folder (MSXML6 finds its texts).
+- Programs with common controls 6: a static control without a picture is filled with the ground of its window, one with a centred picture with the colour of the picture's corner, both as Windows XP does it (measured there).
+- Window classes whose background is one of the later system colours (tool tips: COLOR_INFOBK + 1) can be registered on systems without that colour (Windows NT 3.x to 2000, 95, 98, ME); RegisterClass failed with "invalid handle". Visual Studio's tip window and IntelliSense did not open.
+- GetPrivateProfileStringW with a length of 0; long names in REXLDR's "Preparing ..." window.

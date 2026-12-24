@@ -1,0 +1,18 @@
+loaded: object 84, 16x16x32: 00c0c0c0 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00c0c0c0
+ added 0
+ after adding: object 84, 16x16x32: 00000000 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00000000
+ list image: object 84, 64x48x32: 00000000 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00000000
+ list mask: object 84, 64x48x1: ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff
+ drawn: c0c0c0 808080 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff c0c0c0 ffffff ffffff ffffff ffffff c0c0c0 808080 c0c0c0
+loaded: object 84, 16x16x32: 00c0c0c0 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00c0c0c0
+ added 0
+ after adding: object 84, 16x16x32: 00000000 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00000000
+ list image: object 84, 64x48x8: ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff
+ list mask: object 84, 64x48x1: ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff
+ drawn: c0c0c0 808080 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff c0c0c0 ffffff ffffff ffffff ffffff c0c0c0 808080 c0c0c0
+loaded: object 84, 16x16x32: 00c0c0c0 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00c0c0c0
+ added 0
+ after adding: object 84, 16x16x32: 00000000 007b9cce 00a5bde7 00638cc6 009cbdef 00638cc6 00b5cef7 00ffffff 00b5c6e7 00ffffff 00ffffff 00ffffff 00ffffff 00a5bde7 00638cc6 00000000
+ list image: object 84, 64x48x4: ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff
+ list mask: object 84, 64x48x1: ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff ffffffff
+ drawn: c0c0c0 c0c0c0 c0c0c0 808080 c0c0c0 808080 c0c0c0 ffffff c0c0c0 ffffff ffffff ffffff ffffff c0c0c0 808080 c0c0c0

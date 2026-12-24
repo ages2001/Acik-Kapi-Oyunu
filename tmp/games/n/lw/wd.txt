@@ -1,0 +1,2564 @@
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+Compiled from "WindowsDisplay.java"
+final class org.lwjgl.opengl.WindowsDisplay implements org.lwjgl.opengl.DisplayImplementation {
+  private static final int GAMMA_LENGTH;
+
+  private static final int WM_WINDOWPOSCHANGED;
+
+  private static final int WM_MOVE;
+
+  private static final int WM_CANCELMODE;
+
+  private static final int WM_MOUSEMOVE;
+
+  private static final int WM_LBUTTONDOWN;
+
+  private static final int WM_LBUTTONUP;
+
+  private static final int WM_LBUTTONDBLCLK;
+
+  private static final int WM_RBUTTONDOWN;
+
+  private static final int WM_RBUTTONUP;
+
+  private static final int WM_RBUTTONDBLCLK;
+
+  private static final int WM_MBUTTONDOWN;
+
+  private static final int WM_MBUTTONUP;
+
+  private static final int WM_MBUTTONDBLCLK;
+
+  private static final int WM_XBUTTONDOWN;
+
+  private static final int WM_XBUTTONUP;
+
+  private static final int WM_XBUTTONDBLCLK;
+
+  private static final int WM_MOUSEWHEEL;
+
+  private static final int WM_CAPTURECHANGED;
+
+  private static final int WM_MOUSELEAVE;
+
+  private static final int WM_ENTERSIZEMOVE;
+
+  private static final int WM_EXITSIZEMOVE;
+
+  private static final int WM_SIZING;
+
+  private static final int WM_KEYDOWN;
+
+  private static final int WM_KEYUP;
+
+  private static final int WM_SYSKEYUP;
+
+  private static final int WM_SYSKEYDOWN;
+
+  private static final int WM_SYSCHAR;
+
+  private static final int WM_CHAR;
+
+  private static final int WM_GETICON;
+
+  private static final int WM_SETICON;
+
+  private static final int WM_SETCURSOR;
+
+  private static final int WM_MOUSEACTIVATE;
+
+  private static final int WM_QUIT;
+
+  private static final int WM_SYSCOMMAND;
+
+  private static final int WM_PAINT;
+
+  private static final int WM_KILLFOCUS;
+
+  private static final int WM_SETFOCUS;
+
+  private static final int SC_SIZE;
+
+  private static final int SC_MOVE;
+
+  private static final int SC_MINIMIZE;
+
+  private static final int SC_MAXIMIZE;
+
+  private static final int SC_NEXTWINDOW;
+
+  private static final int SC_PREVWINDOW;
+
+  private static final int SC_CLOSE;
+
+  private static final int SC_VSCROLL;
+
+  private static final int SC_HSCROLL;
+
+  private static final int SC_MOUSEMENU;
+
+  private static final int SC_KEYMENU;
+
+  private static final int SC_ARRANGE;
+
+  private static final int SC_RESTORE;
+
+  private static final int SC_TASKLIST;
+
+  private static final int SC_SCREENSAVE;
+
+  private static final int SC_HOTKEY;
+
+  private static final int SC_DEFAULT;
+
+  private static final int SC_MONITORPOWER;
+
+  private static final int SC_CONTEXTHELP;
+
+  private static final int SC_SEPARATOR;
+
+  static final int SM_CXCURSOR;
+
+  static final int SM_CYCURSOR;
+
+  static final int SM_CMOUSEBUTTONS;
+
+  static final int SM_MOUSEWHEELPRESENT;
+
+  private static final int SIZE_RESTORED;
+
+  private static final int SIZE_MINIMIZED;
+
+  private static final int SIZE_MAXIMIZED;
+
+  private static final int WM_SIZE;
+
+  private static final int WM_ACTIVATE;
+
+  private static final int WA_INACTIVE;
+
+  private static final int WA_ACTIVE;
+
+  private static final int WA_CLICKACTIVE;
+
+  private static final int SW_NORMAL;
+
+  private static final int SW_SHOWMINNOACTIVE;
+
+  private static final int SW_SHOWDEFAULT;
+
+  private static final int SW_RESTORE;
+
+  private static final int SW_MAXIMIZE;
+
+  private static final int ICON_SMALL;
+
+  private static final int ICON_BIG;
+
+  private static final java.nio.IntBuffer rect_buffer;
+
+  private static final org.lwjgl.opengl.WindowsDisplay$Rect rect;
+
+  private static final long HWND_TOP;
+
+  private static final long HWND_BOTTOM;
+
+  private static final long HWND_TOPMOST;
+
+  private static final long HWND_NOTOPMOST;
+
+  private static final int SWP_NOSIZE;
+
+  private static final int SWP_NOMOVE;
+
+  private static final int SWP_NOZORDER;
+
+  private static final int SWP_FRAMECHANGED;
+
+  private static final int GWL_STYLE;
+
+  private static final int GWL_EXSTYLE;
+
+  private static final int WS_THICKFRAME;
+
+  private static final int WS_MAXIMIZEBOX;
+
+  private static final int HTCLIENT;
+
+  private static final int MK_XBUTTON1;
+
+  private static final int MK_XBUTTON2;
+
+  private static final int XBUTTON1;
+
+  private static final int XBUTTON2;
+
+  private static org.lwjgl.opengl.WindowsDisplay current_display;
+
+  private static boolean cursor_clipped;
+
+  private org.lwjgl.opengl.WindowsDisplayPeerInfo peer_info;
+
+  private java.lang.Object current_cursor;
+
+  private static boolean hasParent;
+
+  private java.awt.Canvas parent;
+
+  private long parent_hwnd;
+
+  private java.awt.event.FocusAdapter parent_focus_tracker;
+
+  private java.util.concurrent.atomic.AtomicBoolean parent_focused;
+
+  private org.lwjgl.opengl.WindowsKeyboard keyboard;
+
+  private org.lwjgl.opengl.WindowsMouse mouse;
+
+  private boolean close_requested;
+
+  private boolean is_dirty;
+
+  private java.nio.ByteBuffer current_gamma;
+
+  private java.nio.ByteBuffer saved_gamma;
+
+  private org.lwjgl.opengl.DisplayMode current_mode;
+
+  private boolean mode_set;
+
+  private boolean isMinimized;
+
+  private boolean isFocused;
+
+  private boolean redoMakeContextCurrent;
+
+  private boolean inAppActivate;
+
+  private boolean resized;
+
+  private boolean resizable;
+
+  private int x;
+
+  private int y;
+
+  private int width;
+
+  private int height;
+
+  private long hwnd;
+
+  private long hdc;
+
+  private long small_icon;
+
+  private long large_icon;
+
+  private boolean iconsLoaded;
+
+  private int captureMouse;
+
+  private boolean mouseInside;
+
+  org.lwjgl.opengl.WindowsDisplay();
+    Code:
+       0: aload_0
+       1: invokespecial #4                  // Method java/lang/Object."<init>":()V
+       4: aload_0
+       5: iconst_m1
+       6: putfield      #5                  // Field captureMouse:I
+       9: aload_0
+      10: putstatic     #6                  // Field current_display:Lorg/lwjgl/opengl/WindowsDisplay;
+      13: return
+
+  public void createWindow(org.lwjgl.opengl.DrawableLWJGL, org.lwjgl.opengl.DisplayMode, java.awt.Canvas, int, int) throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: aload_3
+       2: putfield      #1                  // Field parent:Ljava/awt/Canvas;
+       5: aload_3
+       6: ifnull        13
+       9: iconst_1
+      10: goto          14
+      13: iconst_0
+      14: putstatic     #7                  // Field hasParent:Z
+      17: aload_0
+      18: aload_3
+      19: ifnull        29
+      22: aload_3
+      23: invokestatic  #8                  // Method getHwnd:(Ljava/awt/Canvas;)J
+      26: goto          30
+      29: lconst_0
+      30: putfield      #9                  // Field parent_hwnd:J
+      33: aload_0
+      34: iload         4
+      36: iload         5
+      38: aload_2
+      39: invokevirtual #10                 // Method org/lwjgl/opengl/DisplayMode.getWidth:()I
+      42: aload_2
+      43: invokevirtual #11                 // Method org/lwjgl/opengl/DisplayMode.getHeight:()I
+      46: invokestatic  #12                 // Method org/lwjgl/opengl/Display.isFullscreen:()Z
+      49: ifne          58
+      52: invokestatic  #13                 // Method isUndecorated:()Z
+      55: ifeq          62
+      58: iconst_1
+      59: goto          63
+      62: iconst_0
+      63: aload_3
+      64: ifnull        71
+      67: iconst_1
+      68: goto          72
+      71: iconst_0
+      72: aload_0
+      73: getfield      #9                  // Field parent_hwnd:J
+      76: invokestatic  #14                 // Method nCreateWindow:(IIIIZZJ)J
+      79: putfield      #15                 // Field hwnd:J
+      82: invokestatic  #16                 // Method org/lwjgl/opengl/Display.isResizable:()Z
+      85: ifeq          97
+      88: aload_3
+      89: ifnonnull     97
+      92: aload_0
+      93: iconst_1
+      94: invokevirtual #17                 // Method setResizable:(Z)V
+      97: aload_0
+      98: getfield      #15                 // Field hwnd:J
+     101: lconst_0
+     102: lcmp
+     103: ifne          116
+     106: new           #18                 // class org/lwjgl/LWJGLException
+     109: dup
+     110: ldc           #19                 // String Failed to create window
+     112: invokespecial #20                 // Method org/lwjgl/LWJGLException."<init>":(Ljava/lang/String;)V
+     115: athrow
+     116: aload_0
+     117: aload_0
+     118: getfield      #15                 // Field hwnd:J
+     121: invokestatic  #21                 // Method getDC:(J)J
+     124: putfield      #22                 // Field hdc:J
+     127: aload_0
+     128: getfield      #22                 // Field hdc:J
+     131: lconst_0
+     132: lcmp
+     133: ifne          153
+     136: aload_0
+     137: getfield      #15                 // Field hwnd:J
+     140: invokestatic  #23                 // Method nDestroyWindow:(J)V
+     143: new           #18                 // class org/lwjgl/LWJGLException
+     146: dup
+     147: ldc           #24                 // String Failed to get dc
+     149: invokespecial #20                 // Method org/lwjgl/LWJGLException."<init>":(Ljava/lang/String;)V
+     152: athrow
+     153: aload_1
+     154: instanceof    #25                 // class org/lwjgl/opengl/DrawableGL
+     157: ifeq          197
+     160: aload_0
+     161: invokespecial #26                 // Method getHdc:()J
+     164: iconst_0
+     165: iconst_0
+     166: aload_1
+     167: invokeinterface #27,  1           // InterfaceMethod org/lwjgl/opengl/DrawableLWJGL.getPixelFormat:()Lorg/lwjgl/opengl/PixelFormatLWJGL;
+     172: checkcast     #28                 // class org/lwjgl/opengl/PixelFormat
+     175: aconst_null
+     176: iconst_1
+     177: iconst_1
+     178: iconst_0
+     179: iconst_1
+     180: invokestatic  #29                 // Method org/lwjgl/opengl/WindowsPeerInfo.choosePixelFormat:(JIILorg/lwjgl/opengl/PixelFormat;Ljava/nio/IntBuffer;ZZZZ)I
+     183: istore        6
+     185: aload_0
+     186: invokespecial #26                 // Method getHdc:()J
+     189: iload         6
+     191: invokestatic  #30                 // Method org/lwjgl/opengl/WindowsPeerInfo.setPixelFormat:(JI)V
+     194: goto          234
+     197: aload_0
+     198: new           #31                 // class org/lwjgl/opengl/WindowsDisplayPeerInfo
+     201: dup
+     202: iconst_1
+     203: invokespecial #32                 // Method org/lwjgl/opengl/WindowsDisplayPeerInfo."<init>":(Z)V
+     206: putfield      #33                 // Field peer_info:Lorg/lwjgl/opengl/WindowsDisplayPeerInfo;
+     209: aload_1
+     210: checkcast     #34                 // class org/lwjgl/opengl/DrawableGLES
+     213: aload_0
+     214: getfield      #15                 // Field hwnd:J
+     217: aload_0
+     218: getfield      #22                 // Field hdc:J
+     221: iconst_4
+     222: aload_1
+     223: invokeinterface #27,  1           // InterfaceMethod org/lwjgl/opengl/DrawableLWJGL.getPixelFormat:()Lorg/lwjgl/opengl/PixelFormatLWJGL;
+     228: checkcast     #35                 // class org/lwjgl/opengles/PixelFormat
+     231: invokevirtual #36                 // Method org/lwjgl/opengl/DrawableGLES.initialize:(JJILorg/lwjgl/opengles/PixelFormat;)V
+     234: aload_0
+     235: getfield      #33                 // Field peer_info:Lorg/lwjgl/opengl/WindowsDisplayPeerInfo;
+     238: aload_0
+     239: invokespecial #37                 // Method getHwnd:()J
+     242: aload_0
+     243: invokespecial #26                 // Method getHdc:()J
+     246: invokevirtual #38                 // Method org/lwjgl/opengl/WindowsDisplayPeerInfo.initDC:(JJ)V
+     249: aload_0
+     250: invokespecial #37                 // Method getHwnd:()J
+     253: bipush        10
+     255: invokestatic  #39                 // Method showWindow:(JI)V
+     258: aload_0
+     259: invokespecial #40                 // Method updateWidthAndHeight:()V
+     262: aload_3
+     263: ifnonnull     276
+     266: aload_0
+     267: invokespecial #37                 // Method getHwnd:()J
+     270: invokestatic  #41                 // Method setForegroundWindow:(J)V
+     273: goto          316
+     276: aload_0
+     277: new           #42                 // class java/util/concurrent/atomic/AtomicBoolean
+     280: dup
+     281: iconst_0
+     282: invokespecial #43                 // Method java/util/concurrent/atomic/AtomicBoolean."<init>":(Z)V
+     285: putfield      #3                  // Field parent_focused:Ljava/util/concurrent/atomic/AtomicBoolean;
+     288: aload_3
+     289: aload_0
+     290: new           #44                 // class org/lwjgl/opengl/WindowsDisplay$1
+     293: dup
+     294: aload_0
+     295: invokespecial #45                 // Method org/lwjgl/opengl/WindowsDisplay$1."<init>":(Lorg/lwjgl/opengl/WindowsDisplay;)V
+     298: dup_x1
+     299: putfield      #46                 // Field parent_focus_tracker:Ljava/awt/event/FocusAdapter;
+     302: invokevirtual #47                 // Method java/awt/Canvas.addFocusListener:(Ljava/awt/event/FocusListener;)V
+     305: new           #48                 // class org/lwjgl/opengl/WindowsDisplay$2
+     308: dup
+     309: aload_0
+     310: invokespecial #49                 // Method org/lwjgl/opengl/WindowsDisplay$2."<init>":(Lorg/lwjgl/opengl/WindowsDisplay;)V
+     313: invokestatic  #50                 // Method javax/swing/SwingUtilities.invokeLater:(Ljava/lang/Runnable;)V
+     316: aload_0
+     317: invokespecial #51                 // Method grabFocus:()V
+     320: goto          346
+     323: astore        6
+     325: aload_0
+     326: getfield      #15                 // Field hwnd:J
+     329: aload_0
+     330: getfield      #22                 // Field hdc:J
+     333: invokestatic  #52                 // Method nReleaseDC:(JJ)V
+     336: aload_0
+     337: getfield      #15                 // Field hwnd:J
+     340: invokestatic  #23                 // Method nDestroyWindow:(J)V
+     343: aload         6
+     345: athrow
+     346: return
+    Exception table:
+       from    to  target type
+         153   320   323   Class org/lwjgl/LWJGLException
+
+  private void updateWidthAndHeight();
+    Code:
+       0: aload_0
+       1: getfield      #15                 // Field hwnd:J
+       4: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+       7: invokestatic  #54                 // Method getClientRect:(JLjava/nio/IntBuffer;)V
+      10: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      13: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      16: invokevirtual #56                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyFromBuffer:(Ljava/nio/IntBuffer;)V
+      19: aload_0
+      20: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      23: getfield      #57                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.right:I
+      26: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      29: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+      32: isub
+      33: putfield      #59                 // Field width:I
+      36: aload_0
+      37: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      40: getfield      #60                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.bottom:I
+      43: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      46: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+      49: isub
+      50: putfield      #62                 // Field height:I
+      53: return
+
+  private static native long nCreateWindow(int, int, int, int, boolean, boolean, long) throws org.lwjgl.LWJGLException;
+
+  private static boolean isUndecorated();
+    Code:
+       0: ldc           #63                 // String org.lwjgl.opengl.Window.undecorated
+       2: invokestatic  #64                 // Method org/lwjgl/opengl/Display.getPrivilegedBoolean:(Ljava/lang/String;)Z
+       5: ireturn
+
+  private static long getHwnd(java.awt.Canvas) throws org.lwjgl.LWJGLException;
+    Code:
+       0: invokestatic  #65                 // Method org/lwjgl/opengl/AWTGLCanvas.createImplementation:()Lorg/lwjgl/opengl/AWTCanvasImplementation;
+       3: astore_1
+       4: aload_1
+       5: aload_0
+       6: aconst_null
+       7: aconst_null
+       8: invokeinterface #66,  4           // InterfaceMethod org/lwjgl/opengl/AWTCanvasImplementation.createPeerInfo:(Ljava/awt/Canvas;Lorg/lwjgl/opengl/PixelFormat;Lorg/lwjgl/opengl/ContextAttribs;)Lorg/lwjgl/opengl/PeerInfo;
+      13: checkcast     #67                 // class org/lwjgl/opengl/WindowsPeerInfo
+      16: astore_2
+      17: aload_2
+      18: invokevirtual #68                 // Method org/lwjgl/opengl/WindowsPeerInfo.lockAndGetHandle:()Ljava/nio/ByteBuffer;
+      21: astore_3
+      22: aload_2
+      23: invokevirtual #69                 // Method org/lwjgl/opengl/WindowsPeerInfo.getHwnd:()J
+      26: lstore        4
+      28: aload_2
+      29: invokevirtual #70                 // Method org/lwjgl/opengl/WindowsPeerInfo.unlock:()V
+      32: lload         4
+      34: lreturn
+      35: astore        6
+      37: aload_2
+      38: invokevirtual #70                 // Method org/lwjgl/opengl/WindowsPeerInfo.unlock:()V
+      41: aload         6
+      43: athrow
+    Exception table:
+       from    to  target type
+          22    28    35   any
+          35    37    35   any
+
+  public void destroyWindow();
+    Code:
+       0: aload_0
+       1: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+       4: ifnull        23
+       7: aload_0
+       8: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+      11: aload_0
+      12: getfield      #46                 // Field parent_focus_tracker:Ljava/awt/event/FocusAdapter;
+      15: invokevirtual #71                 // Method java/awt/Canvas.removeFocusListener:(Ljava/awt/event/FocusListener;)V
+      18: aload_0
+      19: aconst_null
+      20: putfield      #46                 // Field parent_focus_tracker:Ljava/awt/event/FocusAdapter;
+      23: aload_0
+      24: getfield      #15                 // Field hwnd:J
+      27: aload_0
+      28: getfield      #22                 // Field hdc:J
+      31: invokestatic  #52                 // Method nReleaseDC:(JJ)V
+      34: aload_0
+      35: getfield      #15                 // Field hwnd:J
+      38: invokestatic  #23                 // Method nDestroyWindow:(J)V
+      41: aload_0
+      42: invokespecial #72                 // Method freeLargeIcon:()V
+      45: aload_0
+      46: invokespecial #73                 // Method freeSmallIcon:()V
+      49: invokestatic  #74                 // Method resetCursorClipping:()V
+      52: aload_0
+      53: iconst_0
+      54: putfield      #75                 // Field close_requested:Z
+      57: aload_0
+      58: iconst_0
+      59: putfield      #76                 // Field is_dirty:Z
+      62: aload_0
+      63: iconst_0
+      64: putfield      #77                 // Field isMinimized:Z
+      67: aload_0
+      68: iconst_0
+      69: putfield      #78                 // Field isFocused:Z
+      72: aload_0
+      73: iconst_0
+      74: putfield      #79                 // Field redoMakeContextCurrent:Z
+      77: aload_0
+      78: iconst_0
+      79: putfield      #80                 // Field mouseInside:Z
+      82: return
+
+  private static native void nReleaseDC(long, long);
+
+  private static native void nDestroyWindow(long);
+
+  static void resetCursorClipping();
+    Code:
+       0: getstatic     #81                 // Field cursor_clipped:Z
+       3: ifeq          40
+       6: aconst_null
+       7: invokestatic  #82                 // Method clipCursor:(Ljava/nio/IntBuffer;)V
+      10: goto          36
+      13: astore_0
+      14: new           #83                 // class java/lang/StringBuilder
+      17: dup
+      18: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      21: ldc           #85                 // String Failed to reset cursor clipping:
+      23: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      26: aload_0
+      27: invokevirtual #87                 // Method java/lang/StringBuilder.append:(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+      30: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      33: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      36: iconst_0
+      37: putstatic     #81                 // Field cursor_clipped:Z
+      40: return
+    Exception table:
+       from    to  target type
+           6    10    13   Class org/lwjgl/LWJGLException
+
+  private static void getGlobalClientRect(long, org.lwjgl.opengl.WindowsDisplay$Rect);
+    Code:
+       0: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+       3: iconst_0
+       4: iconst_0
+       5: invokevirtual #90                 // Method java/nio/IntBuffer.put:(II)Ljava/nio/IntBuffer;
+       8: iconst_1
+       9: iconst_0
+      10: invokevirtual #90                 // Method java/nio/IntBuffer.put:(II)Ljava/nio/IntBuffer;
+      13: pop
+      14: lload_0
+      15: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      18: invokestatic  #91                 // Method clientToScreen:(JLjava/nio/IntBuffer;)V
+      21: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      24: iconst_0
+      25: invokevirtual #92                 // Method java/nio/IntBuffer.get:(I)I
+      28: istore_3
+      29: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      32: iconst_1
+      33: invokevirtual #92                 // Method java/nio/IntBuffer.get:(I)I
+      36: istore        4
+      38: lload_0
+      39: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      42: invokestatic  #54                 // Method getClientRect:(JLjava/nio/IntBuffer;)V
+      45: aload_2
+      46: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      49: invokevirtual #56                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyFromBuffer:(Ljava/nio/IntBuffer;)V
+      52: aload_2
+      53: iload_3
+      54: iload         4
+      56: invokevirtual #93                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.offset:(II)V
+      59: return
+
+  static void setupCursorClipping(long) throws org.lwjgl.LWJGLException;
+    Code:
+       0: iconst_1
+       1: putstatic     #81                 // Field cursor_clipped:Z
+       4: lload_0
+       5: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+       8: invokestatic  #94                 // Method getGlobalClientRect:(JLorg/lwjgl/opengl/WindowsDisplay$Rect;)V
+      11: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      14: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      17: invokevirtual #95                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyToBuffer:(Ljava/nio/IntBuffer;)V
+      20: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      23: invokestatic  #82                 // Method clipCursor:(Ljava/nio/IntBuffer;)V
+      26: return
+
+  private static native void clipCursor(java.nio.IntBuffer) throws org.lwjgl.LWJGLException;
+
+  public void switchDisplayMode(org.lwjgl.opengl.DisplayMode) throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_1
+       1: invokestatic  #96                 // Method nSwitchDisplayMode:(Lorg/lwjgl/opengl/DisplayMode;)V
+       4: aload_0
+       5: aload_1
+       6: putfield      #97                 // Field current_mode:Lorg/lwjgl/opengl/DisplayMode;
+       9: aload_0
+      10: iconst_1
+      11: putfield      #98                 // Field mode_set:Z
+      14: return
+
+  private static native void nSwitchDisplayMode(org.lwjgl.opengl.DisplayMode) throws org.lwjgl.LWJGLException;
+
+  private void appActivate(boolean, long);
+    Code:
+       0: aload_0
+       1: getfield      #99                 // Field inAppActivate:Z
+       4: ifeq          8
+       7: return
+       8: aload_0
+       9: iconst_1
+      10: putfield      #99                 // Field inAppActivate:Z
+      13: aload_0
+      14: iload_1
+      15: putfield      #78                 // Field isFocused:Z
+      18: iload_1
+      19: ifeq          61
+      22: invokestatic  #12                 // Method org/lwjgl/opengl/Display.isFullscreen:()Z
+      25: ifeq          32
+      28: aload_0
+      29: invokespecial #100                // Method restoreDisplayMode:()V
+      32: aload_0
+      33: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+      36: ifnonnull     46
+      39: aload_0
+      40: invokespecial #37                 // Method getHwnd:()J
+      43: invokestatic  #41                 // Method setForegroundWindow:(J)V
+      46: aload_0
+      47: invokespecial #37                 // Method getHwnd:()J
+      50: invokestatic  #101                // Method setFocus:(J)V
+      53: aload_0
+      54: iconst_1
+      55: putfield      #79                 // Field redoMakeContextCurrent:Z
+      58: goto          95
+      61: aload_0
+      62: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+      65: ifnull        76
+      68: aload_0
+      69: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+      72: lload_2
+      73: invokevirtual #103                // Method org/lwjgl/opengl/WindowsKeyboard.releaseAll:(J)V
+      76: invokestatic  #12                 // Method org/lwjgl/opengl/Display.isFullscreen:()Z
+      79: ifeq          95
+      82: aload_0
+      83: invokespecial #37                 // Method getHwnd:()J
+      86: bipush        7
+      88: invokestatic  #39                 // Method showWindow:(JI)V
+      91: aload_0
+      92: invokevirtual #104                // Method resetDisplayMode:()V
+      95: aload_0
+      96: invokespecial #105                // Method updateCursor:()V
+      99: aload_0
+     100: iconst_0
+     101: putfield      #99                 // Field inAppActivate:Z
+     104: return
+
+  private static native void showWindow(long, int);
+
+  private static native void setForegroundWindow(long);
+
+  private static native void setFocus(long);
+
+  private void clearAWTFocus();
+    Code:
+       0: aload_0
+       1: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+       4: iconst_0
+       5: invokevirtual #106                // Method java/awt/Canvas.setFocusable:(Z)V
+       8: aload_0
+       9: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+      12: iconst_1
+      13: invokevirtual #106                // Method java/awt/Canvas.setFocusable:(Z)V
+      16: invokestatic  #107                // Method java/awt/KeyboardFocusManager.getCurrentKeyboardFocusManager:()Ljava/awt/KeyboardFocusManager;
+      19: invokevirtual #108                // Method java/awt/KeyboardFocusManager.clearGlobalFocusOwner:()V
+      22: return
+
+  private void grabFocus();
+    Code:
+       0: aload_0
+       1: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+       4: ifnonnull     17
+       7: aload_0
+       8: invokespecial #37                 // Method getHwnd:()J
+      11: invokestatic  #101                // Method setFocus:(J)V
+      14: goto          28
+      17: new           #109                // class org/lwjgl/opengl/WindowsDisplay$3
+      20: dup
+      21: aload_0
+      22: invokespecial #110                // Method org/lwjgl/opengl/WindowsDisplay$3."<init>":(Lorg/lwjgl/opengl/WindowsDisplay;)V
+      25: invokestatic  #50                 // Method javax/swing/SwingUtilities.invokeLater:(Ljava/lang/Runnable;)V
+      28: return
+
+  private void restoreDisplayMode();
+    Code:
+       0: aload_0
+       1: aload_0
+       2: getfield      #111                // Field current_gamma:Ljava/nio/ByteBuffer;
+       5: invokespecial #112                // Method doSetGammaRamp:(Ljava/nio/ByteBuffer;)V
+       8: goto          37
+      11: astore_1
+      12: new           #83                 // class java/lang/StringBuilder
+      15: dup
+      16: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      19: ldc           #113                // String Failed to restore gamma:
+      21: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      24: aload_1
+      25: invokevirtual #114                // Method org/lwjgl/LWJGLException.getMessage:()Ljava/lang/String;
+      28: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      31: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      34: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      37: aload_0
+      38: getfield      #98                 // Field mode_set:Z
+      41: ifne          85
+      44: aload_0
+      45: iconst_1
+      46: putfield      #98                 // Field mode_set:Z
+      49: aload_0
+      50: getfield      #97                 // Field current_mode:Lorg/lwjgl/opengl/DisplayMode;
+      53: invokestatic  #96                 // Method nSwitchDisplayMode:(Lorg/lwjgl/opengl/DisplayMode;)V
+      56: goto          85
+      59: astore_1
+      60: new           #83                 // class java/lang/StringBuilder
+      63: dup
+      64: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      67: ldc           #115                // String Failed to restore display mode:
+      69: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      72: aload_1
+      73: invokevirtual #114                // Method org/lwjgl/LWJGLException.getMessage:()Ljava/lang/String;
+      76: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      79: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      82: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      85: return
+    Exception table:
+       from    to  target type
+           0     8    11   Class org/lwjgl/LWJGLException
+          49    56    59   Class org/lwjgl/LWJGLException
+
+  public void resetDisplayMode();
+    Code:
+       0: aload_0
+       1: aload_0
+       2: getfield      #116                // Field saved_gamma:Ljava/nio/ByteBuffer;
+       5: invokespecial #112                // Method doSetGammaRamp:(Ljava/nio/ByteBuffer;)V
+       8: goto          37
+      11: astore_1
+      12: new           #83                 // class java/lang/StringBuilder
+      15: dup
+      16: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      19: ldc           #117                // String Failed to reset gamma ramp:
+      21: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      24: aload_1
+      25: invokevirtual #114                // Method org/lwjgl/LWJGLException.getMessage:()Ljava/lang/String;
+      28: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      31: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      34: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      37: aload_0
+      38: aload_0
+      39: getfield      #116                // Field saved_gamma:Ljava/nio/ByteBuffer;
+      42: putfield      #111                // Field current_gamma:Ljava/nio/ByteBuffer;
+      45: aload_0
+      46: getfield      #98                 // Field mode_set:Z
+      49: ifeq          60
+      52: aload_0
+      53: iconst_0
+      54: putfield      #98                 // Field mode_set:Z
+      57: invokestatic  #118                // Method nResetDisplayMode:()V
+      60: invokestatic  #74                 // Method resetCursorClipping:()V
+      63: return
+    Exception table:
+       from    to  target type
+           0     8    11   Class org/lwjgl/LWJGLException
+
+  private static native void nResetDisplayMode();
+
+  public int getGammaRampLength();
+    Code:
+       0: sipush        256
+       3: ireturn
+
+  public void setGammaRamp(java.nio.FloatBuffer) throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokestatic  #119                // Method convertToNativeRamp:(Ljava/nio/FloatBuffer;)Ljava/nio/ByteBuffer;
+       5: invokespecial #112                // Method doSetGammaRamp:(Ljava/nio/ByteBuffer;)V
+       8: return
+
+  private static native java.nio.ByteBuffer convertToNativeRamp(java.nio.FloatBuffer) throws org.lwjgl.LWJGLException;
+
+  private static native java.nio.ByteBuffer getCurrentGammaRamp() throws org.lwjgl.LWJGLException;
+
+  private void doSetGammaRamp(java.nio.ByteBuffer) throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_1
+       1: invokestatic  #120                // Method nSetGammaRamp:(Ljava/nio/ByteBuffer;)V
+       4: aload_0
+       5: aload_1
+       6: putfield      #111                // Field current_gamma:Ljava/nio/ByteBuffer;
+       9: return
+
+  private static native void nSetGammaRamp(java.nio.ByteBuffer) throws org.lwjgl.LWJGLException;
+
+  public java.lang.String getAdapter();
+    Code:
+       0: iconst_3
+       1: ldc           #121                // String HARDWARE\\DeviceMap\\Video
+       3: ldc           #122                // String MaxObjectNumber
+       5: invokestatic  #123                // Method org/lwjgl/opengl/WindowsRegistry.queryRegistrationKey:(ILjava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+       8: astore_1
+       9: aload_1
+      10: iconst_0
+      11: invokevirtual #124                // Method java/lang/String.charAt:(I)C
+      14: istore_2
+      15: ldc           #125                // String
+      17: astore_3
+      18: iconst_0
+      19: istore        4
+      21: iload         4
+      23: iload_2
+      24: if_icmpge     144
+      27: iconst_3
+      28: ldc           #121                // String HARDWARE\\DeviceMap\\Video
+      30: new           #83                 // class java/lang/StringBuilder
+      33: dup
+      34: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      37: ldc           #126                // String \\Device\\Video
+      39: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      42: iload         4
+      44: invokevirtual #127                // Method java/lang/StringBuilder.append:(I)Ljava/lang/StringBuilder;
+      47: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      50: invokestatic  #123                // Method org/lwjgl/opengl/WindowsRegistry.queryRegistrationKey:(ILjava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      53: astore        5
+      55: ldc           #128                // String \\registry\\machine\\
+      57: astore        6
+      59: aload         5
+      61: invokevirtual #129                // Method java/lang/String.toLowerCase:()Ljava/lang/String;
+      64: aload         6
+      66: invokevirtual #130                // Method java/lang/String.startsWith:(Ljava/lang/String;)Z
+      69: ifeq          138
+      72: iconst_3
+      73: aload         5
+      75: aload         6
+      77: invokevirtual #131                // Method java/lang/String.length:()I
+      80: invokevirtual #132                // Method java/lang/String.substring:(I)Ljava/lang/String;
+      83: ldc           #133                // String InstalledDisplayDrivers
+      85: invokestatic  #123                // Method org/lwjgl/opengl/WindowsRegistry.queryRegistrationKey:(ILjava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+      88: astore        7
+      90: aload         7
+      92: invokevirtual #134                // Method java/lang/String.toUpperCase:()Ljava/lang/String;
+      95: ldc           #135                // String VGA
+      97: invokevirtual #130                // Method java/lang/String.startsWith:(Ljava/lang/String;)Z
+     100: ifeq          109
+     103: aload         7
+     105: astore_3
+     106: goto          138
+     109: aload         7
+     111: invokevirtual #134                // Method java/lang/String.toUpperCase:()Ljava/lang/String;
+     114: ldc           #136                // String RDP
+     116: invokevirtual #130                // Method java/lang/String.startsWith:(Ljava/lang/String;)Z
+     119: ifne          138
+     122: aload         7
+     124: invokevirtual #134                // Method java/lang/String.toUpperCase:()Ljava/lang/String;
+     127: ldc           #137                // String NMNDD
+     129: invokevirtual #130                // Method java/lang/String.startsWith:(Ljava/lang/String;)Z
+     132: ifne          138
+     135: aload         7
+     137: areturn
+     138: iinc          4, 1
+     141: goto          21
+     144: aload_3
+     145: ldc           #125                // String
+     147: invokevirtual #138                // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+     150: ifne          155
+     153: aload_3
+     154: areturn
+     155: goto          181
+     158: astore_1
+     159: new           #83                 // class java/lang/StringBuilder
+     162: dup
+     163: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+     166: ldc           #139                // String Exception occurred while querying registry:
+     168: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+     171: aload_1
+     172: invokevirtual #87                 // Method java/lang/StringBuilder.append:(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+     175: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+     178: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+     181: aconst_null
+     182: areturn
+    Exception table:
+       from    to  target type
+           0   137   158   Class org/lwjgl/LWJGLException
+         138   154   158   Class org/lwjgl/LWJGLException
+
+  public java.lang.String getVersion();
+    Code:
+       0: aload_0
+       1: invokevirtual #140                // Method getAdapter:()Ljava/lang/String;
+       4: astore_1
+       5: aload_1
+       6: ifnull        56
+       9: aload_1
+      10: ldc           #141                // String ,
+      12: invokevirtual #142                // Method java/lang/String.split:(Ljava/lang/String;)[Ljava/lang/String;
+      15: astore_2
+      16: aload_2
+      17: arraylength
+      18: ifle          56
+      21: aload_0
+      22: new           #83                 // class java/lang/StringBuilder
+      25: dup
+      26: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      29: aload_2
+      30: iconst_0
+      31: aaload
+      32: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      35: ldc           #143                // String .dll
+      37: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      40: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      43: invokespecial #144                // Method nGetVersion:(Ljava/lang/String;)Lorg/lwjgl/opengl/WindowsFileVersion;
+      46: astore_3
+      47: aload_3
+      48: ifnull        56
+      51: aload_3
+      52: invokevirtual #145                // Method org/lwjgl/opengl/WindowsFileVersion.toString:()Ljava/lang/String;
+      55: areturn
+      56: aconst_null
+      57: areturn
+
+  private native org.lwjgl.opengl.WindowsFileVersion nGetVersion(java.lang.String);
+
+  public org.lwjgl.opengl.DisplayMode init() throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: aload_0
+       2: invokestatic  #146                // Method getCurrentGammaRamp:()Ljava/nio/ByteBuffer;
+       5: dup_x1
+       6: putfield      #116                // Field saved_gamma:Ljava/nio/ByteBuffer;
+       9: putfield      #111                // Field current_gamma:Ljava/nio/ByteBuffer;
+      12: aload_0
+      13: invokestatic  #147                // Method getCurrentDisplayMode:()Lorg/lwjgl/opengl/DisplayMode;
+      16: dup_x1
+      17: putfield      #97                 // Field current_mode:Lorg/lwjgl/opengl/DisplayMode;
+      20: areturn
+
+  private static native org.lwjgl.opengl.DisplayMode getCurrentDisplayMode() throws org.lwjgl.LWJGLException;
+
+  public void setTitle(java.lang.String);
+    Code:
+       0: aload_1
+       1: invokestatic  #148                // Method org/lwjgl/MemoryUtil.encodeUTF16:(Ljava/lang/CharSequence;)Ljava/nio/ByteBuffer;
+       4: astore_2
+       5: aload_0
+       6: getfield      #15                 // Field hwnd:J
+       9: aload_2
+      10: invokestatic  #149                // Method org/lwjgl/MemoryUtil.getAddress0:(Ljava/nio/Buffer;)J
+      13: invokestatic  #150                // Method nSetTitle:(JJ)V
+      16: return
+
+  private static native void nSetTitle(long, long);
+
+  public boolean isCloseRequested();
+    Code:
+       0: aload_0
+       1: getfield      #75                 // Field close_requested:Z
+       4: istore_1
+       5: aload_0
+       6: iconst_0
+       7: putfield      #75                 // Field close_requested:Z
+      10: iload_1
+      11: ireturn
+
+  public boolean isVisible();
+    Code:
+       0: aload_0
+       1: getfield      #77                 // Field isMinimized:Z
+       4: ifne          11
+       7: iconst_1
+       8: goto          12
+      11: iconst_0
+      12: ireturn
+
+  public boolean isActive();
+    Code:
+       0: aload_0
+       1: getfield      #78                 // Field isFocused:Z
+       4: ireturn
+
+  public boolean isDirty();
+    Code:
+       0: aload_0
+       1: getfield      #76                 // Field is_dirty:Z
+       4: istore_1
+       5: aload_0
+       6: iconst_0
+       7: putfield      #76                 // Field is_dirty:Z
+      10: iload_1
+      11: ireturn
+
+  public org.lwjgl.opengl.PeerInfo createPeerInfo(org.lwjgl.opengl.PixelFormat, org.lwjgl.opengl.ContextAttribs) throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: new           #31                 // class org/lwjgl/opengl/WindowsDisplayPeerInfo
+       4: dup
+       5: iconst_0
+       6: invokespecial #32                 // Method org/lwjgl/opengl/WindowsDisplayPeerInfo."<init>":(Z)V
+       9: putfield      #33                 // Field peer_info:Lorg/lwjgl/opengl/WindowsDisplayPeerInfo;
+      12: aload_0
+      13: getfield      #33                 // Field peer_info:Lorg/lwjgl/opengl/WindowsDisplayPeerInfo;
+      16: areturn
+
+  public void update();
+    Code:
+       0: invokestatic  #151                // Method nUpdate:()V
+       3: aload_0
+       4: getfield      #78                 // Field isFocused:Z
+       7: ifne          36
+      10: aload_0
+      11: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+      14: ifnull        36
+      17: aload_0
+      18: getfield      #3                  // Field parent_focused:Ljava/util/concurrent/atomic/AtomicBoolean;
+      21: iconst_1
+      22: iconst_0
+      23: invokevirtual #152                // Method java/util/concurrent/atomic/AtomicBoolean.compareAndSet:(ZZ)Z
+      26: ifeq          36
+      29: aload_0
+      30: invokespecial #37                 // Method getHwnd:()J
+      33: invokestatic  #101                // Method setFocus:(J)V
+      36: aload_0
+      37: getfield      #79                 // Field redoMakeContextCurrent:Z
+      40: ifeq          105
+      43: aload_0
+      44: iconst_0
+      45: putfield      #79                 // Field redoMakeContextCurrent:Z
+      48: invokestatic  #153                // Method org/lwjgl/opengl/Display.getDrawable:()Lorg/lwjgl/opengl/Drawable;
+      51: checkcast     #154                // class org/lwjgl/opengl/DrawableLWJGL
+      54: invokeinterface #155,  1          // InterfaceMethod org/lwjgl/opengl/DrawableLWJGL.getContext:()Lorg/lwjgl/opengl/Context;
+      59: astore_1
+      60: aload_1
+      61: ifnull        79
+      64: aload_1
+      65: invokeinterface #156,  1          // InterfaceMethod org/lwjgl/opengl/Context.isCurrent:()Z
+      70: ifeq          79
+      73: aload_1
+      74: invokeinterface #157,  1          // InterfaceMethod org/lwjgl/opengl/Context.makeCurrent:()V
+      79: goto          105
+      82: astore_1
+      83: new           #83                 // class java/lang/StringBuilder
+      86: dup
+      87: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      90: ldc           #158                // String Exception occurred while trying to make context current:
+      92: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      95: aload_1
+      96: invokevirtual #87                 // Method java/lang/StringBuilder.append:(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+      99: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+     102: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+     105: return
+    Exception table:
+       from    to  target type
+          48    79    82   Class org/lwjgl/LWJGLException
+
+  private static native void nUpdate();
+
+  public void reshape(int, int, int, int);
+    Code:
+       0: aload_0
+       1: invokespecial #37                 // Method getHwnd:()J
+       4: iload_1
+       5: iload_2
+       6: iload_3
+       7: iload         4
+       9: invokestatic  #12                 // Method org/lwjgl/opengl/Display.isFullscreen:()Z
+      12: ifne          21
+      15: invokestatic  #13                 // Method isUndecorated:()Z
+      18: ifeq          25
+      21: iconst_1
+      22: goto          26
+      25: iconst_0
+      26: aload_0
+      27: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+      30: ifnull        37
+      33: iconst_1
+      34: goto          38
+      37: iconst_0
+      38: invokestatic  #159                // Method nReshape:(JIIIIZZ)V
+      41: return
+
+  private static native void nReshape(long, int, int, int, int, boolean, boolean);
+
+  public native org.lwjgl.opengl.DisplayMode[] getAvailableDisplayModes() throws org.lwjgl.LWJGLException;
+
+  public boolean hasWheel();
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: invokevirtual #161                // Method org/lwjgl/opengl/WindowsMouse.hasWheel:()Z
+       7: ireturn
+
+  public int getButtonCount();
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: invokevirtual #162                // Method org/lwjgl/opengl/WindowsMouse.getButtonCount:()I
+       7: ireturn
+
+  public void createMouse() throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: new           #163                // class org/lwjgl/opengl/WindowsMouse
+       4: dup
+       5: aload_0
+       6: invokespecial #37                 // Method getHwnd:()J
+       9: invokespecial #164                // Method org/lwjgl/opengl/WindowsMouse."<init>":(J)V
+      12: putfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      15: return
+
+  public void destroyMouse();
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: ifnull        14
+       7: aload_0
+       8: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      11: invokevirtual #165                // Method org/lwjgl/opengl/WindowsMouse.destroy:()V
+      14: aload_0
+      15: aconst_null
+      16: putfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      19: return
+
+  public void pollMouse(java.nio.IntBuffer, java.nio.ByteBuffer);
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: aload_1
+       5: aload_2
+       6: aload_0
+       7: invokevirtual #166                // Method org/lwjgl/opengl/WindowsMouse.poll:(Ljava/nio/IntBuffer;Ljava/nio/ByteBuffer;Lorg/lwjgl/opengl/WindowsDisplay;)V
+      10: return
+
+  public void readMouse(java.nio.ByteBuffer);
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: aload_1
+       5: invokevirtual #167                // Method org/lwjgl/opengl/WindowsMouse.read:(Ljava/nio/ByteBuffer;)V
+       8: return
+
+  public void grabMouse(boolean);
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: iload_1
+       5: invokevirtual #168                // Method org/lwjgl/opengl/WindowsMouse.grab:(Z)V
+       8: aload_0
+       9: invokespecial #105                // Method updateCursor:()V
+      12: return
+
+  public int getNativeCursorCapabilities();
+    Code:
+       0: iconst_1
+       1: ireturn
+
+  public void setCursorPosition(int, int);
+    Code:
+       0: aload_0
+       1: invokespecial #37                 // Method getHwnd:()J
+       4: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+       7: invokestatic  #94                 // Method getGlobalClientRect:(JLorg/lwjgl/opengl/WindowsDisplay$Rect;)V
+      10: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      13: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+      16: iload_1
+      17: iadd
+      18: istore_3
+      19: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      22: getfield      #60                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.bottom:I
+      25: iconst_1
+      26: isub
+      27: iload_2
+      28: isub
+      29: istore        4
+      31: iload_3
+      32: iload         4
+      34: invokestatic  #169                // Method nSetCursorPosition:(II)V
+      37: aload_0
+      38: iload_1
+      39: iload_2
+      40: invokespecial #170                // Method setMousePosition:(II)V
+      43: return
+
+  private static native void nSetCursorPosition(int, int);
+
+  public void setNativeCursor(java.lang.Object) throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: aload_1
+       2: putfield      #171                // Field current_cursor:Ljava/lang/Object;
+       5: aload_0
+       6: invokespecial #105                // Method updateCursor:()V
+       9: return
+
+  private void updateCursor();
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: ifnull        38
+       7: aload_0
+       8: invokespecial #172                // Method shouldGrab:()Z
+      11: ifeq          38
+      14: aload_0
+      15: getfield      #15                 // Field hwnd:J
+      18: invokestatic  #173                // Method centerCursor:(J)V
+      21: aload_0
+      22: invokespecial #37                 // Method getHwnd:()J
+      25: aload_0
+      26: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      29: invokevirtual #174                // Method org/lwjgl/opengl/WindowsMouse.getBlankCursor:()Ljava/lang/Object;
+      32: invokestatic  #175                // Method nSetNativeCursor:(JLjava/lang/Object;)V
+      35: goto          49
+      38: aload_0
+      39: invokespecial #37                 // Method getHwnd:()J
+      42: aload_0
+      43: getfield      #171                // Field current_cursor:Ljava/lang/Object;
+      46: invokestatic  #175                // Method nSetNativeCursor:(JLjava/lang/Object;)V
+      49: goto          75
+      52: astore_1
+      53: new           #83                 // class java/lang/StringBuilder
+      56: dup
+      57: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      60: ldc           #176                // String Failed to update cursor:
+      62: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      65: aload_1
+      66: invokevirtual #87                 // Method java/lang/StringBuilder.append:(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+      69: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      72: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      75: aload_0
+      76: invokespecial #177                // Method updateClipping:()V
+      79: return
+    Exception table:
+       from    to  target type
+           0    49    52   Class org/lwjgl/LWJGLException
+
+  static native void nSetNativeCursor(long, java.lang.Object) throws org.lwjgl.LWJGLException;
+
+  public int getMinCursorSize();
+    Code:
+       0: bipush        13
+       2: invokestatic  #178                // Method getSystemMetrics:(I)I
+       5: ireturn
+
+  public int getMaxCursorSize();
+    Code:
+       0: bipush        13
+       2: invokestatic  #178                // Method getSystemMetrics:(I)I
+       5: ireturn
+
+  static native int getSystemMetrics(int);
+
+  private static native long getDllInstance();
+
+  private long getHwnd();
+    Code:
+       0: aload_0
+       1: getfield      #15                 // Field hwnd:J
+       4: lreturn
+
+  private long getHdc();
+    Code:
+       0: aload_0
+       1: getfield      #22                 // Field hdc:J
+       4: lreturn
+
+  private static native long getDC(long);
+
+  private static native long getDesktopWindow();
+
+  private static native long getForegroundWindow();
+
+  static void centerCursor(long);
+    Code:
+       0: invokestatic  #179                // Method getForegroundWindow:()J
+       3: lload_0
+       4: lcmp
+       5: ifeq          15
+       8: getstatic     #7                  // Field hasParent:Z
+      11: ifne          15
+      14: return
+      15: lload_0
+      16: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      19: invokestatic  #94                 // Method getGlobalClientRect:(JLorg/lwjgl/opengl/WindowsDisplay$Rect;)V
+      22: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      25: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+      28: istore_2
+      29: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      32: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+      35: istore_3
+      36: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      39: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+      42: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      45: getfield      #57                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.right:I
+      48: iadd
+      49: iconst_2
+      50: idiv
+      51: istore        4
+      53: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      56: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+      59: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      62: getfield      #60                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.bottom:I
+      65: iadd
+      66: iconst_2
+      67: idiv
+      68: istore        5
+      70: iload         4
+      72: iload         5
+      74: invokestatic  #169                // Method nSetCursorPosition:(II)V
+      77: iload         4
+      79: iload_2
+      80: isub
+      81: istore        6
+      83: iload         5
+      85: iload_3
+      86: isub
+      87: istore        7
+      89: getstatic     #6                  // Field current_display:Lorg/lwjgl/opengl/WindowsDisplay;
+      92: ifnull        109
+      95: getstatic     #6                  // Field current_display:Lorg/lwjgl/opengl/WindowsDisplay;
+      98: iload         6
+     100: lload_0
+     101: iload         7
+     103: invokestatic  #180                // Method transformY:(JI)I
+     106: invokespecial #170                // Method setMousePosition:(II)V
+     109: return
+
+  private void setMousePosition(int, int);
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: ifnull        16
+       7: aload_0
+       8: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      11: iload_1
+      12: iload_2
+      13: invokevirtual #181                // Method org/lwjgl/opengl/WindowsMouse.setPosition:(II)V
+      16: return
+
+  public void createKeyboard() throws org.lwjgl.LWJGLException;
+    Code:
+       0: aload_0
+       1: new           #182                // class org/lwjgl/opengl/WindowsKeyboard
+       4: dup
+       5: invokespecial #183                // Method org/lwjgl/opengl/WindowsKeyboard."<init>":()V
+       8: putfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+      11: return
+
+  public void destroyKeyboard();
+    Code:
+       0: aload_0
+       1: aconst_null
+       2: putfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+       5: return
+
+  public void pollKeyboard(java.nio.ByteBuffer);
+    Code:
+       0: aload_0
+       1: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+       4: aload_1
+       5: invokevirtual #184                // Method org/lwjgl/opengl/WindowsKeyboard.poll:(Ljava/nio/ByteBuffer;)V
+       8: return
+
+  public void readKeyboard(java.nio.ByteBuffer);
+    Code:
+       0: aload_0
+       1: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+       4: aload_1
+       5: invokevirtual #185                // Method org/lwjgl/opengl/WindowsKeyboard.read:(Ljava/nio/ByteBuffer;)V
+       8: return
+
+  public static native java.nio.ByteBuffer nCreateCursor(int, int, int, int, int, java.nio.IntBuffer, int, java.nio.IntBuffer, int) throws org.lwjgl.LWJGLException;
+
+  public java.lang.Object createCursor(int, int, int, int, int, java.nio.IntBuffer, java.nio.IntBuffer) throws org.lwjgl.LWJGLException;
+    Code:
+       0: iload_1
+       1: iload_2
+       2: iload_3
+       3: iload         4
+       5: iload         5
+       7: aload         6
+       9: aload         7
+      11: invokestatic  #186                // Method doCreateCursor:(IIIIILjava/nio/IntBuffer;Ljava/nio/IntBuffer;)Ljava/lang/Object;
+      14: areturn
+
+  static java.lang.Object doCreateCursor(int, int, int, int, int, java.nio.IntBuffer, java.nio.IntBuffer) throws org.lwjgl.LWJGLException;
+    Code:
+       0: iload_0
+       1: iload_1
+       2: iload_2
+       3: iload_3
+       4: iload         4
+       6: aload         5
+       8: aload         5
+      10: invokevirtual #187                // Method java/nio/IntBuffer.position:()I
+      13: aload         6
+      15: aload         6
+      17: ifnull        28
+      20: aload         6
+      22: invokevirtual #187                // Method java/nio/IntBuffer.position:()I
+      25: goto          29
+      28: iconst_m1
+      29: invokestatic  #188                // Method nCreateCursor:(IIIIILjava/nio/IntBuffer;ILjava/nio/IntBuffer;I)Ljava/nio/ByteBuffer;
+      32: areturn
+
+  public void destroyCursor(java.lang.Object);
+    Code:
+       0: aload_1
+       1: invokestatic  #189                // Method doDestroyCursor:(Ljava/lang/Object;)V
+       4: return
+
+  static native void doDestroyCursor(java.lang.Object);
+
+  public int getPbufferCapabilities();
+    Code:
+       0: aload_0
+       1: new           #28                 // class org/lwjgl/opengl/PixelFormat
+       4: dup
+       5: iconst_0
+       6: iconst_0
+       7: iconst_0
+       8: iconst_0
+       9: iconst_0
+      10: iconst_0
+      11: iconst_0
+      12: iconst_0
+      13: iconst_0
+      14: invokespecial #190                // Method org/lwjgl/opengl/PixelFormat."<init>":(IIIIIIIIZ)V
+      17: invokespecial #191                // Method nGetPbufferCapabilities:(Lorg/lwjgl/opengl/PixelFormat;)I
+      20: ireturn
+      21: astore_1
+      22: new           #83                 // class java/lang/StringBuilder
+      25: dup
+      26: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      29: ldc           #192                // String Exception occurred while determining pbuffer capabilities:
+      31: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      34: aload_1
+      35: invokevirtual #87                 // Method java/lang/StringBuilder.append:(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+      38: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      41: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      44: iconst_0
+      45: ireturn
+    Exception table:
+       from    to  target type
+           0    20    21   Class org/lwjgl/LWJGLException
+
+  private native int nGetPbufferCapabilities(org.lwjgl.opengl.PixelFormat) throws org.lwjgl.LWJGLException;
+
+  public boolean isBufferLost(org.lwjgl.opengl.PeerInfo);
+    Code:
+       0: aload_1
+       1: checkcast     #193                // class org/lwjgl/opengl/WindowsPbufferPeerInfo
+       4: invokevirtual #194                // Method org/lwjgl/opengl/WindowsPbufferPeerInfo.isBufferLost:()Z
+       7: ireturn
+
+  public org.lwjgl.opengl.PeerInfo createPbuffer(int, int, org.lwjgl.opengl.PixelFormat, org.lwjgl.opengl.ContextAttribs, java.nio.IntBuffer, java.nio.IntBuffer) throws org.lwjgl.LWJGLException;
+    Code:
+       0: new           #193                // class org/lwjgl/opengl/WindowsPbufferPeerInfo
+       3: dup
+       4: iload_1
+       5: iload_2
+       6: aload_3
+       7: aload         5
+       9: aload         6
+      11: invokespecial #195                // Method org/lwjgl/opengl/WindowsPbufferPeerInfo."<init>":(IILorg/lwjgl/opengl/PixelFormat;Ljava/nio/IntBuffer;Ljava/nio/IntBuffer;)V
+      14: areturn
+
+  public void setPbufferAttrib(org.lwjgl.opengl.PeerInfo, int, int);
+    Code:
+       0: aload_1
+       1: checkcast     #193                // class org/lwjgl/opengl/WindowsPbufferPeerInfo
+       4: iload_2
+       5: iload_3
+       6: invokevirtual #196                // Method org/lwjgl/opengl/WindowsPbufferPeerInfo.setPbufferAttrib:(II)V
+       9: return
+
+  public void bindTexImageToPbuffer(org.lwjgl.opengl.PeerInfo, int);
+    Code:
+       0: aload_1
+       1: checkcast     #193                // class org/lwjgl/opengl/WindowsPbufferPeerInfo
+       4: iload_2
+       5: invokevirtual #197                // Method org/lwjgl/opengl/WindowsPbufferPeerInfo.bindTexImageToPbuffer:(I)V
+       8: return
+
+  public void releaseTexImageFromPbuffer(org.lwjgl.opengl.PeerInfo, int);
+    Code:
+       0: aload_1
+       1: checkcast     #193                // class org/lwjgl/opengl/WindowsPbufferPeerInfo
+       4: iload_2
+       5: invokevirtual #198                // Method org/lwjgl/opengl/WindowsPbufferPeerInfo.releaseTexImageFromPbuffer:(I)V
+       8: return
+
+  private void freeSmallIcon();
+    Code:
+       0: aload_0
+       1: getfield      #199                // Field small_icon:J
+       4: lconst_0
+       5: lcmp
+       6: ifeq          21
+       9: aload_0
+      10: getfield      #199                // Field small_icon:J
+      13: invokestatic  #200                // Method destroyIcon:(J)V
+      16: aload_0
+      17: lconst_0
+      18: putfield      #199                // Field small_icon:J
+      21: return
+
+  private void freeLargeIcon();
+    Code:
+       0: aload_0
+       1: getfield      #201                // Field large_icon:J
+       4: lconst_0
+       5: lcmp
+       6: ifeq          21
+       9: aload_0
+      10: getfield      #201                // Field large_icon:J
+      13: invokestatic  #200                // Method destroyIcon:(J)V
+      16: aload_0
+      17: lconst_0
+      18: putfield      #201                // Field large_icon:J
+      21: return
+
+  public int setIcon(java.nio.ByteBuffer[]);
+    Code:
+       0: iconst_0
+       1: istore_2
+       2: iconst_0
+       3: istore_3
+       4: iconst_0
+       5: istore        4
+       7: bipush        16
+       9: istore        5
+      11: bipush        32
+      13: istore        6
+      15: aload_1
+      16: astore        7
+      18: aload         7
+      20: arraylength
+      21: istore        8
+      23: iconst_0
+      24: istore        9
+      26: iload         9
+      28: iload         8
+      30: if_icmpge     219
+      33: aload         7
+      35: iload         9
+      37: aaload
+      38: astore        10
+      40: aload         10
+      42: invokevirtual #202                // Method java/nio/ByteBuffer.limit:()I
+      45: iconst_4
+      46: idiv
+      47: istore        11
+      49: iload         11
+      51: i2d
+      52: invokestatic  #203                // Method java/lang/Math.sqrt:(D)D
+      55: d2i
+      56: iload         5
+      58: if_icmpne     108
+      61: iload_2
+      62: ifne          108
+      65: iload         5
+      67: iload         5
+      69: aload         10
+      71: invokevirtual #204                // Method java/nio/ByteBuffer.asIntBuffer:()Ljava/nio/IntBuffer;
+      74: invokestatic  #205                // Method createIcon:(IILjava/nio/IntBuffer;)J
+      77: lstore        12
+      79: aload_0
+      80: getfield      #15                 // Field hwnd:J
+      83: ldc2_w        #206                // long 128l
+      86: lconst_0
+      87: lload         12
+      89: invokestatic  #208                // Method sendMessage:(JJJJ)J
+      92: pop2
+      93: aload_0
+      94: invokespecial #73                 // Method freeSmallIcon:()V
+      97: aload_0
+      98: lload         12
+     100: putfield      #199                // Field small_icon:J
+     103: iinc          4, 1
+     106: iconst_1
+     107: istore_2
+     108: iload         11
+     110: i2d
+     111: invokestatic  #203                // Method java/lang/Math.sqrt:(D)D
+     114: d2i
+     115: iload         6
+     117: if_icmpne     213
+     120: iload_3
+     121: ifne          213
+     124: iload         6
+     126: iload         6
+     128: aload         10
+     130: invokevirtual #204                // Method java/nio/ByteBuffer.asIntBuffer:()Ljava/nio/IntBuffer;
+     133: invokestatic  #205                // Method createIcon:(IILjava/nio/IntBuffer;)J
+     136: lstore        12
+     138: aload_0
+     139: getfield      #15                 // Field hwnd:J
+     142: ldc2_w        #206                // long 128l
+     145: lconst_1
+     146: lload         12
+     148: invokestatic  #208                // Method sendMessage:(JJJJ)J
+     151: pop2
+     152: aload_0
+     153: invokespecial #72                 // Method freeLargeIcon:()V
+     156: aload_0
+     157: lload         12
+     159: putfield      #201                // Field large_icon:J
+     162: iinc          4, 1
+     165: iconst_1
+     166: istore_3
+     167: aload_0
+     168: iconst_0
+     169: putfield      #209                // Field iconsLoaded:Z
+     172: invokestatic  #210                // Method java/lang/System.nanoTime:()J
+     175: lstore        14
+     177: ldc2_w        #211                // long 500000000l
+     180: lstore        16
+     182: invokestatic  #151                // Method nUpdate:()V
+     185: aload_0
+     186: getfield      #209                // Field iconsLoaded:Z
+     189: ifne          213
+     192: lload         16
+     194: invokestatic  #210                // Method java/lang/System.nanoTime:()J
+     197: lload         14
+     199: lsub
+     200: lcmp
+     201: ifge          207
+     204: goto          213
+     207: invokestatic  #213                // Method java/lang/Thread.yield:()V
+     210: goto          182
+     213: iinc          9, 1
+     216: goto          26
+     219: iload         4
+     221: ireturn
+
+  private static native long createIcon(int, int, java.nio.IntBuffer);
+
+  private static native void destroyIcon(long);
+
+  private static native long sendMessage(long, long, long, long);
+
+  private static native long setWindowLongPtr(long, int, long);
+
+  private static native long getWindowLongPtr(long, int);
+
+  private static native boolean setWindowPos(long, long, int, int, int, int, long);
+
+  private void handleMouseButton(int, int, long);
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: ifnull        79
+       7: aload_0
+       8: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      11: iload_1
+      12: i2b
+      13: iload_2
+      14: i2b
+      15: lload_3
+      16: invokevirtual #214                // Method org/lwjgl/opengl/WindowsMouse.handleMouseButton:(BBJ)V
+      19: aload_0
+      20: getfield      #5                  // Field captureMouse:I
+      23: iconst_m1
+      24: if_icmpne     50
+      27: iload_1
+      28: iconst_m1
+      29: if_icmpeq     50
+      32: iload_2
+      33: iconst_1
+      34: if_icmpne     50
+      37: aload_0
+      38: iload_1
+      39: putfield      #5                  // Field captureMouse:I
+      42: aload_0
+      43: getfield      #15                 // Field hwnd:J
+      46: invokestatic  #215                // Method nSetCapture:(J)J
+      49: pop2
+      50: aload_0
+      51: getfield      #5                  // Field captureMouse:I
+      54: iconst_m1
+      55: if_icmpeq     79
+      58: iload_1
+      59: aload_0
+      60: getfield      #5                  // Field captureMouse:I
+      63: if_icmpne     79
+      66: iload_2
+      67: ifne          79
+      70: aload_0
+      71: iconst_m1
+      72: putfield      #5                  // Field captureMouse:I
+      75: invokestatic  #216                // Method nReleaseCapture:()Z
+      78: pop
+      79: return
+
+  private boolean shouldGrab();
+    Code:
+       0: aload_0
+       1: getfield      #77                 // Field isMinimized:Z
+       4: ifne          24
+       7: aload_0
+       8: getfield      #78                 // Field isFocused:Z
+      11: ifeq          24
+      14: invokestatic  #217                // Method org/lwjgl/input/Mouse.isGrabbed:()Z
+      17: ifeq          24
+      20: iconst_1
+      21: goto          25
+      24: iconst_0
+      25: ireturn
+
+  private static native long nSetCapture(long);
+
+  private static native boolean nReleaseCapture();
+
+  private void handleMouseScrolled(int, long);
+    Code:
+       0: aload_0
+       1: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+       4: ifnull        16
+       7: aload_0
+       8: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      11: iload_1
+      12: lload_2
+      13: invokevirtual #218                // Method org/lwjgl/opengl/WindowsMouse.handleMouseScrolled:(IJ)V
+      16: return
+
+  private static native void getClientRect(long, java.nio.IntBuffer);
+
+  private void handleChar(long, long, long);
+    Code:
+       0: lload_3
+       1: bipush        30
+       3: lushr
+       4: lconst_1
+       5: land
+       6: l2i
+       7: i2b
+       8: istore        7
+      10: lconst_1
+      11: lload_3
+      12: bipush        31
+      14: lushr
+      15: lconst_1
+      16: land
+      17: lsub
+      18: l2i
+      19: i2b
+      20: istore        8
+      22: iload         8
+      24: iload         7
+      26: if_icmpne     33
+      29: iconst_1
+      30: goto          34
+      33: iconst_0
+      34: istore        9
+      36: aload_0
+      37: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+      40: ifnull        60
+      43: aload_0
+      44: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+      47: lload_1
+      48: ldc2_w        #219                // long 65535l
+      51: land
+      52: l2i
+      53: lload         5
+      55: iload         9
+      57: invokevirtual #221                // Method org/lwjgl/opengl/WindowsKeyboard.handleChar:(IJZ)V
+      60: return
+
+  private void handleKeyButton(long, long, long);
+    Code:
+       0: aload_0
+       1: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+       4: ifnonnull     8
+       7: return
+       8: lload_3
+       9: bipush        30
+      11: lushr
+      12: lconst_1
+      13: land
+      14: l2i
+      15: i2b
+      16: istore        7
+      18: lconst_1
+      19: lload_3
+      20: bipush        31
+      22: lushr
+      23: lconst_1
+      24: land
+      25: lsub
+      26: l2i
+      27: i2b
+      28: istore        8
+      30: iload         8
+      32: iload         7
+      34: if_icmpne     41
+      37: iconst_1
+      38: goto          42
+      41: iconst_0
+      42: istore        9
+      44: lload_3
+      45: bipush        24
+      47: lushr
+      48: lconst_1
+      49: land
+      50: l2i
+      51: i2b
+      52: istore        10
+      54: lload_3
+      55: bipush        16
+      57: lushr
+      58: ldc2_w        #222                // long 255l
+      61: land
+      62: l2i
+      63: istore        11
+      65: aload_0
+      66: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+      69: lload_1
+      70: l2i
+      71: iload         11
+      73: iload         10
+      75: ifeq          82
+      78: iconst_1
+      79: goto          83
+      82: iconst_0
+      83: iload         8
+      85: lload         5
+      87: iload         9
+      89: invokevirtual #224                // Method org/lwjgl/opengl/WindowsKeyboard.handleKey:(IIZBJZ)V
+      92: return
+
+  private static int transformY(long, int);
+    Code:
+       0: lload_0
+       1: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+       4: invokestatic  #54                 // Method getClientRect:(JLjava/nio/IntBuffer;)V
+       7: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      10: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      13: invokevirtual #56                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyFromBuffer:(Ljava/nio/IntBuffer;)V
+      16: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      19: getfield      #60                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.bottom:I
+      22: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      25: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+      28: isub
+      29: iconst_1
+      30: isub
+      31: iload_2
+      32: isub
+      33: ireturn
+
+  private static native void clientToScreen(long, java.nio.IntBuffer);
+
+  private static native void setWindowProc(java.lang.reflect.Method);
+
+  private static long handleMessage(long, int, long, long, long);
+    Code:
+       0: getstatic     #6                  // Field current_display:Lorg/lwjgl/opengl/WindowsDisplay;
+       3: ifnull        20
+       6: getstatic     #6                  // Field current_display:Lorg/lwjgl/opengl/WindowsDisplay;
+       9: lload_0
+      10: iload_2
+      11: lload_3
+      12: lload         5
+      14: lload         7
+      16: invokespecial #225                // Method doHandleMessage:(JIJJJ)J
+      19: lreturn
+      20: lload_0
+      21: iload_2
+      22: lload_3
+      23: lload         5
+      25: invokestatic  #226                // Method defWindowProc:(JIJJ)J
+      28: lreturn
+
+  private static native long defWindowProc(long, int, long, long);
+
+  private void updateClipping();
+    Code:
+       0: invokestatic  #12                 // Method org/lwjgl/opengl/Display.isFullscreen:()Z
+       3: ifne          23
+       6: aload_0
+       7: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      10: ifnull        93
+      13: aload_0
+      14: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+      17: invokevirtual #227                // Method org/lwjgl/opengl/WindowsMouse.isGrabbed:()Z
+      20: ifeq          93
+      23: aload_0
+      24: getfield      #77                 // Field isMinimized:Z
+      27: ifne          93
+      30: aload_0
+      31: getfield      #78                 // Field isFocused:Z
+      34: ifeq          93
+      37: invokestatic  #179                // Method getForegroundWindow:()J
+      40: aload_0
+      41: invokespecial #37                 // Method getHwnd:()J
+      44: lcmp
+      45: ifeq          54
+      48: getstatic     #7                  // Field hasParent:Z
+      51: ifeq          93
+      54: aload_0
+      55: invokespecial #37                 // Method getHwnd:()J
+      58: invokestatic  #228                // Method setupCursorClipping:(J)V
+      61: goto          96
+      64: astore_1
+      65: new           #83                 // class java/lang/StringBuilder
+      68: dup
+      69: invokespecial #84                 // Method java/lang/StringBuilder."<init>":()V
+      72: ldc           #229                // String setupCursorClipping failed:
+      74: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      77: aload_1
+      78: invokevirtual #114                // Method org/lwjgl/LWJGLException.getMessage:()Ljava/lang/String;
+      81: invokevirtual #86                 // Method java/lang/StringBuilder.append:(Ljava/lang/String;)Ljava/lang/StringBuilder;
+      84: invokevirtual #88                 // Method java/lang/StringBuilder.toString:()Ljava/lang/String;
+      87: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+      90: goto          96
+      93: invokestatic  #74                 // Method resetCursorClipping:()V
+      96: return
+    Exception table:
+       from    to  target type
+          54    61    64   Class org/lwjgl/LWJGLException
+
+  private void setMinimized(boolean);
+    Code:
+       0: iload_1
+       1: aload_0
+       2: getfield      #77                 // Field isMinimized:Z
+       5: if_icmpeq     17
+       8: aload_0
+       9: iload_1
+      10: putfield      #77                 // Field isMinimized:Z
+      13: aload_0
+      14: invokespecial #177                // Method updateClipping:()V
+      17: return
+
+  private long doHandleMessage(long, int, long, long, long);
+    Code:
+       0: aload_0
+       1: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+       4: ifnull        70
+       7: aload_0
+       8: getfield      #78                 // Field isFocused:Z
+      11: ifne          70
+      14: iload_3
+      15: lookupswitch  { // 4
+                   513: 56
+                   516: 56
+                   519: 56
+                   523: 56
+               default: 70
+          }
+      56: aload_0
+      57: getfield      #9                  // Field parent_hwnd:J
+      60: iload_3
+      61: i2l
+      62: lload         4
+      64: lload         6
+      66: invokestatic  #208                // Method sendMessage:(JJJJ)J
+      69: pop2
+      70: iload_3
+      71: lookupswitch  { // 30
+                     5: 322
+                     6: 320
+                     7: 398
+                     8: 389
+                    15: 816
+                    18: 757
+                    31: 832
+                    33: 407
+                    71: 862
+                   127: 914
+                   256: 744
+                   257: 689
+                   258: 647
+                   260: 744
+                   261: 659
+                   262: 647
+                   274: 764
+                   512: 429
+                   513: 522
+                   514: 532
+                   516: 542
+                   517: 552
+                   519: 562
+                   520: 572
+                   522: 499
+                   523: 613
+                   524: 582
+                   532: 377
+                   533: 836
+                   675: 824
+               default: 919
+          }
+     320: lconst_0
+     321: lreturn
+     322: lload         4
+     324: l2i
+     325: tableswitch   { // 0 to 2
+                     0: 352
+                     1: 369
+                     2: 352
+               default: 374
+          }
+     352: aload_0
+     353: iconst_1
+     354: putfield      #230                // Field resized:Z
+     357: aload_0
+     358: invokespecial #40                 // Method updateWidthAndHeight:()V
+     361: aload_0
+     362: iconst_0
+     363: invokespecial #231                // Method setMinimized:(Z)V
+     366: goto          374
+     369: aload_0
+     370: iconst_1
+     371: invokespecial #231                // Method setMinimized:(Z)V
+     374: goto          919
+     377: aload_0
+     378: iconst_1
+     379: putfield      #230                // Field resized:Z
+     382: aload_0
+     383: invokespecial #40                 // Method updateWidthAndHeight:()V
+     386: goto          919
+     389: aload_0
+     390: iconst_0
+     391: lload         8
+     393: invokespecial #232                // Method appActivate:(ZJ)V
+     396: lconst_0
+     397: lreturn
+     398: aload_0
+     399: iconst_1
+     400: lload         8
+     402: invokespecial #232                // Method appActivate:(ZJ)V
+     405: lconst_0
+     406: lreturn
+     407: aload_0
+     408: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+     411: ifnull        919
+     414: aload_0
+     415: getfield      #78                 // Field isFocused:Z
+     418: ifne          425
+     421: aload_0
+     422: invokespecial #51                 // Method grabFocus:()V
+     425: ldc2_w        #233                // long 3l
+     428: lreturn
+     429: aload_0
+     430: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+     433: ifnull        475
+     436: lload         6
+     438: ldc2_w        #219                // long 65535l
+     441: land
+     442: l2i
+     443: i2s
+     444: istore        10
+     446: aload_0
+     447: invokespecial #37                 // Method getHwnd:()J
+     450: lload         6
+     452: bipush        16
+     454: lushr
+     455: l2i
+     456: i2s
+     457: invokestatic  #180                // Method transformY:(JI)I
+     460: istore        11
+     462: aload_0
+     463: getfield      #160                // Field mouse:Lorg/lwjgl/opengl/WindowsMouse;
+     466: iload         10
+     468: iload         11
+     470: lload         8
+     472: invokevirtual #235                // Method org/lwjgl/opengl/WindowsMouse.handleMouseMoved:(IIJ)V
+     475: aload_0
+     476: getfield      #80                 // Field mouseInside:Z
+     479: ifne          497
+     482: aload_0
+     483: iconst_1
+     484: putfield      #80                 // Field mouseInside:Z
+     487: aload_0
+     488: invokespecial #105                // Method updateCursor:()V
+     491: aload_0
+     492: lload_1
+     493: invokespecial #236                // Method nTrackMouseEvent:(J)Z
+     496: pop
+     497: lconst_0
+     498: lreturn
+     499: lload         4
+     501: bipush        16
+     503: lshr
+     504: ldc2_w        #219                // long 65535l
+     507: land
+     508: l2i
+     509: i2s
+     510: istore        10
+     512: aload_0
+     513: iload         10
+     515: lload         8
+     517: invokespecial #237                // Method handleMouseScrolled:(IJ)V
+     520: lconst_0
+     521: lreturn
+     522: aload_0
+     523: iconst_0
+     524: iconst_1
+     525: lload         8
+     527: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     530: lconst_0
+     531: lreturn
+     532: aload_0
+     533: iconst_0
+     534: iconst_0
+     535: lload         8
+     537: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     540: lconst_0
+     541: lreturn
+     542: aload_0
+     543: iconst_1
+     544: iconst_1
+     545: lload         8
+     547: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     550: lconst_0
+     551: lreturn
+     552: aload_0
+     553: iconst_1
+     554: iconst_0
+     555: lload         8
+     557: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     560: lconst_0
+     561: lreturn
+     562: aload_0
+     563: iconst_2
+     564: iconst_1
+     565: lload         8
+     567: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     570: lconst_0
+     571: lreturn
+     572: aload_0
+     573: iconst_2
+     574: iconst_0
+     575: lload         8
+     577: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     580: lconst_0
+     581: lreturn
+     582: lload         4
+     584: bipush        16
+     586: lshr
+     587: lconst_1
+     588: lcmp
+     589: ifne          603
+     592: aload_0
+     593: iconst_3
+     594: iconst_0
+     595: lload         8
+     597: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     600: goto          611
+     603: aload_0
+     604: iconst_4
+     605: iconst_0
+     606: lload         8
+     608: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     611: lconst_1
+     612: lreturn
+     613: lload         4
+     615: ldc2_w        #222                // long 255l
+     618: land
+     619: ldc2_w        #239                // long 32l
+     622: lcmp
+     623: ifne          637
+     626: aload_0
+     627: iconst_3
+     628: iconst_1
+     629: lload         8
+     631: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     634: goto          645
+     637: aload_0
+     638: iconst_4
+     639: iconst_1
+     640: lload         8
+     642: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     645: lconst_1
+     646: lreturn
+     647: aload_0
+     648: lload         4
+     650: lload         6
+     652: lload         8
+     654: invokespecial #241                // Method handleChar:(JJJ)V
+     657: lconst_0
+     658: lreturn
+     659: lload         4
+     661: ldc2_w        #242                // long 18l
+     664: lcmp
+     665: ifeq          677
+     668: lload         4
+     670: ldc2_w        #244                // long 121l
+     673: lcmp
+     674: ifne          689
+     677: aload_0
+     678: lload         4
+     680: lload         6
+     682: lload         8
+     684: invokespecial #246                // Method handleKeyButton:(JJJ)V
+     687: lconst_0
+     688: lreturn
+     689: lload         4
+     691: ldc2_w        #247                // long 44l
+     694: lcmp
+     695: ifne          744
+     698: aload_0
+     699: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+     702: ifnull        744
+     705: aload_0
+     706: getfield      #102                // Field keyboard:Lorg/lwjgl/opengl/WindowsKeyboard;
+     709: sipush        183
+     712: invokevirtual #249                // Method org/lwjgl/opengl/WindowsKeyboard.isKeyDown:(I)Z
+     715: ifne          744
+     718: lload         6
+     720: ldc2_w        #250                // long 2147483647l
+     723: land
+     724: lstore        11
+     726: lload         11
+     728: ldc2_w        #252                // long -1073741825l
+     731: land
+     732: lstore        11
+     734: aload_0
+     735: lload         4
+     737: lload         11
+     739: lload         8
+     741: invokespecial #246                // Method handleKeyButton:(JJJ)V
+     744: aload_0
+     745: lload         4
+     747: lload         6
+     749: lload         8
+     751: invokespecial #246                // Method handleKeyButton:(JJJ)V
+     754: goto          919
+     757: aload_0
+     758: iconst_1
+     759: putfield      #75                 // Field close_requested:Z
+     762: lconst_0
+     763: lreturn
+     764: lload         4
+     766: ldc2_w        #254                // long 65520l
+     769: land
+     770: l2i
+     771: lookupswitch  { // 3
+                 61536: 806
+                 61760: 804
+                 61808: 804
+               default: 813
+          }
+     804: lconst_0
+     805: lreturn
+     806: aload_0
+     807: iconst_1
+     808: putfield      #75                 // Field close_requested:Z
+     811: lconst_0
+     812: lreturn
+     813: goto          919
+     816: aload_0
+     817: iconst_1
+     818: putfield      #76                 // Field is_dirty:Z
+     821: goto          919
+     824: aload_0
+     825: iconst_0
+     826: putfield      #80                 // Field mouseInside:Z
+     829: goto          919
+     832: invokestatic  #216                // Method nReleaseCapture:()Z
+     835: pop
+     836: aload_0
+     837: getfield      #5                  // Field captureMouse:I
+     840: iconst_m1
+     841: if_icmpeq     860
+     844: aload_0
+     845: aload_0
+     846: getfield      #5                  // Field captureMouse:I
+     849: iconst_0
+     850: lload         8
+     852: invokespecial #238                // Method handleMouseButton:(IIJ)V
+     855: aload_0
+     856: iconst_m1
+     857: putfield      #5                  // Field captureMouse:I
+     860: lconst_0
+     861: lreturn
+     862: aload_0
+     863: lload_1
+     864: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+     867: invokespecial #256                // Method getWindowRect:(JLjava/nio/IntBuffer;)Z
+     870: ifeq          905
+     873: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     876: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+     879: invokevirtual #56                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyFromBuffer:(Ljava/nio/IntBuffer;)V
+     882: aload_0
+     883: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     886: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+     889: putfield      #257                // Field x:I
+     892: aload_0
+     893: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     896: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+     899: putfield      #258                // Field y:I
+     902: goto          919
+     905: ldc_w         #259                // String WM_WINDOWPOSCHANGED: Unable to get window rect
+     908: invokestatic  #89                 // Method org/lwjgl/LWJGLUtil.log:(Ljava/lang/CharSequence;)V
+     911: goto          919
+     914: aload_0
+     915: iconst_1
+     916: putfield      #209                // Field iconsLoaded:Z
+     919: lload_1
+     920: iload_3
+     921: lload         4
+     923: lload         6
+     925: invokestatic  #226                // Method defWindowProc:(JIJJ)J
+     928: lreturn
+
+  private native boolean getWindowRect(long, java.nio.IntBuffer);
+
+  public int getX();
+    Code:
+       0: aload_0
+       1: getfield      #257                // Field x:I
+       4: ireturn
+
+  public int getY();
+    Code:
+       0: aload_0
+       1: getfield      #258                // Field y:I
+       4: ireturn
+
+  public int getWidth();
+    Code:
+       0: aload_0
+       1: getfield      #59                 // Field width:I
+       4: ireturn
+
+  public int getHeight();
+    Code:
+       0: aload_0
+       1: getfield      #62                 // Field height:I
+       4: ireturn
+
+  private native boolean nTrackMouseEvent(long);
+
+  public boolean isInsideWindow();
+    Code:
+       0: aload_0
+       1: getfield      #80                 // Field mouseInside:Z
+       4: ireturn
+
+  public void setResizable(boolean);
+    Code:
+       0: aload_0
+       1: getfield      #260                // Field resizable:Z
+       4: iload_1
+       5: if_icmpne     9
+       8: return
+       9: aload_0
+      10: iconst_0
+      11: putfield      #230                // Field resized:Z
+      14: aload_0
+      15: iload_1
+      16: putfield      #260                // Field resizable:Z
+      19: aload_0
+      20: getfield      #15                 // Field hwnd:J
+      23: bipush        -16
+      25: invokestatic  #261                // Method getWindowLongPtr:(JI)J
+      28: l2i
+      29: istore_2
+      30: aload_0
+      31: getfield      #15                 // Field hwnd:J
+      34: bipush        -20
+      36: invokestatic  #261                // Method getWindowLongPtr:(JI)J
+      39: l2i
+      40: istore_3
+      41: aload_0
+      42: getfield      #15                 // Field hwnd:J
+      45: bipush        -16
+      47: iload_1
+      48: ifeq          65
+      51: invokestatic  #12                 // Method org/lwjgl/opengl/Display.isFullscreen:()Z
+      54: ifne          65
+      57: iload_2
+      58: ldc_w         #262                // int 327680
+      61: ior
+      62: goto          70
+      65: iload_2
+      66: ldc_w         #263                // int -327681
+      69: iand
+      70: dup
+      71: istore_2
+      72: i2l
+      73: invokestatic  #264                // Method setWindowLongPtr:(JIJ)J
+      76: pop2
+      77: aload_0
+      78: getfield      #15                 // Field hwnd:J
+      81: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      84: invokestatic  #94                 // Method getGlobalClientRect:(JLorg/lwjgl/opengl/WindowsDisplay$Rect;)V
+      87: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      90: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+      93: invokevirtual #95                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyToBuffer:(Ljava/nio/IntBuffer;)V
+      96: aload_0
+      97: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+     100: iload_2
+     101: iconst_0
+     102: iload_3
+     103: invokespecial #265                // Method adjustWindowRectEx:(Ljava/nio/IntBuffer;IZI)Z
+     106: pop
+     107: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     110: getstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+     113: invokevirtual #56                 // Method org/lwjgl/opengl/WindowsDisplay$Rect.copyFromBuffer:(Ljava/nio/IntBuffer;)V
+     116: aload_0
+     117: getfield      #15                 // Field hwnd:J
+     120: lconst_0
+     121: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     124: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+     127: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     130: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+     133: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     136: getfield      #57                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.right:I
+     139: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     142: getfield      #58                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.left:I
+     145: isub
+     146: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     149: getfield      #60                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.bottom:I
+     152: getstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+     155: getfield      #61                 // Field org/lwjgl/opengl/WindowsDisplay$Rect.top:I
+     158: isub
+     159: ldc2_w        #266                // long 36l
+     162: invokestatic  #268                // Method setWindowPos:(JJIIIIJ)Z
+     165: pop
+     166: aload_0
+     167: invokespecial #40                 // Method updateWidthAndHeight:()V
+     170: return
+
+  private native boolean adjustWindowRectEx(java.nio.IntBuffer, int, boolean, int);
+
+  public boolean wasResized();
+    Code:
+       0: aload_0
+       1: getfield      #230                // Field resized:Z
+       4: ifeq          14
+       7: aload_0
+       8: iconst_0
+       9: putfield      #230                // Field resized:Z
+      12: iconst_1
+      13: ireturn
+      14: iconst_0
+      15: ireturn
+
+  public float getPixelScaleFactor();
+    Code:
+       0: fconst_1
+       1: freturn
+
+  static java.util.concurrent.atomic.AtomicBoolean access$100(org.lwjgl.opengl.WindowsDisplay);
+    Code:
+       0: aload_0
+       1: getfield      #3                  // Field parent_focused:Ljava/util/concurrent/atomic/AtomicBoolean;
+       4: areturn
+
+  static void access$200(org.lwjgl.opengl.WindowsDisplay);
+    Code:
+       0: aload_0
+       1: invokespecial #2                  // Method clearAWTFocus:()V
+       4: return
+
+  static java.awt.Canvas access$300(org.lwjgl.opengl.WindowsDisplay);
+    Code:
+       0: aload_0
+       1: getfield      #1                  // Field parent:Ljava/awt/Canvas;
+       4: areturn
+
+  static {};
+    Code:
+       0: iconst_4
+       1: invokestatic  #269                // Method org/lwjgl/BufferUtils.createIntBuffer:(I)Ljava/nio/IntBuffer;
+       4: putstatic     #53                 // Field rect_buffer:Ljava/nio/IntBuffer;
+       7: new           #270                // class org/lwjgl/opengl/WindowsDisplay$Rect
+      10: dup
+      11: aconst_null
+      12: invokespecial #271                // Method org/lwjgl/opengl/WindowsDisplay$Rect."<init>":(Lorg/lwjgl/opengl/WindowsDisplay$1;)V
+      15: putstatic     #55                 // Field rect:Lorg/lwjgl/opengl/WindowsDisplay$Rect;
+      18: ldc_w         #272                // class org/lwjgl/opengl/WindowsDisplay
+      21: ldc_w         #273                // String handleMessage
+      24: iconst_5
+      25: anewarray     #274                // class java/lang/Class
+      28: dup
+      29: iconst_0
+      30: getstatic     #275                // Field java/lang/Long.TYPE:Ljava/lang/Class;
+      33: aastore
+      34: dup
+      35: iconst_1
+      36: getstatic     #276                // Field java/lang/Integer.TYPE:Ljava/lang/Class;
+      39: aastore
+      40: dup
+      41: iconst_2
+      42: getstatic     #275                // Field java/lang/Long.TYPE:Ljava/lang/Class;
+      45: aastore
+      46: dup
+      47: iconst_3
+      48: getstatic     #275                // Field java/lang/Long.TYPE:Ljava/lang/Class;
+      51: aastore
+      52: dup
+      53: iconst_4
+      54: getstatic     #275                // Field java/lang/Long.TYPE:Ljava/lang/Class;
+      57: aastore
+      58: invokevirtual #277                // Method java/lang/Class.getDeclaredMethod:(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+      61: astore_0
+      62: aload_0
+      63: invokestatic  #278                // Method setWindowProc:(Ljava/lang/reflect/Method;)V
+      66: goto          79
+      69: astore_0
+      70: new           #280                // class java/lang/RuntimeException
+      73: dup
+      74: aload_0
+      75: invokespecial #281                // Method java/lang/RuntimeException."<init>":(Ljava/lang/Throwable;)V
+      78: athrow
+      79: return
+    Exception table:
+       from    to  target type
+          18    66    69   Class java/lang/NoSuchMethodException
+}

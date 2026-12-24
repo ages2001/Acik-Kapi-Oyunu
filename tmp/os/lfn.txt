@@ -1,0 +1,5 @@
+CDIRES~1	CdiResource
+DISKIN~1.EXE	DiskInfo32.exe
+DISKINFO.INI	DiskInfo.ini
+DISKIN~1.TMP	DiskInfo32.tmp
+SMART	Smart

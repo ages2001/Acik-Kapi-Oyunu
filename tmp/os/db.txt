@@ -1,0 +1,553 @@
+    108 started C:\REXAPPS\REX\REXLDR.EXE "C:\Program Files\Notepad++\notepad++.exe"
+    179 process ffff966d at 00400000, thread ffffc675
+    245 load   bff30000-bff55000 GDI32.dll
+    268 load   bff60000-bff6f000 USER32.dll
+    302 load   bff70000-bffd8000 KERNEL32.dll
+    323 load   bfef0000-bfef8000 ADVAPI32.dll
+    380 breakpoint at KERNEL32.dll+6693
+   1305 load   7fd80000-7fdc5000 MSVCRT20.dll
+   1346 load   7fd00000-7fd36000 RPCRT4.dll
+   1539 load   bff00000-bff30000 COMCTL32.dll
+   2417 load   00810000-00816000 IMM32.dll
+   2841 load   7ff60000-7ffe6000 ole32.dll
+   3130 load   7ff20000-7ff5f000 OLEAUT32.dll
+   8547 process fffff46d at 00400000, thread fffd6101
+   8679 load   7ff20000-7ff5f000 OLEAUT32.dll
+   8716 process ffff966d ends, code 0
+   8962 load   7fd00000-7fd36000 RPCRT4.dll
+   9062 load   7fd80000-7fdc5000 MSVCRT20.dll
+   9127 load   7ff60000-7ffe6000 ole32.dll
+   9199 load   bff00000-bff30000 COMCTL32.dll
+   9293 load   7fe00000-7fecb000 SHELL32.dll
+   9381 load   7c0d0000-7c136000 shlwapi.dll
+   9433 load   79840000-7987e000 usp10.dll
+   9455 load   00de0000-00e24000 REXCORE.dll
+   9505 load   00dc0000-00ddf000 REXUNI.dll
+   9546 load   bff60000-bff6f000 USER32.dll
+   9586 load   bff30000-bff55000 GDI32.dll
+   9652 load   00b90000-00dbf000 REXSHIM.dll
+   9817 load   7c4e0000-7c53c000 msvcrt.dll
+   9858 load   00b80000-00b86000 IMM32.dll
+   9921 load   bfef0000-bfef8000 ADVAPI32.dll
+   9986 load   bff70000-bffd8000 KERNEL32.dll
+  10037 load   bfee0000-bfee6000 NTDLL.dll
+  10147 load   7bdd0000-7beea000 comctl32.dll
+  10298 breakpoint at KERNEL32.dll+6693
+  12938 thread fffd24d1 starts at EXE+5deb0
+  13047 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd24d1]
+  13047      eax e30000 ebx 0 ecx 0 edx 0 esi 81920164 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  13139      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+82c7 KERNEL32.dll+82c7 KERNEL32.dll+8028 KERNEL32.dll+8499 KERNEL32.dll+4277 KERNEL32.dll+82c7 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952 KERNEL32.dll+173d8 KERNEL32.dll+8208 KERNEL32.dll+8499 KERNEL32.dll+42fe
+  13173 thread fffd24d1 ends, code 0
+  30253 thread fffd2635 starts at EXE+5deb0
+  30272 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd2635]
+  30272      eax e30000 ebx 0 ecx 0 edx 0 esi 81920408 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  30349      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+  30369 thread fffd2635 ends, code 0
+  30859 thread fffd204d starts at EXE+5deb0
+  30898 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd204d]
+  30917      eax e30000 ebx 0 ecx 0 edx 0 esi 81920600 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  31012      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+  31022 thread fffd204d ends, code 0
+  31078 thread fffd2265 starts at EXE+5deb0
+  31097 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd2265]
+  31097      eax e30000 ebx 0 ecx 0 edx 0 esi 819207d8 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  31203      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+  31204 thread fffd2265 ends, code 0
+  31260 thread fffd2c7d starts at EXE+5deb0
+  31299 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd2c7d]
+  31299      eax e30000 ebx 0 ecx 0 edx 0 esi 819209d0 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  31396      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+  31406 thread fffd2c7d ends, code 0
+  31482 thread fffd2e75 starts at EXE+5deb0
+  31520 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd2e75]
+  31535      eax e30000 ebx 0 ecx 0 edx 0 esi 81920bc8 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  31616      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+82c7 KERNEL32.dll+8028 KERNEL32.dll+8499 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+  31628 thread fffd2e75 ends, code 0
+  31669 thread fffd288d starts at EXE+5deb0
+  31698 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd288d]
+  31698      eax e30000 ebx 0 ecx 0 edx 0 esi 81920dc0 edi 7c4e0000 ebp 12cfc54 esp 12cfc30
+  31847      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+  31863 thread fffd288d ends, code 0
+  31942 thread fffd2a85 starts at EXE+5deb0
+  31961 thread fffd2a85 ends, code 0
+  32065 thread fffd349d starts at EXE+5deb0
+  32107 thread fffd349d ends, code 0
+  34222 thread fffd3669 starts at EXE+5deb0
+  34260 thread fffd3669 ends, code 0
+  34556 thread fffd3061 starts at EXE+5deb0
+  34586 thread fffd3061 ends, code 0
+  34612 thread fffd3279 starts at EXE+5deb0
+  34639 thread fffd3279 ends, code 0
+  34853 thread fffd3c71 starts at EXE+5deb0
+  34911 thread fffd3c71 ends, code 0
+  34977 thread fffd3e89 starts at EXE+5deb0
+  35025 thread fffd3e89 ends, code 0
+  67869 thread ffff88f5 starts at EXE+5deb0
+  67900 thread ffff88f5 ends, code 0
+  68061 thread fffd3881 starts at EXE+5deb0
+  68073 thread fffd3881 ends, code 0
+  68105 thread fffd3ab9 starts at EXE+5deb0
+  68117 thread fffd3ab9 ends, code 0
+  68281 process fffd07b5 at 00400000, thread fffd0385
+  68323 load   bff30000-bff55000 GDI32.dll
+  68348 load   bff60000-bff6f000 USER32.dll
+  68394 load   bff70000-bffd8000 KERNEL32.dll
+  68434 load   bfef0000-bfef8000 ADVAPI32.dll
+  68446 breakpoint at KERNEL32.dll+6693
+  69809 load   00b80000-00b86000 IMM32.dll
+  69819 unload 00b80000 IMM32.dll
+  69931 load   7fd00000-7fd36000 RPCRT4.dll
+  69988 load   7fd80000-7fdc5000 MSVCRT20.dll
+  70047 load   7ff60000-7ffe6000 ole32.dll
+  71190 unload 7ff60000 ole32.dll
+  71283 unload 7fd00000 RPCRT4.dll
+  71314 unload 7fd80000 MSVCRT20.dll
+  71554 load   7fd00000-7fd36000 RPCRT4.dll
+  71678 load   7fd80000-7fdc5000 MSVCRT20.dll
+  71775 load   7ff60000-7ffe6000 ole32.dll
+  71847 load   7ff20000-7ff5f000 OLEAUT32.dll
+  72126 unload 7ff20000 OLEAUT32.dll
+  72181 unload 7ff60000 ole32.dll
+  72219 unload 7fd00000 RPCRT4.dll
+  72230 unload 7fd80000 MSVCRT20.dll
+  72338 load   7fd00000-7fd36000 RPCRT4.dll
+  72445 load   7fd80000-7fdc5000 MSVCRT20.dll
+  72568 load   7ff60000-7ffe6000 ole32.dll
+  72682 load   7ff00000-7ff20000 oledlg.dll
+  72986 unload 7ff00000 oledlg.dll
+  73005 unload 7ff60000 ole32.dll
+  73046 unload 7fd00000 RPCRT4.dll
+  73062 unload 7fd80000 MSVCRT20.dll
+  74035 load   bfe60000-bfe70000 WINMM.dll
+  74131 load   7e950000-7e969000 MSACM32.dll
+  74645 unload bfe60000 WINMM.dll
+  74663 unload 7e950000 MSACM32.dll
+  74976 load   7e950000-7e969000 MSACM32.dll
+  75079 load   7fd40000-7fd4f000 MPR.dll
+  75134 load   7f020000-7f026000 DCIMAN32.dll
+  75188 load   7fd80000-7fdc5000 MSVCRT20.dll
+  75259 load   7e8e0000-7e904000 MSVFW32.dll
+  75298 load   bfe60000-bfe70000 WINMM.dll
+  75353 load   bff00000-bff30000 COMCTL32.dll
+  75414 load   7fe00000-7fecb000 SHELL32.dll
+  75503 load   7fd50000-7fd7c000 CRTDLL.dll
+  75526 load   7f240000-7f258000 AVIFIL32.dll
+  75848 load   bfe50000-bfe56000 WOW32.dll
+  76017 unload 7f240000 AVIFIL32.dll
+  76113 unload bfe50000 WOW32.dll
+  76126 unload 7f020000 DCIMAN32.dll
+  76136 unload 7fd80000 MSVCRT20.dll
+  76148 unload bfe60000 WINMM.dll
+  76164 unload 7e8e0000 MSVFW32.dll
+  76173 unload 7e950000 MSACM32.dll
+  76826 load   7e2e0000-7e2f4000 WSOCK32.dll
+  77026 load   61000000-6101f000 URL.dll
+  77160 unload 61000000 URL.dll
+  77166 unload 7e2e0000 WSOCK32.dll
+  78389 load   7fed0000-7feeb000 comdlg32.dll
+  80189 load   bfee0000-bfee6000 NTDLL.dll
+  80412 load   7fd00000-7fd36000 RPCRT4.dll
+  80463 load   7fd80000-7fdc5000 MSVCRT20.dll
+  80519 load   7ff60000-7ffe6000 ole32.dll
+  80755 load   7ff20000-7ff5f000 OLEAUT32.dll
+  83545 load   00b80000-00b86000 IMM32.dll
+  83557 unload 00b80000 IMM32.dll
+  83689 load   7ff00000-7ff20000 oledlg.dll
+  83757 unload 7ff00000 oledlg.dll
+  84077 load   bfe60000-bfe70000 WINMM.dll
+  84769 load   7e950000-7e969000 MSACM32.dll
+  86018 unload bfe60000 WINMM.dll
+  86027 unload 7e950000 MSACM32.dll
+  86195 load   7e950000-7e969000 MSACM32.dll
+  86331 load   7f020000-7f026000 DCIMAN32.dll
+  86464 load   7e8e0000-7e904000 MSVFW32.dll
+  86507 load   bfe60000-bfe70000 WINMM.dll
+  86622 load   7f240000-7f258000 AVIFIL32.dll
+  86797 load   bfe50000-bfe56000 WOW32.dll
+  87168 unload 7f240000 AVIFIL32.dll
+  87274 unload bfe50000 WOW32.dll
+  87278 unload 7f020000 DCIMAN32.dll
+  87320 unload bfe60000 WINMM.dll
+  87332 unload 7e8e0000 MSVFW32.dll
+  87346 unload 7e950000 MSACM32.dll
+  88188 load   7e2e0000-7e2f4000 WSOCK32.dll
+  88386 load   61000000-6101f000 URL.dll
+  88482 unload 61000000 URL.dll
+  88506 unload 7e2e0000 WSOCK32.dll
+  93578 load   00b80000-00b86000 IMM32.dll
+  93608 unload 00b80000 IMM32.dll
+  93804 load   7ff00000-7ff20000 oledlg.dll
+  93866 unload 7ff00000 oledlg.dll
+  94871 load   bfe60000-bfe70000 WINMM.dll
+  94958 load   7e950000-7e969000 MSACM32.dll
+  95200 unload bfe60000 WINMM.dll
+  95239 unload 7e950000 MSACM32.dll
+  95500 load   7e950000-7e969000 MSACM32.dll
+  95651 load   7f020000-7f026000 DCIMAN32.dll
+  95789 load   7e8e0000-7e904000 MSVFW32.dll
+  95830 load   bfe60000-bfe70000 WINMM.dll
+  95903 load   7f240000-7f258000 AVIFIL32.dll
+  96137 load   bfe50000-bfe56000 WOW32.dll
+  96359 unload 7f240000 AVIFIL32.dll
+  96467 unload bfe50000 WOW32.dll
+  96558 unload 7f020000 DCIMAN32.dll
+  96603 unload bfe60000 WINMM.dll
+  96614 unload 7e8e0000 MSVFW32.dll
+  96654 unload 7e950000 MSACM32.dll
+  98221 load   7e2e0000-7e2f4000 WSOCK32.dll
+  98329 load   61000000-6101f000 URL.dll
+  98412 unload 61000000 URL.dll
+  98439 unload 7e2e0000 WSOCK32.dll
+ 101215 process fffd07b5 ends, code 0
+ 101557 process fffd0d9d at 00400000, thread fffd1509
+ 101574 load   bff30000-bff55000 GDI32.dll
+ 101617 load   bff60000-bff6f000 USER32.dll
+ 101656 load   bff70000-bffd8000 KERNEL32.dll
+ 101677 load   bfef0000-bfef8000 ADVAPI32.dll
+ 101680 breakpoint at KERNEL32.dll+6693
+ 103974 process fffd0d9d ends, code 1
+ 105573 thread fffd1201 starts at EXE+5deb0
+ 105756 thread fffd1201 ends, code 0
+ 106217 thread fffd1c39 starts at EXE+5deb0
+ 106303 thread fffd1c39 ends, code 0
+ 106570 thread fffd1701 starts at EXE+5deb0
+ 106612 thread fffd1701 ends, code 0
+ 106677 thread fffd1139 starts at EXE+5deb0
+ 106711 thread fffd1139 ends, code 0
+ 107160 thread fffd0f49 starts at EXE+5deb0
+ 107235 thread fffd0f49 ends, code 0
+ 107325 thread fffd0961 starts at EXE+5deb0
+ 107348 thread fffd0961 ends, code 0
+ 107457 thread fffd0b99 starts at EXE+5deb0
+ 107503 thread fffd0b99 ends, code 0
+ 108552 thread ffffcadd starts at EXE+5deb0
+ 108643 thread ffffcadd ends, code 0
+ 111590 process fffd0111 at 00400000, thread ffffd675
+ 111612 load   bff30000-bff55000 GDI32.dll
+ 111640 load   bff60000-bff6f000 USER32.dll
+ 111670 load   bff70000-bffd8000 KERNEL32.dll
+ 111686 load   bfef0000-bfef8000 ADVAPI32.dll
+ 111706 breakpoint at KERNEL32.dll+6693
+ 112588 load   00b80000-00b86000 IMM32.dll
+ 112599 unload 00b80000 IMM32.dll
+ 112716 load   7fd00000-7fd36000 RPCRT4.dll
+ 112749 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 112780 load   7ff60000-7ffe6000 ole32.dll
+ 112824 unload 7ff60000 ole32.dll
+ 112840 unload 7fd00000 RPCRT4.dll
+ 112859 unload 7fd80000 MSVCRT20.dll
+ 112899 load   7fd00000-7fd36000 RPCRT4.dll
+ 112942 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 113001 load   7ff60000-7ffe6000 ole32.dll
+ 113038 load   7ff20000-7ff5f000 OLEAUT32.dll
+ 113101 unload 7ff20000 OLEAUT32.dll
+ 113110 unload 7ff60000 ole32.dll
+ 113119 unload 7fd00000 RPCRT4.dll
+ 113134 unload 7fd80000 MSVCRT20.dll
+ 113213 load   7fd00000-7fd36000 RPCRT4.dll
+ 113302 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 113368 load   7ff60000-7ffe6000 ole32.dll
+ 113816 load   7ff00000-7ff20000 oledlg.dll
+ 114149 unload 7ff00000 oledlg.dll
+ 114178 unload 7ff60000 ole32.dll
+ 114193 unload 7fd00000 RPCRT4.dll
+ 114210 unload 7fd80000 MSVCRT20.dll
+ 115086 load   bfe60000-bfe70000 WINMM.dll
+ 115238 load   7e950000-7e969000 MSACM32.dll
+ 115908 unload bfe60000 WINMM.dll
+ 115993 unload 7e950000 MSACM32.dll
+ 116444 load   7e950000-7e969000 MSACM32.dll
+ 116485 load   7fd40000-7fd4f000 MPR.dll
+ 116517 load   7f020000-7f026000 DCIMAN32.dll
+ 116569 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 116616 load   7e8e0000-7e904000 MSVFW32.dll
+ 116650 load   bfe60000-bfe70000 WINMM.dll
+ 116677 load   bff00000-bff30000 COMCTL32.dll
+ 116731 load   7fe00000-7fecb000 SHELL32.dll
+ 116768 load   7fd50000-7fd7c000 CRTDLL.dll
+ 116805 load   7f240000-7f258000 AVIFIL32.dll
+ 116987 load   bfe50000-bfe56000 WOW32.dll
+ 117110 unload 7f240000 AVIFIL32.dll
+ 117144 unload bfe50000 WOW32.dll
+ 117153 unload 7f020000 DCIMAN32.dll
+ 117162 unload 7fd80000 MSVCRT20.dll
+ 117172 unload bfe60000 WINMM.dll
+ 117178 unload 7e8e0000 MSVFW32.dll
+ 117181 unload 7e950000 MSACM32.dll
+ 117765 load   7e2e0000-7e2f4000 WSOCK32.dll
+ 117876 load   61000000-6101f000 URL.dll
+ 117943 unload 61000000 URL.dll
+ 117944 unload 7e2e0000 WSOCK32.dll
+ 120413 process fffd0111 ends, code 0
+ 120605 load   6bbc0000-6bcc5000 REXDW.dll
+ 122143 thread ffffd211 starts at EXE+5deb0
+ 122274 thread ffffd211 ends, code 0
+ 122394 thread ffffdc49 starts at EXE+5deb0
+ 122477 thread ffffdc49 ends, code 0
+ 124761 thread ffffde61 starts at EXE+5deb0
+ 124850 thread ffffde61 ends, code 0
+ 124874 thread ffffd879 starts at EXE+5deb0
+ 124960 thread ffffd879 ends, code 0
+ 126332 thread ffffda71 starts at EXE+5deb0
+ 126373 thread ffffda71 ends, code 0
+ 126428 thread fffe2489 starts at EXE+5deb0
+ 126457 thread fffe2489 ends, code 0
+ 127446 first exception c0000005 at GDI32.dll+49d9, info 0 82459000  [fffd6101]
+ 127446      eax e000 ebx ad6 ecx 0 edx 10000 esi 105ba04 edi 18 ebp 105b970 esp 105b960
+ 127552      callers: KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+34938 comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a USER32.dll+241a USER32.dll+240e REXUNI.dll+759c REXUNI.dll+759c
+ 127571 first exception c0000005 at GDI32.dll+49d9, info 0 82499000  [fffd6101]
+ 127571      eax 105e000 ebx af6 ecx 0 edx b22 esi 105b998 edi 18 ebp 105b908 esp 105b8f8
+ 127672      callers: KERNEL32.dll+4277 KERNEL32.dll+678b comctl32.dll+2f574 REXUNI.dll+9682 KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+3496e comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a
+ 127943 first exception c0000005 at GDI32.dll+49d9, info 0 82499000  [fffd6101]
+ 127974      eax e000 ebx af6 ecx 0 edx 5e2 esi 105ba04 edi 18 ebp 105b970 esp 105b960
+ 128085      callers: KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+34938 comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a USER32.dll+241a USER32.dll+240e REXUNI.dll+759c REXUNI.dll+759c
+ 128101 first exception c0000005 at GDI32.dll+49d9, info 0 82459000  [fffd6101]
+ 128101      eax 105e000 ebx ad6 ecx 0 edx b1a esi 105b998 edi 18 ebp 105b908 esp 105b8f8
+ 128189      callers: KERNEL32.dll+4277 KERNEL32.dll+678b comctl32.dll+2f574 REXUNI.dll+9682 KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+3496e comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a
+ 128537 first exception c0000005 at GDI32.dll+49d9, info 0 82459000  [fffd6101]
+ 128543      eax e000 ebx ad6 ecx 0 edx 5e2 esi 105ba04 edi 18 ebp 105b970 esp 105b960
+ 128735      callers: KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+34938 comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a USER32.dll+241a USER32.dll+240e REXUNI.dll+759c REXUNI.dll+759c
+ 128763 first exception c0000005 at GDI32.dll+49d9, info 0 82499000  [fffd6101]
+ 128763      eax 105e000 ebx af6 ecx 0 edx b1a esi 105b998 edi 18 ebp 105b908 esp 105b8f8
+ 128927      callers: KERNEL32.dll+4277 KERNEL32.dll+678b comctl32.dll+2f574 REXUNI.dll+9682 KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+3496e comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a
+ 129133 first exception c0000005 at GDI32.dll+49d9, info 0 82499000  [fffd6101]
+ 129152      eax e000 ebx af6 ecx 0 edx 5e2 esi 105ba04 edi 18 ebp 105b970 esp 105b960
+ 129298      callers: KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+34938 comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+1b19c2 EXE+1b1402 KERNEL32.dll+2999 EXE+81cd8 EXE+c34a4 EXE+f3878 REXUNI.dll+d06b EXE+ed25c EXE+f3878 REXCORE.dll+8012 REXCORE.dll+8012 REXSHIM.dll+89870 KERNEL32.dll+8208 USER32.dll+241a USER32.dll+241a USER32.dll+240e REXUNI.dll+759c REXUNI.dll+759c
+ 143157 thread fffe23e9 starts at EXE+5deb0
+ 143265 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffe23e9]
+ 143293      eax e30000 ebx 0 ecx 0 edx 0 esi 8191065c edi 7c4e0000 ebp 16cfc54 esp 16cfc30
+ 143416      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+82c7 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952 KERNEL32.dll+173d8
+ 143512 thread fffe23e9 ends, code 0
+ 143574 thread fffe2201 starts at EXE+5deb0
+ 143600 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffe2201]
+ 143630      eax e30000 ebx 0 ecx 0 edx 0 esi 81910834 edi 7c4e0000 ebp 16cfc54 esp 16cfc30
+ 143755      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+82c7 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952 KERNEL32.dll+173d8
+ 143771 thread fffe2201 ends, code 0
+ 147454 thread fffe2c39 starts at EXE+5deb0
+ 147497 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffe2c39]
+ 147497      eax e30000 ebx 0 ecx 0 edx 0 esi 81910a0c edi 7c4e0000 ebp 16cfc54 esp 16cfc30
+ 147615      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+ 147623 thread fffe2c39 ends, code 0
+ 147661 thread fffe2e51 starts at EXE+5deb0
+ 147719 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffe2e51]
+ 147719      eax e30000 ebx 0 ecx 0 edx 0 esi 81910be4 edi 7c4e0000 ebp 16cfc54 esp 16cfc30
+ 147803      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+ 147812 thread fffe2e51 ends, code 0
+ 148033 thread fffe2889 starts at EXE+5deb0
+ 148076 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffe2889]
+ 148076      eax e30000 ebx 0 ecx 0 edx 0 esi 81910dbc edi 7c4e0000 ebp 16cfc54 esp 16cfc30
+ 148195      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 KERNEL32.dll+9666 KERNEL32.dll+4277 KERNEL32.dll+9682 KERNEL32.dll+971d KERNEL32.dll+4277 KERNEL32.dll+9742 KERNEL32.dll+4277 KERNEL32.dll+12be4 KERNEL32.dll+12c02 KERNEL32.dll+82e3 KERNEL32.dll+8028 KERNEL32.dll+25ebc KERNEL32.dll+b942 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+17952
+ 148219 thread fffe2889 ends, code 0
+ 148778 process fffe2aa1 at 00400000, thread fffe3651
+ 148841 load   bff30000-bff55000 GDI32.dll
+ 148876 load   bff60000-bff6f000 USER32.dll
+ 148944 load   bff70000-bffd8000 KERNEL32.dll
+ 148969 load   bfef0000-bfef8000 ADVAPI32.dll
+ 148992 breakpoint at KERNEL32.dll+6693
+ 149692 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 149765 load   7fd00000-7fd36000 RPCRT4.dll
+ 149883 load   bff00000-bff30000 COMCTL32.dll
+ 150061 load   00b80000-00b86000 IMM32.dll
+ 150187 load   7ff60000-7ffe6000 ole32.dll
+ 150297 load   7ff20000-7ff5f000 OLEAUT32.dll
+ 151825 load   7ff00000-7ff20000 oledlg.dll
+ 151892 unload 7ff00000 oledlg.dll
+ 152274 load   bfe60000-bfe70000 WINMM.dll
+ 152384 load   7e950000-7e969000 MSACM32.dll
+ 152673 unload bfe60000 WINMM.dll
+ 152700 unload 7e950000 MSACM32.dll
+ 153245 load   7e950000-7e969000 MSACM32.dll
+ 153304 load   7fd40000-7fd4f000 MPR.dll
+ 153379 load   7f020000-7f026000 DCIMAN32.dll
+ 153465 load   7e8e0000-7e904000 MSVFW32.dll
+ 153538 load   bfe60000-bfe70000 WINMM.dll
+ 153634 load   7fe00000-7fecb000 SHELL32.dll
+ 153718 load   7fd50000-7fd7c000 CRTDLL.dll
+ 153806 load   7f240000-7f258000 AVIFIL32.dll
+ 154165 load   bfe50000-bfe56000 WOW32.dll
+ 154430 unload 7f240000 AVIFIL32.dll
+ 154518 unload bfe50000 WOW32.dll
+ 154570 unload 7f020000 DCIMAN32.dll
+ 154609 unload bfe60000 WINMM.dll
+ 154623 unload 7e8e0000 MSVFW32.dll
+ 154636 unload 7e950000 MSACM32.dll
+ 155566 load   7e2e0000-7e2f4000 WSOCK32.dll
+ 155715 load   61000000-6101f000 URL.dll
+ 155842 unload 61000000 URL.dll
+ 155845 unload 7e2e0000 WSOCK32.dll
+ 157172 load   7fed0000-7feeb000 comdlg32.dll
+ 161527 process fffe2aa1 ends, code 0
+ 161713 load   10000000-10024000 NppExport.dll
+ 162770 process fffe0cc5 at 00400000, thread fffe0895
+ 162814 load   bff30000-bff55000 GDI32.dll
+ 162870 load   bff60000-bff6f000 USER32.dll
+ 162922 load   bff70000-bffd8000 KERNEL32.dll
+ 162956 load   bfef0000-bfef8000 ADVAPI32.dll
+ 162973 breakpoint at KERNEL32.dll+6693
+ 163398 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 163475 load   7fd00000-7fd36000 RPCRT4.dll
+ 163739 load   bff00000-bff30000 COMCTL32.dll
+ 163863 load   00b80000-00b86000 IMM32.dll
+ 163994 load   7ff60000-7ffe6000 ole32.dll
+ 164122 load   7ff20000-7ff5f000 OLEAUT32.dll
+ 165344 load   7ff00000-7ff20000 oledlg.dll
+ 165376 unload 7ff00000 oledlg.dll
+ 165609 load   bfe60000-bfe70000 WINMM.dll
+ 165664 load   7e950000-7e969000 MSACM32.dll
+ 165824 unload bfe60000 WINMM.dll
+ 165833 unload 7e950000 MSACM32.dll
+ 166065 load   7e950000-7e969000 MSACM32.dll
+ 166119 load   7fd40000-7fd4f000 MPR.dll
+ 166161 load   7f020000-7f026000 DCIMAN32.dll
+ 166241 load   7e8e0000-7e904000 MSVFW32.dll
+ 166285 load   bfe60000-bfe70000 WINMM.dll
+ 166394 load   7fe00000-7fecb000 SHELL32.dll
+ 166501 load   7fd50000-7fd7c000 CRTDLL.dll
+ 166585 load   7f240000-7f258000 AVIFIL32.dll
+ 166836 load   bfe50000-bfe56000 WOW32.dll
+ 167216 unload 7f240000 AVIFIL32.dll
+ 167326 unload bfe50000 WOW32.dll
+ 167393 unload 7f020000 DCIMAN32.dll
+ 167423 unload bfe60000 WINMM.dll
+ 167426 unload 7e8e0000 MSVFW32.dll
+ 167440 unload 7e950000 MSACM32.dll
+ 168033 load   7e2e0000-7e2f4000 WSOCK32.dll
+ 168138 load   61000000-6101f000 URL.dll
+ 168233 unload 61000000 URL.dll
+ 168246 unload 7e2e0000 WSOCK32.dll
+ 170282 process fffe0cc5 ends, code 0
+ 170556 load   015c0000-015e0000 mimeTools.dll
+ 172404 process fffe64e5 at 00400000, thread fffe60dd
+ 172539 load   bff30000-bff55000 GDI32.dll
+ 172751 load   bff60000-bff6f000 USER32.dll
+ 172928 load   bff70000-bffd8000 KERNEL32.dll
+ 173030 load   bfef0000-bfef8000 ADVAPI32.dll
+ 173080 breakpoint at KERNEL32.dll+6693
+ 174614 load   7fd80000-7fdc5000 MSVCRT20.dll
+ 174720 load   7fd00000-7fd36000 RPCRT4.dll
+ 175003 load   bff00000-bff30000 COMCTL32.dll
+ 175291 load   00b80000-00b86000 IMM32.dll
+ 175472 load   7ff60000-7ffe6000 ole32.dll
+ 175678 load   7ff20000-7ff5f000 OLEAUT32.dll
+ 178708 load   7ff00000-7ff20000 oledlg.dll
+ 179277 unload 7ff00000 oledlg.dll
+ 179636 load   bfe60000-bfe70000 WINMM.dll
+ 179796 load   7e950000-7e969000 MSACM32.dll
+ 180222 unload bfe60000 WINMM.dll
+ 180252 unload 7e950000 MSACM32.dll
+ 180695 load   7e950000-7e969000 MSACM32.dll
+ 180785 load   7fd40000-7fd4f000 MPR.dll
+ 180885 load   7f020000-7f026000 DCIMAN32.dll
+ 180994 load   7e8e0000-7e904000 MSVFW32.dll
+ 181088 load   bfe60000-bfe70000 WINMM.dll
+ 181266 load   7fe00000-7fecb000 SHELL32.dll
+ 181385 load   7fd50000-7fd7c000 CRTDLL.dll
+ 181485 load   7f240000-7f258000 AVIFIL32.dll
+ 182013 load   bfe50000-bfe56000 WOW32.dll
+ 182394 unload 7f240000 AVIFIL32.dll
+ 182522 unload bfe50000 WOW32.dll
+ 182557 unload 7f020000 DCIMAN32.dll
+ 182572 unload bfe60000 WINMM.dll
+ 182596 unload 7e8e0000 MSVFW32.dll
+ 182625 unload 7e950000 MSACM32.dll
+ 183903 load   7e2e0000-7e2f4000 WSOCK32.dll
+ 184026 load   61000000-6101f000 URL.dll
+ 184154 unload 61000000 URL.dll
+ 184180 unload 7e2e0000 WSOCK32.dll
+ 189767 process fffe64e5 ends, code 0
+ 191164 load   015e0000-0160c000 NppConverter.dll
+ 233683 first exception c0000005 at GDI32.dll+49d9, info 0 824c1000  [fffd6101]
+ 233683      eax 105e000 ebx c0e ecx 0 edx c26 esi 105b874 edi 18 ebp 105b7e4 esp 105b7d4
+ 233827      callers: KERNEL32.dll+4277 KERNEL32.dll+678b comctl32.dll+2f574 REXUNI.dll+9682 KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+3496e comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+b0cf1 EXE+b1343 KERNEL32.dll+4277 GDI32.dll+24c6 comctl32.dll+30e44 comctl32.dll+30e26 EXE+b2298 EXE+b09b8 EXE+b1a41 EXE+1b64ac KERNEL32.dll+2999 USER32.dll+23e8 EXE+c4f69 EXE+f3878
+ 234043 first exception c0000005 at GDI32.dll+49d9, info 0 824f1000  [fffd6101]
+ 234043      eax 105e000 ebx c26 ecx 0 edx c4a esi 105b874 edi 18 ebp 105b7e4 esp 105b7d4
+ 234172      callers: KERNEL32.dll+4277 KERNEL32.dll+678b comctl32.dll+2f574 REXUNI.dll+9682 KERNEL32.dll+2999 GDI32.dll+214f comctl32.dll+3496e comctl32.dll+34c27 comctl32.dll+3708e REXSHIM.dll+9a7d4 EXE+b0cf1 EXE+b135f KERNEL32.dll+4277 GDI32.dll+24c6 comctl32.dll+30e44 comctl32.dll+30e26 EXE+b2298 EXE+b09b8 EXE+b1a41 EXE+1b64ac KERNEL32.dll+2999 USER32.dll+23e8 EXE+c4f69 EXE+f3878
+ 318329 thread fffdbbdd starts at EXE+5deb0
+ 318408 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffdbbdd]
+ 318408      eax e30000 ebx 0 ecx 0 edx 0 esi 81929e70 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 318511      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 318533 thread fffdbbdd ends, code 0
+ 318564 thread fffd85f5 starts at EXE+5deb0
+ 318592 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd85f5]
+ 318600      eax e30000 ebx 0 ecx 0 edx 0 esi 8192a048 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 318664      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 318670 thread fffd85f5 ends, code 0
+ 318947 thread fffd842d starts at EXE+5deb0
+ 318973 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd842d]
+ 318987      eax e30000 ebx 0 ecx 0 edx 0 esi 8192a220 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 319087      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 319102 thread fffd842d ends, code 0
+ 319204 thread fffd8645 starts at EXE+5deb0
+ 319259 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd8645]
+ 319259      eax e30000 ebx 0 ecx 0 edx 0 esi 8192a3f8 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 319332      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 319344 thread fffd8645 ends, code 0
+ 319383 thread fffd807d starts at EXE+5deb0
+ 319413 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd807d]
+ 319425      eax e30000 ebx 0 ecx 0 edx 0 esi 8192a5d0 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 319493      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 319511 thread fffd807d ends, code 0
+ 319776 thread fffe21e1 starts at EXE+5deb0
+ 319824 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffe21e1]
+ 319836      eax e30000 ebx 0 ecx 0 edx 0 esi 81910454 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 319932      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 319935 thread fffe21e1 ends, code 0
+ 320031 thread fffd8f9d starts at EXE+5deb0
+ 320074 first exception c0000005 at KERNEL32.dll+6d9d, info 0 fffffffc  [fffd8f9d]
+ 320074      eax e30000 ebx 0 ecx 0 edx 0 esi 8192aab0 edi 7c4e0000 ebp 171fc54 esp 171fc30
+ 320159      callers: SHELL32.dll+9e11 msvcrt.dll+1026 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+b9b5 NppConverter.dll+f2c8 NppConverter.dll+cfed NppConverter.dll+cfd1 NppConverter.dll+d086 NppConverter.dll+d384 NppConverter.dll+d384 NppConverter.dll+cb0c NppConverter.dll+3e1d NppConverter.dll+40af NppConverter.dll+430b KERNEL32.dll+4277 KERNEL32.dll+678b KERNEL32.dll+67d8 KERNEL32.dll+ba11 KERNEL32.dll+4277 KERNEL32.dll+66ed KERNEL32.dll+67b2 KERNEL32.dll+4277 KERNEL32.dll+678b
+ 320179 thread fffd8f9d ends, code 0
+ 320223 thread fffd89b5 starts at EXE+5deb0
+ 320290 thread fffd89b5 ends, code 0
+ 320740 thread fffd8bed starts at EXE+5deb0
+ 320775 thread fffd8bed ends, code 0
+ 324217 thread fffd8a05 starts at EXE+5deb0
+ 324258 thread fffd8a05 ends, code 0
+ 329329 thread fffd96b9 starts at EXE+5deb0
+ 329504 thread fffd96b9 ends, code 0
+ 331913 thread fffd90d1 starts at REXSHIM.dll+b26f3
+ 334811 thread fffd9309 starts at EXE+5deb0
+ 334860 thread fffd9309 ends, code 0
+ 334984 thread fffd9d21 starts at EXE+5deb0
+ 335029 thread fffd9d21 ends, code 0
+ 335192 thread fffd9f59 starts at EXE+5deb0
+ 335231 thread fffd9f59 ends, code 0
+ 335369 thread fffd9971 starts at EXE+5deb0
+ 335411 thread fffd9971 ends, code 0
+ 335536 thread fffd9ba9 starts at EXE+5deb0
+ 335579 thread fffd9ba9 ends, code 0
+ 335714 thread fffde5c1 starts at EXE+5deb0
+ 335753 thread fffde5c1 ends, code 0
+ 335890 thread fffde7d9 starts at EXE+5deb0
+ 335945 thread fffde7d9 ends, code 0
+ 336083 thread fffde1d1 starts at EXE+5deb0
+ 336124 thread fffde1d1 ends, code 0
+ 336269 thread fffde3e9 starts at EXE+5deb0
+ 336334 thread fffde3e9 ends, code 0
+ 336415 thread fffd8215 starts at EXE+5deb0
+ 336442 thread fffd8215 ends, code 0
+ 336508 thread fffdee49 starts at EXE+5deb0
+ 336539 thread fffdee49 ends, code 0
+ 336607 thread fffde861 starts at EXE+5deb0
+ 336632 thread fffde861 ends, code 0
+ 336699 thread fffdea99 starts at EXE+5deb0
+ 336734 thread fffdea99 ends, code 0
+ 336806 thread fffdf4b1 starts at EXE+5deb0
+ 336838 thread fffdf4b1 ends, code 0
+ 336907 thread fffdf6e9 starts at EXE+5deb0
+ 336934 thread fffdf6e9 ends, code 0
+ 337019 thread fffdf101 starts at EXE+5deb0
+ 337038 thread fffdf101 ends, code 0
+ 337110 thread fffdf339 starts at EXE+5deb0
+ 337154 thread fffdf339 ends, code 0
+ 337226 thread fffdfd51 starts at EXE+5deb0
+ 337255 thread fffdfd51 ends, code 0
+ 337366 thread fffdff89 starts at EXE+5deb0
+ 337395 thread fffdff89 ends, code 0
+ 337468 thread fffdf9a1 starts at EXE+5deb0
+ 337497 thread fffdf9a1 ends, code 0
+ 337602 thread fffdfbb9 starts at EXE+5deb0
+ 337636 thread fffdfbb9 ends, code 0
+ 337731 thread fffdc5b1 starts at EXE+5deb0
+ 337758 thread fffdc5b1 ends, code 0
+ 338105 thread fffdc7c9 starts at EXE+dfe10

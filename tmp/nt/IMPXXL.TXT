@@ -1,0 +1,11 @@
+imports gdi32.dll        3 functions, 0 empty
+imports advapi32.dll     7 functions, 0 empty
+imports user32.dll      35 functions, 0 empty
+imports d3d9.dll         1 functions, 0 empty
+imports dinput8.dll      1 functions, 0 empty
+imports winmm.dll        2 functions, 0 empty
+imports ole32.dll        6 functions, 0 empty
+imports dsound.dll       1 functions, 0 empty
+imports kernel32.dll   113 functions, 0 empty
+run time: d3d9.dll!Direct3DShaderValidatorCreate9 NOT FOUND
+Asterix & Obelix XXL: import table 9 DLLs, 169 functions, 0 empty; at run time 2 DLLs, 3 functions, 1 not found

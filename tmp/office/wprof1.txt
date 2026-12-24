@@ -1,0 +1,119 @@
+D:\O12\SETUP.EXE cr3=0f914000 tid 79 stack 126000-130000
+24.8 s {'waiting': 104, 'in the kernel': 132, 'running': 58, 'waiting, machine idle': 6}
+--- on the stack
+ 69.7% OSETUP.DLL+1bae5f
+ 69.3% OSETUP.DLL+1bae84
+ 68.7% OSETUP.DLL+23b290
+ 68.3% NTDLL!CsrClientSendMessage
+ 66.7% OSETUP.DLL+1a9dd9
+ 64.3% NTDLL!RtlFreeHeap
+ 54.0% OSETUP.DLL+1ba4cc
+ 51.7% OSETUP.DLL+26df8d
+ 49.3% OSETUP.DLL+1c4f9f
+ 48.0% OSETUP.DLL+26b574
+ 47.7% OSETUP.DLL+23c6d1
+ 47.3% NTDLL!RtlNtStatusToDosError
+ 47.0% OSETUP.DLL+23d07b
+ 46.7% OSETUP.DLL+26ab9c
+ 46.3% REXSHIM!memcmp_
+ 46.0% REXSHIM!_rex_AlphaBlend@44
+ 45.7% REXSHIM!_rex_GdiAlphaBlend@44
+ 43.7% REXSHIM!_rex_User32InitializeImmEntryTable@4
+ 43.0% OSETUP.DLL+1ba405
+ 43.0% OSETUP.DLL+1c827a
+ 42.0% OSETUP.DLL+23d847
+ 42.0% USER32!?
+ 40.0% OSETUP.DLL+1c90c5
+ 39.7% OSETUP.DLL+1ddc17
+ 39.7% OSETUP.DLL+23b3b6
+ 38.3% GDI32!SelectObject
+ 36.7% OSETUP.DLL+1c7199
+ 36.3% GDI32!ExtSelectClipRgn
+ 34.7% GDI32!ExtTextOutW
+ 32.3% OSETUP.DLL+1c900e
+ 30.3% OSETUP.DLL+23d7db
+ 30.3% USER32!TranslateAcceleratorW
+ 30.3% NTDLL!CsrpProcessCallbackRequest
+ 30.3% OSETUP.DLL+1a34c9
+ 30.3% OSETUP.DLL+1a3558
+ 30.3% USER32!ShowWindow
+ 30.3% OSETUP.DLL+132905
+ 30.3% OSETUP.DLL+18bae5
+ 30.3% OSETUP.DLL+17800f
+ 30.3% OSETUP.DLL+18ba1b
+ 30.3% OSETUP.DLL+18ba24
+ 30.3% OSETUP.DLL+1796c5
+ 30.3% OSETUP.DLL+1796fe
+ 30.0% GDI32!GdiAssociateObject
+ 23.7% NTDLL!LdrGetProcedureAddress
+ 22.3% USER32!DispatchMessageW
+ 22.3% OSETUP.DLL+1a2764
+ 22.0% OSETUP.DLL+249015
+ 21.7% USER32!InvalidateRect
+ 19.0% USER32!GetClientRect
+ 19.0% OSETUP.DLL+26e3a0
+ 19.0% OSETUP.DLL+1523d9
+ 18.7% OSETUP.DLL+26e381
+ 16.7% OSETUP.DLL+1c751c
+ 16.3% OSETUP.DLL+1267b7
+ 15.3% OSETUP.DLL+2404b5
+ 14.3% OSETUP.DLL+23d20b
+ 14.3% OSETUP.DLL+23c9e6
+ 14.0% REXSHIM!_rex_SelectObject@8
+ 13.7% OSETUP.DLL+23d8f4
+ 13.7% OSETUP.DLL+23d7fd
+ 12.3% OSETUP.DLL+1dd8ed
+ 12.3% OSETUP.DLL+267f37
+ 11.7% GDI32!GdiReleaseLocalDC
+ 11.3% OSETUP.DLL+1c71c7
+ 11.3% OSETUP.DLL+246f6e
+ 11.3% OSETUP.DLL+23d8e0
+ 11.3% REXSHIM!rexsh_bm_get32_
+ 11.3% REXSHIM!_rex_CreateFileW@28
+ 11.3% NTDLL!LdrUnloadDll
+--- called from
+ 25.3% OSETUP.DLL+1c7199
+  8.0% OSETUP.DLL+247777
+  7.7% OSETUP.DLL+1c751c
+  7.0% OSETUP.DLL+1bae84
+  6.7% OSETUP.DLL+1a276d
+  4.7% OSETUP.DLL+1c71c7
+  4.7% OSETUP.DLL+1ba4cc
+  4.3% OSETUP.DLL+1a2764
+  2.7% OSETUP.DLL+2474e4
+  2.3% OSETUP.DLL+249015
+  2.3% OSETUP.DLL+19b928
+  2.0% OSETUP.DLL+2491a5
+  2.0% OSETUP.DLL+2474b7
+  1.7% OSETUP.DLL+1c5ae2
+--- innermost
+  7.0% NTDLL!CsrClientSendMessage < GDI32!SelectPalette < OSETUP.DLL+247777 < OSETUP.DLL+23d929 < USER32!? < USER32!InvalidateRect
+  6.7% NTDLL!CsrClientSendMessage < USER32!? < USER32!GetMessageW < OSETUP.DLL+1a276d < OSETUP.DLL+1a34c9 < OSETUP.DLL+1a3558
+  4.0% NTDLL!CsrClientSendMessage < USER32!? < USER32!GetClientRect < USER32!DispatchMessageW < OSETUP.DLL+1a2764 < OSETUP.DLL+1a34c9
+  2.3% NTDLL!CsrClientSendMessage < GDI32!SelectObject < REXSHIM!_rex_User32InitializeImmEntryTable@4 < OSETUP.DLL+1ba4cc < OSETUP.DLL+1bae84 < OSETUP.DLL+1c900e
+  2.3% NTDLL!CsrClientSendMessage < GDI32!SelectPalette < OSETUP.DLL+2474e4 < OSETUP.DLL+23d506 < OSETUP.DLL+1bae5f < OSETUP.DLL+1bae84
+  2.0% NTDLL!CsrClientSendMessage < USER32!? < USER32!InvalidateRect < OSETUP.DLL+249015 < OSETUP.DLL+23c9ae < OSETUP.DLL+23c92b
+  2.0% NTDLL!CsrClientSendMessage < GDI32!SelectObject < REXSHIM!_rex_User32InitializeImmEntryTable@4 < REXSHIM!memcmp_ < NTDLL!LdrGetProcedureAddress < REXSHIM!_rex_GdiAlphaBlend@44
+  2.0% REXSHIM!_rex_User32InitializeImmEntryTable@4 < REXSHIM!memcmp_ < NTDLL!LdrGetProcedureAddress < REXSHIM!_rex_GdiAlphaBlend@44 < REXSHIM!_rex_AlphaBlend@44 < OSETUP.DLL+1c7199
+  1.7% NTDLL!CsrClientSendMessage < GDI32!GdiGetLocalBrush < GDI32!GetObjectA < REXSHIM!__STOSB < REXSHIM!memcmp_ < REXSHIM!rexsh_bm_put32_
+  1.7% NTDLL!ZwQueryVirtualMemory < KERNEL32!VirtualQueryEx < KERNEL32!VirtualQuery < REXSHIM!_rex_RexCoCreateInstance@12 < REXSHIM!memcmp_ < NTDLL!RtlFreeHeap
+  1.7% NTDLL!CsrClientSendMessage < GDI32!GetTextExtentPointA < GDI32!CreateSolidBrush < OSETUP.DLL+1c5ae2 < OSETUP.DLL+1c7f01 < OSETUP.DLL+1c94b7
+  1.7% NTDLL!CsrClientSendMessage < GDI32!SelectObject < REXSHIM!_rex_User32InitializeImmEntryTable@4 < REXSHIM!memcmp_ < OSETUP.DLL+1bae84 < REXSHIM!_rex_GdiAlphaBlend@44
+  1.7% NTDLL!CsrClientSendMessage < GDI32!CreateCompatibleDC < OSETUP.DLL+2474b7 < OSETUP.DLL+23d506 < OSETUP.DLL+1bae5f < OSETUP.DLL+1bae84
+  1.3% NTDLL!CsrClientSendMessage < OSETUP.DLL+267c26 < OSETUP.DLL+267c49 < OSETUP.DLL+253dbf < OSETUP.DLL+2486f1 < OSETUP.DLL+23d966
+  1.3% NTDLL!CsrClientSendMessage < USER32!? < USER32!CsDrawTextW < USER32!DrawTextW < REXSHIM!_rex_OleUIUpdateLinksW@16 < OSETUP.DLL+19b928
+  1.3% NTDLL!CsrClientSendMessage < OSETUP.DLL+23d847 < USER32!? < USER32!InvalidateRect < OSETUP.DLL+249015 < OSETUP.DLL+26df8d
+  1.3% NTDLL!CsrClientSendMessage < USER32!? < USER32!EndPaint < OSETUP.DLL+2491a5 < OSETUP.DLL+2404b5 < USER32!TranslateAcceleratorW
+  1.3% NTDLL!CsrClientSendMessage < USER32!? < USER32!BeginPaint < OSETUP.DLL+249162 < OSETUP.DLL+26b574 < USER32!_GetWindowLong
+  1.0% REXSHIM!memcmp_ < REXSHIM!rexsh_bm_put32_ < REXSHIM!_rex_User32InitializeImmEntryTable@4 < NTDLL!LdrGetProcedureAddress < REXSHIM!_rex_GdiAlphaBlend@44 < REXSHIM!_rex_AlphaBlend@44
+  1.0% REXSHIM!memcmp_ < REXSHIM!rexsh_bm_get32_ < REXSHIM!_rex_User32InitializeImmEntryTable@4 < NTDLL!LdrGetProcedureAddress < REXSHIM!_rex_GdiAlphaBlend@44 < REXSHIM!_rex_AlphaBlend@44
+  1.0% NTDLL!CsrClientSendMessage < GDI32!SelectObject < REXSHIM!_rex_User32InitializeImmEntryTable@4 < REXSHIM!memcmp_ < OSETUP.DLL+1c751c < REXSHIM!_rex_GdiAlphaBlend@44
+  1.0% REXSHIM!memcmp_ < NTDLL!RtlFreeHeap < REXSHIM!rexsh_few_dc_ < NTDLL!LdrGetProcedureAddress < REXSHIM!rexsh_dib_pre_ < REXSHIM!_rex_GdiAlphaBlend@44
+  1.0% NTDLL!CsrClientSendMessage < GDI32!SelectObject < REXSHIM!memcmp_ < REXSHIM!rexsh_few_dc_ < OSETUP.DLL+1c7199 < REXSHIM!_rex_DeleteDC@4
+  1.0% NTDLL!CsrClientSendMessage < GDI32!GetTextExtentPointA < GDI32!CreateSolidBrush < OSETUP.DLL+1c5ac3 < OSETUP.DLL+1c7f01 < OSETUP.DLL+1c94b7
+  0.7% NTDLL!RtlAllocateHeap < KERNEL32!GetModuleHandleA < REXSHIM!memcmp_ < REXSHIM!_rex_User32InitializeImmEntryTable@4 < NTDLL!LdrGetProcedureAddress < REXSHIM!_rex_GdiAlphaBlend@44
+  0.7% NTDLL!CsrClientSendMessage < REXSHIM!_rex_OleUIUpdateLinksW@16 < OSETUP.DLL+193f6c < OSETUP.DLL+194054 < NTDLL!RtlFreeHeap < OSETUP.DLL+1ae16d
+  0.7% NTDLL!RtlFreeHeap < NTDLL!RtlQueryEnvironmentVariable < NTDLL!DbgUiContinue < NTDLL!RtlFreeAnsiString < NTDLL!RtlQueryEnvironmentVariable_U < KERNEL32!GetProcessTimes
+  0.7% NTDLL!ZwFreeVirtualMemory < GDI32!GdiGetLocalBrush < GDI32!GetObjectA < GDI32!CreatePen < GDI32!GetBitmapBits < REXSHIM!rexsh_bm_get32_
+  0.7% NTDLL!CsrClientSendMessage < GDI32!ExtTextOutW < GDI32!DeleteDC < REXSHIM!_rex_DeleteDC@4 < OSETUP.DLL+1c71c7 < REXSHIM!memcmp_
+  0.7% NTDLL!CsrClientSendMessage < USER32!? < USER32!EndPaint < OSETUP.DLL+2491a5 < OSETUP.DLL+2496ba < OSETUP.DLL+2497d2

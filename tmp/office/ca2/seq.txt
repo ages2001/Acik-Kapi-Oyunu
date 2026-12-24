@@ -1,0 +1,314 @@
+1	AdminToolsFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	AppDataFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	CommonFilesFolder.1887A514_D285_4653_98A1_6B7128517683	
+1	CommonFilesFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	CommonFilesFolder.5DF9D670_534C_4AB2_B0C6_FF0B0C448C29	
+1	CommonFilesFolder.783ECFD4_8EB3_4611_9A94_5E3DC31F586A	
+1	CommonFilesFolder.99741D6B_FCC2_4B3D_83AB_413A37786D04	
+1	CommonFilesFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	DesktopFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	ProgramFilesFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	ProgramFilesFolder.99741D6B_FCC2_4B3D_83AB_413A37786D04	
+1	ProgramFilesFolder.BB9BCD10_C507_4374_A5FC_3F04C705A420	
+1	ProgramFilesFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	ProgramMenuFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	ProgramMenuFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	SendToFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	StartMenuFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	StartMenuFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	StartupFolder.ED87AC8C_04A6_468A_BB7A_6D3221BF99A6	
+1	SystemFolder.63E949F6_03BC_5C40_FF1F_C8B3B9A1E18E	
+1	SystemFolder.66332652_9C28_58B1_FF1F_C8B3B9A1E18E	
+1	SystemFolder.68B7C6D9_1DF2_54C1_FF1F_C8B3B9A1E18E	
+1	SystemFolder.74FD3CE6_2A8D_0E9C_FF1F_C8B3B9A1E18E	
+1	SystemFolder.97F81AF1_0E47_DC99_FF1F_C8B3B9A1E18E	
+1	SystemFolder.98CB24AD_52FB_DB5F_FF1F_C8B3B9A1E18E	
+1	SystemFolder.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E	
+1	SystemFolder.D2730D3F_3C41_5884_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.3643236F_FC70_11D3_A536_0090278A1BB8	
+1	WindowsFolder.63E949F6_03BC_5C40_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.66332652_9C28_58B1_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.68B7C6D9_1DF2_54C1_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.74FD3CE6_2A8D_0E9C_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.97F81AF1_0E47_DC99_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.98CB24AD_52FB_DB5F_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.9BAE13A2_E7AF_D6C3_FF1F_C8B3B9A1E18E	
+1	WindowsFolder.D2730D3F_3C41_5884_FF1F_C8B3B9A1E18E	
+10	VerifyUnicodeInstallPathNameOk	NOT Installed AND NOT REMOVE~="ALL"
+11	SetOEM_NOCOST	(NOT Installed) AND REMOVE~<>"ALL" AND (OEM_ALL)
+11	SetOEM_NOJUNK	(NOT Installed) AND REMOVE~<>"ALL" AND (OEM_ALL)
+11	SetOEM_NOPREVIOUS	(NOT Installed) AND REMOVE~<>"ALL" AND (OEM_ALL)
+50	SetADDDEFAULT_AdvertisedInstall	ProductState=1 AND REMOVE~<>"ALL"
+50	SetSCANSOURCE_AdvertisedInstall	ProductState=1 AND REMOVE~<>"ALL"
+50	SetSCANSOURCE_RecacheReinstall	REINSTALL="ALL" AND REINSTALLMODE><"v"
+100	AbortMsi	LAUNCHEDBYSETUPEXE="0" AND NOT Installed AND REMOVE~<>"ALL" AND ProductState<>1
+101	SetISTABLETOS	
+101	SetSETUPHELPFILEDIR_BasedOnSETUPINTLDLLDIRECTORY	SETUPINTLDLLDIRECTORY
+101	SetSETUPPSSHELPFILEDIR_BasedOnSETUPINTLDLLDIRECTORY	SETUPINTLDLLDIRECTORY
+200	FindRelatedProducts	NOT OEM_NOPREVIOUS
+201	CheckOnTablet.90B92711_707E_4B8F_BC75_2D5171F9C340	1
+205	FindRelatedOPP	NOT Installed AND REMOVE~<>"ALL"
+250	ClearUserName	NOUSERNAME
+251	ClearCompanyName	NOCOMPANYNAME
+399	CA_SetSxSEnd_7.0_1_D7_ENTERPRISE_SAMPLES.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_1_MSDN7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_1_VS7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_1_VSA_SDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_1_VSSDKS.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_2_CRYSTALDECISIONS.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_2_DIA_SDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_2_FRAMEWORKSDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSEnd_7.0_4_VC7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_CRYSTALDECISIONS.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_D7_ENTERPRISE_SAMPLES.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_DIA_SDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_FRAMEWORKSDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_MSDN7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_VC7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_VS7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_VSA_SDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_0_VSSDKS.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_1_CRYSTALDECISIONS.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_1_DIA_SDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_1_FRAMEWORKSDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_1_VC7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_2_VC7.3643236F_FC70_11D3_A536_0090278A1BB8	
+399	CA_SetSxSProp_7.0_3_VC7.3643236F_FC70_11D3_A536_0090278A1BB8	
+400	AppSearch	NOT OEM_NOPREVIOUS
+401	CA_SetProductRelease_FrameworkSDK.3643236F_FC70_11D3_A536_0090278A1BB8	
+401	CA_SetProductRelease_VS7.3643236F_FC70_11D3_A536_0090278A1BB8	
+401	CA_Set_MDM70_FOUND.3643236F_FC70_11D3_A536_0090278A1BB8	
+401	CA_URTVersionCmd.3643236F_FC70_11D3_A536_0090278A1BB8	NOT URTVersion
+401	SetReleaseType	Installed AND (REMOVE~<>"ALL")
+401	SetSKULanguage_AppSearch	NOT SETUPEXEINSTALLUILANGUAGE AND APPSEARCH_SKULANGUAGE
+401	SetSKULanguage_Authored	NOT SETUPEXEINSTALLUILANGUAGE AND NOT APPSEARCH_SKULANGUAGE AND AUTHORED_SKULANGUAGE
+401	SetSKULanguage_Default	NOT SETUPEXEINSTALLUILANGUAGE AND NOT APPSEARCH_SKULANGUAGE AND NOT AUTHORED_SKULANGUAGE
+401	SetSKULanguage_Setupexe	SETUPEXEINSTALLUILANGUAGE
+401	UserInfo	NOT Installed AND REMOVE~<>"ALL"
+799	DcaRemoveSpawn	REMOVE~="ALL" AND LAUNCHEDBYSETUPEXE="0" AND NOT UPGRADINGPRODUCTCODE AND NOT NOREMOVESPAWN
+799	FormatFilesInUseTemplate	LAUNCHEDBYSETUPEXE
+799	HashSetupMetadataFiles	Installed AND REMOVE~<>"ALL"
+799	KillJotSysTrayCA	Installed AND ProductState <> INSTALLSTATE_ADVERTISED
+800	CostInitialize	
+800	RemoveOneNoteSearchProtocol	Installed AND REMOVE~="ALL"
+801	DcaRemoveSchedule	REMOVE~="ALL" AND (REMOVECATALYST OR NOT Privileged)
+801	DcaScanSource	SCANSOURCE AND NOT NOSCANSOURCE
+801	NsAuthzPlugin	
+810	ResolveSource	NOT Installed AND REMOVE~<>"ALL"
+826	OPCMigrateStartFolders	NOT DONOTMIGRATEUSERSETTINGS AND NOT REMOVE~="ALL" AND NOT OEM_NOPREVIOUS
+827	OPCCleanUpShortcuts	Installed AND (NOT Preselected OR REMOVE OR ADVERTISE)
+899	CA_ReserveNativeImageCost.3643236F_FC70_11D3_A536_0090278A1BB8	( NOT REMOVE )
+899	OfficeDataLockPermissions	
+900	FileCost	NOT OEM_NOCOST
+953	SetVSECommonFolder	VSCOMMONDIR AND NOT OEM_NOPREVIOUS
+999	CheckOnTablet.99741D6B_FCC2_4B3D_83AB_413A37786D04	
+999	ValidTOSVersion.99741D6B_FCC2_4B3D_83AB_413A37786D04	
+1000	CostFinalize	
+1001	CA_SetURTInstallDir	
+1001	CA_VIntegration_Exec_FrameworkSDK.3643236F_FC70_11D3_A536_0090278A1BB8	( FRAMEWORKSDK.3643236F_FC70_11D3_A536_0090278A1BB8_RO.3643236F_FC70_11D3_
+1001	CA_VIntegration_Exec_VS7.3643236F_FC70_11D3_A536_0090278A1BB8	( VS7.3643236F_FC70_11D3_A536_0090278A1BB8_RO.3643236F_FC70_11D3_A536_0090278A1BB8 
+1001	MigrateInfoPathSolutionHive	NOT Installed AND (&XDOCSFiles > 2) AND REMOVE~<>"ALL"
+1001	OPCSetRemoveFeatureList	(REMOVEPREVIOUS OR REMOVESAMEVERSION) AND NOT Installed AND REMOVE~<>"ALL" AND NOT OEM_NOPREVIOUS
+1001	SetSupportErrorTextOEM	NOT ERRORSUPPORTTEXT AND OEM
+1001	SetSupportErrorTextOEM_PERMISSION	NOT ERRORSUPPORTTEXT_PERMISSION AND OEM
+1001	SetSupportErrorTextOEM_PROBLEM	NOT ERRORSUPPORTTEXT_PROBLEM AND OEM
+1001	SetSupportErrorTextRetail	NOT ERRORSUPPORTTEXT AND NOT OEM
+1001	SetSupportErrorTextRetail_PERMISSION	NOT ERRORSUPPORTTEXT_PERMISSION AND NOT OEM
+1001	SetSupportErrorTextRetail_PROBLEM	NOT ERRORSUPPORTTEXT_PROBLEM AND NOT OEM
+1001	SqlFollowComponentsValidate.BB9BCD10_C507_4374_A5FC_3F04C705A420	
+1002	CAOffice10Fix1	NOT Installed AND REMOVE~<>"ALL"
+1012	CAMsInfoMofFileLoc	&MsInfoFiles = 3
+1050	SetIntlFeaturesLocal	NOT Preselected AND NOT Installed AND REMOVE~<>"ALL"
+1100	SetODBCFolders	
+1150	SetODBCDefaultDSNFolder	
+1151	SetODBCDSNFolder	ODBCDSNKEYEXISTS AND NOT OEM_NOPREVIOUS
+1173	OPCSetStartFoldersMigrationState	NOT DONOTMIGRATEUSERSETTINGS AND NOT OEM_NOPREVIOUS
+1195	ValidatePID	PIDREPAIR OR CONVERTTRIAL OR RunValidatePID OR ((NOT Installed) AND REMOVE~<>"ALL" AND NOT ProductID AND PIDKEY AND PIDKEY<>"        
+1196	ProcessBranding	((PIDREPAIR OR CONVERTTRIAL) AND GroupId AND ChannelId) OR (NOT Installed AND REMOVE~<>"ALL" AND ((GroupId AND ChannelId) OR BYPA
+1242	SetACCESSFilesIsInstalled_To_False	(NOT(!ACCESSFiles = 3 OR !ACCESSFiles = 4 OR !ACCESSFiles = 1))
+1242	SetACCESSFilesIsInstalled_To_True	(!ACCESSFiles = 3 OR !ACCESSFiles = 4 OR !ACCESSFiles = 1)
+1242	SetVBAFilesIsInstalled_To_False	(NOT(!VBAFiles = 3 OR !VBAFiles = 4 OR !VBAFiles = 1))
+1242	SetVBAFilesIsInstalled_To_True	(!VBAFiles = 3 OR !VBAFiles = 4 OR !VBAFiles = 1)
+1243	SetACCESSFilesToInstall_To_False	(NOT((&ACCESSFiles = 3 OR &ACCESSFiles = 4 OR &ACCESSFiles = 1) OR (ACCESSFilesIsInstalled~="TRUE" AND &ACCESSFi
+1243	SetACCESSFilesToInstall_To_True	((&ACCESSFiles = 3 OR &ACCESSFiles = 4 OR &ACCESSFiles = 1) OR (ACCESSFilesIsInstalled~="TRUE" AND &ACCESSFiles =
+1243	SetVBAFilesToInstall_To_False	(NOT((&VBAFiles = 3 OR &VBAFiles = 4 OR &VBAFiles = 1) OR (VBAFilesIsInstalled~="TRUE" AND (&VBAFiles = 5 OR &VBAFi
+1243	SetVBAFilesToInstall_To_True	((&VBAFiles = 3 OR &VBAFiles = 4 OR &VBAFiles = 1) OR (VBAFilesIsInstalled~="TRUE" AND (&VBAFiles = 5 OR &VBAFiles =
+1244	SetFirstInstallVBAOffAccessOn_To_1	(((NOT Installed AND NOT REMOVE~="ALL")) AND  (VBAFilesToInstall ~= "FALSE") AND  (ACCESSFilesToInstall ~= "TR
+1245	SetFirstInstallVBAOffAccessOn_To_Null	(NOT(((NOT Installed AND NOT REMOVE~="ALL")) AND  (VBAFilesToInstall ~= "FALSE") AND  (ACCESSFilesToInstall
+1245	SetMaintModeVBAOffAccessToOn_To_1	((((Installed OR REMOVE~="ALL"))) AND ((VBAFilesToInstall~="FALSE") AND (VBAFilesIsInstalled ~= "FALSE")) AND (
+1245	SetMaintModeVBAOffAccessToOn_To_Null	(NOT((((Installed OR REMOVE~="ALL"))) AND ((VBAFilesToInstall~="FALSE") AND (VBAFilesIsInstalled ~= "FALSE")
+1245	SetMaintModeVBAToOffAccessOn_To_1	((((Installed OR REMOVE~="ALL"))) AND ((VBAFilesToInstall~="FALSE") AND (VBAFilesIsInstalled ~= "TRUE")) AND ((
+1245	SetMaintModeVBAToOffAccessOn_To_Null	(NOT((((Installed OR REMOVE~="ALL"))) AND ((VBAFilesToInstall~="FALSE") AND (VBAFilesIsInstalled ~= "TRUE"))
+1245	SetMaintModeVBAToOffAccessToOn_To_1	((((Installed OR REMOVE~="ALL"))) AND ((VBAFilesToInstall~="FALSE") AND (VBAFilesIsInstalled ~= "TRUE")) AND 
+1245	SetMaintModeVBAToOffAccessToOn_To_Null	(NOT((((Installed OR REMOVE~="ALL"))) AND ((VBAFilesToInstall~="FALSE") AND (VBAFilesIsInstalled ~= "TRUE"
+1250	SetBadState_InstallVBA_To_1	(MaintModeVBAToOffAccessToOn)
+1250	SetBadState_InstallVBA_To_Null	(NOT (MaintModeVBAToOffAccessToOn))
+1250	SetBadState_RemoveAccess_To_1	(FirstInstallVBAOffAccessOn OR MaintModeVBAToOffAccessOn OR MaintModeVBAOffAccessToOn)
+1250	SetBadState_RemoveAccess_To_Null	(NOT (FirstInstallVBAOffAccessOn OR MaintModeVBAToOffAccessOn OR MaintModeVBAOffAccessToOn))
+1251	SetProperty_MessageToLog_ForInstallVBAFiles	BadState_InstallVBA
+1251	SetProperty_MessageToLog_ForRemoveAccessFiles	BadState_RemoveAccess
+1251	SetProperty_SetFeatureStateOf_ToACCESSFiles	BadState_RemoveAccess
+1251	SetProperty_SetFeatureStateOf_ToVBAFiles	BadState_InstallVBA
+1251	SetProperty_SetFeatureStateTo_ToAbsent	BadState_RemoveAccess
+1251	SetProperty_SetFeatureStateTo_ToLocal	BadState_InstallVBA
+1252	CASetFeatureState	BadState_InstallVBA OR BadState_RemoveAccess
+1253	CAWriteMessageToLog	BadState_InstallVBA OR BadState_RemoveAccess
+1295	UninstallRemoveRegistry	Installed OR REMOVE~="ALL"
+1298	Set_ARPENTRY_DISPLAYVERSION	NOT ARPENTRY_DISPLAYVERSION
+1298	Set_ArpWrite	SETUPEXE_DOARPWRITE AND REMOVE~<>"ALL"
+1298	Set_ArpWrite_Patching	(PATCH OR MSIPATCHREMOVE) AND REMOVE~<>"ALL" AND Installed AND NOT SETUPEXE_DOARPWRITE
+1299	ArpWrite	SETUPEXE_DOARPWRITE AND REMOVE~<>"ALL"
+1299	ArpWrite_Patching	(PATCH OR MSIPATCHREMOVE) AND REMOVE~<>"ALL" AND Installed AND NOT SETUPEXE_DOARPWRITE
+1300	InstallValidate	
+1396	MsoXmlEdReg.x86	$Global_XDocs_XMLEditVerbHandler.x86>2
+1397	MsoXmlEdUnregGenApp.x86	$Global_XDocs_Core=2 OR $Global_Word_Core=2 OR $WAC_CoreSPD=2 OR $WAC_CoreEWD=2 OR $Global_Excel_Core=2
+1398	MsoXmlEdRegGenApp.x86	$Global_XDocs_Core>2 OR $Global_Word_Core>2 OR $WAC_CoreSPD >2 OR $WAC_CoreEWD >2 OR $Global_Excel_Core>2
+1398	SetSuppressARP	ARPSYSTEMCOMPONENT
+1399	GrooveAuditDetect	
+1399	MarshalPatchProperties_PublishPatchARPMachine	(ALLUSERS) AND (VersionMsi >= "3.0") AND (PATCH OR MSIPATCHREMOVE OR (Installed AND (REMOVE ~= "ALL
+1399	MarshalPatchProperties_PublishPatchARPUser	(NOT ALLUSERS) AND (VersionMsi >= "3.0") AND (PATCH OR MSIPATCHREMOVE)
+1399	MsoXmlEdUnreg.x86	$Global_XDocs_XMLEditVerbHandler.x86=2
+1399	SetARPSYSTEMCOMPONENT	
+1399	SetOPCFixSBTElevated	UPG_PREMIUM9CD2 AND RMV_PREMIUM9CD2~<>"ALL" AND NOT Installed AND NOT REMOVE~="ALL" AND NOT OEM_NOPREVIOUS
+1399	SetOPCFixSBTImpersonated	UPG_PREMIUM9CD2 AND RMV_PREMIUM9CD2~<>"ALL" AND NOT Installed AND NOT REMOVE~="ALL" AND NOT OEM_NOPREVIOUS
+1400	InstallInitialize	
+1401	RemoveExistingProducts	NOT OEM_NOPREVIOUS
+1402	CARemoveOffice9LanguageResourceKeysRB	(NOT Installed) AND (NOT REMOVE~="ALL") AND (NOT OEM_NOPREVIOUS) AND (NOT (KEEPPTK9 OR KEEPLPK9))
+1402	CARestoreOffice9LanguageResourceKeys	(NOT Installed) AND (NOT REMOVE~="ALL") AND (NOT OEM_NOPREVIOUS) AND (NOT (KEEPPTK9 OR KEEPLPK9))
+1402	OPCFixSBTImpersonated	OPCFixSBTImpersonated
+1402	SetupWRCDownload	($Global_Office_Core>2) AND (?Global_Office_Core <= 2) AND (NOT REMOVE~="ALL")
+1402	WriteReferralCode	NOT RESUME AND ACTION="INSTALL" AND NOT Installed AND NOT REMOVE~="ALL" AND REFERRAL
+1403	CARemoveOffice9LanguageResourceKeys	(NOT Installed) AND (NOT REMOVE~="ALL") AND (NOT OEM_NOPREVIOUS) AND (NOT (KEEPPTK9 OR KEEPLPK9))
+1403	OPCFixSBTElevated	OPCFixSBTElevated
+1450	MsiPublishAssemblies	
+1451	CA_InstallNativeImage.3643236F_FC70_11D3_A536_0090278A1BB8	( NOT REMOVE )
+1460	IncrementInstallCount	$licensing_ProductIdScoped>2 OR REMOVE~="ALL"
+1499	SxsInstallCA	(NOT REMOVE) AND (NOT Version9X)
+1499	setAVAILABLEFREEREGTerm	(NOT Installed AND NOT REMOVE~="ALL") AND TerminalServer AND NOT OEM_NOJUNK
+1500	AllocateRegistrySpace	
+1570	OLCARememberPreviousClients	(&OUTLOOKFiles > 2) AND NOT REMOVE~="ALL"
+1599	CA_ExportTempHxDs.3643236F_FC70_11D3_A536_0090278A1BB8	
+1600	ProcessComponents	
+1601	CA_DExplore_SetupProp.3643236F_FC70_11D3_A536_0090278A1BB8	($dexplore.exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 > 2)
+1601	CA_RollbackHelpTransaction.3643236F_FC70_11D3_A536_0090278A1BB8	
+1601	SetPropForDefCAVerifyProdReg	ProductID AND DigitalProductID AND NOT PRODKEYSET
+1602	VerifyProdReg	ProductID AND DigitalProductID AND NOT PRODKEYSET
+1603	RegisterBranding	((ProductID AND DigitalProductID) OR BYPASS_MAPPING) AND NOT PRODKEYSET
+1650	RemoveODBC	NOT OEM_NOPREVIOUS
+1749	CA_UninstallNativeImage.3643236F_FC70_11D3_A536_0090278A1BB8	( REMOVE )
+1750	MsiUnpublishAssemblies	MsiNetAssemblySupport
+1800	UnpublishFeatures	NOT OEM_NOJUNK
+1899	CA_UnRegisterMicrosoftHelp.3643236F_FC70_11D3_A536_0090278A1BB8	
+1900	StopServices	
+1901	StopIndexService	$Global_DocumentImaging_Filter<>-1
+2000	DeleteServices	
+2200	SelfUnregModules	REMOVE AND NOT OEM_NOJUNK
+2252	MsoHtmEdSelfUnReg	$Global_Office_HTMLEditVerbHandler=2 AND ?Global_Office_HTMLEditVerbHandler>2 AND NOT OEM_NOJUNK
+2500	UnregisterFonts	NOT OEM_NOJUNK
+2600	RemoveRegistryValues	
+2700	UnpublishComponents	
+2700	UnregisterClassInfo	NOT OEM_NOJUNK
+2701	CA_BeginHelpTransaction.3643236F_FC70_11D3_A536_0090278A1BB8	
+2701	CA_Override_DExplore_SetupProp.3643236F_FC70_11D3_A536_0090278A1BB8	
+2800	UnregisterExtensionInfo	NOT OEM_NOJUNK
+2900	UnregisterProgIdInfo	NOT OEM_NOJUNK
+3000	UnregisterMIMEInfo	NOT OEM_NOJUNK
+3001	SchedGrooveFirewall_Uninstall	(REMOVE~="ALL" OR REMOVE~><"groovefiles")
+3001	SchedOneNoteFirewall_Uninstall	(REMOVE~="ALL" OR REMOVE~><"OneNoteFiles")
+3001	SchedOutlookFirewall_Uninstall	(REMOVE~="ALL" OR REMOVE~><"OUTLOOKFiles")
+3001	ScheduleRegistryOnUninstall	REMOVE
+3100	RemoveIniValues	
+3200	RemoveShortcuts	NOT OEM_NOJUNK
+3400	RemoveDuplicateFiles	NOT OEM_NOJUNK
+3499	KillWisptis.90B92711_707E_4B8F_BC75_2D5171F9C340	$wisptis.exe.90B92711_707E_4B8F_BC75_2D5171F9C340=2
+3499	PrepareDestroyCache	Installed AND (REMOVE~="ALL")
+3499	SetAlrtIntlDestroyDownload	($Watson_AlrtIntl=2) AND (?Watson_AlrtIntl > 2)  AND (REMOVE~="ALL")
+3499	SetAlrtIntlDestroyDownloadNoRollback	($Watson_AlrtIntl=2) AND (?Watson_AlrtIntl > 2)  AND (REMOVE~="ALL") AND RollbackDisabled
+3499	SetWatsonRCDestroyDownload	($Global_Office_Core=2) AND (?Global_Office_Core > 2)  AND (REMOVE~="ALL")
+3499	SetWatsonRCDestroyDownloadNoRollback	($Global_Office_Core=2) AND (?Global_Office_Core > 2)  AND (REMOVE~="ALL") AND RollbackDisabled
+3500	RemoveFiles	NOT OEM_NOPREVIOUS
+3600	RemoveFolders	NOT OEM_NOJUNK
+3700	CreateFolders	
+3800	MoveFiles	
+3899	EarlyDiagnose	DIAGNOSE
+3900	InstallFiles	NOT (MModeType="ConvertTrial")
+4000	DuplicateFiles	
+4500	RegisterClassInfo	
+4600	RegisterExtensionInfo	
+4700	RegisterProgIdInfo	
+4800	RegisterMIMEInfo	
+4812	CAMsInfo	&MsInfoFiles = 3
+4850	CASqm	(NOT REMOVE~="ALL")
+4875	RestoreExtensionValue	(!OISFiles>=3) AND (&OISFiles=1 OR &OISFiles=2)
+4899	CADwSensSchedule	
+4899	CAOffDiag	
+4899	SchedGrooveFirewall_Install	(ADDLOCAL~><"groovefiles")
+4899	SchedOneNoteFirewall_Install	(ADDLOCAL~><"OneNoteFiles")
+4899	SchedOutlookFirewall_Install	(ADDLOCAL~><"OUTLOOKFiles")
+4899	Write_sqlLocalServers.BB9BCD10_C507_4374_A5FC_3F04C705A420	
+4900	WriteRegistryValues	
+4901	FixMsolapRegistry	((&EXCELNonBootFiles > 0) Or (&ACCESSNonBootFiles > 0))
+4901	Write_sqlVerIndependentProgID.BB9BCD10_C507_4374_A5FC_3F04C705A420	
+5000	WriteIniValues	
+5100	WriteEnvironmentStrings	
+5200	RegisterFonts	
+5699	CA_DExplore_Setup.3643236F_FC70_11D3_A536_0090278A1BB8	($dexplore.exe_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 > 2)
+5699	CA_RegisterMicrosoftHelp.3643236F_FC70_11D3_A536_0090278A1BB8	
+5700	RegisterComPlus	
+5701	SetONInstallPrinterInfo	($DocImg_PrtDriver  = 3)
+5701	SetONUninstallPrinterInfo	($DocImg_PrtDriver = 2 OR $DocImg_PrtDriver = 1 OR $DocImg_PrtDriver = 4)
+5702	ONInstallPrinter	($DocImg_PrtDriver  = 3)
+5702	ONUninstallPrinter	($DocImg_PrtDriver = 2 OR $DocImg_PrtDriver = 1 OR $DocImg_PrtDriver = 4)
+5800	InstallServices	
+5801	CA_CommitHelpTransaction.3643236F_FC70_11D3_A536_0090278A1BB8	( NOT RollbackDisabled )
+5801	SchedSecureObjects	NOT REMOVE~="ALL"
+5900	RegisterUser	
+5900	StartServices	
+5901	CreateWRCDownload	($Global_Office_Core>2) AND (?Global_Office_Core <= 2) AND (NOT REMOVE~="ALL")
+5901	DcaCacheSchedule	DcaCacheSchedule
+5999	SetARPINSTALLLOCATIONProperty	NOT ARPINSTALLLOCATION
+6000	RegisterProduct	
+6100	PublishComponents	
+6170	BindImage	
+6200	PublishFeatures	
+6300	PublishProduct	
+6440	InstallExecute	
+6467	OLCASetOutlookClientJustMail	(OUTLOOKASDEFAULTAPP = 2) AND (&OUTLOOKFiles > 2)
+6468	OLCASetOutlookClientAll	((OUTLOOKASDEFAULTAPP = 1) OR (OUTLOOKASDEFAULTAPP = 3)) AND (&OUTLOOKFiles > 2)
+7100	SelfRegModules	
+7101	SetModiInstallPrinterInfo	($Global_DocumentImaging_PrtDriverGraphic  = 3)
+7101	SetModiUninstallPrinterInfo	($Global_DocumentImaging_PrtDriverGraphic  = 2 OR $Global_DocumentImaging_PrtDriverGraphic  = 1 OR $Global_DocumentIm
+7102	ModiInstallPrinter	($Global_DocumentImaging_PrtDriverGraphic  = 3)
+7102	ModiUninstallPrinter	($Global_DocumentImaging_PrtDriverGraphic  = 2 OR $Global_DocumentImaging_PrtDriverGraphic  = 1 OR $Global_DocumentImaging_P
+7103	CryptRegAction	(Privileged) AND NOT REMOVE~="ALL"
+7103	CryptUnregAction	REMOVE~="ALL"
+7251	SetMsoHtmEdSrcPath	
+7253	SetMsoHtmEdLocalPath	$Global_Office_HTMLEditVerbHandler=3 OR (?Global_Office_HTMLEditVerbHandler=3 AND $Global_Office_HTMLEditVerbHandler<>4)
+7256	MsoHtmEdSelfReg	$Global_Access_Core>2 OR $Global_Excel_Core>2 OR $WAC_CoreSPD >2 OR $WAC_CoreEWD >2 OR $Global_Office_HTMLEditVerbHandler>2 OR $G
+7590	CreateShortcuts	
+7591	CA_HxMerge_Hx.3643236F_FC70_11D3_A536_0090278A1BB8	($Hx.HxC________.3643236F_FC70_11D3_A536_0090278A1BB8 > 2)
+7700	InstallODBC	
+7999	AlrtIntlDestroyDownload	($Watson_AlrtIntl=2) AND (?Watson_AlrtIntl > 2)  AND (REMOVE~="ALL")
+7999	AlrtIntlDestroyDownloadNoRollback	AlrtIntlDestroyDownloadNoRollback AND ($Watson_AlrtIntl=2) AND (?Watson_AlrtIntl > 2)  AND (REMOVE~="ALL")
+7999	ApplyGrooveIconOverlay	NOT REMOVE~="ALL"
+7999	CA_CommitHelpTransactionNoRB.3643236F_FC70_11D3_A536_0090278A1BB8	( RollbackDisabled )
+7999	CA_Mdm_VsInstall.3643236F_FC70_11D3_A536_0090278A1BB8	($_VS_Debugging_System_MDM_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 > 2)
+7999	CA_Vs7Jit_VsInstall.3643236F_FC70_11D3_A536_0090278A1BB8	($_VS_Debugging___VS7JIT_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 > 2)
+7999	DcaAdvertiseSchedule	DcaAdvertiseSchedule
+7999	DcaPatchSchedule	DcaPatchSchedule
+7999	PublishPatchARPMachine	(ALLUSERS) AND (VersionMsi >= "3.0") AND (PATCH OR MSIPATCHREMOVE OR (Installed AND (REMOVE ~= "ALL")))
+7999	PublishPatchARPUser	(NOT ALLUSERS) AND (VersionMsi >= "3.0") AND (PATCH OR MSIPATCHREMOVE)
+7999	UnpublishPatchARPMachine	(ALLUSERS) AND (VersionMsi >= "3.0") AND (Installed AND (REMOVE ~= "ALL"))
+7999	UnpublishPatchARPUser	(NOT ALLUSERS) AND (VersionMsi >= "3.0") AND (Installed AND (REMOVE ~= "ALL"))
+7999	WatsonRCDestroyDownload	($Global_Office_Core=2) AND (?Global_Office_Core > 2)  AND (REMOVE~="ALL")
+7999	WatsonRCDestroyDownloadNoRollback	WatsonRCDestroyDownloadNoRollback AND ($Global_Office_Core=2) AND (?Global_Office_Core > 2)  AND (REMOVE~="ALL"
+8000	InstallFinalize	
+8001	CA_RemoveTempHxDs.3643236F_FC70_11D3_A536_0090278A1BB8	
+8001	LateDiagnose	DIAGNOSE
+8001	RestartSearchService	
+8001	RestoreIndexService	$Global_DocumentImaging_Filter<>-1
+8001	SetMSPScanExeFullPath	
+8001	SxsUninstallCA	((Installed AND NOT REINSTALL) OR MsiPatchRemovalList) AND (NOT Version9X)
+8002	MSEJitOn	(($_VS_Debugging_System_MDM_____X86.3643236F_FC70_11D3_A536_0090278A1BB8 > 2) OR (?_VS_Debugging_System_MDM_____X86.3643236F_FC70_11D3_A
+8002	RegisterSTIApp	($Global_DocumentImaging_ScanExe=3 OR $Global_DocumentImaging_ScanExe=4)
+8002	UnregisterSTIApp	$Global_DocumentImaging_ScanExe=1 OR $Global_DocumentImaging_ScanExe=2

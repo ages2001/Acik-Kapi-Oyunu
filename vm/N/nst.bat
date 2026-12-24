@@ -1,0 +1,6 @@
+@echo off
+md D:\NST
+copy A:\NSTEST.EXE D:\NST
+D:
+cd \NST
+C:\REXAPPS\REX\REXLDR.EXE D:\NST\NSTEST.EXE

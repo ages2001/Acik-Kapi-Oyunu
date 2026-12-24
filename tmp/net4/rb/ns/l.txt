@@ -1,0 +1,226 @@
+1: 0 2: 1033 3: 0 
+=== Logging started: 12/23/2026  7:17:35 ===
+Message type: 0, Argument: 1033, 0
+Message type: 1, Argument: RBTEST
+Action 7:17:35: INSTALL. 
+Action start 7:17:35: INSTALL.
+1: 0 2: 1033 3: 0 
+1: 0 2: 1033 3: 0 
+=== Logging started: 12/23/2026  7:17:35 ===
+Message type: 0, Argument: 1033, 0
+Message type: 1, Argument: RBTEST
+Action 7:17:35: INSTALL. 
+Action start 7:17:35: INSTALL.
+Action 7:17:35: ValidateProductID. 
+Action start 7:17:35: ValidateProductID.
+Action ended 7:17:35: ValidateProductID. Return value 1.
+Action 7:17:35: CostInitialize. Computing space requirements
+Action start 7:17:35: CostInitialize.
+Action ended 7:17:35: CostInitialize. Return value 1.
+Action 7:17:35: FileCost. Computing space requirements
+Action start 7:17:35: FileCost.
+Action ended 7:17:35: FileCost. Return value 1.
+Action 7:17:35: CostFinalize. Computing space requirements
+Action start 7:17:35: CostFinalize.
+Action ended 7:17:35: CostFinalize. Return value 1.
+Action 7:17:35: InstallValidate. Validating install
+Action start 7:17:35: InstallValidate.
+Action ended 7:17:35: InstallValidate. Return value 1.
+Action 7:17:35: InstallInitialize. 
+Action start 7:17:35: InstallInitialize.
+Action ended 7:17:35: InstallInitialize. Return value 1.
+Action 7:17:35: ProcessComponents. Updating component registration
+Action start 7:17:35: ProcessComponents.
+Action ended 7:17:35: ProcessComponents. Return value 1.
+Action 7:17:35: UnpublishFeatures. Unpublishing Product Features
+Action start 7:17:35: UnpublishFeatures.
+Action ended 7:17:35: UnpublishFeatures. Return value 1.
+Action 7:17:35: RemoveRegistryValues. Removing system registry values
+Action start 7:17:35: RemoveRegistryValues.
+Action ended 7:17:35: RemoveRegistryValues. Return value 1.
+Action 7:17:35: RemoveFiles. Removing files
+Action start 7:17:35: RemoveFiles.
+Action ended 7:17:35: RemoveFiles. Return value 1.
+Action 7:17:35: InstallFiles. Copying new files
+Action start 7:17:35: InstallFiles.
+Action ended 7:17:35: InstallFiles. Return value 1.
+Action 7:17:35: WriteRegistryValues. Writing system registry values
+Action start 7:17:35: WriteRegistryValues.
+Action ended 7:17:35: WriteRegistryValues. Return value 1.
+Action 7:17:35: RegisterUser. Registering user
+Action start 7:17:35: RegisterUser.
+Action ended 7:17:35: RegisterUser. Return value 1.
+Action 7:17:35: RegisterProduct. Registering product
+Action start 7:17:35: RegisterProduct.
+Action ended 7:17:35: RegisterProduct. Return value 1.
+Action 7:17:35: PublishFeatures. Publishing Product Features
+Action start 7:17:35: PublishFeatures.
+Action ended 7:17:35: PublishFeatures. Return value 1.
+Action 7:17:35: PublishProduct. Publishing product information
+Action start 7:17:35: PublishProduct.
+Action ended 7:17:35: PublishProduct. Return value 1.
+Action 7:17:35: InstallFinalize. 
+Action start 7:17:35: InstallFinalize.
+Action 7:17:35: ProcessComponents. Updating component registration
+Action start 7:17:35: ProcessComponents.
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555511} 3: C:\RBT\old.txt 
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555512} 3: C:\RBT\fresh.txt 
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555513} 3: C:\RBT\v.dll 
+Action ended 7:17:35: ProcessComponents. Return value 1.
+Action 7:17:35: UnpublishFeatures. Unpublishing Product Features
+Action start 7:17:35: UnpublishFeatures.
+Action ended 7:17:35: UnpublishFeatures. Return value 1.
+Action 7:17:35: RemoveRegistryValues. Removing system registry values
+Action start 7:17:35: RemoveRegistryValues.
+Action ended 7:17:35: RemoveRegistryValues. Return value 1.
+Action 7:17:35: RemoveFiles. Removing files
+Action start 7:17:35: RemoveFiles.
+File: old.txt, Directory: INSTALLDIR
+File: fresh.txt, Directory: INSTALLDIR
+File: v.dll, Directory: INSTALLDIR
+File: gone.txt, Directory: INSTALLDIR
+Action ended 7:17:35: RemoveFiles. Return value 1.
+Action 7:17:35: InstallFiles. Copying new files
+Action start 7:17:35: InstallFiles.
+File: old.txt,  Directory: INSTALLDIR,  Size: 4
+File: fresh.txt,  Directory: INSTALLDIR,  Size: 6
+File: v.dll,  Directory: INSTALLDIR,  Size: 42312
+File: gone.txt,  Directory: INSTALLDIR,  Size: 5
+Error reading from file: Z:\tmp\net4\rb\ns\gone.txt.  System error 2.  Verify that the file exists and that you can access it.
+Action ended 7:17:35: InstallFiles. Return value 0.
+Action ended 7:17:35: InstallFinalize. Return value 0.
+Action ended 7:17:35: INSTALL. Return value 0.
+Property(S): UpgradeCode = {11111111-2222-3333-4444-555555555500}
+Property(S): WindowsFolder = C:\windows\
+Property(S): INSTALLDIR = C:\RBT\
+Property(S): WindowsVolume = C:\
+Property(S): TARGETDIR = C:\
+Property(S): SourceDir = Z:\tmp\net4\rb\ns\
+Property(S): ALLUSERS = 1
+Property(S): Manufacturer = x
+Property(S): ProductLanguage = 1033
+Property(S): ProductCode = {11111111-2222-3333-4444-555555555501}
+Property(S): ProductName = RBTEST
+Property(S): ProductVersion = 1.0.0
+Property(S): AdminUser = 1
+Property(S): Privileged = 1
+Property(S): MsiRunningElevated = 1
+Property(S): MsiTrueAdminUser = 1
+Property(S): CommonAppDataFolder = C:\ProgramData\
+Property(S): FavoritesFolder = C:\users\root\Favorites\
+Property(S): FontsFolder = C:\windows\Fonts\
+Property(S): SendToFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\SendTo\
+Property(S): StartMenuFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Start Menu\
+Property(S): StartupFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\StartUp\
+Property(S): TemplateFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Templates\
+Property(S): DesktopFolder = C:\users\root\Desktop\
+Property(S): ProgramMenuFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\
+Property(S): AdminToolsFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Administrative Tools\
+Property(S): AppDataFolder = C:\users\root\AppData\Roaming\
+Property(S): SystemFolder = C:\windows\system32\
+Property(S): System16Folder = C:\windows\system32\
+Property(S): LocalAppDataFolder = C:\users\root\AppData\Local\
+Property(S): MyPicturesFolder = C:\users\root\Pictures\
+Property(S): PersonalFolder = C:\users\root\Documents\
+Property(S): PrintHoodFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Printer Shortcuts\
+Property(S): NetHoodFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Network Shortcuts\
+Property(S): RecentFolder = C:\users\root\AppData\Roaming\Microsoft\Windows\Recent\
+Property(S): PhysicalMemory = 8023
+Property(S): TempFolder = C:\users\root\Temp\
+Property(S): VersionNT = 603
+Property(S): MsiNTProductType = 1
+Property(S): WindowsBuild = 9600
+Property(S): ServicePackLevel = 0
+Property(S): VersionMsi = 5.0
+Property(S): VersionDatabase = 500
+Property(S): Intel = 6
+Property(S): ProgramFilesFolder = C:\Program Files\
+Property(S): CommonFilesFolder = C:\Program Files\Common Files\
+Property(S): ScreenX = 1024
+Property(S): ScreenY = 768
+Property(S): ColorBits = 32
+Property(S): UserSID = S-1-5-21-0-0-0-1000
+Property(S): UserLanguageID = 1033
+Property(S): SystemLanguageID = 1033
+Property(S): ProductState = -1
+Property(S): LogonUser = root
+Property(S): ComputerName = VM
+Property(S): UILevel = 2
+Property(S): PackageCode = {ECBD1929-5D2C-4858-9347-3930D0049C1A}
+Property(S): DATABASE = C:\windows\Installer\aef2.msi
+Property(S): OriginalDatabase = Z:\tmp\net4\rb\ns\u.msi
+Property(S): SOURCEDIR = Z:\tmp\net4\rb\ns\
+Property(S): ACTION = INSTALL
+Property(S): EXECUTEACTION = INSTALL
+Property(S): CostingComplete = 1
+Property(S): ROOTDRIVE = C:\
+Property(S): INSTALLLEVEL = 1
+Property(S): OutOfDiskSpace = 0
+Property(S): OutOfNoRbDiskSpace = 0
+1: 2 2: 0 
+1: 2 2: 1 
+Action ended 7:17:35: INSTALL. Return value 0.
+Action 7:17:35: RemoveFiles. Removing files
+Action start 7:17:35: RemoveFiles.
+File: old.txt, Directory: INSTALLDIR
+File: old.txt, Directory: INSTALLDIR
+File: fresh.txt, Directory: INSTALLDIR
+File: fresh.txt, Directory: INSTALLDIR
+File: v.dll, Directory: INSTALLDIR
+File: v.dll, Directory: INSTALLDIR
+File: gone.txt, Directory: INSTALLDIR
+File: gone.txt, Directory: INSTALLDIR
+Action ended 7:17:35: RemoveFiles. Return value 1.
+Action 7:17:35: InstallFiles. Copying new files
+Action start 7:17:35: InstallFiles.
+Action ended 7:17:35: InstallFiles. Return value 1.
+Action 7:17:35: WriteRegistryValues. Writing system registry values
+Action start 7:17:35: WriteRegistryValues.
+Action ended 7:17:35: WriteRegistryValues. Return value 1.
+Action 7:17:35: PublishFeatures. Publishing Product Features
+Action start 7:17:35: PublishFeatures.
+Action ended 7:17:35: PublishFeatures. Return value 1.
+Action 7:17:35: ProcessComponents. Updating component registration
+Action start 7:17:35: ProcessComponents.
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555511} 3: C:\RBT\old.txt 
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555512} 3: C:\RBT\fresh.txt 
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555513} 3: C:\RBT\v.dll 
+Action ended 7:17:35: ProcessComponents. Return value 1.
+Action 7:17:35: UnpublishProduct. Unpublishing product information
+Action start 7:17:35: UnpublishProduct.
+Action ended 7:17:35: UnpublishProduct. Return value 1.
+Action 7:17:35: UnpublishFeatures. Unpublishing Product Features
+Action start 7:17:35: UnpublishFeatures.
+Feature: Main
+Action ended 7:17:35: UnpublishFeatures. Return value 1.
+Action 7:17:35: RemoveRegistryValues. Removing system registry values
+Action start 7:17:35: RemoveRegistryValues.
+Key: HKEY_LOCAL_MACHINE\Software\RBT, Name: shared
+Key: HKEY_LOCAL_MACHINE\Software\RBT, Name: fresh
+Action ended 7:17:35: RemoveRegistryValues. Return value 1.
+Action 7:17:35: RemoveFiles. Removing files
+Action start 7:17:35: RemoveFiles.
+File: old.txt, Directory: INSTALLDIR
+File: old.txt, Directory: INSTALLDIR
+File: fresh.txt, Directory: INSTALLDIR
+File: fresh.txt, Directory: INSTALLDIR
+File: v.dll, Directory: INSTALLDIR
+File: v.dll, Directory: INSTALLDIR
+File: gone.txt, Directory: INSTALLDIR
+File: gone.txt, Directory: INSTALLDIR
+Action ended 7:17:35: RemoveFiles. Return value 1.
+Action 7:17:35: InstallFiles. Copying new files
+Action start 7:17:35: InstallFiles.
+Action ended 7:17:35: InstallFiles. Return value 1.
+Action 7:17:35: WriteRegistryValues. Writing system registry values
+Action start 7:17:35: WriteRegistryValues.
+Action ended 7:17:35: WriteRegistryValues. Return value 1.
+Action 7:17:35: PublishFeatures. Publishing Product Features
+Action start 7:17:35: PublishFeatures.
+Action ended 7:17:35: PublishFeatures. Return value 1.
+Action 7:17:35: ProcessComponents. Updating component registration
+Action start 7:17:35: ProcessComponents.
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555511} 3: C:\RBT\old.txt 
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555512} 3: C:\RBT\fresh.txt 
+1: {11111111-2222-3333-4444-555555555501} 2: {11111111-2222-3333-4444-555555555513} 3: C:\RBT\v.dll 
+Action ended 7:17:35: ProcessComponents. Return value 1.

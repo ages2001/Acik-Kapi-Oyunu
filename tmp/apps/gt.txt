@@ -1,0 +1,17 @@
+[231045 pid 127] REXLDR in place C:\GIT\CMD\GIT.EXE a=00000001 b=00000000
+[231075 pid 53 tid 46] imports filled in before the first start code  a=00000003 b=0000000b err=0
+[231075 pid 53 tid 46] DLLs marked as loaded for good (NT 3.1)  a=00000008 b=0000000b err=0
+[231075 pid 53 tid 46] process start C:\GIT\CMD\GIT.EXE a=00000601 b=00000035 err=0
+[231090 pid 53 tid 46] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[231120 pid 53 tid 46] long name C:\GIT\CMD\libgcc_s_dw2-1.dll > C:\GIT\CMD\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] long name C:\WORK\libgcc_s_dw2-1.dll > C:\WORK\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] long name C:\Program Files\Microsoft VS Code\bin\libgcc_s_dw2-1.dll > C:\PROGRA~1\MICROS~4\bin\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[231135 pid 53 tid 46] read as it was before REX prepared it: C:\GIT\CMD\GIT.EXE a=00000000 b=00000000 err=31
+[231135 pid 53 tid 46] long name C:\GIT\CMD\etc\git-bash.config > C:\GIT\CMD\etc\GIT-BA~1.CON a=00000000 b=00000000 err=3
+[231135 pid 53 tid 46] CreateFileW: path not found C:\GIT\CMD\etc\git-bash.config a=00000003 b=80000000 err=3
+[231150 pid 53 tid 46] CreateProcess failed git.exe --version  a=00000400 b=00000000 err=3
+[231150 pid 53 tid 46] process end ExitProcess a=00000035 b=00000000 err=127

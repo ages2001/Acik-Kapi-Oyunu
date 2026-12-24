@@ -1,0 +1,156 @@
+[534540 pid 89] REXLDR: the system's DLL is too old for it IUnknown_QueryInterface_Proxy a=00000000 b=00000000
+[534540 pid 89] REXLDR: the system's DLL is too old for it CreateProxyFromTypeInfo a=00000000 b=00000000
+[534720 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\RXRPCRT4.DLL a=00000000 b=00000000
+[534945 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\RXCOMCTL.DLL a=00000000 b=00000000
+[534990 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\MSVCRT.DLL a=00000000 b=00000000
+[535050 pid 89] REXLDR patched D:\G\VBAM\GDIPLUS.DLL a=02100a03 b=030a0001
+[535275 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\MSIMG32.DLL a=00000000 b=00000000
+[535305 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\USP10.DLL a=00000000 b=00000000
+[535350 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\SHLWAPI.DLL a=00000000 b=00000000
+[535380 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\IMM32.DLL a=00000000 b=00000000
+[535440 pid 89] REXLDR patched D:\G\VBAM\RICHED20.DLL a=02100a03 b=030a0001
+[535500 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\MSFTEDIT.DLL a=00000000 b=00000000
+[535575 pid 89] REXLDR: runtime DLL, patched before D:\G\VBAM\OLE32.DLL a=00000000 b=00000000
+[535665 pid 89] REXLDR patched D:\G\VBAM\OLEAUT32.DLL a=02100a03 b=030a0001
+[536250 pid 89] REXLDR patched D:\G\VBAM\_REX\VISUAL~1.ENW a=02100a03 b=030a0001
+[537165 pid 89] REXLDR in place D:\G\VBAM\VISUAL~1.EXE a=00000000 b=00000000
+[537270 pid 136 tid 73] imports filled in before the first start code  a=00000008 b=00000015 err=0
+[537285 pid 136 tid 73] DLLs marked as loaded for good (NT 3.1)  a=00000011 b=00000015 err=0
+[537285 pid 136 tid 73] process start D:\G\VBAM\VISUAL~1.EXE a=00000601 b=00000088 err=127
+[537285 pid 136 tid 73] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000003 b=00000003 err=127
+[537435 pid 136 tid 73]  err: a=00000000 b=00000000 err=50
+[537435 pid 136 tid 73]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[537435 pid 136 tid 73]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[537480 pid 136 tid 73]  err: a=00000000 b=00000000 err=50
+[537480 pid 136 tid 73]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[537480 pid 136 tid 73]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[537510 pid 136 tid 73] exception at 771a6d9d, info 1 775d9104 a=c0000005 b=0012f574 err=0
+[538215 pid 136 tid 73] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDX.DLL a=3c600000 b=00000000 err=126
+[538275 pid 136 tid 73] exception at 771a6d9d, info 1 77e2b234 a=c0000005 b=0012e9f0 err=2
+[538290 pid 136 tid 73] GetProcAddress: none GetFileInformationByHandleExW a=77870000 b=00000000 err=127
+[538290 pid 136 tid 73] GetProcAddress: none SetFileInformationByHandleW a=77870000 b=00000000 err=127
+[545610 pid 136 tid 73] long name D:\G\VBAM\en_US.WINDOWS-1252\LC_MESSAGES\wxstd.mo > D:\G\VBAM\EN_US~1.WIN\LC_MES~1\wxstd.mo a=00000000 b=00000000 err=3
+[545610 pid 136 tid 73] long name D:\G\VBAM\en_US.WINDOWS-1252\wxstd.mo > D:\G\VBAM\EN_US~1.WIN\wxstd.mo a=00000000 b=00000000 err=2
+[545610 pid 136 tid 73] long name D:\G\VBAM\en_US\LC_MESSAGES\wxstd.mo > D:\G\VBAM\en_US\LC_MES~1\wxstd.mo a=00000000 b=00000000 err=3
+[545625 pid 136 tid 73] long name D:\G\VBAM\en\LC_MESSAGES\wxstd.mo > D:\G\VBAM\en\LC_MES~1\wxstd.mo a=00000000 b=00000000 err=3
+[545640 pid 136 tid 73] long name D:\G\VBAM\en_US.WINDOWS-1252\LC_MESSAGES\wxmsw.mo > D:\G\VBAM\EN_US~1.WIN\LC_MES~1\wxmsw.mo a=00000000 b=00000000 err=3
+[545640 pid 136 tid 73] long name D:\G\VBAM\en_US.WINDOWS-1252\wxmsw.mo > D:\G\VBAM\EN_US~1.WIN\wxmsw.mo a=00000000 b=00000000 err=2
+[545640 pid 136 tid 73] long name D:\G\VBAM\en_US\LC_MESSAGES\wxmsw.mo > D:\G\VBAM\en_US\LC_MES~1\wxmsw.mo a=00000000 b=00000000 err=3
+[545640 pid 136 tid 73] long name D:\G\VBAM\en\LC_MESSAGES\wxmsw.mo > D:\G\VBAM\en\LC_MES~1\wxmsw.mo a=00000000 b=00000000 err=3
+[545655 pid 136 tid 73] long name D:\G\VBAM\en_US.WINDOWS-1252\LC_MESSAGES\wxvbam.mo > D:\G\VBAM\EN_US~1.WIN\LC_MES~1\wxvbam.mo a=00000000 b=00000000 err=3
+[545655 pid 136 tid 73] long name D:\G\VBAM\en_US.WINDOWS-1252\wxvbam.mo > D:\G\VBAM\EN_US~1.WIN\wxvbam.mo a=00000000 b=00000000 err=2
+[545655 pid 136 tid 73] long name D:\G\VBAM\en_US\LC_MESSAGES\wxvbam.mo > D:\G\VBAM\en_US\LC_MES~1\wxvbam.mo a=00000000 b=00000000 err=3
+[545655 pid 136 tid 73] long name D:\G\VBAM\en\LC_MESSAGES\wxvbam.mo > D:\G\VBAM\en\LC_MES~1\wxvbam.mo a=00000000 b=00000000 err=3
+[545880 pid 136 tid 73] long name D:\G\VBAM\trace.log > D:\G\VBAM\trace.log a=00000001 b=00000000 err=183
+[545925 pid 136 tid 73] long name memory:wxvbam.xrs > D:\G\VBAM\MEMORY~1.XRS a=00000000 b=00000000 err=2
+[546345 pid 136 tid 73] long name D:\G\VBAM\vba5.tmp > D:\G\VBAM\vba5.tmp a=00000001 b=00000000 err=0
+[546345 pid 136 tid 73] long name D:\G\VBAM\vbam.ini > D:\G\VBAM\vbam.ini a=00000001 b=00000000 err=183
+[546345 pid 136 tid 73] long name D:\G\VBAM\Official No-Intro Nintendo Gameboy Advance Number (Date).xml > D:\G\VBAM\OFFICI~1.XML a=00000000 b=00000000 err=2
+[546660 pid 136 tid 73] timeBeginPeriod shorter than this clock can: its shortest a=00000001 b=0000000f err=87
+[547050 pid 136 tid 73] long name C:\TEMP\wxb6.tmp > C:\TEMP\wxb6.tmp a=00000001 b=00000000 err=0
+[550245 pid 136 tid 73] dialog classic template a=000100de b=82c80080 err=0
+[550410 pid 136 tid 73] dialog classic template a=000000f2 b=82c80080 err=0
+[550710 pid 136 tid 73] dialog classic template a=00000126 b=82c80080 err=0
+[550950 pid 136 tid 73] dialog classic template a=0000015e b=82c80080 err=0
+[551010 pid 136 tid 73] dialog classic template a=00000166 b=82c80080 err=0
+[551160 pid 136 tid 73] dialog classic template a=00000178 b=82c80080 err=0
+[551310 pid 136 tid 73] dialog classic template a=0000018e b=82c80080 err=0
+[551385 pid 136 tid 73] SHGetFileInfoW x a=00000110 b=00000080 err=87
+[551445 pid 136 tid 73] TLS index for a DLL loaded at run time D:\G\VBAM\msimg32.dll a=00000003 b=00000004 err=0
+[551700 pid 136 tid 73] dialog classic template a=00140198 b=82c80080 err=0
+[551895 pid 136 tid 73] dialog classic template a=000201ac b=82c80080 err=0
+[552120 pid 136 tid 73] dialog classic template a=000001e2 b=82c80080 err=0
+[552285 pid 136 tid 73] dialog classic template a=000001f8 b=82c80080 err=0
+[552525 pid 136 tid 73] dialog classic template a=00000222 b=82c80080 err=0
+[552630 pid 136 tid 73] TLS index for a DLL loaded at run time D:\G\VBAM\shlwapi.dll a=00000004 b=00000004 err=0
+[552660 pid 136 tid 73] not available: FindActCtxSectionGuid a=00000000 b=00000000 err=87
+[552660 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[552660 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[552675 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[552675 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[552675 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[552675 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[552675 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[552675 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[552690 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[552690 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[552690 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[552690 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[552690 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[552690 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[552690 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[552690 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[553710 pid 136 tid 73] dialog classic template a=000002dc b=82c80080 err=0
+[553800 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[553800 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[553800 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[553800 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[553800 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[553800 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[553800 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[553800 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554040 pid 136 tid 73] dialog classic template a=00000326 b=82c80080 err=0
+[554355 pid 136 tid 73] dialog classic template a=00000370 b=82c80080 err=0
+[554640 pid 136 tid 73] dialog classic template a=000003c6 b=82c80080 err=0
+[554655 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554655 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554655 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554655 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554655 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554655 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554655 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554655 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554670 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554670 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554670 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554670 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554670 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554670 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554670 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554685 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554700 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554700 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554700 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554700 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554700 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554700 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554700 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554700 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554715 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554715 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554715 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554715 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554715 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554715 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554715 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554715 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554730 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554730 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554730 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554730 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554730 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554730 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554730 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554730 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554745 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554760 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554760 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554760 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554760 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554760 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554760 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554760 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554775 pid 136] ole32 err ole:com_get_class_object class {00bb2765-6a77-11d0-a535-00c04fd7d062} not registered
+[554775 pid 136] ole32 err ole:com_get_class_object no class object {00bb2765-6a77-11d0-a535-00c04fd7d062} could be created for context 0x1
+[554775 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554775 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:73)  a=00000000 b=00000000 err=120
+[554775 pid 136 tid 73]  CoCreateInstance(CLSID_ACLMulti) failed with 0x80040154 a=00000000 b=00000000 err=120
+[554775 pid 136 tid 73]  err: a=00000000 b=00000000 err=120
+[554775 pid 136 tid 73]  (dll/win32/shlwapi/autocomp.cpp:202)  a=00000000 b=00000000 err=120
+[554775 pid 136 tid 73]  Out of memory a=00000000 b=00000000 err=120
+[554850 pid 136 tid 73] dialog classic template a=00000404 b=82c80080 err=0
+[556785 pid 136 tid 73] dialog classic template a=0000059e b=82c80080 err=0
+[556890 pid 136 tid 73] dialog classic template a=000005aa b=82c80080 err=0
+[556920 pid 136 tid 73] LoadCursor: a cursor this system does not have  a=00007f89 b=00000000 err=1814
+[557265 pid 136 tid 73] dialog classic template a=000005c8 b=82c80080 err=0
+[557355 pid 136 tid 73] the program's first window to the front ConsoleWindowClass a=0008004a b=000700d0 err=87

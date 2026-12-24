@@ -1,0 +1,42 @@
+ok     SHGetDesktopFolder: 00000000
+ok     the desktop's name: Desktop
+ok     My Computer's list
+ok     My Computer in the desktop: My Computer, attributes B0000000
+ok     its name for parsing: ::{20D04FE0-3AEA-1069-A2D8-08002B30309D}
+ok     My Computer as a folder
+ok     My Computer among the desktop's objects: My Computer|Network
+ok     drive C: in My Computer: Floppy (A:)|Local Disk (C:)|REXDATA (D:)
+ok     the name of drive C:: Local Disk (C:)
+ok     folders on drive C:: WINNT31|TEMP|USERS|WIN32APP|REXDATA|REXAPPS|Program Files
+ok     no files in My Computer
+ok     a path parsed: 00000000, attributes E0000000
+ok     its path: C:\TEMP\NSPT
+ok     My Computer is above it
+ok     a path that is not there: 80070002
+ok     bound to the folder: 00000000
+ok     IPersistFolder2: C:\TEMP\NSPT
+ok     three visible objects: ZSUB|B.TXT|A.DAT
+ok     four with the hidden one: ZSUB|B.TXT|A.DAT|HID.TXT
+ok     one of them a folder: ZSUB
+ok     the order: a:b -1 b:a 1 z:a -1 a:a 0 size b:a -1
+ok     the full name: C:\TEMP\NSPT\A.DAT
+ok     a file's attributes: 40400077
+ok     a folder's attributes: F0000000
+ok     what both have: 40000000
+ok     IShellFolder2
+ok     the columns: Name, Size, Type, Date Modified
+ok     a file's columns: A.DAT, 2 KB, DAT File, 12/22/26 2:25 PM
+ok     no column 400
+ok     a file's icon: place: 00000000 index 2 flags 0
+ok     a file's icon
+ok     a folder's icon: place: 00000000 index 1 flags 0
+ok     a folder's icon
+ok     a file as a stream: 00000000, 10 bytes
+ok     a file is no folder
+ok     a path below the folder
+ok     bound two levels down
+ok     SHBindToParent: B.TXT
+ok     renamed
+ok     the list skips, is cloned, begins again: 1 1 1
+ok     SHGetFileInfo of My Computer: My Computer
+41 ok, 0 failed

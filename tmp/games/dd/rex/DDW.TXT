@@ -1,0 +1,354 @@
+== 1
+device: NULL, "", ""
+DirectDrawEnumerate                                        00000000
+DirectDrawCreate(NULL)                                     00000000
+DirectDrawCreate, wrong GUID                               88760231
+DirectDrawCreateEx, IID_IDirectDraw4                       80070057
+QueryInterface 2                                           00000000
+QueryInterface 4                                           00000000
+QueryInterface 7                                           00000000
+QueryInterface unknown                                     80004002
+... pointer                                                00000000
+one IUnknown for all versions                              00000001
+Initialize                                                 88760005
+CreateSurface without a cooperative level                  887600D4
+SetCooperativeLevel(NULL, 0)                               80070057
+SetCooperativeLevel(EXCLUSIVE)                             80070057
+SetCooperativeLevel(NORMAL)                                00000000
+GetCaps                                                    00000000
+... size kept                                              0000016C
+... BLT COLORFILL STRETCH COLORKEY                         04400240
+GetCaps, wrong size                                        80070057
+GetDisplayMode 1                                           00000000
+... width is the screen's                                  00000001
+GetDisplayMode 7                                           00000000
+... flags                                                  0000100E
+... with the size of version 1's                           80070057
+EnumDisplayModes 1                                         00000000
+... some                                                   00000001
+EnumDisplayModes 7                                         00000000
+... some                                                   00000001
+GetFourCCCodes                                             00000000
+GetMonitorFrequency                                        00000000
+GetVerticalBlankStatus                                     00000000
+WaitForVerticalBlank(BEGIN)                                00000000
+GetAvailableVidMem                                         00000000
+... free <= total, not 0                                   00000001
+TestCooperativeLevel                                       00000000
+RestoreDisplayMode                                         00000000
+Compact                                                    00000000
+last Release                                               00000000
+DirectDrawCreateEx(7)                                      00000000
+SetCooperativeLevel(NORMAL)                                00000000
+== 2
+GetSurfaceDesc                                             00000000
+... flags                                                  0000100F
+... caps                                                   00000840
+... 64x32, pitch >= 128: 1
+caps of a surface made without OFFSCREENPLAIN              00000840
+GetSurfaceDesc, wrong size                                 80070057
+GetPixelFormat                                             00000000
+... flags                                                  00000040
+... red                                                    0000F800
+surface: QueryInterface unknown                            80004002
+gamma control of an off-screen surface                     80004002
+QueryInterface 3                                           00000000
+Lock                                                       00000000
+... LPSURFACE                                              00000800
+Lock again                                                 887601AE
+GetDC while locked                                         887601AE
+Blt while locked                                           887601AE
+Unlock                                                     00000000
+Unlock again                                               88760248
+Lock outside                                               80070057
+Lock, wrong size                                           80070057
+Lock of a rectangle                                        00000000
+... offset                                                 00000014
+GetDC                                                      00000000
+GetDC again                                                8876026C
+GetSurfaceFromDC                                           00000000
+... the same                                               00000001
+ReleaseDC, wrong one                                       8876024A
+ReleaseDC                                                  00000000
+the pixel GDI set                                          0000F800
+IsLost                                                     00000000
+Restore                                                    00000000
+Flip                                                       88760246
+GetBltStatus                                               00000000
+GetFlipStatus                                              00000000
+GetAttachedSurface                                         887600FF
+GetPalette                                                 8876023C
+GetClipper                                                 88760238
+SetClipper(NULL)                                           88760238
+GetColorKey                                                887600D7
+SetColorKey                                                00000000
+GetColorKey                                                00000000
+... low                                                    00000005
+... high                                                   00000005
+SetColorKey(0)                                             80070057
+SetColorKey(NULL)                                          00000000
+GetColorKey                                                887600D7
+BltFast, off the right edge                                88760096
+BltFast, source key not set                                887600D7
+BltFast                                                    00000000
+Blt, off the edge                                          88760096
+Blt, empty rectangle                                       88760096
+Blt, source off the edge                                   88760096
+Blt, key not set                                           80070057
+Blt, COLORFILL without DDBLTFX                             80070057
+Blt, PATCOPY                                               88760118
+Blt, no source                                             80070057
+CreateClipper                                              00000000
+GetClipList, none                                          887600CD
+SetHWnd                                                    00000000
+... GetHWnd                                                00000001
+GetClipList, size                                          00000000
+... one rectangle                                          00000001
+SetClipList with a window                                  88760237
+SetClipper                                                 00000000
+BltFast with a clipper                                     8876023E
+GetClipper                                                 00000000
+... the same                                               00000001
+clipper: last Release                                      00000000
+CreatePalette(0)                                           80070057
+CreatePalette(8BIT)                                        00000000
+SetPalette on 16 bits                                      88760091
+palette caps                                               00000004
+SetPalette on 8 bits                                       00000000
+GetPalette                                                 00000000
+... the same                                               00000001
+GetEntries                                                 00000000
+... [1] 1 254 7, [254] 254 1 7
+GetEntries beyond the end                                  80070057
+SetEntries                                                 00000000
+... [11] 1 254
+palette: Release                                           00000001
+SetPalette(NULL)                                           00000000
+GetPalette                                                 8876023C
+GetPrivateData, none                                       887600FF
+SetPrivateData                                             00000000
+GetPrivateData, too small                                  887602B2
+... size                                                   00000006
+GetPrivateData                                             00000000
+... hello
+FreePrivateData                                            00000000
+FreePrivateData again                                      887600FF
+CreateSurface without a size                               80070057
+CreateSurface, height 0                                    80070057
+CreateSurface(FLIP) alone                                  88760064
+CreateSurface(SYSTEM and VIDEO)                            88760064
+CreateSurface, wrong size                                  80070057
+CreateSurface on our memory                                00000000
+fill                                                       00000000
+... 01 44 44
+DuplicateSurface                                           00000000
+... shares the memory                                      00001234
+CreateSurface(PRIMARY)                                     00000000
+CreateSurface(PRIMARY) again                               88760234
+gamma control                                              00000000
+primary: PRIMARY VISIBLE VIDEOMEMORY FLIP                  0000C200
+primary: Flip                                              88760246
+GetGDISurface                                              00000000
+... the primary                                            00000001
+primary: last Release                                      00000000
+CreateSurface(PRIMARY FLIP), not exclusive                 887600E1
+version 1: CreateSurface                                   00000000
+version 1: GetSurfaceDesc                                  00000000
+... 33x22 caps 840
+version 1 to 7                                             00000000
+version 1: Release                                         00000000
+surface: last Release                                      00000000
+== 3
+-- 8 bits
+fill                                                       00000000
+BltFast                                                    00000000
+BltFast, source key                                        00000000
+BltFast, part, key                                         00000000
+Blt, same size                                             00000000
+Blt, same size, key                                        00000000
+Blt, destination key                                       00000000
+Blt, key override                                          00000000
+Blt, enlarged                                              00000000
+Blt, enlarged, key                                         00000000
+Blt, reduced                                               00000000
+Blt, part, wider and lower                                 00000000
+Blt, left-right                                            00000000
+Blt, up-down                                               00000000
+Blt, both, enlarged                                        00000000
+scroll down                                                00000000
+scroll up                                                  00000000
+scroll right                                               00000000
+scroll left                                                00000000
+scroll down right                                          00000000
+scroll up left                                             00000000
+Blt, operation 00CC0020                                    00000000
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+Blt, WHITENESS                                             00000000
+Blt, BLACKNESS                                             00000000
+SetClipList                                                00000000
+Blt, clipped                                               00000000
+Blt, clipped, key                                          00000000
+GetDC                                                      00000000
+ReleaseDC                                                  00000000
+-- 16 bits
+fill                                                       00000000
+BltFast                                                    00000000
+BltFast, source key                                        00000000
+BltFast, part, key                                         00000000
+Blt, same size                                             00000000
+Blt, same size, key                                        00000000
+Blt, destination key                                       00000000
+Blt, key override                                          00000000
+Blt, enlarged                                              00000000
+Blt, enlarged, key                                         00000000
+Blt, reduced                                               00000000
+Blt, part, wider and lower                                 00000000
+Blt, left-right                                            00000000
+Blt, up-down                                               00000000
+Blt, both, enlarged                                        00000000
+scroll down                                                00000000
+scroll up                                                  00000000
+scroll right                                               00000000
+scroll left                                                00000000
+scroll down right                                          00000000
+scroll up left                                             00000000
+Blt, operation 00CC0020                                    00000000
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+Blt, WHITENESS                                             00000000
+Blt, BLACKNESS                                             00000000
+SetClipList                                                00000000
+Blt, clipped                                               00000000
+Blt, clipped, key                                          00000000
+GetDC                                                      00000000
+ReleaseDC                                                  00000000
+-- 24 bits
+fill                                                       00000000
+BltFast                                                    00000000
+BltFast, source key                                        00000000
+BltFast, part, key                                         00000000
+Blt, same size                                             00000000
+Blt, same size, key                                        00000000
+Blt, destination key                                       00000000
+Blt, key override                                          00000000
+Blt, enlarged                                              00000000
+Blt, enlarged, key                                         00000000
+Blt, reduced                                               00000000
+Blt, part, wider and lower                                 00000000
+Blt, left-right                                            00000000
+Blt, up-down                                               00000000
+Blt, both, enlarged                                        00000000
+scroll down                                                00000000
+scroll up                                                  00000000
+scroll right                                               00000000
+scroll left                                                00000000
+scroll down right                                          00000000
+scroll up left                                             00000000
+Blt, operation 00CC0020                                    00000000
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+Blt, WHITENESS                                             00000000
+Blt, BLACKNESS                                             00000000
+SetClipList                                                00000000
+Blt, clipped                                               00000000
+Blt, clipped, key                                          00000000
+GetDC                                                      00000000
+ReleaseDC                                                  00000000
+-- 32 bits
+fill                                                       00000000
+BltFast                                                    00000000
+BltFast, source key                                        00000000
+BltFast, part, key                                         00000000
+Blt, same size                                             00000000
+Blt, same size, key                                        00000000
+Blt, destination key                                       00000000
+Blt, key override                                          00000000
+Blt, enlarged                                              00000000
+Blt, enlarged, key                                         00000000
+Blt, reduced                                               00000000
+Blt, part, wider and lower                                 00000000
+Blt, left-right                                            00000000
+Blt, up-down                                               00000000
+Blt, both, enlarged                                        00000000
+scroll down                                                00000000
+scroll up                                                  00000000
+scroll right                                               00000000
+scroll left                                                00000000
+scroll down right                                          00000000
+scroll up left                                             00000000
+Blt, operation 00CC0020                                    00000000
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+(operation done)
+Blt, WHITENESS                                             00000000
+Blt, BLACKNESS                                             00000000
+SetClipList                                                00000000
+Blt, clipped                                               00000000
+Blt, clipped, key                                          00000000
+GetDC                                                      00000000
+ReleaseDC                                                  00000000
+== 4
+SetCooperativeLevel(EXCLUSIVE FULLSCREEN)                  00000000
+... the window covers the screen                           00000001
+CreateSurface, 0 back buffers                              80070057
+CreateSurface, 2 back buffers                              00000000
+primary: flags                                             0000102F
+... back buffers                                           00000002
+... caps                                                   1000C238
+GetAttachedSurface(BACKBUFFER)                             00000000
+... caps                                                   1000401C
+GetAttachedSurface(FLIP) of it                             00000000
+... caps                                                   10004018
+... and the next is the primary                            00000001
+  attached: caps 1C
+EnumAttachedSurfaces                                       00000000
+... how many                                               00000001
+filled 1 2 3                                               111111 222222 333333
+Flip                                                       00000000
+after one flip                                             222222 333333 111111
+after two                                                  333333 111111 222222
+Flip to the second                                         00000000
+after it                                                   222222 111111 333333
+Flip a back buffer                                         88760246
+Flip to a foreign surface                                  88760246
+Flip while a back buffer is locked                         887601AE
+back buffer: Release                                       00000000
+primary: Release                                           00000000
+SetCooperativeLevel(NORMAL)                                00000000
+... the window is back                                     00000001
+== 5
+window: CreateSurface(PRIMARY)                             00000000
+window: SetClipper                                         00000000
+window: fill                                               00000000
+window: Blt                                                00000000
+window: Blt, enlarged                                      00000000
+window: Blt, key                                           00000000
+window: Blt over the edge                                  00000000
+window: a pixel read from the primary surface              00285078
+window: Release                                            00000000
+last Release                                               00000000
+done

@@ -1,0 +1,146 @@
+common controls 1
+GetOpenFileNameA 0, extended error 0000, last error 0, file ''
+COMCTL32.DLL bff00000
+RXCOMCTL.DLL 7bdd0000
+SHELL32.DLL 7fe00000
+SysListView32: procedure 006a00e0
+end
+common controls 1
+GetOpenFileNameW 1, extended error 0000, last error 0, file 'C:\TR.TXT'
+CoInitialize 00000000 CoCreateInstance 00000000
+Show 800704c7, extended error 0000, last error 0
+GetSaveFileNameW 1, extended error 0000, last error 0, file 'C:\NEW.TXT'
+COMCTL32.DLL bff00000
+RXCOMCTL.DLL 7bdd0000
+SHELL32.DLL 7fe00000
+SysListView32: procedure 006a00e0
+end
+common controls 1
+CoCreateInstance 00000000
+IFileDialogCustomize 00000000
+Advise 00000000 0
+SetFileTypes 00000000
+ OnTypeChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+OnFolderChanging
+  to 'C:\'
+ OnFolderChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+ OnSelectionChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+ OnSelectionChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+ OnFileOk
+  folder 'C:\'
+  selection 'C:\tr'
+  name 00000000 'tr' type 1
+  result 'C:\tr.txt'
+  edit 'edit me'
+  check 1 list 1
+  radio 2
+  open button 1
+Show 00000000
+  the result 'C:\tr.txt'
+Unadvise 00000000
+references left 0
+COMCTL32.DLL bff00000
+RXCOMCTL.DLL 7bdd0000
+SHELL32.DLL 7fe00000
+SysListView32: procedure 006a00e0
+end
+common controls 1
+CoCreateInstance 00000000
+IFileDialogCustomize 00000000
+Advise 00000000 1
+SetFileTypes 00000000
+ OnTypeChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+OnFolderChanging
+  to 'C:\'
+ OnFolderChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+ OnSelectionChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+ OnSelectionChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+OnCheckButtonToggled 11 0
+ OnTypeChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 3
+ OnSelectionChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 3
+OnItemSelected 14 2
+OnItemSelected 14 1
+common controls 1
+CoCreateInstance 00000000
+IFileDialogCustomize 00000000
+Advise 00000000 1
+SetFileTypes 00000000
+ OnTypeChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+OnFolderChanging
+  to 'C:\'
+ OnFolderChange
+  folder 'C:\'
+  GetCurrentSelection 80004005
+  name 00000000 '' type 1
+ OnSelectionChange
+  folder 'C:\'
+  selection 'C:\New file'
+  name 00000000 'New file' type 1
+ OnSelectionChange
+  folder 'C:\'
+  selection 'C:\New file'
+  name 00000000 'New file' type 1
+  OnOverwrite 'C:\fd.txt'
+OnButtonClicked 13
+Show 80004005
+no result
+Unadvise 00000000
+references left 0
+CoCreateInstance 00000000
+IFileDialogCustomize 00000000
+Advise 00000000 1
+ OnSelectionChange
+  folder 'C:\'
+  selection 'C:\'
+  name 80004005 '' type 0
+ OnFileOk
+  folder 'C:\'
+  selection 'C:\'
+  name 00000000 '\' type 0
+  result 'C:\'
+  edit 'edit me'
+  check 1 list 1
+  radio 99
+  open button 99
+Show 00000000
+  the result 'C:\'
+Unadvise 00000000
+references left 0
+COMCTL32.DLL bff00000
+RXCOMCTL.DLL 7bdd0000
+SHELL32.DLL 7fe00000
+SysListView32: procedure 006a00e0
+end

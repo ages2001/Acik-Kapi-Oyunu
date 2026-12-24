@@ -1,0 +1,24 @@
+D:\APPS\A.WAV
+  duration 3000 ms
+  stream 0: sound, kind 00000001, 2 channels, 44100 Hz, 16 bits; 33 samples, 529200 bytes, sum 61971DF3, times 0 - 2972 ms
+  the file has 529200 bytes, 0 samples differ
+  from the middle: 1500 ms
+  callback, float, one channel: 33 samples, 529200 bytes, sum BB9AA32B
+D:\APPS\B.MP3
+  duration 3030 ms
+  stream 0: sound, kind 00000055, 2 channels, 44100 Hz, 16 bits; 116 samples, 529200 bytes, sum FFF7D073, times 0 - 2979 ms
+  from the middle: 1515 ms
+  callback, float, one channel: 116 samples, 529200 bytes, sum D2D66A25
+D:\APPS\C.M4A
+  duration 3000 ms
+  stream 0: sound, kind 00000001, 2 channels, 44100 Hz, 16 bits; 130 samples, 532480 bytes, sum E96FECE0, times 0 - 2995 ms
+  from the middle: 1500 ms
+  callback, float, one channel: 130 samples, 532480 bytes, sum 9F3448A9
+D:\APPS\E.MP4
+  duration 2000 ms
+  stream 0: pictures, kind 30323449, 160 x 120; 30 samples, 2304000 bytes, sum F148DE70, times 0 - 1933 ms
+  from the middle: 1000 ms
+  stream 1: sound, kind 00000001, 2 channels, 44100 Hz, 16 bits; 86 samples, 352256 bytes, sum 441C8018, times 0 - 1973 ms
+  from the middle: 1000 ms
+  callback, float, one channel: 86 samples, 352256 bytes, sum F91E8516
+450 right, 0 wrong

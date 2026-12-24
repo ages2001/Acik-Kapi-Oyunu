@@ -1,0 +1,31 @@
+namespace 0 
+  namespace 1 x
+  namespace 2 local
+  namespace 3 d
+  namespace 4 mc
+  namespace 5 muxc
+  is a UserControl
+  connect 1i
+  x:Class NotepadXamlUI.ScrollBar
+  set Control.Background = {Theme 'ScrollBarBackgroundBrush'}
+  new ScrollViewer {
+    connect 2i
+    x:Name 'ScrollViewer'
+    set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+    set FrameworkElement.VerticalAlignment = enum(?type2ac,0)
+    set ScrollViewer.ZoomMode = enum(?type2b3,1)
+    set ScrollViewer.IsVerticalScrollChainingEnabled = True
+    set Control.Background = {Theme 'ScrollBarBackgroundBrush'}
+    new Canvas {
+      connect 3i
+      x:Name 'ScrollContent'
+      set Panel.Background = #00FFFFFF
+      set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+      set FrameworkElement.VerticalAlignment = enum(?type2ac,0)
+      set FrameworkElement.Width = 5
+      set FrameworkElement.Height = 5
+    } give
+    set ContentControl.Content = last
+  } give
+  set UserControl.Content = last
+} give

@@ -1,0 +1,8 @@
+clear and show                                   9.1 ms,   0.00 million pixels/s
+clear                                            1.2 ms,   0.00 million pixels/s
+one colour                                      14.7 ms,  20.89 million pixels/s
+texture                                        114.4 ms,   2.68 million pixels/s
+texture x colour                               167.5 ms,   1.83 million pixels/s
+texture x colour, depth                        178.3 ms,   1.72 million pixels/s
+texture x colour, depth, blended               190.3 ms,   1.61 million pixels/s
+filtered texture, depth                        202.5 ms,   1.52 million pixels/s

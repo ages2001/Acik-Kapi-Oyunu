@@ -1,0 +1,20 @@
+==== pid 161, 22 modules
+-- tid 117 state 5 wait 6 switches 2814 cpu 5025 ms prio 7 eip ntdll.dll+cc17
+    KERNEL32.dll+1a3ac(2; 114afd0) KERNEL32.dll+1a2bb(2; 1d95f0) USER32.dll+1d18d(2; 1d95f0) REXSHIM.dll+12ae42(1; 12e2bc) RPCRT4.DLL+1cf67(115c2c0->1,0; 5) msvcrt.dll+2e351(130030->43b5,130528; 0)
+    msvcrt.dll+2e351(130000->59,100; 0) msvcrt.dll+2ea1e(139560->136b60,6c7b9068; 6c79feb3) RPCRT4.DLL+1feb3(0; 12e390) USER32.dll+3e8d(200b8->0,0; 76a063d4) USER32.dll+63d4(12e394->420000,420024; 135b70) USER32.dll+183b7(12e43c->1,7788a264; 200b8)
+    OLE32.DLL+d1b8(1; 11131c4) KERNEL32.dll+1a264(208; 0) OLE32.DLL+917f msvcrt.dll+2ea1e OLE32.DLL+8795 RPCRT4.DLL+1743b
+    RPCRT4.DLL+2f018 ntdll.dll+16e04 ADVAPI32.dll+23609 REXCORE.dll+1bad9 REXCORE.dll+1baf2 ADVAPI32.dll+233c5
+    REXCORE.dll+19dc5 REXCORE.dll+1b388 ntdll.dll+202fc ntdll.dll+202fc ADVAPI32.dll+1aee1 ADVAPI32.dll+1aadf
+    OLE32.DLL+45291 ntdll.dll+202fc ADVAPI32.dll+23609 ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16e04
+    ADVAPI32.dll+233c5 REXCORE.dll+19dc5 RPCRT4.DLL+14654 REXCORE.dll+1b388 REXSHIM.dll+a0fe msvcrt.dll+26f84
+    OLEAUT32.DLL+64cc4 OLEAUT32.DLL+58587 RPCRT4.DLL+1a1d6 REXSHIM.dll+a123 RPCRT4.DLL+1a1d6 ntdll.dll+1608f
+    RPCRT4.DLL+19fa2 ntdll.dll+6f83 REXSHIM.dll+185fcd ntdll.dll+86b0 ntdll.dll+185c4 KERNEL32.dll+10fa8
+    KERNEL32.dll+10fc6 REXCORE.dll+354e REXCORE.dll+3a03 ntdll.dll+16c32 ntdll.dll+16c32 ntdll.dll+16e04
+   
+-- tid 187 state 5 wait 6 switches 14 cpu 0 ms prio 7 eip ntdll.dll+cc17
+    KERNEL32.dll+1a3ac(2; 1af280) REXSHIM.dll+12a877(2; 164650) RPCRT4.DLL+347c4(2; 164650) RPCRT4.DLL+1edfa(1ac730->6c7c14bc,6c7b9188; 2) KERNEL32.dll+19171(1ac730->6c7c14bc,6c7b9188; 771c0af0)
+-- tid 180 state 5 wait 6 switches 219 cpu 15 ms prio 11 eip ntdll.dll+cc27
+    KERNEL32.dll+1a264(204; 0) KERNEL32.dll+1a1e1(204; ffffffff) RPCRT4.DLL+3043a(204; ffffffff) msvcrt.dll+2e351(130000->59,100; 6c79d902) RPCRT4.DLL+1d902(1a4978->5106c0,ffffffff; 130528) RPCRT4.DLL+1dfd2(115c2c0->1,0; f2fe70)
+    msvcrt.dll+2e2fd(12e594->10e2bd0,10; 10e8af0) ntdll.dll+16c32(130000->59,100; 771b6e04) ntdll.dll+16e04(130528->771c9d68,ffffffff; 12e594) RPCRT4.DLL+1d902(1a4978->5106c0,ffffffff; f2ffcc) RPCRT4.DLL+1cb20(115c2c0->1,0; 10e8b00) msvcrt.dll+2e351(130000->59,100; 0)
+    msvcrt.dll+2ea1e(0; 0) RPCRT4.DLL+e8ab(115c2c0->1,0; f2ff4c) RPCRT4.DLL+edb0 KERNEL32.dll+18fa9 OLE32.DLL+4c1e2
+pid 174: not opened, 87

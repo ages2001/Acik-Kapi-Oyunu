@@ -1,0 +1,42 @@
+     15 started D:\GAL.EXE
+     30 process 87 at 00400000, thread 83
+     45 load   771a0000-771e7000 ntdll.dll
+     60 load   79000000-79047000 mscoree.dll
+     75 load   77870000-778c8000 KERNEL32.dll
+     90 load   3c400000-3c454000 REXCORE.dll
+     90 load   76a00000-76a3f000 USER32.dll
+    105 load   77c30000-77c6e000 GDI32.dll
+    120 load   77f50000-77f8f000 ADVAPI32.dll
+    150 load   76eb0000-76ed6000 RPCRT4.dll
+    165 load   3c000000-3c2da000 REXSHIM.dll
+    180 first exception c0000005 at ntdll.dll+6efe, info 1 402000  [83]
+    180      eax 402000 ebx 405c7e ecx 405c70 edx 79000000 esi 405c40 edi 130638 ebp 12fbc8 esp 12fb64
+    195      callers: ntdll.dll+d8df ntdll.dll+6e52 ntdll.dll+60fb ntdll.dll+541f ntdll.dll+4b7a ntdll.dll+ce37 KERNEL32.dll+251ec
+    195 breakpoint at ntdll.dll+cca0
+    345 load   7c0d0000-7c136000 shlwapi.dll
+    360 load   7c4e0000-7c53b000 msvcrt.dll
+    450 load   78130000-781cc000 MSVCR80.dll
+    510 load   79e70000-7a403000 mscorwks_ntdef.dll
+    810 thread 80 starts at KERNEL32.dll+251e0
+    870 load   76c40000-76c55000 SHELL32.dll
+    945 load   790c0000-79518000 dll?
+    975 unload 790c0000 dll?
+   1005 thread 9d starts at KERNEL32.dll+251e0
+   1410 load   790c0000-79518000 dll?
+   1890 load   7bfe0000-7c04e000 rpcrt4.dll
+   1920 load   76610000-76628000 WSOCK32.dll
+   1935 load   77e00000-77e2f000 CRTDLL.dll
+   1950 load   766e0000-766eb000 WINSTRM.dll
+   1995 load   7bba0000-7bc93000 ole32.dll
+   2160 load   79060000-790bc000 mscorjit.dll
+   8460 load   7afd0000-7b49e000 dll?
+   8460 unload 7afd0000 dll?
+   9780 load   7afd0000-7b49e000 dll?
+   9810 load   7a440000-7a744000 dll?
+   9825 unload 7a440000 dll?
+  10110 load   7a440000-7a744000 dll?
+  10170 load   76990000-7699b000 VERSION.dll
+  10170 load   776e0000-776eb000 LZ32.dll
+  10485 load   7ade0000-7ae7c000 dll?
+  10500 unload 7ade0000 dll?
+  10695 load   7ade0000-7ae7c000 dll?

@@ -1,0 +1,5 @@
+[47892537 pid 32] OPENGL32 OpenGL context 1440020, pixel format 1
+[47892786 pid 32] OPENGL32 OpenGL 3: REXGL3.DLL at 79010000, 934 functions, pictures through here
+[47893319 pid 32] OPENGL32 OpenGL 3: 1536 texture caches asked for
+[47893338 pid 32] OPENGL32 OpenGL 3 context 1
+[47896018 pid 32] OPENGL32 OpenGL 3: first picture 640 x -400, 32 bits, kind 0, window 10056, first pixel ffff00ff

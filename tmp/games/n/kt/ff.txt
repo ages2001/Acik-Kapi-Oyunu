@@ -1,0 +1,14 @@
+first ffffffff err 3
+FindNextFileA ffffffff: 0 err 6
+FindNextFileW ffffffff: 0 err 6
+FindClose ffffffff: 0 err 6
+FindNextFileA 00000000: 0 err 6
+FindNextFileW 00000000: 0 err 6
+FindClose 00000000: 0 err 6
+FindNextFileA 00000004: 0 err 6
+FindNextFileW 00000004: 0 err 6
+FindClose 00000004: 0 err 6
+FindNextFileA 12345678: 0 err 6
+FindNextFileW 12345678: 0 err 6
+FindClose 12345678: 0 err 6
+a true one: 1 1

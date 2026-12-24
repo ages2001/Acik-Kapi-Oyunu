@@ -1,0 +1,5 @@
+@echo off
+A:\GWPTST.EXE A:\N.TXT
+copy A:\GWPTST.EXE D:\
+C:\REXAPPS\REX\REXLDR.EXE D:\GWPTST.EXE A:\R.TXT
+exit

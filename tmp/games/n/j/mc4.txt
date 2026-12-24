@@ -1,0 +1,224 @@
+[22:36:53] [Render thread/INFO]: Environment: authHost='https://authserver.mojang.com', accountsHost='https://api.mojang.com', sessionHost='https://sessionserver.mojang.com', servicesHost='https://api.minecraftservices.com', name='PROD'
+[22:37:02] [Render thread/ERROR]: Failed to verify authentication
+com.mojang.authlib.exceptions.AuthenticationUnavailableException: Cannot contact authentication server
+	at com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService.makeRequest(YggdrasilAuthenticationService.java:125) ~[authlib-2.1.28.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService.checkPrivileges(YggdrasilSocialInteractionsService.java:94) ~[authlib-2.1.28.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService.<init>(YggdrasilSocialInteractionsService.java:40) ~[authlib-2.1.28.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService.createSocialInteractionsService(YggdrasilAuthenticationService.java:152) ~[authlib-2.1.28.jar:?]
+	at djz.a(SourceFile:625) [1.16.5.jar:?]
+	at djz.<init>(SourceFile:409) [1.16.5.jar:?]
+	at net.minecraft.client.main.Main.main(SourceFile:177) [1.16.5.jar:?]
+Caused by: java.net.SocketException: Network is down: create
+	at java.net.Socket.createImpl(Socket.java:478) ~[?:1.8.0_514]
+	at java.net.Socket.connect(Socket.java:605) ~[?:1.8.0_514]
+	at sun.security.ssl.SSLSocketImpl.connect(SSLSocketImpl.java:303) ~[?:1.8.0_514]
+	at sun.net.NetworkClient.doConnect(NetworkClient.java:175) ~[?:1.8.0_514]
+	at sun.net.www.http.HttpClient.openServer(HttpClient.java:473) ~[?:1.8.0_514]
+	at sun.net.www.http.HttpClient.openServer(HttpClient.java:568) ~[?:1.8.0_514]
+	at sun.net.www.protocol.https.HttpsClient.<init>(HttpsClient.java:264) ~[?:1.8.0_514]
+	at sun.net.www.protocol.https.HttpsClient.New(HttpsClient.java:367) ~[?:1.8.0_514]
+	at sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.getNewHttpClient(AbstractDelegateHttpsURLConnection.java:203) ~[?:1.8.0_514]
+	at sun.net.www.protocol.http.HttpURLConnection.plainConnect0(HttpURLConnection.java:1226) ~[?:1.8.0_514]
+	at sun.net.www.protocol.http.HttpURLConnection.plainConnect(HttpURLConnection.java:1075) ~[?:1.8.0_514]
+	at sun.net.www.protocol.http.HttpURLConnection.connect(HttpURLConnection.java:1009) ~[?:1.8.0_514]
+	at sun.net.www.protocol.https.AbstractDelegateHttpsURLConnection.connect(AbstractDelegateHttpsURLConnection.java:189) ~[?:1.8.0_514]
+	at sun.net.www.protocol.http.HttpURLConnection.getInputStream0(HttpURLConnection.java:1590) ~[?:1.8.0_514]
+	at sun.net.www.protocol.http.HttpURLConnection.getInputStream(HttpURLConnection.java:1519) ~[?:1.8.0_514]
+	at sun.net.www.protocol.https.HttpsURLConnectionImpl.getInputStream(HttpsURLConnectionImpl.java:268) ~[?:1.8.0_514]
+	at com.mojang.authlib.HttpAuthenticationService.performGetRequest(HttpAuthenticationService.java:140) ~[authlib-2.1.28.jar:?]
+	at com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService.makeRequest(YggdrasilAuthenticationService.java:104) ~[authlib-2.1.28.jar:?]
+	... 6 more
+[22:37:04] [Render thread/INFO]: Setting user: Player
+[22:37:22] [Render thread/INFO]: Backend library: LWJGL version 3.2.2 build 10
+[22:38:48] [Render thread/INFO]: Narrator library for x86 successfully loaded
+[22:38:50] [Render thread/INFO]: Reloading ResourceManager: Default
+[22:44:06] [Render thread/INFO]: OpenAL initialized.
+[22:44:06] [Render thread/INFO]: Sound engine started
+[22:45:58] [Render thread/FATAL]: Reported exception thrown!
+u: Rendering overlay
+	at dzz.a(SourceFile:612) ~[1.16.5.jar:?]
+	at djz.e(SourceFile:1048) ~[1.16.5.jar:?]
+	at djz.e(SourceFile:681) [1.16.5.jar:?]
+	at net.minecraft.client.main.Main.main(SourceFile:215) [1.16.5.jar:?]
+Caused by: java.lang.NullPointerException
+	at dni.a(SourceFile:99) ~[1.16.5.jar:?]
+	at dmw.a(SourceFile:61) ~[1.16.5.jar:?]
+	at dmv$1.a(SourceFile:141) ~[1.16.5.jar:?]
+	at java.util.HashMap.forEach(HashMap.java:1290) ~[?:1.8.0_514]
+	at dmv$1.a(SourceFile:139) ~[1.16.5.jar:?]
+	at dmv$1.a(SourceFile:51) ~[1.16.5.jar:?]
+	at ack.a(SourceFile:13) ~[1.16.5.jar:?]
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:670) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456) ~[?:1.8.0_514]
+	at acl.a(SourceFile:71) ~[1.16.5.jar:?]
+	at aob.execute(SourceFile:94) ~[1.16.5.jar:?]
+	at acl.a(SourceFile:70) ~[1.16.5.jar:?]
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456) ~[?:1.8.0_514]
+	at acl.a(SourceFile:71) ~[1.16.5.jar:?]
+	at aob.execute(SourceFile:94) ~[1.16.5.jar:?]
+	at acl.a(SourceFile:70) ~[1.16.5.jar:?]
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456) ~[?:1.8.0_514]
+	at acl.a(SourceFile:71) ~[1.16.5.jar:?]
+	at aob.execute(SourceFile:94) ~[1.16.5.jar:?]
+	at acl.a(SourceFile:70) ~[1.16.5.jar:?]
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649) ~[?:1.8.0_514]
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456) ~[?:1.8.0_514]
+	at com.mojang.blaze3d.systems.RenderSystem.replayQueue(SourceFile:116) ~[1.16.5.jar:?]
+	at com.mojang.blaze3d.systems.RenderSystem.flipFrame(SourceFile:103) ~[1.16.5.jar:?]
+	at dez.e(SourceFile:308) ~[1.16.5.jar:?]
+	at djz.e(SourceFile:1068) ~[1.16.5.jar:?]
+	... 2 more
+---- Minecraft Crash Report ----
+// Don't be sad. I'll do better next time, I promise!
+
+Time: 12/22/26 10:45 PM
+Description: Rendering overlay
+
+java.lang.NullPointerException: Rendering overlay
+	at dni.a(SourceFile:99)
+	at dmw.a(SourceFile:61)
+	at dmv$1.a(SourceFile:141)
+	at java.util.HashMap.forEach(HashMap.java:1290)
+	at dmv$1.a(SourceFile:139)
+	at dmv$1.a(SourceFile:51)
+	at ack.a(SourceFile:13)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:670)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at acl.a(SourceFile:71)
+	at aob.execute(SourceFile:94)
+	at acl.a(SourceFile:70)
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488)
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at acl.a(SourceFile:71)
+	at aob.execute(SourceFile:94)
+	at acl.a(SourceFile:70)
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488)
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at acl.a(SourceFile:71)
+	at aob.execute(SourceFile:94)
+	at acl.a(SourceFile:70)
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488)
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at com.mojang.blaze3d.systems.RenderSystem.replayQueue(SourceFile:116)
+	at com.mojang.blaze3d.systems.RenderSystem.flipFrame(SourceFile:103)
+	at dez.e(SourceFile:308)
+	at djz.e(SourceFile:1068)
+	at djz.e(SourceFile:681)
+	at net.minecraft.client.main.Main.main(SourceFile:215)
+
+
+A detailed walkthrough of the error, its code path and all known details is as follows:
+---------------------------------------------------------------------------------------
+
+-- Head --
+Thread: Render thread
+Stacktrace:
+	at dni.a(SourceFile:99)
+	at dmw.a(SourceFile:61)
+	at dmv$1.a(SourceFile:141)
+	at java.util.HashMap.forEach(HashMap.java:1290)
+	at dmv$1.a(SourceFile:139)
+	at dmv$1.a(SourceFile:51)
+	at ack.a(SourceFile:13)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:670)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at acl.a(SourceFile:71)
+	at aob.execute(SourceFile:94)
+	at acl.a(SourceFile:70)
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488)
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at acl.a(SourceFile:71)
+	at aob.execute(SourceFile:94)
+	at acl.a(SourceFile:70)
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488)
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at acl.a(SourceFile:71)
+	at aob.execute(SourceFile:94)
+	at acl.a(SourceFile:70)
+	at java.util.concurrent.CompletableFuture$UniCompletion.claim(CompletableFuture.java:543)
+	at java.util.concurrent.CompletableFuture.uniAccept(CompletableFuture.java:667)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:646)
+	at java.util.concurrent.CompletableFuture.postComplete(CompletableFuture.java:488)
+	at java.util.concurrent.CompletableFuture.postFire(CompletableFuture.java:575)
+	at java.util.concurrent.CompletableFuture$UniAccept.tryFire(CompletableFuture.java:649)
+	at java.util.concurrent.CompletableFuture$Completion.run(CompletableFuture.java:456)
+	at com.mojang.blaze3d.systems.RenderSystem.replayQueue(SourceFile:116)
+	at com.mojang.blaze3d.systems.RenderSystem.flipFrame(SourceFile:103)
+
+-- Overlay render details --
+Details:
+	Overlay name: doh
+Stacktrace:
+	at dzz.a(SourceFile:608)
+	at djz.e(SourceFile:1048)
+	at djz.e(SourceFile:681)
+	at net.minecraft.client.main.Main.main(SourceFile:215)
+
+-- System Details --
+Details:
+	Minecraft Version: 1.16.5
+	Minecraft Version ID: 1.16.5
+	Operating System: Windows 7 (x86) version 6.1
+	Java Version: 1.8.0_514, Azul Systems, Inc.
+	Java VM Version: OpenJDK Client VM (mixed mode), Azul Systems, Inc.
+	Memory: 63439088 bytes (60 MB) / 324403200 bytes (309 MB) up to 324403200 bytes (309 MB)
+	CPUs: 1
+	JVM Flags: 3 total; -Xmx320m -Xms256m -Xloggc:D:\JT\MC4GC.TXT
+	Launched Version: 1.16.5
+	Backend library: LWJGL version 3.2.2 build 10
+	Backend API: RetroExtender software renderer (Mesa swrast) GL version 2.1 Mesa 8.0.5, Brian Paul
+	GL Caps: Using framebuffer using ARB_framebuffer_object extension
+	Using VBOs: Yes
+	Is Modded: Probably not. Jar signature remains and client brand is untouched.
+	Type: Client (map_client.txt)
+	Graphics mode: fast
+	Resource Packs: 
+	Current Language: English (US)
+	CPU: <unknown>
+#@!@# Game crashed! Crash report saved to: #@!@# D:\MC1165\.\crash-reports\crash-2026-12-22_22.45.59-client.txt
+AL lib: (EE) alc_cleanup: 1 device not closed

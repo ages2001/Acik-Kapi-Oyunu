@@ -1,0 +1,674 @@
+36d7a0 push 0x8a0
+36d7a5 mov eax, 0x7969747f ; "d:\\iso_whid\\x86fre\\base\\ntos\\rtl"...+47bc0
+36d7aa call 0x79141a91 ; __EH_prolog3_GS+0
+36d7af mov eax, dword ptr [ebp + 0x14]
+36d7b2 mov edi, dword ptr [ebp + 0x10]
+36d7b5 lea ecx, [ebp - 0x884]
+36d7bb mov dword ptr [ebp - 0x850], edi
+36d7c1 mov dword ptr [ebp - 0x858], eax
+36d7c7 call 0x791417eb ; SOIntolerantTransitionHandler::SOIntolerantTransitionHandler+0
+36d7cc xor ebx, ebx
+36d7ce mov dword ptr [ebp - 4], ebx
+36d7d1 mov eax, dword ptr [0x79729294] ; int (__stdcall *g_fpDoProbe)(class SOIntolerantTransitionHandler *, unsigned int)+0
+36d7d6 cmp eax, ebx
+36d7d8 je 0x794ad80d ; CAssemblyCache::InstallAssembly+6d
+36d7da push 0xc
+36d7dc lea ecx, [ebp - 0x884]
+36d7e2 push ecx
+36d7e3 call eax
+36d7e5 cmp eax, ebx
+36d7e7 jne 0x794ad80d ; CAssemblyCache::InstallAssembly+6d
+36d7e9 mov esi, 0x800703e9
+36d7ee mov dword ptr [ebp - 0x884], ebx
+36d7f4 or dword ptr [ebp - 4], 0xffffffff
+36d7f8 lea ecx, [ebp - 0x884]
+36d7fe call 0x79141811 ; SOIntolerantTransitionHandler::~SOIntolerantTransitionHandler+0
+36d803 mov eax, esi
+36d805 call 0x79141ac7 ; __EH_epilog3_GS+0
+36d80a ret 0x10
+36d80d mov dword ptr [ebp - 0x84c], ebx
+36d813 mov dword ptr [ebp - 0x848], ebx
+36d819 mov dword ptr [ebp - 0x868], ebx
+36d81f mov dword ptr [ebp - 0x870], ebx
+36d825 mov dword ptr [ebp - 0x86c], ebx
+36d82b mov byte ptr [ebp - 4], 4
+36d82f mov dword ptr [ebp - 0x87c], ebx
+36d835 mov dword ptr [ebp - 0x878], ebx
+36d83b mov byte ptr [ebp - 4], 8
+36d83f mov dword ptr [ebp - 0x860], ebx
+36d845 mov dword ptr [ebp - 0x85c], ebx
+36d84b mov byte ptr [ebp - 4], 0xc
+36d84f cmp edi, ebx
+36d851 je 0x794addb7 ; CAssemblyCache::InstallAssembly+5d0
+36d857 cmp word ptr [edi], bx
+36d85a je 0x794addb7 ; CAssemblyCache::InstallAssembly+5d0
+36d860 push edi
+36d861 call dword ptr [0x791416d4] ; PathFindExtensionW
+36d867 mov esi, eax
+36d869 cmp word ptr [esi], bx
+36d86c jne 0x794ad8a4 ; CAssemblyCache::InstallAssembly+d8
+36d86e mov esi, 0x8007007b
+36d873 mov byte ptr [ebp - 4], 8
+36d877 lea ecx, [ebp - 0x860]
+36d87d call 0x79141eb8 ; DoNothing<>+0
+36d882 mov byte ptr [ebp - 4], 4
+36d886 lea ecx, [ebp - 0x87c]
+36d88c call 0x79141eb8 ; DoNothing<>+0
+36d891 mov byte ptr [ebp - 4], bl
+36d894 lea ecx, [ebp - 0x870]
+36d89a call 0x79141eb8 ; DoNothing<>+0
+36d89f jmp 0x794ad7ee ; CAssemblyCache::InstallAssembly+4e
+36d8a4 push 0x7918c038 ; unsigned short const *const g_szDotDLL+0
+36d8a9 push esi
+36d8aa call 0x7915894e ; FusionCompareStringI+0
+36d8af test eax, eax
+36d8b1 je 0x794ad8c2 ; CAssemblyCache::InstallAssembly+f6
+36d8b3 push 0x79230100 ; unsigned short const *const g_szDotEXE+0
+36d8b8 push esi
+36d8b9 call 0x7915894e ; FusionCompareStringI+0
+36d8be test eax, eax
+36d8c0 jne 0x794ad86e ; CAssemblyCache::InstallAssembly+ce
+36d8c2 push dword ptr [ebp - 0x858]
+36d8c8 call 0x794b8634 ; ValidateOSInstallReference+0
+36d8cd mov esi, eax
+36d8cf cmp esi, ebx
+36d8d1 jl 0x794ad873 ; CAssemblyCache::InstallAssembly+5e9
+36d8d3 push ebx
+36d8d4 push ebx
+36d8d5 lea eax, [ebp - 0x864]
+36d8db push eax
+36d8dc push edi
+36d8dd call 0x791de1f4 ; NATIVE_BINDER_SPACE::CheckFileExistence+0
+36d8e2 mov esi, eax
+36d8e4 cmp esi, ebx
+36d8e6 jl 0x794ad873 ; CAssemblyCache::InstallAssembly+5e9
+36d8e8 cmp dword ptr [ebp - 0x864], ebx
+36d8ee jne 0x794ad8fa ; CAssemblyCache::InstallAssembly+136
+36d8f0 mov esi, 0x80070002
+36d8f5 jmp 0x794ad873 ; CAssemblyCache::InstallAssembly+5e9
+36d8fa push 0x7919c010 ; struct NoThrow const nothrow+0
+36d8ff push 0x2094
+36d904 call 0x7919bfcf ; operator new[]+0
+36d909 mov esi, eax
+36d90b pop ecx
+36d90c pop ecx
+36d90d mov dword ptr [ebp - 0x84c], esi
+36d913 cmp esi, ebx
+36d915 jne 0x794ad921 ; CAssemblyCache::InstallAssembly+15d
+36d917 mov esi, 0x8007000e
+36d91c jmp 0x794ad873 ; CAssemblyCache::InstallAssembly+5e9
+36d921 lea eax, [esi + 0x104a]
+36d927 push edi
+36d928 mov dword ptr [ebp - 0x844], eax
+36d92e call dword ptr [0x791416d0] ; PathIsRelativeW
+36d934 test eax, eax
+36d936 je 0x794adafd ; CAssemblyCache::InstallAssembly+237
+36d93c lea eax, [ebp - 0x21c]
+36d942 push eax
+36d943 mov edi, 0x104
+36d948 push edi
+36d949 call dword ptr [0x79141248] ; GetCurrentDirectoryW
+36d94f test eax, eax
+36d951 jne 0x794ad986 ; CAssemblyCache::InstallAssembly+1aa
+36d953 call dword ptr [0x79141208] ; GetLastError
+36d959 cmp eax, ebx
+36d95b jle 0x794ad967 ; CAssemblyCache::InstallAssembly+1a3
+36d95d and eax, 0xffff
+36d962 or eax, 0x80070000
+36d967 mov esi, eax
+36d969 cmp dword ptr [ebp - 0x84c], ebx
+36d96f je 0x794ad873 ; CAssemblyCache::InstallAssembly+5e9
+36d975 push dword ptr [ebp - 0x84c]
+36d97b call 0x7919c03d ; operator delete[]+0
+36d980 pop ecx
+36d981 jmp 0x794ad873 ; CAssemblyCache::InstallAssembly+5e9
+36d986 lea eax, [ebp - 0x21c]
+36d98c push eax
+36d98d call dword ptr [0x791413b0] ; lstrlenW
+36d993 movzx eax, word ptr [ebp + eax*2 - 0x21e]
+36d99b push eax
+36d99c call 0x794acf8b ; IsPathSeparator+0
+36d9a1 test eax, eax
+36d9a3 jne 0x794ad9be ; CAssemblyCache::InstallAssembly+1e6
+36d9a5 push edi
+36d9a6 lea eax, [ebp - 0x21c]
+36d9ac push eax
+36d9ad call 0x792d93a2 ; PathAddBackslashWrap+0
+36d9b2 mov esi, eax
+36d9b4 cmp esi, ebx
+36d9b6 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36d9b8 mov esi, dword ptr [ebp - 0x84c]
+36d9be push ebx
+36d9bf lea eax, [ebp - 0x848]
+36d9c5 push eax
+36d9c6 push esi
+36d9c7 push dword ptr [ebp - 0x850]
+36d9cd lea eax, [ebp - 0x21c]
+36d9d3 mov edi, 0x824
+36d9d8 push eax
+36d9d9 mov dword ptr [ebp - 0x848], edi
+36d9df call 0x79224822 ; UrlCombineUnescape+0
+36d9e4 mov esi, eax
+36d9e6 cmp esi, ebx
+36d9e8 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36d9ee push ebx
+36d9ef lea eax, [ebp - 0x848]
+36d9f5 push eax
+36d9f6 push dword ptr [ebp - 0x844]
+36d9fc mov dword ptr [ebp - 0x848], edi
+36da02 push dword ptr [ebp - 0x84c]
+36da08 call 0x791de5b9 ; PathCreateFromUrlWrap+0
+36da0d mov esi, eax
+36da0f cmp esi, ebx
+36da11 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36da17 lea eax, [ebp - 0x850]
+36da1d push eax
+36da1e lea ecx, [ebp - 0x870]
+36da24 call 0x79164d67 ; DoNothing<>+0
+36da29 mov byte ptr [ebp - 4], 0xd
+36da2d push dword ptr [eax]
+36da2f push dword ptr [ebp - 0x844]
+36da35 call 0x792e99f6 ; CreateAssemblyManifestImport+0
+36da3a mov esi, eax
+36da3c mov byte ptr [ebp - 4], 0xc
+36da40 mov eax, dword ptr [ebp - 0x850]
+36da46 cmp dword ptr [eax], ebx
+36da48 je 0x794ada51 ; CAssemblyCache::InstallAssembly+2b6
+36da4a mov dword ptr [eax + 4], 1
+36da51 cmp esi, ebx
+36da53 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36da59 mov esi, dword ptr [ebp - 0x870]
+36da5f lea eax, [ebp - 0x844]
+36da65 push eax
+36da66 lea ecx, [ebp - 0x87c]
+36da6c call 0x79164d67 ; DoNothing<>+0
+36da71 mov byte ptr [ebp - 4], 0xf
+36da75 mov eax, dword ptr [eax]
+36da77 mov ecx, dword ptr [esi]
+36da79 push eax
+36da7a push esi
+36da7b call dword ptr [ecx + 0x20]
+36da7e mov esi, eax
+36da80 cmp esi, ebx
+36da82 setl cl
+36da85 mov byte ptr [ebp - 4], 0xc
+36da89 mov eax, dword ptr [ebp - 0x844]
+36da8f cmp dword ptr [eax], ebx
+36da91 je 0x794ada9a ; CAssemblyCache::InstallAssembly+2ff
+36da93 mov dword ptr [eax + 4], 1
+36da9a cmp cl, bl
+36da9c jne 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36daa2 push 8
+36daa4 pop ecx
+36daa5 lea edx, [ebp - 0x874]
+36daab push edx
+36daac lea edx, [ebp - 0x8ac]
+36dab2 push edx
+36dab3 push ebx
+36dab4 push ebx
+36dab5 push ebx
+36dab6 push ebx
+36dab7 push ebx
+36dab8 xor eax, eax
+36daba push ebx
+36dabb lea edi, [ebp - 0x8ac]
+36dac1 rep stosd dword ptr es:[edi], eax
+36dac3 mov eax, dword ptr [ebp - 0x87c]
+36dac9 push 0x20000001
+36dace mov dword ptr [ebp - 0x874], ebx
+36dad4 mov ecx, dword ptr [eax]
+36dad6 push eax
+36dad7 call dword ptr [ecx + 0xc]
+36dada mov esi, eax
+36dadc cmp esi, ebx
+36dade jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36dae4 mov eax, dword ptr [ebp - 0x874]
+36daea and eax, 0xf0
+36daef cmp al, 0x70
+36daf1 jne 0x794adb3d ; CAssemblyCache::InstallAssembly+362
+36daf3 mov esi, 0x8007000b
+36daf8 jmp 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36dafd push ebx
+36dafe lea eax, [ebp - 0x848]
+36db04 push eax
+36db05 push esi
+36db06 push dword ptr [ebp - 0x850]
+36db0c mov edi, 0x824
+36db11 mov dword ptr [ebp - 0x848], edi
+36db17 call 0x792e9764 ; UrlCanonicalizeUnescape+0
+36db1c mov esi, eax
+36db1e cmp esi, ebx
+36db20 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36db26 push dword ptr [ebp - 0x850]
+36db2c push edi
+36db2d push dword ptr [ebp - 0x844]
+36db33 call 0x7917ad6d ; StringCchCopyW+0
+36db38 jmp 0x794ada0d ; CAssemblyCache::InstallAssembly+272
+36db3d mov edi, dword ptr [ebp - 0x84c]
+36db43 lea eax, [ebp - 0x88c]
+36db49 push eax
+36db4a add edi, 0x104a
+36db50 push edi
+36db51 call 0x792e98be ; NATIVE_BINDER_SPACE::GetFileLastModified+0
+36db56 mov esi, eax
+36db58 cmp esi, ebx
+36db5a jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36db60 push edi
+36db61 push 0x20a
+36db66 lea eax, [ebp - 0x634]
+36db6c push eax
+36db6d call 0x79172700 ; StringCbCopyW+0
+36db72 mov esi, eax
+36db74 cmp esi, ebx
+36db76 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36db7c lea eax, [ebp - 0x634]
+36db82 push eax
+36db83 call dword ptr [0x79141728] ; PathFindFileNameW
+36db89 xor ecx, ecx
+36db8b mov word ptr [eax], cx
+36db8e lea eax, [ebp - 0x844]
+36db94 push eax
+36db95 lea ecx, [ebp - 0x860]
+36db9b call 0x79164d67 ; DoNothing<>+0
+36dba0 mov byte ptr [ebp - 4], 0x11
+36dba4 push dword ptr [eax]
+36dba6 lea eax, [ebp - 0x88c]
+36dbac push dword ptr [ebp - 0x858]
+36dbb2 push ebx
+36dbb3 push dword ptr [ebp - 0x870]
+36dbb9 push 2
+36dbbb push eax
+36dbbc push dword ptr [ebp - 0x84c]
+36dbc2 push ebx
+36dbc3 push ebx
+36dbc4 call 0x794b7c08 ; CAssemblyCacheItem::Create+0
+36dbc9 mov esi, eax
+36dbcb cmp esi, ebx
+36dbcd setl cl
+36dbd0 mov byte ptr [ebp - 4], 0xc
+36dbd4 mov eax, dword ptr [ebp - 0x844]
+36dbda cmp dword ptr [eax], ebx
+36dbdc je 0x794adbe5 ; CAssemblyCache::InstallAssembly+40a
+36dbde mov dword ptr [eax + 4], 1
+36dbe5 cmp cl, bl
+36dbe7 jne 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36dbed push 1
+36dbef push edi
+36dbf0 push dword ptr [ebp - 0x860]
+36dbf6 call 0x794ad5d2 ; CopyAssemblyFile+0
+36dbfb mov esi, eax
+36dbfd cmp esi, ebx
+36dbff jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36dc05 mov dword ptr [ebp - 0x854], ebx
+36dc0b mov dword ptr [ebp - 0x850], ebx
+36dc11 mov byte ptr [ebp - 4], 0x16
+36dc15 mov esi, dword ptr [ebp - 0x870]
+36dc1b lea eax, [ebp - 0x844]
+36dc21 push eax
+36dc22 lea ecx, [ebp - 0x854]
+36dc28 call 0x79164d67 ; DoNothing<>+0
+36dc2d mov byte ptr [ebp - 4], 0x17
+36dc31 mov eax, dword ptr [eax]
+36dc33 mov ecx, dword ptr [esi]
+36dc35 push eax
+36dc36 push dword ptr [ebp - 0x868]
+36dc3c push esi
+36dc3d call dword ptr [ecx + 0x14]
+36dc40 inc dword ptr [ebp - 0x868]
+36dc46 cmp eax, ebx
+36dc48 jge 0x794add25 ; CAssemblyCache::InstallAssembly+473
+36dc4e mov cl, 1
+36dc50 mov byte ptr [ebp - 4], 0x16
+36dc54 mov eax, dword ptr [ebp - 0x844]
+36dc5a cmp dword ptr [eax], ebx
+36dc5c je 0x794adc65 ; CAssemblyCache::InstallAssembly+48a
+36dc5e mov dword ptr [eax + 4], 1
+36dc65 cmp cl, bl
+36dc67 jne 0x794add2c ; CAssemblyCache::InstallAssembly+54a
+36dc6d mov eax, dword ptr [ebp - 0x854]
+36dc73 lea edx, [ebp - 0x848]
+36dc79 push edx
+36dc7a lea edx, [ebp - 0x840]
+36dc80 mov edi, 0x104
+36dc85 push edx
+36dc86 mov dword ptr [ebp - 0x848], edi
+36dc8c mov ecx, dword ptr [eax]
+36dc8e push eax
+36dc8f call dword ptr [ecx + 0x38]
+36dc92 mov esi, eax
+36dc94 cmp esi, ebx
+36dc96 jl 0x794add9c ; CAssemblyCache::InstallAssembly+5b2
+36dc9c lea eax, [ebp - 0x840]
+36dca2 push eax
+36dca3 lea eax, [ebp - 0x634]
+36dca9 push eax
+36dcaa push 0x79302898 ; L"%s%s"+0
+36dcaf lea eax, [ebp - 0x428]
+36dcb5 push edi
+36dcb6 push eax
+36dcb7 call 0x7917acb9 ; StringCchPrintfW+0
+36dcbc mov esi, eax
+36dcbe add esp, 0x14
+36dcc1 cmp esi, ebx
+36dcc3 jl 0x794add9c ; CAssemblyCache::InstallAssembly+5b2
+36dcc9 push ebx
+36dcca push ebx
+36dccb lea eax, [ebp - 0x864]
+36dcd1 push eax
+36dcd2 lea eax, [ebp - 0x428]
+36dcd8 push eax
+36dcd9 call 0x791de1f4 ; NATIVE_BINDER_SPACE::CheckFileExistence+0
+36dcde mov esi, eax
+36dce0 cmp esi, ebx
+36dce2 jl 0x794add9c ; CAssemblyCache::InstallAssembly+5b2
+36dce8 cmp dword ptr [ebp - 0x864], ebx
+36dcee je 0x794addb0 ; CAssemblyCache::InstallAssembly+5c7
+36dcf4 push ebx
+36dcf5 lea eax, [ebp - 0x428]
+36dcfb push eax
+36dcfc push dword ptr [ebp - 0x860]
+36dd02 call 0x794ad5d2 ; CopyAssemblyFile+0
+36dd07 mov esi, eax
+36dd09 cmp esi, ebx
+36dd0b jl 0x794add9c ; CAssemblyCache::InstallAssembly+5b2
+36dd11 mov byte ptr [ebp - 4], 0xc
+36dd15 lea ecx, [ebp - 0x854]
+36dd1b call 0x79141eb8 ; DoNothing<>+0
+36dd20 jmp 0x794adc05 ; CAssemblyCache::InstallAssembly+42a
+36dd25 xor cl, cl
+36dd27 jmp 0x794adc50 ; CAssemblyCache::InstallAssembly+475
+36dd2c mov byte ptr [ebp - 4], 0xc
+36dd30 lea ecx, [ebp - 0x854]
+36dd36 call 0x79141eb8 ; DoNothing<>+0
+36dd3b xor ecx, ecx
+36dd3d inc ecx
+36dd3e test byte ptr [ebp + 0xc], 2
+36dd42 je 0x794add47 ; CAssemblyCache::InstallAssembly+565
+36dd44 push 3
+36dd46 pop ecx
+36dd47 mov eax, dword ptr [ebp - 0x860]
+36dd4d mov edx, dword ptr [eax]
+36dd4f push ebx
+36dd50 push ecx
+36dd51 push eax
+36dd52 call dword ptr [edx + 0x10]
+36dd55 mov esi, eax
+36dd57 cmp esi, ebx
+36dd59 jl 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36dd5f cmp dword ptr [ebp - 0x858], ebx
+36dd65 je 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36dd6b mov ecx, dword ptr [ebp - 0x860]
+36dd71 push 1
+36dd73 push dword ptr [ebp - 0x858]
+36dd79 call 0x794b573e ; CAssemblyCacheItem::GetTargetRuntimeVersion+0
+36dd7e push eax
+36dd7f call 0x7918c1b5 ; GacSliceFromVersion+0
+36dd84 push eax
+36dd85 mov eax, dword ptr [ebp - 0x84c]
+36dd8b push ebx
+36dd8c add eax, 0x104a
+36dd91 push eax
+36dd92 call 0x794b963f ; GACAssemblyReference+0
+36dd97 jmp 0x794ad967 ; CAssemblyCache::InstallAssembly+1a3
+36dd9c mov byte ptr [ebp - 4], 0xc
+36dda0 lea ecx, [ebp - 0x854]
+36dda6 call 0x79141eb8 ; DoNothing<>+0
+36ddab jmp 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36ddb0 mov esi, 0x80131042
+36ddb5 jmp 0x794add9c ; CAssemblyCache::InstallAssembly+5b2
+36ddb7 mov esi, 0x80070057
+36ddbc jmp 0x794ad969 ; CAssemblyCache::InstallAssembly+5d5
+36ddc1 push 0x22c
+36ddc6 mov eax, 0x79697524 ; "d:\\iso_whid\\x86fre\\base\\ntos\\rtl"...+47c40
+36ddcb call 0x79141a91 ; __EH_prolog3_GS+0
+36ddd0 mov eax, dword ptr [ebp + 8]
+36ddd3 mov edi, dword ptr [ebp + 0xc]
+36ddd6 mov dword ptr [ebp - 0x220], eax
+36dddc mov eax, dword ptr [ebp + 0x10]
+36dddf xor ebx, ebx
+36dde1 mov dword ptr [ebp - 0x238], ecx
+36dde7 mov dword ptr [ebp - 0x22c], eax
+36dded mov dword ptr [ebp - 0x234], ebx
+36ddf3 mov dword ptr [ebp - 0x230], ebx
+36ddf9 mov dword ptr [ebp - 4], 3
+36de00 mov eax, dword ptr [edi + 8]
+36de03 mov dword ptr [ebp - 0x228], ebx
+36de09 push dword ptr [eax + 0x50]
+36de0c call dword ptr [0x791413b0] ; lstrlenW
+36de12 cmp eax, 0x104
+36de17 jle 0x794ade37 ; CAssemblyCache::UninstallAssemblyHelper+62
+36de19 mov esi, 0x8007007a
+36de1e or dword ptr [ebp - 4], 0xffffffff
+36de22 lea ecx, [ebp - 0x234]
+36de28 call 0x7925a3e0 ; DoNothing<>+0
+36de2d mov eax, esi
+36de2f call 0x79141ac7 ; __EH_epilog3_GS+0
+36de34 ret 0x10
+36de37 mov eax, dword ptr [edi + 8]
+36de3a push dword ptr [eax + 0x50]
+36de3d lea eax, [ebp - 0x21c]
+36de43 push 0x20a
+36de48 push eax
+36de49 call 0x79172700 ; StringCbCopyW+0
+36de4e mov esi, eax
+36de50 cmp esi, ebx
+36de52 jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36de54 lea eax, [ebp - 0x21c]
+36de5a push eax
+36de5b call dword ptr [0x79141728] ; PathFindFileNameW
+36de61 cmp eax, ebx
+36de63 je 0x794ade6b ; CAssemblyCache::UninstallAssemblyHelper+9a
+36de65 xor ecx, ecx
+36de67 mov word ptr [eax - 2], cx
+36de6b lea eax, [ebp - 0x21c]
+36de71 push eax
+36de72 call dword ptr [0x791413ac] ; GetFileAttributesW
+36de78 mov dword ptr [ebp - 0x224], eax
+36de7e cmp eax, -1
+36de81 jne 0x794ade9b ; CAssemblyCache::UninstallAssemblyHelper+cd
+36de83 call dword ptr [0x79141208] ; GetLastError
+36de89 cmp eax, ebx
+36de8b jle 0x794ade97 ; CAssemblyCache::UninstallAssemblyHelper+c6
+36de8d and eax, 0xffff
+36de92 or eax, 0x80070000
+36de97 mov esi, eax
+36de99 jmp 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36de9b cmp dword ptr [ebp + 0x14], ebx
+36de9e jne 0x794adeb7 ; CAssemblyCache::UninstallAssemblyHelper+e9
+36dea0 push ebx
+36dea1 push ebx
+36dea2 push dword ptr [ebp - 0x220]
+36dea8 call 0x794b1e9b ; UpdateGACChange+0
+36dead mov esi, eax
+36deaf cmp esi, ebx
+36deb1 jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36deb7 cmp dword ptr [0x79733284], ebx ; int g_bRunningOnNT51OrHigher+0
+36debd je 0x794adee4 ; CAssemblyCache::UninstallAssemblyHelper+116
+36debf cmp dword ptr [0x79732ddc], ebx ; int g_bRunningOnNT6OrHigher+0
+36dec5 jne 0x794adee4 ; CAssemblyCache::UninstallAssemblyHelper+116
+36dec7 lea eax, [ebp - 0x228]
+36decd push eax
+36dece mov eax, dword ptr [edi + 8]
+36ded1 push ebx
+36ded2 push dword ptr [eax + 0x50]
+36ded5 call 0x794af5e1 ; ExtractAssemblyManifestFile+0
+36deda mov esi, eax
+36dedc cmp esi, ebx
+36dede jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36dee4 mov eax, dword ptr [edi + 8]
+36dee7 push 1
+36dee9 push dword ptr [eax + 0x50]
+36deec mov ecx, edi
+36deee push ebx
+36deef call 0x7915d224 ; NATIVE_BINDER_SPACE::CNgenIndex::IsValid+0
+36def4 push eax
+36def5 call 0x7927c38b ; CScavenger::DeleteAssembly+0
+36defa mov esi, eax
+36defc cmp esi, ebx
+36defe jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36df04 jne 0x794adf5d ; CAssemblyCache::UninstallAssemblyHelper+1a3
+36df06 test dword ptr [ebp - 0x224], 0x400
+36df10 je 0x794adfdf ; CAssemblyCache::UninstallAssemblyHelper+147
+36df16 push ebx
+36df17 push edi
+36df18 push dword ptr [ebp - 0x220]
+36df1e call 0x794b1a4e ; UnInstallWinSxSAssembly+0
+36df23 mov esi, eax
+36df25 cmp esi, ebx
+36df27 jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36df2d jne 0x794adf5d ; CAssemblyCache::UninstallAssemblyHelper+1a3
+36df2f cmp dword ptr [ebp + 0x14], ebx
+36df32 jne 0x794adf63 ; CAssemblyCache::UninstallAssemblyHelper+1a5
+36df34 mov eax, dword ptr [0x79732de0] ; struct IGACHook *g_pIGACHook+0
+36df39 mov esi, dword ptr [eax]
+36df3b push ebx
+36df3c mov ecx, edi
+36df3e call 0x7915d224 ; NATIVE_BINDER_SPACE::CNgenIndex::IsValid+0
+36df43 push eax
+36df44 push dword ptr [ebp - 0x220]
+36df4a push dword ptr [0x79732de0] ; struct IGACHook *g_pIGACHook+0
+36df50 call dword ptr [esi + 0x10]
+36df53 mov esi, eax
+36df55 cmp esi, ebx
+36df57 jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36df5d jl 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36df63 lea eax, [ebp - 0x224]
+36df69 push eax
+36df6a lea ecx, [ebp - 0x234]
+36df70 call 0x7925a2bf ; DoNothing<>+0
+36df75 mov byte ptr [ebp - 4], 4
+36df79 push dword ptr [eax]
+36df7b mov ecx, dword ptr [ebp - 0x22c]
+36df81 push 2
+36df83 push dword ptr [ebp - 0x220]
+36df89 call 0x794b5425 ; CCache::RetrieveTransCacheEntry+0
+36df8e mov esi, eax
+36df90 mov byte ptr [ebp - 4], 3
+36df94 mov eax, dword ptr [ebp - 0x224]
+36df9a cmp dword ptr [eax], ebx
+36df9c je 0x794adfa5 ; CAssemblyCache::UninstallAssemblyHelper+1e7
+36df9e mov dword ptr [eax + 4], 1
+36dfa5 cmp esi, 1
+36dfa8 je 0x794ae00a ; CAssemblyCache::UninstallAssemblyHelper+21d
+36dfaa cmp esi, 0x80070002
+36dfb0 je 0x794ae00a ; CAssemblyCache::UninstallAssemblyHelper+21d
+36dfb2 cmp esi, ebx
+36dfb4 jne 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36dfba push dword ptr [ebp + 0x14]
+36dfbd mov ecx, dword ptr [ebp - 0x238]
+36dfc3 push dword ptr [ebp - 0x22c]
+36dfc9 push dword ptr [ebp - 0x234]
+36dfcf push dword ptr [ebp - 0x220]
+36dfd5 call 0x794addc1 ; CAssemblyCache::UninstallAssemblyHelper+0
+36dfda jmp 0x794ade97 ; CAssemblyCache::UninstallAssemblyHelper+c6
+36dfdf cmp dword ptr [ebp - 0x228], ebx
+36dfe5 je 0x794adf2f ; CAssemblyCache::UninstallAssemblyHelper+179
+36dfeb cmp dword ptr [0x79733284], ebx ; int g_bRunningOnNT51OrHigher+0
+36dff1 je 0x794adf2f ; CAssemblyCache::UninstallAssemblyHelper+179
+36dff7 cmp dword ptr [0x79732ddc], ebx ; int g_bRunningOnNT6OrHigher+0
+36dffd jne 0x794adf2f ; CAssemblyCache::UninstallAssemblyHelper+179
+36e003 push 1
+36e005 jmp 0x794adf17 ; CAssemblyCache::UninstallAssemblyHelper+161
+36e00a xor esi, esi
+36e00c jmp 0x794ade1e ; CAssemblyCache::UninstallAssemblyHelper+21f
+36e011 push 0x25c
+36e016 mov eax, 0x796976db ; "d:\\iso_whid\\x86fre\\base\\ntos\\rtl"...+47dd3
+36e01b call 0x79141a91 ; __EH_prolog3_GS+0
+36e020 mov eax, dword ptr [ebp + 8]
+36e023 mov esi, dword ptr [ebp + 0x14]
+36e026 mov edi, dword ptr [ebp + 0x10]
+36e029 mov dword ptr [ebp - 0x258], eax
+36e02f mov eax, dword ptr [ebp + 0x18]
+36e032 lea ecx, [ebp - 0x260]
+36e038 mov dword ptr [ebp - 0x224], esi
+36e03e mov dword ptr [ebp - 0x264], eax
+36e044 call 0x791417eb ; SOIntolerantTransitionHandler::SOIntolerantTransitionHandler+0
+36e049 xor ebx, ebx
+36e04b mov dword ptr [ebp - 4], ebx
+36e04e mov eax, dword ptr [0x79729294] ; int (__stdcall *g_fpDoProbe)(class SOIntolerantTransitionHandler *, unsigned int)+0
+36e053 cmp eax, ebx
+36e055 je 0x794ae08a ; CAssemblyCache::UninstallAssembly+79
+36e057 push 0xc
+36e059 lea ecx, [ebp - 0x260]
+36e05f push ecx
+36e060 call eax
+36e062 cmp eax, ebx
+36e064 jne 0x794ae08a ; CAssemblyCache::UninstallAssembly+79
+36e066 mov edi, 0x800703e9
+36e06b mov dword ptr [ebp - 0x260], ebx
+36e071 or dword ptr [ebp - 4], 0xffffffff
+36e075 lea ecx, [ebp - 0x260]
+36e07b call 0x79141811 ; SOIntolerantTransitionHandler::~SOIntolerantTransitionHandler+0
+36e080 mov eax, edi
+36e082 call 0x79141ac7 ; __EH_epilog3_GS+0
+36e087 ret 0x14
+36e08a mov dword ptr [ebp - 0x234], ebx
+36e090 mov dword ptr [ebp - 0x230], ebx
+36e096 mov byte ptr [ebp - 4], 4
+36e09a mov dword ptr [ebp - 0x244], ebx
+36e0a0 mov dword ptr [ebp - 0x240], ebx
+36e0a6 mov byte ptr [ebp - 4], 8
+36e0aa mov dword ptr [ebp - 0x23c], ebx
+36e0b0 mov dword ptr [ebp - 0x238], ebx
+36e0b6 mov byte ptr [ebp - 4], 0xc
+36e0ba mov dword ptr [ebp - 0x254], ebx
+36e0c0 mov dword ptr [ebp - 0x250], ebx
+36e0c6 mov byte ptr [ebp - 4], 0x10
+36e0ca or dword ptr [ebp - 0x24c], 0xffffffff
+36e0d1 mov dword ptr [ebp - 0x22c], ebx
+36e0d7 mov dword ptr [ebp - 0x228], 1
+36e0e1 mov dword ptr [ebp - 0x248], ebx
+36e0e7 cmp edi, ebx
+36e0e9 je 0x794ae421 ; CAssemblyCache::UninstallAssembly+3a3
+36e0ef cmp word ptr [edi], bx
+36e0f2 je 0x794ae421 ; CAssemblyCache::UninstallAssembly+3a3
+36e0f8 lea eax, [ebp - 0x220]
+36e0fe push eax
+36e0ff lea ecx, [ebp - 0x244]
+36e105 call 0x79164d67 ; DoNothing<>+0
+36e10a mov byte ptr [ebp - 4], 0x11
+36e10e mov eax, dword ptr [eax]
+36e110 push ebx
+36e111 push 1
+36e113 push edi
+36e114 push eax
+36e115 call 0x791724b7 ; _CreateAssemblyNameObject@16+0
+36e11a mov edi, eax
+36e11c mov byte ptr [ebp - 4], 0x10
+36e120 mov eax, dword ptr [ebp - 0x220]
+36e126 cmp dword ptr [eax], ebx
+36e128 je 0x794ae131 ; CAssemblyCache::UninstallAssembly+120
+36e12a mov dword ptr [eax + 4], 1
+36e131 cmp edi, ebx
+36e133 jl 0x794ae17c ; CAssemblyCache::UninstallAssembly+3a8
+36e135 push dword ptr [ebp - 0x244]
+36e13b call 0x79299814 ; CAssemblyName::IsCustom+0
+36e140 test eax, eax
+36e142 jne 0x794ae421 ; CAssemblyCache::UninstallAssembly+3a3
+36e148 xor edi, edi
+36e14a inc edi
+36e14b push edi
+36e14c push dword ptr [ebp - 0x244]
+36e152 call 0x791826cd ; IsValidAssemblyOnThisPlatform+0
+36e157 cmp eax, 0x8007000b
+36e15c je 0x794ae17c ; CAssemblyCache::UninstallAssembly+3a8
+36e15e cmp esi, ebx
+36e160 je 0x794ae1ed ; CAssemblyCache::UninstallAssembly+17a
+36e166 push 4
+36e168 add esi, 8
+36e16b pop ecx
+36e16c mov edi, 0x793008f0 ; _SXS_INSTALL_REFERENCE_SCHEME_OSINSTALL+0
+36e171 xor eax, eax
+36e173 repe cmpsd dword ptr [esi], dword ptr es:[edi]
+36e175 jne 0x794ae1e7 ; CAssemblyCache::UninstallAssembly+174
+36e177 mov edi, 0x80131049
+36e17c push dword ptr [ebp - 0x24c]
+36e182 call 0x7927d69a ; UnlockGAC+0
+36e187 xor eax, eax
+36e189 cmp dword ptr [ebp - 0x228], ebx
+36e18f jne 0x794ae42b ; CAssemblyCache::UninstallAssembly+3c4
+36e195 push 6
+36e197 xor edi, edi
+36e199 inc edi
+36e19a pop eax
+

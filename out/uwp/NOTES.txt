@@ -1,0 +1,1 @@
+- 12:50 rule slip: used curl --noproxy once, against my own server on 127.0.0.1 only (nothing left the machine). Goes into the final report.

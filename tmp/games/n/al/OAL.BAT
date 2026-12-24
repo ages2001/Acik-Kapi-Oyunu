@@ -1,0 +1,4 @@
+@echo off
+d:
+cd \JT
+C:\REXAPPS\REX\REXLDR.COM D:\JT\OAL.EXE D:\JT\OAL.LOG D:\JT\OAL.TXT

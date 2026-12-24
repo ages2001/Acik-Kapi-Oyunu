@@ -1,0 +1,81 @@
+
+nothing changed                          own 0 help 0: first seen, second seen, box 0,0-200,100
+child shown later                        own 0 help 0: first seen, second seen, box 0,0-200,100
+child gets its size later                own 0 help 0: first seen, second seen, box 0,0-200,100
+child moved                              own 0 help 0: first seen, second seen, box 0,0-200,100
+parent shown later                       own 0 help 0: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 0 help 0: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 0 help 0: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 0 help 0: first seen, second seen, box 0,0-200,100
+nothing changed                          own 0 help 1: first seen, second seen, box 0,0-200,100
+child shown later                        own 0 help 1: first seen, second seen, box 0,0-200,100
+child gets its size later                own 0 help 1: first seen, second seen, box 0,0-200,100
+child moved                              own 0 help 1: first seen, second seen, box 0,0-200,100
+parent shown later                       own 0 help 1: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 0 help 1: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 0 help 1: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 0 help 1: first seen, second seen, box 0,0-200,100
+nothing changed                          own 0 help 2: first seen, second seen, box 0,0-200,100
+child shown later                        own 0 help 2: first seen, second seen, box 0,0-200,100
+child gets its size later                own 0 help 2: first seen, second seen, box 0,0-200,100
+child moved                              own 0 help 2: first seen, second seen, box 0,0-200,100
+parent shown later                       own 0 help 2: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 0 help 2: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 0 help 2: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 0 help 2: first seen, second seen, box 0,0-200,100
+nothing changed                          own 0 help 3: first seen, second seen, box 0,0-200,100
+child shown later                        own 0 help 3: first seen, second seen, box 0,0-200,100
+child gets its size later                own 0 help 3: first seen, second seen, box 0,0-200,100
+child moved                              own 0 help 3: first seen, second seen, box 0,0-200,100
+parent shown later                       own 0 help 3: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 0 help 3: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 0 help 3: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 0 help 3: first seen, second seen, box 0,0-200,100
+nothing changed                          own 0 help 4: first seen, second seen, box 0,0-200,100
+child shown later                        own 0 help 4: first seen, second seen, box 0,0-200,100
+child gets its size later                own 0 help 4: first seen, second seen, box 0,0-200,100
+child moved                              own 0 help 4: first seen, second seen, box 0,0-200,100
+parent shown later                       own 0 help 4: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 0 help 4: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 0 help 4: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 0 help 4: first seen, second seen, box 0,0-200,100
+nothing changed                          own 1 help 0: first seen, second seen, box 0,0-200,100
+child shown later                        own 1 help 0: first seen, second seen, box 0,0-200,100
+child gets its size later                own 1 help 0: first seen, second seen, box 0,0-200,100
+child moved                              own 1 help 0: first seen, second seen, box 0,0-200,100
+parent shown later                       own 1 help 0: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 1 help 0: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 1 help 0: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 1 help 0: first seen, second seen, box 0,0-200,100
+nothing changed                          own 1 help 1: first seen, second seen, box 0,0-200,100
+child shown later                        own 1 help 1: first seen, second seen, box 0,0-200,100
+child gets its size later                own 1 help 1: first seen, second seen, box 0,0-200,100
+child moved                              own 1 help 1: first seen, second seen, box 0,0-200,100
+parent shown later                       own 1 help 1: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 1 help 1: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 1 help 1: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 1 help 1: first seen, second seen, box 0,0-200,100
+nothing changed                          own 1 help 2: first seen, second seen, box 0,0-200,100
+child shown later                        own 1 help 2: first seen, second seen, box 0,0-200,100
+child gets its size later                own 1 help 2: first seen, second seen, box 0,0-200,100
+child moved                              own 1 help 2: first seen, second seen, box 0,0-200,100
+parent shown later                       own 1 help 2: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 1 help 2: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 1 help 2: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 1 help 2: first seen, second seen, box 0,0-200,100
+nothing changed                          own 1 help 3: first seen, second seen, box 0,0-200,100
+child shown later                        own 1 help 3: first seen, second seen, box 0,0-200,100
+child gets its size later                own 1 help 3: first seen, second seen, box 0,0-200,100
+child moved                              own 1 help 3: first seen, second seen, box 0,0-200,100
+parent shown later                       own 1 help 3: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 1 help 3: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 1 help 3: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 1 help 3: first seen, second seen, box 0,0-200,100
+nothing changed                          own 1 help 4: first seen, second seen, box 0,0-200,100
+child shown later                        own 1 help 4: first seen, second seen, box 0,0-200,100
+child gets its size later                own 1 help 4: first seen, second seen, box 0,0-200,100
+child moved                              own 1 help 4: first seen, second seen, box 0,0-200,100
+parent shown later                       own 1 help 4: first seen, second seen, box 0,0-200,100
+child: size, place, shown                own 1 help 4: first seen, second seen, box 0,0-200,100
+parent shown, child size                 own 1 help 4: first seen, second seen, box 0,0-200,100
+the same, box asked before               own 1 help 4: first seen, second seen, box 0,0-200,100

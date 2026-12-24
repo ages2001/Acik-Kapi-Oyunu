@@ -1,0 +1,71 @@
+### Added
+
+- **REXDX.DLL: DirectX for systems without it** (NT 3.1 - 4.0, 95 without
+  DirectX): Direct3D 9 with a software rasteriser (vertex and index buffers,
+  fixed-function transform, lighting and fog, texture stages, mip maps, DXT
+  textures, alpha test and blending, z and stencil, viewport and scissor,
+  render targets, additional swap chains, state blocks) and DirectSound 1 / 8
+  mixed onto waveOut (notifications, duplicates, volume, pan, frequency).
+  What it does not have - shaders, volume textures, multisampling, 3D sound,
+  effects, recording - it reports as absent.  The picture reaches displays of
+  16, 256, 32768, 65536 and 16.7 million colours, 1:1 or scaled to a window
+  that covers the screen; on 16 colours it is mixed by light from the colours
+  the driver really shows.  Tests: D9TEST (24 scenes, compared with Wine by
+  tools/dxcmp.py), DSTEST (recording measured by tools/sndcmp.py), SHWTEST,
+  DXBENCH.
+- **REXDX.DLL, the rest of DirectX**: DirectDraw 1 to 7 (surfaces, blits with
+  scaling, mirroring, colour keys and clip lists, flipping, palettes, display
+  modes shown scaled in a window over the screen), Direct3D 2 to 7 and 8 on the
+  same rasteriser, palettes of any number, DirectInput 1 to 8 (keyboard, mouse,
+  joysticks with hat, sliders, ranges, dead zone; buffered, immediate, with
+  events, exclusive), DirectSound 3D buffers and listener (distance, side,
+  cone, Doppler), DirectSound's I3DL2 reverb as a media object, the DirectX
+  classes for CoCreateInstance.  DirectPlay and DirectMusic objects can be
+  made; there is nothing behind them, and they say so.  Not there, and reported
+  so: vertex and pixel shaders, volume textures, multisampling, force feedback,
+  the other sound effects, recording.
+- Textures in space are drawn in one loop (hidden points fetch nothing), films
+  and menus without checking every point; on 16-colour screens dark colours
+  keep their brightness.
+- joyGetPosEx on Windows NT 3.1 / 3.5, and joyGetDevCaps with the structure of
+  Windows 95 on every NT 3.x (the system copied its stack into it).
+- Buttons with pictures (BS_BITMAP, BS_ICON, BM_SETIMAGE) and BS_PUSHLIKE on
+  Windows NT 3.x, which drew nothing for them; DrawState complete.
+- Tools: D8TEST, DDWTEST, DITEST (with a made-up joystick), DSTEST 3d and fx,
+  BTNTEST, WINLIST -N; tools/dxspy.py names the calls of a DirectX trace
+  (REX_DXAPI), tools/dxcheck.py compares REXDX's method tables with the
+  headers.
+- **MP3 in the Audio Compression Manager** (NT 3.1, and beside an ACM without
+  an MP3 driver): WAVE_FORMAT_MPEGLAYER3 to PCM of any rate; the decoder is
+  libmad 0.15.1b (Copyright (C) 2000-2004 Underbit Technologies, Inc., GPL 2
+  or later, src/shim/mad).  No encoder.  Test: MP3TEST.
+- Programs with hundreds of MB of data behind them (self-extracting games)
+  are prepared without reading them into memory, with a progress window, and
+  renewed in place when REX is newer.
+- Mario Forever World CH (Multimedia Fusion 2, Direct3D 9) runs on Windows
+  NT 3.1 in 16 colours with music and sound.
+
+### Fixed
+
+- GetTempFileName on NT 3.1 goes on to the next name when a folder has the
+  name (it failed with ERROR_ACCESS_DENIED).
+- INI files with long names on NT 3.1's FAT drives.
+- RemoveDirectory on NT 3.1's FAT drives: a folder that only holds REX's list
+  of long names is empty (programs left their temporary folders behind).
+- RegSetValueEx on Windows NT 3.x counts the end of a string when the program
+  forgot it (a game then looked for "dmavideo.dlle").
+- wsprintf survives a %s without memory, as on Windows 95.
+- The first window of a program whose starter ends (setup engines) comes to the
+  front on NT 3.1; a program's message box is no longer hidden behind its own
+  window.
+- A DLL whose header has no room for one more section (binkw32.dll) can be
+  prepared.
+- A program started with Program Manager's File / Run gets its own folder as
+  the current one, not REXLDR's.
+- DirectInput on NT 3.1: only the thread whose window is in front is told the
+  state of the keys (WINSRV); an input thread of the program no longer takes
+  that for "all keys up".  Enter and the keypad are told apart.
+- Sound: no deadlock with libraries that stop the main thread (Miles).
+- Seen running on Windows NT 3.1, 16 colours, with sound: the demo of Grand
+  Theft Auto 2 (original set-up, level, score page), the demo of Asterix &
+  Obelix XXL 2 (films, title, menu).

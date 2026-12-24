@@ -1,0 +1,6 @@
+@echo off
+del D:\T.TRC
+set REX_TRACE=D:\T.TRC
+D:
+cd \ECL
+C:\REXAPPS\REX\REXLDR.EXE D:\ECL\ECLIPSE.EXE

@@ -1,0 +1,42 @@
+class object                                         00000000: 00000000
+CreateInstance(IMediaObject)                         00000000: 00000000
+IMediaObjectInPlace                                  00000000: 00000000
+IDirectSoundFXI3DL2Reverb                            00000000: 00000000
+GetAllParameters                                     00000000: 00000000
+  decay time at the beginning                             1.489 to      1.491:      1.490
+  reverb level at the beginning                         200.000 to    200.000:    200.000
+room level above 0                                   80070057: 80070057
+SetInputType, 24 bits                                80040205: 80040205
+SetInputType, 16 bits stereo                         00000000: 00000000
+SetOutputType, mono                                  80040205: 80040205
+SetOutputType, stereo                                00000000: 00000000
+SetAllParameters                                     00000000: 00000000
+click, decay 1.0 s: seconds for 60 dB                     0.930 to      1.070:      1.001
+  energy added (reverb 0 dB: 1)                           0.600 to      1.600:      1.000
+  begins after 30 ms and the first comb's 25             55.000 to     57.000:     55.329
+click, decay 0.4 s                                        0.360 to      0.440:      0.400
+  energy as before                                        0.600 to      1.600:      1.000
+click, reverb -20 dB: energy, dB                        -20.700 to    -19.300:    -20.003
+300 Hz, decay 1.0 s, heights 0.4: seconds                 0.900 to      1.100:      0.999
+5000 Hz, the same: seconds                                0.340 to      0.480:      0.390
+first reflections alone begin after 10 ms                 9.900 to     10.200:     10.000
+  their energy (0 dB: 1)                                  0.800 to      1.200:      1.000
+room off: nothing is added                                0.000 to      0.000:      0.000
+CreateInstance, a second one                         00000000: 00000000
+SetInputType                                         00000000: 00000000
+SetOutputType                                        00000000: 00000000
+GetInputStatus: takes data                                1.000 to      1.000:      1.000
+ProcessInput                                         00000000: 00000000
+ProcessInput again                                   80040204: 80040204
+ProcessOutput, room for 5000 of 8192                 00000000: 00000000
+  bytes                                                5000.000 to   5000.000:   5000.000
+  there is more                                           1.000 to      1.000:      1.000
+ProcessOutput, the rest                              00000000: 00000000
+  bytes                                                3192.000 to   3192.000:   3192.000
+  there is more                                           0.000 to      0.000:      0.000
+  the input buffer was given back                         1.000 to      1.000:      1.000
+  the same as with Process                                0.000 to      0.000:      0.000
+ProcessOutput without input                          00000001: 00000001
+references of the second one                              0.000 to      0.000:      0.000
+references of the first one                               0.000 to      0.000:      0.000
+0 wrong

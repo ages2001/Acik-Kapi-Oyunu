@@ -1,0 +1,16 @@
+[Software\JavaSoft]
+  [Java Plug-in]
+    [1.3.1_24]
+      JavaHome = D:\Java\jre1.3.1
+      UseJava2IExplorer = (4) 00000000
+  [Java Runtime Environment]
+    CurrentVersion = 1.3
+    [1.3]
+      JavaHome = D:\Java\jre1.3.1
+      MicroVersion = 1
+      RuntimeLib = D:\Java\jre1.3.1\bin\hotspot\jvm.dll
+    [1.3.1_24]
+      JavaHome = D:\Java\jre1.3.1
+      MicroVersion = 1
+      RuntimeLib = D:\Java\jre1.3.1\bin\hotspot\jvm.dll
+  [Prefs]

@@ -1,0 +1,17 @@
+ACTEST version 02100a03 REXSHIM loaded
+driver: PCM Converter / Microsoft PCM Converter (RetroExtender) support=0x3 tags=1
+codecs 1
+max format size 40
+  format 0: 8.000 kHz, 8 Bit, Mono
+  format 1: 8.000 kHz, 8 Bit, Stereo
+  format 2: 8.000 kHz, 16 Bit, Mono
+  format 3: 8.000 kHz, 16 Bit, Stereo
+  format 27: 48.000 kHz, 16 Bit, Stereo
+formats listed 28
+suggest (PCM, mono) -> 44100 Hz 16 bit 1 ch align 2
+query 44.1k/16/2 -> 22.05k/8/1: 0
+size for 176400 source bytes: 22052
+convert 0: 0 used 88200 made 11026 status 0x30000
+convert 1: 0 used 88200 made 11025 status 0x30000
+result 22051 bytes, peak 62 of 127, sign changes 879 (880 expected for 1 s of 440 Hz)
+done

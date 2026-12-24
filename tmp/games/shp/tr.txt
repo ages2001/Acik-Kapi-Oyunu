@@ -1,0 +1,2 @@
+[60207748 pid 32] REXDX Direct3D 9 device: 320x240 format 22 windowed, flags 20: 0
+[60207753 pid 32] REXDX shaders 2.0 and 3.0: counted with SSE2

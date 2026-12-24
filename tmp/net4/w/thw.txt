@@ -1,0 +1,248 @@
+== WINDOW~1.EXE cr3 1280e000
+-- thread 5f teb 7ffe9000 stack 44ed000-44f0000
+   eip NTDLL.DLL+cc17 (ZwWaitForMultipleObjects+b)  esp 44efec4  args 2 1d46e0 1 1 0
+   KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      44efec4: KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      44efefc: REXSHIM.DLL+12b058 (QueueUserAPC2+118)
+      44eff20: RXRPCRT4.DLL+347c4
+      44eff50: RXRPCRT4.DLL+1edfa
+      44effb4: ADVAPI32.DLL+1ac9e (RegOpenKeyExW+2de)
+      44effb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+      44effc4: ADVAPI32.DLL+1ac9e (RegOpenKeyExW+2de)
+      44effe0: REXSHIM.DLL+116891 (ExitThread+10)
+      44efff4: REXSHIM.DLL+116891 (ExitThread+10)
+-- thread 7b teb 7ffe7000 stack 48ba000-48c0000
+   eip NTDLL.DLL+cc27 (ZwWaitForSingleObject+b)  esp 48bfd98  args 414 0 0 2036f0 20378c
+   KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      48bfd98: KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      48bfdbc: KERNEL32.DLL+1a1e1 (WaitForSingleObject+11)
+      48bfdcc: RXRPCRT4.DLL+3043a
+      48bfe04: MSVCRT.DLL+2e351 (__CxxUnregisterExceptionObject+157)
+      48bfe0c: RXRPCRT4.DLL+1d902
+      48bfe3c: RXRPCRT4.DLL+1dfd2
+      48bfe68: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      48bfe70: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      48bfe7c: RXRPCRT4.DLL+1d902
+      48bfe9c: RXRPCRT4.DLL+1cb20
+      48bfed4: MSVCRT.DLL+2e351 (__CxxUnregisterExceptionObject+157)
+      48bfef4: MSVCRT.DLL+2ea1e (free+d)
+      48bff1c: RXRPCRT4.DLL+e8ab (I_RpcReceive+5b)
+      48bff5c: RXRPCRT4.DLL+edb0 (I_RpcSendReceive+30)
+      48bff64: KERNEL32.DLL+18fa9 (GetProcessTimes+129)
+      48bff8c: OLE32.DLL+4c142
+      48bff98: REXSHIM.DLL+b8113 (I_ScPnPGetServiceName+10a)
+      48bffac: REXSHIM.DLL+b81db (I_ScPnPGetServiceName+1d2)
+      48bffb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+-- thread 7c teb 7ffe6000 stack 49bf000-49c0000
+   eip NTDLL.DLL+cc27 (ZwWaitForSingleObject+b)  esp 49bfdbc  args 240 0 0 1f7850 1f78ec
+   KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      49bfdbc: KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      49bfde0: KERNEL32.DLL+1a1e1 (WaitForSingleObject+11)
+      49bfdf0: RXRPCRT4.DLL+3043a
+      49bfe2c: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      49bfe34: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      49bfe60: RXRPCRT4.DLL+1dfd2
+      49bfe78: MSVCRT.DLL+2e2fd (__CxxUnregisterExceptionObject+103)
+      49bfe8c: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      49bfea0: RXRPCRT4.DLL+1d902
+      49bfec0: RXRPCRT4.DLL+1cb20
+      49bff00: KERNEL32.DLL+19f34 (ReleaseSemaphore+14)
+      49bff18: MSVCRT.DLL+2e2fd (__CxxUnregisterExceptionObject+103)
+      49bff40: RXRPCRT4.DLL+1e9ee
+      49bffb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+      49bffe0: REXSHIM.DLL+116891 (ExitThread+10)
+      49bfff4: REXSHIM.DLL+116891 (ExitThread+10)
+-- thread 8d teb 7ffe8000 stack 47af000-47b0000
+   eip NTDLL.DLL+cc27 (ZwWaitForSingleObject+b)  esp 47afdbc  args 260 0 0 1e5160 1e51fc
+   KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      47afdbc: KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      47afddc: KERNEL32.DLL+e6ef (CloseHandle+4f)
+      47afde0: KERNEL32.DLL+1a1e1 (WaitForSingleObject+11)
+      47afdf0: RXRPCRT4.DLL+3043a
+      47afe2c: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      47afe34: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      47afe60: RXRPCRT4.DLL+1dfd2
+      47afe78: MSVCRT.DLL+2e2fd (__CxxUnregisterExceptionObject+103)
+      47afe8c: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      47afea0: RXRPCRT4.DLL+1d902
+      47afec0: RXRPCRT4.DLL+1cb20
+      47afee4: KERNEL32.DLL+1a475 (CreateThread+25)
+      47aff00: KERNEL32.DLL+19f34 (ReleaseSemaphore+14)
+      47aff18: MSVCRT.DLL+2e2fd (__CxxUnregisterExceptionObject+103)
+      47aff40: RXRPCRT4.DLL+1e9ee
+      47affb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+      47affe0: REXSHIM.DLL+116891 (ExitThread+10)
+      47afff4: REXSHIM.DLL+116891 (ExitThread+10)
+-- thread 9f teb 7ffee000 stack 124000-130000
+   eip NTDLL.DLL+cc17 (ZwWaitForMultipleObjects+b)  esp 12f1a4  args 1 1d0c50 0 1 0
+   KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      12f1a4: KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      12f1dc: REXSHIM.DLL+12b058 (QueueUserAPC2+118)
+      12f200: MSCORWKS.DLL+dc88a
+      12f250: MSCORWKS.DLL+dc413
+      12f268: MSCORWKS.DLL+dc4bb
+      12f288: MSCORWKS.DLL+dc5c4
+      12f2b0: MSCORWKS.DLL+a1a2
+      12f30c: MSCORWKS.DLL+dc659
+      12f344: MSCORWKS.DLL+4433b
+      12f35c: MSCORWKS.DLL+a59e8
+      12f388: MSCORWKS.DLL+3eeb
+      12f398: MSCORWKS.DLL+fd4e
+      12f3a0: MSCORWKS.DLL+11235
+      12f3b8: MSCORWKS.DLL+a58f9
+      12f3f0: MSCORWKS.DLL+1139c
+      12f3f4: MSCORWKS.DLL+113a4
+      12f4a4: MSCORWKS.DLL+1b4c
+      12f4b4: MSCORWKS.DLL+121b1
+      12f508: MSCORWKS.DLL+25feb
+      12f534: MSCORWKS.DLL+26501
+      12f560: MSCORWKS.DLL+268b0
+      12f570: MSCORWKS.DLL+2643e
+      12f57c: MSCORWKS.DLL+2644e
+      12f5e4: MSCORWKS.DLL+e8bc
+      12f600: MSCORWKS.DLL+e913
+      12f61c: MSCORWKS.DLL+b89db
+      12f62c: MSCORWKS.DLL+263c6
+      12f670: MSCORWKS.DLL+26534
+      12f68c: MSCORWKS.DLL+26552
+      12f6a4: MSCORWKS.DLL+7fa45
+      12f79c: MSCORWKS.DLL+e8bc
+      12f7b8: MSCORWKS.DLL+e913
+      12f7d4: MSCORWKS.DLL+b89db
+      12f808: MSCORWKS.DLL+7f965
+      12f870: MSCORWKS.DLL+a441
+      12f884: MSCORWKS.DLL+9d00
+      12f8a4: MSCORWKS.DLL+a186
+      12f8b0: MSCORWKS.DLL+a1a2
+      12f8d8: MSCORWKS.DLL+a1a2
+      12f8dc: MSCORWKS.DLL+a1c1
+      12f8e0: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      12f8f4: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      12f8fc: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      12f914: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      12f91c: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      12f960: MSCORWKS.DLL+a186
+      12f96c: MSCORWKS.DLL+a1a2
+      12f980: MSCORWKS.DLL+a186
+      12f98c: MSCORWKS.DLL+a1a2
+      12f9a0: MSCORWKS.DLL+c82c (LogHelp_NoGuiOnAssert+810)
+      12f9a4: MSCORWKS.DLL+7ecfe
+      12f9b4: MSCORWKS.DLL+a1a2
+      12f9b8: MSCORWKS.DLL+a1c1
+      12f9cc: MSCORWKS.DLL+9c68
+      12f9d4: MSCORWKS.DLL+a15b
+      12f9fc: MSCORWKS.DLL+a15b
+      12fa00: MSCORWKS.DLL+11d4c
+      12fa04: MSCORWKS.DLL+11d52
+      12fa24: MSCORWKS.DLL+11d52
+      12fa48: MSCORWKS.DLL+11d52
+      12fa4c: MSCORWKS.DLL+12231
+      12fa70: MSCORWKS.DLL+7feb5
+      12fb74: MSCORWKS.DLL+122f3
+      12fb90: MSCORWKS.DLL+12bee
+      12fb98: MSCORWKS.DLL+12cc8
+      12fba8: MSCORWKS.DLL+122f3
+      12fbc4: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      12fbdc: MSCORWKS.DLL+2a5ed
+      12fbf0: NTDLL.DLL+9895 (RtlAnalyzeProfile+375)
+      12fbfc: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      12fc00: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      12fc1c: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      12fc3c: MSCORWKS.DLL+a05c
+      12fc54: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      12fc5c: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      12fcac: MSCORWKS.DLL+e582
+      12fcc0: MSCORWKS.DLL+a186
+      12fccc: MSCORWKS.DLL+a1a2
+      12fce0: MSCORWKS.DLL+e6e7
+      12fcf4: MSCORWKS.DLL+a1a2
+      12fcf8: MSCORWKS.DLL+a1c1
+      12fd0c: MSCORWKS.DLL+a14a
+      12fd14: MSCORWKS.DLL+a15b
+      12fe50: MSCORWKS.DLL+8be6d
+      12fe54: MSCORWKS.DLL+c82c (LogHelp_NoGuiOnAssert+810)
+      12fe58: MSCORWKS.DLL+8bea4
+      12fe88: MSCORWKS.DLL+97bae
+      12fe98: MSCORWKS.DLL+97bc5
+      12ff10: MSCORWKS.DLL+8bea4
+      12ff14: MSCORWKS.DLL+89454
+      12ff18: MSCORWKS.DLL+89473
+      12ff40: MSCORWKS.DLL+8009f (_CorExeMain+168)
+      12ff90: MSCORWKS.DLL+7ffcf (_CorExeMain+98)
+      12ffd8: MSCOREE.DLL+7c24 (_CorExeMain+34)
+-- thread a9 teb 7ffeb000 stack 2d6f000-2d70000
+   eip NTDLL.DLL+cc17 (ZwWaitForMultipleObjects+b)  esp 2d6fd18  args 2 1c5bd0 1 0 0
+   KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      2d6fd18: KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      2d6fd50: KERNEL32.DLL+1a2bb (WaitForMultipleObjects+1b)
+      2d6fd68: REXSHIM.DLL+10c8ce (BindIoCompletionCallback+6b5)
+      2d6fd80: MSCORWKS.DLL+122bcb
+      2d6fda0: MSCORWKS.DLL+127028
+      2d6fdb4: MSCORWKS.DLL+2845f
+      2d6fdc8: MSCORWKS.DLL+283fb
+      2d6fdd4: MSCORWKS.DLL+10759b
+      2d6fdf0: MSCORWKS.DLL+11b8e4
+      2d6fdfc: MSCORWKS.DLL+7ce7a
+      2d6fe50: MSCORWKS.DLL+cb2ac
+      2d6fe5c: MSCORWKS.DLL+28321
+      2d6fe98: MSCORWKS.DLL+7f6cc
+      2d6feac: MSCORWKS.DLL+126fdd
+      2d6fec0: MSCORWKS.DLL+7f6dd
+      2d6fec4: MSCORWKS.DLL+126fdd
+      2d6fed0: MSCORWKS.DLL+cc63c (CorExitProcess+c86)
+      2d6fed4: MSCORWKS.DLL+126fdd
+      2d6ff08: MSCORWKS.DLL+122015
+      2d6ff2c: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      2d6ff34: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      2d6ff8c: MSCORWKS.DLL+122003
+      2d6ffb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+      2d6ffe0: REXSHIM.DLL+116891 (ExitThread+10)
+      2d6fff4: REXSHIM.DLL+116891 (ExitThread+10)
+-- thread aa teb 7ffec000 stack bcf000-bd0000
+   eip NTDLL.DLL+cc17 (ZwWaitForMultipleObjects+b)  esp bcfe78  args 3 14e470 1 0 0
+   KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      bcfe78: KERNEL32.DLL+1a3ac (WaitForMultipleObjectsEx+ec)
+      bcfeb0: KERNEL32.DLL+1a2bb (WaitForMultipleObjects+1b)
+      bcfec8: REXSHIM.DLL+10c8ce (BindIoCompletionCallback+6b5)
+      bcfee0: MSCORWKS.DLL+92541
+      bcff40: MSCORWKS.DLL+9249e
+      bcff70: MSCORWKS.DLL+923c5
+      bcffa8: MSCORWKS.DLL+9237f
+      bcffb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+      bcffe0: REXSHIM.DLL+116891 (ExitThread+10)
+      bcfff4: REXSHIM.DLL+116891 (ExitThread+10)
+-- thread ae teb 7ffea000 stack 33ac000-33b0000
+   eip NTDLL.DLL+cc27 (ZwWaitForSingleObject+b)  esp 33afe0c  args 12c 0 0 21758f6f 771ac820
+   KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      33afe0c: KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      33afe30: KERNEL32.DLL+1a1e1 (WaitForSingleObject+11)
+      33afe40: REXSHIM.DLL+175125 (RedrawWindow+487)
+      33afe4c: MSCORJIT.DLL+473ed
+      33afe80: MSCORJIT.DLL+473ed
+      33afe84: MSCORJIT.DLL+47435
+      33afe8c: NTDLL.DLL+56b9 (LdrShutdownThread+149)
+      33afeac: NTDLL.DLL+4bd7 (DbgUiContinue+2e7)
+      33afeb0: NTDLL.DLL+4be5 (DbgUiContinue+2f5)
+      33aff20: NTDLL.DLL+ce37 (KiUserApcDispatcher+7)
+      33aff24: NTDLL.DLL+ce3f (KiUserApcDispatcher+f)
+      33affb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+-- thread c2 teb 7ffe5000 stack 4acf000-4ad0000
+   eip NTDLL.DLL+cc27 (ZwWaitForSingleObject+b)  esp 4acfdbc  args 314 0 0 1fa870 1fa90c
+   KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      4acfdbc: KERNEL32.DLL+1a264 (WaitForSingleObjectEx+74)
+      4acfddc: KERNEL32.DLL+e6ef (CloseHandle+4f)
+      4acfde0: KERNEL32.DLL+1a1e1 (WaitForSingleObject+11)
+      4acfdf0: RXRPCRT4.DLL+3043a
+      4acfe2c: NTDLL.DLL+16c32 (RtlFreeHeap+f2)
+      4acfe34: NTDLL.DLL+16e04 (RtlFreeHeap+2c4)
+      4acfe60: RXRPCRT4.DLL+1dfd2
+      4acfe78: MSVCRT.DLL+2e2fd (__CxxUnregisterExceptionObject+103)
+      4acfe8c: NTDLL.DLL+1608f (RtlAllocateHeap+98f)
+      4acfea0: RXRPCRT4.DLL+1d902
+      4acfec0: RXRPCRT4.DLL+1cb20
+      4acff00: KERNEL32.DLL+19f34 (ReleaseSemaphore+14)
+      4acff18: MSVCRT.DLL+2e2fd (__CxxUnregisterExceptionObject+103)
+      4acff40: RXRPCRT4.DLL+1e9ee
+      4acffb8: KERNEL32.DLL+19171 (GetProcessTimes+2f1)
+      4acffe0: REXSHIM.DLL+116891 (ExitThread+10)
+      4acfff4: REXSHIM.DLL+116891 (ExitThread+10)

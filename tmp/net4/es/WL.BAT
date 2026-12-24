@@ -1,0 +1,1 @@
+A:\WL.EXE A:\WL.TXT

@@ -1,0 +1,63 @@
+### Added
+- Office 2007's original Setup runs on Windows NT 3.1 (in work): its COM servers, custom actions in a process of their own, version resources of newer files, service rights by name.
+- COM servers a system lacks are registered from RetroExtender's own folder (MSXML 3); the proxies of OLE32 and OLEAUT32 where there is no OLE32 at all, so that calls between processes work.
+- OpenGL 2.1 in software (OPENGL32.DLL and GLU32.DLL: Mesa 8.0.5 with RetroExtender's own Windows side and REXDX's rasteriser) for programs that use it on systems without it, such as Windows NT 3.1.
+- HLINK.DLL (ReactOS) for programs that import it on systems without it.
+- The Marlett font for NT 3.x: arrows and check marks that programs draw as letters.
+- ProgramFiles, CommonProgramFiles, APPDATA, ALLUSERSPROFILE, PUBLIC ... in a program's environment before Windows 2000.
+- Regional formats before Windows NT 3.5: GetNumberFormat, GetCurrencyFormat (rounded, grouped, signs), EnumDateFormats, EnumTimeFormats, calendars, SetLocaleInfo.
+- ReadFileScatter / WriteFileGather, SHBindToParent, GetCharacterPlacement and other small functions.
+- NT 3.1: long file names also for fonts, metafiles, sounds, MCI, help files, file security, change notifications and SearchPath.
+- REXLDR.COM: REXLDR for a command prompt - `rexldr program.exe` there keeps the console, so that the output of a console program is seen (REXLDR.EXE is a windowed program and hands no console on).
+- PageSetupDlg (margins, paper, orientation), timer queues (CreateTimerQueueTimer ...), GetMenuItemRect, MenuItemFromPoint, private data of the LSA and other functions current programs ask for.
+- FindNLSString, GetNLSVersion, IsValidLocaleName, GetCalendarInfoEx, EnumCalendarInfoExEx, EnumTimeFormatsEx, VerLanguageName from KERNEL32; year-and-month dates (DATE_YEARMONTH) before Windows 2000.
+- MSVCRT.DLL built from Wine 11.0 for Windows NT 3.1 and later (1296 functions, `tools/mkwine.sh`).
+- The runtimes MFC42, MFC42U, MSVCP60, MSVCIRT, those of Visual C++ 2002 and 2003 and MSVBVM50, from Microsoft's own packages.
+- The API sets of Windows 7 and later (`api-ms-win-...`) by family instead of a list of names, and the DLLs Windows 7 split off (kernelbase, sechost, cryptsp, cryptbase).
+- NT 3.1: the script engines of Internet Explorer 6 to 8 (JScript, VBScript).
+- NT 3.1: network components (INetCfg: install, find and remove a driver from its INF file), SetupCopyOEMInf, functions of OLEPRO32.
+- EnumSystemLocales, also the W and Ex forms, lists every locale the system has data for.
+- SHCreateFileExtractIcon, SHCreateShellItem, SetDefaultPrinter, NetGetJoinInformation, DsGetDcName, DsMakeSpn. T2EMBED, NTDSAPI, ACTIVEDS, RASDLG, RTUTILS, SNMPAPI, SFC, RASAPI32 and MPRAPI can be loaded where the system has none; what cannot be done there is said with each function's own error.
+
+### Changed
+- Displays of 16 and 256 colours on NT 3.1: pictures, DIB sections and AlphaBlend no longer go pixel by pixel through CSRSS (about ten times faster). What a program draws on a 16, 24 or 32-bit DIB section is exactly what later systems give: fills, gradients, pictures, copies, blends.
+
+- The first start of a program in a new folder is much quicker: the ReactOS runtime DLLs are patched once and then copied (NT 3.1: 0.2 instead of 17 seconds).
+- NT 3.1: drawing on DIB sections compares sixteen bytes at a time instead of one.
+
+### Fixed
+- A program or DLL RetroExtender prepared in place looked changed to setups that check their files; on NT 3.x it is now read, copied and moved as the original, and uninstallers can remove its folder.
+- NT 3.1: every locale except US English counted as not installed (IsValidLocale); GetDateFormatA and GetTimeFormatA ignored format and language. Setups in other languages were refused.
+- NT 3.1: GetDIBits of a large picture with the top row first came in bands in the wrong order.
+- NT 3.1: SetPixelV, PolyDraw, PolyTextOut, ArcTo, AngleArc, metafiles, pattern brushes and RestoreDC on DIB sections.
+- ReactOS's IMM32.DLL beside a program called ReactOS's kernel (ImmDisableIME): crash on every other system.
+- NT 3.1: a folder with long file names could not be removed after its files were deleted; more than 256 long names in one folder were not found; two programs could lose each other's names.
+- NT 3.1: a window class given by its atom ended the program in UnregisterClass.
+- NT 3.1: text with pairs of distances (ETO_PDY) was spread over the line.
+- NT 3.1: WaitNamedPipe waited for ever for a pipe whose server had ended.
+- A DLL that another handle keeps open is loaded as a prepared copy instead of failing with "Entry Point Not Found".
+- Files a product put into the Windows folder (MSCOREE.DLL) are loaded as prepared copies.
+- Windows Installer (ReactOS): the setup log names an installation's properties without their values - a product key was written there in clear text.
+- CreateProcessAsUser without a token (Windows XP) starts the program instead of failing.
+- SetSecurityDescriptorControl, Get/SetNamedSecurityInfo for services and named kernel objects.
+- NT 3.1: a DLL of resources only was refused (error 193) when its address was taken - the setup of Office 2007 ended at its start.
+- NT 3.1: a DLL that could not be loaded stayed in the process; the next thread ran into it and the program vanished without a message (the setup of Office 2007 after nine of its eighteen packages).
+- NT 3.1: LoadLibraryEx with LOAD_LIBRARY_AS_DATAFILE ran the DLL; it is mapped as data now.
+- NT 3.1: quoted text in the pictures of GetDateFormat and GetTimeFormat cut the rest off.
+- VirtualAlloc with MEM_WRITE_WATCH failed before Windows XP.
+- NT 3.1: a DLL loaded as a data file was not found under its long name - Windows Installer could not register type libraries (the setup of Office 2007 after eight packages).
+- Services whose program has a long or quoted path could not be started on Windows NT 3.1; programs that run as services are prepared like others.
+- NT 3.1: ChangeServiceConfig with a new command line ended the service controller.
+- RICHED20.DLL from Wine 11: the last word of a text was cut off, bold text and the first line of a licence text were missing.
+- NT 3.x: typing into a field that Uniscribe draws was very slow - the font was asked for its OpenType tables at every piece of text.
+- MsiExtractPatchXMLData, which the installers of service packs ask about each patch.
+- Windows Installer: side-by-side assemblies (Visual C++ 2005 and later) are installed on systems without a winsxs folder.
+- Displays of 16 and 256 colours: programs that draw into a back buffer of the display's own format (Office 2007's windows) are drawn in place, without a search for the nearest colour in the graphics subsystem.
+- REXLDR asks the system once per run what it has: preparing a DLL that brings many others takes a fraction of the time.
+- Windows Installer (ReactOS): a custom action that crashes ends alone, as one that failed. Until now the process of all custom actions was gone with it and the installation was taken back (Office 2007's last package).
+- MSIEXEC started with a package waited for ever at the first custom action from a DLL: it took RetroExtender's own MSIEXEC for the system's.
+- NT 3.x: after a failure the print spooler's Enum and Get functions left garbage as the size of the buffer; the environment "all" stands for this computer's.
+- The Restart Manager (RSTRTMGR.DLL), which the installers of service packs ask who uses the files they replace, and MsiGetPatchFileList.
+- The thread data of a DLL whose start code failed is no longer handed to that DLL when a thread ends.
+- Vectored exception handlers (AddVectoredExceptionHandler, AddVectoredContinueHandler and NTDLL's names for them) are really called on Windows NT 3.1 to 2000; they were only kept in a list.
+- REX_TRACE names the exception behind a LoadLibrary that failed.

@@ -1,0 +1,12 @@
+round 0: 994.3 ms, processor 180.0 ms
+round 1: 765.0 ms, processor 160.0 ms
+round 2: 623.4 ms, processor 120.0 ms
+round 3: 665.8 ms, processor 120.0 ms
+round 4: 576.6 ms, processor 120.0 ms
+round 5: 508.9 ms, processor 100.0 ms
+round 6: 432.5 ms, processor 120.0 ms
+round 7: 525.5 ms, processor 140.0 ms
+round 8: 669.7 ms, processor 120.0 ms
+round 9: 500.6 ms, processor 120.0 ms
+10 rounds: 829.65 ms each, processor 176.00 ms each
+1024x768, 189 draw calls, 3 clears, best round 432.5 ms

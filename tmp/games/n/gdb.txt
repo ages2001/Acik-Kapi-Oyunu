@@ -1,0 +1,61 @@
+The target architecture is set to "i386".
+warning: No executable has been specified and target does not support
+determining executable automatically.  Try using the "file" command.
+0x3bf56c19 in ?? ()
+Hardware assisted breakpoint 1 at 0x3bf56c19
+Hardware assisted breakpoint 2 at 0x778809e0
+Hardware assisted breakpoint 3 at 0x3bf56c1d
+    native LoadLibraryExA WINMM.dll flags 0 -> 76880000
+  -> 76880000
+load DSOUND.dll
+    native LoadLibraryExA DSOUND.dll flags 0 -> 00000000
+    native LoadLibraryExA REXDX.DLL flags 0 -> 00000000
+  -> 00000000
+load MSACM32.dll
+    native LoadLibraryExA MSACM32.dll flags 0 -> 6a9c0000
+  -> 6a9c0000
+load KERNEL32.dll
+    native LoadLibraryExA KERNEL32.dll flags 0 -> 77870000
+  -> 77870000
+load USER32.dll
+    native LoadLibraryExA USER32.dll flags 0 -> 76a00000
+  -> 76a00000
+load ole32.dll
+    native LoadLibraryExA ole32.dll flags 0 -> 7bba0000
+  -> 7bba0000
+load VERSION.dll
+    native LoadLibraryExA VERSION.dll flags 0 -> 00000000
+  -> 00000000
+    native LoadLibraryExA BASS.DLL flags 0 -> 00000000
+    native LoadLibraryExA C:\WINNT31\system32\COMCTL32.DLL flags 0 -> 77e60000
+    native LoadLibraryExA C:\WINNT31\system32\CRTDLL.dll flags 0 -> 77e00000
+    native LoadLibraryExA C:\WINNT31\system32\IMAGEHLP.DLL flags 0 -> 77b60000
+    native LoadLibraryExA C:\WINNT31\system32\MSVFW32.DLL flags 0 -> 773e0000
+    native LoadLibraryExA REXSHIM.DLL flags 0 -> 3c000000
+    native LoadLibraryExA C:\WINNT31\system32\CRTDLL.dll flags 0 -> 77e00000
+load WINMM.dll
+    native LoadLibraryExA WINMM.dll flags 0 -> 76880000
+  -> 76880000
+load DSOUND.dll
+    native LoadLibraryExA DSOUND.dll flags 0 -> 00000000
+    native LoadLibraryExA REXDX.DLL flags 0 -> 00000000
+  -> 00000000
+load MSACM32.dll
+    native LoadLibraryExA MSACM32.dll flags 0 -> 6a9c0000
+  -> 6a9c0000
+load KERNEL32.dll
+    native LoadLibraryExA KERNEL32.dll flags 0 -> 77870000
+  -> 77870000
+load USER32.dll
+    native LoadLibraryExA USER32.dll flags 0 -> 76a00000
+  -> 76a00000
+load ole32.dll
+    native LoadLibraryExA ole32.dll flags 0 -> 7bba0000
+  -> 7bba0000
+load VERSION.dll
+    native LoadLibraryExA VERSION.dll flags 0 -> 00000000
+  -> 00000000
+    native LoadLibraryExA BASS.DLL flags 0 -> 00000000
+Cannot execute this command while the target is running.
+Use the "interrupt" command to stop the target
+and then try again.

@@ -1,0 +1,10 @@
+### Added
+
+### Fixed
+- PeekMessage with the PM_QS_ flags (which kinds of messages are wanted): Windows NT 3.1 - 4.0 and 95 refuse such a call, so that programs lost what they waited for. COM, .NET and Chromium use them.
+- Two COM threads that call each other at the same time no longer sleep over each other's calls (stopping the debugger in Visual C# 2008 hung).
+- RPCRT4: unions with their switch inside a structure are carried between threads and programs, and what a failed call leaves in its [out] parameters is cleared; CoGetCallerTID. Breakpoints of Visual C# 2008 were never reached: their place in the source is such a union.
+- AlphaBlend of pictures of more than 64 KB on Windows NT 3.1 and displays of more than 256 colours: the parts of the picture came in the wrong order (header of the lists at the bottom in Visual C# 2008).
+- TransparentBlt of MSIMG32.DLL painted nothing on systems without GDI32's GdiTransparentBlt (edges and pictures with a transparent colour stayed unpainted).
+- GradientFill: corners in any order, the last strip ends where it should, and triangles.
+- Windows NT 3.1, FAT: GetCurrentDirectory and GetFullPathName answer with the long names of folders, so that a program does not know one file under two names.

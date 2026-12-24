@@ -1,0 +1,5 @@
+@echo off
+set REX_TRACE=
+D:
+cd \ATL
+C:\REXAPPS\REX\REXLDR.COM D:\J8\BIN\JAVA.EXE -Xmx300m -jar ATL.JAR > D:\JT\ATL.TXT 2>&1

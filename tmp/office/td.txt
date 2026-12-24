@@ -1,0 +1,38 @@
+=== \DosDevices\C:\WINNT31\system32\csrss.exe  cr3=029ce000
+  tid 72 teb 7ffe5000 stack 7cc000-7d0000 eip 771acc17 esp 7cfe68 ebp 17f2d0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb winsrv.dll+105b98
+  tid 9 teb 7ffe6000 stack 7bc000-7c0000 eip 771acc27 esp 7bffb4 ebp 7bfff4
+     winsrv.dll+102f87
+  tid 10 teb 7ffe7000 stack 56d000-570000 eip 771acc27 esp 56fd1c ebp 7f471780
+     winsrv.dll+1645a winsrv.dll+9bf4a winsrv.dll+44fe4 winsrv.dll+9c05b winsrv.dll+9c1d1 winsrv.dll+9c267 winsrv.dll+704cb ADVAPI32.dll+101f KERNEL32.dll+19171
+  tid 12 teb 7ffe8000 stack 53d000-540000 eip 771ac947 esp 53fee8 ebp 53fff4
+     
+  tid 15 teb 7ffe9000 stack 50e000-510000 eip 771ac947 esp 50fec8 ebp 0
+     
+  tid 16 teb 7ffea000 stack 4fe000-500000 eip 771ac947 esp 4fffb8 ebp 4ffff4
+     
+  tid 17 teb 7ffeb000 stack 42d000-430000 eip 771ac947 esp 42fee8 ebp 42fff4
+     
+  tid 18 teb 7ffec000 stack 41e000-420000 eip 771acc27 esp 41fd94 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 WINMM.dll+76c0 KERNEL32.dll+10a98 KERNEL32.dll+b562 KERNEL32.dll+b4c0 WINMM.dll+75b9 WINMM.dll+77b9 mmsndsrv.dll+1169
+  tid 19 teb 7ffed000 stack 3ee000-3f0000 eip 771acc17 esp 3effcc ebp 0
+     winsrv.dll+1003ff
+=== C:\WINNT31\system32\progman.exe  cr3=03612000
+  tid 76 teb 7ffed000 stack 45f000-460000 eip 771a3b4f esp 45ff0c ebp 45ff28
+     
+  tid 88 teb 7ffee000 stack 12e000-130000 eip 771acc17 esp 12feec ebp 144b50
+     
+=== C:\WINNT31\system32\ntvdm.exe  cr3=0362f000
+  tid 79 teb 7ffeb000 stack 1b2e000-1b30000 eip 771acc27 esp 1b2fe20 ebp 1b2ff04
+     
+  tid 93 teb 7ffec000 stack 14cd000-14d0000 eip 771acc17 esp 14cff6c ebp 0
+     
+  tid 77 teb 7ffed000 stack 13bd000-13c0000 eip 771ac977 esp 13bf47c ebp 13bf498
+     
+  tid 86 teb 7ffee000 stack 111e000-1120000 eip 771a3b4f esp 111f698 ebp 111f6b4
+     
+=== D:\O12\SETUP.EXE  cr3=07a8a000
+  tid 136 teb 7ffed000 stack 16df000-16e0000 eip ntdll.dll+cc27 esp 16dff4c ebp 16dff94
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 MSXML3.DLL+aa94d msvcrt.dll+fc1d KERNEL32.dll+19171
+  tid 94 teb 7ffee000 stack 126000-130000 eip ntdll.dll+15e47 esp 1295e4 ebp 129650
+     ntdll.dll+16a63 KERNEL32.dll+a4f6 KERNEL32.dll+da9d ole32.dll+2ba64 MSXML3.DLL+3fa3 MSXML3.DLL+3f41 REXNET.DLL+158d62 KERNEL32.dll+e5d3 REXNET.DLL+e098e ole32.dll+2ca06 REXNET.DLL+1585a1 REXNET.DLL+e9adf REXNET.DLL+c820f ntdll.dll+1608f ntdll.dll+16c32 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+1608f ntdll.dll+66a1 ntdll.dll+1c596 ntdll.dll+16c32 ntdll.dll+16e04 ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+e5d3 REXNET.DLL+74e20 ole32.dll+2c398 REXNET.DLL+c7aa1 ole32.dll+2ca06 REXNET.DLL+7433f REXNET.DLL+17006b REXNET.DLL+1660e2 REXNET.DLL+10da14 REXNET.DLL+f4f8f MSXML3.DLL+4748 MSXML3.DLL+1b51b OSETUP.DLL+18ba24 OSETUP.DLL+17800f OSETUP.DLL+1796a9 OSETUP.DLL+173758 OSETUP.DLL+17375f OSETUP.DLL+173770 OSETUP.DLL+17b991 REXSHIM.DLL+37e57 OSETUP.DLL+17bd13 OSETUP.DLL+17bd2d OSETUP.DLL+17f26b OSETUP.DLL+18bae5 ntdll.dll+1608f ntdll.dll+1608f msvcrt.dll+2e2fd MSXML3.DLL+1a8d4 MSXML3.DLL+3d6ca ntdll.dll+16e04 MSXML3.DLL+633bd MSXML3.DLL+63209 KERNEL32.dll+2887f ntdll.dll+1608f KERNEL32.dll+f3e6 REXSHIM.DLL+78654

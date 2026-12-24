@@ -1,0 +1,8 @@
+Package: ages2001.RetroExtender.CoreApp_1.0.0.0_x86__73qvj9aptxd8t
+Folder: C:\REXAPPS\UWPCOREA
+Started 1 time(s), says LocalSettings
+LocalFolder: C:\REXDATA\LOCALAPP\Packages\ages2001.RetroExtender.CoreApp_73qvj9aptxd8t\LocalState
+Display: 96 dpi, scale 100 %, window 640 x 461
+Device family: Windows.Desktop 2814750438195200
+RunAsync from another thread: done
+26 checks right, 0 wrong

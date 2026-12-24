@@ -1,0 +1,43 @@
+2026-12-22 22:51:11,820 main ERROR Error processing element Queue ([Appenders: null]): CLASS_NOT_FOUND
+2026-12-22 22:51:15,030 main ERROR Unable to locate appender "ServerGuiConsole" for logger config "root"
+0: 65279 in 120 ms
+1: 65279 in 30 ms
+2: 65279 in 30 ms
+3: 65279 in 15 ms
+4: 65279 in 15 ms
+5: 65279 in 60 ms
+6: 65279 in 15 ms
+7: 65280 in 15 ms
+8: 65279 in 15 ms
+9: 65279 in 15 ms
+10: 65279 in 15 ms
+11: 65279 in 15 ms
+12: 65279 in 15 ms
+13: 65279 in 15 ms
+14: 65279 in 15 ms
+15: 65279 in 60 ms
+16: 65279 in 15 ms
+17: 65279 in 15 ms
+18: 65279 in 15 ms
+19: 65279 in 15 ms
+20: 65279 in 15 ms
+21: 65279 in 15 ms
+22: 65279 in 15 ms
+23: 65279 in 15 ms
+24: 65279 in 15 ms
+25: 65279 in 15 ms
+26: 65279 in 15 ms
+27: 65279 in 15 ms
+28: 65279 in 735 ms
+29: 65279 in 15 ms
+30: 65279 in 15 ms
+31: 65279 in 15 ms
+32: 65279 in 15 ms
+33: 65279 in 15 ms
+34: 65279 in 15 ms
+35: 65279 in 15 ms
+36: 65279 in 15 ms
+37: 65279 in 15 ms
+38: 65279 in 15 ms
+39: 65279 in 15 ms
+0 bad of 40

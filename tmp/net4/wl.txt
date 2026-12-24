@@ -1,0 +1,109 @@
+c0202 ConsoleWindowClass [.\WL.EXE] id 0 st 14cf0000 ex 0 (116,105)-(764,432) len 8 first 0 sel 0
+  1d6 #32770 [New Project] id 0 st 94cc00c0 ex 1 (55,51)-(746,523) len 11 first 0 sel 0
+    1d8 Static [&Project types:] id 1218 st 40020000 ex 4 (68,91)-(161,104) len 15 first 0 sel 0
+    1da SysTreeView32 [] id 1207 st 40820235 ex 4 (68,108)-(268,362) len 0 first 0 sel 0
+    1de Static [&Templates:] id 1227 st 50020000 ex 4 (68,91)-(161,104) len 11 first 0 sel 0
+    1e0 SysListView32 [] id 1208 st 5081c15e ex 4 (68,108)-(728,362) len 0 first 0 sel 0
+    1e2 Edit [A project for creating an application with a Windows Form] id 1209 st 50000880 ex 4 (68,364)-(728,384) len 94 first 0 sel 0
+    1e4 Static [&Name:] id 1210 st 50020000 ex 4 (68,395)-(155,408) len 6 first 0 sel 0
+    1e6 Edit [WindowsFormsApplication1] id 254 st 50010080 ex 4 (167,392)-(644,412) len 24 first 0 sel 0
+    1e8 Static [&Location:] id 1211 st 50000000 ex 4 (68,421)-(155,434) len 10 first 0 sel 0
+    1ea ComboBox [C:\REXDATA\MYDOCS\Visual Studio 2008\Projects] id 1214 st 50010242 ex 4 (167,418)-(644,438) len 45 first 0 sel 0
+      1ee Edit [C:\REXDATA\MYDOCS\Visual Studio 2008\Projects] id 1001 st 50000380 ex 0 (167,418)-(620,438) len 45 first 0 sel 0
+    1f0 Button [&Browse...] id 1215 st 50010000 ex 4 (653,416)-(728,439) len 10 first 0 sel 0
+    1f2 Static [Solution Na&me:] id 1212 st 50000000 ex 4 (68,447)-(155,460) len 15 first 0 sel 0
+    1f4 Edit [WindowsFormsApplication1] id 1213 st 50010080 ex 4 (167,444)-(431,464) len 24 first 0 sel 0
+    1f6 Button [Create &directory for solution] id 400 st 50030003 ex 4 (444,447)-(720,463) len 30 first 0 sel 0
+    1f8 Button [Add to So&urce Control] id 213 st 40030003 ex 4 (444,447)-(720,463) len 22 first 0 sel 0
+    1fa Static [] id 1047 st 50801007 ex 4 (68,472)-(728,474) len 0 first 0 sel 0
+    1fc Button [OK] id 1 st 50030000 ex 4 (572,481)-(647,504) len 2 first 0 sel 0
+    1fe Button [Cancel] id 2 st 50010000 ex 4 (653,481)-(728,504) len 6 first 0 sel 0
+    200 ToolbarWindow32 [] id 1219 st 5003894d ex 0 (684,82)-(728,105) len 0 first 0 sel 0
+c2 wndclass_desked_gsk [Start Page - Microsoft Visual C# 2008 Express Edition (Ad] id 0 st 1fcf0000 ex 40010 (-4,-4)-(804,604) len 69 first 0 sel 0
+  14a VsChannel [] id 0 st 46000000 ex 10 (22,558)-(800,580) len 0 first 0 sel 0
+  146 VsChannel [] id 0 st 46000000 ex 10 (22,68)-(800,90) len 0 first 0 sel 0
+  148 VsChannel [] id 0 st 46000000 ex 10 (778,68)-(800,580) len 0 first 0 sel 0
+  144 VsChannel [] id 0 st 56000000 ex 10 (0,68)-(22,580) len 0 first 0 sel 0
+  150 VsStatusBar [	 ] id -1 st 51000000 ex 0 (0,580)-(800,600) len 2 first 0 sel 0
+    152 msctls_statusbar32 [] id -1 st 50000100 ex 0 (0,580)-(800,600) len 0 first 0 sel 0
+      154 msctls_progress32 [] id -1 st 40820000 ex 0 (684,585)-(797,597) len 0 first 0 sel 0
+  158 MsoCommandBarDock [MsoDockLeft] id 0 st 4e000000 ex 0 (0,68)-(0,580) len 11 first 0 sel 0
+  15c MsoCommandBarDock [MsoDockRight] id 0 st 4e000000 ex 0 (800,68)-(800,580) len 12 first 0 sel 0
+  15a MsoCommandBarDock [MsoDockTop] id 0 st 5e000000 ex 0 (0,19)-(800,68) len 10 first 0 sel 0
+    160 MsoCommandBar [Menu Bar] id 0 st 5e000000 ex 0 (0,19)-(800,42) len 8 first 0 sel 0
+    162 MsoCommandBar [Standard] id 0 st 5e000000 ex 0 (0,42)-(800,68) len 8 first 0 sel 0
+  15e MsoCommandBarDock [MsoDockBottom] id 0 st 4e000000 ex 0 (0,580)-(800,580) len 13 first 0 sel 0
+  c8 GenericPane [Solution Explorer] id 0 st 56000000 ex 0 (596,68)-(800,580) len 17 first 0 sel 0
+    ca VsUIHierarchyBaseWin [] id 0 st 56000000 ex 0 (596,84)-(800,555) len 0 first 0 sel 0
+      d0 MsoCommandBarDock [MsoDockLeft] id 0 st 4e000000 ex 0 (596,110)-(596,555) len 11 first 0 sel 0
+      d4 MsoCommandBarDock [MsoDockRight] id 0 st 4e000000 ex 0 (800,110)-(800,555) len 12 first 0 sel 0
+      d2 MsoCommandBarDock [MsoDockTop] id 0 st 5e000000 ex 0 (596,84)-(800,110) len 10 first 0 sel 0
+        d8 MsoCommandBar [Explorer] id 0 st 5e000000 ex 0 (596,84)-(800,110) len 8 first 0 sel 0
+      d6 MsoCommandBarDock [MsoDockBottom] id 0 st 4e000000 ex 0 (596,555)-(800,555) len 13 first 0 sel 0
+      cc SysTreeView32 [] id 0 st 5000002b ex 10 (597,111)-(799,554) len 0 first 0 sel 0
+  c4 MDIClient [] id 3244 st 56000001 ex 0 (22,68)-(592,580) len 0 first 0 sel 0
+    c6 VBMdiChildH [] id 0 st 46cf0000 ex 40 (22,68)-(638,465) len 0 first 0 sel 0
+    1c8 EzMdiContainer [] id 0 st 56000000 ex 0 (22,68)-(592,580) len 0 first 0 sel 0
+      1ce DockingView [Start Page] id 0 st 56000000 ex 0 (22,87)-(592,580) len 10 first 0 sel 0
+        700b4 GenericPane [Start Page] id 0 st 56000000 ex 0 (27,92)-(587,575) len 10 first 0 sel 0
+          600b2 #32770 [] id 0 st 56300040 ex 0 (27,92)-(587,575) len 0 first 0 sel 0
+            500b0 Static [] id 1269 st 5000000e ex 4 (41,183)-(55,213) len 0 first 0 sel 0
+            8004a Button [Recent Projects] id 1270 st 5000400b ex 4 (55,183)-(259,213) len 15 first 0 sel 0
+            a0048 Static [] id 1271 st 5000000e ex 4 (259,183)-(273,213) len 0 first 0 sel 0
+            a004e Static [] id 1274 st 5000000e ex 4 (41,213)-(55,363) len 0 first 0 sel 0
+            80052 SysListView32 [MRU List] id 7155 st 5001c00d ex 4 (55,213)-(259,333) len 8 first 0 sel 0
+              400bc SysHeader32 [] id 0 st 400000c8 ex 0 (55,213)-(259,213) len 0 first 0 sel 0
+            166 Static [] id 1275 st 5000000e ex 4 (259,213)-(273,363) len 0 first 0 sel 0
+            168 Static [] id 1276 st 5000000e ex 4 (41,363)-(55,377) len 0 first 0 sel 0
+            16a Button [Create:] id 4430 st 5000400b ex 4 (55,348)-(157,363) len 7 first 0 sel 0
+            16c Button [Open:] id 4431 st 5000400b ex 4 (55,333)-(157,348) len 5 first 0 sel 0
+            16e Static [] id 1277 st 5000000e ex 4 (55,363)-(259,377) len 0 first 0 sel 0
+            170 Button [Project...] id 1273 st 5001400b ex 4 (157,333)-(259,348) len 10 first 0 sel 0
+            172 Button [] id 4436 st 4001400b ex 4 (259,333)-(361,348) len 0 first 0 sel 0
+            174 Button [Project...] id 1272 st 5001400b ex 4 (157,348)-(259,363) len 10 first 0 sel 0
+            176 Button [] id 4435 st 4001400b ex 4 (259,348)-(361,363) len 0 first 0 sel 0
+            178 Static [] id 1278 st 5000000e ex 4 (259,363)-(273,377) len 0 first 0 sel 0
+            17a Static [] id 1279 st 5000000e ex 4 (41,391)-(55,421) len 0 first 0 sel 0
+            17c Button [Getting Started] id 1296 st 5000400b ex 4 (55,391)-(259,421) len 15 first 0 sel 0
+            17e Static [] id 1289 st 5000000e ex 4 (259,391)-(273,421) len 0 first 0 sel 0
+            180 Static [] id 1293 st 5000000e ex 4 (41,421)-(55,575) len 0 first 0 sel 0
+            182 SysListView32 [Getting Started List] id 7156 st 5001c00d ex 4 (55,421)-(259,575) len 20 first 0 sel 0
+              184 SysHeader32 [] id 0 st 400000c8 ex 0 (55,421)-(259,421) len 0 first 0 sel 0
+            186 Static [] id 1287 st 5000000e ex 4 (259,421)-(273,575) len 0 first 0 sel 0
+            188 Static [] id 1281 st 5000000e ex 4 (41,575)-(55,589) len 0 first 0 sel 0
+            18a Static [] id 1283 st 5000000e ex 4 (55,575)-(259,589) len 0 first 0 sel 0
+            18c Static [] id 1285 st 5000000e ex 4 (259,575)-(273,589) len 0 first 0 sel 0
+            18e Static [] id 1280 st 5000000e ex 4 (41,603)-(55,633) len 0 first 0 sel 0
+            190 Button [Visual C# Express Headlines] id 1297 st 5000400b ex 4 (55,603)-(259,633) len 27 first 0 sel 0
+            192 Static [] id 1290 st 5000000e ex 4 (259,603)-(273,633) len 0 first 0 sel 0
+            194 Static [] id 1294 st 5000000e ex 4 (41,633)-(55,699) len 0 first 0 sel 0
+            196 ListBox [] id 7157 st 50010569 ex 4 (55,633)-(259,699) len 0 first 0 sel 0
+            198 Static [] id 1288 st 5000000e ex 4 (259,633)-(273,699) len 0 first 0 sel 0
+            19a Static [] id 1282 st 5000000e ex 4 (41,699)-(55,713) len 0 first 0 sel 0
+            19c Static [] id 1284 st 5000000e ex 4 (55,699)-(259,713) len 0 first 0 sel 0
+            19e Static [] id 1286 st 5000000e ex 4 (259,699)-(273,713) len 0 first 0 sel 0
+            1a0 Static [] id 1302 st 5000000e ex 4 (290,183)-(304,213) len 0 first 0 sel 0
+            1a2 Button [Visual C# Developer News] id 1298 st 5000400b ex 4 (304,183)-(676,213) len 24 first 0 sel 0
+            1a4 Static [] id 1292 st 5000000e ex 4 (676,183)-(690,213) len 0 first 0 sel 0
+            1a6 Static [] id 1301 st 5000000e ex 4 (290,213)-(304,530) len 0 first 0 sel 0
+            1a8 ListBox [] id 7158 st 50010561 ex 4 (304,213)-(676,530) len 0 first 0 sel 0
+            1aa Static [] id 1291 st 5000000e ex 4 (676,213)-(690,530) len 0 first 0 sel 0
+            1ac Static [] id 1300 st 5000000e ex 4 (290,530)-(304,544) len 0 first 0 sel 0
+            1ae Static [] id 1299 st 5000000e ex 4 (304,530)-(676,544) len 0 first 0 sel 0
+            1b0 Static [] id 1295 st 5000000e ex 4 (676,530)-(690,544) len 0 first 0 sel 0
+            1b2 Button [Additional News Provider] id 1303 st 4001400b ex 4 (524,362)-(640,382) len 24 first 0 sel 0
+            1b4 Button [Additional News Provider] id 1304 st 4001400b ex 4 (800,307)-(916,327) len 24 first 0 sel 0
+            1b6 Button [Additional News Provider] id 1305 st 4001400b ex 4 (522,308)-(638,328) len 24 first 0 sel 0
+            1b8 Button [Additional News Provider] id 1306 st 4001400b ex 4 (680,360)-(796,380) len 24 first 0 sel 0
+            1ba Button [Additional News Provider] id 1307 st 4001400b ex 4 (542,415)-(658,435) len 24 first 0 sel 0
+            1bc Button [Additional News Provider] id 1308 st 4001400b ex 4 (668,305)-(784,325) len 24 first 0 sel 0
+            1be Button [Additional News Provider] id 1309 st 4001400b ex 4 (809,362)-(925,382) len 24 first 0 sel 0
+            1c0 Button [Additional News Provider] id 1310 st 4001400b ex 4 (623,466)-(739,486) len 24 first 0 sel 0
+            1c2 Button [Additional News Provider] id 1311 st 4001400b ex 4 (831,407)-(947,427) len 24 first 0 sel 0
+            1c4 Button [Additional News Provider] id 1312 st 4001400b ex 4 (698,406)-(814,426) len 24 first 0 sel 0
+            1c6 Button [None] id 1314 st 4800400b ex 4 (782,466)-(898,486) len 4 first 0 sel 0
+      1ca EzMdiTabOwner [] id 0 st 56000000 ex 0 (22,68)-(554,87) len 0 first 0 sel 0
+        1cc EzMdiTabs [] id 0 st 56000000 ex 10 (22,68)-(554,87) len 0 first 0 sel 0
+  14c VsAutoHide [] id 0 st 46000000 ex 0 (0,19)-(0,19) len 0 first 0 sel 0
+    14e VsAutoBorder [] id 0 st 46000000 ex 0 (0,19)-(0,19) len 0 first 0 sel 0
+  156 VBSlider [] id 0 st 54000000 ex 4 (592,68)-(596,580) len 0 first 0 sel 0

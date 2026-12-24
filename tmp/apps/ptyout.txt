@@ -1,0 +1,24 @@
+[?25l[2J[m[H[1;1Hinside: 60 x 12[2;1H[0;91min red[0m and not[1;1H[?25h[3;1H[?25l[3;1HMicrosoft(R) Windows NT(TM)[4;1H(C) Copyright 1985-1993 Microsoft Corp.[5;1H[?25h[?25l[6;1HC:\PRB>[6;8H[?25h[?25l[6;8Hecho one two[7;1Hone two[9;1HC:\PRB>[9;8H[?25h[?25l[9;8Hecho one two[9;20H[?25h[?25l[9;8H[K[9;8H[?25h[?25l[9;8Hf[9;8H[?25h[?25l[9;9Hor %i in (1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17[10;1H18 19 20) do @echo line %i.[11;1Hline 1.[12;1Hline 2.[12;1H
+[12;1Hline 3.[12;1H
+[12;1Hline 4.[12;1H[?25h[?25l[12;1H
+[12;1Hline 5.[12;1H
+[12;1Hline 6.[12;1H[?25h[?25l[12;1H
+[12;1Hline 7.[12;1H
+[12;1Hline 8.[12;1H
+[12;1Hline 9.[12;1H
+[12;1Hline 10.[12;1H
+[12;1Hline 11.[12;1H
+[12;1Hline 12.[12;1H
+[12;1Hline 13.[12;1H
+[12;1Hline 14.[12;1H
+[12;1Hline 15.[12;1H
+[12;1Hline 16.[12;1H
+[12;1Hline 17.[12;1H
+[12;1Hline 18.[12;1H
+[12;1Hline 19.[12;1H
+[12;1Hline 20.[12;1H
+[12;1H
+[12;1HC:\PRB>[12;8H[?25h[?25l[2J[m[H[1;1Hline 11.[2;1Hline 12.[3;1Hline 13.[4;1Hline 14.[5;1Hline 15.[6;1Hline 16.[7;1Hline 17.[8;1Hline 18.[9;1Hline 19.[10;1Hline 20.[12;1HC:\PRB>[12;8H[?25h[?25l[12;8HC[12;8H[?25h[?25l[12;9H:\PRB\PTYTST.EXE SIZE[13;1H[?25h[?25l[13;1Hinside: 90 x 20[14;1H[0;91min red[0m and not[16;1HC:\PRB>[16;8H[?25h[?25l[16;8Hpause[17;1HPress any key to continue . . .[17;33H[?25h[18;1H[?25l[19;1HC:\PRB>[19;8H[?25h[?25l[19;8Hexit 7[20;1H[?25h[?25l[20;1HMicrosoft(R) Windows NT(TM)[20;1H
+[20;1H(C) Copyright 1985-1993 Microsoft Corp.[20;1H
+[20;1H
+[20;1HC:\PRB>[20;1H[?25h[20;8H

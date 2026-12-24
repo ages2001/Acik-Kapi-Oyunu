@@ -1,0 +1,32 @@
+SetWindowPos        0000: yes, window 99+59, changing 1
+DeferWindowPos      0000: yes, window 199+79, changing 1
+SetWindowPos        0020: yes, window 105+65, changing 1
+DeferWindowPos      0020: yes, window 205+85, changing 1
+SetWindowPos        0100: yes, window 108+68, changing 1
+DeferWindowPos      0100: yes, window 208+88, changing 1
+SetWindowPos        0200: yes, window 109+69, changing 1
+DeferWindowPos      0200: yes, window 209+89, changing 1
+SetWindowPos        0400: yes, window 110+70, changing 0
+DeferWindowPos      0400: yes, window 210+90, changing 0
+SetWindowPos        2000: yes, window 113+73, changing 1
+DeferWindowPos      2000: yes, window 213+93, changing 1
+SetWindowPos        4000: yes, window 114+74, changing 1
+DeferWindowPos      4000: yes, window 214+94, changing 1
+SetWindowPlacement  0000: yes, window 299+70, changing 1
+SetWindowPlacement  0001: yes, window 300+70, changing 1
+SetWindowPlacement  0002: yes, window 301+70, changing 1
+SetWindowPlacement  0004: yes, window 302+70, changing 1
+RedrawWindow        0001: yes
+RedrawWindow        0002: yes
+RedrawWindow        0004: yes
+RedrawWindow        0008: yes
+RedrawWindow        0010: yes
+RedrawWindow        0020: yes
+RedrawWindow        0040: yes
+RedrawWindow        0080: yes
+RedrawWindow        0100: yes
+RedrawWindow        0200: yes
+RedrawWindow        0400: yes
+RedrawWindow        0800: yes
+SWP_ASYNCWINDOWPOS on a busy thread's window: yes (0), the caller goes on at once
+afterwards          4000: yes, window 402+91, changing 3

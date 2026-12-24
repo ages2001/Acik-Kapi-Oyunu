@@ -1,0 +1,855 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\Enum]
+
+[HKEY_LOCAL_MACHINE\Enum\Monitor]
+
+[HKEY_LOCAL_MACHINE\Enum\Monitor\Default_Monitor]
+
+[HKEY_LOCAL_MACHINE\Enum\Monitor\Default_Monitor\0001]
+"DeviceDesc"="(Unknown Monitor)"
+"Class"="Monitor"
+"Driver"="Monitor\\0000"
+"Mfg"="(Standard monitor types)"
+"HardwareID"="Monitor\\Default_Monitor"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0000]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0000\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="Programmable interrupt controller"
+"Class"="System"
+"HardwareID"="*PNP0000"
+"DetFunc"="*:DETECTPIC"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  20,00,21,00,00,00,00,ff,14,00,00,00,02,00,00,00,00,00,0c,00,a0,00,a1,00,00,\
+  00,00,ff,10,00,00,00,04,00,00,00,00,00,02,00,00,00,00,00,00,00,00,00
+"VerifyKey"=hex:20,00,00,00
+"Driver"="System\\0000"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0000\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,02,00,20,00,21,00,00,00,00,ff,20,00,00,00,02,00,00,00,\
+  01,00,0c,00,00,00,00,00,00,00,00,00,ff,ff,02,00,a0,00,a1,00,00,00,00,ff,10,\
+  00,00,00,04,00,00,00,00,00,00,00,04,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0200]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0200\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="Direct memory access controller"
+"Class"="System"
+"HardwareID"="*PNP0200"
+"DetFunc"="*:DETECTDMA"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  00,00,0f,00,00,00,00,ff,14,00,00,00,02,00,00,00,00,00,0c,00,81,00,83,00,00,\
+  00,00,ff,14,00,00,00,02,00,00,00,00,00,0c,00,87,00,87,00,00,00,00,ff,14,00,\
+  00,00,02,00,00,00,00,00,0c,00,89,00,8b,00,00,00,00,ff,14,00,00,00,02,00,00,\
+  00,00,00,0c,00,8f,00,8f,00,00,00,00,ff,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  c0,00,df,00,00,00,00,ff,0c,00,00,00,03,00,00,00,00,04,00,00,00,00,00,00
+"VerifyKey"=hex:00,00,00,00
+"Driver"="System\\0001"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0200\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,10,00,00,00,0f,00,00,00,00,ff,20,00,00,00,02,00,00,00,\
+  01,00,0c,00,00,00,00,00,00,00,00,00,ff,ff,03,00,81,00,83,00,00,00,00,ff,20,\
+  00,00,00,02,00,00,00,01,00,0c,00,00,00,00,00,00,00,00,00,ff,ff,01,00,87,00,\
+  87,00,00,00,00,ff,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,00,00,00,00,\
+  00,ff,ff,03,00,89,00,8b,00,00,00,00,ff,20,00,00,00,02,00,00,00,01,00,0c,00,\
+  00,00,00,00,00,00,00,00,ff,ff,01,00,8f,00,8f,00,00,00,00,ff,20,00,00,00,02,\
+  00,00,00,01,00,0c,00,00,00,00,00,00,00,00,00,ff,ff,20,00,c0,00,df,00,00,00,\
+  00,ff,0c,00,00,00,03,00,00,00,00,00,10,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0B00]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0B00\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="System CMOS/real time clock"
+"Class"="System"
+"HardwareID"="*PNP0B00"
+"DetFunc"="*:DETECTCMOS"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  70,00,71,00,00,00,00,ff,10,00,00,00,04,00,00,00,00,00,08,00,00,00,00,00,00,\
+  00,00,00
+"VerifyKey"=hex:70,00,00,00
+"Driver"="System\\0002"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0B00\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,02,00,70,00,71,00,00,00,00,ff,10,00,00,00,04,00,00,00,\
+  00,00,00,00,00,01,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0100]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0100\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="System timer"
+"Class"="System"
+"HardwareID"="*PNP0100"
+"DetFunc"="*:DETECTTIMER"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  40,00,43,00,00,00,00,ff,10,00,00,00,04,00,00,00,00,00,00,00,00,00,00,00,00,\
+  00,00,00
+"VerifyKey"=hex:40,00,00,00
+"Driver"="System\\0003"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0100\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,04,00,40,00,43,00,00,00,00,ff,10,00,00,00,04,00,00,00,\
+  00,00,00,00,01,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0800]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0800\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="System speaker"
+"Class"="System"
+"HardwareID"="*PNP0800"
+"DetFunc"="*:DETECTSPEAKER"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  61,00,61,00,00,00,00,ff,00,00,00,00
+"VerifyKey"=hex:61,00,00,00
+"Driver"="System\\0004"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0800\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,01,00,61,00,61,00,00,00,00,ff,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C04]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C04\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="Numeric data processor"
+"Class"="System"
+"HardwareID"="*PNP0C04"
+"DetFunc"="*:DETECTNDP"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  f0,00,ff,00,00,00,00,ff,10,00,00,00,04,00,00,00,00,00,0d,00,00,00,00,00,00,\
+  00,00,00
+"VerifyKey"=hex:f0,00,00,00
+"Driver"="System\\0005"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C04\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,10,00,f0,00,ff,00,00,00,00,ff,10,00,00,00,04,00,00,00,\
+  00,00,00,00,00,20,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C01]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C01\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="System board"
+"Class"="System"
+"HardwareID"="*PNP0C01"
+"DetFunc"="*:DETECTSYSTEM"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"VerifyKey"=hex:53,59,53,42
+"CPU"="Pentium"
+"ConvMem"=hex:00,00,0a,00
+"ExtMem"=hex:00,fc,ff,03
+"MachineType"="IBM PC/AT"
+"Model"=hex:fc
+"Submodel"=hex:00
+"Revision"=hex:01
+"BIOSVersion"="gcc: (GCC) 15.1.1 20250425 (Red Hat Cross 15.1.1-1) binutils: v"
+"BIOSDate"="06/23/99"
+"BusType"="ISA"
+"Driver"="System\\0006"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+"SetupMachineType"="Standard PC"
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0303]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0303\0000]
+"InfName"="KEYBOARD.INF"
+"DeviceDesc"="Standard 101/102-Key or Microsoft Natural Keyboard"
+"Class"="Keyboard"
+"HardwareID"="*PNP0303"
+"DetFunc"="*:DETECTKBD"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  60,00,60,00,00,00,00,ff,14,00,00,00,02,00,00,00,00,00,0c,00,64,00,64,00,00,\
+  00,00,ff,10,00,00,00,04,00,00,00,00,00,01,00,00,00,00,00,00,00,00,00
+"VerifyKey"=hex:60,00,01,00
+"KeyboardID"=hex:ab,41
+"Driver"="Keyboard\\0000"
+"Mfg"="(Standard keyboards)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0303\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,01,00,60,00,60,00,00,00,00,ff,20,00,00,00,02,00,00,00,\
+  01,00,0c,00,00,00,00,00,00,00,00,00,ff,ff,01,00,64,00,64,00,00,00,00,ff,10,\
+  00,00,00,04,00,00,00,00,00,00,00,02,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C00]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C00\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="Plug and Play BIOS"
+"Class"="System"
+"HardwareID"="*PNP0C00"
+"DetFunc"="*:DETECTBUS"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"VerifyKey"=hex:50,50,42,00
+"PnPBIOSVer"=hex:10
+"PnPStrucOffset"=hex:00,61
+"Driver"="System\\0007"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C05]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0C05\0000]
+"InfName"="MACHINE.INF"
+"DeviceDesc"="Advanced Power Management support"
+"Class"="System"
+"HardwareID"="*PNP0C05"
+"DetFunc"="*:DETECTAPMBIOS"
+"DetFlags"=hex:00,00,00,00
+"VerifyKey"=hex:41,50,4d,42
+"APMBiosVer"=hex:02,01
+"APMFlags"=hex:03,00
+"APMMenuSuspend"=hex:00
+"Driver"="System\\0008"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0F0E]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0F0E\0000]
+"InfName"="MSMOUSE.INF"
+"DeviceDesc"="WINUSB PS/2 Mouse (IntelliMouse Explorer, 5 buttons)"
+"Class"="Mouse"
+"HardwareID"="*PNP0F0E"
+"DetFunc"="*:DETECTPS2MOUSE"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,10,00,00,00,04,00,00,00,00,00,0c,00,\
+  00,00,00,00,00,00,00,00
+"VerifyKey"=hex:00,00,04,00
+"Driver"="Mouse\\0000"
+"Mfg"="(Standard mouse types)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0F0E\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,10,00,00,00,04,00,00,00,00,00,00,00,00,10,00,\
+  00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0700]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0700\0000]
+"InfName"="MSFDC.INF"
+"DeviceDesc"="Standard Floppy Disk Controller"
+"Class"="fdc"
+"HardwareID"="*PNP0700"
+"DetFunc"="*:DETECTFLOPPY"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  f2,03,f5,03,00,00,00,03,10,00,00,00,04,00,00,00,00,00,06,00,00,00,00,00,0c,\
+  00,00,00,03,00,00,00,00,02,00,00,00,00,00,00
+"VerifyKey"=hex:f2,03,00,00
+"Driver"="fdc\\0000"
+"Mfg"="(Standard floppy disk controllers)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0700\0000\LogConfig]
+"0"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,04,00,f2,03,f5,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  00,00,00,00,40,00,00,00,0c,00,00,00,03,00,00,00,00,00,04,00,00,00,00,00
+"1"=hex:00,04,00,00,00,e0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,04,00,72,03,75,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  00,00,00,00,40,00,00,00,0c,00,00,00,03,00,00,00,00,00,04,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0500]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0500\0000]
+"InfName"="MSPORTS.INF"
+"DeviceDesc"="Communications Port (COM1)"
+"Class"="Ports"
+"HardwareID"="*PNP0500"
+"DetFunc"="*:DETECTCOM"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  f8,03,ff,03,00,00,00,03,10,00,00,00,04,00,00,00,01,00,04,00,00,00,00,00,00,\
+  00,00,00
+"VerifyKey"=hex:f8,03,00,00
+"PortName"="COM1"
+"Driver"="Ports\\0000"
+"Mfg"="(Standard port types)"
+"ConfigFlags"=hex:00,00,00,00
+"FRIENDLYNAME"="Communications Port (COM1)"
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0500\0000\LogConfig]
+"0"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,f8,03,ff,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,10,00,00,00,00,00,00,00
+"1"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,f8,03,ff,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,b8,de,00,00,00,00,00,00
+"2"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,f8,02,ff,02,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,08,00,00,00,00,00,00,00
+"3"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,f8,02,ff,02,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,b8,de,00,00,00,00,00,00
+"4"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,e8,03,ef,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,10,00,00,00,00,00,00,00
+"5"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,e8,03,ef,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,b8,de,00,00,00,00,00,00
+"6"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,e8,02,ef,02,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,28,00,00,00,00,00,00,00
+"7"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,08,00,e8,02,ef,02,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,b8,de,00,00,00,00,00,00
+"8"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,f8,ff,08,00,00,01,ff,ff,00,00,00,03,10,00,00,00,04,00,00,00,\
+  01,00,00,00,b8,de,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0400]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0400\0000]
+"InfName"="MSPORTS.INF"
+"DeviceDesc"="Printer Port (LPT1)"
+"Class"="Ports"
+"HardwareID"="*PNP0400"
+"DetFunc"="*:DETECTLPT"
+"NoSetupUI"="1"
+"DetFlags"=hex:00,00,00,00
+"BootConfig"=hex:00,04,00,00,00,00,00,00,14,00,00,00,02,00,00,00,00,00,0c,00,\
+  78,03,7a,03,00,00,00,03,00,00,00,00
+"VerifyKey"=hex:78,03,50,4c
+"PortName"="LPT1"
+"Driver"="Ports\\0001"
+"Mfg"="(Standard port types)"
+"ConfigFlags"=hex:00,00,00,00
+"FRIENDLYNAME"="Printer Port (LPT1)"
+
+[HKEY_LOCAL_MACHINE\Enum\Root\*PNP0400\0000\LogConfig]
+"0"=hex:00,04,00,00,00,c0,00,00,38,00,00,00,02,00,00,00,03,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,03,00,bc,03,be,03,00,00,00,03,ff,ff,03,00,78,03,7a,03,\
+  00,00,00,03,ff,ff,03,00,78,02,7a,02,00,00,00,03,00,00,00,00
+"1"=hex:00,04,00,00,00,c0,00,00,38,00,00,00,02,00,00,00,03,00,0c,00,00,00,00,\
+  00,00,00,00,00,ff,ff,03,00,bc,03,be,03,00,00,00,03,ff,ff,03,00,78,03,7a,03,\
+  00,00,00,03,ff,ff,03,00,78,02,7a,02,00,00,00,03,10,00,00,00,04,00,00,00,00,\
+  00,00,00,f8,ff,00,00,00,00,00,00
+"2"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,f8,ff,08,00,00,01,ff,03,00,00,00,03,00,00,00,00
+"3"=hex:00,04,00,00,00,c0,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,00,\
+  00,00,00,00,00,f8,ff,08,00,00,01,ff,03,00,00,00,03,10,00,00,00,04,00,00,00,\
+  00,00,00,00,f8,ff,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\Root\System]
+
+[HKEY_LOCAL_MACHINE\Enum\Root\System\0000]
+"Class"="System"
+"Driver"="System\\0009"
+"Mfg"="(Standard system devices)"
+"HardwareID"="*PNP0A03"
+"DeviceDesc"="PCI bus"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\HTREE]
+
+[HKEY_LOCAL_MACHINE\Enum\HTREE\RESERVED]
+
+[HKEY_LOCAL_MACHINE\Enum\HTREE\RESERVED\0]
+
+[HKEY_LOCAL_MACHINE\Enum\FLOP]
+
+[HKEY_LOCAL_MACHINE\Enum\FLOP\GENERIC_NEC__FLOPPY_DISK_]
+
+[HKEY_LOCAL_MACHINE\Enum\FLOP\GENERIC_NEC__FLOPPY_DISK_\ROOT&*PNP0700&000000]
+"RevisionLevel"="    "
+"ProductId"="NEC  FLOPPY DISK"
+"Manufacturer"="GENERIC "
+"DeviceType"=hex:0a
+"Int13"=hex:01
+"Removable"=hex:01
+"CurrentDriveLetterAssignment"="A"
+"HardwareID"="GENERIC_NEC__FLOPPY_DISK_,GenDisk,FLOP\\GENERIC_NEC__FLOPPY_DISK_"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0000"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="GENERIC NEC  FLOPPY DISK"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\FLOP\GENERIC_NEC__FLOPPY_DISK_\ROOT&*PNP0700&000010]
+"RevisionLevel"="    "
+"ProductId"="NEC  FLOPPY DISK"
+"Manufacturer"="GENERIC "
+"DeviceType"=hex:0a
+"Int13"=hex:02
+"Removable"=hex:01
+"CurrentDriveLetterAssignment"="D"
+"HardwareID"="GENERIC_NEC__FLOPPY_DISK_,GenDisk,FLOP\\GENERIC_NEC__FLOPPY_DISK_"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0001"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="GENERIC NEC  FLOPPY DISK"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\FLOP\GENERIC_NEC__FLOPPY_DISK_\ROOT&*PNP0700&000020]
+"RevisionLevel"="    "
+"ProductId"="NEC  FLOPPY DISK"
+"Manufacturer"="GENERIC "
+"DeviceType"=hex:0a
+"Int13"=hex:02
+"Removable"=hex:01
+"CurrentDriveLetterAssignment"="E"
+"HardwareID"="GENERIC_NEC__FLOPPY_DISK_,GenDisk,FLOP\\GENERIC_NEC__FLOPPY_DISK_"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0002"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="GENERIC NEC  FLOPPY DISK"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\FLOP\GENERIC_NEC__FLOPPY_DISK_\ROOT&*PNP0700&000030]
+"RevisionLevel"="    "
+"ProductId"="NEC  FLOPPY DISK"
+"Manufacturer"="GENERIC "
+"DeviceType"=hex:0a
+"Int13"=hex:02
+"Removable"=hex:01
+"CurrentDriveLetterAssignment"="F"
+"HardwareID"="GENERIC_NEC__FLOPPY_DISK_,GenDisk,FLOP\\GENERIC_NEC__FLOPPY_DISK_"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0003"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="GENERIC NEC  FLOPPY DISK"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_1237]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_1237\BUS_00&DEV_00&FUNC_00]
+"DeviceDesc"="PCI standard host CPU bridge"
+"HWRevision"="002"
+"CompatibleIDs"="PCI\\CC_0600"
+"HardwareID"="PCI\\VEN_8086&DEV_1237&REV_02,PCI\\VEN_8086&DEV_1237"
+"Class"="System"
+"Driver"="System\\0010"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7000]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7000\BUS_00&DEV_01&FUNC_00]
+"DeviceDesc"="PCI standard ISA bridge"
+"HWRevision"="000"
+"CompatibleIDs"="PCI\\CC_0601"
+"HardwareID"="PCI\\VEN_8086&DEV_7000"
+"Class"="System"
+"Driver"="System\\0011"
+"Mfg"="(Standard system devices)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_80EE&DEV_BEEF]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_80EE&DEV_BEEF\BUS_00&DEV_02&FUNC_00]
+"DeviceDesc"="PCI VGA-Compatible Display Adapter"
+"HWRevision"="000"
+"CompatibleIDs"="PCI\\CC_0300"
+"HardwareID"="PCI\\VEN_80EE&DEV_BEEF&SUBSYS_040515AD,PCI\\VEN_80EE&DEV_BEEF"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_80EE&DEV_BEEF\BUS_00&DEV_02&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,\
+  0a,00,ff,ff,0a,00,01,00,00,00,ff,ff,ff,ff,00,00,01,00,00,00,0a,00,ff,ff,0a,\
+  00,01,00,00,00,ff,00,00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,0b,00,\
+  ff,ff,0b,00,01,00,00,00,ff,ff,ff,ff,00,00,01,00,00,00,0b,00,ff,ff,0b,00,01,\
+  00,00,00,ff,00,00,00,24,00,00,00,02,00,00,00,01,00,0c,00,b0,03,bb,03,00,00,\
+  04,03,ff,ff,0c,00,b0,03,bb,03,00,00,04,03,ff,00,00,00,24,00,00,00,02,00,00,\
+  00,01,00,0c,00,c0,03,df,03,00,00,04,03,ff,ff,20,00,c0,03,df,03,00,00,04,03,\
+  ff,00,00,00,10,00,00,00,04,00,00,00,01,00,0a,00,00,04,00,00,30,00,00,00,01,\
+  00,00,00,01,00,14,00,00,00,00,e0,ff,ff,ff,e7,01,00,00,00,00,00,00,f8,00,00,\
+  00,08,00,00,00,00,ff,ff,ff,ff,01,00,00,00,10,00,00,00,30,00,00,00,01,00,00,\
+  00,01,00,14,00,00,00,00,f0,ff,ff,1f,f0,01,00,00,00,00,00,e0,ff,00,00,20,00,\
+  00,00,00,00,ff,ff,ff,ff,01,00,00,00,18,00,00,00,24,00,00,00,02,00,00,00,01,\
+  00,0c,00,00,d0,0f,d0,00,00,ff,00,f0,ff,10,00,00,00,ff,ff,00,00,ff,00,14,00,\
+  00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_100E]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_100E\BUS_00&DEV_03&FUNC_00]
+"DeviceDesc"="PCI Ethernet Controller"
+"HWRevision"="002"
+"CompatibleIDs"="PCI\\CC_0200"
+"HardwareID"="PCI\\VEN_8086&DEV_100E&SUBSYS_001E8086&REV_02,PCI\\VEN_8086&DEV_100E&SUBSYS_001E8086,PCI\\VEN_8086&DEV_100E&REV_02,PCI\\VEN_8086&DEV_100E"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_100E\BUS_00&DEV_03&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,09,00,00,02,\
+  00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,20,f0,ff,ff,21,f0,01,00,00,\
+  00,00,00,fe,ff,00,00,02,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,10,00,00,00,\
+  24,00,00,00,02,00,00,00,01,00,0c,00,10,d0,17,d0,00,00,ff,00,f8,ff,08,00,00,\
+  00,ff,ff,00,00,ff,00,18,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_80EE&DEV_CAFE]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_80EE&DEV_CAFE\BUS_00&DEV_04&FUNC_00]
+"DeviceDesc"="PCI Card"
+"HWRevision"="000"
+"CompatibleIDs"="PCI\\CC_0880"
+"HardwareID"="PCI\\VEN_80EE&DEV_CAFE"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_80EE&DEV_CAFE\BUS_00&DEV_04&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,0b,00,00,08,\
+  00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,40,f0,ff,ff,7f,f0,01,00,00,\
+  00,00,00,c0,ff,00,00,40,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,14,00,00,00,\
+  30,00,00,00,01,00,00,00,01,00,14,00,00,00,80,f0,ff,3f,80,f0,01,00,00,00,00,\
+  c0,ff,ff,00,40,00,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,18,00,00,00,24,00,\
+  00,00,02,00,00,00,01,00,0c,00,20,d0,3f,d0,00,00,ff,00,e0,ff,20,00,00,00,ff,\
+  ff,00,00,ff,00,10,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7113]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7113\BUS_00&DEV_07&FUNC_00]
+"DeviceDesc"="PCI Bridge"
+"HWRevision"="008"
+"CompatibleIDs"="PCI\\CC_0680"
+"HardwareID"="PCI\\VEN_8086&DEV_7113&REV_08,PCI\\VEN_8086&DEV_7113"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7113\BUS_00&DEV_07&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,09,00,00,02,\
+  00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7113\BUS_00&DEV_01&FUNC_03]
+"DeviceDesc"="PCI Bridge"
+"HWRevision"="003"
+"CompatibleIDs"="PCI\\CC_0680"
+"HardwareID"="PCI\\VEN_8086&DEV_7113&SUBSYS_11001AF4&REV_03,PCI\\VEN_8086&DEV_7113&SUBSYS_11001AF4,PCI\\VEN_8086&DEV_7113&REV_03,PCI\\VEN_8086&DEV_7113"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7113\BUS_00&DEV_01&FUNC_03\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,09,00,00,02,\
+  00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_1E31]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_1E31\BUS_00&DEV_0C&FUNC_00]
+"DeviceDesc"="PCI Card"
+"HWRevision"="000"
+"CompatibleIDs"="PCI\\CC_0C03"
+"HardwareID"="PCI\\VEN_8086&DEV_1E31"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_1E31\BUS_00&DEV_0C&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,0b,00,00,08,\
+  00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,81,f0,ff,ff,81,f0,01,00,00,\
+  00,00,00,ff,ff,00,00,01,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,10,00,00,00,\
+  00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_2829]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_2829\BUS_00&DEV_0D&FUNC_00]
+"DeviceDesc"="AHCINT9x SATA AHCI Storage Controller"
+"HWRevision"="002"
+"CompatibleIDs"="PCI\\CC_0106"
+"HardwareID"="PCI\\VEN_8086&DEV_2829&REV_02,PCI\\VEN_8086&DEV_2829"
+"Class"="SCSIAdapter"
+"Driver"="SCSIAdapter\\0001"
+"Mfg"="Standard SATA AHCI Controller"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_2829\BUS_00&DEV_0D&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,0b,00,00,08,\
+  00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,82,f0,ff,1f,82,f0,01,00,00,\
+  00,00,e0,ff,ff,00,20,00,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,24,00,00,00,\
+  24,00,00,00,02,00,00,00,01,00,0c,00,40,d0,47,d0,00,00,ff,00,f8,ff,08,00,00,\
+  00,ff,ff,00,00,ff,00,10,00,00,00,24,00,00,00,02,00,00,00,01,00,0c,00,48,d0,\
+  4b,d0,00,00,ff,00,fc,ff,04,00,00,00,ff,ff,00,00,ff,00,14,00,00,00,24,00,00,\
+  00,02,00,00,00,01,00,0c,00,50,d0,57,d0,00,00,ff,00,f8,ff,08,00,00,00,ff,ff,\
+  00,00,ff,00,18,00,00,00,24,00,00,00,02,00,00,00,01,00,0c,00,58,d0,5b,d0,00,\
+  00,ff,00,fc,ff,04,00,00,00,ff,ff,00,00,ff,00,1c,00,00,00,24,00,00,00,02,00,\
+  00,00,01,00,0c,00,60,d0,6f,d0,00,00,ff,00,f0,ff,10,00,00,00,ff,ff,00,00,ff,\
+  00,20,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_2668]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_2668\BUS_00&DEV_05&FUNC_00]
+"DeviceDesc"="PCI Card"
+"HWRevision"="001"
+"CompatibleIDs"="PCI\\CC_0403"
+"HardwareID"="PCI\\VEN_8086&DEV_2668&SUBSYS_76808384&REV_01,PCI\\VEN_8086&DEV_2668&SUBSYS_76808384,PCI\\VEN_8086&DEV_2668&REV_01,PCI\\VEN_8086&DEV_2668"
+"Class"="Unknown"
+"ConfigFlags"=hex:40,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_2668\BUS_00&DEV_05&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,0b,00,00,08,\
+  00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,40,80,f0,ff,7f,80,f0,01,00,00,\
+  00,00,c0,ff,ff,00,40,00,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,10,00,00,00,\
+  00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7010]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01]
+"DeviceDesc"="Standard Dual PCI IDE Controller"
+"HWRevision"="000"
+"CompatibleIDs"="PCI\\CC_010180,PCI\\CC_0101"
+"HardwareID"="PCI\\VEN_8086&DEV_7010&SUBSYS_11001AF4,PCI\\VEN_8086&DEV_7010"
+"Class"="hdc"
+"Driver"="hdc\\0000"
+"ConfigFlags"=hex:80,00,00,00
+"Mfg"="(Standard hard disk drivers)"
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,24,00,00,00,02,00,00,00,01,00,0c,00,f0,01,\
+  f7,01,00,00,04,03,ff,ff,08,00,f0,01,f7,01,00,00,04,03,ff,00,00,00,24,00,00,\
+  00,02,00,00,00,01,00,0c,00,f6,03,f6,03,00,00,04,03,ff,ff,01,00,f6,03,f6,03,\
+  00,00,04,03,ff,00,00,00,10,00,00,00,04,00,00,00,00,00,0e,00,00,40,00,00,08,\
+  00,00,00,00,80,00,00,08,00,00,00,00,80,00,00,08,00,00,00,00,80,00,00,24,00,\
+  00,00,02,00,00,00,01,00,0c,00,00,c0,07,c0,00,00,ff,00,f8,ff,08,00,00,c0,07,\
+  c0,00,00,ff,00,ff,00,00,00,24,00,00,00,02,00,00,00,01,00,0c,00,08,c0,0f,c0,\
+  00,00,ff,00,f8,ff,08,00,08,c0,0f,c0,00,00,ff,00,ff,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01\Child0000]
+"HardwareID"="MF\\BADPRIMARY"
+"ResourceMap"=hex:00,01,02
+"MFFlags"=hex:08,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7010\BUS_00&DEV_01&FUNC_01\Child0001]
+"HardwareID"="MF\\BADSECONDARY"
+"ResourceMap"=hex:03,04,05
+"MFFlags"=hex:08,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_1234&DEV_1111]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_1234&DEV_1111\BUS_00&DEV_02&FUNC_00]
+"DeviceDesc"="Standard Display Adapter (VGA)"
+"HWRevision"="002"
+"CompatibleIDs"="PCI\\CC_0300"
+"HardwareID"="PCI\\VEN_1234&DEV_1111&SUBSYS_11001AF4&REV_02,PCI\\VEN_1234&DEV_1111&SUBSYS_11001AF4,PCI\\VEN_1234&DEV_1111&REV_02,PCI\\VEN_1234&DEV_1111"
+"Class"="Display"
+"Driver"="Display\\0001"
+"Mfg"="(Standard display types)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_1234&DEV_1111\BUS_00&DEV_02&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,\
+  0c,00,ff,99,0c,00,00,00,00,00,ff,ff,ff,ff,00,9a,00,00,00,00,0c,00,ff,99,0c,\
+  00,00,00,00,00,ff,00,00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,0a,00,\
+  ff,ff,0a,00,01,00,00,00,ff,ff,ff,ff,00,00,01,00,00,00,0a,00,ff,ff,0a,00,01,\
+  00,00,00,ff,00,00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,0b,00,ff,ff,\
+  0b,00,01,00,00,00,ff,ff,ff,ff,00,00,01,00,00,00,0b,00,ff,ff,0b,00,01,00,00,\
+  00,ff,00,00,00,24,00,00,00,02,00,00,00,01,00,0c,00,b0,03,bb,03,00,00,04,03,\
+  ff,ff,0c,00,b0,03,bb,03,00,00,04,03,ff,00,00,00,24,00,00,00,02,00,00,00,01,\
+  00,0c,00,c0,03,df,03,00,00,04,03,ff,ff,20,00,c0,03,df,03,00,00,04,03,ff,00,\
+  00,00,30,00,00,00,01,00,00,00,01,00,14,00,00,00,00,fd,ff,ff,ff,fd,01,00,00,\
+  00,00,00,00,ff,00,00,00,01,00,00,00,00,ff,ff,ff,ff,01,00,00,00,10,00,00,00,\
+  30,00,00,00,01,00,00,00,01,00,14,00,00,00,bf,fe,ff,0f,bf,fe,01,00,00,00,00,\
+  f0,ff,ff,00,10,00,00,00,00,00,00,ff,ff,ff,ff,01,00,00,00,18,00,00,00,00,00,\
+  00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7020]
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00]
+"DeviceDesc"="WINUSB USB 1.1 UHCI Universal Host Controller"
+"HWRevision"="001"
+"CompatibleIDs"="PCI\\CC_0C03"
+"HardwareID"="PCI\\VEN_8086&DEV_7020&SUBSYS_11001AF4&REV_01,PCI\\VEN_8086&DEV_7020&SUBSYS_11001AF4,PCI\\VEN_8086&DEV_7020&REV_01,PCI\\VEN_8086&DEV_7020"
+"Class"="USB"
+"Driver"="USB\\0000"
+"Mfg"="WINDRV"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\PCI\VEN_8086&DEV_7020\BUS_00&DEV_03&FUNC_00\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,10,00,00,00,04,00,00,00,01,00,0a,00,00,04,\
+  00,00,24,00,00,00,02,00,00,00,01,00,0c,00,00,c0,1f,c0,00,00,ff,00,e0,ff,20,\
+  00,00,00,ff,ff,00,00,ff,00,20,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\ISAPNP]
+
+[HKEY_LOCAL_MACHINE\Enum\ISAPNP\READDATAPORT]
+
+[HKEY_LOCAL_MACHINE\Enum\ISAPNP\READDATAPORT\0]
+"HardwareID"="ISAPNP\\READDATAPORT"
+"Class"="System"
+"Driver"="System\\0012"
+"Mfg"="(Standard system devices)"
+"DeviceDesc"="IO read data port for ISA Plug and Play enumerator"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\ISAPNP\READDATAPORT\0\LogConfig]
+"0000"=hex:00,04,00,00,00,30,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,70,02,\
+  73,02,00,00,00,00,fc,ff,04,00,70,02,ff,02,00,00,00,00,20,00,00,00,02,00,00,\
+  00,01,00,0c,00,70,03,73,03,00,00,00,00,fc,ff,04,00,70,03,ff,03,00,00,00,00,\
+  20,00,00,00,02,00,00,00,01,00,0c,00,38,03,3b,03,00,00,00,00,fc,ff,04,00,38,\
+  03,7f,03,00,00,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,38,02,3b,02,00,00,\
+  00,00,fc,ff,04,00,38,02,7f,02,00,00,00,00,00,00,00,00
+"0001"=hex:00,04,00,00,00,50,00,00,20,00,00,00,02,00,00,00,01,00,0c,00,00,00,\
+  00,00,00,00,00,00,fc,ff,04,00,00,02,ff,03,00,00,00,00,00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI]
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\VBOX_HARDDISK___________1]
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\VBOX_HARDDISK___________1\PCI&VEN_8086&DEV_2829&BUS_00&DEV_0D&FUNC_0000]
+"SCSITargetID"="0"
+"SCSILUN"="0"
+"RevisionLevel"="1.0 "
+"ProductId"="DDISK           "
+"Manufacturer"="VBOX HAR"
+"DeviceType"=hex:00
+"Int13"=hex:01
+"CurrentDriveLetterAssignment"="C"
+"HardwareID"="VBOX_HARDDISK___________1,GenDisk,SCSI\\VBOX_HARDDISK___________1"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0004"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="VBOX HAR DDISK           "
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\VBOX_CD-ROM_____________1]
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\VBOX_CD-ROM_____________1\PCI&VEN_8086&DEV_2829&BUS_00&DEV_0D&FUNC_0010]
+"AutoInsertNotification"=hex:01
+"SCSITargetID"="1"
+"SCSILUN"="0"
+"RevisionLevel"="1.0 "
+"ProductId"="ROM             "
+"Manufacturer"="VBOX CD-"
+"DeviceType"=hex:05
+"Removable"=hex:01
+"CurrentDriveLetterAssignment"="G"
+"HardwareID"="VBOX_CD-ROM_____________1,GenCD,SCSI\\VBOX_CD-ROM_____________1"
+"Class"="CDROM"
+"Driver"="CDROM\\0000"
+"Mfg"="(Standard CD-ROM device)"
+"DeviceDesc"="VBOX CD- ROM             "
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\ATA_____SATA_HARDDISK___1]
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\ATA_____SATA_HARDDISK___1\PCI&VEN_8086&DEV_2829&BUS_00&DEV_0D&FUNC_0010]
+"SCSITargetID"="1"
+"SCSILUN"="0"
+"RevisionLevel"="1.00"
+"ProductId"="SATA HARDDISK   "
+"Manufacturer"="ATA     "
+"DeviceType"=hex:00
+"CurrentDriveLetterAssignment"=""
+"HardwareID"="ATA_____SATA_HARDDISK___1,GenDisk,SCSI\\ATA_____SATA_HARDDISK___1"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0005"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="ATA SATA HARDDISK   "
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\QEMU____QEMU_DVD-ROM____2]
+
+[HKEY_LOCAL_MACHINE\Enum\SCSI\QEMU____QEMU_DVD-ROM____2\MF&CHILD0000&PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_0110]
+"AutoInsertNotification"=hex:01
+"SCSITargetID"="1"
+"SCSILUN"="0"
+"RevisionLevel"="2.5+"
+"ProductId"="QEMU DVD-ROM    "
+"Manufacturer"="QEMU    "
+"DeviceType"=hex:05
+"Removable"=hex:01
+"CurrentDriveLetterAssignment"="D"
+"HardwareID"="QEMU____QEMU_DVD-ROM____2,GenCD,SCSI\\QEMU____QEMU_DVD-ROM____2"
+"Class"="CDROM"
+"Driver"="CDROM\\0001"
+"Mfg"="(Standard CD-ROM device)"
+"DeviceDesc"="QEMU QEMU DVD-ROM    "
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\MF]
+
+[HKEY_LOCAL_MACHINE\Enum\MF\CHILD0000]
+
+[HKEY_LOCAL_MACHINE\Enum\MF\CHILD0000\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01]
+"HardwareID"="MF\\BADPRIMARY,MF\\CHILD0000"
+"Class"="hdc"
+"Driver"="hdc\\0001"
+"Mfg"="(Standard hard disk drivers)"
+"DeviceDesc"="Primary IDE controller (single fifo)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\MF\CHILD0001]
+
+[HKEY_LOCAL_MACHINE\Enum\MF\CHILD0001\PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_01]
+"HardwareID"="MF\\BADSECONDARY,MF\\CHILD0001"
+"Class"="hdc"
+"Driver"="hdc\\0002"
+"Mfg"="(Standard hard disk drivers)"
+"DeviceDesc"="Secondary IDE controller (single fifo)"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\ESDI]
+
+[HKEY_LOCAL_MACHINE\Enum\ESDI\GENERIC_IDE__DISK_TYPE95_]
+
+[HKEY_LOCAL_MACHINE\Enum\ESDI\GENERIC_IDE__DISK_TYPE95_\MF&CHILD0000&PCI&VEN_8086&DEV_7010&BUS_00&DEV_01&FUNC_0100]
+"RevisionLevel"="    "
+"ProductId"="IDE  DISK TYPE95"
+"Manufacturer"="GENERIC "
+"DeviceType"=hex:00
+"Int13"=hex:01
+"CurrentDriveLetterAssignment"="C"
+"IDEMaster"=hex:01
+"HardwareID"="GENERIC_IDE__DISK_TYPE95_,GenDisk,ESDI\\GENERIC_IDE__DISK_TYPE95_"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0006"
+"Mfg"="(Standard disk drives)"
+"DeviceDesc"="GENERIC IDE  DISK TYPE95"
+"ConfigFlags"=hex:00,00,00,00
+
+[HKEY_LOCAL_MACHINE\Enum\WINUSB]
+
+[HKEY_LOCAL_MACHINE\Enum\WINUSB\VID_46F4&PID_0001]
+
+[HKEY_LOCAL_MACHINE\Enum\WINUSB\VID_46F4&PID_0001\B00D03F0P1]
+"HardwareID"="WINUSB\\VID_46F4&PID_0001&REV_0000,WINUSB\\VID_46F4&PID_0001"
+"CompatibleIDs"="WINUSB\\BOT,WINUSB\\STORAGE"
+"DeviceDesc"="WINUSB USB Mass Storage Disk (Bulk-Only Transport)"
+"Class"="DiskDrive"
+"Driver"="DiskDrive\\0007"
+"Mfg"="WINDRV"
+"ConfigFlags"=hex:00,00,00,00
+

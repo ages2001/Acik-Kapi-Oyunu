@@ -1,0 +1,24 @@
+CWTEST version 05650004
+RegisterClassW atom=49230 err=2
+RegisterClassW               by name: hwnd=0005007a err=0
+RegisterClassW               by atom 49230: hwnd=0006007a err=0
+RegisterClassW               by atom (A) 49230: hwnd=0007007a err=0
+RegisterClassExW atom=49248 err=2
+RegisterClassExW             by name: hwnd=0008007a err=0
+RegisterClassExW             by atom 49248: hwnd=0009007a err=0
+RegisterClassExW             by atom (A) 49248: hwnd=000a007a err=0
+GlobalGetAtomNameW(atom) n=0
+RegisterClassA atom=49249 err=2
+RegisterClassA               by name: hwnd=000b007a err=0
+RegisterClassA               by atom 49249: hwnd=000c007a err=0
+RegisterClassA               by atom (A) 49249: hwnd=000d007a err=0
+RegisterClassExA atom=49250 err=2
+RegisterClassExA             by name: hwnd=000e007a err=0
+RegisterClassExA             by atom 49250: hwnd=000f007a err=0
+RegisterClassExA             by atom (A) 49250: hwnd=0010007a err=0
+RegisterClassExW hInstance=NULL atom=49251 err=2
+RegisterClassExW no inst     by name: hwnd=0011007a err=0
+RegisterClassExW no inst     by atom 49251: hwnd=0012007a err=0
+RegisterClassExW no inst     by atom (A) 49251: hwnd=0013007a err=0
+GetClassInfoW(exe) ok=49251 inst=00400000
+GetClassInfoW(NULL) ok=0 inst=00000000

@@ -1,0 +1,237 @@
+[138660 pid 45] REXLDR patched C:\REXT\_REX\FFSETUP.EXE a=02100a03 b=030a0001
+[138750 pid 83 tid 60] process start C:\REXT\_REX\FFSETUP.EXE a=00000601 b=00000053 err=0
+[138750 pid 83 tid 60] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=0
+[139275 pid 83 tid 60] common controls: class not registered msctls_progress32 a=00000000 b=00000000 err=1411
+[203325 pid 83 tid 60] dialog classic template a=00000000 b=80c808c0 err=87
+[207120 pid 45] REXLDR TLS entry stub D:\REXDATA\TEMP\7zS350BF022\RXCOMCTL.DLL a=00000000 b=00000000
+[207120 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\RXCOMCTL.DLL a=02100a03 b=030a0001
+[208335 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\MSVCRT.DLL a=02100a03 b=030a0001
+[209805 pid 45] REXLDR TLS entry stub D:\REXDATA\TEMP\7zS350BF022\GDIPLUS.DLL a=00000000 b=00000000
+[209820 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\GDIPLUS.DLL a=02100a03 b=030a0001
+[210465 pid 45] REXLDR TLS entry stub D:\REXDATA\TEMP\7zS350BF022\MSIMG32.DLL a=00000000 b=00000000
+[210465 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\MSIMG32.DLL a=02100a03 b=030a0001
+[210750 pid 45] REXLDR TLS entry stub D:\REXDATA\TEMP\7zS350BF022\USP10.DLL a=00000000 b=00000000
+[210750 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\USP10.DLL a=02100a03 b=030a0001
+[211920 pid 45] REXLDR TLS entry stub D:\REXDATA\TEMP\7zS350BF022\SHLWAPI.DLL a=00000000 b=00000000
+[211920 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\SHLWAPI.DLL a=02100a03 b=030a0001
+[212805 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\IMM32.DLL a=02100a03 b=030a0001
+[214470 pid 45] REXLDR patched D:\REXDATA\TEMP\7zS350BF022\_REX\setup.exe.NEW a=02100a03 b=030a0001
+[215220 pid 83 tid 60] REXLDR /PREP D:\REXDATA\TEMP\7zS350BF022\setup.exe a=00000000 b=00000000 err=0
+[215235 pid 83 tid 60] CreateProcess .\setup.exe a=00000000 b=00000058 err=0
+[217230 pid 88 tid 45] process start D:\REXDATA\TEMP\7zS350BF022\setup.exe a=00000601 b=00000058 err=0
+[217245 pid 88 tid 45] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[218145 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\APPHELP.dll a=0000007e b=00000008 err=126
+[218175 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\CRYPTBASE.dll a=0000007e b=00000008 err=126
+[218190 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\CLBCATQ.dll a=0000007e b=00000008 err=126
+[218190 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\NTMARTA.dll a=0000007e b=00000008 err=126
+[218235 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\SHFOLDER.dll a=0000007e b=00000008 err=126
+[218280 pid 88 tid 45] TLS index for a DLL loaded at run time D:\REXDATA\TEMP\7zS350BF022\SHLWAPI.DLL a=00000001 b=00000004 err=31
+[218550 pid 88 tid 45] own file read from the original D:\REXDATA\TEMP\7zS350BF022\_REX\setup.exe a=00000000 b=00000000 err=0
+[221010 pid 73] REXLDR TLS entry stub D:\REXDATA\TEMP\nsf6.tmp\RXCOMCTL.DLL a=00000000 b=00000000
+[221025 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\RXCOMCTL.DLL a=02100a03 b=030a0001
+[221865 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\MSVCRT.DLL a=02100a03 b=030a0001
+[222405 pid 73] REXLDR TLS entry stub D:\REXDATA\TEMP\nsf6.tmp\GDIPLUS.DLL a=00000000 b=00000000
+[222405 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\GDIPLUS.DLL a=02100a03 b=030a0001
+[222525 pid 73] REXLDR TLS entry stub D:\REXDATA\TEMP\nsf6.tmp\MSIMG32.DLL a=00000000 b=00000000
+[222525 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\MSIMG32.DLL a=02100a03 b=030a0001
+[222660 pid 73] REXLDR TLS entry stub D:\REXDATA\TEMP\nsf6.tmp\USP10.DLL a=00000000 b=00000000
+[222660 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\USP10.DLL a=02100a03 b=030a0001
+[223305 pid 73] REXLDR TLS entry stub D:\REXDATA\TEMP\nsf6.tmp\SHLWAPI.DLL a=00000000 b=00000000
+[223305 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\SHLWAPI.DLL a=02100a03 b=030a0001
+[223980 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\IMM32.DLL a=02100a03 b=030a0001
+[224055 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\System.dll.NEW a=02100a03 b=030a0001
+[224100 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\System.dll a=00000000 b=00000000 err=0
+[224940 pid 51] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\UAC.dll.NEW a=02100a03 b=030a0001
+[225000 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\UAC.dll a=00000000 b=00000000 err=0
+[227880 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\RichEd20.dll a=0000007e b=00000008 err=126
+[227880 pid 88 tid 45] LoadLibrary failed C:\WINNT31\system32\RichEd32.dll a=0000007e b=00000008 err=126
+[227970 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\InstallOptions.dll.NEW a=02100a03 b=030a0001
+[227970 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\InstallOptions.dll a=00000000 b=00000000 err=0
+[228195 pid 88 tid 45] dialog classic template a=000000c4 b=40000440 err=87
+[265080 pid 88 tid 45] dialog classic template a=000400c4 b=40000440 err=87
+[279165 pid 51] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\Banner.dll.NEW a=02100a03 b=030a0001
+[279165 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\Banner.dll a=00000000 b=00000000 err=0
+[279180 pid 88 tid 51] dialog extended template a=000000d0 b=800008c8 err=87
+[283785 pid 73] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\ServicesHelper.dll.NEW a=02100a03 b=030a0001
+[283800 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\ServicesHelper.dll a=00000000 b=00000000 err=0
+[285060 pid 136] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\UserInfo.dll.NEW a=02100a03 b=030a0001
+[285075 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\UserInfo.dll a=00000000 b=00000000 err=0
+[285180 pid 88 tid 45] dialog classic template a=000600ce b=40000440 err=87
+[354195 pid 88 tid 45] dialog extended template a=000800ce b=40000448 err=6
+[354390 pid 135] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\CityHash.dll.NEW a=02100a03 b=030a0001
+[354405 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\CityHash.dll a=00000000 b=00000000 err=0
+[359400 pid 51] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\AccessibleMarshal.dll.NEW a=02100a03 b=030a0001
+[360240 pid 51] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\VCRUNTIME140.dll.NEW a=02100a03 b=030a0001
+[362520 pid 51] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\ucrtbase.dll.NEW a=02100a03 b=030a0001
+[363015 pid 88 tid 136] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\AccessibleMarshal.dll a=00000000 b=00000000 err=0
+[369690 pid 88 tid 136] NdrDllRegisterProxy D:\REXDATA\LOCALAPP\Mozilla Firefox\AccessibleMarshal.dll a=00000000 b=00000000 err=127
+[372090 pid 134] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\nsExec.dll.NEW a=02100a03 b=030a0001
+[372195 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\nsExec.dll a=00000000 b=00000000 err=0
+[373950 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\nsF.tmp a=00000001 b=00000000 err=0
+[373965 pid 88 tid 136] CreateProcess "D:\REXDATA\TEMP\nsf6.tmp\nsF.tmp" "D:\REXDATA\LOCALAPP\Mozilla Firefox\maintenanceservice_installer.exe" a=00000010 b=00000086 err=0
+[377010 pid 134 tid 135] process start D:\REXDATA\TEMP\nsf6.tmp\nsF.tmp a=00000601 b=00000086 err=2
+[377055 pid 134 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000000 b=00000000 err=2
+[377655 pid 135] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\ShellLink.dll.NEW a=02100a03 b=030a0001
+[377775 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\ShellLink.dll a=00000000 b=00000000 err=0
+[382290 pid 134] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\ApplicationID.dll.NEW a=02100a03 b=030a0001
+[382425 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\ApplicationID.dll a=00000000 b=00000000 err=0
+[383955 pid 88 tid 136] shell link: save failed  a=80070003 b=00000000 err=3
+[385965 pid 135] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\default-browser-agent.exe.NEW a=02100a03 b=030a0001
+[386550 pid 135] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\MSVCP140.dll.NEW a=02100a03 b=030a0001
+[386730 pid 88 tid 136] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\default-browser-agent.exe a=00000000 b=00000000 err=80
+[386820 pid 88 tid 136] CreateProcess "D:\REXDATA\LOCALAPP\Mozilla Firefox\default-browser-agent.exe" register-task A955DCA7FBDD2C89 a=04000000 b=00000086 err=80
+[394815 pid 134 tid 135] process start D:\REXDATA\LOCALAPP\Mozilla Firefox\default-browser-agent.exe a=00000601 b=00000086 err=0
+[394830 pid 134 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000001 b=00000001 err=0
+[397320 pid 134 tid 135] process end ExitProcess a=00000086 b=00000000 err=127
+[398055 pid 135] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\firefox.exe.NEW a=02100a03 b=030a0001
+[400710 pid 135] REXLDR TLS entry stub D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\mozglue.dll.NEW a=00000000 b=00000000
+[400740 pid 135] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\mozglue.dll.NEW a=02100a03 b=030a0001
+[400830 pid 135] REXLDR switched off ?DllBlocklist_Initialize@@YAXI@Z a=00000000 b=00000000
+[401070 pid 88 tid 136] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000000 b=00000000 err=80
+[401100 pid 88 tid 136] CreateProcess "D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe" --backgroundtask install a=04000000 b=00000086 err=80
+[403035 pid 134 tid 135] process start D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000601 b=00000086 err=0
+[403050 pid 134 tid 135] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[403725 pid 134 tid 135] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[404175 pid 134 tid 135] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[405510 pid 134 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[405675 pid 134 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[406230 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[406380 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[406455 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[406605 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[406770 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[406935 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[407100 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[407400 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[407685 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[407835 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[408000 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[412290 pid 51] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\nss3.dll.NEW a=02100a03 b=030a0001
+[412590 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\nss3.dll a=00000000 b=00000000 err=0
+[418230 pid 132] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\lgpllibs.dll.NEW a=02100a03 b=030a0001
+[418260 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\lgpllibs.dll a=00000000 b=00000000 err=0
+[419340 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[540150 pid 132] REXLDR TLS entry stub D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\xul.dll.NEW a=00000000 b=00000000
+[540165 pid 132] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\xul.dll.NEW a=02100a03 b=030a0001
+[540810 pid 134 tid 135] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\xul.dll a=00000000 b=00000000 err=0
+[607260 pid 134 tid 135] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\Mozilla Firefox\xul.dll a=00000002 b=00000218 err=0
+[607425 pid 134 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[607470 pid 134 tid 51] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[607515 pid 134 tid 51] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[607875 pid 134 tid 131] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bbe0000 b=00000000 err=127
+[609075 pid 134 tid 135] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[611985 pid 134 tid 51] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[612285 pid 134 tid 135] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[612360 pid 134 tid 135] process end ExitProcess a=00000086 b=00000000 err=127
+[612555 pid 135] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\InvokeShellVerb.dll.NEW a=02100a03 b=030a0001
+[612555 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\InvokeShellVerb.dll a=00000000 b=00000000 err=0
+[612675 pid 112] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\nsJSON.dll.NEW a=02100a03 b=030a0001
+[612690 pid 88 tid 136] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\nsJSON.dll a=00000000 b=00000000 err=0
+[613140 pid 88 tid 45] dialog classic template a=002400d4 b=40000440 err=87
+[818565 pid 88 tid 45] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000001 b=00000000 err=127
+[818565 pid 88 tid 45] CreateProcess "D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe" -first-startup a=04000000 b=00000087 err=127
+[818685 pid 135 tid 112] process start D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000601 b=00000087 err=0
+[818685 pid 135 tid 112] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[818925 pid 135 tid 112] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[818925 pid 135 tid 112] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[818940 pid 135 tid 112] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[818940 pid 135 tid 112] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[818955 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[818955 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[819045 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[821175 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[823740 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[825120 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[826365 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[827340 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[828015 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[828840 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[829635 pid 88 tid 45] dialog extended template a=00000000 b=80ca0848 err=1400
+[829920 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[830160 pid 123] REXLDR patched D:\REXDATA\TEMP\nsf6.tmp\_REX\AppAssocReg.dll.NEW a=02100a03 b=030a0001
+[830175 pid 88 tid 45] REXLDR /PREP D:\REXDATA\TEMP\nsf6.tmp\AppAssocReg.dll a=00000000 b=00000000 err=0
+[830235 pid 88 tid 45] process end ExitProcess a=00000058 b=00000000 err=127
+[830250 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[830400 pid 135 tid 112] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\Mozilla Firefox\xul.dll a=00000002 b=00000218 err=0
+[830490 pid 135 tid 112] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[830505 pid 135 tid 136] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[830535 pid 135 tid 136] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[830700 pid 135 tid 123] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bbe0000 b=00000000 err=127
+[830865 pid 83 tid 60] process end ExitProcess a=00000053 b=00000000 err=127
+[831975 pid 135 tid 112] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[832095 pid 135 tid 112] LoadLibrary failed C:\WINNT31\system32\shcore a=0000007e b=00000800 err=126
+[842070 pid 159] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\softokn3.dll.NEW a=02100a03 b=030a0001
+[842085 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\softokn3.dll a=00000000 b=00000000 err=0
+[842745 pid 160] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\freebl3.dll.NEW a=02100a03 b=030a0001
+[842850 pid 135 tid 112] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\freebl3.dll a=00000000 b=00000000 err=0
+[843975 pid 157] REXLDR TLS entry stub D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\nssckbi.dll.NEW a=00000000 b=00000000
+[843975 pid 157] REXLDR patched D:\REXDATA\LOCALAPP\Mozilla Firefox\_REX\nssckbi.dll.NEW a=02100a03 b=030a0001
+[844140 pid 135 tid 126] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\nssckbi.dll a=00000000 b=00000000 err=0
+[844425 pid 135 tid 126] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\Mozilla Firefox\nssckbi.dll a=00000003 b=00000001 err=0
+[849150 pid 135 tid 143] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000001 b=00000000 err=127
+[849150 pid 135 tid 143] CreateProcess "D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe" -contentproc --channel="135.0.970269833\606497282" -childID 1 -isForBrowser -prefsHandle 1488 -prefMapHandle 1472 -prefsLen 22756 -prefMapSize 242354 a=00000000 b=0000008b err=127
+[849225 pid 139 tid 138] process start D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000601 b=0000008b err=0
+[849225 pid 139 tid 138] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[849495 pid 139 tid 138] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[849495 pid 139 tid 138] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[849555 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[850560 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[851415 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[851625 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[851760 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[852135 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[852480 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[852690 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[852855 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[853065 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[853605 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[853860 pid 139 tid 138] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[854850 pid 139 tid 138] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\Mozilla Firefox\xul.dll a=00000002 b=00000218 err=0
+[854895 pid 139 tid 138] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[854895 pid 135 tid 112] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\Mozilla Firefox\msimg32.dll a=00000004 b=00000004 err=6
+[854910 pid 139 tid 189] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[854910 pid 139 tid 189] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[854925 pid 139 tid 138] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[855900 pid 139 tid 138] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[857340 pid 139 tid 138] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=0dd10000 b=00000000 err=127
+[871410 pid 135 tid 143] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000001 b=00000000 err=127
+[871410 pid 135 tid 143] CreateProcess "D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe" -contentproc --channel="135.1.428455298\1692087323" -childID 2 -isForBrowser -prefsHandle 2260 -prefMapHandle 2268 -prefsLen 28286 -prefMapSize 24235 a=00000000 b=000000dd err=127
+[871635 pid 221 tid 219] process start D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000601 b=000000dd err=0
+[871635 pid 221 tid 219] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[872940 pid 221 tid 219] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[872955 pid 221 tid 219] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[873555 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[874725 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[875295 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[876390 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[878130 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[878235 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[879390 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[880710 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[881235 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[882345 pid 221 tid 219] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[898785 pid 135 tid 143] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000001 b=00000000 err=127
+[898785 pid 135 tid 143] CreateProcess "D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe" -contentproc --channel="135.2.694827684\1199804544" -childID 3 -isForBrowser -prefsHandle 1696 -prefMapHandle 712 -prefsLen 26081 -prefMapSize 242354 a=00000000 b=000000e6 err=127
+[898890 pid 230 tid 257] process start D:\REXDATA\LOCALAPP\Mozilla Firefox\firefox.exe a=00000601 b=000000e6 err=0
+[898890 pid 230 tid 257] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[900315 pid 230 tid 257] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[900330 pid 230 tid 257] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[900645 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[901170 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[901185 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[901200 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[901200 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[901215 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[901215 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[901230 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[901245 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[901260 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[901275 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[901335 pid 230 tid 257] REXLDR /PREP D:\REXDATA\LOCALAPP\Mozilla Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[903420 pid 230 tid 257] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\Mozilla Firefox\xul.dll a=00000002 b=00000218 err=0
+[903435 pid 230 tid 257] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[903435 pid 230 tid 141] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[903450 pid 230 tid 141] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[903450 pid 230 tid 257] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[905280 pid 230 tid 257] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[906675 pid 230 tid 257] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bbe0000 b=00000000 err=127

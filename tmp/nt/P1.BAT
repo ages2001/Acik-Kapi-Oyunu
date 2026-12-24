@@ -1,0 +1,4 @@
+@echo off
+D:\TST\GDXTEST.EXE D:\GDX.TXT
+D:\TST\CWTEST.EXE D:\CW.TXT
+echo done > D:\DONE1.TXT

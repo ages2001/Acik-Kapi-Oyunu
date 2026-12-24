@@ -1,0 +1,22 @@
+java                    ok   1.8.0_514, OpenJDK Client VM 25.514-b01 on Windows 7 6.1  [15 ms]
+thread pools            ok   200 tasks  [1230 ms]
+timed tasks             ok   5 times in 532 ms  [750 ms]
+fork, join              ok   196418  [1290 ms]
+queues, locks           ok   20000 handed over  [3405 ms]
+path: names             ok   sub\deeper level\moved.txt, real copy of it.txt  [5160 ms]
+path: folder walk       ok   2 files, 3 folders  [225 ms]
+path: attributes        ok   FAT volume of 398 MB, owner \Everyone (Well-known group)  [540 ms]
+path: options           ok   create new, append, delete on close  [135 ms]
+path: links             ok   no hard link (FileSystemException), no symbolic link (FileSystemException)  [75 ms]
+java.lang.RuntimeException: wrong: name _REXLFN.TXT
+	at JCON3.need(JCON3.java:35)
+	at JCON3$11.run(JCON3.java:59)
+	at JCON3$T.go(JCON3.java:30)
+	at JCON3.main(JCON3.java:59)
+watched folder          FAIL java.lang.RuntimeException: wrong: name _REXLFN.TXT  [510 ms]
+asynchronous file       ok   50 writes at once, handler called  [1185 ms]
+asynchronous sockets    ok   5 connections, 20000 bytes there and back  [4875 ms]
+process: files          ok   [out first, out second] [err 2 from the parent]  [11865 ms]
+process: pipes          ok   3000 lines through both pipes  [14010 ms]
+time zones, formats     ok   1,234,567 3.142 0000BEEF 2026-12-22, Istanbul 1970 at 2  [1935 ms]
+desktop                 ok   headless false, content type of a .png null, console true  [450 ms]

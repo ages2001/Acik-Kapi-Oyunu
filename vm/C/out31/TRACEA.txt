@@ -1,0 +1,91 @@
+[95535 pid 95] REXLDR in place D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000001 b=00000000
+[96015 pid 136 tid 73] process start D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000601 b=00000088 err=0
+[96015 pid 136 tid 73] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[96780 pid 136 tid 73] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[96780 pid 136 tid 73] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[96810 pid 136 tid 73] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[96825 pid 136 tid 73] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[96840 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[96855 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[96885 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[96900 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[96915 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[96945 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[96975 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[97020 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[97080 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[97200 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[97755 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[98370 pid 136 tid 73] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[114930 pid 136 tid 73] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\MOZILL~1\xul.dll a=00000002 b=00000218 err=0
+[115305 pid 136 tid 73] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[115335 pid 136 tid 47] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[115365 pid 136 tid 47] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[115470 pid 136 tid 80] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bbe0000 b=00000000 err=127
+[116400 pid 136 tid 73] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[116955 pid 136 tid 73] LoadLibrary failed C:\WINNT31\system32\shcore a=0000007e b=00000800 err=126
+[125670 pid 136 tid 156] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\MOZILL~1\nssckbi.dll a=00000003 b=00000001 err=0
+[127755 pid 136 tid 197] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000001 b=00000000 err=127
+[127755 pid 136 tid 197] CreateProcess "D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe" -contentproc --channel="136.0.570556266\1712132506" -childID 1 -isForBrowser -prefsHandle 1796 -prefMapHandle 1664 -prefsLen 22801 -prefMapSize 242590 -jsIn a=00000000 b=000000c6 err=127
+[127815 pid 198 tid 200] process start D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000601 b=000000c6 err=0
+[127830 pid 198 tid 200] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[128040 pid 198 tid 200] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[128040 pid 198 tid 200] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[128055 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[128220 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[129900 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[130020 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[130080 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[130125 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[130140 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[130155 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[130170 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[130230 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[130275 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[130305 pid 136 tid 73] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\MOZILL~1\msimg32.dll a=00000004 b=00000004 err=6
+[130470 pid 198 tid 200] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[131835 pid 198 tid 200] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\MOZILL~1\xul.dll a=00000002 b=00000218 err=0
+[131850 pid 198 tid 200] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[131850 pid 198 tid 138] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[131850 pid 198 tid 138] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[131865 pid 198 tid 200] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[131985 pid 198 tid 200] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[132090 pid 198 tid 200] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bbe0000 b=00000000 err=127
+[144150 pid 136 tid 197] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000001 b=00000000 err=127
+[144150 pid 136 tid 197] CreateProcess "D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe" -contentproc --channel="136.1.597656225\104935790" -childID 2 -isForBrowser -prefsHandle 2260 -prefMapHandle 2284 -prefsLen 28331 -prefMapSize 242590 -jsIni a=00000000 b=000000d9 err=127
+[144165 pid 217 tid 216] process start D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000601 b=000000d9 err=0
+[144165 pid 217 tid 216] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[144285 pid 217 tid 216] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[144285 pid 217 tid 216] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[144975 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[145215 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[146205 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[146580 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[147765 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[148290 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[149100 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[149640 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[149670 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[150210 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[150285 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[151710 pid 217 tid 216] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[151830 pid 217 tid 216] TLS index for a DLL loaded at run time D:\REXDATA\LOCALAPP\MOZILL~1\xul.dll a=00000002 b=00000218 err=0
+[151860 pid 217 tid 216] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[151860 pid 217 tid 204] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[151860 pid 217 tid 204] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[151875 pid 217 tid 216] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[152325 pid 217 tid 216] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[153330 pid 217 tid 216] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDW.DLL a=3bbe0000 b=00000000 err=127
+[165960 pid 136 tid 197] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000001 b=00000000 err=127
+[165960 pid 136 tid 197] CreateProcess "D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe" -contentproc --channel="136.2.58443558\1996561113" -childID 3 -isForBrowser -prefsHandle 2720 -prefMapHandle 2424 -prefsLen 26081 -prefMapSize 242590 -jsIni a=00000000 b=000000d1 err=127
+[165975 pid 209 tid 293] process start D:\REXDATA\LOCALAPP\MOZILL~1\firefox.exe a=00000601 b=000000d1 err=0
+[165975 pid 209 tid 293] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[167415 pid 209 tid 293] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[167415 pid 209 tid 293] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[167550 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[168225 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[169830 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[169950 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[174120 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[174225 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[177135 pid 209 tid 293] REXLDR /PREP D:\REXDATA\LOCALAPP\MOZILL~1\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0

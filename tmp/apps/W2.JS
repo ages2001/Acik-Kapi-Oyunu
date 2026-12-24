@@ -1,0 +1,1 @@
+let n=0; for(const k of Object.keys(process.env)){const v=process.env[k]; n++; if(v===undefined||v===''||/[^ -~]/.test(k+v))console.log(JSON.stringify(k),JSON.stringify(v));} console.log(n,'variables'); process.env.TESTLEER=''; console.log('empty one:',JSON.stringify(process.env.TESTLEER)); console.log(Object.keys(process.env).join(' '));

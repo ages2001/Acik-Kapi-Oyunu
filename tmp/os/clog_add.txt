@@ -1,0 +1,8 @@
+- **The file dialog object of Windows Vista** (IFileOpenDialog, IFileSaveDialog; `shimapi243.c`) anew over the classic dialog, for every system before Vista: the program's own controls (IFileDialogCustomize: buttons, check boxes, lists, radio buttons, edit fields, groups, menus), the events of the dialog and of the controls, labels, places, default extension, the overwrite question in the system's words, Close from an event, FOS_PICKFOLDERS with a folder tree. File > Open of Notepad++ 8.9.9.1 did nothing before.
+- "Browse for Folder" as a tree on Windows 9x and NT 4.0, too.
+- Icons with 32-bit images: alpha before Windows XP (`alpha41`), no black squares.
+- **UNICOWS.DLL**: programs linked with the Microsoft Layer for Unicode find REXUNI under that name on Windows 9x (Everything 1.4 could not register its window class).
+- **NTDLL.DLL for the systems based on DOS** (`shimapi244.c`, 156 functions): files, events, mutexes, semaphores, memory, threads, keys, strings, SIDs, access lists, bit maps, time, paths, modules. What such a system has not (tokens, security of files, extended attributes) is answered with "not supported".
+- **Fonts of later systems on Windows 9x** (`src/uni/uniface.h`): "MS Shell Dlg 2", Tahoma, Segoe UI and others were drawn in the bold System font and made dialogs too wide.
+- REXUNI: registry values of any length, REG_MULTI_SZ, size questions without a buffer; message boxes and DrawText of any length; EnumFontsW, GetEnhMetaFileDescriptionW; control messages write only what their mask names.
+- REX_TRACE names windows, classes and dialogs that could not be made; REX_TRACE_WIN=1 every window with the module of its class.

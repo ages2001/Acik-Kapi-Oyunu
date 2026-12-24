@@ -1,0 +1,15 @@
+rexdx.dll - RetroExtender Direct3D (software)
+CreateDevice: 00000000
+caps: Raster 00716190 Texture 00004c05 Filter 03030300 Ops 039effff Misc 00000ef2 vs fffe0101 ps ffff0104
+ 0 vs_1_1: a lit cube                           144.29 ms
+ 1 vs_1_1: each instruction                    1552.33 ms
+ 2 vs_1_1: skinned by a palette                   2.02 ms
+ 3 vs_1_1: fog, specular, two textures, clip plane     1.23 ms
+ 4 vs_2_0: each instruction                       0.00 ms
+ 5 ps_1_1: arithmetic and texture reads         419.82 ms
+ 6 ps_1_3: what is new there                    190.16 ms
+ 7 ps_1_4: two phases                           274.28 ms
+ 8 ps: bump environment, cubes, fog, blending  1057.72 ms
+ 9 vs_1_1 and ps_1_1 together                   677.53 ms
+device references left: 0
+Direct3D references left: 0

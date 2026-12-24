@@ -1,0 +1,16 @@
+wfopen 6df2d180 mode 4
+fwprintf 10 errno 0
+close 0
+  15:<ef><bb><bf>[Gener<c4><b1>l]<0d><0a>
+fopen 6df2d180
+fputws 0
+fputwc 11f
+  12:<ef><bb><bf>ab<c5><9f><0d><0a>c<c4><9f>
+unicode: fwprintf 4
+  12:<ff><fe>x<00>5<00>y<00><0d><00><0a><00>
+binary: fwprintf 4
+  8:x<00>5<00>y<00><0a><00>
+text: fwprintf 4
+  5:x5y<0d><0a>
+read: 61 62 63 15f a
+read: 7a 65 69 6c 65 32 a

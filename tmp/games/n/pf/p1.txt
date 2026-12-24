@@ -1,0 +1,4 @@
+271 times taken away, 27284593 turns, 163546 faults
+ok     registers changed: 0
+FAILED XMM registers changed: 261 (SSE2)
+ok     other faults: 0 (code 0)

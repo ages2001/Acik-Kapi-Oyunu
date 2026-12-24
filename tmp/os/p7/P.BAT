@@ -1,0 +1,1 @@
+A:\P7TEST.EXE D:\P7.TXT A:\A.P7 A:\B.P7 A:\C.P7 A:\D.P7 A:\E.P7 A:\F.P7 A:\G.P7

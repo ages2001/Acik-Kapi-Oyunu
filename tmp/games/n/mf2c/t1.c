@@ -1,0 +1,2 @@
+#include <windows.h>
+BOOL WINAPI DllMain(HINSTANCE h,DWORD why,LPVOID r){ if(why==1){ char b[300]; DWORD n; HMODULE m=LoadLibraryA("VERSION.dll"); DWORD e=GetLastError(); HMODULE m2; char d[260]; HANDLE f; m2=LoadLibraryA("C:\\WINNT31\\SYSTEM32\\VERSION.DLL"); GetCurrentDirectoryA(260,d); wsprintfA(b,"in DllMain: VERSION.dll %p error %lu; by its path %p; cur dir %s; res %p\r\n",m,e,m2,d,r); f=CreateFileA("D:\\T1.TXT",GENERIC_WRITE,0,0,CREATE_ALWAYS,0,0); WriteFile(f,b,lstrlenA(b),&n,0); CloseHandle(f);} return TRUE; }

@@ -1,0 +1,1 @@
+for b in "$@"; do r=$(curl -sIL -m 30 -o /dev/null -w '%{http_code} %header{content-length} %{url_effective}' "https://javadl.sun.com/webapps/download/AutoDL?BundleId=$b" | sed 's/?GroupName.*//' | sed 's|https://sdlc-esd.oracle.com/||'); echo "$b $r"; sleep 0.5; done

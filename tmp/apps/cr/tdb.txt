@@ -1,0 +1,371 @@
+=== D:\CHROME\CHROME.EXE  cr3=083ef000
+  tid 400 teb 7ff4f000 stack aeef000-aef0000 eip ntdll.dll+cc27 esp aeeff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9604 KERNEL32.dll+e81c REXCORE.DLL+967b KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 383 teb 7ff50000 stack aa0f000-aa10000 eip ntdll.dll+cc27 esp aa0ff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9604 KERNEL32.dll+e81c REXCORE.DLL+967b KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 253 teb 7ff51000 stack a1cf000-a1d0000 eip ntdll.dll+cc27 esp a1cff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9604 KERNEL32.dll+e81c REXCORE.DLL+967b KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 352 teb 7ff53000 stack 89ae000-89b0000 eip ntdll.dll+cc27 esp 89afdd0 ebp 89afee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b0e5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 389 teb 7ff55000 stack 891f000-8920000 eip ntdll.dll+c3bb esp 891ff48 ebp 1a
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec REXSHIM.DLL+138582 KERNEL32.dll+19171
+  tid 241 teb 7ff56000 stack 887d000-8880000 eip ntdll.dll+cc17 esp 887fedc ebp 4e02670
+     KERNEL32.dll+1a3ac RXRPCRT4.DLL+35a03 REXSHIM.DLL+124778 RXRPCRT4.DLL+3bb53 RXRPCRT4.DLL+2f596 KERNEL32.dll+19171
+  tid 298 teb 7ff57000 stack 6b3e000-6b40000 eip ntdll.dll+cc27 esp 6b3fd10 ebp 6b3fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 299 teb 7ff58000 stack 6abe000-6ac0000 eip ntdll.dll+cc27 esp 6abfd10 ebp 6abfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 303 teb 7ff59000 stack 6a0c000-6a10000 eip ntdll.dll+cc27 esp 6a0fd10 ebp 6a0fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 308 teb 7ff5a000 stack 698e000-6990000 eip ntdll.dll+cc27 esp 698fd10 ebp 698fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+ea5b2a chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 309 teb 7ff5b000 stack 690c000-6910000 eip ntdll.dll+cc27 esp 690fd10 ebp 690fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 316 teb 7ff5c000 stack 687c000-6880000 eip ntdll.dll+cc27 esp 687fdd0 ebp 687fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+4d184b4 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b2b5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 294 teb 7ff5d000 stack 65cc000-65d0000 eip ntdll.dll+cc27 esp 65cfd10 ebp 65cfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 295 teb 7ff5e000 stack 654b000-6550000 eip ntdll.dll+cc27 esp 654fd10 ebp 654fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 257 teb 7ff60000 stack 60ff000-6100000 eip ntdll.dll+cc27 esp 60ffd10 ebp 60ffe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b8f5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 248 teb 7ff61000 stack 606f000-6070000 eip ntdll.dll+cc17 esp 606fd0c ebp 4dc9650
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 ntdll.dll+a2c8 KERNEL32.dll+199da OLE32.DLL+d8ee REXSHIM.DLL+168dce KERNEL32.dll+e81c REXSHIM.DLL+128a11 REXSHIM.DLL+e1ed chrome.dll+335b63a chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b265 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 258 teb 7ff63000 stack 5f2f000-5f30000 eip ntdll.dll+cc17 esp 5f2fe4c ebp 4dbadc0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+57ea4 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 263 teb 7ff64000 stack 5e9c000-5ea0000 eip ntdll.dll+cc27 esp 5e9ff74 ebp 5e9ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7d793 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 208 teb 7ff66000 stack 5c8f000-5c90000 eip ntdll.dll+cc17 esp 5c8fb4c ebp 4db5b30
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 USER32.dll+4916 USER32.dll+48c4 ntdll.dll+3ae4 ntdll.dll+3bac USER32.dll+3edf USER32.dll+d59c REXSHIM.DLL+3c537 USER32.dll+1748d chrome.dll+4870417 REXCORE.DLL+16c98 USER32.dll+18324 chrome.dll+4870081 ntdll.dll+c176 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 REXSHIM.DLL+168dce OLE32.DLL+1044c OLE32.DLL+109a5 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 209 teb 7ff67000 stack 5c0d000-5c10000 eip ntdll.dll+c3bb esp 5c0fdfc ebp 5c0ffec
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec REXSHIM.DLL+16038c ntdll.dll+5df4 usp10.dll+1f656 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 211 teb 7ff68000 stack 5b6c000-5b70000 eip ntdll.dll+cc27 esp 5b6fd10 ebp 5b6fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+4d184b4 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b2b5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 213 teb 7ff69000 stack 5a9a000-5aa0000 eip chrome.dll+37e154b esp 5a9f900 ebp 5a9fa90
+     KERNEL32.dll+e492 REXCORE.DLL+143a5 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+37e23be chrome.dll+37e1b0d chrome.dll+2d65375 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+2d65330 chrome.dll+1594161 REXSHIM.DLL+1e9b chrome.dll+37e5a84 chrome.dll+37e5558 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+149e92a chrome.dll+149e522 chrome.dll+3781ba8 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+19ad8d7 chrome.dll+3e2385 chrome.dll+cbb58fc chrome.dll+8ad188 chrome.dll+fd9091 chrome.dll+c249279 chrome.dll+8ad188 chrome.dll+37c4fcf chrome.dll+78995b chrome.dll+5458e6 chrome.dll+3781ba8 chrome.dll+37d161d chrome.dll+8ad188 chrome.dll+4dc6a6 chrome.dll+809e02 REXSHIM.DLL+2066 REXSHIM.DLL+2190 chrome.dll+809c72 chrome.dll+809c9b
+  tid 217 teb 7ff6a000 stack 59ef000-59f0000 eip ntdll.dll+cc17 esp 59efd48 ebp 4e138f0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+5cc1b chrome.dll+4d5516a chrome.dll+519559b chrome.dll+51955a7 ntdll.dll+1608f CHROME.EXE+2cbde6 ntdll.dll+5df4 usp10.dll+1f656 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 218 teb 7ff6b000 stack 596f000-5970000 eip ntdll.dll+cc27 esp 596fdf8 ebp 596ff90
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+37d09f6 KERNEL32.dll+e81c chrome.dll+37c4fcf chrome.dll+95e9a3 CHROME.EXE+1277ac KERNEL32.dll+19171 CHROME.EXE+1277ac
+  tid 222 teb 7ff6c000 stack 58bd000-58c0000 eip ntdll.dll+cc27 esp 58bfd10 ebp 58bfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 223 teb 7ff6d000 stack 583c000-5840000 eip ntdll.dll+cc27 esp 583fd10 ebp 583fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 224 teb 7ff6e000 stack 57bc000-57c0000 eip ntdll.dll+cc27 esp 57bfd10 ebp 57bfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 228 teb 7ff6f000 stack 570c000-5710000 eip ntdll.dll+cc27 esp 570fd10 ebp 570fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+ea5b2a chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 230 teb 7ff70000 stack 19fb000-1a00000 eip ntdll.dll+cc27 esp 19ffd10 ebp 19ffe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+26cec2f chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 231 teb 7ff71000 stack 567b000-5680000 eip ntdll.dll+cc27 esp 567fd10 ebp 567fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 232 teb 7ff72000 stack 53db000-53e0000 eip ntdll.dll+cc27 esp 53dfd10 ebp 53dfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+11c5940 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 170 teb 7ff73000 stack 5340000-5350000 eip ntdll.dll+cc27 esp 534ff6c ebp 534ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+102df8 KERNEL32.dll+19171
+  tid 172 teb 7ff74000 stack 52bd000-52c0000 eip ntdll.dll+cc17 esp 52bfd0c ebp 4df2280
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 chrome.dll+1d73c7c chrome.dll+3ae07b9 chrome.dll+4cddbf5 chrome.dll+1d73c7c chrome.dll+335b63a chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b135 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 174 teb 7ff75000 stack 522f000-5230000 eip ntdll.dll+cc17 esp 522fd0c ebp 4d9fed0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 chrome.dll+16e373b chrome.dll+3ae07b9 chrome.dll+4cddbf5 chrome.dll+16e373b chrome.dll+335b63a chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b135 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 179 teb 7ff76000 stack 516f000-5170000 eip ntdll.dll+cc17 esp 516fc30 ebp 4e27630
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+1053c4 REXCORE.DLL+5e73 chrome.dll+51998ce chrome.dll+519565d chrome.dll+519559b chrome.dll+51955a7 ntdll.dll+1608f CHROME.EXE+2cbde6 ntdll.dll+5df4 usp10.dll+1f656 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 180 teb 7ff77000 stack 50ef000-50f0000 eip ntdll.dll+cc27 esp 50eff2c ebp 3c10418a
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+1041c7 REXSHIM.DLL+104d8e KERNEL32.dll+19171
+  tid 182 teb 7ff78000 stack 506f000-5070000 eip ntdll.dll+cc27 esp 506ff68 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+63287 KERNEL32.dll+19171
+  tid 181 teb 7ff79000 stack 4fef000-4ff0000 eip ntdll.dll+cc17 esp 4fefd0c ebp 4d8fa30
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 ntdll.dll+a2c8 KERNEL32.dll+199da OLE32.DLL+d8ee REXSHIM.DLL+168dce KERNEL32.dll+e81c REXSHIM.DLL+128a11 REXSHIM.DLL+e1ed chrome.dll+335b63a chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b265 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 188 teb 7ff7a000 stack 138b000-1390000 eip ntdll.dll+cc27 esp 138fd10 ebp 138fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 REXSHIM.DLL+1e9b chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 191 teb 7ff7b000 stack 3cd000-3d0000 eip ntdll.dll+cc27 esp 3cfcb0 ebp 3cfd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 192 teb 7ff7c000 stack 34d000-350000 eip ntdll.dll+cc27 esp 34fad8 ebp 34fc70
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+37e16c3 ntdll.dll+3ae4 chrome.dll+37e16c3 chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+2bfe63c chrome.dll+2bfe631 chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 193 teb 7ff7d000 stack 1bee000-1bf0000 eip ntdll.dll+cc27 esp 1befd10 ebp 1befe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 194 teb 7ff7e000 stack 1b6e000-1b70000 eip ntdll.dll+cc27 esp 1b6fd10 ebp 1b6fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 195 teb 7ff7f000 stack 1aee000-1af0000 eip ntdll.dll+cc27 esp 1aefd10 ebp 1aefe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 196 teb 7ffe5000 stack 197b000-1980000 eip ntdll.dll+cc27 esp 197fdd0 ebp 197fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+ea5b2a chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 197 teb 7ffe6000 stack 18fd000-1900000 eip ntdll.dll+cc17 esp 18ffd0c ebp 4e12250
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 chrome.dll+12379f9 chrome.dll+12379f9 chrome.dll+3ae07b9 chrome.dll+4cddbf5 chrome.dll+12379f9 chrome.dll+335b63a chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b135 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 198 teb 7ffe7000 stack 187e000-1880000 eip ntdll.dll+cc27 esp 187fcb0 ebp 187fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 199 teb 7ffe8000 stack 47df000-47e0000 eip ntdll.dll+cc27 esp 47dfae8 ebp 47dfc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 152 teb 7ffe9000 stack 474f000-4750000 eip ntdll.dll+cc27 esp 474fe30 ebp 474ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+3781ba8 chrome.dll+37d14cf chrome.dll+3781ba8 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 137 teb 7ffea000 stack 287f000-2880000 eip ntdll.dll+cc27 esp 287ff00 ebp 287ffb4
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 CHROME.EXE+654b3 KERNEL32.dll+19171
+  tid 138 teb 7ffeb000 stack 12dc000-12e0000 eip ntdll.dll+c3bb esp 12dfe80 ebp 0
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec REXSHIM.DLL+164876 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 156 teb 7ffed000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 160 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+c907 esp 100e960 ebp 100e974
+     ntdll.dll+a5f0 KERNEL32.dll+251c5 REXSHIM.DLL+1b15 REXSHIM.DLL+1ed4 chrome.dll+2d6fd58 chrome.dll+8ac978 chrome.dll+8abc2a chrome.dll+8a5acc chrome.dll+8a5124 chrome.dll+8a360c chrome.dll+37e6e6d chrome.dll+3d1127 chrome.dll+3d0cc8 chrome.dll+785f6f chrome.dll+8a25b0 chrome.dll+37c4fcf chrome.dll+435a859 chrome.dll+2eaa522 chrome.dll+13c811c chrome.dll+3ae1ba6 chrome.dll+45224cb chrome.dll+37c4fcf chrome.dll+535f54 chrome.dll+535d5d chrome.dll+18d12a7 chrome.dll+18d0762 chrome.dll+3d3e98c chrome.dll+2e3fd9f chrome.dll+3ae254c chrome.dll+3f8f793 chrome.dll+4d184b4 chrome.dll+31624eb chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4872993 chrome.dll+4cddbf5 chrome.dll+877a42 chrome.dll+8777ee REXSHIM.DLL+1642ae chrome.dll+49e883c
+=== D:\CHROME\CHROME.EXE  cr3=08b89000
+  tid 139 teb 7ff7f000 stack 168f000-1690000 eip 771ac4b7 esp 168fe98 ebp 168ffb4
+     
+  tid 140 teb 7ffe5000 stack 15fd000-1600000 eip 771ac4b7 esp 15ffe98 ebp 15fffb4
+     
+  tid 141 teb 7ffe6000 stack 157f000-1580000 eip 771acc17 esp 157fc30 ebp b4f10
+     
+  tid 142 teb 7ffe7000 stack 14ff000-1500000 eip 771acc27 esp 14fff2c ebp 3c10418a
+     
+  tid 143 teb 7ffe8000 stack 147f000-1480000 eip 771acc27 esp 147ff38 ebp 147ffa4
+     
+  tid 145 teb 7ffe9000 stack 7ae000-7b0000 eip 771a3b4f esp 7afe10 ebp 7afe2c
+     
+  tid 147 teb 7ffea000 stack 11af000-11b0000 eip 771acc17 esp 11af638 ebp b7220
+     
+  tid 148 teb 7ffeb000 stack 111f000-1120000 eip 771acc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060
+  tid 155 teb 7ffee000 stack c10000-1010000 eip 771acc27 esp 100f9d8 ebp 100faac
+     
+=== D:\CHROME\CHROME.EXE  cr3=0c948000
+  tid 153 teb 7ff7a000 stack 298e000-2990000 eip ntdll.dll+cc27 esp 298fd10 ebp 298fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 327 teb 7ff7b000 stack 1b1b000-1b20000 eip ntdll.dll+cc27 esp 1b1fcb0 ebp 1b1fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 REXSHIM.DLL+1e9b chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 268 teb 7ff7c000 stack 1a7e000-1a80000 eip ntdll.dll+cc27 esp 1a7fd10 ebp 1a7fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 271 teb 7ff7d000 stack 19bc000-19c0000 eip ntdll.dll+cc27 esp 19bff74 ebp 19bffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 272 teb 7ff7e000 stack 192f000-1930000 eip ntdll.dll+cc27 esp 192fd10 ebp 192fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+37c4fcf chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 274 teb 7ff7f000 stack 189f000-18a0000 eip ntdll.dll+cc27 esp 189fd10 ebp 189fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 275 teb 7ffe5000 stack 181e000-1820000 eip ntdll.dll+cc27 esp 181fd10 ebp 181fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 277 teb 7ffe6000 stack 178d000-1790000 eip ntdll.dll+cc27 esp 178fad8 ebp 178fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+e5a6 chrome.dll+37e5558 chrome.dll+4dee5b0 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+37e16c3 chrome.dll+37e16c3 chrome.dll+37e16c3 chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 278 teb 7ffe7000 stack 170f000-1710000 eip ntdll.dll+cc27 esp 170fcb0 ebp 170fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 233 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+214c98 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 238 teb 7ffe9000 stack 28fe000-2900000 eip ntdll.dll+cc27 esp 28ffae8 ebp 28ffc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 246 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 261 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 205 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+cc27 esp 100f260 ebp 100f338
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 REXSHIM.DLL+1e9b chrome.dll+1a8cbeb REXSHIM.DLL+1b15 chrome.dll+38668d7 chrome.dll+23cddc3 chrome.dll+23cddb7 chrome.dll+515eba2 KERNEL32.dll+1a264 chrome.dll+153bc50 chrome.dll+1536f7c REXSHIM.DLL+16515b REXSHIM.DLL+1642bb chrome.dll+1536678 chrome.dll+1536680 chrome.dll+1534ec8 chrome.dll+1534a28 CHROME.EXE+145cea chrome.dll+15349bc REXCORE.DLL+2f44 CHROME.EXE+20580 CHROME.EXE+3b8d8 REXSHIM.DLL+1e9b CHROME.EXE+7e14a CHROME.EXE+299c8 CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f REXSHIM.DLL+1e9b CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f CHROME~1.DLL+2b075 CHROME.EXE+28750
+=== D:\CHROME\CHROME.EXE  cr3=0da22000
+  tid 459 teb 7ff70000 stack 4bbf000-4bc0000 eip ntdll.dll+cc27 esp 4bbff74 ebp 7fffffff
+     WSOCK32.DLL+c18e WSOCK32.DLL+15f1 KERNEL32.dll+19171
+  tid 358 teb 7ff71000 stack 4b3c000-4b40000 eip ntdll.dll+cc27 esp 4b3fd10 ebp 4b3fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+2413f25 chrome.dll+2413f25 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 305 teb 7ff73000 stack 4a2f000-4a30000 eip ntdll.dll+cc17 esp 4a2fd48 ebp ea050
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+5cc1b chrome.dll+4d5516a chrome.dll+519559b chrome.dll+51955a7 ntdll.dll+1608f CHROME.EXE+2cbde6 ntdll.dll+5df4 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 311 teb 7ff74000 stack 497f000-4980000 eip ntdll.dll+cc27 esp 497ff68 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+63287 KERNEL32.dll+19171
+  tid 312 teb 7ff75000 stack 48fd000-4900000 eip ntdll.dll+cc17 esp 48ffd0c ebp f8e30
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+124d30 chrome.dll+1563ddb chrome.dll+3ae07b9 chrome.dll+1563ddb chrome.dll+335b63a chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b265 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 313 teb 7ff76000 stack 487f000-4880000 eip ntdll.dll+cc27 esp 487fdf8 ebp 487ff90
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+37d09f6 KERNEL32.dll+e81c chrome.dll+37c4fcf chrome.dll+95e9a3 CHROME.EXE+1277ac KERNEL32.dll+19171 CHROME.EXE+1277ac
+  tid 318 teb 7ff77000 stack 45df000-45e0000 eip ntdll.dll+cc17 esp 45dfc30 ebp 105a90
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+1053c4 chrome.dll+37e3156 REXSHIM.DLL+1e9b chrome.dll+462628f chrome.dll+51998ce chrome.dll+519565d chrome.dll+4d5516a chrome.dll+519559b chrome.dll+51955a7 ntdll.dll+1608f CHROME.EXE+2cbde6 ntdll.dll+5df4 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 319 teb 7ff78000 stack 455f000-4560000 eip ntdll.dll+cc27 esp 455ff2c ebp 3c10418a
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+1041c7 REXSHIM.DLL+104d8e KERNEL32.dll+19171
+  tid 322 teb 7ff79000 stack 44b0000-44c0000 eip ntdll.dll+cc27 esp 44bff6c ebp 44bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+102df8 KERNEL32.dll+19171
+  tid 323 teb 7ff7a000 stack 1bac000-1bb0000 eip ntdll.dll+cc27 esp 1bafd10 ebp 1bafe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 325 teb 7ff7b000 stack 1b1c000-1b20000 eip ntdll.dll+cc27 esp 1b1fd10 ebp 1b1fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 280 teb 7ff7c000 stack 1a4c000-1a50000 eip ntdll.dll+cc27 esp 1a4ff74 ebp 1a4ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 283 teb 7ff7d000 stack 19ab000-19b0000 eip ntdll.dll+cc27 esp 19afd10 ebp 19afe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 284 teb 7ff7e000 stack 192f000-1930000 eip ntdll.dll+cc27 esp 192fd10 ebp 192fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+37c4fcf chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 285 teb 7ff7f000 stack 18af000-18b0000 eip ntdll.dll+cc27 esp 18afd10 ebp 18afe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 288 teb 7ffe5000 stack 181c000-1820000 eip ntdll.dll+cc27 esp 181fd10 ebp 181fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+20b1f2d chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 291 teb 7ffe6000 stack 1789000-1790000 eip ntdll.dll+cc27 esp 178fad8 ebp 178fc70
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1e9b chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 292 teb 7ffe7000 stack 170e000-1710000 eip ntdll.dll+cc27 esp 170fcb0 ebp 170fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+37e7344 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 234 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+214c98 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 237 teb 7ffe9000 stack 442e000-4430000 eip ntdll.dll+cc27 esp 442fae8 ebp 442fc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 245 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 260 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 385 teb 7ffed000 stack 2ef000-2f0000 eip ntdll.dll+3b4f esp 2efef4 ebp 2eff10
+     USER32.dll+3e8d USER32.dll+3f59 USER32.dll+49c9 REXSHIM.DLL+f8bdf KERNEL32.dll+19171
+  tid 255 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+cc27 esp 100f220 ebp 100f2f8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1a8cbeb chrome.dll+154bad4 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+15497fb chrome.dll+3d2c070 chrome.dll+15497ee KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4d564f3 KERNEL32.dll+1a475 chrome.dll+37d14cf chrome.dll+153bc50 chrome.dll+1536f7c REXSHIM.DLL+16515b REXSHIM.DLL+1642bb chrome.dll+1536678 chrome.dll+1536680 chrome.dll+1534ec8 chrome.dll+1534a28 CHROME.EXE+145cea chrome.dll+15349bc REXCORE.DLL+2f44 CHROME.EXE+20580 CHROME.EXE+3b8d8 REXSHIM.DLL+1e9b CHROME.EXE+7e14a CHROME.EXE+299c8 CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f
+=== D:\CHROME\CHROME.EXE  cr3=0efbb000
+  tid 391 teb 7ff7a000 stack 1baf000-1bb0000 eip ntdll.dll+cc27 esp 1bafd10 ebp 1bafe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 330 teb 7ff7b000 stack 1b1f000-1b20000 eip ntdll.dll+cc27 esp 1b1fd10 ebp 1b1fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+200c3a7 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 334 teb 7ff7c000 stack 1a4c000-1a50000 eip ntdll.dll+cc27 esp 1a4ff74 ebp 1a4ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7d793 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 337 teb 7ff7d000 stack 19af000-19b0000 eip ntdll.dll+cc27 esp 19afd10 ebp 19afe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 338 teb 7ff7e000 stack 192f000-1930000 eip ntdll.dll+cc27 esp 192fd10 ebp 192fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+37c4fcf chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 339 teb 7ff7f000 stack 18af000-18b0000 eip ntdll.dll+cc27 esp 18afd10 ebp 18afe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 341 teb 7ffe5000 stack 181e000-1820000 eip ntdll.dll+cc27 esp 181fd10 ebp 181fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+1c7dc61 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 343 teb 7ffe6000 stack 178e000-1790000 eip ntdll.dll+cc27 esp 178fad8 ebp 178fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+e5a6 REXSHIM.DLL+bbe5 chrome.dll+4dee5b0 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1e9b chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 344 teb 7ffe7000 stack 170f000-1710000 eip ntdll.dll+cc27 esp 170fcb0 ebp 170fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+37e7344 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 346 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+214c98 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 348 teb 7ffe9000 stack 442e000-4430000 eip ntdll.dll+cc27 esp 442fae8 ebp 442fc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 349 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 350 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 259 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+cc27 esp 100f220 ebp 100f2f8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1a8cbeb chrome.dll+154bad4 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+15497fb chrome.dll+3d2c070 chrome.dll+15497ee KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4d564f3 KERNEL32.dll+1a475 chrome.dll+37d14cf chrome.dll+153bc50 chrome.dll+1536f7c REXSHIM.DLL+16515b REXSHIM.DLL+1642bb chrome.dll+1536678 chrome.dll+1536680 chrome.dll+1534ec8 chrome.dll+1534a28 CHROME.EXE+145cea chrome.dll+15349bc REXCORE.DLL+2f44 CHROME.EXE+20580 CHROME.EXE+3b8d8 REXSHIM.DLL+1e9b CHROME.EXE+7e14a CHROME.EXE+299c8 CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f
+=== D:\CHROME\CHROME.EXE  cr3=11d6a000
+  tid 359 teb 7ff77000 stack 2547d000-25480000 eip ntdll.dll+cc27 esp 2547fd10 ebp 2547fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 357 teb 7ff78000 stack 251b6000-251c0000 eip ntdll.dll+cc27 esp 251bfd10 ebp 251bfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 422 teb 7ff79000 stack 250ae000-250b0000 eip ntdll.dll+cc27 esp 250afd10 ebp 250afe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 424 teb 7ff7a000 stack 2500f000-25010000 eip ntdll.dll+cc27 esp 2500fd10 ebp 2500fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b0e5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 158 teb 7ff7b000 stack 24f7d000-24f80000 eip ntdll.dll+cc27 esp 24f7fad8 ebp 24f7fc70
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+3781ba8 chrome.dll+d6abbf chrome.dll+d6a88d REXSHIM.DLL+110c5d chrome.dll+d6a882 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 363 teb 7ff7c000 stack 4c3e000-4c40000 eip ntdll.dll+cc27 esp 4c3fd10 ebp 4c3fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 365 teb 7ff7d000 stack 4baf000-4bb0000 eip ntdll.dll+cc27 esp 4bafd10 ebp 4bafe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+37c4fcf chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 367 teb 7ff7e000 stack 4b1f000-4b20000 eip ntdll.dll+cc27 esp 4b1fd10 ebp 4b1fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+37c4fcf chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 368 teb 7ff7f000 stack 4a96000-4aa0000 eip ntdll.dll+cc27 esp 4a9fdd0 ebp 4a9fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+4d8794e chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 370 teb 7ffe5000 stack 1b1c000-1b20000 eip ntdll.dll+cc27 esp 1b1ff74 ebp 1b1ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7d793 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 373 teb 7ffe6000 stack 1a7e000-1a80000 eip ntdll.dll+cc27 esp 1a7fad8 ebp 1a7fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+e5a6 REXSHIM.DLL+bbe5 chrome.dll+4dee5b0 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+37e16c3 chrome.dll+37e16c3 chrome.dll+37e16c3 chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 374 teb 7ffe7000 stack 177e000-1780000 eip ntdll.dll+cc27 esp 177fcb0 ebp 177fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 376 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 378 teb 7ffe9000 stack 452f000-4530000 eip ntdll.dll+cc27 esp 452fae8 ebp 452fc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 379 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 380 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 387 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+cc27 esp 100f2b0 ebp 100f388
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1b7e21f chrome.dll+38668d7 chrome.dll+1b7cc56 chrome.dll+515eba2 chrome.dll+37feac3 chrome.dll+1b7cc4a KERNEL32.dll+1a264 chrome.dll+37d14cf chrome.dll+153bc50 chrome.dll+1536f7c REXSHIM.DLL+16515b REXSHIM.DLL+1642bb chrome.dll+1536678 chrome.dll+1536680 chrome.dll+1534ec8 chrome.dll+1534a28 CHROME.EXE+145cea chrome.dll+15349bc REXCORE.DLL+2f44 CHROME.EXE+20580 REXSHIM.DLL+1e9b CHROME.EXE+7e14a CHROME.EXE+299c8 CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f REXSHIM.DLL+1e9b CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f CHROME~1.DLL+2b075 CHROME.EXE+28750 CHROME.EXE+28471
+=== D:\CHROME\CHROME.EXE  cr3=17ea0000
+  tid 426 teb 7ff78000 stack 250fe000-25100000 eip ntdll.dll+cc27 esp 250ffd10 ebp 250ffe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 428 teb 7ff79000 stack 2506e000-25070000 eip ntdll.dll+cc27 esp 2506fd10 ebp 2506fe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 430 teb 7ff7a000 stack 24fcf000-24fd0000 eip ntdll.dll+cc27 esp 24fcfd10 ebp 24fcfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b0e5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 432 teb 7ff7b000 stack 24f3d000-24f40000 eip ntdll.dll+cc27 esp 24f3fad8 ebp 24f3fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+e5a6 REXSHIM.DLL+bbe5 chrome.dll+4dee5b0 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+3781ba8 chrome.dll+d6abbf chrome.dll+d6a88d REXSHIM.DLL+110c5d chrome.dll+d6a882 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 435 teb 7ff7c000 stack 45be000-45c0000 eip ntdll.dll+cc27 esp 45bfd10 ebp 45bfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 437 teb 7ff7d000 stack 1bdf000-1be0000 eip ntdll.dll+cc27 esp 1bdfd10 ebp 1bdfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+37c4fcf chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 440 teb 7ff7e000 stack 1afc000-1b00000 eip ntdll.dll+cc27 esp 1afff74 ebp 1afffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7d793 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 441 teb 7ff7f000 stack 249bf000-249c0000 eip ntdll.dll+cc27 esp 249bfd10 ebp 249bfe00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3b451 chrome.dll+3b330 KERNEL32.dll+1a264 chrome.dll+3815d88 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 443 teb 7ffe5000 stack 24929000-24930000 eip ntdll.dll+cc27 esp 2492fdd0 ebp 2492fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+1d72409 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 445 teb 7ffe6000 stack 1a7e000-1a80000 eip ntdll.dll+cc27 esp 1a7fad8 ebp 1a7fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+e5a6 REXSHIM.DLL+bbe5 chrome.dll+4dee5b0 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1e9b chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 446 teb 7ffe7000 stack 177f000-1780000 eip ntdll.dll+cc27 esp 177fcb0 ebp 177fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+37e7344 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 448 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 417 teb 7ffe9000 stack 452f000-4530000 eip ntdll.dll+cc27 esp 452fae8 ebp 452fc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 252 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 242 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 201 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+cc27 esp 100f2b0 ebp 100f388
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1b7e2a3 chrome.dll+38668d7 chrome.dll+1b7cc56 chrome.dll+1b7cc4a KERNEL32.dll+1a264 chrome.dll+37d14cf chrome.dll+153bc50 chrome.dll+1536f7c REXSHIM.DLL+16515b REXSHIM.DLL+1642bb chrome.dll+1536678 chrome.dll+1536680 chrome.dll+1534ec8 chrome.dll+1534a28 chrome.dll+15349bc REXCORE.DLL+2f44 CHROME.EXE+fb2a0 CHROME.EXE+fb232 CHROME.EXE+299c8 CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f REXSHIM.DLL+1e9b CHROME~1.DLL+96cc0 CHROME~1.DLL+7e83f CHROME~1.DLL+2b075 CHROME.EXE+28750 CHROME.EXE+28471
+=== D:\CHROME\CHROME.EXE  cr3=1b3c7000
+  tid 462 teb 7ff78000 stack 2523e000-25240000 eip ntdll.dll+cc27 esp 2523fdd0 ebp 2523fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 464 teb 7ff79000 stack 2519f000-251a0000 eip ntdll.dll+cc27 esp 2519fdd0 ebp 2519fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b0e5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 466 teb 7ff7a000 stack 2510e000-25110000 eip ntdll.dll+cc27 esp 2510fdd0 ebp 2510fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 468 teb 7ff7b000 stack 24f7e000-24f80000 eip ntdll.dll+cc27 esp 24f7fad8 ebp 24f7fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+7d79f REXSHIM.DLL+7de97 chrome.dll+4dee77c KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+3781ba8 chrome.dll+d6abbf chrome.dll+d6a88d REXSHIM.DLL+110c5d chrome.dll+d6a882 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 470 teb 7ff7c000 stack 493c000-4940000 eip ntdll.dll+cc27 esp 493fd58 ebp 493fdc0
+     ntdll.dll+a515 chrome.dll+51998ce chrome.dll+519565d chrome.dll+5195641 ntdll.dll+c11c ntdll.dll+1576b chrome.dll+519559b ntdll.dll+16c32 ntdll.dll+16e04 KERNEL32.dll+19f34 REXSHIM.DLL+c967 REXSHIM.DLL+ccb0 REXSHIM.DLL+7d85b REXSHIM.DLL+7d914 ntdll.dll+ce37 KERNEL32.dll+19ae7 KERNEL32.dll+1a264 REXSHIM.DLL+7d793 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 475 teb 7ff7d000 stack 487e000-4880000 eip ntdll.dll+cc27 esp 487fdd0 ebp 487fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 476 teb 7ff7e000 stack 45bf000-45c0000 eip ntdll.dll+cc27 esp 45bfdd0 ebp 45bfee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 477 teb 7ff7f000 stack 1b9f000-1ba0000 eip ntdll.dll+cc27 esp 1b9fdd0 ebp 1b9fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+37c4fcf chrome.dll+987e289 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 479 teb 7ffe5000 stack 1b0c000-1b10000 eip ntdll.dll+cc27 esp 1b0fdd0 ebp 1b0fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 481 teb 7ffe6000 stack 1a7e000-1a80000 eip ntdll.dll+cc27 esp 1a7fad8 ebp 1a7fc70
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+7d79f REXSHIM.DLL+7de97 chrome.dll+4dee77c KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1e9b chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 482 teb 7ffe7000 stack 177f000-1780000 eip ntdll.dll+cc27 esp 177fcb0 ebp 177fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+37e7344 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 484 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 486 teb 7ffe9000 stack 452f000-4530000 eip ntdll.dll+cc27 esp 452fae8 ebp 452fc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a chrome.dll+37c4fcf chrome.dll+76b7fa KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 488 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 487 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 381 teb 7ffec000 stack 35f000-360000 eip ntdll.dll+cc27 esp 35ff6c ebp 35ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+978c USER32.dll+d288 KERNEL32.dll+19171 USER32.dll+d288
+  tid 418 teb 7ffee000 stack c10000-1010000 eip ntdll.dll+1576b esp 100ea64 ebp 100ead0
+     REXSHIM.DLL+c967 REXSHIM.DLL+cf38 chrome.dll+511abfb REXSHIM.DLL+1e9b chrome.dll+37d203d chrome.dll+39648ac chrome.dll+39648ac chrome.dll+37d172e chrome.dll+39648ac chrome.dll+37d161d chrome.dll+39648ac chrome.dll+39648ac chrome.dll+396491f chrome.dll+39648ac chrome.dll+54797a chrome.dll+2de41f0 chrome.dll+3d3e9a0 chrome.dll+154bad4 chrome.dll+37d4be9 chrome.dll+313be6 chrome.dll+4bf8f73 chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1b7e2a3 chrome.dll+38668d7 chrome.dll+1b7cc56 chrome.dll+1b7cc4a KERNEL32.dll+1a264 chrome.dll+37d14cf chrome.dll+153bc50 chrome.dll+1536f7c REXSHIM.DLL+16515b REXSHIM.DLL+1642bb chrome.dll+1536678 chrome.dll+1536680 chrome.dll+1534ec8 chrome.dll+1534a28
+=== D:\CHROME\CHROME.EXE  cr3=1c2b4000
+  tid 500 teb 7ff78000 stack 250be000-250c0000 eip ntdll.dll+cc27 esp 250bfdd0 ebp 250bfee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 502 teb 7ff79000 stack 2501f000-25020000 eip ntdll.dll+cc27 esp 2501fdd0 ebp 2501fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b0e5 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 504 teb 7ff7a000 stack 24f8e000-24f90000 eip ntdll.dll+cc27 esp 24f8fdd0 ebp 24f8fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+3816306 chrome.dll+38163f7 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 506 teb 7ff7b000 stack 24efe000-24f00000 eip ntdll.dll+cc27 esp 24effad8 ebp 24effc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+7dc90 REXSHIM.DLL+7d79f REXSHIM.DLL+7de97 REXSHIM.DLL+40517 chrome.dll+4dee772 chrome.dll+4dee77c KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+3781ba8 chrome.dll+d6abbf chrome.dll+d6a88d REXSHIM.DLL+110c5d chrome.dll+d6a882 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 511 teb 7ff7c000 stack 24cee000-24cf0000 eip ntdll.dll+cc27 esp 24cefdd0 ebp 24cefee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b095 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 512 teb 7ff7d000 stack 24c6f000-24c70000 eip ntdll.dll+cc27 esp 24c6fdd0 ebp 24c6fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 514 teb 7ff7e000 stack 24b9c000-24ba0000 eip ntdll.dll+cc27 esp 24b9ff74 ebp 24b9ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7db67 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 515 teb 7ff7f000 stack 24b1f000-24b20000 eip ntdll.dll+cc27 esp 24b1fdd0 ebp 24b1fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+37c4fcf chrome.dll+987e289 chrome.dll+3815932 chrome.dll+987d137 chrome.dll+3812358 chrome.dll+3781ba8 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 517 teb 7ffe5000 stack 24a8c000-24a90000 eip ntdll.dll+cc27 esp 24a8fdd0 ebp 24a8fee8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+3815a53 chrome.dll+1d72409 chrome.dll+3815932 chrome.dll+3812358 chrome.dll+37c4fcf chrome.dll+3b045 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 519 teb 7ffe6000 stack 1a7e000-1a80000 eip ntdll.dll+cc27 esp 1a7fad8 ebp 1a7fc70
+     KERNEL32.dll+1a264 chrome.dll+4cddbf5 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af KERNEL32.dll+e5a6 REXSHIM.DLL+bbe5 chrome.dll+4dee5b0 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1e9b chrome.dll+986f4c5 chrome.dll+4cddbf5 chrome.dll+4cbbe98 chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+3781ba8 REXSHIM.DLL+1e9b chrome.dll+987cf72 chrome.dll+18c15d5 chrome.dll+18c15ca chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 457 teb 7ffe7000 stack 177f000-1780000 eip ntdll.dll+cc27 esp 177fcb0 ebp 177fd88
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf909b chrome.dll+4bf9026 chrome.dll+37e7344 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+4cd4803 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+2e434d8 chrome.dll+2e434cd chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 395 teb 7ffe8000 stack 167f000-1680000 eip ntdll.dll+cc27 esp 167fe30 ebp 167ff08
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+448cc67 chrome.dll+987cbcf REXSHIM.DLL+1e9b chrome.dll+987cdac chrome.dll+987cbb2 chrome.dll+987cd2b chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 412 teb 7ffe9000 stack 452f000-4530000 eip ntdll.dll+cc27 esp 452fae8 ebp 452fc80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 chrome.dll+3a3a1af REXSHIM.DLL+1e9b chrome.dll+37da09a chrome.dll+37c4fcf chrome.dll+76b7fa KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cf71 REXSHIM.DLL+cf80 chrome.dll+3a36789 REXSHIM.DLL+1b15 REXSHIM.DLL+21ba chrome.dll+515f9c0 chrome.dll+52631f3 chrome.dll+37e16c3 REXSHIM.DLL+1e9b chrome.dll+daafb0 chrome.dll+daabff chrome.dll+87512 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1f6a67 chrome.dll+3781ba8 chrome.dll+18d7258 chrome.dll+18d724d chrome.dll+18d70e4 chrome.dll+95e9a3 KERNEL32.dll+19171
+  tid 410 teb 7ffea000 stack 7bc000-7c0000 eip ntdll.dll+cc27 esp 7bfe70 ebp 7bffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16481f ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 405 teb 7ffeb000 stack 111f000-1120000 eip ntdll.dll+cc27 esp 111ff9c ebp 111ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 453 teb 7ffec000 stack 35f000-360000 eip ntdll.dll+cc27 esp 35ff6c ebp 35ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+978c USER32.dll+d288 KERNEL32.dll+19171 USER32.dll+d288
+  tid 456 teb 7ffee000 stack c10000-1010000 eip chrome.dll+444197b esp 100e9c0 ebp 100ea94
+     chrome.dll+3fa803 chrome.dll+3a45696 chrome.dll+2babefb chrome.dll+37ebe00 chrome.dll+2baa6d7 chrome.dll+499d4eb REXSHIM.DLL+1e9b chrome.dll+39ff19c REXSHIM.DLL+1e9b chrome.dll+3e91c40 chrome.dll+499d355 chrome.dll+499d384 chrome.dll+499d3b9 chrome.dll+499d3f1 chrome.dll+499d3f1 chrome.dll+37c4fcf chrome.dll+3a4ce13 chrome.dll+3a4b763 chrome.dll+3a82a22 chrome.dll+45224cb chrome.dll+3fb3a13 chrome.dll+3fb380e chrome.dll+3d3e98c chrome.dll+154bad4 chrome.dll+37d4be9 chrome.dll+499f4d6 KERNEL32.dll+18fa9 KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 chrome.dll+4bf9526 chrome.dll+4bf8f73 chrome.dll+986f4c5 chrome.dll+4bf9026 chrome.dll+4cbbe98 chrome.dll+daa7fe chrome.dll+d6b7c5 chrome.dll+1b7e2a3 chrome.dll+38668d7 chrome.dll+1b7cc56 chrome.dll+1b7cc4a

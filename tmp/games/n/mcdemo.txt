@@ -1,0 +1,4 @@
+Minecraft: Java Edition 1.16.5 (2021-01-14T16:05:32+00:00), demo mode
+main class net.minecraft.client.main.Main, Java 8
+client, 33 libraries, native DLLs: OpenAL.dll OpenAL32.dll SAPIWrapper_x64.dll SAPIWrapper_x86.dll glfw.dll glfw32.dll jemalloc.dll jemalloc32.dll lwjgl.dll lwjgl32.dll lwjgl_opengl.dll lwjgl_opengl32.dll lwjgl_stb.dll lwjgl_stb32.dll lwjgl_tinyfd.dll lwjgl_tinyfd32.dll
+assets 1.16: 2615 files

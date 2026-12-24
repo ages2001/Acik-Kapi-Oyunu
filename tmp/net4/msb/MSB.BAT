@@ -1,0 +1,8 @@
+@echo off
+set FW=C:\WINNT31\MICROS~1.NET\FRAMEW~1\V40~1.303
+set L=C:\REXAPPS\REX\REXLDR
+D:
+cd \MSB
+%L% %FW%\MSBUILD.EXE /nologo /v:n D:\MSB\MSB.PRJ > MSB.OUT
+%L% D:\MSB\OUT\MSBAPP.EXE
+echo done > DONE.TXT

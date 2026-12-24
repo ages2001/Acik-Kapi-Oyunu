@@ -1,0 +1,75 @@
+- Dialogs of programs made for Windows 4.0 or later are grey on NT 3.x as on Windows 95; labels, check boxes, read-only and
+  disabled fields with them.
+- Icons keep their own size and their transparency on NT 3.1 (which makes every icon 32 x 32); small icons of lists, trees,
+  toolbars and of the shell are the file's own small images.
+- Characters a font does not have (bullets, dashes, Greek, Cyrillic, Chinese, ...) are taken from another font on NT 3.x.
+- Pop-up menus higher than the screen are broken into columns; menu text in any script; TPM_RETURNCMD works on NT 3.x.
+- Consolas, Cambria and other names of later fonts stay fixed-width or serif fonts on NT 3.x.
+- Known programs are recognised by the program (file and product name), not by the folder they are in.
+- Static controls: SS_ICON / SS_BITMAP resources, SS_NOTIFY, SS_CENTERIMAGE, ellipsis styles on NT 3.x.
+- Programs: Rufus 4.16 (main window, settings, About, languages, log).
+- Drop-down lists are as high as their entries need (up to 30, as with the common controls 6) and never higher than the
+  screen on NT 3.x: a list higher than the screen was not shown at all.
+- Disks and drives are found through the device interface functions (SetupDi...), and answer Windows 2000's / XP's disk
+  control codes (device number, geometry and layout "Ex", length, storage properties with model and serial number).
+- GetDiskFreeSpace takes NULL for the values that are not wanted on NT 3.x (it stored through them before).
+- Error texts of COM / the shell (0x8000xxxx) are known on NT 3.x.
+- Programs: BOOTICE 1.3.4 (disks, all tabs).
+- Menus of ANSI programs (InsertMenuItemA, SetMenuItemInfoA) on NT 3.x: they were missing altogether.
+- Menus with pictures (Delphi, C++Builder and others that draw their items) look as they should on NT 3.x: bar, submenus,
+  shortcuts, widths.
+- Page controls and tool bars of Delphi / C++Builder programs are painted on NT 3.x (WM_PAINT with a DC).
+- Disabled toolbar buttons are grey instead of empty on displays of 16 and 256 colours.
+- The shell's icons programs take by number (folders, drives, My Computer, printer, ...) exist on NT 3.x.
+- Programs that import SHELL32 names without A or W (SHBrowseForFolder ...) start on NT 3.x.
+- Programs: UltraISO 9.76 (installer, menus, configuration).
+- Open and Save dialogs come up for programs made for Windows 2000 and later on NT 3.x (they were refused); several
+  chosen files, long names and the current folder come back as programs expect.
+- Menus of a menu bar that are higher than the screen are broken into columns on NT 3.x.
+- ShellExecute and CreateProcess take long names on NT 3.1's FAT drives, also as arguments of the system's own programs.
+- GetPrivateProfileString keeps a default that lies in the output buffer (settings of some programs came back empty).
+- Installers that look for the Visual C++ runtime (2008 to 2026) in the registry find RetroExtender's.
+- Programs: IrfanView 4.76 (setup, pictures, settings).
+- Open and Save dialogs on NT 3.x are those of Windows 95 and later (long names, list and details, "Look in", new folder,
+  renaming) and take the program's own part (hook and template), as the preview of IrfanView.
+- My Computer, drives and folders have their own pictures in lists and trees of the shell on NT 3.x.
+- A control told of a new style with SetWindowLong hears of it (WM_STYLECHANGED) on NT 3.1 and 3.5: lists change from
+  "List" to "Details".
+- Drop-down lists are no longer higher than their items on NT 3.x; Esc closes the open list, not the dialog.
+- Owner-drawn buttons stand on their window's colour on NT 3.x (links in installers stood on a grey strip).
+- Dialogs of programs made for Windows 4.0 or later have the size they have on Windows 95 on NT 3.x (they were a sixth too
+  wide), MapDialogRect answers to match.
+- Check boxes, radio buttons, group boxes and read-only fields take the colours a program gives its labels on NT 3.x.
+- Light greys and other colours close to one of the display's are plain instead of dotted on displays of 16 and 256 colours
+  (NT 3.x).
+- LoadImage: LR_LOADTRANSPARENT, LR_LOADMAP3DCOLORS, LR_MONOCHROME, a size for bitmaps, real DIB sections (NT 3.x).
+- Dialogs with an extended menu (MENUEX) or extended styles of Windows 95 come up on NT 3.x.
+- Control Panel items of later programs (*.CPL in the system folder) work in the Control Panel of NT 3.x: it showed
+  "msvcrt.dll could not be found" each time.  "rundll32 shell32.dll,Control_RunDLL file.cpl" works there too.
+- A setup program stays in front when it makes its Program Manager group.
+- Programs: Winamp 5.92 (setup), ImDisk's Control Panel item.
+- Windows of later programs move and get their size on NT 3.1 again: SetWindowPos refused every call with one of the flags
+  that came after it (skinned programs stayed at the size they were created with).
+- QueueUserAPC, and waitable timers with a completion routine, on NT 3.1 and 3.5: threads that wait get the calls other
+  threads send them (Winamp waited for ever when it was closed).
+- DIB sections of 1, 4 and 8 bits: no write past a short colour table (a program's heap was damaged), the program's own
+  colours in GetDIBits / SetDIBits; drawing in sections keeps to clip regions of any shape and is faster (NT 3.x).
+- Menu items keep their text when a program draws them itself (skinned menus came up without words on NT 3.x).
+- RetroExtender's own folder _REX is not shown to programs that search their folders; one of them prepared itself for ever.
+- Folders given to SetDllDirectory are searched, and DLLs a plug-in takes from there are prepared.
+- A search in a folder on NT 3.1's FAT drives gives each file once, also when it is written anew meanwhile.
+- LoadImage without a size gives an icon's image that suits the display.
+- Objects protected with the integrity labels of Windows Vista can be created on NT 3.x.
+- New tools: THRSTK (where the threads of a running process stand), PALTEST, POSTEST, APCTEST.
+- Programs: Winamp 5.92 (main window with its skins).
+- Number fields and other controls that a program places itself in a dialog keep their place, the arrows beside a number
+  field stand inside it (NT 3.x).
+- Pictures in dialogs that a program puts there itself are drawn in full, with their transparency for programs that use
+  the common controls of Windows XP (NT 3.x: they were black or missing).
+- Programs with long file names that are started by their bare name ("uninstall.exe") are found and prepared on NT 3.1.
+- A program started while another one is being loaded no longer waits for ever (a lookup in RetroExtender took the
+  system loader's lock).
+- Properties of windows (SetProp / GetProp) with names given as text are found again on NT 3.x, and programs that replace
+  a window's procedure get their own one back when they ask for it (programs made with Lazarus ended with an error).
+- Progress bars have a frame on NT 3.x.
+- Programs: WinRAR 7.01 (setup, all menus, settings, archives), PeaZip 11.5.0 (setup).

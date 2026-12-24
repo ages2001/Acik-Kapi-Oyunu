@@ -1,0 +1,88 @@
+GetVersion 05650004
+device bitmap: handle 01050142
+  DeleteObject while selected -> 1 (error 0)
+  GetObject -> 24, 8 x 8
+  GetCurrentObject -> 01050142
+  BitBlt from it -> 1, pixels 00FFFFFF 00FFFFFF
+  taken out again -> 1
+  GetObject after that -> 0
+  DeleteObject after that -> 0
+DIB section: handle 02050143
+  DeleteObject while selected -> 1 (error 0)
+  GetObject -> 24, 8 x 8
+  GetCurrentObject -> 02050143
+  its bits can be read
+  BitBlt from it -> 1, pixels 80FF0000 80FF003F
+  taken out again -> 1
+  GetObject after that -> 0
+  DeleteObject after that -> 0
+faces
+  MS Shell Dlg           h  -11 w 400 pf 00 cs   1 -> MS Shell Dlg           height 13 weight 400 raster cs 0
+  MS Shell Dlg           h  -12 w 400 pf 00 cs   1 -> MS Shell Dlg           height 13 weight 400 raster cs 0
+  MS Shell Dlg           h  -13 w 400 pf 00 cs   1 -> MS Shell Dlg           height 16 weight 400 raster cs 0
+  MS Shell Dlg           h  -16 w 400 pf 00 cs   1 -> MS Shell Dlg           height 20 weight 400 raster cs 0
+  MS Shell Dlg           h  -20 w 400 pf 00 cs   1 -> MS Shell Dlg           height 24 weight 400 raster cs 0
+  MS Shell Dlg           h  -27 w 400 pf 00 cs   1 -> MS Shell Dlg           height 32 weight 400 raster cs 0
+  MS Shell Dlg           h    0 w 400 pf 00 cs   1 -> MS Shell Dlg           height 16 weight 400 raster cs 0
+  MS Shell Dlg 2         h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -13 w 400 pf 00 cs   1 -> Arial                  height 16 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -16 w 400 pf 00 cs   1 -> Arial                  height 18 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -20 w 400 pf 00 cs   1 -> Arial                  height 23 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -27 w 400 pf 00 cs   1 -> Arial                  height 32 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h    0 w 400 pf 00 cs   1 -> Arial                  height 18 weight 400 TrueType cs 0
+  Segoe UI               h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Segoe UI               h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Segoe UI               h  -13 w 400 pf 00 cs   1 -> Arial                  height 16 weight 400 TrueType cs 0
+  Segoe UI               h  -16 w 400 pf 00 cs   1 -> Arial                  height 18 weight 400 TrueType cs 0
+  Segoe UI               h  -20 w 400 pf 00 cs   1 -> Arial                  height 23 weight 400 TrueType cs 0
+  Segoe UI               h  -27 w 400 pf 00 cs   1 -> Arial                  height 32 weight 400 TrueType cs 0
+  Segoe UI               h    0 w 400 pf 00 cs   1 -> Arial                  height 18 weight 400 TrueType cs 0
+  Tahoma                 h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Tahoma                 h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Tahoma                 h  -13 w 400 pf 00 cs   1 -> Arial                  height 16 weight 400 TrueType cs 0
+  Tahoma                 h  -16 w 400 pf 00 cs   1 -> Arial                  height 18 weight 400 TrueType cs 0
+  Tahoma                 h  -20 w 400 pf 00 cs   1 -> Arial                  height 23 weight 400 TrueType cs 0
+  Tahoma                 h  -27 w 400 pf 00 cs   1 -> Arial                  height 32 weight 400 TrueType cs 0
+  Tahoma                 h    0 w 400 pf 00 cs   1 -> Arial                  height 18 weight 400 TrueType cs 0
+  Verdana                h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Verdana                h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Microsoft Sans Serif   h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Microsoft Sans Serif   h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Calibri                h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Calibri                h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Trebuchet MS           h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Trebuchet MS           h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Consolas               h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Consolas               h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Lucida Console         h  -11 w 400 pf 00 cs   1 -> Lucida Console         height 11 weight 400 TrueType cs 0
+  Lucida Console         h  -12 w 400 pf 00 cs   1 -> Lucida Console         height 12 weight 400 TrueType cs 0
+  Cambria                h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Cambria                h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Georgia                h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Georgia                h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Helv                   h  -11 w 400 pf 00 cs   1 -> Helv                   height 13 weight 400 raster cs 0
+  Helv                   h  -12 w 400 pf 00 cs   1 -> Helv                   height 13 weight 400 raster cs 0
+  Tms Rmn                h  -11 w 400 pf 00 cs   1 -> Tms Rmn                height 13 weight 400 raster cs 0
+  Tms Rmn                h  -12 w 400 pf 00 cs   1 -> Tms Rmn                height 13 weight 400 raster cs 0
+  Roboto                 h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Roboto                 h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  Arial                  h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Arial                  h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  MS Sans Serif          h  -11 w 400 pf 00 cs   1 -> MS Sans Serif          height 13 weight 400 raster cs 0
+  MS Sans Serif          h  -12 w 400 pf 00 cs   1 -> MS Sans Serif          height 13 weight 400 raster cs 0
+  Marlett                h  -11 w 400 pf 00 cs   1 -> Marlett                height 11 weight 500 TrueType cs 2
+  Marlett                h  -12 w 400 pf 00 cs   1 -> Marlett                height 12 weight 500 TrueType cs 2
+  Segoe UI Symbol        h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+  Segoe UI Symbol        h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+                         h  -11 w 400 pf 00 cs   1 -> Arial                  height 14 weight 400 TrueType cs 0
+                         h  -12 w 400 pf 00 cs   1 -> Arial                  height 15 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -12 w 400 pf 22 cs   0 -> Arial                  height 15 weight 400 TrueType cs 0
+  MS Shell Dlg 2         h  -12 w 700 pf 00 cs   1 -> Arial                  height 15 weight 700 TrueType cs 0
+  MS Shell Dlg 2         h  -12 w 400 pf 22 cs 162 -> Arial                  height 15 weight 400 TrueType cs 162
+  Segoe UI               h  -12 w 400 pf 22 cs   0 -> Arial                  height 15 weight 400 TrueType cs 0
+  Segoe UI               h  -12 w 700 pf 00 cs   1 -> Arial                  height 15 weight 700 TrueType cs 0
+  Segoe UI               h  -12 w 400 pf 22 cs 162 -> Arial                  height 15 weight 400 TrueType cs 162
+  Tahoma                 h  -12 w 400 pf 22 cs   0 -> Arial                  height 15 weight 400 TrueType cs 0
+  Tahoma                 h  -12 w 700 pf 00 cs   1 -> Arial                  height 15 weight 700 TrueType cs 0
+  Tahoma                 h  -12 w 400 pf 22 cs 162 -> Arial                  height 15 weight 400 TrueType cs 162

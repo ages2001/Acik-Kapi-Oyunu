@@ -1,0 +1,409 @@
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=09c82000
+  tid 150 teb 7ff7a000 stack 9d1f000-9d20000 eip +cc27 esp 9d1fd38 ebp 9d1fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1e9b REXSHIM.DLL+112591 REXSHIM.DLL+1e9b
+  tid 146 teb 7ff7b000 stack 9c9d000-9ca0000 eip +cc27 esp 9c9fcb8 ebp 9c9fd30
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+  tid 189 teb 7ff7c000 stack 9c1f000-9c20000 eip +cc27 esp 9c1fd38 ebp 9c1fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b
+  tid 193 teb 7ff7d000 stack 9b7c000-9b80000 eip +cc27 esp 9b7ff74 ebp 9b7ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7e56c REXSHIM.DLL+7e940
+  tid 147 teb 7ff7e000 stack 9aff000-9b00000 eip +cc17 esp 9affc30 ebp e1060
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+106c77 VK_SWI~1.DLL+3504dd VK_SWI~1.DLL+34f9bc VK_SWI~1.DLL+34f9a0 VK_SWI~1.DLL+34f843 VK_SWI~1.DLL+33674c +ce37 +ce3f
+  tid 148 teb 7ff7f000 stack 9a7f000-9a80000 eip +cc27 esp 9a7ff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+105a7a REXSHIM.DLL+106641
+  tid 149 teb 7ffe5000 stack 99fe000-9a00000 eip +cc27 esp 99ffc68 ebp 99ffd40
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 KERNEL32.dll+1a264
+  tid 152 teb 7ffe6000 stack 997f000-9980000 eip +cc27 esp 997fd38 ebp 997fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1e9b REXSHIM.DLL+112591 REXSHIM.DLL+1e9b
+  tid 119 teb 7ffe7000 stack 98ff000-9900000 eip +cc27 esp 98ffd38 ebp 98ffdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b
+  tid 154 teb 7ffe8000 stack 987f000-9880000 eip +cc27 esp 987fca8 ebp 987fd20
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+  tid 196 teb 7ffe9000 stack 974c000-9750000 eip +cc27 esp 974fe0c ebp 974ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16b179 +ce37 +ce3f
+  tid 140 teb 7ffea000 stack 968f000-9690000 eip +cc27 esp 968ff0c ebp 968ffb4
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7
+  tid 120 teb 7ffeb000 stack 856f000-8570000 eip +cc27 esp 856ff9c ebp 856ffec
+     
+  tid 105 teb 7ffee000 stack 8800000-8c00000 eip +cc27 esp 8bff908 ebp 8bff980
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1e9b REXSHIM.DLL+40bb4
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=0a9da000
+  tid 187 teb 7ff77000 stack a45c000-a460000 eip 771acc27 esp a45fc88 ebp a45fd60
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+33591e3 KERNEL32.dll+1a264 Code.exe+3358fac Code.exe+14429f5 Code.exe+1971401 Code.exe+1971008 Code.exe+141b54c Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+1436bfa Code.exe+335adad Code.exe+142d028 Code.exe+142d01d Code.exe+142d164 Code.exe+1415e57
+  tid 188 teb 7ff78000 stack a3dc000-a3e0000 eip 771acc27 esp a3dfd38 ebp a3dfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 Code.exe+362e938 Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad Code.exe+2509f85 Code.exe+1415e57
+  tid 230 teb 7ff79000 stack a32f000-a330000 eip 771acc27 esp a32ff68 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+  tid 177 teb 7ff7a000 stack a2af000-a2b0000 eip 771acc17 esp a2afc30 ebp dfc70
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXCORE.DLL+6183 ffmpeg.dll+a02ad ffmpeg.dll+9f78c ffmpeg.dll+9f770 Code.exe+1977bd6 Code.exe+805f716
+  tid 178 teb 7ff7b000 stack a22f000-a230000 eip 771acc27 esp a22ff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+  tid 181 teb 7ff7c000 stack a1a0000-a1b0000 eip 771acc27 esp a1aff6c ebp a1affec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+  tid 182 teb 7ff7d000 stack a10c000-a110000 eip 771acc27 esp a10fe0c ebp a10ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1
+  tid 184 teb 7ff7e000 stack a06f000-a070000 eip 771acc27 esp a06fd38 ebp a06fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 Code.exe+335adad Code.exe+362e938 Code.exe+1f7d956 Code.exe+1f7d97a Code.exe+250a241 Code.exe+335adad Code.exe+195df2b Code.exe+195df35 Code.exe+250a045 Code.exe+1415e57 Code.exe+335adfd Code.exe+335adfd
+  tid 185 teb 7ff7f000 stack 9fec000-9ff0000 eip 771acc27 esp 9feff74 ebp 9feffec
+     KERNEL32.dll+1a264
+  tid 195 teb 7ffe5000 stack 9f6d000-9f70000 eip 771acc27 esp 9f6fd38 ebp 9f6fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+339013b Code.exe+1436d7e Code.exe+33903b2 Code.exe+362e938 Code.exe+335adfd Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad Code.exe+250a045 Code.exe+1415e57
+  tid 143 teb 7ffe6000 stack 9eea000-9ef0000 eip 771acc27 esp 9eefc68 ebp 9eefd40
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+33591e3 KERNEL32.dll+1a264 Code.exe+3358fac Code.exe+1971008 Code.exe+141b54c Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+36ff3e9 Code.exe+144216c Code.exe+1442196 Code.exe+142d028 Code.exe+142d01d Code.exe+17d9ea5 Code.exe+142d164 Code.exe+1415e57
+  tid 160 teb 7ffe7000 stack 9e6b000-9e70000 eip 771acc27 esp 9e6fd38 ebp 9e6fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 Code.exe+362e938 Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad Code.exe+2509f85 Code.exe+1415e57 Code.exe+340b2a4 Code.exe+340b2a4
+  tid 165 teb 7ffe8000 stack 9deb000-9df0000 eip 771acc27 esp 9defd38 ebp 9defdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 Code.exe+362e938 Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad Code.exe+250a045 Code.exe+1415e57 Code.exe+340b2a4 Code.exe+340b2a4
+  tid 161 teb 7ffe9000 stack 9d6f000-9d70000 eip 771acc27 esp 9d6fca8 ebp 9d6fd20
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+3366031 Code.exe+1971737 Code.exe+341e075 Code.exe+1971008 Code.exe+19707f0 Code.exe+1405770 Code.exe+36ff3e9 Code.exe+144124c Code.exe+36ff3e9 Code.exe+340b2a4 Code.exe+2d66261 Code.exe+144216c Code.exe+1442196 Code.exe+142d028 Code.exe+142d01d Code.exe+1f79d7a Code.exe+142d164 Code.exe+1415e57
+  tid 157 teb 7ffea000 stack 9caf000-9cb0000 eip 771acc27 esp 9caff0c ebp 9caffb4
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+19d2da1
+  tid 151 teb 7ffeb000 stack 856f000-8570000 eip 771acc27 esp 856ff9c ebp 856ffec
+     
+  tid 194 teb 7ffee000 stack 8800000-8c00000 eip 771acc27 esp 8bff988 ebp 8bffa00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+1971737 Code.exe+341e0c0 Code.exe+1971008 Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+1422490 Code.exe+14224a6 Code.exe+1422400 Code.exe+129fc4a Code.exe+340b493 Code.exe+129fc3e Code.exe+335adad Code.exe+1414ad5 Code.exe+1185cf Code.exe+3180b5 Code.exe+318dfe Code.exe+315725 Code.exe+340b493 Code.exe+340b2a4 Code.exe+340b493 Code.exe+1963b09 Code.exe+335adad Code.exe+315998 Code.exe+11675c Code.exe+1163b1
+=== C:\PROGRA~1\MICROS~4\CODE.EXE  cr3=118de000
+  tid 202 teb 7ff5d000 stack d25f000-d260000 eip ntdll.dll+cc27 esp d25ff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9934 KERNEL32.dll+e81c REXCORE.DLL+99ab KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 127 teb 7ff5e000 stack d0bc000-d0c0000 eip ntdll.dll+cc27 esp d0bfc88 ebp d0bfd60
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 CODE.EXE+33591e3 KERNEL32.dll+1a264 CODE.EXE+3358fac CODE.EXE+14429f5 CODE.EXE+1971401 CODE.EXE+1971008 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+1436bfa CODE.EXE+335adad CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+142d164 CODE.EXE+1415e57 CODE.EXE+340b2a4 KERNEL32.dll+19171 CODE.EXE+340b2a4
+  tid 346 teb 7ff5f000 stack cffd000-d000000 eip ntdll.dll+cc17 esp cfffedc ebp a05b4b0
+     KERNEL32.dll+1a3ac RXRPCRT4.DLL+35a03 REXSHIM.DLL+1268ea RXRPCRT4.DLL+3bb53 RXRPCRT4.DLL+2f596 KERNEL32.dll+19171
+  tid 350 teb 7ff60000 stack ce7d000-ce80000 eip ntdll.dll+cc17 esp ce7fcec ebp 9ff12c0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+126eb5 CODE.EXE+c00102 USER32.dll+18324 REXSHIM.DLL+16abc3 CODE.EXE+1f7c94c CODE.EXE+1f7c959 CODE.EXE+1f7c966 CODE.EXE+2978391 CODE.EXE+1f7c8d5 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a105 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 352 teb 7ff61000 stack cd7f000-cd80000 eip ntdll.dll+cc27 esp cd7fd38 ebp cd7fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 REXSHIM.DLL+1e9b CODE.EXE+362e938 CODE.EXE+335adfd CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a045 CODE.EXE+1415e57 CODE.EXE+1f7dfec KERNEL32.dll+19171 CODE.EXE+1f7dfec
+  tid 351 teb 7ff62000 stack cdff000-ce00000 eip ntdll.dll+cc27 esp cdffd38 ebp cdffdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+362e938 REXSHIM.DLL+112591 CODE.EXE+1f7d956 CODE.EXE+1f7d97a CODE.EXE+250a241 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+195df2b CODE.EXE+195df35 CODE.EXE+250a045 CODE.EXE+1415e57 REXSHIM.DLL+1e9b KERNEL32.dll+19171 REXSHIM.DLL+1e9b
+  tid 283 teb 7ff63000 stack ccff000-cd00000 eip ntdll.dll+cc27 esp ccffd38 ebp ccffdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+335adfd CODE.EXE+33903b2 REXSHIM.DLL+1e9b CODE.EXE+336d917 CODE.EXE+336d921 REXSHIM.DLL+1e9b CODE.EXE+362e938 CODE.EXE+335adfd CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+2509f85 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 310 teb 7ff64000 stack cc7f000-cc80000 eip ntdll.dll+cc27 esp cc7fd38 ebp cc7fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362ecbb REXSHIM.DLL+1e9b CODE.EXE+362e938 CODE.EXE+1fc733e REXSHIM.DLL+1e9b CODE.EXE+35171b2 CODE.EXE+35171bc REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a085 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 354 teb 7ff65000 stack c23f000-c240000 eip ntdll.dll+cc27 esp c23fd38 ebp c23fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+340b2a4 CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+335adad ntdll.dll+1608f REXSHIM.DLL+1e9b REXSHIM.DLL+112a89 CODE.EXE+362e938 REXSHIM.DLL+111f9b REXSHIM.DLL+112591 CODE.EXE+1f7bf09 CODE.EXE+1f7bf16 CODE.EXE+250a241 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+195df2b CODE.EXE+195df35 CODE.EXE+2509fc5 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 311 teb 7ff66000 stack c0ff000-c100000 eip ntdll.dll+cc27 esp c0fff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9934 KERNEL32.dll+e81c REXCORE.DLL+99ab KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 205 teb 7ff67000 stack c05f000-c060000 eip ntdll.dll+cc17 esp c05fe4c ebp a02f100
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+58504 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 240 teb 7ff68000 stack bfda000-bfe0000 eip ntdll.dll+cc27 esp bfdfec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+216e CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 273 teb 7ff69000 stack bf5c000-bf60000 eip ntdll.dll+cc17 esp bf5fd34 ebp a051c20
+     KERNEL32.dll+1a3ac CODE.EXE+1f46800 KERNEL32.dll+1a2bb REXSHIM.DLL+108608 VSCODE~1.NOD+4acb VSCODE~1.NOD+53ff VSCODE~1.NOD+41db REXSHIM.DLL+12c437 KERNEL32.dll+e6ef VSCODE~1.NOD+48fd CODE.EXE+335646e VSCODE~1.NOD+4180 CODE.EXE+1f46f2b CODE.EXE+1e8bfed KERNEL32.dll+1a1e1 REXSHIM.DLL+1ba8 REXSHIM.DLL+2051 REXSHIM.DLL+213d CODE.EXE+1e8bead CODE.EXE+1f6e256 CODE.EXE+1f6e4bf CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 226 teb 7ff6a000 stack bedc000-bee0000 eip ntdll.dll+cc27 esp bedfec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+216e CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 183 teb 7ff6b000 stack be5b000-be60000 eip ntdll.dll+cc27 esp be5fec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+216e CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 279 teb 7ff6c000 stack bdcf000-bdd0000 eip ntdll.dll+cc27 esp bdcff08 ebp bdcff48
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+1954920 CODE.EXE+250245 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 292 teb 7ff6d000 stack bd4f000-bd50000 eip ntdll.dll+cc27 esp bd4fb34 ebp bd4fcbc
+     KERNEL32.dll+1a264 USER32.dll+2127c KERNEL32.dll+1a1e1 USER32.dll+1d122 REXSHIM.DLL+126eb5 REXSHIM.DLL+1e9b CODE.EXE+336c9db CODE.EXE+336c45f CODE.EXE+33641cd CODE.EXE+341a751 CODE.EXE+33641cd CODE.EXE+341a751 CODE.EXE+34180aa CODE.EXE+34180b5 CODE.EXE+33580b9 CODE.EXE+335fde8 REXSHIM.DLL+16abc3 CODE.EXE+3357e2f CODE.EXE+1971401 CODE.EXE+1971008 CODE.EXE+335fde8 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c ole32.dll+109a5 CODE.EXE+1436bfa CODE.EXE+335adad CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 239 teb 7ff6e000 stack bccd000-bcd0000 eip ntdll.dll+c3bb esp bccfdfc ebp bccffec
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec REXSHIM.DLL+164da8 ntdll.dll+5df4 SHLWAPI.dll+375b6 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 314 teb 7ff6f000 stack bc4c000-bc50000 eip ntdll.dll+cc27 esp bc4ff74 ebp bc4ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7e56c REXSHIM.DLL+7e940 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 282 teb 7ff70000 stack bb9f000-bba0000 eip ntdll.dll+cc27 esp bb9ff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9934 KERNEL32.dll+e81c REXCORE.DLL+99ab KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 274 teb 7ff71000 stack babc000-bac0000 eip ntdll.dll+cc27 esp babfd38 ebp babfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+2d5fd0f REXSHIM.DLL+1e9b CODE.EXE+362e938 CODE.EXE+d72b0a REXSHIM.DLL+1e9b CODE.EXE+35171b2 CODE.EXE+35171bc REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a0c5 CODE.EXE+1415e57 CODE.EXE+340b2a4 KERNEL32.dll+19171 CODE.EXE+340b2a4
+  tid 266 teb 7ff72000 stack ba1f000-ba20000 eip ntdll.dll+cc27 esp ba1fe70 ebp 9c97c40
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+2190 CODE.EXE+1416f37 CODE.EXE+1416e99 CODE.EXE+16a5c16 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 268 teb 7ff73000 stack b99c000-b9a0000 eip ntdll.dll+cc27 esp b99fd38 ebp b99fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 REXSHIM.DLL+1e9b CODE.EXE+362e938 REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 269 teb 7ff74000 stack b91f000-b920000 eip ntdll.dll+cc27 esp b91fd38 ebp b91fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+339013b CODE.EXE+1436d7e CODE.EXE+33903b2 REXSHIM.DLL+1e9b CODE.EXE+362e938 CODE.EXE+335adfd CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 270 teb 7ff75000 stack b89c000-b8a0000 eip ntdll.dll+cc27 esp b89fd38 ebp b89fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 REXSHIM.DLL+1e9b CODE.EXE+362e938 REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 271 teb 7ff76000 stack b810000-b820000 eip ntdll.dll+cc27 esp b81ff6c ebp b81ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1046ab KERNEL32.dll+19171
+  tid 327 teb 7ff77000 stack b1fe000-b200000 eip ntdll.dll+cc17 esp b1ffcec ebp 9ff5710
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d REXSHIM.DLL+126eb5 USER32.dll+18324 REXSHIM.DLL+16abc3 CODE.EXE+1f7c94c CODE.EXE+1f7c959 CODE.EXE+1f7c966 CODE.EXE+2172ee6 CODE.EXE+1f7c8d5 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a105 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 323 teb 7ff78000 stack b17f000-b180000 eip ntdll.dll+cc17 esp b17fc30 ebp a05ecb0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+106c77 REXCORE.DLL+5991 REXCORE.DLL+6183 ntdll.dll+1608f KERNEL32.dll+e5d3 KERNEL32.dll+e5d3 CODE.EXE+1977bd6 CODE.EXE+805f716 ntdll.dll+5df4 usp10.dll+1f656 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 322 teb 7ff79000 stack b0ff000-b100000 eip ntdll.dll+cc27 esp b0fff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+105a7a REXSHIM.DLL+106641 KERNEL32.dll+19171
+  tid 321 teb 7ff7a000 stack b07f000-b080000 eip ntdll.dll+cc27 esp b07ff68 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+638e7 KERNEL32.dll+19171
+  tid 225 teb 7ff7b000 stack a5df000-a5e0000 eip ntdll.dll+cc27 esp a5dff48 ebp 76a17e26
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9934 KERNEL32.dll+e81c REXCORE.DLL+99ab KERNEL32.dll+e81c KERNEL32.dll+19171 KERNEL32.dll+e81c
+  tid 203 teb 7ff7c000 stack a3ae000-a3b0000 eip ntdll.dll+cc27 esp a3afe94 ebp 9c70984
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+216e CODE.EXE+19549a1 CODE.EXE+1f5f6b3 CODE.EXE+372e276 CODE.EXE+372dbf7 CODE.EXE+3705411 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 208 teb 7ff7d000 stack a32d000-a330000 eip ntdll.dll+cc27 esp a32fe94 ebp 9c70984
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+216e CODE.EXE+19549a1 CODE.EXE+1f5f6b3 CODE.EXE+372e276 CODE.EXE+372dbf7 CODE.EXE+3705411 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 209 teb 7ff7e000 stack a2ae000-a2b0000 eip ntdll.dll+cc27 esp a2afe94 ebp 9c70984
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+20ed REXSHIM.DLL+216e CODE.EXE+19549a1 CODE.EXE+1f5f6b3 CODE.EXE+372e276 CODE.EXE+372dbf7 CODE.EXE+3705411 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 210 teb 7ff7f000 stack a22d000-a230000 eip ntdll.dll+cc27 esp a22f644 ebp 3c00cfc3
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 REXSHIM.DLL+9404 CODE.EXE+19555d9 CODE.EXE+1f619e2 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 52 teb 7ffe5000 stack 9f8c000-9f90000 eip ntdll.dll+cc27 esp 9f8fe0c ebp 9f8ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16b179 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 216 teb 7ffe6000 stack 9a2f000-9a30000 eip ntdll.dll+cc27 esp 9a2fcb8 ebp 9a2fd30
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+3366031 CODE.EXE+1971737 CODE.EXE+341e075 CODE.EXE+1971008 CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+1436bfa CODE.EXE+335adad CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+142d164 CODE.EXE+1415e57 REXSHIM.DLL+1e9b KERNEL32.dll+19171 REXSHIM.DLL+1e9b
+  tid 218 teb 7ffe7000 stack 99ad000-99b0000 eip ntdll.dll+cc27 esp 99afc68 ebp 99afd40
+     KERNEL32.dll+1a264 CODE.EXE+336c169 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 CODE.EXE+33591e3 KERNEL32.dll+1a264 CODE.EXE+34180b5 CODE.EXE+3358fac CODE.EXE+1971008 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+340b2e1 KERNEL32.dll+19c4c CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+d44865 CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 222 teb 7ffe8000 stack 992c000-9930000 eip ntdll.dll+cc27 esp 992fd38 ebp 992fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+362e8c8 REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a045 CODE.EXE+1415e57 REXSHIM.DLL+1e9b KERNEL32.dll+19171 REXSHIM.DLL+1e9b
+  tid 221 teb 7ffe9000 stack 98ad000-98b0000 eip ntdll.dll+cc27 esp 98afd38 ebp 98afdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 REXSHIM.DLL+1e9b CODE.EXE+362e938 REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+2509f85 CODE.EXE+1415e57 CODE.EXE+340b2a4 CODE.EXE+340b493 KERNEL32.dll+19171 CODE.EXE+340b493 CODE.EXE+340b2a4
+  tid 223 teb 7ffea000 stack 982b000-9830000 eip ntdll.dll+cc27 esp 982fd38 ebp 982fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+362e8c8 REXSHIM.DLL+1e9b CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad REXSHIM.DLL+1e9b CODE.EXE+250a045 CODE.EXE+1415e57 CODE.EXE+340b2a4 CODE.EXE+340b493 KERNEL32.dll+19171 CODE.EXE+340b493 CODE.EXE+340b2a4
+  tid 224 teb 7ffeb000 stack 97af000-97b0000 eip ntdll.dll+cc27 esp 97afc98 ebp 97afd10
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+1971737 CODE.EXE+341e0c0 CODE.EXE+1971008 CODE.EXE+19707f0 CODE.EXE+1405770 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+340b493 CODE.EXE+340b2a4 CODE.EXE+2d66261 CODE.EXE+144216c CODE.EXE+1442196 KERNEL32.dll+19c4c CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+1f79d7a CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 291 teb 7ffec000 stack 971f000-9720000 eip ntdll.dll+cc27 esp 971ff0c ebp 971ffb4
+     KERNEL32.dll+1a264 CODE.EXE+340cf50 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 CODE.EXE+19d2da1 KERNEL32.dll+19171
+  tid 290 teb 7ffed000 stack 3bf000-3c0000 eip ntdll.dll+cc27 esp 3bff9c ebp 3bffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 254 teb 7ffee000 stack 8800000-8c00000 eip ntdll.dll+c907 esp 8bff758 ebp 8bff778
+     KERNEL32.dll+19f34 CODE.EXE+1954902 CODE.EXE+250409 CODE.EXE+24c186 CODE.EXE+3364b5d CODE.EXE+250563 CODE.EXE+34185ae CODE.EXE+333de2b CODE.EXE+341a253 USER32.dll+18324 REXSHIM.DLL+16abc3 CODE.EXE+3357da9 CODE.EXE+1971401 CODE.EXE+1971008 CODE.EXE+335fde8 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+1442086 CODE.EXE+1d3c61 CODE.EXE+d423a9 CODE.EXE+d4239e CODE.EXE+d440ce CODE.EXE+d3f632 CODE.EXE+16ed41c CODE.EXE+1185cf CODE.EXE+317e77 CODE.EXE+3192b9 CODE.EXE+145c708 CODE.EXE+318e1e CODE.EXE+315725 REXSHIM.DLL+1e9b CODE.EXE+340b493 CODE.EXE+340b2a4 CODE.EXE+340b493 CODE.EXE+1963b09 REXSHIM.DLL+40bb4 CODE.EXE+335adad CODE.EXE+315998 CODE.EXE+11675c CODE.EXE+1163b1
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=11c99000
+  tid 392 teb 7ff79000 stack 2ac7f000-2ac80000 eip ntdll.dll+cc27 esp 2ac7fd38 ebp 2ac7fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+340b2a4 Code.exe+1436d7e Code.exe+335adad ntdll.dll+1608f REXSHIM.DLL+112a89 Code.exe+362e8c8 REXSHIM.DLL+111f9b REXSHIM.DLL+112591 Code.exe+1f7bf09 Code.exe+1f7bf16 Code.exe+250a241 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+195df2b Code.exe+195df35 Code.exe+250a085 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 329 teb 7ff7a000 stack 9dbf000-9dc0000 eip ntdll.dll+cc27 esp 9dbfcc8 ebp 9dbfd40
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+3366031 Code.exe+1971737 Code.exe+341e075 Code.exe+1971008 Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+335adad Code.exe+36ff3e9 Code.exe+120b4b1 Code.exe+120b4a6 Code.exe+1415e57 Code.exe+340b2a4 KERNEL32.dll+19171 Code.exe+340b2a4
+  tid 330 teb 7ff7b000 stack a88f000-a890000 eip ntdll.dll+cc27 esp a88fcb8 ebp a88fd30
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+3366031 Code.exe+1971737 Code.exe+341e075 Code.exe+1971008 Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+1436bfa Code.exe+335adad Code.exe+142d028 Code.exe+142d01d Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 331 teb 7ff7c000 stack a6ec000-a6f0000 eip ntdll.dll+cc27 esp a6eff74 ebp a6effec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7e56c REXSHIM.DLL+7e940 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 332 teb 7ff7d000 stack a64f000-a650000 eip ntdll.dll+cc17 esp a64fc30 ebp d4050
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+106c77 ntdll.dll+1608f REXCORE.DLL+6183 ntdll.dll+1608f ffmpeg.dll+a02ad ffmpeg.dll+9f78c ffmpeg.dll+9f770 KERNEL32.dll+e5d3 ntdll.dll+1608f Code.exe+1977bd6 Code.exe+805f716 ntdll.dll+5df4 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 333 teb 7ff7e000 stack a5cc000-a5d0000 eip ntdll.dll+cc27 esp a5cfe0c ebp a5cffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16b179 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f Code.exe+33a3d52 Code.exe+33a3d52 Code.exe+33a71d1 KERNEL32.dll+19171
+  tid 334 teb 7ff7f000 stack a54f000-a550000 eip ntdll.dll+cc27 esp a54ff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+105a7a REXSHIM.DLL+106641 KERNEL32.dll+19171
+  tid 335 teb 7ffe5000 stack a4cf000-a4d0000 eip ntdll.dll+cc27 esp a4cfd38 ebp a4cfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+362e938 REXSHIM.DLL+112591 Code.exe+1f7d956 Code.exe+1f7d97a Code.exe+250a241 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+195df2b Code.exe+195df35 Code.exe+250a045 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 336 teb 7ffe6000 stack a44e000-a450000 eip ntdll.dll+cc27 esp a44fc68 ebp a44fd40
+     KERNEL32.dll+1a264 Code.exe+336c169 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 Code.exe+33591e3 KERNEL32.dll+1a264 Code.exe+34180b5 Code.exe+3358fac Code.exe+1971008 Code.exe+141b54c Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+36ff3e9 Code.exe+144216c Code.exe+1442196 KERNEL32.dll+19c4c Code.exe+142d028 Code.exe+142d01d Code.exe+17d9ea5 Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 337 teb 7ffe7000 stack a3cf000-a3d0000 eip ntdll.dll+cc27 esp a3cfd38 ebp a3cfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+362e938 REXSHIM.DLL+112591 Code.exe+1f7d956 Code.exe+1f7d97a Code.exe+250a241 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+195df2b Code.exe+195df35 Code.exe+2509f85 Code.exe+1415e57 Code.exe+340b2a4 KERNEL32.dll+19171 Code.exe+340b2a4
+  tid 339 teb 7ffe8000 stack a34f000-a350000 eip ntdll.dll+cc27 esp a34fd38 ebp a34fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+362e8c8 REXSHIM.DLL+1e9b Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+250a045 Code.exe+1415e57 Code.exe+340b2a4 KERNEL32.dll+19171 Code.exe+340b2a4
+  tid 338 teb 7ffe9000 stack a2cf000-a2d0000 eip ntdll.dll+cc27 esp a2cfca8 ebp a2cfd20
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+3366031 Code.exe+1971737 Code.exe+341e075 Code.exe+1971008 Code.exe+19707f0 Code.exe+1405770 Code.exe+36ff3e9 Code.exe+144124c Code.exe+36ff3e9 Code.exe+340b2a4 Code.exe+2d66261 Code.exe+144216c Code.exe+1442196 KERNEL32.dll+19c4c Code.exe+142d028 Code.exe+142d01d Code.exe+1f79d7a Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 340 teb 7ffea000 stack 9cbf000-9cc0000 eip ntdll.dll+cc27 esp 9cbff0c ebp 9cbffb4
+     KERNEL32.dll+1a264 Code.exe+340cf50 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 Code.exe+19d2da1 KERNEL32.dll+19171
+  tid 342 teb 7ffeb000 stack 856f000-8570000 eip ntdll.dll+cc27 esp 856ff9c ebp 856ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 344 teb 7ffec000 stack 35f000-360000 eip ntdll.dll+cc27 esp 35ff6c ebp 35ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9abc USER32.dll+d288 KERNEL32.dll+19171 USER32.dll+d288
+  tid 345 teb 7ffed000 stack 2df000-2e0000 eip ntdll.dll+c3bb esp 2dff88 ebp 2dffec
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec REXCORE.DLL+b73b KERNEL32.dll+19171
+  tid 326 teb 7ffee000 stack 8800000-8c00000 eip Code.exe+2673b0 esp 8bff754 ebp 8bff784
+     Code.exe+fba538 Code.exe+1cee56 Code.exe+1cee16 Code.exe+8c5bbd Code.exe+1c6ea97 Code.exe+1542062 Code.exe+154335e Code.exe+1543305 Code.exe+3364b5d Code.exe+1541fe1 Code.exe+34185ae Code.exe+341ca7e Code.exe+3413cf9 KERNEL32.dll+1a264 Code.exe+1971737 Code.exe+341e01c Code.exe+1971008 Code.exe+19707f0 Code.exe+335adad Code.exe+36ff3e9 Code.exe+144124c Code.exe+142a56a Code.exe+3378668 Code.exe+17db3d5 Code.exe+17db3c9 Code.exe+340cf50 Code.exe+1414ad5 Code.exe+1185cf Code.exe+3180b5 Code.exe+318dfe USER32.dll+183b7 Code.exe+315725 REXSHIM.DLL+1e9b Code.exe+340b493 Code.exe+340b2a4 Code.exe+340b493 Code.exe+1963b09 REXSHIM.DLL+40bb4 Code.exe+335adad Code.exe+315998 Code.exe+11675c Code.exe+1163b1
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=12736000
+  tid 347 teb 7ff77000 stack a46c000-a470000 eip ntdll.dll+cc27 esp a46fc88 ebp a46fd60
+     KERNEL32.dll+1a264 Code.exe+336c169 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 Code.exe+33591e3 KERNEL32.dll+1a264 Code.exe+34180b5 Code.exe+3358fac Code.exe+14429f5 Code.exe+1971401 Code.exe+1971008 Code.exe+141b54c Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+1436bfa Code.exe+335adad Code.exe+142d028 Code.exe+142d01d Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 348 teb 7ff78000 stack a3ef000-a3f0000 eip ntdll.dll+cc27 esp a3efd38 ebp a3efdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+335adfd Code.exe+33903b2 REXSHIM.DLL+1e9b Code.exe+336d917 Code.exe+336d921 REXSHIM.DLL+1e9b Code.exe+362e938 Code.exe+335adfd Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+2509f85 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 355 teb 7ff79000 stack a33c000-a340000 eip ntdll.dll+cc27 esp a33fe0c ebp a33ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+16b179 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 358 teb 7ff7a000 stack a29f000-a2a0000 eip ntdll.dll+cc17 esp a29fc30 ebp de510
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+106c77 ntdll.dll+1608f REXCORE.DLL+6183 ntdll.dll+1608f ffmpeg.dll+a02ad ffmpeg.dll+9f78c ffmpeg.dll+9f770 KERNEL32.dll+e5d3 ntdll.dll+1608f Code.exe+1977bd6 Code.exe+805f716 ntdll.dll+5df4 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 359 teb 7ff7b000 stack a21f000-a220000 eip ntdll.dll+cc27 esp a21ff68 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+638e7 KERNEL32.dll+19171
+  tid 360 teb 7ff7c000 stack a19f000-a1a0000 eip ntdll.dll+cc27 esp a19ff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+105a7a REXSHIM.DLL+106641 KERNEL32.dll+19171
+  tid 297 teb 7ff7d000 stack a110000-a120000 eip ntdll.dll+cc27 esp a11ff6c ebp a11ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1046ab KERNEL32.dll+19171
+  tid 298 teb 7ff7e000 stack a07c000-a080000 eip ntdll.dll+cc27 esp a07ff74 ebp a07ffec
+     KERNEL32.dll+1a264 REXSHIM.DLL+7e940 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 299 teb 7ff7f000 stack 9ffd000-a000000 eip ntdll.dll+cc27 esp 9fffd38 ebp 9fffdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 REXSHIM.DLL+1e9b Code.exe+362e938 REXSHIM.DLL+1e9b Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+250a045 Code.exe+1415e57 Code.exe+335adfd KERNEL32.dll+19171 Code.exe+335adfd
+  tid 300 teb 7ffe5000 stack 9f7f000-9f80000 eip ntdll.dll+cc27 esp 9f7fd38 ebp 9f7fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+339013b Code.exe+1436d7e Code.exe+33903b2 REXSHIM.DLL+1e9b Code.exe+362e938 Code.exe+335adfd Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+250a045 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 301 teb 7ffe6000 stack 9efa000-9f00000 eip ntdll.dll+cc27 esp 9effc68 ebp 9effd40
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 Code.exe+33591e3 KERNEL32.dll+1a264 Code.exe+3358fac Code.exe+1971008 Code.exe+141b54c Code.exe+19707f0 ntdll.dll+1608f Code.exe+36ff3e9 Code.exe+144124c Code.exe+36ff3e9 Code.exe+144216c Code.exe+1442196 KERNEL32.dll+19c4c Code.exe+142d028 Code.exe+142d01d Code.exe+17d9ea5 Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 302 teb 7ffe7000 stack 9e7c000-9e80000 eip ntdll.dll+cc27 esp 9e7fd38 ebp 9e7fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 REXSHIM.DLL+1e9b Code.exe+362e938 REXSHIM.DLL+1e9b Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+2509f85 Code.exe+1415e57 Code.exe+340b2a4 KERNEL32.dll+19171 Code.exe+340b2a4
+  tid 303 teb 7ffe8000 stack 9dfd000-9e00000 eip ntdll.dll+cc27 esp 9dffd38 ebp 9dffdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+33903b2 REXSHIM.DLL+1e9b Code.exe+362e938 REXSHIM.DLL+1e9b Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+250a045 Code.exe+1415e57 Code.exe+340b2a4 KERNEL32.dll+19171 Code.exe+340b2a4
+  tid 304 teb 7ffe9000 stack 9d7f000-9d80000 eip ntdll.dll+cc27 esp 9d7fc98 ebp 9d7fd10
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+1971737 Code.exe+341e0c0 Code.exe+1971008 Code.exe+19707f0 Code.exe+1405770 Code.exe+36ff3e9 Code.exe+144124c Code.exe+36ff3e9 Code.exe+340b2a4 Code.exe+2d66261 Code.exe+144216c Code.exe+1442196 KERNEL32.dll+19c4c Code.exe+142d028 Code.exe+142d01d Code.exe+1f79d7a Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 306 teb 7ffea000 stack 9cbf000-9cc0000 eip ntdll.dll+cc27 esp 9cbff0c ebp 9cbffb4
+     KERNEL32.dll+1a264 Code.exe+340cf50 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 Code.exe+19d2da1 KERNEL32.dll+19171
+  tid 307 teb 7ffeb000 stack 856f000-8570000 eip ntdll.dll+cc27 esp 856ff9c ebp 856ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 309 teb 7ffec000 stack 35f000-360000 eip ntdll.dll+cc27 esp 35ff6c ebp 35ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9abc USER32.dll+d288 KERNEL32.dll+19171 USER32.dll+d288
+  tid 313 teb 7ffee000 stack 8800000-8c00000 eip ntdll.dll+cc27 esp 8bff988 ebp 8bffa00
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+335765a Code.exe+1436d7e Code.exe+1971737 Code.exe+341e0c0 Code.exe+1971008 Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+1422490 Code.exe+14224a6 Code.exe+1422400 Code.exe+129fc4a Code.exe+340b493 Code.exe+129fc3e Code.exe+335adad REXSHIM.DLL+1e9b Code.exe+1414ad5 Code.exe+1185cf Code.exe+3180b5 Code.exe+318dfe USER32.dll+183b7 Code.exe+315725 REXSHIM.DLL+1e9b Code.exe+340b493 Code.exe+340b2a4 Code.exe+340b493 Code.exe+1963b09 REXSHIM.DLL+40bb4 Code.exe+335adad Code.exe+315998 Code.exe+11675c Code.exe+1163b1
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=136d3000
+  tid 277 teb 7ff73000 stack ab7f000-ab80000 eip 771acc17 esp ab7fd48 ebp d1a90
+     Code.exe+1977bd6 Code.exe+805f716
+  tid 243 teb 7ff74000 stack b0bf000-b0c0000 eip 771acc27 esp b0bff08 ebp b0bff48
+     Code.exe+1954920 Code.exe+250245 Code.exe+195457e Code.exe+3710ea8
+  tid 244 teb 7ff75000 stack b03a000-b040000 eip 771acc27 esp b03fec4 ebp 80598e8
+     Code.exe+19549a1 Code.exe+1f6e3de Code.exe+195457e Code.exe+3710ea8
+  tid 245 teb 7ff76000 stack afba000-afc0000 eip 771acc27 esp afbfec4 ebp 80598e8
+     Code.exe+19549a1 Code.exe+1f6e3de Code.exe+195457e Code.exe+3710ea8
+  tid 246 teb 7ff77000 stack af3a000-af40000 eip 771acc27 esp af3fec4 ebp 80598e8
+     Code.exe+19549a1 Code.exe+1f6e3de Code.exe+195457e Code.exe+3710ea8
+  tid 247 teb 7ff78000 stack aeba000-aec0000 eip 771acc27 esp aebfec4 ebp 80598e8
+     Code.exe+19549a1 Code.exe+1f6e3de Code.exe+195457e Code.exe+3710ea8
+  tid 250 teb 7ff79000 stack a32d000-a330000 eip 771acc27 esp a32fe94 ebp 8634ca4
+     Code.exe+19549a1 Code.exe+1f5f6b3 Code.exe+372e276 Code.exe+372dbf7 Code.exe+3705411 Code.exe+195457e Code.exe+3710ea8
+  tid 251 teb 7ff7a000 stack a2ad000-a2b0000 eip 771acc27 esp a2afe94 ebp 8634ca4
+     Code.exe+19549a1 Code.exe+1f5f6b3 Code.exe+372e276 Code.exe+372dbf7 Code.exe+3705411 Code.exe+195457e Code.exe+3710ea8
+  tid 252 teb 7ff7b000 stack a22d000-a230000 eip 771acc27 esp a22fe94 ebp 8634ca4
+     Code.exe+19549a1 Code.exe+1f5f6b3 Code.exe+372e276 Code.exe+372dbf7 Code.exe+3705411 Code.exe+195457e Code.exe+3710ea8
+  tid 253 teb 7ff7c000 stack a1ad000-a1b0000 eip 771acc27 esp a1af644 ebp 3c00cfc3
+     Code.exe+19555d9 Code.exe+1f619e2 Code.exe+195457e Code.exe+3710ea8
+  tid 255 teb 7ff7d000 stack a0ec000-a0f0000 eip 771acc27 esp a0efe0c ebp a0effec
+     
+  tid 256 teb 7ff7e000 stack a06f000-a070000 eip 771acc27 esp a06fd38 ebp a06fdb0
+     Code.exe+335765a Code.exe+340b493 Code.exe+1436d7e Code.exe+335adfd Code.exe+336d917 Code.exe+336d921 Code.exe+144e595 Code.exe+362e938 Code.exe+335adfd Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad Code.exe+250a045 Code.exe+1415e57 Code.exe+340b493 Code.exe+340b493
+  tid 257 teb 7ff7f000 stack 9fec000-9ff0000 eip 771acc27 esp 9feff74 ebp 9feffec
+     
+  tid 258 teb 7ffe5000 stack 9f6f000-9f70000 eip 771acc27 esp 9f6fd38 ebp 9f6fdb0
+     Code.exe+335765a Code.exe+1436d7e Code.exe+335adad Code.exe+362e938 Code.exe+340cf50 Code.exe+1f7d956 Code.exe+1f7d97a Code.exe+250a241 Code.exe+335adad Code.exe+340cf50 Code.exe+250a045 Code.exe+1415e57
+  tid 259 teb 7ffe6000 stack 9eed000-9ef0000 eip 771acc27 esp 9eefc68 ebp 9eefd40
+     Code.exe+336c169 Code.exe+33591e3 Code.exe+34180b5 Code.exe+3358fac Code.exe+1971008 Code.exe+141b54c Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+340b493 Code.exe+144216c Code.exe+1442196 Code.exe+142d028 Code.exe+142d01d Code.exe+17d9ea5 Code.exe+142d164 Code.exe+1415e57
+  tid 260 teb 7ffe7000 stack 9e6f000-9e70000 eip 771acc27 esp 9e6fd38 ebp 9e6fdb0
+     Code.exe+335765a Code.exe+1436d7e Code.exe+335adad Code.exe+362e938 Code.exe+340cf50 Code.exe+1f7d956 Code.exe+1f7d97a Code.exe+250a241 Code.exe+335adad Code.exe+340cf50 Code.exe+2509f85 Code.exe+1415e57 Code.exe+340b2a4 Code.exe+340b493 Code.exe+340b493 Code.exe+340b2a4
+  tid 261 teb 7ffe8000 stack 9def000-9df0000 eip 771acc27 esp 9defd38 ebp 9defdb0
+     Code.exe+335765a Code.exe+1436d7e Code.exe+362e938 Code.exe+3519ea6 Code.exe+250a475 Code.exe+335adad Code.exe+250a045 Code.exe+1415e57 Code.exe+340b2a4 Code.exe+340b493 Code.exe+340b493 Code.exe+340b2a4
+  tid 262 teb 7ffe9000 stack 9d6f000-9d70000 eip 771acc27 esp 9d6fca8 ebp 9d6fd20
+     Code.exe+335765a Code.exe+3366031 Code.exe+1971737 Code.exe+341e075 Code.exe+1971008 Code.exe+19707f0 Code.exe+1405770 Code.exe+36ff3e9 Code.exe+144124c Code.exe+340b493 Code.exe+340b2a4 Code.exe+2d66261 Code.exe+144216c Code.exe+1442196 Code.exe+142d028 Code.exe+142d01d Code.exe+1f79d7a Code.exe+142d164 Code.exe+1415e57
+  tid 263 teb 7ffea000 stack 9caf000-9cb0000 eip 771acc27 esp 9caff0c ebp 9caffb4
+     Code.exe+340cf50 Code.exe+19d2da1
+  tid 264 teb 7ffeb000 stack 856f000-8570000 eip 771acc27 esp 856ff9c ebp 856ffec
+     WINMM.dll+7060
+  tid 156 teb 7ffee000 stack 8800000-8c00000 eip 771acc27 esp 8bfebf4 ebp 3c00cfc3
+     Code.exe+19555d9 Code.exe+192327c Code.exe+1923a6c Code.exe+340cf50 Code.exe+335adfd Code.exe+335adfd Code.exe+2d7ceef Code.exe+2d8581d Code.exe+2d75ee4 Code.exe+2d71240 Code.exe+33a313b Code.exe+339e9e4 Code.exe+1925a1e Code.exe+335adfd Code.exe+2decc47 Code.exe+194eecd Code.exe+1e41b2 Code.exe+26cbec Code.exe+26d48b Code.exe+26ea81 Code.exe+14bf307 Code.exe+2d7340b Code.exe+14bee34 Code.exe+7ada1f Code.exe+cf601b Code.exe+14bf008 Code.exe+12856d Code.exe+33a7b4c Code.exe+14cb6e3 Code.exe+3364b5d Code.exe+33a71d1 Code.exe+34185ae Code.exe+49eaa3f Code.exe+1971737 Code.exe+341e01c Code.exe+1971008 Code.exe+19707f0 Code.exe+335adad Code.exe+36ff3e9 Code.exe+144124c Code.exe+16ef582 Code.exe+129fc4a Code.exe+129fc3e Code.exe+1414ad5 Code.exe+1185cf Code.exe+3180b5 Code.exe+318dfe Code.exe+315725 Code.exe+340b493 Code.exe+340b2a4 Code.exe+340b493 Code.exe+1963b09 Code.exe+335adad Code.exe+315998 Code.exe+11675c Code.exe+1163b1
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=1676d000
+  tid 319 teb 7ff7e000 stack 902f000-9030000 eip ntdll.dll+c4b7 esp 902fe94 ebp 902ffb4
+     KERNEL32.dll+1299c REXSHIM.DLL+3d520 REXSHIM.DLL+40a7d Code.exe+1f76e6c ntdll.dll+ce37 ntdll.dll+ce3f Code.exe+340b2a4 Code.exe+340b493 KERNEL32.dll+19171 Code.exe+340b493 Code.exe+340b2a4
+  tid 315 teb 7ff7f000 stack 8f9d000-8fa0000 eip ntdll.dll+c4b7 esp 8f9fe94 ebp 8f9ffb4
+     KERNEL32.dll+1299c REXSHIM.DLL+3d520 REXSHIM.DLL+40a7d Code.exe+1f76e6c ntdll.dll+ce37 ntdll.dll+ce3f Code.exe+340b2a4 Code.exe+340b493 KERNEL32.dll+19171 Code.exe+340b493 Code.exe+340b2a4
+  tid 272 teb 7ffe5000 stack 8f1f000-8f20000 eip ntdll.dll+cc17 esp 8f1fc30 ebp bdc50
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+106c77 REXCORE.DLL+6183 ntdll.dll+1608f KERNEL32.dll+e5d3 ntdll.dll+1608f Code.exe+1977bd6 Code.exe+805f716 ntdll.dll+5df4 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 278 teb 7ffe6000 stack 8e9f000-8ea0000 eip ntdll.dll+cc27 esp 8e9ff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXSHIM.DLL+1d03 REXSHIM.DLL+105a7a REXSHIM.DLL+106641 KERNEL32.dll+19171
+  tid 267 teb 7ffe7000 stack 8e1f000-8e20000 eip ntdll.dll+cc27 esp 8e1ff20 ebp 8e1ff80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+28efa92 Code.exe+25014d7 Code.exe+2506e89 KERNEL32.dll+19171
+  tid 318 teb 7ffe8000 stack 8d9c000-8da0000 eip ntdll.dll+cc27 esp 8d9ff20 ebp 8d9ff80
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 Code.exe+28efa92 Code.exe+250152d Code.exe+2506e89 Code.exe+931ba3 KERNEL32.dll+19171 Code.exe+931ba3
+  tid 211 teb 7ffe9000 stack 8cff000-8d00000 eip ntdll.dll+3b4f esp 8cffe0c ebp 8cffe28
+     USER32.dll+3e8d USER32.dll+3f59 USER32.dll+45d9 REXSHIM.DLL+16ac15 Code.exe+1f77b17 ntdll.dll+4bd7 ntdll.dll+4be5 Code.exe+340b2a4 ntdll.dll+ce37 ntdll.dll+ce3f Code.exe+2506e89 Code.exe+340b2a4 Code.exe+340b493 KERNEL32.dll+19171 Code.exe+340b493 Code.exe+340b2a4
+  tid 227 teb 7ffea000 stack 8c7f000-8c80000 eip ntdll.dll+cc17 esp 8c7fa4c ebp c21b0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXSHIM.DLL+108608 Code.exe+1419b46 Code.exe+29c040 Code.exe+3364b5d Code.exe+29bfa6 Code.exe+34185ae Code.exe+4d9d548 Code.exe+3358bc5 Code.exe+14429f5 Code.exe+1971401 Code.exe+340b493 Code.exe+1971008 Code.exe+335fde8 Code.exe+141b54c Code.exe+19707f0 Code.exe+36ff3e9 Code.exe+144124c Code.exe+1436bfa Code.exe+335adad Code.exe+142d028 Code.exe+142d01d Code.exe+142d164 Code.exe+1415e57 KERNEL32.dll+19171
+  tid 276 teb 7ffeb000 stack 856f000-8570000 eip ntdll.dll+cc27 esp 856ff9c ebp 856ffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 214 teb 7ffec000 stack 35f000-360000 eip ntdll.dll+cc27 esp 35ff6c ebp 35ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 REXCORE.DLL+9abc USER32.dll+d288 KERNEL32.dll+19171 USER32.dll+d288
+  tid 158 teb 7ffee000 stack 8800000-8c00000 eip ntdll.dll+cc27 esp 8bffbe8 ebp 8bffcb4
+     KERNEL32.dll+1a264 REXCORE.DLL+15162 KERNEL32.dll+1a1e1 REXSHIM.DLL+cff7 Code.exe+1f76ba6 Code.exe+3370e31 Code.exe+1f711b9 Code.exe+195cec2 REXCORE.DLL+2d84 REXCORE.DLL+318d Code.exe+340f896 Code.exe+335adad Code.exe+13ffe25 Code.exe+13ffae4 Code.exe+1168ee Code.exe+1163b1
+=== C:\PROGRA~1\MICROS~4\CODE.EXE  cr3=16dd4000
+  tid 248 teb 7ff5b000 stack e42f000-e430000 eip ntdll.dll+c8ab esp e42fedc ebp e42ff40
+     KERNEL32.dll+a4f6 CODE.EXE+1f686c7 KERNEL32.dll+19171
+  tid 249 teb 7ff5c000 stack e3af000-e3b0000 eip ntdll.dll+c8ab esp e3afedc ebp e3aff40
+     KERNEL32.dll+a4f6 CODE.EXE+1f686c7 KERNEL32.dll+19171
+  tid 217 teb 7ff5f000 stack d7bf000-d7c0000 eip ntdll.dll+cc17 esp d7bfd48 ebp 9f802c0
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXCORE.DLL+77d9 KEYMAP~1.NOD+a240 CODE.EXE+1977bd6 CODE.EXE+805f716 ntdll.dll+5df4 KEYMAP~1.NOD+405c ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 83 teb 7ff61000 stack ce5a000-ce60000 eip ntdll.dll+cc27 esp ce5fc88 ebp ce5fd60
+     KERNEL32.dll+1a264 CODE.EXE+336c169 KERNEL32.dll+1a1e1 CODE.EXE+33591e3 KERNEL32.dll+1a264 CODE.EXE+34180b5 CODE.EXE+3358fac CODE.EXE+14429f5 CODE.EXE+1971401 CODE.EXE+1971008 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+1436bfa CODE.EXE+335adad CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+142d164 CODE.EXE+1415e57 CODE.EXE+340b2a4 KERNEL32.dll+19171 CODE.EXE+340b2a4
+  tid 173 teb 7ff62000 stack cd9d000-cda0000 eip ntdll.dll+cc17 esp cd9fedc ebp 9f8a780
+     KERNEL32.dll+1a3ac RXRPCRT4.DLL+35a03 RXRPCRT4.DLL+3bb53 RXRPCRT4.DLL+2f596 KERNEL32.dll+19171
+  tid 176 teb 7ff63000 stack ca7d000-ca80000 eip ntdll.dll+cc17 esp ca7fcec ebp 9fcea00
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d CODE.EXE+c00102 USER32.dll+18324 CODE.EXE+1f7c94c CODE.EXE+1f7c959 CODE.EXE+1f7c966 CODE.EXE+297876e CODE.EXE+1f7c8d5 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a105 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 175 teb 7ff64000 stack c7be000-c7c0000 eip ntdll.dll+cc27 esp c7bfd38 ebp c7bfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362ecbb CODE.EXE+362e938 CODE.EXE+d7f908 CODE.EXE+35171b2 CODE.EXE+35171bc CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a085 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 229 teb 7ff65000 stack c73d000-c740000 eip ntdll.dll+cc27 esp c73fd38 ebp c73fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+339013b CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362e938 CODE.EXE+335adfd CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+2509f85 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 159 teb 7ff66000 stack c07f000-c080000 eip ntdll.dll+cc27 esp c07fd38 ebp c07fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+340b2a4 CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+335adad ntdll.dll+1608f CODE.EXE+362e938 CODE.EXE+1f7bf09 CODE.EXE+1f7bf16 CODE.EXE+250a241 CODE.EXE+335adad CODE.EXE+195df2b CODE.EXE+195df35 CODE.EXE+2509fc5 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 164 teb 7ff68000 stack be7f000-be80000 eip ntdll.dll+cc17 esp be7fe4c ebp 9f5f400
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 121 teb 7ff69000 stack bdfa000-be00000 eip ntdll.dll+cc27 esp bdffec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 123 teb 7ff6a000 stack bd7c000-bd80000 eip ntdll.dll+cc27 esp bd7fec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 141 teb 7ff6b000 stack bcfa000-bd00000 eip ntdll.dll+cc27 esp bcffec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 126 teb 7ff6c000 stack bc7a000-bc80000 eip ntdll.dll+cc27 esp bc7fec4 ebp 80598e8
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f6e3de CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 168 teb 7ff6d000 stack bbff000-bc00000 eip ntdll.dll+cc27 esp bbfff08 ebp bbfff48
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+1954920 CODE.EXE+250245 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 118 teb 7ff6e000 stack bb6f000-bb70000 eip ntdll.dll+cc27 esp bb6fb34 ebp bb6fcbc
+     KERNEL32.dll+1a264 USER32.dll+2127c KERNEL32.dll+1a1e1 USER32.dll+1d122 CODE.EXE+336c9db CODE.EXE+336c45f CODE.EXE+33641cd CODE.EXE+341a751 CODE.EXE+33641cd CODE.EXE+341a751 CODE.EXE+34180aa CODE.EXE+34180b5 CODE.EXE+33580b9 CODE.EXE+335fde8 CODE.EXE+3357e2f CODE.EXE+1971401 CODE.EXE+1971008 CODE.EXE+335fde8 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c ole32.dll+109a5 CODE.EXE+1436bfa CODE.EXE+335adad CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 117 teb 7ff6f000 stack baed000-baf0000 eip ntdll.dll+c3bb esp baefdfc ebp baeffec
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec ntdll.dll+5df4 usp10.dll+1f656 ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 116 teb 7ff70000 stack ba6c000-ba70000 eip ntdll.dll+cc27 esp ba6ff74 ebp ba6ffec
+     KERNEL32.dll+1a264 KERNEL32.dll+1916a KERNEL32.dll+19171
+  tid 171 teb 7ff72000 stack b8cc000-b8d0000 eip ntdll.dll+cc27 esp b8cfd38 ebp b8cfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362e938 CODE.EXE+4402c3a CODE.EXE+35171b2 CODE.EXE+35171bc CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a0c5 CODE.EXE+1415e57 CODE.EXE+340b2a4 KERNEL32.dll+19171 CODE.EXE+340b2a4
+  tid 197 teb 7ff73000 stack b84c000-b850000 eip ntdll.dll+cc27 esp b84fe70 ebp 9c97c40
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+1416f37 CODE.EXE+1416e99 CODE.EXE+16a5c16 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 78 teb 7ff74000 stack b7af000-b7b0000 eip ntdll.dll+cc27 esp b7afd38 ebp b7afdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+335adad CODE.EXE+362e938 CODE.EXE+1f7d956 CODE.EXE+1f7d97a CODE.EXE+250a241 CODE.EXE+335adad CODE.EXE+195df2b CODE.EXE+195df35 CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 46 teb 7ff75000 stack b72d000-b730000 eip ntdll.dll+cc27 esp b72fd38 ebp b72fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362e938 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 73 teb 7ff76000 stack b6a0000-b6b0000 eip ntdll.dll+cc27 esp b6aff6c ebp b6affec
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 KERNEL32.dll+19171
+  tid 122 teb 7ff77000 stack b07e000-b080000 eip ntdll.dll+cc17 esp b07fcec ebp 9f45890
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb USER32.dll+1d18d USER32.dll+18324 CODE.EXE+1f7c94c CODE.EXE+1f7c959 CODE.EXE+1f7c966 CODE.EXE+2172ee6 CODE.EXE+1f7c8d5 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a105 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 124 teb 7ff78000 stack a5bf000-a5c0000 eip ntdll.dll+cc17 esp a5bfc30 ebp 9f79920
+     KERNEL32.dll+1a3ac KERNEL32.dll+1a2bb REXCORE.DLL+5991 REXCORE.DLL+6183 ntdll.dll+1608f KERNEL32.dll+e5d3 KERNEL32.dll+e5d3 CODE.EXE+1977bd6 CODE.EXE+805f716 ntdll.dll+5df4 usp10.dll+1f656 ntdll.dll+ce37 ntdll.dll+ce3f KERNEL32.dll+19171
+  tid 110 teb 7ff79000 stack 9bef000-9bf0000 eip ntdll.dll+cc27 esp 9beff2c ebp 3c105a3d
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 KERNEL32.dll+19171
+  tid 112 teb 7ff7a000 stack adef000-adf0000 eip ntdll.dll+cc27 esp adeff68 ebp 0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 KERNEL32.dll+19171
+  tid 115 teb 7ff7b000 stack a2fd000-a300000 eip ntdll.dll+cc27 esp a2ffe94 ebp 9c70984
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f5f6b3 CODE.EXE+372e276 CODE.EXE+372dbf7 CODE.EXE+3705411 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 107 teb 7ff7c000 stack a27d000-a280000 eip ntdll.dll+cc27 esp a27fe94 ebp 9c70984
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f5f6b3 CODE.EXE+372e276 CODE.EXE+372dbf7 CODE.EXE+3705411 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 109 teb 7ff7d000 stack a1fd000-a200000 eip ntdll.dll+cc27 esp a1ffe94 ebp 9c70984
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19549a1 CODE.EXE+1f5f6b3 CODE.EXE+372e276 CODE.EXE+372dbf7 CODE.EXE+3705411 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 108 teb 7ff7e000 stack a17d000-a180000 eip ntdll.dll+cc27 esp a17f644 ebp 3c00cfc3
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+19555d9 CODE.EXE+1f619e2 CODE.EXE+195457e CODE.EXE+3710ea8 KERNEL32.dll+19171
+  tid 167 teb 7ff7f000 stack 9b6e000-9b70000 eip ntdll.dll+cc27 esp 9b6fcb8 ebp 9b6fd30
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+3366031 CODE.EXE+1971737 CODE.EXE+341e075 CODE.EXE+1971008 CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+1436bfa CODE.EXE+335adad CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 200 teb 7ffe5000 stack 9add000-9ae0000 eip ntdll.dll+cc27 esp 9adfc68 ebp 9adfd40
+     KERNEL32.dll+1a264 CODE.EXE+336c169 KERNEL32.dll+1a1e1 CODE.EXE+33591e3 KERNEL32.dll+1a264 CODE.EXE+34180b5 CODE.EXE+3358fac CODE.EXE+1971008 CODE.EXE+141b54c CODE.EXE+19707f0 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+340b2e1 KERNEL32.dll+19c4c CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+d44865 CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 137 teb 7ffe6000 stack 9a4c000-9a50000 eip ntdll.dll+cc27 esp 9a4fd38 ebp 9a4fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362e938 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 138 teb 7ffe7000 stack 99cc000-99d0000 eip ntdll.dll+cc27 esp 99cfd38 ebp 99cfdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362e938 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a045 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 139 teb 7ffe8000 stack 992c000-9930000 eip ntdll.dll+ca6b esp 992fe28 ebp 0
+     KERNEL32.dll+1a66e ntdll.dll+56e2 ntdll.dll+4bd7 ntdll.dll+4be5 KERNEL32.dll+19171
+  tid 198 teb 7ffe9000 stack 98ad000-98b0000 eip ntdll.dll+cc27 esp 98afd38 ebp 98afdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+33903b2 CODE.EXE+362e938 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+2509f85 CODE.EXE+1415e57 CODE.EXE+340b2a4 CODE.EXE+340b493 KERNEL32.dll+19171 CODE.EXE+340b493 CODE.EXE+340b2a4
+  tid 232 teb 7ffea000 stack 982b000-9830000 eip ntdll.dll+cc27 esp 982fd38 ebp 982fdb0
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+362e8c8 CODE.EXE+3519ea6 CODE.EXE+250a475 CODE.EXE+335adad CODE.EXE+250a045 CODE.EXE+1415e57 CODE.EXE+340b2a4 CODE.EXE+340b493 KERNEL32.dll+19171 CODE.EXE+340b493 CODE.EXE+340b2a4
+  tid 169 teb 7ffeb000 stack 97af000-97b0000 eip ntdll.dll+cc27 esp 97afc98 ebp 97afd10
+     KERNEL32.dll+1a264 KERNEL32.dll+1a1e1 CODE.EXE+335765a CODE.EXE+1436d7e CODE.EXE+1971737 CODE.EXE+341e0c0 CODE.EXE+1971008 CODE.EXE+19707f0 CODE.EXE+1405770 CODE.EXE+36ff3e9 CODE.EXE+144124c CODE.EXE+340b493 CODE.EXE+340b2a4 CODE.EXE+2d66261 CODE.EXE+144216c CODE.EXE+1442196 KERNEL32.dll+19c4c CODE.EXE+142d028 CODE.EXE+142d01d CODE.EXE+1f79d7a CODE.EXE+142d164 CODE.EXE+1415e57 KERNEL32.dll+19171
+  tid 172 teb 7ffec000 stack 971f000-9720000 eip ntdll.dll+cc27 esp 971ff0c ebp 971ffb4
+     KERNEL32.dll+1a264 CODE.EXE+340cf50 KERNEL32.dll+1a1e1 CODE.EXE+19d2da1 KERNEL32.dll+19171
+  tid 162 teb 7ffed000 stack 3bf000-3c0000 eip ntdll.dll+cc27 esp 3bff9c ebp 3bffec
+     WINMM.dll+7060 KERNEL32.dll+19171
+  tid 59 teb 7ffee000 stack 8800000-8c00000 eip ntdll.dll+c3bb esp 8bff890 ebp 8bff8d4
+     KERNEL32.dll+1a429 KERNEL32.dll+1a3ec CODE.EXE+1f666ab CODE.EXE+1f667be CODE.EXE+1954d7a CODE.EXE+249132d CODE.EXE+19231dd CODE.EXE+1923a6c CODE.EXE+340cf50 CODE.EXE+335adfd CODE.EXE+29a5c5 ntdll.dll+1608f CODE.EXE+29a62b CODE.EXE+3351886 CODE.EXE+340b2a4 CODE.EXE+33e7754 KERNEL32.dll+19f34 CODE.EXE+1925a1e CODE.EXE+2decc47 CODE.EXE+194eecd CODE.EXE+1e41b2 CODE.EXE+1d3e10 CODE.EXE+d425db CODE.EXE+144115e CODE.EXE+d42580 CODE.EXE+d44164 CODE.EXE+335adfd CODE.EXE+d423c4 CODE.EXE+d423d1 CODE.EXE+d3f68d CODE.EXE+317e77 CODE.EXE+3192b9 CODE.EXE+145c708 CODE.EXE+318e1e CODE.EXE+315725 CODE.EXE+340b493 CODE.EXE+340b2a4 CODE.EXE+340b493 CODE.EXE+1963b09 CODE.EXE+335adad CODE.EXE+315998 CODE.EXE+11675c CODE.EXE+1163b1
+=== C:\PROGRA~1\MICROS~4\Code.exe  cr3=1be28000
+  tid 287 teb 7ff7a000 stack 9d0c000-9d10000 eip 771acc27 esp 9d0ff74 ebp 9d0ffec
+     REXSHIM.DLL+7e56c REXSHIM.DLL+7e940
+  tid 289 teb 7ff7b000 stack 9c8f000-9c90000 eip 771acc27 esp 9c8fd38 ebp 9c8fdb0
+     REXSHIM.DLL+1e9b REXSHIM.DLL+112591 REXSHIM.DLL+1e9b
+  tid 288 teb 7ff7c000 stack 9c0e000-9c10000 eip 771acc27 esp 9c0fca8 ebp 9c0fd20
+     
+  tid 295 teb 7ff7d000 stack 9b8f000-9b90000 eip 771acc27 esp 9b8fd38 ebp 9b8fdb0
+     REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b
+  tid 296 teb 7ff7e000 stack 9b0f000-9b10000 eip 771acc17 esp 9b0fc30 ebp e15b0
+     REXSHIM.DLL+106c77 VK_SWI~1.DLL+3504dd VK_SWI~1.DLL+34f9bc VK_SWI~1.DLL+34f9a0 VK_SWI~1.DLL+34f843 VK_SWI~1.DLL+33674c
+  tid 233 teb 7ff7f000 stack 9a8f000-9a90000 eip 771acc27 esp 9a8ff2c ebp 3c105a3d
+     REXSHIM.DLL+1d03 REXSHIM.DLL+105a7a REXSHIM.DLL+106641
+  tid 235 teb 7ffe5000 stack 9a0e000-9a10000 eip 771acc27 esp 9a0fc68 ebp 9a0fd40
+     REXSHIM.DLL+cff7
+  tid 236 teb 7ffe6000 stack 998f000-9990000 eip 771acc27 esp 998fd38 ebp 998fdb0
+     REXSHIM.DLL+1e9b REXSHIM.DLL+112591 REXSHIM.DLL+1e9b
+  tid 237 teb 7ffe7000 stack 990f000-9910000 eip 771acc27 esp 990fd38 ebp 990fdb0
+     REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b REXSHIM.DLL+1e9b
+  tid 238 teb 7ffe8000 stack 988f000-9890000 eip 771acc27 esp 988fca8 ebp 988fd20
+     
+  tid 286 teb 7ffe9000 stack 975c000-9760000 eip 771acc27 esp 975fe0c ebp 975ffec
+     REXSHIM.DLL+16b179 VK_SWI~1.DLL+33674c
+  tid 281 teb 7ffea000 stack 969f000-96a0000 eip 771acc27 esp 969ff0c ebp 969ffb4
+     REXSHIM.DLL+cff7
+  tid 234 teb 7ffeb000 stack 856f000-8570000 eip 771acc27 esp 856ff9c ebp 856ffec
+     WINMM.dll+7060
+  tid 284 teb 7ffec000 stack 35f000-360000 eip 771acc27 esp 35ff6c ebp 35ffec
+     USER32.dll+d288 USER32.dll+d288
+  tid 242 teb 7ffee000 stack 8800000-8c00000 eip 771acc27 esp 8bff908 ebp 8bff980
+     USER32.dll+183b7 REXSHIM.DLL+1e9b REXSHIM.DLL+40bb4

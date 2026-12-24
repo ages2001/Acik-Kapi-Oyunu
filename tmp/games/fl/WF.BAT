@@ -1,0 +1,4 @@
+D:
+cd \DEMO
+A:\WINLIST.EXE -60 NoSuchClass
+copy WINLIST.TXT W2.TXT

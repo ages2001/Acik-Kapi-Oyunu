@@ -1,0 +1,2 @@
+# inst.sh FILE.APP [FOLDER]: installs a package of C:\U anew under Wine (FOLDER: what it is called under C:\REXAPPS, removed before)
+[ -n "$2" ] && rm -rf "/tmp/uwp/wpfx/drive_c/REXAPPS/$2"; cd /tmp/uwp/wpfx/drive_c/T; bash /tmp/uwp/wc.sh ${SECS:-30} /tmp/uwp/i.png "S 7;key y;key Return" -- 'C:\REXAPPS\REX\REXLDR.EXE' "C:\\U\\$1"; ls -t /tmp/uwp/wpfx/drive_c/REXAPPS | head -3; grep -a "CRASH code\|not there\|NOT found\|cannot\|missing" TR.TXT | cut -c1-200 | grep -v "long name" | awk '!s[$0]++' | head -${N:-20}

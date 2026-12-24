@@ -1,0 +1,1 @@
+@copy A:\MSV*.DLL C:\REXAPPS\REX\VCRT

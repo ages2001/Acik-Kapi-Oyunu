@@ -1,0 +1,2 @@
+A:\RB.EXE A:\RB.TXT
+ECHO.>A:\Z.TXT

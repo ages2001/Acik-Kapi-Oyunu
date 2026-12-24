@@ -1,0 +1,31 @@
+     75 started D:\X35\WCU\DOTNET~1\TOOLS\CLWIREG.EXE /q {2FC099BD-AC9B-33EB-809C-D332E1B27C40}
+    135 process 7f at 00400000, thread 85
+    165 load   771a0000-771e7000 ntdll.dll
+    210   at ntdll.dll+5fc1  eax 0 ebx 416b58 ecx 8040701 edx ffffffff esi 130620 edi 41e73c ebp 12fca0 esp 12fc4c
+    210      stack: 1306b0 130620 7ffef000 12fedc 771c0af0 771cb0b0 ffffffff 12fca0
+    240      callers: ntdll.dll+17d38 ntdll.dll+74b0 ntdll.dll+541f ntdll.dll+4b7a ntdll.dll+ce37
+    255      ebx -> d9cadee1 e1d90446 c9d9cbde c9d9c2de
+    255      esi -> 001306b0 001305ec 001306b8 001305f4
+    255      edi -> "<i"
+    270      [0] -> 001305ec 00130620 001305f4 00130628
+    270      [1] -> 001306b0 001305ec 001306b8 001305f4
+    270      [2] -> 00000000 ffffffff 00400000 001305e0
+    285      [3] -> ffffffff 771c0af0 771cb060 00000001
+    300      [4] -> 83ec8b55 565308ec 5d8b5557 08458b0c
+    300      [5] -> ffffffff 771a6156 771a6170 00000000
+    330   at ntdll.dll+2ba0  eax 7ffeec00 ebx 20498 ecx 20498 edx 130528 esi 12fc1c edi 12fc14 ebp 12fbc0 esp 12fb98
+    330      stack: 771a7599 20498 7ffeec00 0 212 130760 12fc18 20498
+    360      callers: ntdll.dll+7599 ntdll.dll+6891 ntdll.dll+65bf ntdll.dll+601a ntdll.dll+74b0 ntdll.dll+541f ntdll.dll+4b7a ntdll.dll+ce37
+    360      eax -> 00de00e1 00d900ca 00040046 00e100d9
+    375      ebx -> L"D:\X35\WCU\DOTNET~1\TOOLS;.;C:\W"
+    390      ecx -> L"D:\X35\WCU\DOTNET~1\TOOLS;.;C:\W"
+    390      edx -> 771c9d68 ffffffff 00000000 00000000
+    405      esi -> L"`b"
+    405      edi -> L"8:"
+    405      [0] -> 840fc00b 000000a5 0002123d 9a870f00
+    420      [1] -> L"D:\X35\WCU\DOTNET~1\TOOLS;.;C:\W"
+    420      [2] -> 00de00e1 00d900ca 00040046 00e100d9
+    420      [5] -> 00de00e1 00d900ca 00040046 00e100d9
+    450 first exception c0000005 at ntdll.dll+224f8, info 0 0  [85]
+    450      eax 3 ebx 1309c4 ecx 0 edx 3 esi 0 edi 1309fc ebp 12fb64 esp 12fb5c
+    465      callers: ntdll.dll+2d11 ntdll.dll+7599 ntdll.dll+6891 ntdll.dll+65bf ntdll.dll+601a ntdll.dll+74b0 ntdll.dll+541f ntdll.dll+4b7a ntdll.dll+ce37

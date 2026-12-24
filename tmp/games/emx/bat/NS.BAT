@@ -1,0 +1,6 @@
+@echo off
+D:
+cd \G\NESTO
+set REX_TRACE=D:\T.TRC
+del D:\T.TRC
+C:\REXAPPS\REX\REXLDR.EXE NESTOPIA.EXE

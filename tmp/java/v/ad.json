@@ -1,0 +1,224 @@
+[
+    {
+        "binary": {
+            "architecture": "x32",
+            "download_count": 120,
+            "heap_size": "normal",
+            "image_type": "debugimage",
+            "jvm_impl": "hotspot",
+            "os": "windows",
+            "package": {
+                "checksum": "45ac9b45b7ddfb9e7477f8f77001d66169d5279ab31ae973d10c72b6a90a9931",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-debugimage_x86-32_windows_hotspot_17.0.17_10.zip.sha256.txt",
+                "download_count": 120,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-debugimage_x86-32_windows_hotspot_17.0.17_10.zip",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-debugimage_x86-32_windows_hotspot_17.0.17_10.zip.json",
+                "name": "OpenJDK17U-debugimage_x86-32_windows_hotspot_17.0.17_10.zip",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-debugimage_x86-32_windows_hotspot_17.0.17_10.zip.sig",
+                "size": 60748501
+            },
+            "project": "jdk",
+            "scm_ref": "jdk-17.0.17+10_adopt",
+            "updated_at": "2025-11-20T09:23:04Z"
+        },
+        "release_link": "https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.17%2B10",
+        "release_name": "jdk-17.0.17+10",
+        "vendor": "eclipse",
+        "version": {
+            "build": 10,
+            "major": 17,
+            "minor": 0,
+            "openjdk_version": "17.0.17+10",
+            "security": 17,
+            "semver": "17.0.17+10"
+        }
+    },
+    {
+        "binary": {
+            "architecture": "x32",
+            "download_count": 73992,
+            "heap_size": "normal",
+            "image_type": "jdk",
+            "installer": {
+                "checksum": "45a765d3f65f7bff4f98d0361296b301e04b3a44a06bc22203513f8b1ec328bb",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.msi.sha256.txt",
+                "download_count": 41410,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.msi",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.msi.json",
+                "name": "OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.msi",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.msi.sig",
+                "size": 164503552
+            },
+            "jvm_impl": "hotspot",
+            "os": "windows",
+            "package": {
+                "checksum": "34ecb7e53b87ecb288be113ad1c76f3e55e7dc2f2b32427605e356feac95cb74",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.zip.sha256.txt",
+                "download_count": 32582,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.zip",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.zip.json",
+                "name": "OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.zip",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jdk_x86-32_windows_hotspot_17.0.17_10.zip.sig",
+                "size": 186134007
+            },
+            "project": "jdk",
+            "scm_ref": "jdk-17.0.17+10_adopt",
+            "updated_at": "2025-11-20T09:23:34Z"
+        },
+        "release_link": "https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.17%2B10",
+        "release_name": "jdk-17.0.17+10",
+        "vendor": "eclipse",
+        "version": {
+            "build": 10,
+            "major": 17,
+            "minor": 0,
+            "openjdk_version": "17.0.17+10",
+            "security": 17,
+            "semver": "17.0.17+10"
+        }
+    },
+    {
+        "binary": {
+            "architecture": "x32",
+            "download_count": 98,
+            "heap_size": "normal",
+            "image_type": "testimage",
+            "jvm_impl": "hotspot",
+            "os": "windows",
+            "package": {
+                "checksum": "54bdf7d8874376304fb31c68937883639e9e52c39e2698898c31ca65f785d351",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-testimage_x86-32_windows_hotspot_17.0.17_10.zip.sha256.txt",
+                "download_count": 98,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-testimage_x86-32_windows_hotspot_17.0.17_10.zip",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-testimage_x86-32_windows_hotspot_17.0.17_10.zip.json",
+                "name": "OpenJDK17U-testimage_x86-32_windows_hotspot_17.0.17_10.zip",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-testimage_x86-32_windows_hotspot_17.0.17_10.zip.sig",
+                "size": 14930583
+            },
+            "project": "jdk",
+            "scm_ref": "jdk-17.0.17+10_adopt",
+            "updated_at": "2025-11-20T09:22:58Z"
+        },
+        "release_link": "https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.17%2B10",
+        "release_name": "jdk-17.0.17+10",
+        "vendor": "eclipse",
+        "version": {
+            "build": 10,
+            "major": 17,
+            "minor": 0,
+            "openjdk_version": "17.0.17+10",
+            "security": 17,
+            "semver": "17.0.17+10"
+        }
+    },
+    {
+        "binary": {
+            "architecture": "x32",
+            "download_count": 817,
+            "heap_size": "normal",
+            "image_type": "staticlibs",
+            "jvm_impl": "hotspot",
+            "os": "windows",
+            "package": {
+                "checksum": "0f7ede9a55a73729126f09865cbe47d2d74f8b82841107dae767d3566d91cdd4",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-static-libs_x86-32_windows_hotspot_17.0.17_10.zip.sha256.txt",
+                "download_count": 817,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-static-libs_x86-32_windows_hotspot_17.0.17_10.zip",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-static-libs_x86-32_windows_hotspot_17.0.17_10.zip.json",
+                "name": "OpenJDK17U-static-libs_x86-32_windows_hotspot_17.0.17_10.zip",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-static-libs_x86-32_windows_hotspot_17.0.17_10.zip.sig",
+                "size": 11829757
+            },
+            "project": "jdk",
+            "scm_ref": "jdk-17.0.17+10_adopt",
+            "updated_at": "2025-11-20T09:23:12Z"
+        },
+        "release_link": "https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.17%2B10",
+        "release_name": "jdk-17.0.17+10",
+        "vendor": "eclipse",
+        "version": {
+            "build": 10,
+            "major": 17,
+            "minor": 0,
+            "openjdk_version": "17.0.17+10",
+            "security": 17,
+            "semver": "17.0.17+10"
+        }
+    },
+    {
+        "binary": {
+            "architecture": "x32",
+            "download_count": 80051,
+            "heap_size": "normal",
+            "image_type": "jre",
+            "installer": {
+                "checksum": "7aa6462a0d258f21d1bf324a80a2eb5ab8fa7707fd520b875f5c129d45c3ac92",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.msi.sha256.txt",
+                "download_count": 70034,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.msi",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.msi.json",
+                "name": "OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.msi",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.msi.sig",
+                "size": 29011968
+            },
+            "jvm_impl": "hotspot",
+            "os": "windows",
+            "package": {
+                "checksum": "89ece1b874eea3107aee11e0bd3370e3b40e45838786540dfd9f73e03ed3787b",
+                "checksum_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.zip.sha256.txt",
+                "download_count": 10017,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.zip",
+                "metadata_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.zip.json",
+                "name": "OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.zip",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-jre_x86-32_windows_hotspot_17.0.17_10.zip.sig",
+                "size": 40726494
+            },
+            "project": "jdk",
+            "scm_ref": "jdk-17.0.17+10_adopt",
+            "updated_at": "2025-11-20T09:23:38Z"
+        },
+        "release_link": "https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.17%2B10",
+        "release_name": "jdk-17.0.17+10",
+        "vendor": "eclipse",
+        "version": {
+            "build": 10,
+            "major": 17,
+            "minor": 0,
+            "openjdk_version": "17.0.17+10",
+            "security": 17,
+            "semver": "17.0.17+10"
+        }
+    },
+    {
+        "binary": {
+            "architecture": "x32",
+            "download_count": 70,
+            "heap_size": "normal",
+            "image_type": "sbom",
+            "jvm_impl": "hotspot",
+            "os": "windows",
+            "package": {
+                "checksum": "3b5da756f97efacd1851d706bd61c023bf276e33cd6ade049336e1d11f631e8e",
+                "download_count": 70,
+                "link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-sbom_x86-32_windows_hotspot_17.0.17_10.json",
+                "name": "OpenJDK17U-sbom_x86-32_windows_hotspot_17.0.17_10.json",
+                "signature_link": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.17%2B10/OpenJDK17U-sbom_x86-32_windows_hotspot_17.0.17_10.json.sig",
+                "size": 160111
+            },
+            "project": "jdk",
+            "scm_ref": "jdk-17.0.17+10_adopt",
+            "updated_at": "2025-11-20T09:23:40Z"
+        },
+        "release_link": "https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.17%2B10",
+        "release_name": "jdk-17.0.17+10",
+        "vendor": "eclipse",
+        "version": {
+            "build": 10,
+            "major": 17,
+            "minor": 0,
+            "openjdk_version": "17.0.17+10",
+            "security": 17,
+            "semver": "17.0.17+10"
+        }
+    }
+]

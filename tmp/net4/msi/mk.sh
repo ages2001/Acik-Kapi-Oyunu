@@ -1,0 +1,1 @@
+cd /tmp/net4/msi; (sed -n '1,/^--- a/p' /home/claude/RetroExtender/src/wine/msi.patch | sed '$d'; diff -ru a b | grep -v "^diff -ru\|^Only in" | sed 's/^\(--- a\/[^\t]*\)\t.*/\1/; s/^\(+++ b\/[^\t]*\)\t.*/\1/') > new.patch; cp new.patch /home/claude/RetroExtender/src/wine/msi.patch; cd /home/claude/RetroExtender; timeout 580 bash tools/mkwine.sh msi 2>&1 | tail -8

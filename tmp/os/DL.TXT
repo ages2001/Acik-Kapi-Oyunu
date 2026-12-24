@@ -1,0 +1,22 @@
+desktop 00000080 own 00000130
+EX child border, 0 items, parent desktop                   -> 00000134 error 0, WM_INITDIALOG 1, messages 5
+EX child border, 0 items, parent own                       -> 00000138 error 0, WM_INITDIALOG 1, messages 7
+EX child border, 1 item, parent own                        -> 0000013c error 0, WM_INITDIALOG 1, messages 3
+EX child, 0 items, parent own                              -> 00000144 error 0, WM_INITDIALOG 1, messages 7
+EX popup, 0 items, no parent                               -> 00000148 error 0, WM_INITDIALOG 1, messages 8
+EX popup, 1 item, no parent                                -> 0000014c error 0, WM_INITDIALOG 1, messages 7
+EX popup, 0 items, no parent, no font                      -> 00000154 error 0, WM_INITDIALOG 1, messages 8
+EX child, 1 item, parent own, no font                      -> 00000158 error 0, WM_INITDIALOG 1, messages 2
+EX child, 1 item, parent own, CONTROLPARENT                -> 00000160 error 0, WM_INITDIALOG 1, messages 3
+EX child, 1 item, parent own, DS_CONTROL                   -> 00000168 error 0, WM_INITDIALOG 1, messages 2
+EX child, 1 item, parent own, DS_FIXEDSYS|SETFONT          -> 00000170 error 0, WM_INITDIALOG 1, messages 3
+EX child, 1 item, garbage around                           -> 00000178 error 0, WM_INITDIALOG 1, messages 3
+EX child, 0 items, garbage around                          -> 00000180 error 0, WM_INITDIALOG 1, messages 7
+EX child, 1 item, address not a multiple of 4              -> 00000000 error 0, WM_INITDIALOG 0, messages 3
+old child border, 0 items, parent own                      -> 00000188 error 0, WM_INITDIALOG 1, messages 7
+old child border, 1 item, parent own                       -> 0000018c error 0, WM_INITDIALOG 1, messages 3
+old popup, 0 items, no parent                              -> 00000194 error 0, WM_INITDIALOG 1, messages 8
+old child, 1 item, address not a multiple of 4             -> 00000000 error 0, WM_INITDIALOG 0, messages 3
+EX child, no parent at all                                 -> 00000000 error 0, WM_INITDIALOG 0, messages 0
+EX child, 1 item, font Tahoma                              -> 0000019c error 0, WM_INITDIALOG 1, messages 3
+end

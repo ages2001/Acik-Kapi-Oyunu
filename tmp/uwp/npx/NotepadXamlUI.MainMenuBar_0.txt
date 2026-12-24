@@ -1,0 +1,103 @@
+namespace 0 
+  namespace 1 x
+  namespace 2 animatedvisuals
+  namespace 3 d
+  namespace 4 local
+  namespace 5 mc
+  namespace 6 muxc
+  namespace 7 util
+  is a UserControl
+  connect 1i
+  x:Class NotepadXamlUI.MainMenuBar
+  set Control.Background = #00FFFFFF
+  new ResourceDictionary {
+    into ResourceDictionary.MergedDictionaries {
+      new XamlControlsResources {
+      } give
+      add
+    }
+    new Input.XamlUICommand {
+      connect 2i
+      x:Name 'MenuCommand'
+    } give
+    add with key 'MenuCommand'
+  } give
+  set FrameworkElement.Resources = last
+  new Grid {
+    connect 3i
+    x:Name 'RootGrid'
+    set FrameworkElement.VerticalAlignment = enum(?type2ac,0)
+    set Panel.Background = #00FFFFFF
+    set UIElement.TabFocusNavigation = enum(?type274,1)
+    into Grid.ColumnDefinitions {
+      new ColumnDefinition {
+        set ColumnDefinition.Width = grid(*,1)
+      } give
+      add
+      new ColumnDefinition {
+        set ColumnDefinition.Width = grid(auto,1)
+      } give
+      add
+    }
+    into Grid.RowDefinitions {
+      new RowDefinition {
+        set RowDefinition.Height = grid(*,1)
+      } give
+      add
+      new RowDefinition {
+        set RowDefinition.Height = grid(auto,1)
+      } give
+      add
+    }
+    into Panel.Children {
+      new MenuBar {
+        connect 4i
+        x:Name 'MenuBar'
+        set Grid.Column = 0i
+        set FrameworkElement.VerticalAlignment = enum(?type2ac,0)
+        set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+      } give
+      add
+      new Button {
+        connect 5i
+        x:Name 'SettingsButton'
+        set Grid.Column = 1i
+        set FrameworkElement.Margin = thick(0,0,8,0)
+        set FrameworkElement.HorizontalAlignment = enum(?type270,2)
+        new ResourceString {
+          set ResourceString.Name = 'SettingHeader'
+        } give
+        setmarkup Automation.AutomationProperties.Name = last
+        set FrameworkElement.Style = {Static 'IconButtonTemplateStyle'}
+        new ResourceString {
+          set ResourceString.Name = 'SettingHeader'
+        } give
+        setmarkup ToolTipService.ToolTip = last
+        new AnimatedIcon {
+          connect 6i
+          x:Name 'SettingsAnimatedIcon'
+          set FrameworkElement.Width = 16
+          set AnimatedIcon.State = 'Normal'
+          new AnimatedSettingsVisualSource {
+          } give
+          set AnimatedIcon.Source = last
+          new FontIconSource {
+            set FontIconSource.FontFamily = 'Segoe MDL2 Assets'
+            set FontIconSource.Glyph = '\ue713'
+          } give
+          set AnimatedIcon.FallbackIconSource = last
+        } give
+        set ContentControl.Content = last
+      } give
+      add
+      new Shapes.Rectangle {
+        set Grid.Row = 1i
+        set Grid.ColumnSpan = 2i
+        set FrameworkElement.Height = 1
+        set Shapes.Shape.Fill = {Theme 'TitleBarHairLineBrush'}
+      } give
+      add
+    }
+  } give
+  set UserControl.Content = last
+} give

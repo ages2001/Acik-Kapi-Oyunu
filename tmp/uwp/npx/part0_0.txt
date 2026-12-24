@@ -1,0 +1,453 @@
+namespace 0 
+  namespace 1 x
+  namespace 2 local
+  namespace 3 muxc
+  is a ResourceDictionary
+  into ResourceDictionary.MergedDictionaries {
+    new XamlControlsResources {
+    } give
+    add
+  }
+  DATA kind 10 part 1 static [] theme []
+    KEY 'WrapperInExpanderHeaderStyle'
+      new Style {
+        set Style.BasedOn = {Static 'DefaultExpanderExWrapperStyle'}
+        set Style.TargetType = type ExpanderExWrapper
+        DATA kind 8 part 15 static [] theme []
+          Setter InlineWidePadding of ExpanderExWrapper = '0,8,0,12'
+          Setter InlineIntermediatePadding of ExpanderExWrapper = '0,8,0,12'
+          Setter WrapRowSpacing of ExpanderExWrapper = '0'
+          Setter WrapMargin of ExpanderExWrapper = '0,8,0,12'
+      } give
+    KEY 'DefaultInternalExpanderStyle'
+      new Style {
+        set Style.TargetType = type Expander
+        DATA kind 8 part 2 static [] theme []
+          Setter FrameworkElement.HorizontalAlignment = enum(?type270,3)
+          Setter Control.HorizontalContentAlignment = enum(?type270,3)
+          Setter Control.Padding = thick(0,4,0,4)
+      } give
+    KEY 'DefaultExpanderExWrapperWrapThreshold'
+      new Double from 342 {
+      } give
+    KEY 'DefaultExpanderExWrapperWrapRowSpacing'
+      new Double from 0 {
+      } give
+    KEY 'DefaultExpanderExWrapperWrapMargin'
+      new Thickness from thick(0,0,0,0) {
+      } give
+    KEY 'DefaultExpanderExWrapperStyle'
+      new Style {
+        set Style.TargetType = type ExpanderExWrapper
+        DATA kind 8 part 8 static [] theme []
+          Setter Control.IsTabStop = False
+          Setter WrapThreshold of ExpanderExWrapper 2 at 1
+            set Setter.Value = {Static 'DefaultExpanderExWrapperWrapThreshold'}
+          Setter IntermediateThreshold of ExpanderExWrapper 2 at 7
+            set Setter.Value = {Static 'DefaultExpanderExWrapperIntermediateThreshold'}
+          Setter InlineColumnSpacing of ExpanderExWrapper 2 at 13
+            set Setter.Value = {Static 'DefaultExpanderExWrapperInlineColumnSpacing'}
+          Setter WrapRowSpacing of ExpanderExWrapper 2 at 19
+            set Setter.Value = {Static 'DefaultExpanderExWrapperWrapRowSpacing'}
+          Setter WrapMargin of ExpanderExWrapper 2 at 25
+            set Setter.Value = {Static 'DefaultExpanderExWrapperWrapMargin'}
+          Setter InlineWidePadding of ExpanderExWrapper 2 at 31
+            set Setter.Value = {Static 'DefaultExpanderExWrapperInlineWidePadding'}
+          Setter InlineIntermediatePadding of ExpanderExWrapper 2 at 37
+            set Setter.Value = {Static 'DefaultExpanderExWrapperInlineIntermediatePadding'}
+          Setter WrapContentHorizontalAlignment of ExpanderExWrapper = 'Left'
+          Setter Control.Template 18 at 43
+            new ControlTemplate {
+              set ControlTemplate.TargetType = type ExpanderExWrapper
+              TEMPLATE for FrameworkTemplate.Template part 9 []
+                new Grid {
+                  x:Name 'RootGrid'
+                  into Grid.RowDefinitions {
+                    new RowDefinition {
+                      set RowDefinition.Height = grid(*,1)
+                    } give
+                    add
+                    new RowDefinition {
+                      set RowDefinition.Height = grid(auto,1)
+                    } give
+                    add
+                  }
+                  into Grid.ColumnDefinitions {
+                    new ColumnDefinition {
+                      set ColumnDefinition.Width = grid(*,1)
+                    } give
+                    add
+                    new ColumnDefinition {
+                      set ColumnDefinition.Width = grid(auto,1)
+                    } give
+                    add
+                  }
+                  into Panel.Children {
+                    new ContentPresenter {
+                      x:Name 'MainContentPresenter'
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,3)
+                      set FrameworkElement.VerticalAlignment = enum(?type2ac,3)
+                      set ContentPresenter.HorizontalContentAlignment = enum(?type270,3)
+                      set ContentPresenter.VerticalContentAlignment = enum(?type2ac,3)
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'MainContent'
+                      } give
+                      setmarkup ContentPresenter.Content = last
+                    } give
+                    add
+                    new ContentPresenter {
+                      x:Name 'WrapContentPresenter'
+                      set Grid.Column = 1i
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'WrapContentHorizontalAlignment'
+                      } give
+                      setmarkup FrameworkElement.HorizontalAlignment = last
+                      set FrameworkElement.VerticalAlignment = enum(?type2ac,1)
+                      set ContentPresenter.HorizontalContentAlignment = enum(?type270,3)
+                      set ContentPresenter.VerticalContentAlignment = enum(?type2ac,3)
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'WrapContent'
+                      } give
+                      setmarkup ContentPresenter.Content = last
+                    } give
+                    add
+                  }
+                  into VisualStateManager.VisualStateGroups {
+                    DATA kind 5 part 10 static [] theme []
+                      state -> group [0, 0]
+                      STATE 'NormalState' group 1 f 1 props [] trig? [] [] [] 0
+                      STATE 'WrapState' group 1 f 1 props [33, 50] trig? [] [] [] 0
+                      GROUP 'CommonGroup' 1 4
+                      x 1
+                      y []
+                      z []
+                      q 1
+                      names ['CommonGroup', 'NormalState', 'WrapState']
+                      --- its part 10
+                        {
+                          into VisualStateManager.VisualStateGroups {
+                            new VisualStateGroup {
+                              x:Name 'CommonGroup'
+                              into VisualStateGroup.States {
+                                new VisualState {
+                                  x:Name 'NormalState'
+                                } give
+                                add
+                                new VisualState {
+                                  x:Name 'WrapState'
+                                  into VisualState.Setters {
+                                    new Setter {
+                                      set Setter.Target = 'WrapContentPresenter.(Grid.Row)'
+                                      set Setter.Value = '1'
+                                    } give
+                                    add
+                                    new Setter {
+                                      set Setter.Target = 'WrapContentPresenter.(Grid.Column)'
+                                      set Setter.Value = '0'
+                                    } give
+                                    add
+                                  }
+                                } give
+                                add
+                              }
+                            } give
+                            add
+                          }
+                  }
+                } give
+            } give
+      } give
+    KEY 'DefaultExpanderExWrapperIntermediateThreshold'
+      new Double from 500 {
+      } give
+    KEY 'DefaultExpanderExWrapperInlineWidePadding'
+      new Thickness from thick(16,0,16,0) {
+      } give
+    KEY 'DefaultExpanderExWrapperInlineIntermediatePadding'
+      new Thickness from thick(16,0,16,0) {
+      } give
+    KEY 'DefaultExpanderExWrapperInlineColumnSpacing'
+      new Double from 16 {
+      } give
+    KEY 'DefaultExpanderExQuadratePanelPadding'
+      new Thickness from thick(0,12,0,12) {
+      } give
+    KEY 'DefaultExpanderExItemSeparatorThickness'
+      new Double from 1 {
+      } give
+    KEY 'DefaultExpanderExItemSeparatorMargin'
+      new Thickness from thick(0,2,0,2) {
+      } give
+    KEY 'DefaultExpanderExDescriptorTitleFontSize'
+      new Double from 14 {
+      } give
+    KEY 'DefaultExpanderExDescriptorInlineSpacing'
+      new Double from 16 {
+      } give
+    KEY 'DefaultExpanderExDescriptorDescriptionMargin'
+      new Thickness from thick(0,0,0,0) {
+      } give
+    KEY 'DefaultExpanderExDescriptorDescriptionFontSize'
+      new Double from 12 {
+      } give
+    KEY 'DefaultExpanderExDescriptorAutoHideIconThreshold'
+      new Double from 500 {
+      } give
+    STYLE FOR NotepadXamlUI.ExpanderEx
+      new Style {
+        set Style.TargetType = type ExpanderEx
+        DATA kind 8 part 3 static [] theme []
+          Setter Control.IsTabStop = False
+          Setter Automation.AutomationProperties.AccessibilityView = enum(?type23c,0)
+          Setter Control.Template 18 at 1
+            new ControlTemplate {
+              set ControlTemplate.TargetType = type ExpanderEx
+              TEMPLATE for FrameworkTemplate.Template part 4 []
+                new Grid {
+                  set FrameworkElement.HorizontalAlignment = enum(?type270,3)
+                  into Panel.Children {
+                    new Expander {
+                      x:Name 'InternalExpander'
+                      set Control.Padding = thick(0,12,0,12)
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,3)
+                      set FrameworkElement.VerticalAlignment = enum(?type2ac,3)
+                      set Control.HorizontalContentAlignment = enum(?type270,3)
+                      set Automation.AutomationProperties.Name = {TemplateBinding Automation.AutomationProperties.Name}
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'Content'
+                      } give
+                      setmarkup ContentControl.Content = last
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'Header'
+                      } give
+                      setmarkup Expander.Header = last
+                      new Data.Binding {
+                        new Data.RelativeSource {
+                          set Data.RelativeSource.Mode = enum(?type28b,1)
+                        } give
+                        setmarkup Data.Binding.RelativeSource = last
+                        set Data.Binding.Path = 'IsExpanded'
+                        set Data.Binding.Mode = enum(?type24a,3)
+                      } give
+                      setmarkup Expander.IsExpanded = last
+                    } give
+                    add
+                    new ExpanderExQuadratePanel {
+                      x:Name 'InternalQuadratePanel'
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,3)
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'Header'
+                      } give
+                      setmarkup ContentControl.Content = last
+                    } give
+                    add
+                  }
+                } give
+            } give
+      } give
+    STYLE FOR NotepadXamlUI.ExpanderExWrapper
+      new Style {
+        set Style.BasedOn = {Static 'DefaultExpanderExWrapperStyle'}
+        set Style.TargetType = type ExpanderExWrapper
+        DATA kind 8 part 7 static [] theme []
+      } give
+    STYLE FOR NotepadXamlUI.ExpanderExQuadratePanel
+      new Style {
+        set Style.BasedOn = {Static 'DefaultButtonStyle'}
+        set Style.TargetType = type ExpanderExQuadratePanel
+        DATA kind 8 part 5 static [] theme []
+          Setter Control.Background 11 at 1
+            set Setter.Value = {Theme 'ExpanderHeaderBackground'}
+          Setter Control.Padding 12 at 7
+            set Setter.Value = {Static 'DefaultExpanderExQuadratePanelPadding'}
+          Setter FrameworkElement.MinHeight 12 at 13
+            set Setter.Value = {Static 'ExpanderMinHeight'}
+          Setter Control.BorderBrush 11 at 19
+            set Setter.Value = {Theme 'ExpanderHeaderBorderBrush'}
+          Setter Control.BorderThickness 11 at 25
+            set Setter.Value = {Theme 'ExpanderHeaderBorderThickness'}
+          Setter FrameworkElement.HorizontalAlignment = enum(?type270,3)
+          Setter FrameworkElement.VerticalAlignment = enum(?type2ac,3)
+          Setter Control.Template 18 at 31
+            new ControlTemplate {
+              set ControlTemplate.TargetType = type ExpanderExQuadratePanel
+              TEMPLATE for FrameworkTemplate.Template part 6 ['ExpanderMinHeight', 'ControlCornerRadius']
+                new Grid {
+                  set FrameworkElement.MinHeight = {Static 'ExpanderMinHeight'}
+                  set Grid.Padding = {TemplateBinding Control.Padding}
+                  set FrameworkElement.HorizontalAlignment = {TemplateBinding FrameworkElement.HorizontalAlignment}
+                  set FrameworkElement.VerticalAlignment = {TemplateBinding FrameworkElement.VerticalAlignment}
+                  set Automation.AutomationProperties.AccessibilityView = enum(?type23c,2)
+                  set Panel.Background = {TemplateBinding Control.Background}
+                  set Grid.BorderBrush = {TemplateBinding Control.BorderBrush}
+                  set Grid.BorderThickness = {TemplateBinding Control.BorderThickness}
+                  set Grid.CornerRadius = {Static 'ControlCornerRadius'}
+                  into Panel.Children {
+                    new ContentPresenter {
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,3)
+                      set FrameworkElement.VerticalAlignment = enum(?type2ac,3)
+                      set ContentPresenter.HorizontalContentAlignment = enum(?type270,3)
+                      set ContentPresenter.VerticalContentAlignment = enum(?type2ac,3)
+                      set ContentPresenter.Content = {TemplateBinding ContentControl.Content}
+                    } give
+                    add
+                  }
+                } give
+            } give
+      } give
+    STYLE FOR NotepadXamlUI.ExpanderExItemSeparator
+      new Style {
+        set Style.TargetType = type ExpanderExItemSeparator
+        DATA kind 8 part 13 static [] theme []
+          Setter StrokeBrush of ExpanderExItemSeparator 1 at 1
+            set Setter.Value = {Theme 'CardStrokeColorDefaultBrush'}
+          Setter StrokeThickness of ExpanderExItemSeparator 2 at 7
+            set Setter.Value = {Static 'DefaultExpanderExItemSeparatorThickness'}
+          Setter FrameworkElement.Margin 12 at 13
+            set Setter.Value = {Static 'DefaultExpanderExItemSeparatorMargin'}
+          Setter Control.IsTabStop = False
+          Setter Control.Template 18 at 19
+            new ControlTemplate {
+              set ControlTemplate.TargetType = type ExpanderExItemSeparator
+              TEMPLATE for FrameworkTemplate.Template part 14 []
+                new Grid {
+                  set FrameworkElement.Margin = {TemplateBinding FrameworkElement.Margin}
+                  into Panel.Children {
+                    new Border {
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'StrokeThickness'
+                      } give
+                      setmarkup FrameworkElement.Height = last
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,3)
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'StrokeBrush'
+                      } give
+                      setmarkup Border.Background = last
+                    } give
+                    add
+                  }
+                } give
+            } give
+      } give
+    STYLE FOR NotepadXamlUI.ExpanderExDescriptor
+      new Style {
+        set Style.TargetType = type ExpanderExDescriptor
+        DATA kind 8 part 11 static [] theme []
+          Setter Control.IsTabStop = False
+          Setter InlineSpacing of ExpanderExDescriptor 2 at 1
+            set Setter.Value = {Static 'DefaultExpanderExDescriptorInlineSpacing'}
+          Setter AutoHideIconThreshold of ExpanderExDescriptor 2 at 7
+            set Setter.Value = {Static 'DefaultExpanderExDescriptorAutoHideIconThreshold'}
+          Setter IconVisibility of ExpanderExDescriptor = 'Visible'
+          Setter IsAutoHideIcon of ExpanderExDescriptor = 'True'
+          Setter TitleFontSize of ExpanderExDescriptor 2 at 13
+            set Setter.Value = {Static 'DefaultExpanderExDescriptorTitleFontSize'}
+          Setter DescriptionFontSize of ExpanderExDescriptor 2 at 19
+            set Setter.Value = {Static 'DefaultExpanderExDescriptorDescriptionFontSize'}
+          Setter Control.Template 18 at 25
+            new ControlTemplate {
+              set ControlTemplate.TargetType = type ExpanderExDescriptor
+              TEMPLATE for FrameworkTemplate.Template part 12 ['DefaultExpanderExDescriptorDescriptionMargin', 'TextFillColorPrimaryBrush', 'TextFillColorSecondaryBrush']
+                new Grid {
+                  x:Name 'RootGrid'
+                  new TemplateBinding {
+                    set TemplateBinding.Property = 'InlineSpacing'
+                  } give
+                  setmarkup Grid.ColumnSpacing = last
+                  into Grid.ColumnDefinitions {
+                    new ColumnDefinition {
+                      set ColumnDefinition.Width = grid(auto,1)
+                    } give
+                    add
+                    new ColumnDefinition {
+                      set ColumnDefinition.Width = grid(*,1)
+                    } give
+                    add
+                  }
+                  into Panel.Children {
+                    new ContentPresenter {
+                      set FrameworkElement.HorizontalAlignment = enum(?type270,1)
+                      set FrameworkElement.VerticalAlignment = enum(?type2ac,1)
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'Icon'
+                      } give
+                      setmarkup ContentPresenter.Content = last
+                      set ContentPresenter.FontSize = 16
+                      new TemplateBinding {
+                        set TemplateBinding.Property = 'IconVisibility'
+                      } give
+                      setmarkup UIElement.Visibility = last
+                    } give
+                    add
+                    new StackPanel {
+                      set Grid.Column = 1i
+                      set FrameworkElement.VerticalAlignment = enum(?type2ac,1)
+                      into Panel.Children {
+                        new TextBlock {
+                          x:Name 'TitleBlock'
+                          set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+                          new TemplateBinding {
+                            set TemplateBinding.Property = 'TitleFontSize'
+                          } give
+                          setmarkup TextBlock.FontSize = last
+                          set TextBlock.Foreground = {Theme 'TextFillColorPrimaryBrush'}
+                          new TemplateBinding {
+                            set TemplateBinding.Property = 'Title'
+                          } give
+                          setmarkup TextBlock.Text = last
+                          set TextBlock.TextTrimming = enum(?type2a6,1)
+                          set TextBlock.TextWrapping = enum(?type2a7,1)
+                          new ToolTip {
+                            new TemplateBinding {
+                              set TemplateBinding.Property = 'Title'
+                            } give
+                            setmarkup ContentControl.Content = last
+                            new Data.Binding {
+                              set Data.Binding.ElementName = 'TitleBlock'
+                              set Data.Binding.Path = 'IsTextTrimmed'
+                            } give
+                            setmarkup Control.IsEnabled = last
+                          } give
+                          set ToolTipService.ToolTip = last
+                        } give
+                        add
+                        new TextBlock {
+                          x:Name 'DescriptionBlock'
+                          set FrameworkElement.Margin = {Static 'DefaultExpanderExDescriptorDescriptionMargin'}
+                          set FrameworkElement.HorizontalAlignment = enum(?type270,0)
+                          new TemplateBinding {
+                            set TemplateBinding.Property = 'DescriptionFontSize'
+                          } give
+                          setmarkup TextBlock.FontSize = last
+                          set TextBlock.Foreground = {Theme 'TextFillColorSecondaryBrush'}
+                          new TemplateBinding {
+                            set TemplateBinding.Property = 'Description'
+                          } give
+                          setmarkup TextBlock.Text = last
+                          set TextBlock.TextTrimming = enum(?type2a6,1)
+                          new TemplateBinding {
+                            set TemplateBinding.Property = 'DescriptionVisibility'
+                          } give
+                          setmarkup UIElement.Visibility = last
+                          new ToolTip {
+                            new TemplateBinding {
+                              set TemplateBinding.Property = 'Description'
+                            } give
+                            setmarkup ContentControl.Content = last
+                            new Data.Binding {
+                              set Data.Binding.ElementName = 'DescriptionBlock'
+                              set Data.Binding.Path = 'IsTextTrimmed'
+                            } give
+                            setmarkup Control.IsEnabled = last
+                          } give
+                          set ToolTipService.ToolTip = last
+                        } give
+                        add
+                      }
+                    } give
+                    add
+                  }
+                } give
+            } give
+      } give
+} give

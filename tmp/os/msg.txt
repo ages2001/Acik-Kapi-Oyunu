@@ -1,0 +1,18 @@
+Windows NT 4.0: Rufus 4.16 writes an image to the USB stick (USBNT 1.3); interface and volume names, volumes without a letter
+
+Seen on NT 4.0 SP1 (VM, a copy of the stick): the stick is listed, START by mouse,
+49152 of 49152 sectors equal, nothing behind them changed, F: is back with its new
+name.  Checked afterwards in the same session: DIR shows both files, RANDOM.BIN copied
+back has the right MD5.
+- CreateFile and the path functions take "\\?\usbstor#..." and "\\?\Volume{...}" there
+- a volume stays when its letter is taken away (DeleteVolumeMountPoint, DefineDosDevice)
+  and gets one again with SetVolumeMountPoint
+- a copy of a registry key of the System process is refused before Windows 2000:
+  closing it made NT 4.0 report tampering with the product type (nothing of the check
+  is touched)
+- a disk was taken for a USB hub that had the same handle number before
+- ETO_NUMERICSLOCAL and its like: NT 4.0 drew no text at all
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XPLMLg1dkVTfMDTLcPG2qr
+

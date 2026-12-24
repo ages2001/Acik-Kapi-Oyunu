@@ -1,0 +1,18 @@
+QueueUserAPC there, MsgWaitForMultipleObjectsEx there, SignalObjectAndWait there
+SleepEx                        answers c0 at once, calls 1 in that thread
+WaitForSingleObjectEx          answers c0 at once, calls 2 3 in that thread
+WaitForMultipleObjectsEx any   answers c0 at once, calls 1 2 3 in that thread
+WaitForMultipleObjectsEx all   answers c0 at once, calls 1 2 3 in that thread
+MsgWaitForMultipleObjectsEx    answers 102 LATE, calls none
+MsgWait.. no handle, 4FF       answers 102 LATE, calls none
+SignalObjectAndWait            answers c0 at once, calls 1 2 3 1 2 3 1 2 3 in that thread
+SleepEx, not alertable         answers 0 in time, calls none
+WaitForSingleObject            answers 102 in time, calls none
+MsgWait.., not alertable       answers 102 in time, calls none
+and then in SleepEx            answers c0 at once, calls 1 2 3 1 2 3 1 2 3 1 2 3 in that thread
+an object, no call             answers 0 at once, calls none
+to a thread that has ended: 0 (31)
+to oneself, SleepEx(0)         answers c0 , calls 1 2 in that thread
+nothing left                   answers 0 , calls none
+a timer's routine              answers c0 , calls 41 in that thread
+ReadFileEx's routine           answers c0 , calls 10 in that thread

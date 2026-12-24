@@ -1,0 +1,113 @@
+RegisterClassW 1
+  WM_NCCREATE name 'T\x0131tle \x2022 \x65e5\x672c' class 'UniTestClass' param 4711
+  WM_CREATE name 'T\x0131tle \x2022 \x65e5\x672c' class 'UniTestClass' param 4711
+window 1 unicode 1
+own procedure 1
+WM_NOTIFYFORMAT 2
+SetWindowTextW
+  WM_SETTEXT 'caf\x00e9 one'
+SetWindowTextA
+  WM_SETTEXT 'two'
+SendMessageW
+  WM_SETTEXT 'three \x0131\x2022'
+SendMessageA
+  WM_SETTEXT 'four'
+GetWindowTextW 4 'four' length 4
+GetWindowTextW cut 2 'fo'
+GetWindowTextA 4 'four'
+SendMessageTimeoutW
+  WM_SETTEXT 'five'
+  1 0
+SendNotifyMessageW
+  0
+WM_SETTINGCHANGE
+  WM_SETTINGCHANGE 'intl'
+PostMessageW WM_CHAR
+  loop WM_CHAR 0041
+  WM_CHAR 0041
+  loop WM_CHAR 00e9
+  WM_CHAR 00e9
+  loop WM_CHAR 4e2d
+  WM_CHAR 4e2d
+  loop WM_CHAR 00e9
+  WM_CHAR 00e9
+Edit
+  window 1 unicode 1
+  old 1 now own 1
+  sub WM_SETTEXT 'caf\x00e9'
+  sub EM_REPLACESEL ' \x00fcber'
+  sub WM_SETTEXT 'ansi'
+  sub WM_SETTEXT 'line one'
+  EM_GETLINE 8 'line one'
+  loop WM_CHAR 0078
+  sub WM_CHAR 0078
+  loop WM_CHAR 00e9
+  sub WM_CHAR 00e9
+  text 'x\x00e9line one'
+  back 1
+  no longer called 1, text 'after'
+  long text 2999 same 1 length 2999
+Superclass
+  GetClassInfoW 1 RegisterClassW 1
+  sub WM_SETTEXT 'text \x00e9'
+  text 'text \x00e9' unicode 1
+  GetClassInfoW own 1
+  GetClassLongW own 1
+  class 'UniEdit'
+Lists
+  LB_GETTEXT 4 'b\x00e9ta' length 4 find 2
+  data item 4 12345678
+  CB_GETLBTEXT 4 'n\x00fcll'
+  combo text 'n\x00fcll'
+Menus
+  LoadMenuIndirectA: 7 items
+    0 state 0110 submenu 1 ANSI 4 [264f6e65] UTF-16 '&One'
+    1 state 0110 submenu 1 ANSI 1 [41] UTF-16 'A'
+    2 state 0000 submenu 0 ANSI 1 [44] UTF-16 'D'
+    3 state 0803 submenu 0 ANSI 0 [] UTF-16 ''
+    4 state 0110 submenu 1 ANSI 1 [5f] UTF-16 '_'
+    5 state 0110 submenu 1 ANSI 2 [4162] UTF-16 'Ab'
+    6 state 0000 submenu 0 ANSI 1 [5f] UTF-16 '_'
+  LoadMenuIndirectW: 7 items
+    0 state 0110 submenu 1 ANSI 4 [264f6e65] UTF-16 '&One'
+    1 state 0110 submenu 1 ANSI 1 [41] UTF-16 'A'
+    2 state 0000 submenu 0 ANSI 1 [44] UTF-16 'D'
+    3 state 0803 submenu 0 ANSI 0 [] UTF-16 ''
+    4 state 0110 submenu 1 ANSI 1 [76] UTF-16 'v'
+    5 state 0110 submenu 1 ANSI 2 [4162] UTF-16 'Ab'
+    6 state 0000 submenu 0 ANSI 1 [78] UTF-16 'x'
+  its second submenu: 1 items
+    0 state 0000 submenu 0 ANSI 1 [43] UTF-16 'C'
+  InsertMenuW: 4 items
+    0 state 0010 submenu 1 ANSI 1 [41] UTF-16 'A'
+    1 state 0000 submenu 0 ANSI 1 [42] UTF-16 'B'
+    2 state 0803 submenu 0 ANSI 0 [] UTF-16 ''
+    3 state 0000 submenu 0 ANSI 3 [7820e9] UTF-16 'x \x00e9'
+  item 0 info 1 type 0 state 0 id 999 submenu 1
+  written back 1
+  item 1 info 1 type 0 state 0 id 7 submenu 0
+  written back 1
+  item 2 info 1 type 800 state 3 id 0 submenu 0
+  written back 1
+  text only 1
+  length 1 8
+  cut 1 4 'new '
+  InsertMenuItemW 1
+  afterwards: 5 items
+    0 state 0013 submenu 1 ANSI 1 [41] UTF-16 'A'
+    1 state 0010 submenu 1 ANSI 8 [696e736572746564] UTF-16 'inserted'
+    2 state 0003 submenu 0 ANSI 8 [6e65772074657874] UTF-16 'new text'
+    3 state 0803 submenu 0 ANSI 0 [] UTF-16 ''
+    4 state 0000 submenu 0 ANSI 3 [7820e9] UTF-16 'x \x00e9'
+Dialog
+  WM_INITDIALOG param 815, messages before yes, WM_MEASUREITEM 1
+  dialog 1 item height 23
+  caption 'Dialog \x00e9'
+  item 6 'edit \x00e9'
+  item 'new \x00fc'
+  first dialog procedure
+  DWL_DLGPROC own 1
+  second dialog procedure
+  WM_NOTIFYFORMAT 2
+  IsDialogMessageW 1 '\x00e9'
+end

@@ -1,0 +1,12 @@
+station WinSta0 open 12345674 err 87 process's 12345674 set 1
+ desktop Default open 12345678 err 87
+ thread's 12345678 set 1
+  win 000000c4 owner 00000000 text 0 ''
+  win 000009a0 owner 00000000 text 20 'Windows Task Manager'
+  win 00000c60 owner 00000000 text 3 'DSK'
+  win 0000077c owner 00000000 text 18 'Untitled - Notepad'
+  win 00000104 owner 00000000 text 15 'Program Manager'
+ enum 1 err 87
+ close 1
+desktops 1 err 87
+stations 1 err 183

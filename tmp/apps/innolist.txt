@@ -1,0 +1,8 @@
+/mnt/user-data/uploads/7a858027-StarWindConverter.exe
+/mnt/user-data/uploads/9d3d68a7-uiso9_pe_3.exe
+/mnt/user-data/uploads/8bc5a807-uiso9_pe_3.exe
+/home/claude/dl/hdtune/hdtune_255.exe
+/home/claude/dl/gpuz/ana/unp.exe
+/home/claude/dl/hwmon/hwmonitor_1.68.exe
+/home/claude/dl/demos/mcpcg/minecraft_pcgdemo.exe
+/home/claude/dl/furmark/FurMark_1.39.4_Setup.exe

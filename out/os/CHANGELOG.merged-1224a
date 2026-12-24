@@ -1,0 +1,13 @@
+### Added
+
+### Fixed
+- **Windows 95, 98, ME at 16 colours**: toolbar pictures and icons of 256
+  colours or more keep their greys (the system took white for light grey:
+  Notepad++'s toolbar was pale, disabled buttons could hardly be seen). REXSHIM
+  chooses the colour as on Windows NT.
+- Windows 98: Notepad++ fell at its start (the system's own AlphaBlend reads in
+  front of pictures stored from the top down; REXSHIM's is used now). 7-Zip's
+  file list had no icons. CD Player of Windows 2000 starts (it asks for
+  MCICDA.DLL, which is MCICDA.DRV here). Task Manager lists the programs: there
+  is one window station and one desktop, functions that only say "not
+  implemented" are recognised in a third form (SHELL32's Unicode functions).

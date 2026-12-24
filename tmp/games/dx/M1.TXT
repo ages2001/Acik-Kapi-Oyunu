@@ -1,0 +1,13 @@
+driver: Microsoft PCM Converter (RetroExtender) (PCM Converter), support 3, 1 tags, details 0
+  tag 0: 0001 PCM, format 16 bytes, support 3, 28 standard formats, 0
+driver: MPEG Layer-3 decoder (RetroExtender) (MPEG Layer-3), support 1, 2 tags, details 0
+  tag 0: 0055 MPEG Layer-3, format 30 bytes, support 1, 0 standard formats, 0
+  tag 1: 0001 PCM, format 16 bytes, support 1, 28 standard formats, 0
+acmDriverEnum: 0
+largest format: 40 bytes (0)
+first frame at 0: 44100 Hz, 2 channels, 16000 bytes a second, 417 bytes a frame
+acmFormatSuggest: 0, tag 1, 44100 Hz, 16 bits, 2 channels
+PCM to MP3 (query): 512
+acmStreamOpen to 44100 Hz, 16 bits, 2 channels: 0
+acmStreamSize of 522 bytes: 18440 (0)
+176 calls (0 with a rest), 1004544 bytes = 5694 ms of sound in 210 ms

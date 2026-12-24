@@ -1,0 +1,23 @@
+  312.0 start, CLR 2.0.50727.3053, Microsoft Windows NT 6.1.7601 Service Pack 1
+  360.5 Application made
+  396.0 UNHANDLED System.TypeInitializationException: The type initializer for 'System.Windows.Window' threw an exception. ---> System.TypeInitializationException: The type initializer for 'System.Windows.FrameworkElement' threw an exception. ---> System.TypeInitializationException: The type initializer for 'System.Windows.Documents.TextElement' threw an exception. ---> System.TypeInitializationException: The type initializer for 'System.Windows.Media.FontFamily' threw an exception. ---> System.EntryPointNotFoundException: Unable to find an entry point named 'NtSecureConnectPort' in DLL 'ntdll.dll'.
+   at NtSecureConnectPort(Void** , _UNICODE_STRING* , _SECURITY_QUALITY_OF_SERVICE* , _PORT_VIEW* , Void* , _REMOTE_PORT_VIEW* , UInt32* , Void* , UInt32* )
+   at MS.Internal.FontCache.LPCServices.TryConnectToLPCPort(String portName, Void* rawExpectedSid, Byte[] connectBuffer, Int32& errorCode)
+   at MS.Internal.FontCache.LPCServices.TryConnectToLPCPort(String portName, Sid expectedSid, Byte[] connectBuffer, Int32& errorCode)
+   at MS.Internal.FontCache.LPCProtocol.TryConnectToServer(Int32 timeout, Int32& errorCode)
+   at MS.Internal.FontCache.IPCCacheManager.GetServerSectionName(Int32 timeout, Int32& errorCode)
+   at MS.Internal.FontCache.CacheManager.GetServerCache()
+   at MS.Internal.FontCache.CacheManager.Lookup(IFontCacheElement e)
+   at System.Windows.Media.FontFamily.PreCreateDefaultFamilyCollection()
+   at System.Windows.Media.FontFamily..cctor()
+   --- End of inner exception stack trace ---
+   at System.Windows.Media.FontFamily..ctor(String familyName)
+   at System.Windows.SystemFonts.get_MessageFontFamily()
+   at System.Windows.Documents.TextElement..cctor()
+   --- End of inner exception stack trace ---
+   at System.Windows.FrameworkElement..cctor()
+   --- End of inner exception stack trace ---
+   at System.Windows.Window..cctor()
+   --- End of inner exception stack trace ---
+   at System.Windows.Window..ctor()
+   at T.Main(String[] a)

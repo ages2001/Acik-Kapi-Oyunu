@@ -1,0 +1,4 @@
+@echo off
+D:
+cd \FUS
+C:\REXAPPS\REX\REXLDR.EXE D:\FUS\FUS.EXE > D:\FUS.TXT

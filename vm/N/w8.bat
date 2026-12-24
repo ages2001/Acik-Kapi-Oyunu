@@ -1,0 +1,7 @@
+@echo off
+set TEMP=D:\TMP
+set TMP=D:\TMP
+D:
+set COMPLUS_Version=v4.0.30319
+set REX_TRACE=D:\WPF4.TRC
+C:\REXAPPS\REX\REXLDR.EXE D:\WPFT.EXE D:\WPFT.TXT

@@ -1,0 +1,84 @@
+namespace 0 
+  namespace 1 x
+  namespace 2 d
+  namespace 3 local
+  namespace 4 mc
+  namespace 5 muxc
+  namespace 6 util
+  is a UserControl
+  connect 1i
+  x:Class NotepadXamlUI.ThemeSettingSection
+  set Control.IsTabStop = False
+  into FrameworkElement.Resources {
+    new ThemeTextConverter {
+    } give
+    add with key 'ThemeTextConverter'
+  }
+  new ExpanderEx {
+    connect 2i
+    x:Name 'Expander'
+    new ResourceString {
+      set ResourceString.Name = 'SettingThemeHeader'
+    } give
+    setmarkup Automation.AutomationProperties.Name = last
+    new ExpanderExWrapper {
+      set FrameworkElement.Style = {Static 'WrapperInExpanderHeaderStyle'}
+      new ExpanderExDescriptor {
+        new ResourceString {
+          set ResourceString.Name = 'SettingThemeHeader'
+        } give
+        setmarkup ExpanderExDescriptor.Title = last
+        new ResourceString {
+          set ResourceString.Name = 'SettingThemeDescription'
+        } give
+        setmarkup ExpanderExDescriptor.Description = last
+        set ExpanderExDescriptor.IsAutoHideIcon = False
+        new NotepadIcon {
+          set FontIcon.FontSize = 16
+          set NotepadIcon.Symbol = 'Color'
+        } give
+        set ExpanderExDescriptor.Icon = last
+      } give
+      set ExpanderExWrapper.MainContent = last
+    } give
+    set ExpanderEx.Header = last
+    new StackPanel {
+      set StackPanel.Padding = thick(48,0,24,0)
+      set StackPanel.Spacing = 4
+      into Panel.Children {
+        new RadioButton {
+          connect 3i
+          x:Name 'LightButton'
+          new ResourceString {
+            set ResourceString.Name = 'ThemeLight'
+          } give
+          setmarkup ContentControl.Content = last
+          set FrameworkElement.Tag = 'Light'
+        } give
+        add
+        new RadioButton {
+          connect 4i
+          x:Name 'DarkButton'
+          new ResourceString {
+            set ResourceString.Name = 'ThemeDark'
+          } give
+          setmarkup ContentControl.Content = last
+          set FrameworkElement.Tag = 'Dark'
+        } give
+        add
+        new RadioButton {
+          connect 5i
+          x:Name 'SystemButton'
+          new ResourceString {
+            set ResourceString.Name = 'ThemeSystem'
+          } give
+          setmarkup ContentControl.Content = last
+          set FrameworkElement.Tag = 'System'
+        } give
+        add
+      }
+    } give
+    set ExpanderEx.Content = last
+  } give
+  set UserControl.Content = last
+} give

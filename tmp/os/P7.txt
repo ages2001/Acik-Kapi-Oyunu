@@ -1,0 +1,15 @@
+P7TEST  host GetVersion=0x0a280105  CRYPT32 loaded
+own  A:\A.P7: CryptMsgUpdate: error 0x80090008
+own  A:\B.P7: CryptMsgUpdate: error 0x80090008
+own  A:\C.P7: CryptMsgUpdate: error 0x80090008
+own  A:\D.P7: CryptMsgUpdate: error 0x80090008
+own  A:\E.P7: read; signer: 7032 bytes, 2 certificates, signature: refused 0x80091007
+own  A:\F.P7: CryptMsgUpdate: error 0x80090008
+own  A:\G.P7: read; signer: 992 bytes, 2 certificates, signature: refused 0x80091007
+AES  A:\A.P7: read; signer: 7040 bytes, 2 certificates, signature: right 0x00000000
+AES  A:\B.P7: read; signer: 1000 bytes, 2 certificates, signature: right 0x00000000
+AES  A:\C.P7: read; signer: 7040 bytes, 1 certificates, signature: right 0x00000000
+AES  A:\D.P7: read; signer: 7040 bytes, 0 certificates, no certificate of the signer (0x00000000)
+AES  A:\E.P7: read; signer: 7032 bytes, 2 certificates, signature: refused 0x80091007
+AES  A:\F.P7: read; signer: 1000 bytes, 0 certificates, no certificate of the signer (0x00000000)
+AES  A:\G.P7: read; signer: 992 bytes, 2 certificates, signature: refused 0x80091007

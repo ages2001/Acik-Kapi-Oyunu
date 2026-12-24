@@ -1,0 +1,980 @@
+string.c:3348: Tests skipped: skipping tolower tests that depends on locale
+string.c:252: Test failed: CP932: Mismatch in ctype for character 64 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 65 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 66 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 67 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 68 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 69 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 70 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 71 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 72 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 73 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 74 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 75 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 76 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 77 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 78 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 79 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 80 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 81 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 82 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 83 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 84 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 85 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 86 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 87 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 88 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 89 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 90 - 16 instead of 24
+string.c:252: Test failed: CP932: Mismatch in ctype for character 91 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 92 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 93 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 94 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 95 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 96 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 97 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 98 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 99 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 100 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 101 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 102 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 103 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 104 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 105 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 106 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 107 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 108 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 109 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 110 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 111 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 112 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 113 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 114 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 115 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 116 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 117 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 118 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 119 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 120 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 121 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 122 - 32 instead of 40
+string.c:252: Test failed: CP932: Mismatch in ctype for character 123 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 124 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 125 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 126 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 128 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 129 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 130 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 131 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 132 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 133 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 134 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 135 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 136 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 137 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 138 - 16 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 139 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 140 - 16 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 141 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 142 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 143 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 144 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 145 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 146 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 147 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 148 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 149 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 150 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 151 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 152 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 153 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 154 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 155 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 156 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 157 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 158 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 159 - 16 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 160 - 0 instead of 8
+string.c:252: Test failed: CP932: Mismatch in ctype for character 161 - 0 instead of 10
+string.c:252: Test failed: CP932: Mismatch in ctype for character 162 - 0 instead of 10
+string.c:252: Test failed: CP932: Mismatch in ctype for character 163 - 0 instead of 10
+string.c:252: Test failed: CP932: Mismatch in ctype for character 164 - 0 instead of 10
+string.c:252: Test failed: CP932: Mismatch in ctype for character 165 - 0 instead of 10
+string.c:252: Test failed: CP932: Mismatch in ctype for character 166 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 167 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 168 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 169 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 170 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 171 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 172 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 173 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 174 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 175 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 176 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 177 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 178 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 179 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 180 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 181 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 182 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 183 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 184 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 185 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 186 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 187 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 188 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 189 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 190 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 191 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 192 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 193 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 194 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 195 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 196 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 197 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 198 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 199 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 200 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 201 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 202 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 203 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 204 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 205 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 206 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 207 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 208 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 209 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 210 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 211 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 212 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 213 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 214 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 215 - 0 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 216 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 217 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 218 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 219 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 220 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 221 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 222 - 16 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 223 - 32 instead of 9
+string.c:252: Test failed: CP932: Mismatch in ctype for character 224 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 225 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 226 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 227 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 228 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 229 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 230 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 231 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 232 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 233 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 234 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 235 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 236 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 237 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 238 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 239 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 240 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 241 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 242 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 243 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 244 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 245 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 246 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 247 - 0 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 248 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 249 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 250 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 251 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 252 - 32 instead of 12
+string.c:252: Test failed: CP932: Mismatch in ctype for character 253 - 32 instead of 0
+string.c:252: Test failed: CP932: Mismatch in ctype for character 254 - 32 instead of 0
+string.c:252: Test failed: CP936: Mismatch in ctype for character 64 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 65 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 66 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 67 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 68 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 69 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 70 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 71 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 72 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 73 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 74 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 75 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 76 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 77 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 78 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 79 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 80 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 81 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 82 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 83 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 84 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 85 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 86 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 87 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 88 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 89 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 90 - 16 instead of 24
+string.c:252: Test failed: CP936: Mismatch in ctype for character 91 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 92 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 93 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 94 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 95 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 96 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 97 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 98 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 99 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 100 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 101 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 102 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 103 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 104 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 105 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 106 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 107 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 108 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 109 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 110 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 111 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 112 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 113 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 114 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 115 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 116 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 117 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 118 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 119 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 120 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 121 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 122 - 32 instead of 40
+string.c:252: Test failed: CP936: Mismatch in ctype for character 123 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 124 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 125 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 126 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 127 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 128 - 0 instead of 8
+string.c:252: Test failed: CP936: Mismatch in ctype for character 129 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 130 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 131 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 132 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 133 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 134 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 135 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 136 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 137 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 138 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 139 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 140 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 141 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 142 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 143 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 144 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 145 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 146 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 147 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 148 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 149 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 150 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 151 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 152 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 153 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 154 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 155 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 156 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 157 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 158 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 159 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 160 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 161 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 162 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 163 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 164 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 165 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 166 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 167 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 168 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 169 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 170 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 171 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 172 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 173 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 174 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 175 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 176 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 177 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 178 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 179 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 180 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 181 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 182 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 183 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 184 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 185 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 186 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 187 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 188 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 189 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 190 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 191 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 192 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 193 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 194 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 195 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 196 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 197 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 198 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 199 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 200 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 201 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 202 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 203 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 204 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 205 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 206 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 207 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 208 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 209 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 210 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 211 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 212 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 213 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 214 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 215 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 216 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 217 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 218 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 219 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 220 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 221 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 222 - 16 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 223 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 224 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 225 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 226 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 227 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 228 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 229 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 230 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 231 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 232 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 233 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 234 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 235 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 236 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 237 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 238 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 239 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 240 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 241 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 242 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 243 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 244 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 245 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 246 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 247 - 0 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 248 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 249 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 250 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 251 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 252 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 253 - 32 instead of 12
+string.c:252: Test failed: CP936: Mismatch in ctype for character 254 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 65 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 66 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 67 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 68 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 69 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 70 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 71 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 72 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 73 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 74 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 75 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 76 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 77 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 78 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 79 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 80 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 81 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 82 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 83 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 84 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 85 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 86 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 87 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 88 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 89 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 90 - 16 instead of 24
+string.c:252: Test failed: CP949: Mismatch in ctype for character 91 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 92 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 93 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 94 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 95 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 96 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 97 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 98 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 99 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 100 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 101 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 102 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 103 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 104 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 105 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 106 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 107 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 108 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 109 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 110 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 111 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 112 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 113 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 114 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 115 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 116 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 117 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 118 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 119 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 120 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 121 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 122 - 32 instead of 40
+string.c:252: Test failed: CP949: Mismatch in ctype for character 123 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 124 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 125 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 126 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 127 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 128 - 0 instead of 8
+string.c:252: Test failed: CP949: Mismatch in ctype for character 129 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 130 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 131 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 132 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 133 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 134 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 135 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 136 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 137 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 138 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 139 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 140 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 141 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 142 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 143 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 144 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 145 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 146 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 147 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 148 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 149 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 150 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 151 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 152 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 153 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 154 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 155 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 156 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 157 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 158 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 159 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 160 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 161 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 162 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 163 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 164 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 165 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 166 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 167 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 168 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 169 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 170 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 171 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 172 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 173 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 174 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 175 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 176 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 177 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 178 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 179 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 180 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 181 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 182 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 183 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 184 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 185 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 186 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 187 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 188 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 189 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 190 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 191 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 192 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 193 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 194 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 195 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 196 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 197 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 198 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 199 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 200 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 201 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 202 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 203 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 204 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 205 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 206 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 207 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 208 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 209 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 210 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 211 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 212 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 213 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 214 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 215 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 216 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 217 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 218 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 219 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 220 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 221 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 222 - 16 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 223 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 224 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 225 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 226 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 227 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 228 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 229 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 230 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 231 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 232 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 233 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 234 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 235 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 236 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 237 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 238 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 239 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 240 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 241 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 242 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 243 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 244 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 245 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 246 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 247 - 0 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 248 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 249 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 250 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 251 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 252 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 253 - 32 instead of 12
+string.c:252: Test failed: CP949: Mismatch in ctype for character 254 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 64 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 65 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 66 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 67 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 68 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 69 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 70 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 71 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 72 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 73 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 74 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 75 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 76 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 77 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 78 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 79 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 80 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 81 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 82 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 83 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 84 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 85 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 86 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 87 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 88 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 89 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 90 - 16 instead of 24
+string.c:252: Test failed: CP950: Mismatch in ctype for character 91 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 92 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 93 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 94 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 95 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 96 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 97 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 98 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 99 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 100 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 101 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 102 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 103 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 104 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 105 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 106 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 107 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 108 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 109 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 110 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 111 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 112 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 113 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 114 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 115 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 116 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 117 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 118 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 119 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 120 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 121 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 122 - 32 instead of 40
+string.c:252: Test failed: CP950: Mismatch in ctype for character 123 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 124 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 125 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 126 - 0 instead of 8
+string.c:252: Test failed: CP950: Mismatch in ctype for character 129 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 130 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 131 - 32 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 132 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 133 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 134 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 135 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 136 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 137 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 138 - 16 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 139 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 140 - 16 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 141 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 142 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 143 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 144 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 145 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 146 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 147 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 148 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 149 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 150 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 151 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 152 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 153 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 154 - 32 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 155 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 156 - 32 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 157 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 158 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 159 - 16 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 160 - 0 instead of 4
+string.c:252: Test failed: CP950: Mismatch in ctype for character 161 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 162 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 163 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 164 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 165 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 166 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 167 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 168 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 169 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 170 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 171 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 172 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 173 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 174 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 175 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 176 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 177 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 178 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 179 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 180 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 181 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 182 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 183 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 184 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 185 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 186 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 187 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 188 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 189 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 190 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 191 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 192 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 193 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 194 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 195 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 196 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 197 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 198 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 199 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 200 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 201 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 202 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 203 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 204 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 205 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 206 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 207 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 208 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 209 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 210 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 211 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 212 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 213 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 214 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 215 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 216 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 217 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 218 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 219 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 220 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 221 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 222 - 16 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 223 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 224 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 225 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 226 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 227 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 228 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 229 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 230 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 231 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 232 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 233 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 234 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 235 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 236 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 237 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 238 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 239 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 240 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 241 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 242 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 243 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 244 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 245 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 246 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 247 - 0 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 248 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 249 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 250 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 251 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 252 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 253 - 32 instead of 12
+string.c:252: Test failed: CP950: Mismatch in ctype for character 254 - 32 instead of 12
+string.c:299: Test failed: Ï should be a lead byte
+string.c:301: Test failed: 0x1234b0 should not be a lead byte
+string.c:303: Test failed: † should be a trail byte
+string.c:307: Test failed: _ismbslead(mbstring, &mbstring[0]) expected -1 got 0
+string.c:309: Test failed: _ismbslead(mbstring, &mbstring[2]) expected -1 got 0
+string.c:311: Test failed: _ismbslead(mbstring, &mbstring[4]) expected -1 got 0
+string.c:314: Test failed: _ismbslead(mbstring, &mbstring[7]) expected -1 got 0
+string.c:317: Test failed: _ismbslead(mbsonlylead, &mbsonlylead[0]) expected -1 got 0
+string.c:324: Test failed: _ismbstrail(mbstring, &mbstring[1]) expected -1 got 0
+string.c:326: Test failed: _ismbstrail(mbstring, &mbstring[3]) expected -1 got 0
+string.c:328: Test failed: _ismbstrail(mbstring, &mbstring[5]) expected -1 got 0
+string.c:331: Test failed: _ismbstrail(mbstring, &mbstring[8]) expected -1 got 0
+string.c:334: Test failed: _ismbstrail(mbsonlylead, &mbsonlylead[1]) expected -1 got 0
+string.c:342: Test failed: _mbsbtype(mbstring, 0) expected 1 got 0
+string.c:343: Test failed: _mbsbtype(mbstring, 1) expected 2 got 0
+string.c:344: Test failed: _mbsbtype(mbstring, 2) expected 1 got 0
+string.c:345: Test failed: _mbsbtype(mbstring, 3) expected -1 got 0
+string.c:346: Test failed: _mbsbtype(mbstring, 4) expected 1 got 0
+string.c:347: Test failed: _mbsbtype(mbstring, 5) expected 2 got 0
+string.c:349: Test failed: _mbsbtype(mbstring, 7) expected 1 got 0
+string.c:350: Test failed: _mbsbtype(mbstring, 8) expected -1 got 0
+string.c:352: Test failed: _mbsbtype(mbsonlylead, 0) expected 1 got 0
+string.c:353: Test failed: _mbsbtype(mbsonlylead, 1) expected -1 got 0
+string.c:360: Test failed: _mbsnextc(mbstring) expected b0b1 got b0
+string.c:361: Test failed: _mbsnextc(&mbstring[2]) expected b220 got b2
+string.c:367: Test failed: p_mbsnextc_l(mbstring, NULL) expected b0b1 got b0
+string.c:370: Test failed: _mbclen(mbstring) expected 2 got 1
+string.c:371: Test failed: _mbclen(&mbstring[2]) expected 2 got 1
+string.c:374: Test failed: _mbslen(mbstring2) expected 4 got 7
+string.c:375: Test failed: _mbslen(mbsonlylead) expected 0 got 1
+string.c:376: Test failed: _mbslen(mbstring) expected 4 got 8
+string.c:382: Test failed: p__mbsnlen(mbstring, 9) expected 4 got 8
+string.c:383: Test failed: p__mbsnlen(mbstring, 10) expected 4 got 8
+string.c:386: Test failed: p__mbsnlen(mbsonlylead, 2) expected 0 got 1
+string.c:388: Test failed: p__mbsnlen(mbstring2, 8) expected 4 got 7
+string.c:389: Test failed: p__mbsnlen(mbstring2, 9) expected 4 got 7
+string.c:394: Tests skipped: mbrlen tests
+string.c:408: Tests skipped: mbrtowc tests
+string.c:432: Test failed: Binary buffer mismatch - expected b0 b1 ff , got b0 ff ff 
+string.c:449: Test failed: _mbccpy_s returned 0
+string.c:450: Test failed: copied = 1
+string.c:451: Test failed: buf[0] = b0
+string.c:457: Test failed: copied = 1
+string.c:458: Test failed: Binary buffer mismatch - expected b0 b1 ff , got b0 ff ff 
+string.c:463: Test failed: _mbccpy_s returned 0
+string.c:465: Test failed: Binary buffer mismatch - expected 00 ff , got b0 ff 
+string.c:517: Test failed: Binary buffer mismatch - expected b0 b1 ff , got b0 ff ff 
+string.c:520: Test failed: Binary buffer mismatch - expected b0 b1 b2 20 ff , got b0 b1 ff ff ff 
+string.c:523: Test failed: Binary buffer mismatch - expected b0 b1 b2 20 b3 b4 ff , got b0 b1 b2 ff ff ff ff 
+string.c:526: Test failed: Binary buffer mismatch - expected b0 b1 b2 20 b3 b4 20 ff , got b0 b1 b2 20 ff ff ff ff 
+string.c:529: Test failed: Binary buffer mismatch - expected b0 b1 b2 20 b3 b4 20 00 00 ff , got b0 b1 b2 20 b3 ff ff ff ff ff 
+string.c:532: Test failed: Binary buffer mismatch - expected 00 00 00 00 00 00 00 ff , got b0 00 00 00 00 00 ff ff 
+string.c:538: Test failed: Binary buffer mismatch - expected b0 b1 00 ff , got b0 b1 b2 ff 
+string.c:543: Test failed: Binary buffer mismatch - expected 00 00 00 00 00 ff , got b0 00 00 00 00 ff 
+string.c:547: Test failed: _mbsinc adds 1 (exp. 2)
+string.c:549: Test failed: _mbsinc adds 1 (exp. 2)
+string.c:552: Test failed: _mbsninc adds 1 (exp. 0)
+string.c:554: Test failed: _mbsninc adds 1 (exp. 0)
+string.c:558: Test failed: _mbsninc adds 1 (exp. 2)
+string.c:560: Test failed: _mbsninc adds 2 (exp. 4)
+string.c:562: Test failed: _mbsninc adds 3 (exp. 5)
+string.c:564: Test failed: _mbsninc adds 4 (exp. 7)
+string.c:566: Test failed: _mbsninc adds 5 (exp. 7)
+string.c:586: Test failed: _ismbblead(0x81) expected 1 got 0
+string.c:587: Test failed: _ismbblead(0x83) expected 1 got 0
+string.c:589: Test failed: _ismbblead(0x84) expected 1 got 0
+string.c:590: Test failed: _ismbblead(0xd3) expected 1 got 0
+string.c:592: Test failed: _ismbblead(0xd8) expected 1 got 0
+string.c:593: Test failed: _ismbblead(0xd9) expected 1 got 0
+string.c:596: Test failed: _ismbbtrail(0x31) expected 1 got 0
+string.c:597: Test failed: _ismbbtrail(0x7e) expected 1 got 0
+string.c:600: Test failed: _ismbbtrail(0x81) expected 1 got 0
+string.c:601: Test failed: _ismbbtrail(0xfe) expected 1 got 0
+string.c:643: Test failed: _mbsspn returns 0 should be 14
+string.c:654: Test failed: _mbscspn returns 9 should be 0
+string.c:1129: Test failed: _mbscat_s returned 0
+string.c:1130: Test failed: dst = aÅR
+string.c:1139: Test failed: _mbscat_s returned 0
+string.c:1140: Test failed: dst = abÅ
+string.c:1520: Test failed: Expected 0x0, got 0x2020 (0x2020, codepage=932)
+string.c:1520: Test failed: Expected 0x0, got 0x2021 (0x2021, codepage=932)
+string.c:1520: Test failed: Expected 0x0, got 0x2120 (0x2120, codepage=932)
+string.c:1520: Test failed: Expected 0x8140, got 0x2121 (0x2121, codepage=932)
+string.c:1520: Test failed: Expected 0x0, got 0x7f7f (0x7f7f, codepage=932)
+string.c:1520: Test failed: Expected 0x0, got 0x7f7e (0x7f7e, codepage=932)
+string.c:1520: Test failed: Expected 0x0, got 0x7e7f (0x7e7f, codepage=932)
+string.c:1520: Test failed: Expected 0xeffc, got 0x7e7e (0x7e7e, codepage=932)
+string.c:1520: Test failed: Expected 0x837e, got 0x255f (0x255f, codepage=932)
+string.c:1520: Test failed: Expected 0x8380, got 0x2560 (0x2560, codepage=932)
+string.c:1520: Test failed: Expected 0x8381, got 0x2561 (0x2561, codepage=932)
+string.c:1520: Test failed: Expected 0x0, got 0x2121ffff (0x2121ffff, codepage=932)
+string.c:1520: Test failed: Expected 0x81a1, got 0x2223 (0x2223, codepage=932)
+string.c:1520: Test failed: Expected 0x829e, got 0x237e (0x237e, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0x80fc (0x80fc, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0x813f (0x813f, codepage=932)
+string.c:1548: Test failed: Expected 0x2121, got 0x8140 (0x8140, codepage=932)
+string.c:1548: Test failed: Expected 0x215f, got 0x817e (0x817e, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0x817f (0x817f, codepage=932)
+string.c:1548: Test failed: Expected 0x2160, got 0x8180 (0x8180, codepage=932)
+string.c:1548: Test failed: Expected 0x217e, got 0x819e (0x819e, codepage=932)
+string.c:1548: Test failed: Expected 0x2221, got 0x819f (0x819f, codepage=932)
+string.c:1548: Test failed: Expected 0x227e, got 0x81fc (0x81fc, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0x81fd (0x81fd, codepage=932)
+string.c:1548: Test failed: Expected 0x5e7e, got 0x9ffc (0x9ffc, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0x9ffd (0x9ffd, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0xa040 (0xa040, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0xdffc (0xdffc, codepage=932)
+string.c:1548: Test failed: Expected 0x5f21, got 0xe040 (0xe040, codepage=932)
+string.c:1548: Test failed: Expected 0x7e7e, got 0xeffc (0xeffc, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0xf040 (0xf040, codepage=932)
+string.c:1548: Test failed: Expected 0x0, got 0x21 (0x21, codepage=932)
+string.c:1580: Test failed: Expected 0x829f, got 0x8340
+string.c:1580: Test failed: Expected 0x82dd, got 0x837e
+string.c:1580: Test failed: Expected 0x82de, got 0x8380
+string.c:1580: Test failed: Expected 0x82f1, got 0x8393
+string.c:1609: Test failed: Expected 0x8340, got 0x829f
+string.c:1609: Test failed: Expected 0x837e, got 0x82dd
+string.c:1609: Test failed: Expected 0x8380, got 0x82de
+string.c:1633: Test failed: Expected 0x8140, got 0x20 (0x20, codepage 932)
+string.c:1633: Test failed: Expected 0x8258, got 0x39 (0x39, codepage 932)
+string.c:1633: Test failed: Expected 0x8197, got 0x40 (0x40, codepage 932)
+string.c:1633: Test failed: Expected 0x8260, got 0x41 (0x41, codepage 932)
+string.c:1633: Test failed: Expected 0x814f, got 0x5e (0x5e, codepage 932)
+string.c:1633: Test failed: Expected 0x8150, got 0x7e (0x7e, codepage 932)
+string.c:1633: Test failed: Expected 0x8340, got 0xa7 (0xa7, codepage 932)
+string.c:1633: Test failed: Expected 0x815b, got 0xb0 (0xb0, codepage 932)
+string.c:1633: Test failed: Expected 0x8380, got 0xd1 (0xd1, codepage 932)
+string.c:1657: Test failed: Expected 0xa7, got 0x829f
+string.c:1657: Test failed: Expected 0xdd, got 0x82f1
+string.c:1657: Test failed: Expected 0xa7, got 0x8340
+string.c:1657: Test failed: Expected 0xd0, got 0x837e
+string.c:1657: Test failed: Expected 0xd1, got 0x8380
+string.c:1657: Test failed: Expected 0xb9, got 0x8396
+string.c:1657: Test failed: Expected 0x20, got 0x8140
+string.c:1657: Test failed: Expected 0x5e, got 0x814f
+string.c:1657: Test failed: Expected 0x40, got 0x8197
+string.c:1657: Test failed: Expected 0x39, got 0x8258
+string.c:1657: Test failed: Expected 0x41, got 0x8260
+string.c:1657: Test failed: Expected 0xdd, got 0x82f1
+string.c:1686: Test failed: expected 1, got 0 for 8340
+string.c:1686: Test failed: expected 1, got 0 for 837e
+string.c:1686: Test failed: expected 1, got 0 for 8380
+string.c:1686: Test failed: expected 1, got 0 for 8396
+string.c:1711: Test failed: _ismbclegal (932) : Expected 0x1, got 0x0 (0x8140)
+string.c:1723: Test failed: _ismbclegal (936) : Expected 0x1, got 0x0 (0x8140)
+string.c:1735: Test failed: _ismbclegal (949) : Expected 0x1, got 0x0 (0x8141)
+string.c:1748: Test failed: _ismbclegal (950) : Expected 0x1, got 0x0 (0x8140)
+string.c:1763: Test failed: _ismbclegal (1361) : Expected 0x1, got 0x0 (0x8131)
+string.c:2147: Tests skipped: system with limited locales
+string.c:2245: Tests skipped: Japanese_Japan.932 locale not available
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2474: Test failed: 8: expected ret 0, got 2 for 'L"\fffd"' in locale English_United States.1252
+string.c:2476: Test failed: 8: expected err 42, got 0 for 'L"\fffd"' in locale English_United States.1252
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2465: Test failed: _create_locale failed for English_United States.1252
+string.c:2960: Test failed: got ¢°¢¢Q
+string.c:3025: Test failed: got ¢Ò¢Úq
+string.c:3131: Tests skipped: Skipping wctob tests
+string.c:3170: Tests skipped: Skipping btowc tests
+string.c:3248: Tests skipped: wcrtomb tests
+string.c:3542: Tests skipped: stricmp tests
+string.c:3651: Test failed: 4: L"\00a0\2002\2003\2028\3000 +44" res 0
+string.c:3655: Test failed: 4: L"\00a0\2002\2003\2028\3000 +44" res 0
+string.c:3712: Test failed: 4: L"\00a0\2002\2003\2028\3000 +44" res 00000000
+string.c:3716: Test failed: 4: L"\00a0\2002\2003\2028\3000 +44" res 00000000
+string.c:3872: Tests skipped: stxfrm tests
+string.c:4069: Test failed: got 0
+string.c:4078: Test failed: got 0
+string.c:4087: Test failed: got 0
+string.c:4201: Tests skipped: English locale _strupr tests
+string.c:4274: Tests skipped: English locale _tcsncoll tests
+string.c:4354: Tests skipped: English locale _tcsncoll tests
+string.c:4443: Tests skipped: English locale _tcsnicoll tests
+string.c:4697: Test failed: 8) r = 1
+string.c:4733: Tests skipped: skipping special case tests for English
+string.c:4733: Tests skipped: skipping special case tests for English
+string.c:4733: Tests skipped: skipping special case tests for Turkish
+string.c:4733: Tests skipped: skipping special case tests for Turkish
+string.c:4744: Tests skipped: skipping special case tests for English
+string.c:4744: Tests skipped: skipping special case tests for English
+string.c:4744: Tests skipped: skipping special case tests for Turkish
+string.c:4744: Tests skipped: skipping special case tests for Turkish
+string.c:4764: Tests skipped: locale English not available.  skipping
+string.c:4764: Tests skipped: locale English not available.  skipping
+string.c:4764: Tests skipped: locale Turkish not available.  skipping
+string.c:4764: Tests skipped: locale Turkish not available.  skipping
+string.c:4778: Tests skipped: locale English not available.  skipping
+string.c:4778: Tests skipped: locale English not available.  skipping
+string.c:4778: Tests skipped: locale Turkish not available.  skipping
+string.c:4778: Tests skipped: locale Turkish not available.  skipping
+string.c:4864: Test failed: buf = "\x8e\x8c6"
+string.c:4870: Test failed: buf = "\x8c6"
+string.c:4879: Test failed: setlocale failed.
+string.c:4887: Test failed: setlocale failed.
+string.c:4889: Test failed: Got 165.
+string.c:4891: Test failed: Got 185.
+string.c:4895: Test failed: setlocale failed.
+string.c:4897: Test failed: Got 165.
+string.c:4899: Test failed: Got 185.
+string.c:4946: Test failed: Failed to create locale.
+string.c:4962: Tests skipped: Skip testing _strnicmp_l with 936 code page.
+string.c:4982: Test failed: setlocale failed.
+string.c:4985: Test failed: Got 0xfffffff0.
+string.c:4986: Test failed: Got errno -559038737.
+string.c:4989: Test failed: Got 0xf0.
+string.c:4992: Test failed: setlocale failed.
+string.c:4995: Test failed: Got 0xffffffa5.
+string.c:4996: Test failed: Got errno -559038737.
+string.c:4999: Test failed: Got 0xffffffb9.
+string.c:5000: Test failed: Got errno -559038737.
+string.c:5002: Test failed: setlocale failed.
+string.c:5006: Test failed: Got errno -559038737.
+string.c:5012: Test failed: setlocale failed.
+string.c:5016: Test failed: Got errno -559038737.
+0087:string: 409762 tests executed (0 marked as todo, 0 as flaky, 948 failures), 31 skipped.

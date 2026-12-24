@@ -1,0 +1,325 @@
+[12/22/26,04:32:13] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:13] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:13] !!DataFile Summary
+[12/22/26,04:32:13] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:13] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:13] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:13] Component Set:	64
+[12/22/26,04:32:14] 
+[12/22/26,04:32:14] !!Component	Version	Summary
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:14] Microsoft Windows Installer 3.1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:14] .NET Framework 35
+[12/22/26,04:32:14] 
+[12/22/26,04:32:14] !!Installation Summary
+[12/22/26,04:32:14] !!!TailorListForSetup()
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1 == 
+[12/22/26,04:32:14] 	This component uses the RegDwordCheck version check method. It will compare a DWORD against registry data on your machine.
+[12/22/26,04:32:14] 	Registry key being interrogated: HKLM,System\CurrentControlSet\Control\Windows; Value: CSDVersion.
+[12/22/26,04:32:14] 	Version on user's machine:	1024.
+[12/22/26,04:32:14] 	Version to be installed:	1024.
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because a later version is on the machine.
+[12/22/26,04:32:14] Windows XP Service Pack 2 Update Information == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:14] Microsoft Windows Installer 3.1 == 
+[12/22/26,04:32:14] 	This component uses the FileVersionCheck version check method. It will compare a given version against the version of a file on your machine.
+[12/22/26,04:32:14] 	The file to be verified is C:\WINNT31\system32\msi.dll.
+[12/22/26,04:32:14] 	Version on user's machine:	4.5.6001.22308
+[12/22/26,04:32:14] 	Version to be installed:	3.1.4000.2435
+[12/22/26,04:32:14] Microsoft Windows Installer 3.1 == Component to be removed from installation list because a later version is on the machine.
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0a == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:14] .NET Framework 35 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:14] 
+[12/22/26,04:32:14] !!!Components to	be installed:
+[12/22/26,04:32:14] 
+[12/22/26,04:32:14] End DepCheck Data session
+[12/22/26,04:32:14] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:14] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:14] !!DataFile Summary
+[12/22/26,04:32:14] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:14] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:14] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Component Set:	64
+[12/22/26,04:32:14] 
+[12/22/26,04:32:14] !!Component	Version	Summary
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:14] Microsoft Windows Installer 3.1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:14] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:15] .NET Framework 35
+[12/22/26,04:32:15] 
+[12/22/26,04:32:15] !!Installation Summary
+[12/22/26,04:32:15] !!!TailorListForSetup()
+[12/22/26,04:32:15] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:15] Microsoft .NET Framework 2.0 SP1 == 
+[12/22/26,04:32:15] 	This component uses the RegDwordCheck version check method. It will compare a DWORD against registry data on your machine.
+[12/22/26,04:32:15] 	Registry key being interrogated: HKLM,System\CurrentControlSet\Control\Windows; Value: CSDVersion.
+[12/22/26,04:32:15] 	Version on user's machine:	1024.
+[12/22/26,04:32:15] 	Version to be installed:	1024.
+[12/22/26,04:32:15] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because a later version is on the machine.
+[12/22/26,04:32:15] Windows XP Service Pack 2 Update Information == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:15] Microsoft Windows Installer 3.1 == 
+[12/22/26,04:32:15] 	This component uses the FileVersionCheck version check method. It will compare a given version against the version of a file on your machine.
+[12/22/26,04:32:15] 	The file to be verified is C:\WINNT31\system32\msi.dll.
+[12/22/26,04:32:15] 	Version on user's machine:	4.5.6001.22308
+[12/22/26,04:32:15] 	Version to be installed:	3.1.4000.2435
+[12/22/26,04:32:15] Microsoft Windows Installer 3.1 == Component to be removed from installation list because a later version is on the machine.
+[12/22/26,04:32:15] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:15] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:15] Microsoft .NET Framework 2.0a == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:15] .NET Framework 35 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:15] 
+[12/22/26,04:32:15] !!!Components to	be installed:
+[12/22/26,04:32:15] 
+[12/22/26,04:32:15] End DepCheck Data session
+[12/22/26,04:32:38] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:38] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:38] !!DataFile Summary
+[12/22/26,04:32:38] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:38] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:38] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:38] Component Set:	64
+[12/22/26,04:32:38] 
+[12/22/26,04:32:38] !!Component	Version	Summary
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:38] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:38] Microsoft Windows Installer 3.1
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:38] .NET Framework 35
+[12/22/26,04:32:38] 
+[12/22/26,04:32:38] !!Installation Summary
+[12/22/26,04:32:38] !!!TailorListForSetup()
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1 == 
+[12/22/26,04:32:38] 	This component uses the RegDwordCheck version check method. It will compare a DWORD against registry data on your machine.
+[12/22/26,04:32:38] 	Registry key being interrogated: HKLM,System\CurrentControlSet\Control\Windows; Value: CSDVersion.
+[12/22/26,04:32:38] 	Version on user's machine:	1024.
+[12/22/26,04:32:38] 	Version to be installed:	1024.
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because a later version is on the machine.
+[12/22/26,04:32:38] Windows XP Service Pack 2 Update Information == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:38] Microsoft Windows Installer 3.1 == 
+[12/22/26,04:32:38] 	This component uses the FileVersionCheck version check method. It will compare a given version against the version of a file on your machine.
+[12/22/26,04:32:38] 	The file to be verified is C:\WINNT31\system32\msi.dll.
+[12/22/26,04:32:38] 	Version on user's machine:	4.5.6001.22308
+[12/22/26,04:32:38] 	Version to be installed:	3.1.4000.2435
+[12/22/26,04:32:38] Microsoft Windows Installer 3.1 == Component to be removed from installation list because a later version is on the machine.
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:38] Microsoft .NET Framework 2.0a == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:38] .NET Framework 35 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:38] 
+[12/22/26,04:32:38] !!!Components to	be installed:
+[12/22/26,04:32:38] 
+[12/22/26,04:32:38] End DepCheck Data session
+[12/22/26,04:32:38] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:38] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:38] !!DataFile Summary
+[12/22/26,04:32:38] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:38] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:38] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:38] Component Set:	128
+[12/22/26,04:32:39] 
+[12/22/26,04:32:39] !!Component	Version	Summary
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:39] Microsoft Windows Installer 3.1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:39] .NET Framework 35
+[12/22/26,04:32:39] 
+[12/22/26,04:32:39] !!Installation Summary
+[12/22/26,04:32:39] !!!TailorListForSetup()
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] Windows XP Service Pack 2 Update Information == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] Microsoft Windows Installer 3.1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0a == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] .NET Framework 35 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:39] 
+[12/22/26,04:32:39] !!!Components to	be installed:
+[12/22/26,04:32:39] 
+[12/22/26,04:32:39] End DepCheck Data session
+[12/22/26,04:32:39] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:39] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:39] !!DataFile Summary
+[12/22/26,04:32:39] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:39] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:39] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Component Set:	31
+[12/22/26,04:32:39] 
+[12/22/26,04:32:39] !!Component	Version	Summary
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:39] Microsoft Windows Installer 3.1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:39] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:39] .NET Framework 35
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] !!Installation Summary
+[12/22/26,04:32:40] !!!TailorListForSetup()
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Windows XP Service Pack 2 Update Information == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft Windows Installer 3.1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0a == 
+[12/22/26,04:32:40] 	This component uses the FileRegVerCheck version check method. It will compare a given version against the version of a regkey on your machine.
+[12/22/26,04:32:40] 	Registry key being interrogated: HKLM,SOFTWARE\Microsoft\NET Framework Setup\NDP\v2.0.50727; Value: Version; Version: 2.1.21022.
+[12/22/26,04:32:40] 	Version on user's machine:	0.0.0.0
+[12/22/26,04:32:40] 	Version to be installed:	2.1.21022
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0a == Component to be installed.
+[12/22/26,04:32:40] .NET Framework 35 == 
+[12/22/26,04:32:40] .NET Framework 35 == 
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] !!!Components to	be installed:
+[12/22/26,04:32:40] gencomp760,{12CDA52C-7A8F-4785-8A22-53C87393FEE0}	( Microsoft .NET Framework 2.0a	) 
+[12/22/26,04:32:40] vs_setup.dll	( .NET Framework 35	) 
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] End DepCheck Data session
+[12/22/26,04:32:40] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:40] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:40] !!DataFile Summary
+[12/22/26,04:32:40] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:40] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:40] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:40] Component Set:	1
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] !!Component	Version	Summary
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:40] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:40] Microsoft Windows Installer 3.1
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:40] .NET Framework 35
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] !!Installation Summary
+[12/22/26,04:32:40] !!!TailorListForSetup()
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Windows XP Service Pack 2 Update Information == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft Windows Installer 3.1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0a == 
+[12/22/26,04:32:40] 	This component uses the FileRegVerCheck version check method. It will compare a given version against the version of a regkey on your machine.
+[12/22/26,04:32:40] 	Registry key being interrogated: HKLM,SOFTWARE\Microsoft\NET Framework Setup\NDP\v2.0.50727; Value: Version; Version: 2.1.21022.
+[12/22/26,04:32:40] 	Version on user's machine:	0.0.0.0
+[12/22/26,04:32:40] 	Version to be installed:	2.1.21022
+[12/22/26,04:32:40] Microsoft .NET Framework 2.0a == Component to be installed.
+[12/22/26,04:32:40] .NET Framework 35 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] !!!Components to	be installed:
+[12/22/26,04:32:40] gencomp760,{12CDA52C-7A8F-4785-8A22-53C87393FEE0}	( Microsoft .NET Framework 2.0a	) 
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] End DepCheck Data session
+[12/22/26,04:32:40] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:40] !Begin DepCheck Data session : VSCompsAlreadyInstalled()
+[12/22/26,04:32:40] !!DataFile Summary
+[12/22/26,04:32:40] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:40] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:40] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:40] 
+[12/22/26,04:32:40] !!Component Version Summary
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:41] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:41] Microsoft Windows Installer 3.1
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:41] .NET Framework 35
+[12/22/26,04:32:41] 
+[12/22/26,04:32:41] !!Installation Summary
+[12/22/26,04:32:41] !!!TailorListForAlreadyInstalled()
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1 == 
+[12/22/26,04:32:41] 	This component uses the RegDwordCheck version check method. It will compare a DWORD against registry data on your machine.
+[12/22/26,04:32:41] 	Registry key being interrogated: HKLM,System\CurrentControlSet\Control\Windows; Value: CSDVersion.
+[12/22/26,04:32:41] 	Version on user's machine:	1024.
+[12/22/26,04:32:41] 	Version to be installed:	1024.
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1 == Later version or equal version of the component is on the machine.
+[12/22/26,04:32:41] Windows XP Service Pack 2 Update Information == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:41] Microsoft Windows Installer 3.1 == 
+[12/22/26,04:32:41] 	This component uses the FileVersionCheck version check method. It will compare a given version against the version of a file on your machine.
+[12/22/26,04:32:41] 	The file to be verified is C:\WINNT31\system32\msi.dll.
+[12/22/26,04:32:41] 	Version on user's machine:	4.5.6001.22308
+[12/22/26,04:32:41] 	Version to be installed:	3.1.4000.2435
+[12/22/26,04:32:41] Microsoft Windows Installer 3.1 == Later version or equal version of the component is on the machine.
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0 SP1 == Component to be removed from installation list because it is marked "not to be installed".
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0a == 
+[12/22/26,04:32:41] 	This component uses the FileRegVerCheck version check method. It will compare a given version against the version of a regkey on your machine.
+[12/22/26,04:32:41] 	Registry key being interrogated: HKLM,SOFTWARE\Microsoft\NET Framework Setup\NDP\v2.0.50727; Value: Version; Version: 2.1.21022.
+[12/22/26,04:32:41] 	Version on user's machine:	0.0.0.0
+[12/22/26,04:32:41] 	Version to be installed:	2.1.21022
+[12/22/26,04:32:41] Microsoft .NET Framework 2.0a == Component needs to be installed.
+[12/22/26,04:32:41] .NET Framework 35 == 
+[12/22/26,04:32:41] .NET Framework 35 == 
+[12/22/26,04:32:41] 
+[12/22/26,04:32:41] !!!Components that are already installed:
+[12/22/26,04:32:41] gencomp798 ( Microsoft .NET Framework 2.0 SP1 ) 
+[12/22/26,04:32:41] gencomp790 ( Microsoft Windows Installer 3.1 ) 
+[12/22/26,04:32:41] 
+[12/22/26,04:32:41] End DepCheck Data session
+[12/22/26,04:32:44] 
+=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=*=
+[12/22/26,04:32:44] !Begin DepCheck Data session : VSCompsToInstall()
+[12/22/26,04:32:44] !!DataFile Summary
+[12/22/26,04:32:44] Component Data File:	D:\SP1\baseline.dat
+[12/22/26,04:32:44] Dependency File:	D:\SP1\vs_setup.pdi
+[12/22/26,04:32:44] Product to install:	Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:44] Component Set:	256
+[12/22/26,04:32:44] 
+[12/22/26,04:32:44] !!Component	Version	Summary
+[12/22/26,04:32:44] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:44] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:44] Windows XP Service Pack 2 Update Information
+[12/22/26,04:32:44] Microsoft Windows Installer 3.1
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0 SP1
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0a
+[12/22/26,04:32:45] .NET Framework 35
+[12/22/26,04:32:45] 
+[12/22/26,04:32:45] !!Installation Summary
+[12/22/26,04:32:45] !!!TailorListForSetup()
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] Windows XP Service Pack 2 Update Information == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] Microsoft Windows Installer 3.1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0 SP1 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] Microsoft .NET Framework 2.0a == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] .NET Framework 35 == Component to be removed from list as it does not match requested set.
+[12/22/26,04:32:45] 
+[12/22/26,04:32:45] !!!Components to	be installed:
+[12/22/26,04:32:45] 
+[12/22/26,04:32:45] End DepCheck Data session

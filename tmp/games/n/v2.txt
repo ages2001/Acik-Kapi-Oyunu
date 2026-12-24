@@ -1,0 +1,42 @@
+VIEWTEST version 1db10106, screen 640 x 480, mode 320 x 240
+SetCooperativeLevel                    0,0         0,0     ok
+SetDisplayMode                         0,0         0,0     ok
+GetSystemMetrics                     320,240     320,240   ok
+GetClientRect                        320,240     320,240   ok
+GetWindowRect                        320,240     320,240   ok
+SetCursorPos, GetCursorPos 0           0,0         0,0     ok
+  again, later                         0,0         0,0     ok
+  WM_MOUSEMOVE                         0,0         0,0     ok
+  GetMessagePos                        0,0         0,0     ok
+  WindowFromPoint is the window        1,0         1,0     ok
+SetCursorPos, GetCursorPos 1           3,2         3,2     ok
+  again, later                         3,2         3,2     ok
+  WM_MOUSEMOVE                         3,2         3,2     ok
+  GetMessagePos                        3,2         3,2     ok
+  WindowFromPoint is the window        1,0         1,0     ok
+SetCursorPos, GetCursorPos 2         159,119     159,119   ok
+  again, later                       159,119     159,119   ok
+  WM_MOUSEMOVE                       159,119     159,119   ok
+  GetMessagePos                      159,119     159,119   ok
+  WindowFromPoint is the window        1,0         1,0     ok
+SetCursorPos, GetCursorPos 3         105,184     105,184   ok
+  again, later                       105,184     105,184   ok
+  WM_MOUSEMOVE                       105,184     105,184   ok
+  GetMessagePos                      105,184     105,184   ok
+  WindowFromPoint is the window        1,0         1,0     ok
+SetCursorPos, GetCursorPos 4         315,234     315,234   ok
+  again, later                       315,234     315,234   ok
+  WM_MOUSEMOVE                       315,234     315,234   ok
+  GetMessagePos                      315,234     315,234   ok
+  WindowFromPoint is the window        1,0         1,0     ok
+SetCursorPos, GetCursorPos 5         319,239     319,239   ok
+  again, later                       319,239     319,239   ok
+  WM_MOUSEMOVE                       319,239     319,239   ok
+  GetMessagePos                      319,239     319,239   ok
+  WindowFromPoint is the window        1,0         1,0     ok
+ClipCursor to the lower right quarter, pointer sent to 0,0: 160,120
+RestoreDisplayMode                     0,0         0,0     ok
+SetCooperativeLevel normal             0,0         0,0     ok
+GetSystemMetrics afterwards          640,480     640,480   ok
+SetCursorPos afterwards              213,160     213,160   ok
+40 questions, 0 wrong

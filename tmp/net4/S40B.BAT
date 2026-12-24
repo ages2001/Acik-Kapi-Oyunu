@@ -1,0 +1,4 @@
+@echo off
+set TEMP=D:\TMP
+set TMP=D:\TMP
+C:\REXAPPS\REX\REXLDR.EXE D:\NF4\SETUP.EXE /x86 /x64

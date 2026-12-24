@@ -1,0 +1,21 @@
+Java (branch wk-java)
+
+* A DLL that lies in another folder than its program finds the DLLs of the program's folder by their short names, and gets no second copies of the runtime files beside it (bin\client\jvm.dll of a JRE).
+* NT 3.1: GetProcAddress refuses names of 63 and more characters (error 87) and damages the exception list with a name of exactly 62; such names are looked up in the module's own export table (Java's JNI functions).
+* GetLocaleInfo answers the LCTYPEs NT 3.1 does not have (code pages, country and language names after ISO 639/3166, list separators of later systems) from a table for all its locales.
+* GetFileVersionInfo on KERNEL32, NTDLL, USER32 and the like tells the version of the compatibility mode.
+* IPv6 sockets on systems with IPv4 only: ::1, :: and ::ffff:a.b.c.d (Java 7 and later uses nothing else in a Windows 7 mode); getaddrinfo, getnameinfo and the address texts know IPv6; AcceptEx leaves the right lengths.
+* NT 3.1: recv on a datagram socket that is not connected.
+* REXDX: Direct3D 8 and 9 structures packed as in Microsoft's headers (GetAdapterIdentifier wrote 4 bytes behind the caller's buffer).
+* A true-colour view of displays with fewer than 256 colours (BITSPIXEL 32, 32-bit compatible bitmaps) for libraries that do not know displays of planes: Java's AWT; any other program with Env=REX_DEEPCOLOR=1.
+* NT 3.1: pictures and DIB sections with colour masks (BI_BITFIELDS, 16 and 32 bits, any masks) in SetDIBits, SetDIBitsToDevice, StretchDIBits, CreateDIBitmap, CreateDIBSection and GetDIBits.
+* NT 3.x: the shaft of a disabled scroll bar is painted for windows whose class has NULL_BRUSH (RichEdit).
+* The shell's namespace on systems without one: IShellFolder and IShellFolder2 of the desktop, My Computer, drives, folders and the network; IEnumIDList, IExtractIcon, SHBindToObject, SHGetDataFromIDList (Swing's file chooser).
+* NT 3.x: ReadDirectoryChangesW reports the long names of a watched folder on FAT, not REX's own list of names.
+* NT 3.x: the height of a combo box's own field (CB_GETITEMHEIGHT, CB_SETITEMHEIGHT with -1) means what it means since Windows 95.
+* RichEdit (Wine 11's riched20.dll instead of ReactOS's old one): password fields show their stars.
+* OpenGL and Direct3D: blending with a colour mask that leaves alpha out no longer goes through the slow path of the rasteriser.
+* Finished OpenGL and Direct3D frames are mixed from the screen's 16 colours in processes with the true-colour view, too (Minecraft's LWJGL loads AWT.DLL).
+* OpenGL: the rasteriser is in OPENGL32.DLL a second time with its floating point in SSE2, for processors that have it (two to three times faster in an emulator; REX_GL_SSE=0 switches it off); pictures are copied into textures row by row.
+* NT 3.x: a library that has to be prepared while the program runs no longer waits behind the program's other threads (SUNEC.DLL in Minecraft 1.16.5: minutes, now seconds).
+* New tests: V6TEST, BFTEST, NSPTEST, GL3TEST (OpenGL 3.2 core); Java: JCON1 (console, 38 checks), JCON2 (level 1.4, 20 checks), JCON3 (level 7, 17 checks), JWIN1 (AWT), JWIN2 (Swing); tools/mcdemo.py fetches a Minecraft: Java Edition version for its demo mode.

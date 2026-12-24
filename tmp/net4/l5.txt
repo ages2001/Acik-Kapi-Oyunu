@@ -1,0 +1,971 @@
+Installation Log
+Message Types:
+Errors
+Verbose
+Messages
+Message Details:
+Date Time
+© 2009 Microsoft Corporation. All rights reserved. Terms of Use.
+OS Version Information:
+...
+OS Version = 6.1.7601, SP = 1.0, Platform 2, Service Pack 1
+OS Description = Win7 - x86 Ultimate Edition Service Pack 1
+OS Version Information
+Installer version details:
+...
+MSI = 4.5.6001.22308
+Installer version details
+Environment details:
+...
+CommandLine = "D:\NET48\SETUP.EXE" /SkipMSUInstall /x86 /x64
+TimeZone = GMT
+Initial LCID = 1033
+Environment details
+Loading localized engine data for language 1033 from D:\NET48\1033\LocalizedData.xml
+Entering Function: LocalizedData::CreateLocalizedData
+...
+exiting function/method
+succeeded
+Entering Function: EngineData::CreateEngineData
+...
+Current SetupVersion = 1.0
+SetupVersion specified in ParameterInfo.xml is '1.0'
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "ServiceControl", local path (not applicable)
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "File", local path netfx_Full.mzz
+agile msp netfx_Patch_x86.msp added
+Adding Item type "AgileMSI", local path netfx_Full_x86.msi
+Adding Item type "MSI", local path netfx_Full_x86.msi
+Adding Item type "MSI", local path netfx_Full_x86.msi
+Adding Item type "File", local path netfx_Full.mzz
+agile msp netfx_Patch_x64.msp added
+Adding Item type "AgileMSI", local path netfx_Full_x64.msi
+Adding Item type "MSI", local path netfx_Full_x64.msi
+Adding Item type "MSI", local path netfx_Full_x64.msi
+Adding Item type "Exe", local path Windows6.1-KB4019990-x86.cab
+Adding Item type "Exe", local path Windows6.1-KB4019990-x64.cab
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path Windows8-RT-KB4486081-x86.cab
+Adding Item type "Exe", local path x64-Windows8-RT-KB4486081-x64.cab
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path Windows8.1-KB4486105-x86.cab
+Adding Item type "Exe", local path x64-Windows8.1-KB4486105-x64.cab
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path Windows10.0-KB4486129-x86.cab
+Adding Item type "Exe", local path x64-Windows10.0-KB4486129-x64.cab
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path Windows10.0-KB4486153-x86.cab
+Adding Item type "Exe", local path x64-Windows10.0-KB4486153-x64.cab
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path Windows8-RT-KB4019990-x86.cab
+Adding Item type "Exe", local path Windows8-RT-KB4019990-x64.cab
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "File", local path netfx_core_x86.msi
+Adding Item type "File", local path netfx_extended_x86.msi
+Adding Item type "File", local path netfx_core_x64.msi
+Adding Item type "File", local path netfx_extended_x64.msi
+Adding Item type "File", local path NetFx451\netfx_Full_LDR_x86.msi
+Adding Item type "File", local path NetFx451\netfx_Full_GDR_x86.msi
+Adding Item type "File", local path NetFx451\netfx_Full_LDR_x64.msi
+Adding Item type "File", local path NetFx451\netfx_Full_GDR_x64.msi
+Adding Item type "File", local path NetFx452\netfx_Full_LDR_x86.msi
+Adding Item type "File", local path NetFx452\netfx_Full_GDR_x86.msi
+Adding Item type "File", local path NetFx452\netfx_Full_LDR_x64.msi
+Adding Item type "File", local path NetFx452\netfx_Full_GDR_x64.msi
+Adding Item type "File", local path NetFx45\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx45\netfx_Full_x64.msi
+Adding Item type "File", local path NetFx46\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx46\netfx_Full_x64.msi
+Adding Item type "File", local path NetFx461\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx461\netfx_Full_x64.msi
+Adding Item type "File", local path NetFx462\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx462\netfx_Full_x64.msi
+Adding Item type "File", local path NetFx47\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx47\netfx_Full_x64.msi
+Adding Item type "File", local path NetFx471\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx471\netfx_Full_x64.msi
+Adding Item type "File", local path NetFx472\netfx_Full_x86.msi
+Adding Item type "File", local path NetFx472\netfx_Full_x64.msi
+For upgradecode {A7B31EFD-0E46-39F6-9D02-9B2B00D42285}, [0] related products were found.
+RelatedProducts item Setup.exe has 0 related products.
+Adding Item type "RelatedProducts", local path (not applicable)
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "Exe", local path SetupUtility.exe
+Adding Item type "ServiceControl", local path (not applicable)
+No ProcessBlock element
+No ServiceBlock element
+Disabled CommandLineSwitch added: createlayout
+Using Simultaneous Download and Install mechanism
+exiting function/method
+succeeded
+MaintenanceMode determination: evaluating EnterMaintenanceModeIf
+...
+evaluating EnterMaintenanceModeIf:
+And: evaluating
+...
+And: evaluating
+...
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+Or: evaluating
+...
+Exists: evaluating
+...
+MsiGetCachedPatchPath with patch code {40693D44-00D7-310D-8395-72393035A3A8} failed
+Exists evaluated to false
+Exists: evaluating
+...
+MsiGetCachedPatchPath with patch code {E94F34D8-F5B0-36F1-9C45-B60AA33788C9} failed
+Exists evaluated to false
+Or evaluated to false
+And evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+MaintenanceMode determination evaluates to 'not in maintenance mode'
+Writting NETSETUP.SessionData Asimov event.
+Operation Type:
+...
+Operation: Installing
+Operation Type
+Package details: Microsoft .NET Framework 4.8 Setup
+...
+Package Name = Microsoft .NET Framework 4.8 Setup
+Package Version = 4.8.04115
+Package details
+User Experience Data Collection Policy:
+...
+User Experience Data Collection Policy: Disabled
+User Experience Data Collection Policy
+Entering Function: UiDataT
+::CreateUiDataT
+...
+CoCreateInstance of DOMDocument60 failed with hr = 0x80040154 (Class not registered)
+Stopping XML schema validation of UI information and continuing
+Successfuly found file D:\NET48\1033\SetupResources.dll
+Successfuly found file D:\NET48\Strings.xml
+exiting function/method
+succeeded
+Global Block Checks: Checking for global blockers
+...
+BlockIf: .NET Framework 4.8 or a later update is already installed on this computer.
+...
+.NET Framework 4.8 or a later update is already installed on this computer.
+evaluating BlockIf:
+And: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+And: evaluating
+...
+LessThan: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Release does NOT exist.
+returning BoolWhenNonExistent's value: false
+LessThan evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+And: evaluating
+...
+LessThan: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber contains '7601'
+all numeric characters - canonicalizing
+LessThan evaluated to false
+Equals: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+Equals evaluated to false
+And evaluated to false
+Or evaluated to false
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full\Release does NOT exist.
+returning BoolWhenNonExistent's value: false
+LessThanOrEqualTo evaluated to false
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+And evaluated to false
+Or evaluated to false
+And: evaluating
+...
+And: evaluating
+...
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+Exists: evaluating
+...
+Exists evaluated to false
+And evaluated to false
+Or: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Exists: evaluating
+...
+MsiGetProductInfo with product code {2FEAED74-4F8A-3E10-AD80-325E358A0ECB} found no matches
+Exists evaluated to false
+And evaluated to false
+And: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Exists: evaluating
+...
+MsiGetProductInfo with product code {D0403AE9-3D28-37A9-B7E6-7A1F5E85B9F3} found no matches
+Exists evaluated to false
+And evaluated to false
+Or evaluated to false
+And evaluated to false
+Or evaluated to false
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486081~31bf3856ad364e35~amd64~~6.2.1.3176\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486081~31bf3856ad364e35~x86~~6.2.1.3176\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486105~31bf3856ad364e35~amd64~~6.3.1.3179\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486105~31bf3856ad364e35~x86~~6.3.1.3179\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+Or evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486129~31bf3856ad364e35~amd64~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486129~31bf3856ad364e35~x86~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+Or evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486153~31bf3856ad364e35~amd64~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486153~31bf3856ad364e35~x86~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+Or evaluated to false
+And: evaluating
+...
+Exists: evaluating
+...
+MsiGetCachedPatchPath with patch code {40693D44-00D7-310D-8395-72393035A3A8} failed
+Exists evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Or evaluated to false
+And: evaluating
+...
+Exists: evaluating
+...
+MsiGetCachedPatchPath with patch code {E94F34D8-F5B0-36F1-9C45-B60AA33788C9} failed
+Exists evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Or evaluated to false
+Or evaluated to false
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The setup cannot run in compatibility mode.
+...
+The setup cannot run in compatibility mode.
+evaluating BlockIf:
+Exists: evaluating
+...
+Not In OS Compatability Mode
+Exists evaluated to false
+BlockIf evaluated to false
+BlockIf: You cannot run the .NET Framework setup program in safe mode. Please restart your computer and let Windows start normally, and then run setup again.
+...
+You cannot run the .NET Framework setup program in safe mode. Please restart your computer and let Windows start normally, and then run setup again.
+evaluating BlockIf:
+Exists: evaluating
+...
+OS Not In Safe Mode
+Exists evaluated to false
+BlockIf evaluated to false
+BlockIf: .NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486081) and then choose Uninstall.
+...
+.NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486081) and then choose Uninstall.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486081~31bf3856ad364e35~amd64~~6.2.1.3176\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486081~31bf3856ad364e35~x86~~6.2.1.3176\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: .NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486105) and then choose Uninstall.
+...
+.NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486105) and then choose Uninstall.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486105~31bf3856ad364e35~amd64~~6.3.1.3179\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486105~31bf3856ad364e35~x86~~6.3.1.3179\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: .NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486129) and then choose Uninstall.
+...
+.NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486129) and then choose Uninstall.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+Equals evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486129~31bf3856ad364e35~amd64~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486129~31bf3856ad364e35~x86~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+And evaluated to false
+GreaterThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber contains '7601'
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: .NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486153) and then choose Uninstall.
+...
+.NET Framework 4.8 cannot be uninstalled using this package. To uninstall .NET Framework 4.8 from your computer, go to Control Panel, choose Programs and Features, choose View installed updates, select Update for Microsoft Windows (KB4486153) and then choose Uninstall.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+Equals evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486153~31bf3856ad364e35~amd64~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB4486153~31bf3856ad364e35~x86~~10.0.1.3106\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+And evaluated to false
+LessThanOrEqualTo: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber contains '7601'
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The .NET Framework 4.8 redistributable does not apply to this operating system. Please download the .NET Framework 4.8 for your operating system from the
+Microsoft Download Center
+.
+...
+The .NET Framework 4.8 redistributable does not apply to this operating system. Please download the .NET Framework 4.8 for your operating system from the
+Microsoft Download Center
+.
+evaluating BlockIf:
+LessThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+LessThan evaluated to false
+BlockIf evaluated to false
+BlockIf: You do not have sufficient privileges to complete this operation for all users of this computer. Log on as an administrator and rerun Setup.
+...
+You do not have sufficient privileges to complete this operation for all users of this computer. Log on as an administrator and rerun Setup.
+evaluating BlockIf:
+Not: evaluating
+...
+Exists: evaluating
+...
+IsAdministrator:  IS a member of the Administrators group
+Exists evaluated to true
+Not evaluated to false
+BlockIf evaluated to false
+BlockIf: Setup cannot run, because the Windows Installer Service is not available on this computer.
+...
+Setup cannot run, because the Windows Installer Service is not available on this computer.
+evaluating BlockIf:
+Not: evaluating
+...
+Exists: evaluating
+...
+Binary '"C:\REXAPPS\REX\MSI\MSIEXEC.EXE".exe' does not exist.
+Service 'MSIServer' is not available.
+Exists evaluated to false
+Not evaluated to true
+BlockIf evaluated to true
+BlockIf: Setup cannot continue because a previous installation requires your computer to be restarted. Please restart your computer and rerun Setup.
+...
+Setup cannot continue because a previous installation requires your computer to be restarted. Please restart your computer and rerun Setup.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Exists: evaluating
+...
+CoCreateInstance failed for ISystemInformation with an error of 0x80040154, RebootPending will default to FALSE
+RebootPending:  No reboot pending
+Exists evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Or evaluated to true
+And evaluated to false
+Not: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Exists: evaluating
+...
+Exists evaluated to false
+Or evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: You cannot use this setup program to install the .NET Framework.
+...
+You cannot use this setup program to install the .NET Framework.
+evaluating BlockIf:
+Not: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Not evaluated to false
+BlockIf evaluated to false
+BlockIf: This setup program requires x64 or x86 computer. It cannot be installed on IA64 computer.
+...
+This setup program requires x64 or x86 computer. It cannot be installed on IA64 computer.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+And: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Not: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to false
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Or evaluated to true
+Not evaluated to false
+And evaluated to false
+And evaluated to false
+Not: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: This setup program requires an x86 computer. It cannot be installed on x64 or IA64 computers.
+...
+This setup program requires an x86 computer. It cannot be installed on x64 or IA64 computers.
+evaluating BlockIf:
+And: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Exists: evaluating
+...
+Exists evaluated to true
+Or evaluated to true
+Not: evaluating
+...
+Or: evaluating
+...
+Exists: evaluating
+...
+Exists evaluated to true
+Equals: evaluating
+...
+TargetArchitecture is x86
+Equals evaluated to true
+Or evaluated to true
+Not evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The
+update corresponding to KB2919355
+needs to be installed before you can install this product on Windows 8.1 or Windows Server 2012 R2.
+...
+The
+update corresponding to KB2919355
+needs to be installed before you can install this product on Windows 8.1 or Windows Server 2012 R2.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+And: evaluating
+...
+LessThanOrEqualTo: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+LessThanOrEqualTo evaluated to false
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+And evaluated to false
+And: evaluating
+...
+Not: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB2919355~31bf3856ad364e35~amd64~~6.3.1.14\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Not evaluated to true
+Not: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Packages\Package_for_KB2919355~31bf3856ad364e35~x86~~6.3.1.14\CurrentState does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Not evaluated to true
+And evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: The .NET Framework 4.8 is not supported on this operating system.
+...
+The .NET Framework 4.8 is not supported on this operating system.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Or: evaluating
+...
+Or: evaluating
+...
+GreaterThanOrEqualTo: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThanOrEqualTo evaluated to false
+And: evaluating
+...
+Equals: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\InstallationType does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+And evaluated to false
+Or evaluated to false
+And: evaluating
+...
+Equals: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+Equals evaluated to false
+GreaterThan: evaluating
+...
+RegKeyValue: HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\CurrentBuildNumber contains '7601'
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to false
+Or evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: You must install the .NET Framework 2.0 SP2 OS component.
+...
+You must install the .NET Framework 2.0 SP2 OS component.
+evaluating BlockIf:
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+LessThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+LessThan evaluated to true
+And evaluated to true
+GreaterThan: evaluating
+...
+TargetOS is 6.1.1
+all numeric characters - canonicalizing
+GreaterThan evaluated to true
+And evaluated to true
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\InstallationType does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+And evaluated to false
+Not: evaluating
+...
+And: evaluating
+...
+And: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v2.0.50727\Install does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+LessThanOrEqualTo: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v2.0.50727\SP does NOT exist.
+returning BoolWhenNonExistent's value: false
+LessThanOrEqualTo evaluated to false
+And evaluated to false
+Exists: evaluating
+...
+No FileVersion found for C:\WINNT31\Microsoft.NET\Framework\v2.0.50727\mscorlib.dll
+Exists evaluated to false
+And evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: Cannot uninstall the .NET Framework 4.8. Other applications on your computer are dependent on this program.
+...
+Cannot uninstall the .NET Framework 4.8. Other applications on your computer are dependent on this program.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Core\SBSDisabled\Uninstall does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Full\SBSDisabled\Uninstall does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: Cannot install the .NET Framework 4.8. Other applications on your computer are not compatible with this program.
+...
+Cannot install the .NET Framework 4.8. Other applications on your computer are not compatible with this program.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to true
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Full\SBSDisabled\Install does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Core\SBSDisabled\Install does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: Uninstalling Microsoft .NET Framework may cause some applications to cease to function.
+...
+Uninstalling Microsoft .NET Framework may cause some applications to cease to function.
+evaluating BlockIf:
+And: evaluating
+...
+Equals: evaluating
+...
+Current Operation value is Installing
+Equals evaluated to false
+Not: evaluating
+...
+Or: evaluating
+...
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Core\SBSDisabled\Uninstall does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Equals: evaluating
+...
+RegKeyValue: HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0\Full\SBSDisabled\Uninstall does NOT exist.
+returning BoolWhenNonExistent's value: false
+Equals evaluated to false
+Or evaluated to false
+Not evaluated to true
+And evaluated to false
+BlockIf evaluated to false
+BlockIf: Setup may not run properly, because the Windows Update Service is not available on this computer.
+...
+Setup may not run properly, because the Windows Update Service is not available on this computer.
+evaluating BlockIf:
+Not: evaluating
+...
+Exists: evaluating
+...
+Service 'wuauserv' doesn't exist. Error 1060
+Exists evaluated to false
+Not evaluated to true
+BlockIf evaluated to true
+BlockIf: Setup may not run properly, because the Windows Modules Installer Service is not available on this computer.
+...
+Setup may not run properly, because the Windows Modules Installer Service is not available on this computer.
+evaluating BlockIf:
+Not: evaluating
+...
+Exists: evaluating
+...
+Service 'TrustedInstaller' doesn't exist. Error 1060
+Exists evaluated to false
+Not evaluated to true
+BlockIf evaluated to true
+BlockIf: Setup may not run properly, because Background Intelligent Transfer Service (BITS) is not available on this computer.
+...
+Setup may not run properly, because Background Intelligent Transfer Service (BITS) is not available on this computer.
+evaluating BlockIf:
+Not: evaluating
+...
+Exists: evaluating
+...
+Service 'BITS' doesn't exist. Error 1060
+Exists evaluated to false
+Not evaluated to true
+BlockIf evaluated to true
+Logging all the global blocks
+Installation Blockers:
+Setup cannot run, because the Windows Installer Service is not available on this computer.
+Pre-Installation Warnings:
+Setup may not run properly, because the Windows Update Service is not available on this computer.
+Setup may not run properly, because the Windows Modules Installer Service is not available on this computer.
+Setup may not run properly, because Background Intelligent Transfer Service (BITS) is not available on this computer.

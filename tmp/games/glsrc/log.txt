@@ -1,0 +1,8 @@
+[*] GLSL functions
+/tmp/games/glsrc/build/src/src/glsl/builtins/tools/generate_builtins.py:45: SyntaxWarning: invalid escape sequence '\s'
+  for c in re.sub('\s\s+', ' ', s):
+/tmp/games/glsrc/build/src/src/glsl/builtins/tools/texture_builtins.py:29: SyntaxWarning: 'bool' object is not callable; perhaps you missed a comma?
+  assert False ("coord_dim: invalid sampler_type: " + sampler_type)
+[*] Mesa: 273 files
+[*] link
+-rwxr-xr-x 1 root root 3295232 Dec 23 10:39 /tmp/games/glout/rosrt/opengl32.dll

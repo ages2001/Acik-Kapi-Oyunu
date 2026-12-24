@@ -1,0 +1,16 @@
+0031: GetCharWidth32W 0 -1  GetCharWidthW 1 9  extent 9  ABC 0 0 0 0
+0043: GetCharWidth32W 0 -1  GetCharWidthW 1 12  extent 12  ABC 0 0 0 0
+0057: GetCharWidth32W 0 -1  GetCharWidthW 1 15  extent 15  ABC 0 0 0 0
+004d: GetCharWidth32W 0 -1  GetCharWidthW 1 13  extent 13  ABC 0 0 0 0
+0069: GetCharWidth32W 0 -1  GetCharWidthW 1 4  extent 4  ABC 0 0 0 0
+00e9: GetCharWidth32W 0 -1  GetCharWidthW 1 9  extent 9  ABC 0 0 0 0
+20ac: GetCharWidth32W 0 -1  GetCharWidthW 1 9  extent 9  ABC 0 0 0 0
+0411: GetCharWidth32W 0 -1  GetCharWidthW 1 12  extent 12  ABC 0 0 0 0
+0031: GetCharWidth32W 0 -1  GetCharWidthW 1 9  extent 9  ABC 0 0 0 0
+0043: GetCharWidth32W 0 -1  GetCharWidthW 1 10  extent 10  ABC 0 0 0 0
+0057: GetCharWidth32W 0 -1  GetCharWidthW 1 14  extent 14  ABC 0 0 0 0
+004d: GetCharWidth32W 0 -1  GetCharWidthW 1 12  extent 12  ABC 0 0 0 0
+0069: GetCharWidth32W 0 -1  GetCharWidthW 1 4  extent 4  ABC 0 0 0 0
+00e9: GetCharWidth32W 0 -1  GetCharWidthW 1 8  extent 8  ABC 0 0 0 0
+20ac: GetCharWidth32W 0 -1  GetCharWidthW 1 9  extent 9  ABC 0 0 0 0
+0411: GetCharWidth32W 0 -1  GetCharWidthW 1 9  extent 9  ABC 0 0 0 0

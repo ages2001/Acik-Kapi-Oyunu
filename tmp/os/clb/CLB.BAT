@@ -1,0 +1,2 @@
+@echo off
+C:\REXAPPS\REX\REXLDR.EXE C:\CLB.EXE C:\CLB.TXT

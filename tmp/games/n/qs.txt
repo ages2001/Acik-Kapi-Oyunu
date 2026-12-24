@@ -1,0 +1,6 @@
+GetQueueStatus(ff) = 00080008, err 0
+GetQueueStatus(1ff) = 00000000, err 1004
+GetQueueStatus(4ff) = 00000000, err 1004
+GetQueueStatus(5ff) = 00000000, err 1004
+GetQueueStatus(1cff) = 00000000, err 1004
+GetQueueStatus(ff) = 00080008, err 0

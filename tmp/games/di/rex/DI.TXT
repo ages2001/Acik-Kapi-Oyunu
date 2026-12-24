@@ -1,0 +1,55 @@
+0 DirectInputCreateA(0500)                           00000000
+1 part 1: type, move, then Escape                    00000000
+1 SetCooperativeLevel(keyboard, 6)                   00000000
+1 Acquire(keyboard)                                  00000000
+1 SetCooperativeLevel(mouse, 6)                      00000000
+1 Acquire(mouse)                                     00000000
+1 mouse X-axis           ofs 0    -312  +0 ms
+1 mouse Y-axis           ofs 4    -184  +0 ms
+1 key   A                ofs 30    128  +3 ms
+1 key   A                ofs 30      0  +202 ms
+1 key   Shift            ofs 42    128  +4294967290 ms
+1 key   Shift            ofs 42      0  +196 ms
+1 key   Left             ofs 203   128  +4294967289 ms
+1 key   Left             ofs 203     0  +189 ms
+1 key   Num_Lock         ofs 69    128  +33 ms
+1 key   KP_Left          ofs 75    128  +0 ms
+1 key   Num_Lock         ofs 69      0  +175 ms
+1 key   KP_Left          ofs 75      0  +0 ms
+1 key   Return           ofs 28    128  +4294967285 ms
+1 key   Return           ofs 28      0  +203 ms
+1 key   Right            ofs 205   128  +25 ms
+1 key   Right            ofs 205     0  +145 ms
+1 mouse X-axis           ofs 0      60  +33 ms
+1 mouse Y-axis           ofs 4      30  +0 ms
+1 mouse Button 0         ofs 12    128  +161 ms
+1 mouse Button 0         ofs 12      0  +0 ms
+1 key   B                ofs 48    128  +117 ms
+1 mouse X-axis           ofs 0     -20  +3 ms
+1 mouse Y-axis           ofs 4     -20  +0 ms
+1 key   Escape           ofs 1     128  +24 ms
+1 key   Escape           ofs 1       0  +0 ms
+1 key   B                ofs 48      0  +0 ms
+1 26 events, the pointer is at 240,210               00000002
+1 Release(keyboard)                                  00000000
+1 Release(mouse)                                     00000000
+3 part 3: type, move, then Escape                    00000000
+3 SetCooperativeLevel(keyboard, 6)                   00000000
+3 Acquire(keyboard)                                  00000000
+3 SetCooperativeLevel(mouse, 5)                      00000000
+3 Acquire(mouse)                                     00000000
+3 mouse X-axis           ofs 0    -312  +0 ms
+3 mouse Y-axis           ofs 4    -184  +0 ms
+3 key   A                ofs 30    128  +4294966605 ms
+3 mouse X-axis           ofs 0    -312  +699 ms
+3 mouse Y-axis           ofs 4    -184  +0 ms
+3 mouse X-axis           ofs 0    -252  +1165 ms
+3 mouse Y-axis           ofs 4    -154  +0 ms
+3 mouse X-axis           ofs 0    -252  +5 ms
+3 mouse Y-axis           ofs 4    -154  +0 ms
+3 mouse Button 0         ofs 12    128  +178 ms
+3 10 events, the pointer is at 240,210               00000000
+3 Release(keyboard)                                  00000000
+3 Release(mouse)                                     00000000
+0 Release(DirectInput)                               00000000
+end

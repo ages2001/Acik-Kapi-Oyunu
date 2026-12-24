@@ -1,0 +1,536 @@
+#!/usr/bin/env bash
+# RetroExtender - cross build orchestrator
+# by ages2001
+#
+# Produces PE binaries for every supported tier:
+#   bin/nt31/  Open Watcom, subsystem 3.10  -> NT 3.1 / 3.5 / 3.51 (+ NT4/9x)
+#   bin/x86/   mingw-w64 i686, subsystem 4.0 -> NT4 / 2000 / XP / Win9x
+#   bin/x64/   mingw-w64 x86_64              -> XP x64 / 2003 x64
+#
+# Usage:  build/build.sh [clean|common|all|<component>] [--only <tier>]
+set -u
+HERE=/home/claude/wt/apps
+cd "$HERE"
+. build/rexenv.sh; REX_HAVE_MINGW32=0; REX_HAVE_MINGW64=0
+
+OBJ="$HERE/build/obj"
+GRO="$OBJ/nt31-rexgro.obj"   # Open Watcom: -sg calls __GRO, ours (src/common/rexgro.c)
+# mingw i686 builds are compile checks only: they need MSVCRT.DLL, which
+# Windows 95 RTM and NT 3.x lack.  The shipped x86 set is the Open Watcom one.
+MGX86="$OBJ/mgx86"
+BIN="$HERE/bin"
+INC="-Iinclude -Isrc/common"
+mkdir -p "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"
+
+COMMON_SRC="src/common/rexos.c src/common/rexini.c src/common/rexstr.c src/common/rexlog.c"
+
+say()  { printf '  %-10s %-8s %s\n' "$1" "$2" "$3"; }
+fail() { echo "ERROR: $*" >&2; exit 1; }
+
+# --------------------------------------------------------------------------
+# mingw helpers
+# --------------------------------------------------------------------------
+JOBS="${JOBS:-2}"
+# compile only what changed (build/stale.py: the source, a header it includes,
+# or the flags), JOBS at a time.  "build.sh clean" builds everything again.
+mg_cc() { # tier cc srcs... -> echoes objs
+    local tier="$1" cc="$2"; shift 2
+    local fl="-O2 -std=gnu89 $INC" todo
+    todo="$(python3 -I build/stale.py "$OBJ" "$tier" o "$cc $fl" "$@")" || fail "stale.py"
+    if [ -n "$todo" ]; then
+        printf '%s\n' $todo | OBJ="$OBJ" TIER="$tier" CC1="$cc" FL="$fl" xargs -P "$JOBS" -I{} bash -c '
+            b="$(basename "{}" .c)"; o="$OBJ/$TIER-$b.o"
+            if ! $CC1 -c $FL "{}" -o "$o" 2>"$o.err"; then rm -f "$o"; cat "$o.err" >&2; exit 255; fi; rm -f "$o.err"' \
+            || fail "compile ($tier)"
+    fi
+    local out="" s
+    for s in "$@"; do out="$out $OBJ/$tier-$(basename "${s%.c}").o"; done
+    echo "$out"
+}
+
+# subsystem version stamp for old Windows
+MG_OSVER="-Wl,--major-os-version,4 -Wl,--minor-os-version,0 -Wl,--major-subsystem-version,4 -Wl,--minor-subsystem-version,0"
+
+# --------------------------------------------------------------------------
+# Open Watcom helpers (NT 3.x)
+# --------------------------------------------------------------------------
+wc_cc() { # srcs... -> echoes objs          (WCFL: other compiler flags)
+    local fl="${WCFL:--bt=nt -q -s -sg -w2 -oaxt} $INC" todo
+    todo="$(python3 -I build/stale.py "$OBJ" nt31 obj "$fl" "$@")" || fail "stale.py"
+    if [ -n "$todo" ]; then
+        printf '%s\n' $todo | OBJ="$OBJ" FL="$fl" xargs -P "$JOBS" -I{} bash -c '
+            b="$(basename "{}" .c)"; o="$OBJ/nt31-$b.obj"
+            if ! wcc386 $FL -I"$WATCOM/h" -I"$WATCOM/h/nt" "{}" -fo="$o" >"$o.err" 2>&1; then rm -f "$o"; cat "$o.err" >&2; exit 255; fi; rm -f "$o.err"' \
+            || fail "wcc"
+    fi
+    local out="" s
+    for s in "$@"; do out="$out $OBJ/nt31-$(basename "${s%.c}").obj"; done
+    echo "$out"
+}
+
+# --------------------------------------------------------------------------
+# Build the common static pieces (just object lists reused by components)
+# --------------------------------------------------------------------------
+build_common() {
+    echo "[*] common runtime"
+    [ "$REX_HAVE_MINGW32" = 1 ] && { mg_cc x86 "${REX_MINGW32}-gcc" $COMMON_SRC >/dev/null; say mgx86 cc "rexcommon"; }
+    [ "$REX_HAVE_MINGW64" = 1 ] && { mg_cc x64 "${REX_MINGW64}-gcc" $COMMON_SRC >/dev/null; say x64 cc "rexcommon"; }
+    [ "$REX_HAVE_WATCOM"  = 1 ] && { wc_cc $COMMON_SRC >/dev/null; say x86 cc "rexcommon"; }
+    # the stack prober every Open Watcom binary links (src/common/rexgro.c)
+    [ "$REX_HAVE_WATCOM"  = 1 ] && { wcc386 -bt=nt -q -s -sg src/common/rexgro.c -fo="$GRO" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc rexgro"; }; }
+}
+
+common_objs() { # tier
+    local tier="$1" ext="o"; [ "$tier" = nt31 ] && ext="obj"
+    local list=""
+    for s in $COMMON_SRC; do list="$list $OBJ/$tier-$(basename "${s%.c}").$ext"; done
+    echo "$list"
+}
+
+# --------------------------------------------------------------------------
+# Generic component builders. A component lives in src/<name>/ and declares
+# its own sources via src/<name>/sources.mk (SRC=, KIND=exe|dll, LIBS=, GUI=).
+# --------------------------------------------------------------------------
+build_component() {
+    local name="$1" dir="src/$1"
+    if [ "$name" = shim ]; then build_shim; return; fi
+    if [ "$name" = core ]; then build_core; return; fi
+    if [ "$name" = setup ]; then build_setup; return; fi
+    if [ "$name" = shell ]; then build_shell; return; fi
+    if [ "$name" = uni ]; then build_uni; return; fi
+    if [ "$name" = kernel ]; then build_kernel; return; fi
+    if [ "$name" = dx ]; then build_dx; return; fi
+    [ -f "$dir/sources.mk" ] || { echo "    (skip $name: no sources.mk yet)"; return 0; }
+    local SRC="" KIND="exe" LIBS="" GUI="1" OUT="$name" RC=""
+    . "$dir/sources.mk"
+    local srcs=""
+    for s in $SRC; do srcs="$srcs $dir/$s"; done
+    echo "[*] $OUT  ($KIND)"
+
+    # ---- mingw x86 ----
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        local objs; objs=$(mg_cc x86 "${REX_MINGW32}-gcc" $srcs)
+        local co; co=$(common_objs x86)
+        local sub="-mconsole"; [ "$GUI" = 1 ] && sub="-mwindows"
+        local rcobj=""
+        [ -n "$RC" ] && { rcobj="$OBJ/x86-$OUT.res.o"; "${REX_MINGW32}-windres" -I res "$RC" -O coff -o "$rcobj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres $OUT x86"; }; }
+        if [ "$KIND" = dll ]; then
+            "${REX_MINGW32}-gcc" -shared $objs $co $rcobj $MG_OSVER \
+                -Wl,--out-implib,"$OBJ/x86-$OUT.a" -o "$MGX86/$OUT.dll" $LIBS \
+                2>"$OBJ/err" || { cat "$OBJ/err"; fail "link $OUT x86"; }
+            say mgx86 dll "$OUT.dll"
+        else
+            "${REX_MINGW32}-gcc" $sub $objs $co $rcobj $MG_OSVER \
+                -o "$MGX86/$OUT.exe" $LIBS \
+                2>"$OBJ/err" || { cat "$OBJ/err"; fail "link $OUT x86"; }
+            say mgx86 exe "$OUT.exe"
+        fi
+    fi
+
+    # ---- mingw x64 ----
+    if [ "$REX_HAVE_MINGW64" = 1 ]; then
+        local objs; objs=$(mg_cc x64 "${REX_MINGW64}-gcc" $srcs)
+        local co; co=$(common_objs x64)
+        local sub="-mconsole"; [ "$GUI" = 1 ] && sub="-mwindows"
+        local rcobj=""
+        [ -n "$RC" ] && { rcobj="$OBJ/x64-$OUT.res.o"; "${REX_MINGW64}-windres" -I res "$RC" -O coff -o "$rcobj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres $OUT x64"; }; }
+        if [ "$KIND" = dll ]; then
+            "${REX_MINGW64}-gcc" -shared $objs $co $rcobj \
+                -Wl,--out-implib,"$OBJ/x64-$OUT.a" -o "$BIN/x64/$OUT.dll" $LIBS \
+                2>"$OBJ/err" || { cat "$OBJ/err"; fail "link $OUT x64"; }
+            say x64 dll "$OUT.dll"
+        else
+            "${REX_MINGW64}-gcc" $sub $objs $co $rcobj -o "$BIN/x64/$OUT.exe" $LIBS \
+                2>"$OBJ/err" || { cat "$OBJ/err"; fail "link $OUT x64"; }
+            say x64 exe "$OUT.exe"
+        fi
+    fi
+
+    # ---- Open Watcom NT 3.x ----
+    if [ "$REX_HAVE_WATCOM" = 1 ] && [ "${NT31:-1}" = 1 ]; then
+        local objs; objs=$(wc_cc $srcs)
+        local co; co=$(common_objs nt31)
+        local fmt="nt"; [ "$GUI" = 1 ] && fmt="nt_win"
+        local rt="runtime console=3.10"; [ "$GUI" = 1 ] && rt="runtime windows=3.10"
+        if [ "$KIND" = dll ]; then
+            wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+                name "$BIN/x86/$OUT.dll" file {$objs $co} \
+                2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 $OUT.dll link issue - see log"; }
+            [ -f "$BIN/x86/$OUT.dll" ] && say x86 dll "$OUT.dll"
+        else
+            local wres=""
+            if [ -n "$RC" ]; then
+                wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" "$RC" -fo="$OBJ/nt31-$OUT.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc $OUT issue"; }
+                wres="op resource=$OBJ/nt31-$OUT.res"
+            fi
+            wlink SYS $fmt op quiet op osversion=3.10 file "$GRO" $rt $wres \
+                name "$BIN/x86/$OUT.exe" file {$objs $co} \
+                2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 $OUT.exe link issue - see log"; }
+            [ -f "$BIN/x86/$OUT.exe" ] && say x86 exe "$OUT.exe"
+        fi
+    fi
+}
+
+# --------------------------------------------------------------------------
+# REXSHIM is special: its exports are generated into a .def from the compiled
+# object so the DLL exports the exact Win32 names applications import.
+# --------------------------------------------------------------------------
+build_shim() {
+    local dir="src/shim" srcs
+    # every source of the folder, in batch order (shimapi, shimapi2, ... shimgen2)
+    srcs="$(ls $dir/*.c | sort -V | tr '\n' ' ')"
+    echo "[*] REXSHIM  (dll)"
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        local o; o="$(mg_cc x86 "${REX_MINGW32}-gcc" $srcs)" || exit 1
+        "${REX_MINGW32}-windres" -I res res/rexshim.rc -O coff -o "$OBJ/x86-REXSHIM.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXSHIM x86"; }
+        "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXSHIM.DLL "$OBJ/REXSHIM32.def" $o
+        "${REX_MINGW32}-gcc" -shared $o "$OBJ/REXSHIM32.def" $MG_OSVER \
+            "$OBJ/x86-REXSHIM.res.o" -o "$MGX86/REXSHIM.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXSHIM x86"; }
+        say mgx86 dll "REXSHIM.dll"
+    fi
+    if [ "$REX_HAVE_MINGW64" = 1 ]; then
+        local o; o="$(mg_cc x64 "${REX_MINGW64}-gcc" $srcs)" || exit 1
+        "${REX_MINGW64}-windres" -I res res/rexshim.rc -O coff -o "$OBJ/x64-REXSHIM.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXSHIM x64"; }
+        "$HERE/build/mkdef.sh" "${REX_MINGW64}-nm" "$dir/exports.txt" REXSHIM.DLL "$OBJ/REXSHIM64.def" $o
+        "${REX_MINGW64}-gcc" -shared $o "$OBJ/REXSHIM64.def" \
+            "$OBJ/x64-REXSHIM.res.o" -o "$BIN/x64/REXSHIM.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXSHIM x64"; }
+        say x64 dll "REXSHIM.dll"
+    fi
+    # ---- NT 3.1 : Open Watcom, exact exports via wdis-derived EXPORT list ----
+    if [ "$REX_HAVE_WATCOM" = 1 ]; then
+        local w; w="$(WCFL="-bt=nt -q -s -sg" wc_cc $srcs)" || exit 1
+        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexshim_nt.exp" $w 2>/dev/null
+        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexshim.rc -fo="$OBJ/nt31-REXSHIM.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXSHIM"; }
+        rm -f "$BIN/x86/REXSHIM.dll"
+        wlink SYS nt_dll op quiet op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSHIM.res" name "$BIN/x86/REXSHIM.dll" \
+            file {$w} @"$OBJ/rexshim_nt.exp" \
+            2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXSHIM link issue"; }
+        [ -f "$BIN/x86/REXSHIM.dll" ] && say x86 dll "REXSHIM.dll"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# REXCORE directory yields two binaries: REXPATCH.EXE (the import patcher,
+# freestanding/console) and REXCORE.DLL (the runtime spoof/redirect layer).
+# --------------------------------------------------------------------------
+build_core() {
+    local dir="src/core"
+    echo "[*] REXPATCH (exe) + REXCORE (dll)"
+    # ---- REXPATCH.EXE : mingw x86/x64 ----
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        "${REX_MINGW32}-gcc" -O2 -std=gnu89 $INC "$dir/rexpe.c" "$dir/rexpatch.c" \
+            -o "$MGX86/REXPATCH.exe" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPATCH x86"; }
+        say mgx86 exe "REXPATCH.exe"
+    fi
+    if [ "$REX_HAVE_MINGW64" = 1 ]; then
+        "${REX_MINGW64}-gcc" -O2 -std=gnu89 $INC "$dir/rexpe.c" "$dir/rexpatch.c" \
+            -o "$BIN/x64/REXPATCH.exe" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPATCH x64"; }
+        say x64 exe "REXPATCH.exe"
+    fi
+    # ---- REXCORE.DLL : mingw x86/x64 ----
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        local co; co=$(common_objs x86)
+        mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexcore.c" >/dev/null
+        "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexcore.o" $co $MG_OSVER \
+            -o "$MGX86/REXCORE.dll" -lkernel32 -luser32 \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x86"; }
+        say mgx86 dll "REXCORE.dll"
+    fi
+    if [ "$REX_HAVE_MINGW64" = 1 ]; then
+        local co; co=$(common_objs x64)
+        mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexcore.c" >/dev/null
+        "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexcore.o" $co \
+            -o "$BIN/x64/REXCORE.dll" -lkernel32 -luser32 \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x64"; }
+        say x64 dll "REXCORE.dll"
+    fi
+    # ---- NT 3.x : Open Watcom (REXPATCH console + REXCORE dll) ----
+    if [ "$REX_HAVE_WATCOM" = 1 ]; then
+        local co; co=$(common_objs nt31)
+        wc_cc "$dir/rexpe.c" "$dir/rexpatch.c" >/dev/null
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$BIN/x86/REXPATCH.exe" \
+            file {"$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexpatch.obj"} \
+            2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXPATCH link issue"
+        [ -f "$BIN/x86/REXPATCH.exe" ] && say x86 exe "REXPATCH.exe"
+        # REXCORE for NT 3.1: exact exports via the wdis-derived EXPORT list.
+        wc_cc "$dir/rexcore.c" >/dev/null
+        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexcore_nt.exp" "$OBJ/nt31-rexcore.obj" 2>/dev/null
+        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
+            file {"$OBJ/nt31-rexcore.obj" $co} @"$OBJ/rexcore_nt.exp" \
+            2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXCORE link issue"
+        [ -f "$BIN/x86/REXCORE.dll" ] && say x86 dll "REXCORE.dll"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# setup directory yields REXSETUP.EXE and REXUNINS.EXE (share rexshort.c).
+# --------------------------------------------------------------------------
+build_setup() {
+    local dir="src/setup"
+    local LNKLIBS="-lole32 -luuid -lshell32 -ladvapi32 -luser32 -lkernel32"
+    echo "[*] REXSETUP (exe) + REXUNINS (exe)"
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        local co; co=$(common_objs x86)
+        mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexshort.c" "$dir/rexsetup.c" "$dir/rexunins.c" "src/core/rexpe.c" >/dev/null
+        "${REX_MINGW32}-windres" -I res res/rexsetup.rc -O coff -o "$OBJ/x86-REXSETUP.res.o" 2>/dev/null
+        "${REX_MINGW32}-windres" -I res res/rexunins.rc -O coff -o "$OBJ/x86-REXUNINS.res.o" 2>/dev/null
+        "${REX_MINGW32}-gcc" -mwindows "$OBJ/x86-rexshort.o" "$OBJ/x86-rexsetup.o" "$OBJ/x86-rexpe.o" $co "$OBJ/x86-REXSETUP.res.o" $MG_OSVER -o "$MGX86/REXSETUP.exe" $LNKLIBS 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXSETUP x86"; }
+        say mgx86 exe "REXSETUP.exe"
+        "${REX_MINGW32}-gcc" -mwindows "$OBJ/x86-rexshort.o" "$OBJ/x86-rexunins.o" $co "$OBJ/x86-REXUNINS.res.o" $MG_OSVER -o "$MGX86/REXUNINS.exe" $LNKLIBS 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXUNINS x86"; }
+        say mgx86 exe "REXUNINS.exe"
+    fi
+    if [ "$REX_HAVE_MINGW64" = 1 ]; then
+        local co; co=$(common_objs x64)
+        mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexshort.c" "$dir/rexsetup.c" "$dir/rexunins.c" "src/core/rexpe.c" >/dev/null
+        "${REX_MINGW64}-windres" -I res res/rexsetup.rc -O coff -o "$OBJ/x64-REXSETUP.res.o" 2>/dev/null
+        "${REX_MINGW64}-windres" -I res res/rexunins.rc -O coff -o "$OBJ/x64-REXUNINS.res.o" 2>/dev/null
+        "${REX_MINGW64}-gcc" -mwindows "$OBJ/x64-rexshort.o" "$OBJ/x64-rexsetup.o" "$OBJ/x64-rexpe.o" $co "$OBJ/x64-REXSETUP.res.o" -o "$BIN/x64/REXSETUP.exe" $LNKLIBS 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXSETUP x64"; }
+        say x64 exe "REXSETUP.exe"
+        "${REX_MINGW64}-gcc" -mwindows "$OBJ/x64-rexshort.o" "$OBJ/x64-rexunins.o" $co "$OBJ/x64-REXUNINS.res.o" -o "$BIN/x64/REXUNINS.exe" $LNKLIBS 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXUNINS x64"; }
+        say x64 exe "REXUNINS.exe"
+    fi
+    if [ "$REX_HAVE_WATCOM" = 1 ]; then
+        # NT 3.1: Program Manager path only; compile out the IShellLink code.
+        local co; co=$(common_objs nt31)
+        for s in rexshort rexsetup rexunins; do
+            wcc386 -bt=nt -q -s -sg -w2 -oaxt $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" \
+                "$dir/$s.c" -fo="$OBJ/nt31-$s.obj" 2>"$OBJ/err" || { fail "nt31 $s compile issue"; cat "$OBJ/err" | head -3; }
+        done
+        wc_cc "src/core/rexpe.c" >/dev/null
+        for r in REXSETUP REXUNINS; do
+            wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" "res/$(echo $r | tr A-Z a-z).rc" -fo="$OBJ/nt31-$r.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc $r issue"; }
+        done
+        wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSETUP.res" name "$BIN/x86/REXSETUP.exe" \
+            file {"$OBJ/nt31-rexshort.obj" "$OBJ/nt31-rexsetup.obj" "$OBJ/nt31-rexpe.obj" $co} \
+            2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXSETUP link issue"
+        [ -f "$BIN/x86/REXSETUP.exe" ] && say x86 exe "REXSETUP.exe"
+        wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXUNINS.res" name "$BIN/x86/REXUNINS.exe" \
+            file {"$OBJ/nt31-rexshort.obj" "$OBJ/nt31-rexunins.obj" $co} \
+            2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNINS link issue"
+        [ -f "$BIN/x86/REXUNINS.exe" ] && say x86 exe "REXUNINS.exe"
+        # REXRUND.EXE: RUNDLL32 for NT 3.x (REXCORE starts it in RUNDLL32's place)
+        wcc386 -bt=nt -q -s -sg -w2 -oaxt $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" \
+            "src/loader/rexrund.c" -fo="$OBJ/nt31-rexrund.obj" 2>"$OBJ/err" || { fail "nt31 rexrund compile issue"; cat "$OBJ/err" | head -3; }
+        wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 name "$BIN/x86/REXRUND.exe" \
+            file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
+        [ -f "$BIN/x86/REXRUND.exe" ] && say x86 exe "REXRUND.exe"
+        # REXNONE.EXE: shown for a tool of a later Windows (src/shim/shimapi140.c)
+        wc_cc "src/loader/rexnone.c" >/dev/null
+        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexnone.rc -fo="$OBJ/nt31-REXNONE.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXNONE"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
+            file {"$OBJ/nt31-rexnone.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
+        [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# shell directory yields REXCFG.EXE and REXPROP.DLL (share rexcompat.c).
+# --------------------------------------------------------------------------
+build_shell() {
+    local dir="src/shell"
+    echo "[*] REXCFG (exe) + REXPROP (dll)"
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        local co; co=$(common_objs x86)
+        mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexcompat.c" "$dir/rexcfg.c" "$dir/rexprop.c" >/dev/null
+        "${REX_MINGW32}-windres" -I res res/rexcfg.rc  -O coff -o "$OBJ/x86-REXCFG.res.o"  2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXCFG x86"; }
+        "${REX_MINGW32}-windres" -I res res/rexprop.rc -O coff -o "$OBJ/x86-REXPROP.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXPROP x86"; }
+        "${REX_MINGW32}-gcc" -mwindows "$OBJ/x86-rexcfg.o" "$OBJ/x86-rexcompat.o" $co "$OBJ/x86-REXCFG.res.o" $MG_OSVER -o "$MGX86/REXCFG.exe" -luser32 -lkernel32 -lgdi32 -lcomctl32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCFG x86"; }
+        say mgx86 exe "REXCFG.exe"
+        "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexprop.o" "$OBJ/x86-rexcompat.o" $co "$OBJ/x86-REXPROP.res.o" $MG_OSVER -o "$MGX86/REXPROP.dll" -lole32 -luuid -lshell32 -lcomctl32 -luser32 -lgdi32 -ladvapi32 -lkernel32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPROP x86"; }
+        say mgx86 dll "REXPROP.dll"
+    fi
+    if [ "$REX_HAVE_MINGW64" = 1 ]; then
+        local co; co=$(common_objs x64)
+        mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexcompat.c" "$dir/rexcfg.c" "$dir/rexprop.c" >/dev/null
+        "${REX_MINGW64}-windres" -I res res/rexcfg.rc  -O coff -o "$OBJ/x64-REXCFG.res.o"  2>/dev/null
+        "${REX_MINGW64}-windres" -I res res/rexprop.rc -O coff -o "$OBJ/x64-REXPROP.res.o" 2>/dev/null
+        "${REX_MINGW64}-gcc" -mwindows "$OBJ/x64-rexcfg.o" "$OBJ/x64-rexcompat.o" $co "$OBJ/x64-REXCFG.res.o" -o "$BIN/x64/REXCFG.exe" -luser32 -lkernel32 -lgdi32 -lcomctl32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCFG x64"; }
+        say x64 exe "REXCFG.exe"
+        "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexprop.o" "$OBJ/x64-rexcompat.o" $co "$OBJ/x64-REXPROP.res.o" -o "$BIN/x64/REXPROP.dll" -lole32 -luuid -lshell32 -lcomctl32 -luser32 -lgdi32 -ladvapi32 -lkernel32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPROP x64"; }
+        say x64 dll "REXPROP.dll"
+    fi
+    # ---- universal x86 (NT 3.1 -> XP, 9x): Open Watcom, static CRT --------
+    if [ "$REX_HAVE_WATCOM" = 1 ]; then
+        local co; co=$(common_objs nt31)
+        wc_cc "$dir/rexcompat.c" "$dir/rexcfg.c" "$dir/rexprop.c" >/dev/null
+        wrc -q -r -bt=nt -i=res -i=src/shell -i="$WATCOM/h/nt" -i="$WATCOM/h" \
+            res/rexcfg.rc  -fo="$OBJ/nt31-REXCFG.res"  >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXCFG issue"; }
+        wrc -q -r -bt=nt -i=res -i=src/shell -i="$WATCOM/h/nt" -i="$WATCOM/h" \
+            res/rexprop.rc -fo="$OBJ/nt31-REXPROP.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXPROP issue"; }
+        wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+            op resource="$OBJ/nt31-REXCFG.res" name "$BIN/x86/REXCFG.exe" \
+            file {"$OBJ/nt31-rexcfg.obj" "$OBJ/nt31-rexcompat.obj" $co} \
+            >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 REXCFG link issue"; }
+        [ -f "$BIN/x86/REXCFG.exe" ] && say x86 exe "REXCFG.exe"
+        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexprop_nt.exp" "$OBJ/nt31-rexprop.obj" 2>/dev/null
+        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+            op resource="$OBJ/nt31-REXPROP.res" name "$BIN/x86/REXPROP.dll" \
+            file {"$OBJ/nt31-rexprop.obj" "$OBJ/nt31-rexcompat.obj" $co} @"$OBJ/rexprop_nt.exp" \
+            library ole32.lib,shell32.lib,comctl32.lib \
+            >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 REXPROP link issue"; }
+        [ -f "$BIN/x86/REXPROP.dll" ] && say x86 dll "REXPROP.dll"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# REXUNI.DLL : Win9x Unicode (*W) layer. x86 only (9x is 32-bit). Exact export
+# names via the generated .def, same scheme as REXSHIM.
+# --------------------------------------------------------------------------
+build_uni() {
+    local dir="src/uni"
+    echo "[*] REXUNI  (dll)"
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        local o="$OBJ/x86-rexuni.o" o2="$OBJ/x86-rexuni2.o" o3="$OBJ/x86-rexuni3.o" o4="$OBJ/x86-rexuni4.o" o5="$OBJ/x86-rexuni5.o" o6="$OBJ/x86-rexuni6.o" o7="$OBJ/x86-rexuni7.o"
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni.c"  -o "$o"  2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni x86"; }
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni2.c" -o "$o2" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni2 x86"; }
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni3.c" -o "$o3" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni3 x86"; }
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni4.c" -o "$o4" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni4 x86"; }
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni5.c" -o "$o5" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni5 x86"; }
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni6.c" -o "$o6" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni6 x86"; }
+        "${REX_MINGW32}-gcc" -c -O2 -std=gnu89 $INC "$dir/rexuni7.c" -o "$o7" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexuni7 x86"; }
+        "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXUNI.DLL "$OBJ/REXUNI32.def" "$o" "$o2" "$o3" "$o4" "$o5" "$o6" "$o7"
+        "${REX_MINGW32}-gcc" -shared "$o" "$o2" "$o3" "$o4" "$o5" "$o6" "$o7" "$OBJ/REXUNI32.def" $MG_OSVER \
+            -o "$MGX86/REXUNI.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXUNI x86"; }
+        say mgx86 dll "REXUNI.dll"
+    fi
+    # universal x86 Watcom build (used on Windows 9x)
+    if [ "$REX_HAVE_WATCOM" = 1 ]; then
+        local w="$OBJ/nt31-rexuni.obj" w2="$OBJ/nt31-rexuni2.obj" w3="$OBJ/nt31-rexuni3.obj" w4="$OBJ/nt31-rexuni4.obj" w5="$OBJ/nt31-rexuni5.obj" w6="$OBJ/nt31-rexuni6.obj" w7="$OBJ/nt31-rexuni7.obj"
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni.c"  -fo="$w"  2>"$OBJ/err" || { rm -f "$w"; cat "$OBJ/err"; fail "wcc rexuni"; }
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni2.c" -fo="$w2" 2>"$OBJ/err" || { rm -f "$w2"; cat "$OBJ/err"; fail "wcc rexuni2"; }
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni3.c" -fo="$w3" 2>"$OBJ/err" || { rm -f "$w3"; cat "$OBJ/err"; fail "wcc rexuni3"; }
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni4.c" -fo="$w4" 2>"$OBJ/err" || { rm -f "$w4"; cat "$OBJ/err"; fail "wcc rexuni4"; }
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni5.c" -fo="$w5" 2>"$OBJ/err" || { rm -f "$w5"; cat "$OBJ/err"; fail "wcc rexuni5"; }
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni6.c" -fo="$w6" 2>"$OBJ/err" || { rm -f "$w6"; cat "$OBJ/err"; fail "wcc rexuni6"; }
+        wcc386 -bt=nt -q -s -sg $INC -I"$WATCOM/h" -I"$WATCOM/h/nt" "$dir/rexuni7.c" -fo="$w7" 2>"$OBJ/err" || { rm -f "$w7"; cat "$OBJ/err"; fail "wcc rexuni7"; }
+        bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "$w" "$w2" "$w3" "$w4" "$w5" "$w6" "$w7" 2>/dev/null
+        wlink SYS nt_dll op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {$w $w2 $w3 $w4 $w5 $w6 $w7} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
+        [ -f "$BIN/x86/REXUNI.dll" ] && say x86 dll "REXUNI.dll"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# REXDX.DLL : DirectX for systems without it (src/dx). x86 only, Open Watcom.
+# Optimised for speed (inner loops); register calling convention inside.
+# --------------------------------------------------------------------------
+build_dx() {
+    [ "$REX_HAVE_WATCOM" = 1 ] || return 0
+    echo "[*] REXDX  (dll)"
+    local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -5r -fp5 -fpi87 -otexan -Isrc/dx -I$WATCOM/h/nt/directx" wc_cc $(ls src/dx/*.c | tr '\n' ' '))" || exit 1
+    bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
+    rm -f "$BIN/x86/REXDX.dll"
+    wlink SYS nt_dll op quiet op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+        2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
+    [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
+}
+
+# --------------------------------------------------------------------------
+# test: REXTDRV.EXE, the in-guest validation driver (not shipped in bin/).
+# --------------------------------------------------------------------------
+build_test() {
+    echo "[*] REXTDRV (in-VM test driver)"
+    [ "$REX_HAVE_WATCOM" = 1 ] || { echo "  (needs Open Watcom)"; return 0; }
+    local co; co=$(common_objs nt31)
+    mkdir -p "$OBJ/test"
+    wc_cc src/test/rextdrv.c >/dev/null
+    wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+        name "$OBJ/test/REXTDRV.exe" file {"$OBJ/nt31-rextdrv.obj" $co} \
+        >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "REXTDRV"; }
+    say x86 exe "build/obj/test/REXTDRV.exe"
+    wc_cc src/test/rexprobe.c >/dev/null
+    wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \
+        name "$OBJ/test/REXPROBE.exe" file {"$OBJ/nt31-rexprobe.obj"} \
+        >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "REXPROBE"; }
+    say x86 exe "build/obj/test/REXPROBE.exe"
+    # DirectX from any DLL: pictures through Direct3D 9 (compare two runs with tools/dxcmp.py),
+    # sounds through DirectSound (measure the recording with tools/sndcmp.py), the way to the screen
+    for t in d9test dstest shwtest; do
+        wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" -I"$WATCOM/h/nt/directx" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} library "$WATCOM/lib386/nt/directx/dxguid.lib" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
+    done
+    # guest probes: GDI blit timing / row check, visible-region check, control drawing vs. the host's,
+    # list view labels
+    local t
+    # console probes: network (Winsock 1.1), reported Windows version
+    for t in nettest vertest winlist fonttest fstest seltest dwtest hitest tltest cptest crtest pitest cltest runwait lctest fptest sdtest rdtest iptest autest shtest whtest actest dktest ldtest lktest initest sctest dptest iltest envtest sftest cwtest dltest nmtest oltest tvtest retest ddtest cbxtest drvtest tabtest hndtest prctest modtest clstest hstest ws2test nctest regset dxbench tmptest suatest lfntest mp3test; do
+        local cl=""; { [ $t = nettest ] || [ $t = seltest ] || [ $t = nctest ]; } && cl="library wsock32.lib"; [ $t = ws2test ] && cl="library ws2_32.lib"; [ $t = tvtest ] && cl="library comctl32.lib"; [ $t = cbxtest ] && cl="library comctl32.lib"; [ $t = tabtest ] && cl="library comctl32.lib"; [ $t = ddtest ] && cl="library ole32.lib library shell32.lib library uuid.lib"
+        wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \
+            name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} $cl \
+            >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
+    done
+    for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest; do
+        local tl=""; [ $t = lvtest ] && tl="library comctl32.lib"; [ $t = imgtest ] && tl="library comctl32.lib library shell32.lib"; [ $t = tbtest ] && tl="library comctl32.lib"
+        wcc386 -bt=nt -q -s -sg -w2 -oaxt -bm -I"$WATCOM/h" -I"$WATCOM/h/nt" "src/test/$t.c" -fo="$OBJ/nt31-$t.obj" \
+            2>"$OBJ/err" || { cat "$OBJ/err"; fail "wcc $t"; }
+        wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
+            name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} $tl \
+            >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
+    done
+    # lock / condition variable / InitOnce stress test (runs on any host, against REXSHIM.DLL)
+    if [ "$REX_HAVE_MINGW32" = 1 ]; then
+        "${REX_MINGW32}-gcc" -O2 -o "$OBJ/test/REXSYNCT.exe" src/test/rexsynct.c 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexsynct"; }
+        say mgx86 exe "build/obj/test/REXSYNCT.exe"
+        # what an OPENGL32.DLL does: drawn, read back and compared (tools/mkgl.sh builds RetroExtender's)
+        "${REX_MINGW32}-gcc" -O2 -march=i586 -mwindows -static-libgcc -s -Wl,--subsystem,windows:3.10 -o "$OBJ/test/GLTEST.exe" src/test/gltest.c -lopengl32 -lgdi32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "gltest"; }
+        say mgx86 exe "build/obj/test/GLTEST.exe"
+    fi
+}
+
+# --------------------------------------------------------------------------
+# REXK.SYS - the kernel-mode layer (src/kernel), built by mingw as a native
+# image; its own imports are only functions Windows NT 3.1 has.
+# --------------------------------------------------------------------------
+build_kernel() {
+    [ "$REX_HAVE_MINGW32" = 1 ] || { echo "    (skip kernel: no mingw x86)"; return 0; }
+    echo "[*] REXK.SYS (kernel layer)"
+    local K="$OBJ/kernel"; mkdir -p "$K"
+    python3 -I tools/mkrexk.py "$K" >/dev/null || fail "mkrexk"
+    "${REX_MINGW32}-dlltool" -k -d src/kernel/rexk_nt31k.def -l "$K/libnt31k.a" || fail "dlltool ntoskrnl"
+    "${REX_MINGW32}-dlltool" -k -d src/kernel/rexk_nt31h.def -l "$K/libnt31h.a" || fail "dlltool hal"
+    "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
+        -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables \
+        -fno-tree-loop-distribute-patterns -Wall -c src/kernel/rexk.c -o "$K/rexk.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexk.c"; }
+    "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
+        -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables \
+        -fno-tree-loop-distribute-patterns -Wall -c src/kernel/rexkx.c -o "$K/rexkx.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexkx.c"; }
+    "${REX_MINGW32}-gcc" -c src/kernel/rexka.S -o "$K/rexka.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexka.S"; }
+    "${REX_MINGW32}-gcc" -c "$K/rexk_tab.S" -o "$K/rexk_tab.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexk_tab.S"; }
+    "${REX_MINGW32}-gcc" -nostdlib -shared -Wl,--subsystem,native:3.10 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 \
+        -Wl,--entry,_DriverEntry@8 -Wl,--image-base,0x10000 -Wl,--disable-auto-import -Wl,--enable-stdcall-fixup \
+        -o "$BIN/x86/REXK.SYS" "$K/rexk.o" "$K/rexkx.o" "$K/rexka.o" "$K/rexk_tab.o" "$K/rexk.def" "$K/libnt31k.a" "$K/libnt31h.a" -lgcc \
+        2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXK.SYS"; }
+    python3 -I -c "import pefile,sys; pe=pefile.PE(sys.argv[1]); pe.OPTIONAL_HEADER.CheckSum=pe.generate_checksum(); pe.write(sys.argv[1])" "$BIN/x86/REXK.SYS" \
+        || fail "REXK.SYS checksum"
+    say x86 sys "REXK.SYS"
+    # DRVPROBE.SYS: test driver with XP-era imports (mingw's own NTOSKRNL/HAL libraries)
+    "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
+        -ffreestanding -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables -Wall -c src/test/drvprobe.c -o "$K/drvprobe.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "drvprobe.c"; }
+    mkdir -p "$OBJ/test"
+    "${REX_MINGW32}-gcc" -nostdlib -shared -Wl,--subsystem,native -Wl,--entry,_DriverEntry@8 -Wl,--image-base,0x10000 \
+        -o "$OBJ/test/DRVPROBE.SYS" "$K/drvprobe.o" -lntoskrnl -lhal -lgcc 2>"$OBJ/err" || { cat "$OBJ/err"; fail "link DRVPROBE.SYS"; }
+    python3 -I -c "import pefile,sys; pe=pefile.PE(sys.argv[1]); pe.OPTIONAL_HEADER.CheckSum=pe.generate_checksum(); pe.write(sys.argv[1])" "$OBJ/test/DRVPROBE.SYS" \
+        || fail "DRVPROBE.SYS checksum"
+    say test sys "DRVPROBE.SYS"
+}
+
+COMPONENTS="shim core loader setup shell uni kernel dx"
+
+case "${1:-all}" in
+    clean)  rm -rf "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"; echo "cleaned"; exit 0;;
+    common) build_common; exit 0;;
+    all)    # start from empty output folders so a failed step can never leave a
+            # stale binary behind to be shipped
+            rm -rf "$BIN/x86" "$BIN/x64" "$MGX86"; mkdir -p "$BIN/x86" "$BIN/x64" "$MGX86"
+            rex_toolinfo; build_common; for c in $COMPONENTS; do build_component "$c"; done;;
+    test)   build_common; build_test;;
+    *)      build_common; build_component "$1";;
+esac
+echo "[done]"

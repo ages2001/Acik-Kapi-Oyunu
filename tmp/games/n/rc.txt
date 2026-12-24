@@ -1,0 +1,12 @@
+NULL HKCU: 0, a key below: 0, close 0
+NULL HKLM: 0, a key below: 0, close 0
+NULL HKU: 0, a key below: 0, close 0
+NULL HKCR: 0, a key below: 0, close 0
+empty HKCU: 6, a key below: -1, close -1
+empty HKLM: 0, a key below: 0, close 0
+empty HKU: 0, a key below: 0, close 0
+empty HKCR: 6, a key below: -1, close -1
+own name HKCU: 6, a key below: -1, close -1
+own name HKLM: 0, a key below: 0, close 0
+own name HKU: 0, a key below: 0, close 0
+own name HKCR: 6, a key below: -1, close -1

@@ -1,0 +1,64 @@
+### Added
+- Windows 95/98/ME: USB sticks of the WINUSB driver are USB sticks to programs: PhysicalDriveN also without a BIOS number, bus, maker, product and serial number (IOCTL_STORAGE_QUERY_PROPERTY), USB hub, device and USBSTOR disk in SetupDi's lists, the hub's answers (seen on Windows 95 RTM: DSKTEST, Rufus 4.16).
+- Windows 95/98/ME: disks can be locked (FSCTL_LOCK_VOLUME), drives are mounted again after their disk was written to, QueryDosDevice names the disk and partition of a drive, names of volumes ("\\?\Volume{...}") work in GetVolumeInformation, GetDriveType, GetDiskFreeSpace and CreateFile. Seen on Windows 95 RTM: Rufus 4.16 writes an image to a USB stick, all sectors equal to the image.
+- NTDLL's heap functions, RtlImageNtHeader, RtlMultiByteToUnicodeN, RtlUnicodeToMultiByteN and NtQueryPerformanceCounter on Windows 95/98/ME (batch 248): the system's own are empty and take the wrong number of bytes off the stack.
+- Windows 98/ME and NT 4.0: programs get REXSHIM's list of disks, volumes, CD-ROM drives and USB devices from SetupDiGetClassDevs beside the system's own list (batch 327; seen on Windows 98 FE: DSKTEST, Rufus 4.16 lists a USB stick).
+- FormatMessage: texts of WININET's errors where the system has none.
+- Windows 98/ME, NT 4.0 and 2000: the CryptoAPI provider with AES and SHA-256 (PROV_RSA_AES) beside the system's own (batch 328); signatures of today's programs are checked (seen on Windows 98 FE).
+- Windows 95/98/ME: DuplicateHandle copies registry keys.
+- Windows 2000: DeviceIoControl answers DISK_GET_DRIVE_GEOMETRY_EX, DISK_GET_LENGTH_INFO, the partition codes with _EX and USB_GET_NODE_CONNECTION_INFORMATION_EX.
+- Windows 2000 and XP: CM_Get_Device_ID_List with the filters of Windows 7 (batch 330).
+### Fixed
+- Windows 2000: Rufus 4.16 writes an image to a USB stick (seen: every sector compared), BOOTICE lists all disks.
+- Windows 2000, and XP before SP3: signatures with SHA-256 are read and checked.
+- Windows 2000 and XP: programs that ask for Segoe UI get Tahoma, not a bold font a quarter too wide.
+- Windows 2000: pictures on toolbars of programs made for common controls 6; toolbars no longer lie over the buttons beside them.
+- Windows NT 4.0: Rufus 4.16 writes an image to a USB stick with USBNT 1.3 (seen: every sector compared), BOOTICE lists all disks with their names.
+- Windows NT 4.0: device interface names and volume names are opened; a volume without a drive letter stays in the list and gets a letter with SetVolumeMountPoint (NT 3.x too).
+- Windows NT 3.x and 4.0: a copy of a registry key of the System process is refused; NT 4.0 reported "tampering with your registered product type" when Rufus searched for programs that use a drive.
+- Windows NT 4.0: ExtTextOut with ETO_NUMERICSLOCAL draws its text.
+- Windows 95/98/ME: GetDlgItem finds labels numbered -1 (IDC_STATIC), as Windows NT does; dialogs that move or stretch them are laid out right (seen: Rufus's messages on Windows 98).
+- Windows 98: Rufus 4.16 writes an image to a USB stick (seen: every sector compared), BOOTICE lists both disks.
+- REXNET.DLL on Windows 98/ME: names for debuggers were written into the process heap; programs that used certificates or HTTPS could crash.
+- REXNET.DLL no longer enters its own providers in the CryptoAPI of systems that have one, and takes out what it had entered.
+- Windows 95/98/ME: reading or writing a file at a position (OVERLAPPED) sets the event of the structure.
+- Programs with a comctl32 6 manifest get RetroExtender's controls from the first window on (Windows 95/98/ME, NT 4.0); the first one was the system's.
+- Windows 95/98/ME: runtime DLLs were prepared without the thread-block rewrite when a program was prepared in place, and kept for other programs (Rufus crashed in OLE32). Programs are prepared once more.
+- Windows 95/98/ME: CreateFileW gave device interface paths ("\\?\usbstor#disk...") to the system instead of REXSHIM.
+- All systems: "ext-ms-win-ntuser-..." is USER32 and unknown extension sets are not there; today's C runtime shows its message boxes again (a failed assertion ended a program without a word).
+- Windows 95/98/ME: SetWinEventHook's watcher asked slow windows for their titles with a time limit, which could crash the slow program in USER.EXE.
+- Windows 98/ME: InitializeCriticalSectionAndSpinCount says that it worked; programs of today's Visual C++ took 98's random result for a failure and crashed at the start (seen: Rufus 4.16 on Windows 98 FE).
+- All systems with RetroExtender's common controls: toolbars with CCS_NOPARENTALIGN keep their width instead of covering the controls beside them.
+- Windows 95/98/ME: FormatMessageW puts wide text in for %1 (it showed the first letter).
+- Windows 98 and NT 4.0: CRYPT32 / WINTRUST functions are taken as one set where the system's are older than Internet Explorer 5.
+- Windows XP / Server 2003: programs signed with SHA-256 are recognised: CryptQueryObject, CryptMsgOpenToDecode and WinVerifyTrust read their signatures (the system's own refuse them); a changed file is refused as before
+- Windows XP / Server 2003: DeviceIoControl without a place for the number of bytes no longer ends the program (Rufus)
+- Windows XP / Server 2003: Segoe UI in dialogs is Tahoma instead of Tahoma Bold; toolbars keep the width they are given
+- S.M.A.R.T. and IDENTIFY for disk tools on Windows NT 3.1 to XP: requests a system does not know are carried out by the ways the disk's driver has (ATA PASS-THROUGH, the port driver's SMART requests, the system's own SMART codes); a driver with none of them is answered with "not supported" (seen: CrystalDiskInfo 9.9.5 on NT 3.1 with AHCINT, NT 4.0 and Windows 2000)
+- Windows NT 4.0: IDENTIFY data that ATAPI.SYS mixes with another drive's are corrected
+- Windows NT 3.1 to 2000: patterns in edit fields of programs for common controls 6 begin at the field, not at the dialog
+- Windows NT 3.x: ModifyMenu keeps the submenu of an item, menu items are found in submenus, static controls can become owner-drawn later
+- Windows NT 3.51 / 4.0: menu items made or changed with MIIM_STRING, MIIM_FTYPE and MIIM_BITMAP have their text
+- S.M.A.R.T. on Windows 95, 98 and ME through ASPI, for SATA and SCSI disks (seen: CrystalDiskInfo 9.9.5 on Windows 98 with AHCINT9X)
+- Displays with 16 colours: a program that is shown a true-colour display gets true-colour bitmaps from CreateCompatibleBitmap on every system, not on Windows NT 3.1 alone; CrystalDiskInfo drew none of its labels and buttons on Windows 98
+- Windows 95/98/ME: true-colour pictures reach a 16-colour display through RetroExtender's own colour table (CrystalDiskInfo's window took ten minutes)
+- Windows 95/98/ME: a window with a title is never smaller than the system's least size, as on Windows NT; patterns in edit fields begin at the field
+- CopyImage copies 32-bit pictures with their alpha channel (WinRAR's toolbar was black on Windows NT 3.1)
+- SHELL32's function 680 is taken by its version: with Internet Explorer 4's desktop another function has this number (CrystalDiskInfo started itself again and again on Windows 98)
+- Programs that the Explorer of Windows 95/98 has started by their short name are found again when they are started by their long one, and the other way round; REXLDR finds a program typed with its long name on FAT under Windows NT 3.x
+- balenaEtcher's list of drives is right on Windows 95, 98, NT 3.1, NT 4.0, 2000 and XP (its own list code, run by itself): size of a sector on XP, removal policy on 2000, write protection of IDE disks on NT 4.0, adapter of a disk on 95/98
+- Windows NT 4.0: no "drive not ready" box when a program looks for physical drives and USBNT has places without a stick
+- Windows 95/98/ME: a disk whose controller has no driver no longer holds up the list of disks for minutes
+- Windows 95: large pattern brushes (more than 8 x 8 points) have a stand-in, so read-only fields and patterned grounds are painted (CrystalDiskInfo)
+- Windows NT 3.x: a window whose 3D edge is taken off or put on is told its new size (WordPad opened as small as a window can be)
+- Windows NT 3.x: a dialog's layout by RetroExtender is not told to the program before WM_INITDIALOG; labels without a number are found under -1
+- Functions Windows 2000's and XP's own Task Manager, Registry Editor and WordPad ask for (batches 334, 335)
+- Windows NT 3.x: RetroExtender's notification area no longer takes the foreground and is no task of its own
+- Windows NT 3.x: EnumFontFamiliesEx tells a font once for each script it has, with the script's name and the font's signature: the "Script" boxes of font dialogs and WordPad are filled
+- RichEdit: an empty font name asks for the default font (WordPad's box of fonts was empty)
+- Dialogs whose window class never asks the dialog procedure get the right font, places and controls as well (Calculator of Windows 2000)
+- Programs with common controls 6: push buttons ask their window how to be painted (NM_CUSTOMDRAW) on Windows 95 to 2000: the blue and red keys of Windows XP's Calculator
+- Windows 95 and NT 3.1 to 4.0: edit fields of one line can be centred or right-aligned
+- Pictures of disabled toolbar buttons are engraved, as Windows draws them; black ones looked as if they could be used
+- Stock objects and system colour brushes cannot be deleted: boxes of MFC programs kept no font and showed the bold System font on Windows NT 3.x
+- Windows NT 3.x: a new program's first window comes to the front, and a dialog in front of its disabled main window is the active one (Calculator, Character Map, Task Manager, Hearts, Spider of Windows XP)

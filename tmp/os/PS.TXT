@@ -1,0 +1,42 @@
+common controls 7bdd0000, InitCommonControlsEx 1, PropertySheetW 7be3d200
+0:
+  page made, class of its parent known
+  result 0, error 0
+1:
+  hook 4b482590 error 0
+  hook: window 000001e4 class #32770 style 80c800c8 parent 00000000 inst 00400000, next hook says 0
+  hook: window 000001e8 class #49194 style 50010000 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 000001ec class #49194 style 50010001 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 000001f0 class #49194 style 50010001 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 000001f4 class #49194 style 50010000 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 000001f8 class #49194 style 50030000 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 000001fc class #49198 style 50001000 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 00000200 class SYSTABCONTROL32 style 5c000000 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 00000204 class #49198 style 50001000 parent 000001e4 inst 00400000, next hook says 0
+  hook: window 00000208 class Static style 00000000 parent 00000000 inst 00400000, next hook says 0
+  hook: code 4, next says 0
+  hook: window 0000020c class #32770 style 40010440 parent 000001e4 inst 00400000, next hook says 0
+  page made, class of its parent known
+  hook: code 4, next says 0
+  hook: code 4, next says 0
+  result 0, error 0
+2:
+  hook 4b482590 error 0
+  hook: window 00000210 class #32770 style 80c800c8 parent 00000000 inst 00400000, next hook says 0
+  procedure replaced, the old one 006902e0, error 0
+  hook: window 00000214 class #49194 style 50010000 parent 00000210 inst 00400000, next hook says 0
+  hook: window 00000218 class #49194 style 50010001 parent 00000210 inst 00400000, next hook says 0
+  hook: window 0000021c class #49194 style 50010001 parent 00000210 inst 00400000, next hook says 0
+  hook: window 00000220 class #49194 style 50010000 parent 00000210 inst 00400000, next hook says 0
+  hook: window 00000224 class #49194 style 50030000 parent 00000210 inst 00400000, next hook says 0
+  hook: window 00000228 class #49198 style 50001000 parent 00000210 inst 00400000, next hook says 0
+  hook: window 0000022c class SYSTABCONTROL32 style 5c000000 parent 00000210 inst 00400000, next hook says 0
+  hook: window 00000230 class #49198 style 50001000 parent 00000210 inst 00400000, next hook says 0
+  hook: window 00000234 class Static style 00000000 parent 00000000 inst 00400000, next hook says 0
+  hook: code 4, next says 0
+  hook: window 00000238 class #32770 style 40010440 parent 00000210 inst 00400000, next hook says 0
+  page made, class of its parent known
+  hook: code 4, next says 0
+  hook: code 4, next says 0
+  result 0, error 0
+end

@@ -1,0 +1,28 @@
+### Windows 95 (worker `os`)
+- **A progress window for REXSETUP and REXLDR** (`src/common/rexprog.h`): what is done, the file, a bar. Until now nothing was on the screen while Setup copied or a program was prepared. Seen on Windows 95.
+- **REXLDR /SETUP**, run at the end of RetroExtender's own Setup: the COM servers, the type libraries and the patched runtime DLLs are prepared there and not before the first window of the first program.
+- REXSETUP: files copied from a CD do not stay read-only; a file that is in use is named, with Retry and Cancel; only the runtime DLLs that REXDW and REXNET need go into RetroExtender's own folder.
+- **Import tables in sections without the WRITE flag** lost their bindings on Windows 9x when Windows threw the page out (Notepad++ 8.9.9.1 ended in KERNEL32). REXLDR makes them writable, as REXSETUP did.
+- Windows 95 refuses DLLs with a TLS directory (error 1114): hidden from its loader, REXCORE does the storage.
+- Critical sections filled in at compile time (every ReactOS and Wine DLL) on Windows 9x (`shimapi240.c`).
+- The system's own OLE32, OLEAUT32 and RPCRT4 stay unless a file needs more.
+- **REXUNI: the window layer anew** (`rexuni8.c`): every window procedure keeps its own text form. 7-Zip's address box showed a "?" before.
+- REXUNI: the nine common dialogs (`rexuni9.c`; COMDLG32's *W functions are stubs on Windows 95).
+- REXUNI: upper and lower case, character types and comparisons for all of Unicode (`rexuni10.c`, `tools/mkunitab.py`); LoadStringW from the resource itself; similar characters in menus and window texts for those the code page lacks.
+- REX's own DLLs call working *W functions on Windows 9x (`rexwide9.h`).
+- Icons with 32-bit or PNG images, bitmaps with V4 and V5 headers, the shell's icons in lists of REX's common controls (`shimapi241.c`) on Windows 9x and NT 4.0.
+- Shell links on Windows 9x (IShellLinkW), and a link's target is prepared.
+- Files in the temporary folder, on the desktop and in the Start menu are not Windows' own, though they lie in C:\WINDOWS on Windows 9x: they are prepared (`src/common/rexwdir.h`).
+- `shimapi242.c`: HeapFree of NULL, and the NTDLL functions Windows 95 lacks that runtime DLLs import.
+- The registry's version key of Windows NT under an NT compatibility mode on Windows 9x (Notepad++: "does not support your OS").
+- Folders of the user on Windows 9x and NT 4.0: the shell's own, not C:\REXDATA.
+- REXCORE gives up the 16-bit lock of Windows 9x while it waits for REXLDR.
+- `docs/W9X-NOTES.md`: what was measured on Windows 95.
+- **The file dialog object of Windows Vista** (IFileOpenDialog, IFileSaveDialog; `shimapi243.c`) anew over the classic dialog, for every system before Vista: the program's own controls (IFileDialogCustomize: buttons, check boxes, lists, radio buttons, edit fields, groups, menus), the events of the dialog and of the controls, labels, places, default extension, the overwrite question in the system's words, Close from an event, FOS_PICKFOLDERS with a folder tree. File > Open of Notepad++ 8.9.9.1 did nothing before.
+- "Browse for Folder" as a tree on Windows 9x and NT 4.0, too.
+- Icons with 32-bit images: alpha before Windows XP (`alpha41`), no black squares.
+- **UNICOWS.DLL**: programs linked with the Microsoft Layer for Unicode find REXUNI under that name on Windows 9x (Everything 1.4 could not register its window class).
+- **NTDLL.DLL for the systems based on DOS** (`shimapi244.c`, 156 functions): files, events, mutexes, semaphores, memory, threads, keys, strings, SIDs, access lists, bit maps, time, paths, modules. What such a system has not (tokens, security of files, extended attributes) is answered with "not supported".
+- **Fonts of later systems on Windows 9x** (`src/uni/uniface.h`): "MS Shell Dlg 2", Tahoma, Segoe UI and others were drawn in the bold System font and made dialogs too wide.
+- REXUNI: registry values of any length, REG_MULTI_SZ, size questions without a buffer; message boxes and DrawText of any length; EnumFontsW, GetEnhMetaFileDescriptionW; control messages write only what their mask names.
+- REX_TRACE names windows, classes and dialogs that could not be made; REX_TRACE_WIN=1 every window with the module of its class.

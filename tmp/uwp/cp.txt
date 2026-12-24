@@ -1,0 +1,3 @@
+ 1252: 129 letters, 3 others (first 80: 0080, table 20AC), 0 do not come back
+10000: 129 letters, 6 others (first DB: 00A4, table 20AC), 0 do not come back
+47 pages, 0 not there, 2 wrong

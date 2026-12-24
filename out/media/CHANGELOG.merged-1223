@@ -1,0 +1,19 @@
+### Added
+- **DirectShow** for Windows versions that have none (NT 3.x, NT 4.0, 95): films and music in MPEG-1/2/4, AVI, WMV/ASF, MP4/MOV, Matroska/WebM, FLV, Ogg, MP3, WAV, WMA, AAC, FLAC and more play in programs that use quartz.dll's filter graph. QUARTZ, DEVENUM and MSDMO come from Wine 11.0, file formats and codecs from FFmpeg 7.1.3 (LGPL parts) in the new REXMEDIA.DLL. They are registered the first time a program asks for them; a system with its own DirectShow keeps it, and filters a program installs itself take part.
+- `tools/mkmedia.sh` builds REXMEDIA.DLL, `tools/mkwine.sh` Wine's COM modules; test program GRTEST.
+- **Windows Media Format** (WMVCORE.DLL: IWMSyncReader, IWMReader) for systems without it: programs that read WMA / WMV files themselves, such as a game with the player's own music. Protected files are refused.
+- **Video for Windows and the ACM**: AVIFIL32, MSVFW32 (with MCIWnd, DrawDib, the common codecs from Cinepak to H.264) and MSACM32 (MP3, WMA, AAC, AC-3, MS and IMA ADPCM, G.711, GSM 6.10) for Windows NT 3.1, which has only an early MSVFW32 and no ACM or AVIFile at all.
+- **MCI films and music**: "open film.mpg", MP3, WMA, MPEG-4 and more by the device "MPEGVideo" where the system has no driver for them (NT 3.x, NT 4.0), and AVI films the system's own AVI driver refuses; MCIWnd with play bar and menu.
+- **The mixer functions** (mixerOpen, mixerGetLineInfo, mixerSetControlDetails ...) on Windows NT 3.1, on the volumes of the sound devices.
+- **MIDI streams** (midiStreamOpen, midiStreamOut ...) on Windows NT 3.1 and 3.5: the usual way of games for their music.
+- DirectShow: single pictures (IVideoFrameStep).
+- Test programs WMTEST, VFWTEST, MCITEST, MIXTEST and DWPTEST.
+### Fixed
+- REXLDR: a runtime DLL that imports another one the system has in an older version was tied to the system's when it was prepared first ("procedure entry point ICCompressorChoose could not be located").
+- DLLs in RetroExtender's RT folder that are registered COM servers follow an update.
+- Menus of MFC programs on NT 3.x that showed only the shortcuts (GetMenuString asked for the length of a text).
+- Dialogs on NT 3.x whose size is calculated from their style came out eight points too narrow and too low: property sheets had no margin on the right.
+- Tool bars of MFC programs on NT 3.x that did not follow the window after being hidden (WM_SIZE left out).
+- A size grip (SBS_SIZEGRIP) was a tiny scroll bar on NT 3.x.
+- The position of a film was counted on after its end (DirectShow).
+- `REXLDR.COM` was not built by "build.sh loader".

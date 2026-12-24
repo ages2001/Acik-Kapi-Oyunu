@@ -1,0 +1,20 @@
+[85468 pid 75] REXLDR in place D:\Firefox\firefox.exe a=00000001 b=00000000
+[86468 pid 92 tid 77] process start D:\Firefox\firefox.exe a=00000601 b=0000005c err=0
+[86484 pid 92 tid 77] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[86890 pid 92 tid 77] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=2
+[86937 pid 92 tid 77] LoadLibrary failed C:\WINNT351\System32\cryptbase.dll a=0000007e b=00000800 err=2
+[87093 pid 92 tid 77] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[87218 pid 92 tid 77] LoadLibrary failed combase.dll a=0000007e b=00000000 err=2
+[88187 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[88531 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[88812 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[89062 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[89312 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[89531 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[89765 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[90046 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[90312 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[90562 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[90828 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[91468 pid 92 tid 77] REXLDR /PREP D:\Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[93953 pid 92 tid 93] HANG round 1: 2 threads  a=00000000 b=00000000 err=0

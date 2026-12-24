@@ -1,0 +1,91 @@
+[359700 pid 110] REXLDR prepares again (in place) C:\PROGRA~1\MICROS~1\OFFICE12\EXCEL.EXE a=00000000 b=00000000
+[364785 pid 110] REXLDR: the system's DLL is too old for it IUnknown_QueryInterface_Proxy a=00000000 b=00000000
+[364815 pid 110] REXLDR: the system's DLL is too old for it CreateProxyFromTypeInfo a=00000000 b=00000000
+[376830 pid 110] REXLDR patched C:\PROGRA~1\MICROS~1\OFFICE12\EXCEL.EXE a=02100a03 b=030a0001
+[377415 pid 110] REXLDR in place C:\PROGRA~1\MICROS~1\OFFICE12\EXCEL.EXE a=00000000 b=00000000
+[378795 pid 134 tid 167] process start C:\PROGRA~1\MICROS~1\OFFICE12\EXCEL.EXE a=00000601 b=00000086 err=0
+[378810 pid 134 tid 167] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000003 b=00000003 err=0
+[378975 pid 134 tid 167] GetProcAddress: none _get_terminate a=7c4e0000 b=00000000 err=127
+[378975 pid 134 tid 167] GetProcAddress: none FindActCtxSectionStringW a=77870000 b=00000000 err=127
+[379155 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\office12\mso.dll > C:\PROGRA~1\COMMON~1\MICROS~1\office12\mso.dll a=00000000 b=00000000 err=0
+[379170 pid 134 tid 167] exception at 771a6efe, info 1 32602000 a=c0000005 b=0012e0e0 err=0
+[379185 pid 134 tid 167] PATH: folder of a DLL loaded by its path C:\PROGRA~1\COMMON~1\MICROS~1\office12 a=00000000 b=00000000 err=126
+[379215 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\mspatcha.dll a=66b80000 b=00000000 err=203
+[379215 pid 134 tid 167] TLS index for a DLL loaded at run time C:\PROGRA~1\COMMON~1\MICROS~1\office12\Cabinet.dll a=00000003 b=00000004 err=31
+[379230 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\Cabinet.dll a=7a2e0000 b=00000000 err=0
+[379230 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\imm32.dll a=7a730000 b=00000000 err=31
+[379245 pid 134 tid 167] TLS index for a DLL loaded at run time C:\PROGRA~1\COMMON~1\MICROS~1\office12\usp10.dll a=00000004 b=00000004 err=31
+[379245 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\usp10.dll a=79840000 b=00000000 err=0
+[379260 pid 134 tid 167] TLS index for a DLL loaded at run time C:\PROGRA~1\COMMON~1\MICROS~1\office12\RXCOMCTL.DLL a=00000005 b=00000004 err=31
+[379290 pid 134 tid 167]  err: a=00000000 b=00000000 err=50
+[379290 pid 134 tid 167]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[379290 pid 134 tid 167]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[379410 pid 134 tid 167]  err: a=00000000 b=00000000 err=50
+[379410 pid 134 tid 167]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[379410 pid 134 tid 167]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[379410 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\RXCOMCTL.DLL a=7bdd0000 b=00000000 err=50
+[379425 pid 134 tid 167] TLS index for a DLL loaded at run time C:\PROGRA~1\COMMON~1\MICROS~1\office12\SHLWAPI.dll a=00000006 b=00000004 err=31
+[379425 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\SHLWAPI.dll a=7c0d0000 b=00000000 err=0
+[379440 pid 134 tid 167] TLS index for a DLL loaded at run time C:\PROGRA~1\COMMON~1\MICROS~1\office12\sxs.dll a=00000007 b=00000004 err=31
+[379455 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\sxs.dll a=71730000 b=00000000 err=0
+[379455 pid 134 tid 167] loaded first, for the DLL that imports it C:\PROGRA~1\COMMON~1\MICROS~1\office12\msi.dll a=67bc0000 b=00000000 err=203
+[379470 pid 134 tid 167] exception at 771a6efe, info 1 32602000 a=c0000005 b=0012e0e0 err=126
+[379755 pid 134 tid 167] GetProcAddress: none ApplicationRecoveryFinished a=77870000 b=00000000 err=127
+[380430 pid 134 tid 167] GetProcAddress: none QueryActCtxW a=77870000 b=00000000 err=127
+[380520 pid 134 tid 167] GetProcAddress: none QueryActCtxW a=77870000 b=00000000 err=127
+[380550 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE12\MSO.DLL > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\MSO.DLL a=00000000 b=00000000 err=0
+[380565 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE12\MSORES.DLL > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\MSORES.DLL a=00000000 b=00000000 err=0
+[380565 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE12\MSORES.DLL > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\MSORES.DLL a=00000000 b=00000000 err=0
+[380565 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE12\MSORES.DLL > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\MSORES.DLL a=00000000 b=00000000 err=0
+[380610 pid 134 tid 167] GDI: pixels go raw to a display of few colours  a=00000004 b=00000010 err=6
+[381375 pid 134 tid 167] GetProcAddress: none VKKEYSCAN a=00000000 b=00000000 err=127
+[382620 pid 134 tid 167] LoadCursor: a cursor this system does not have  a=00007f8b b=00000000 err=1814
+[382695 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE12\OGL.DLL > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\OGL.DLL a=00000000 b=00000000 err=0
+[382710 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE12\OGL.DLL > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\OGL.DLL a=00000000 b=00000000 err=0
+[383835 pid 126] REXLDR prepares again (older REX) C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\OGL.DLL a=00000000 b=00000000
+[384315 pid 126] REXLDR: the system's DLL is too old for it IUnknown_QueryInterface_Proxy a=00000000 b=00000000
+[384495 pid 126] REXLDR: address of its own C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\OGL.DLL a=3ad90000 b=00000000
+[384960 pid 126] REXLDR patched C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\_REX\OGL.DNW a=02100a03 b=030a0001
+[385635 pid 134 tid 167] REXLDR /PREP C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE12\OGL.DLL a=00000000 b=00000000 err=2
+[385980 pid 134 tid 167] GetProcAddress: none GdiIsMetaPrintDC a=77c30000 b=00000000 err=127
+[386055 pid 134 tid 167] PATH: folder of a DLL loaded by its path C:\REXAPPS\REX\SHADOW a=00000000 b=00000000 err=0
+[386055 pid 134 tid 167] the prepared copy of a Windows folder file C:\REXAPPS\REX\SHADOW\mscoree.dll a=00000000 b=00000000 err=0
+[386115 pid 134 tid 167] long name C:\REXAPPS\REX\SHADOW\mscoree.dll.local > C:\REXAPPS\REX\SHADOW\MSCORE~1.LOC a=00000000 b=00000000 err=2
+[386130 pid 134 tid 167] GetProcAddress: none QueryActCtxW a=77870000 b=00000000 err=127
+[386130 pid 134 tid 167] long name C:\PROGRA~1\MICROS~1\OFFICE12\EXCEL.EXE.config > C:\PROGRA~1\MICROS~1\OFFICE12\EXCELE~1.CON a=00000000 b=00000000 err=2
+[386145 pid 134 tid 167] long name D:\NETFX\v2.0.0\mscorwks.dll > D:\NETFX\V20~1.0\mscorwks.dll a=00000000 b=00000000 err=3
+[386145 pid 134 tid 167] long name D:\NETFX\v2.0.0\mscorwks.dll > D:\NETFX\V20~1.0\mscorwks.dll a=00000000 b=00000000 err=3
+[386160 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE11\msxml5.dll > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE11\msxml5.dll a=00000000 b=00000000 err=0
+[386160 pid 134 tid 167] long name C:\Program Files\Common Files\Microsoft Shared\OFFICE11\msxml5.dll > C:\PROGRA~1\COMMON~1\MICROS~1\OFFICE11\msxml5.dll a=00000000 b=00000000 err=0
+[386190 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Office\Excel12.pip > C:\REXDATA\APPDATA\MICROS~1\Office\Excel12.pip a=00000000 b=00000000 err=0
+[386190 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Office\ > C:\REXDATA\APPDATA\MICROS~1\Office a=00000000 b=00000000 err=0
+[386190 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Office\Excel12.pip > C:\REXDATA\APPDATA\MICROS~1\Office\Excel12.pip a=00000000 b=00000000 err=0
+[386205 pid 134 tid 167] long name C:\Program Files\Microsoft Office\Office12\EXCEL.EXE > C:\PROGRA~1\MICROS~1\Office12\EXCEL.EXE a=00000000 b=00000000 err=0
+[386205 pid 134 tid 167] long name C:\Program Files\Microsoft Office\Office12\EXCEL.PIP > C:\PROGRA~1\MICROS~1\Office12\EXCEL.PIP a=00000000 b=00000000 err=0
+[386250 pid 134 tid 167] long name C:\REXDATA\COMAPP\MICROS~1\OFFICE\DATA\opa12.dat > C:\REXDATA\COMAPP\MICROS~1\OFFICE\DATA\opa12.dat a=00000001 b=00000000 err=0
+[386310 pid 134 tid 167] long name C:\Program Files\Microsoft Office\Office12\ID_00030.DPC > C:\PROGRA~1\MICROS~1\Office12\ID_00030.DPC a=00000000 b=00000000 err=0
+[387840 pid 134 tid 167] long name C:\Program Files\Microsoft Office\Office12\EXCEL.EXE > C:\PROGRA~1\MICROS~1\Office12\EXCEL.EXE a=00000000 b=00000000 err=0
+[388170 pid 134 tid 167] long name C:\REXDATA\LOCALAPP\Microsoft\Office\ > C:\REXDATA\LOCALAPP\MICROS~1\Office a=00000000 b=00000000 err=0
+[388170 pid 134 tid 167] long name C:\REXDATA\LOCALAPP\Microsoft\Office\Excel.qat > C:\REXDATA\LOCALAPP\MICROS~1\Office\Excel.qat a=00000000 b=00000000 err=0
+[390045 pid 134 tid 167] TLS index for a DLL loaded at run time C:\PROGRA~1\MICROS~1\OFFICE12\MSIMG32.DLL a=00000008 b=00000004 err=2
+[390105 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\AddIns\ > C:\REXDATA\APPDATA\MICROS~1\AddIns a=00000000 b=00000000 err=0
+[390150 pid 134 tid 167] long name C:\Program Files\Microsoft Office\Office12\EXCEL.EXE > C:\PROGRA~1\MICROS~1\Office12\EXCEL.EXE a=00000000 b=00000000 err=0
+[390345 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Excel\XLSTART\ > C:\REXDATA\APPDATA\MICROS~1\Excel\XLSTART a=00000000 b=00000000 err=0
+[390345 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Excel > C:\REXDATA\APPDATA\MICROS~1\Excel a=00000000 b=00000000 err=0
+[390345 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft > C:\REXDATA\APPDATA\MICROS~1 a=00000000 b=00000000 err=0
+[390360 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Excel > C:\REXDATA\APPDATA\MICROS~1\Excel a=00000001 b=00000000 err=183
+[390435 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Excel\XLSTART > C:\REXDATA\APPDATA\MICROS~1\Excel\XLSTART a=00000001 b=00000000 err=0
+[390510 pid 134 tid 167] long name C:\REXDATA\APPDATA\Microsoft\Excel\XLSTART\*.* > C:\REXDATA\APPDATA\MICROS~1\Excel\XLSTART\*.* a=00000000 b=00000000 err=0
+[392010 pid 134 tid 167] long name C:\TEMP\CVR4.tmp.cvr > C:\TEMP\CVR4TM~1.CVR a=00000001 b=00000000 err=2
+[392070 pid 134 tid 167] long name C:\TEMP\392055.od > C:\TEMP\392055.od a=00000001 b=00000000 err=183
+[392265 pid 134 tid 167] not available: FindActCtxSectionGuid a=00000000 b=00000000 err=122
+[392415 pid 134 tid 167] PATH: folder of a DLL loaded by its path C:\REXAPPS\REX\COM a=00000000 b=00000000 err=0
+[392430 pid 134 tid 167] TLS index for a DLL loaded at run time C:\REXAPPS\REX\COM\ACTXPRXY.DLL a=00000009 b=00000004 err=0
+[392715 pid 134 tid 167]  fixme: a=00000000 b=00000000 err=0
+[392715 pid 134 tid 167]  (dll/win32/ole32/ole2.c:857)  a=00000000 b=00000000 err=0
+[392715 pid 134 tid 167]  (0016BF50),stub! a=00000000 b=00000000 err=0
+[393180 pid 134 tid 167] long name C:\REXDATA\LOCALAPP\Microsoft\Schemas\MS Excel_restart.xml > C:\REXDATA\LOCALAPP\MICROS~1\Schemas\MSEXCE~1.XML a=00000000 b=00000000 err=3
+[393180 pid 134 tid 167] long name C:\REXDATA\LOCALAPP\Microsoft\Schemas\MS Excel_restart.xml > C:\REXDATA\LOCALAPP\MICROS~1\Schemas\MSEXCE~1.XML a=00000000 b=00000000 err=3
+[395205 pid 134 tid 167]  fixme: a=00000000 b=00000000 err=0
+[395220 pid 134 tid 167]  (dll/win32/ole32/ole2.c:857)  a=00000000 b=00000000 err=0
+[395220 pid 134 tid 167]  (0016FA70),stub! a=00000000 b=00000000 err=0

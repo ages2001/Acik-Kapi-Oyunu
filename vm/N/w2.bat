@@ -1,0 +1,4 @@
+@echo off
+set TEMP=D:\TMP
+set TMP=D:\TMP
+C:\REXAPPS\REX\REXLDR.EXE D:\WPFT.EXE D:\WPFT.TXT

@@ -1,0 +1,58 @@
+System                       type 1 charset   0 Western            csb 00000001 usb 00000000 00000000
+Fixedsys                     type 1 charset   0 Western            csb 00000001 usb 00000000 00000000
+Terminal                     type 1 charset 255 OEM/DOS            csb 40000000 usb 00000000 00000000
+Courier                      type 1 charset   0 Western            csb 00000001 usb 00000000 00000000
+MS Sans Serif                type 1 charset   0 Western            csb 00000001 usb 00000000 00000000
+MS Serif                     type 1 charset   0 Western            csb 00000001 usb 00000000 00000000
+Arial                        type 4 charset   0 Western            csb 00000011 usb 8000000B 00000048
+Arial                        type 4 charset 162 Turkish            csb 00000011 usb 8000000B 00000048
+Courier New                  type 4 charset   0 Western            csb 00000011 usb 8000000B 00000048
+Courier New                  type 4 charset 162 Turkish            csb 00000011 usb 8000000B 00000048
+Modern                       type 0 charset 255 OEM/DOS            csb 40000000 usb 00000000 00000000
+Roman                        type 0 charset 255 OEM/DOS            csb 40000000 usb 00000000 00000000
+Script                       type 0 charset 255 OEM/DOS            csb 40000000 usb 00000000 00000000
+Symbol                       type 4 charset   2 Symbol             csb 80000000 usb 00000000 00000000
+Times New Roman              type 4 charset   0 Western            csb 00000011 usb 8000000B 00000048
+Times New Roman              type 4 charset 162 Turkish            csb 00000011 usb 8000000B 00000048
+Wingdings                    type 4 charset   2 Symbol             csb 80000000 usb 00000000 00000000
+Small Fonts                  type 1 charset   0 Western            csb 00000001 usb 00000000 00000000
+DejaVu Sans                  type 4 charset   0 Western            csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 238 Central European   csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 204 Cyrillic           csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 161 Greek              csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 162 Turkish            csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 177 Hebrew             csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 178 Arabic             csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 186 Baltic             csb 000001FF usb A0002A8F 0000286A
+DejaVu Sans                  type 4 charset 163 Vietnamese         csb 000001FF usb A0002A8F 0000286A
+WenQuanYi Zen Hei            type 4 charset   0 Western            csb 001E000D usb 80000287 0906286A
+WenQuanYi Zen Hei            type 4 charset 204 Cyrillic           csb 001E000D usb 80000287 0906286A
+WenQuanYi Zen Hei            type 4 charset 161 Greek              csb 001E000D usb 80000287 0906286A
+WenQuanYi Zen Hei            type 4 charset 128 Japanese           csb 001E000D usb 80000287 0906286A
+WenQuanYi Zen Hei            type 4 charset 134 CHINESE_GB2312     csb 001E000D usb 80000287 0906286A
+WenQuanYi Zen Hei            type 4 charset 129 Hangul             csb 001E000D usb 80000287 0906286A
+WenQuanYi Zen Hei            type 4 charset 136 CHINESE_BIG5       csb 001E000D usb 80000287 0906286A
+DejaVu Sans Mono             type 4 charset   0 Western            csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 238 Central European   csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 204 Cyrillic           csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 161 Greek              csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 162 Turkish            csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 178 Arabic             csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 186 Baltic             csb 000001DF usb A000228F 0000286A
+DejaVu Sans Mono             type 4 charset 163 Vietnamese         csb 000001DF usb A000228F 0000286A
+FreeSerif                    type 4 charset   0 Western            csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 238 Central European   csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 204 Cyrillic           csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 161 Greek              csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 162 Turkish            csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 177 Hebrew             csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 178 Arabic             csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 186 Baltic             csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 163 Vietnamese         csb 000101FF usb A1002A8F 0000286A
+FreeSerif                    type 4 charset 222 Thai               csb 000101FF usb A1002A8F 0000286A
+Marlett                      type 4 charset   2 Symbol             csb 80000000 usb 00000000 00000000
+53 lines, 75 ms
+CreateFont Arial, charset 0: Arial
+CreateFont Arial, charset 162: Arial
+CreateFont Arial, charset 204: Arial
+CreateFont Arial, charset 161: Arial

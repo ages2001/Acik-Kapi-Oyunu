@@ -1,0 +1,4 @@
+183 times taken away, 10803057 turns, 95460 faults
+ok     registers changed: 0
+ok     XMM registers changed: 0 (not tried)
+ok     other faults: 0 (code 0)

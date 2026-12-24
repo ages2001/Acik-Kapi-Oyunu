@@ -1,0 +1,14 @@
+canonical 51353 us each: C:\REXDATA\MYDOCS\NetBeansProjects\JavaApplication1\nbproject\project.xml
+exists 3448 us each: true
+list 3968 us each: 5
+open+read 4369 us each: 60
+canonical 13636 us each: C:\REXDATA\MYDOCS\NetBeansProjects\JavaApplication1\nbproject\project.xml
+exists 3147 us each: true
+list 4226 us each: 5
+open+read 1893 us each: 60
+canonical 9883 us each: C:\REXDATA\MYDOCS\NetBeansProjects\JavaApplication1\nbproject\project.xml
+exists 3340 us each: true
+list 5231 us each: 5
+open+read 1439 us each: 60
+list of a large folder 57978 us: 257
+end

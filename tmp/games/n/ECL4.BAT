@@ -1,0 +1,7 @@
+@echo off
+del D:\T.TRC
+set REX_TRACE=D:\T.TRC
+set REX_TRACE_FONT=1
+D:
+cd \ECL
+C:\REXAPPS\REX\REXLDR.EXE D:\ECL\ECLIPSE.EXE -data D:\EWS

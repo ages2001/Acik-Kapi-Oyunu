@@ -1,0 +1,6 @@
+[74630729 pid 32] REXDX DirectDraw has no interface {00000001-0002-0003-...}
+[74630765 pid 32] REXDX a DirectDraw surface has no interface {00000001-0002-0003-...}
+[74630765 pid 32] REXDX a DirectDraw surface has no interface {69C11C3E-B46B-11D1-...}
+[74630769 pid 32] REXDX DirectDraw 7: primary surface 1024x768 format 22, 0 back buffers, in a window
+[74630828 pid 32] REXDX DirectDraw 7: primary surface 1024x768 format 22, 2 back buffers, full screen
+[74631251 pid 32] REXDX DirectDraw 7: primary surface 1024x768 format 22, 0 back buffers, in a window

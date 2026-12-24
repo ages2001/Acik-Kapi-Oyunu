@@ -1,0 +1,21 @@
+WindowFromPoint(80,88) = 000200E4
+* 000300F4 id 65742 WordPadClass              0,   0 -  480, 360 vis on  style 14CFC000 ex 00000010 'Document - WordPad'
+    00190046 id 59393 msctls_statusbar32        4, 338 -  476, 356 vis on  style 5400014E ex 00000000 ''
+    font 'MS Sans Serif' -12 weight 400 charset 0 -> 'MS Sans Serif' 13 weight 400
+  * 001400BC id 59419 AfxControlBar42u          4,  42 -  476, 102 vis on  style 56002800 ex 00000000 'Standard'
+    * 000100EA id 59396 ToolbarWindow32           2,  72 -  572, 104 vis on  style 5400004E ex 00000000 'Formatting'
+      font 'MS Sans Serif' -12 weight 0 charset 0 -> 'MS Sans Serif' 13 weight 400
+      * 000200E8 id   165 ComboBox                 10,  76 -  170, 100 vis on  style 50010352 ex 00000000 ''
+        * 000200E4 id  1001 Edit                     10,  76 -  146, 100 vis on  style 50000380 ex 00000000 ''
+        000600E2 id   166 ComboBox                178,  76 -  228, 100 vis on  style 50010202 ex 00000000 ''
+          00290044 id  1001 Edit                    178,  76 -  204, 100 vis on  style 50000300 ex 00000000 ''
+        000D0048 id   207 ComboBox                236,  76 -  356, 100 vis on  style 50010342 ex 00000000 ''
+          000900B8 id  1001 Edit                    236,  76 -  332, 100 vis on  style 50000380 ex 00000000 ''
+      000600E6 id 59392 ToolbarWindow32           2,  42 -  303,  74 vis on  style 5400004E ex 00000000 'Standard'
+      font 'MS Sans Serif' -12 weight 0 charset 0 -> 'MS Sans Serif' 13 weight 400
+    000F00BA id 59422 AfxControlBar42u          4, 338 -  476, 338 vis on  style 56008200 ex 00000000 ''
+    000100C6 id 59420 AfxControlBar42u          4, 102 -    4, 338 vis on  style 56001400 ex 00000000 ''
+    000000FE id 59421 AfxControlBar42u        476, 102 -  476, 338 vis on  style 56004100 ex 00000000 ''
+    00000100 id 59397 Afx:1000000:0:3:10:0      4, 102 -  476, 131 vis on  style 54002808 ex 00000000 ''
+    000100F0 id 59648 RichEdit50W              -1, 124 -  481, 343 vis on  style 558081C4 ex 00000210 ''
+end

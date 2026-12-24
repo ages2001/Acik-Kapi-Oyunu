@@ -1,0 +1,5 @@
+d:
+cd \MC189
+set JAVA=C:\REXAPPS\REX\REXLDR.COM D:\J8\BIN\JAVA.EXE
+set OPT=-Xmx256m -Xms128m
+MCDEMO.BAT --width 640 --height 400 > D:\JT\MC.TXT 2>&1

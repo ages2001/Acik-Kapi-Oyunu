@@ -1,0 +1,29 @@
+[15:02:48] [Client thread/INFO]: Setting user: Player
+[15:02:48] [Client thread/INFO]: (Session ID is token:0:0)
+[15:04:41] [Client thread/INFO]: LWJGL Version: 2.9.4
+[15:05:17] [Client thread/INFO]: Reloading ResourceManager: Default
+[15:06:13] [Sound Library Loader/INFO]: Starting up SoundSystem...
+[15:06:14] [Thread-5/INFO]: Initializing LWJGL OpenAL
+[15:06:14] [Thread-5/INFO]: (The LWJGL binding of OpenAL.  For more information, see http://www.lwjgl.org)
+AL lib: (EE) MMDevApiOpenPlayback: Device init failed: 0x80070490
+AL lib: (EE) MMDevApiOpenPlayback: Device init failed: 0x80070490
+[15:06:18] [Thread-5/ERROR]: Error in class 'LibraryLWJGLOpenAL'
+[15:06:18] [Thread-5/ERROR]: Unable to initialize OpenAL.  Probable cause: OpenAL not supported.
+[15:06:18] [Thread-5/WARN]: ERROR MESSAGE:
+[15:06:18] [Thread-5/INFO]: Could not locate OpenAL library.
+[15:06:18] [Thread-5/WARN]: STACK TRACE:
+[15:06:18] [Thread-5/INFO]: org.lwjgl.openal.AL.create(AL.java:156)
+[15:06:18] [Thread-5/INFO]: org.lwjgl.openal.AL.create(AL.java:102)
+[15:06:18] [Thread-5/INFO]: org.lwjgl.openal.AL.create(AL.java:206)
+[15:06:18] [Thread-5/INFO]: paulscode.sound.libraries.LibraryLWJGLOpenAL.init(LibraryLWJGLOpenAL.java:164)
+[15:06:18] [Thread-5/INFO]: paulscode.sound.SoundSystem.CommandNewLibrary(SoundSystem.java:1576)
+[15:06:18] [Thread-5/INFO]: paulscode.sound.SoundSystem.CommandQueue(SoundSystem.java:2572)
+[15:06:18] [Thread-5/INFO]: paulscode.sound.CommandThread.run(CommandThread.java:121)
+[15:06:18] [Sound Library Loader/WARN]: ERROR MESSAGE:
+[15:06:18] [Sound Library Loader/INFO]: Could not locate OpenAL library.
+[15:06:19] [Sound Library Loader/INFO]: Starting up SoundSystem...
+[15:06:19] [Thread-7/INFO]: Switching to No Sound
+[15:06:19] [Thread-7/INFO]: (Silent Mode)
+[15:06:19] [Sound Library Loader/INFO]: Sound engine started
+[15:08:21] [Client thread/INFO]: Created: 512x512 textures-atlas
+

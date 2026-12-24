@@ -1,0 +1,15 @@
+- **Windows 95, 98, ME: more of Windows XP's own programs.** The colours of
+  image lists are right (icons were black in the Registry Editor), pictures of
+  disabled toolbar buttons are engraved, Unicode programs have sound, icons in
+  the notification area and About boxes, the Character Map's letters are not cut
+  (GetCharWidth32W) and it closes without a fault (REXSHIM's window subclassing
+  keeps its own chain), Paint starts (CommandLineToArgvW), Task Manager finds
+  the functions of NTDLL and the system's numbers (NtQuerySystemInformation:
+  processor time, memory, number of processors).
+- Hidden icons (NIF_STATE, NIS_HIDDEN) stay hidden in the notification area of
+  Windows 95, 98 and NT 4.0: Windows XP's Task Manager had twelve green pictures
+  beside the clock.
+- Functions imported by number from SHELL32 and SHLWAPI: on systems before
+  Windows 2000 a number that is another function there is not called any more
+  (245: SHTestTokenMembership in Windows 2000, InternalExtractIconListW in
+  Windows 98; Task Manager fell).

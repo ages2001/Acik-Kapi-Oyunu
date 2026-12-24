@@ -1,0 +1,48 @@
+### Network (worker `net`)
+- **REXNET.DLL**: WinINet, WinHTTP, URLMON, SChannel / SSPI, CRYPT32, WINTRUST, BCRYPT and the CryptoAPI for systems without them (Wine 11.0 on mbed TLS 3.6.8, TLS 1.2 and 1.3, Mozilla's root certificates; `tools/mknet.sh`, docs/NETWORK.md). Seen on NT 3.1: pages over HTTPS through WinINet and WinHTTP; expired, wrong-name and self-signed certificates refused with Windows' error numbers.
+- **Winsock 2 on Winsock 1.1** (`shimapi183.c`): network events, overlapped operations with events and completion ports, ConnectEx / AcceptEx, WSAPoll, receive time-outs, MSG_WAITALL. WS2TEST: 62 checks right on NT 3.1.
+- The patcher's table of DLL renames held 64 entries and dropped later ones without a word: 128 now.
+- `stdrelay.py`: `REX_RELAY_DUMP` keeps the bytes of each connection.
+- REXRUND (the RUNDLL32 / REGSVR32 stand-in) keeps its stack when it calls an entry point that takes no parameters (Notepad++'s installer ended in an access violation).
+- Dialogs on NT 3.x: a page (DS_CONTROL) has no title bar; WM_GETFONT answers the template's font in its own weight instead of NT 3.1's bold one, so pages that NSIS plug-ins build look right.
+- INI files with long names on NT 3.1's FAT drives (NSIS's `ioSpecial.ini`: the first and the last page of installers were missing).
+- "explorer.exe <file>" on systems without Explorer finds files with long names.
+- `shimapi184.c`: GetPrivateProfileSectionNames, GetPrivateProfileStruct, WritePrivateProfileStruct.
+- REXNET: private keys of PFX files, proxy passwords for WinINet and WinHTTP, tunnels answered with something else than 200.
+- A program started from its own icon after RetroExtender was updated is brought up to date first (an old REXSHIM.DLL beside it met newly prepared plug-ins: "Entry Point Not Found").
+- Common controls: GetWindowSubclass with a NULL reference pointer (Notepad++'s Plugins Admin ended in an access violation).
+- `shimapi185.c`: wsprintf with %p, %I64d / %I64u / %I64x and NULL strings on systems before Windows 2000.
+- Runtime DLLs with long names that a program brings along are found on NT 3.1's FAT drives; API-set DLLs are left out of that rule.
+- `shimapi186.c`: GetVolumeInformationByHandleW. `shimapi187.c`: texts of buttons, labels and window titles whose characters the system's bitmap fonts lack (the one-character ellipsis of "Browse..." was a black bar).
+- The user's folders (desktop, start menu, documents ...) are always there when a program asks for them.
+- `shimapi188.c`: window properties named by a global atom do not collide with those named by a string on NT 3.x (Firefox ended without a word).
+- Preparing a very large DLL (Firefox's XUL.DLL, 117 MB) is waited for as long as it takes.
+- Files that need no preparation are remembered on NT 3.x too: a browser process starts within 2 s instead of 35.
+- REXNET: the WinINet option by which newer programs ask for the proxy settings (INTERNET_PER_CONN_FLAGS_UI).
+- On NT 3.x a process that a program starts of itself (browser processes) comes first until it is connected to its parent.
+- `shimapi189.c`: GetClipBox of a window that reaches over the edge of the screen (Firefox maximized: the window was drawn 4 rows too high now and then).
+- API-set DLLs that a program brings along are answered with the DLL they stand for on NT 3.1 (Firefox: "Couldn't load XPCOM").
+- **Every DLL of a program gets a load address of its own when REXLDR prepares it** (until now only for programs of RetroExtender's own packages). Before Windows Vista a DLL whose address is taken is rewritten in memory by every process: Firefox 115's XUL.DLL took 27 seconds and 100 MB in each. Firefox's processes start in 1.5 seconds on NT 3.1 now.
+- `shimapi190.c`: ping (IcmpCreateFile, IcmpSendEcho, IcmpSendEcho2, IcmpParseReplies) also on NT 3.1's own TCP/IP, TransmitFile.
+- Displays of 16 and 256 colours: nearly grey pixels stay grey (smoothed text had coloured dots at its edges).
+- Displays of 16 and 256 colours: programs that draw their own pictures (browsers, Qt, SDL) get the colour that looks most alike; Google's blue was light cyan, its green teal.
+- Electron programs are recognised when their own installer puts them there, and get the start switches old systems need.
+- Pings from several threads at once on NT 3.1 (each request to the stream driver has an event of its own).
+- Imports by number: the table of REXSHIM's stand-in DLLs is made from the export tables of the real systems (704 numbers, 367 before; UXTHEME 47, OLEAUT32's 64-bit integers, MSI). Pale Moon: "Couldn't load XPCOM".
+- A setup program stays in front when its icons go into Program Manager.
+- `shimapi191.c`: DsRoleGetPrimaryDomainInformation, NetGetAadJoinInformation.
+- Bitmap fonts: glyph numbers are the codes of the font's code page before Windows 2000 (Pale Moon ended when its Preferences were opened).
+- `shimapi192.c`: HKEY_CLASSES_ROOT with the user's own classes over the computer's (Windows 2000's way) on NT 3.x and 4.0; default programs (IApplicationAssociationRegistration); an address or a document is opened by the program registered for it where the system's shell knows none. Pale Moon sets itself as default browser and knows it.
+- `shimapi193.c`: GetAddrInfoExW with cancelling, FreeAddrInfoExW, DirectWrite bound at load time, honest answers for wevtapi, ndfapi, tbs, d3d12, dcomp, winusb, bthprops, esent and power plans.
+- `shimapi194.c`: named pipes with an integrity label, for local clients only, or the first of their name, before Windows Vista.
+- PEB fields that Windows NT 3.1 leaves empty (the loader's lock) are filled for programs that read them themselves.
+- A program is told at least the Windows version its own file asks for (10.0 for Chromium 110 and later).
+- Programs whose DLL is larger than 256 MB in memory (Chrome 159: 259 MB) load on Windows NT before XP: once it has an address of its own its relocation table is left out.
+- Up to 256 DLL names per program can lead to RetroExtender's own (128 before).
+- `shimapi195.c`: RtlGetUnloadEventTrace(Ex) - Chromium's crash handler ended itself without it.
+- `shimapi222.c`: a copy of a process or thread handle with rights only Windows Vista knows has no rights at all on NT 3.1 and is made with the older ones now (Chrome ended itself at its start).
+- `shimapi96.c`: shared memory with an access list and no name keeps to it on Windows NT before 8 (Chromium's processes try it and end themselves otherwise).
+- `shimapi196.c`: RegNotifyChangeKeyValue with REG_NOTIFY_THREAD_AGNOSTIC.
+- Thread-local storage of DLLs loaded at run time on NT 3.x: their callbacks run exactly once (NT 3.1 sometimes called them as well, by what a block of memory held before); blocks are aligned as the DLL asks. Browser tabs that crashed now and then.
+- After an update of RetroExtender a program's big files are renewed in seconds: only what changes is written (Chrome's 270 MB DLL: 13 minutes before, about half a minute now, on NT 3.1 in QEMU).
+- REX_TRACE names who ended a process and its exit code.

@@ -1,0 +1,3 @@
+C:
+cd \REXT
+A:\WINLIST.EXE #32770

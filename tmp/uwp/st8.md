@@ -1,0 +1,8 @@
+## 8. The network: Windows.Web.Http on NT 3.1 (23 Dec) - SEEN (10-nt31-uwp-httpclient.png)
+* HttpClient, HttpRequestMessage, HttpResponseMessage, four kinds of content, all header collections, HttpBaseProtocolFilter (and filters of a program's own), cookies, redirections (src/winrt/wrthttp.c, on REXNET's WinHTTP). `HTTPAPP.APPX` on NT 3.1 with TCP/IP: **27 checks right, 0 wrong** against tools/webtest.py's server, then https://pypi.org/pypi/six/json over TLS through the proxy: status 200, 40256 letters. The same checks without a package: src/test/webtest.cpp (27 / 0 under Wine).
+* Not as on Windows 10: an answer is read to its end before the program gets it; cookies are forgotten when the program ends; no packed answers; errors of a certificate are never ignored, also when the program asks for it.
+* Store, OnlineId, AdvertisingId, devices behind a permission (wrtsvc.c): always "no" or an error, never a licence. Package.SignatureKind now comes from the package's signature file (it always said "Store" before - that was wrong).
+* AdControl of Microsoft.Advertising is made and put in its place (09-nt31-uwp-microsoft-framework-package.png); it stays empty, as it must without the service.
+* Found on the way, for all programs: NT 3.1 (English) has the code pages 437, 850, 1252, 10000 only; a Turkish or Russian text came out wrong. REXCORE now has 46 tables (src/common/rexsbcs.h, tools/mksbcs.py), checked with src/test/cptest.c on NT 3.1: 45 right, and the system's own two older than the euro.
+* Uninstalling a packaged program from Program Manager: SEEN (question, group gone, files gone).
+

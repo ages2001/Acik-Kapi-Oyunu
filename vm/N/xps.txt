@@ -1,0 +1,15 @@
+[dd_XPS.txt]
+3.960: ================================================================================
+3.975: 2026/12/22 16:17:27.495 (local)
+4.035: c:\39691D~1\update\update.exe (version 6.3.13.0)
+4.110: Hotfix started with following command line: /quiet /norestart /log:D:\TMP\dd_XPS.txt 
+4.185: GetKernelType: GetInternalFilename failed
+4.230: In Function GetReleaseSet, line 1211, RegOpenKeyEx failed with error 0x2
+4.230: In Function GetReleaseSet, line 1240, RegOpenKeyEx failed with error 0x2
+4.230: GetGroupIdFromPidGenDll:LoadLibrary failed for C:\WINNT31\system32\pidgen.dll dll 
+4.230:   1274 CheckSystem: Failed to get product build type.
+4.230: DoInstallation: CheckSystem Failed: 0xf117 
+4.245:  Failed to open the Setup Key 0x2
+4.275: KB954550-v5 installation did not complete.
+4.275: Update.exe extended error code = 0xf117
+4.275: Update.exe return code was masked to 0x643 for MSI custom action compliance.

@@ -1,0 +1,29 @@
+[94590 pid 47] REXLDR in place D:\Firefox\firefox.exe a=00000001 b=00000000
+[94845 pid 60 tid 45] process start D:\Firefox\firefox.exe a=00000601 b=0000003c err=0
+[94860 pid 60 tid 45] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[95370 pid 60 tid 45] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[95370 pid 60 tid 45] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[95385 pid 60 tid 45] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[95400 pid 60 tid 45] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[95400 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[95415 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[95415 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[95430 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[95430 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[95445 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[95460 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[95475 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[95490 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[95520 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[95565 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[95730 pid 60 tid 45] REXLDR /PREP D:\Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[110445 pid 60 tid 45] TLS index for a DLL loaded at run time D:\Firefox\xul.dll a=00000002 b=00000218 err=0
+[110745 pid 60 tid 45] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[110760 pid 60 tid 47] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[110775 pid 60 tid 47] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[110895 pid 60 tid 94] stand-in from RetroExtender's folder C:\REX\REXDW.DLL a=6bbc0000 b=00000000 err=127
+[111585 pid 60 tid 45] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[112020 pid 60 tid 45] LoadLibrary failed C:\WINNT31\system32\shcore a=0000007e b=00000800 err=126
+[123810 pid 60 tid 168] TLS index for a DLL loaded at run time D:\Firefox\nssckbi.dll a=00000003 b=00000001 err=0
+[123975 pid 60 tid 168] TLS index for a DLL loaded at run time D:\Firefox\osclientcerts.dll a=00000004 b=00000001 err=0
+[125745 pid 60 tid 126] TLS index for a DLL loaded at run time D:\Firefox\msimg32.dll a=00000005 b=00000004 err=6

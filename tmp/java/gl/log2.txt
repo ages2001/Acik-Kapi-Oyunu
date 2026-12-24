@@ -1,0 +1,7 @@
+[*] Mesa: 273 files
+[*] link
+-rwxr-xr-x 1 root root 3227136 Dec 22 16:59 /tmp/java/gl/out/rosrt/opengl32.dll
+
+real	6m25.514s
+user	0m14.438s
+sys	0m2.151s

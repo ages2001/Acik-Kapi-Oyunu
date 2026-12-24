@@ -1,0 +1,276 @@
+[449940 pid 162] REXLDR in place D:\J8\BIN\JAVA.EXE a=00000001 b=00000000
+[450300 pid 148 tid 158] process start D:\J8\BIN\JAVA.EXE a=00000601 b=00000094 err=0
+[450330 pid 148 tid 158] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[450690 pid 148 tid 158]  err: a=00000000 b=00000000 err=50
+[450690 pid 148 tid 158]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[450690 pid 148 tid 158]  CreateActCtxW failed! bV6=0 a=00000000 b=00000000 err=50
+[450780 pid 148 tid 158]  err: a=00000000 b=00000000 err=50
+[450780 pid 148 tid 158]  (dll/win32/comctl32/commctrl.c:160)  a=00000000 b=00000000 err=50
+[450780 pid 148 tid 158]  CreateActCtxW failed! bV6=1 a=00000000 b=00000000 err=50
+[450975 pid 148 tid 158] long name D:\J8\bin\vcruntime140.dll > D:\J8\bin\VCRUNT~1.DLL a=00000000 b=00000000 err=0
+[450975 pid 148 tid 158] long name D:\J8\bin\vcruntime140.dll > D:\J8\bin\VCRUNT~1.DLL a=00000000 b=00000000 err=0
+[450975 pid 148 tid 158] long name D:\J8\bin\vcruntime140.dll > D:\J8\bin\VCRUNT~1.DLL a=00000000 b=00000000 err=0
+[452055 pid 148 tid 158] REXLDR /PREP D:\J8\bin\VCRUNT~1.DLL a=00000001 b=00000000 err=2
+[452100 pid 148 tid 158] GetProcAddress: none FlsGetValue2 a=77870000 b=00000000 err=127
+[453300 pid 148 tid 158] REXLDR /PREP D:\J8\bin\msvcp140.dll a=00000001 b=00000000 err=2
+[453345 pid 148 tid 158] GetProcAddress: none GetTempPath2W a=77870000 b=00000000 err=127
+[454395 pid 148 tid 158] REXLDR /PREP D:\J8\bin\client\jvm.dll a=00000001 b=00000000 err=2
+[454485 pid 148 tid 158] TLS index for a DLL loaded at run time D:\J8\bin\client\jvm.dll a=00000002 b=00000008 err=0
+[454515 pid 148 tid 158] long name D:\J8\BIN\api-ms-win-core-synch-l1-2-0.dll > D:\J8\BIN\API-M~27.DLL a=00000000 b=00000000 err=0
+[454575 pid 148 tid 149] GetProcAddress: none AppPolicyGetThreadInitializationType a=77870000 b=00000000 err=127
+[456135 pid 148 tid 149] REXLDR /PREP D:\J8\bin\verify.dll a=00000001 b=00000000 err=2
+[457575 pid 148 tid 149] REXLDR /PREP D:\J8\bin\java.dll a=00000001 b=00000000 err=2
+[457605 pid 148 tid 149] GetProcAddress: none GetFileInformationByName a=77870000 b=00000000 err=127
+[457620 pid 148 tid 149] long name .hotspotrc > D:\JT\HOTSPO~1 a=00000000 b=00000000 err=2
+[459660 pid 148 tid 149] REXLDR /PREP D:\J8\bin\zip.dll a=00000001 b=00000000 err=2
+[459675 pid 148 tid 149] long name D:\J8\lib\resources.jar > D:\J8\lib\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[459720 pid 148 tid 149] long name D:\J8\lib\sunrsasign.jar > D:\J8\lib\SUNRSA~1.JAR a=00000000 b=00000000 err=2
+[459750 pid 148 tid 149] long name D:\J8\lib\meta-index > D:\J8\lib\META-I~1 a=00000000 b=00000000 err=0
+[460755 pid 148 tid 149] long name .hotspot_compiler > D:\JT\HOTSPO~1 a=00000000 b=00000000 err=2
+[461040 pid 148 tid 140] GetProcAddress: none AppPolicyGetThreadInitializationType a=77870000 b=00000000 err=127
+[461250 pid 148 tid 149] GetProcAddress: none _Java_java_security_AccessController_doPrivileged@12 a=00840000 b=00000000 err=127
+[461520 pid 148 tid 149] GetProcAddress: none _Java_sun_reflect_Reflection_getCallerClass@8 a=00840000 b=00000000 err=127
+[462015 pid 148 tid 149] GetProcAddress: none _Java_java_security_AccessController_doPrivileged@12 a=00840000 b=00000000 err=127
+[462465 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad_zip@8 a=00400000 b=00000000 err=127
+[462465 pid 148 tid 149] GetProcAddress: none JNI_OnLoad_zip a=00400000 b=00000000 err=127
+[462525 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad@8 a=008a0000 b=00000000 err=127
+[462525 pid 148 tid 149] GetProcAddress: none JNI_OnLoad a=008a0000 b=00000000 err=127
+[462690 pid 148 tid 149] long name D:\J8\lib\ext\meta-index > D:\J8\lib\ext\META-I~1 a=00000000 b=00000000 err=0
+[462705 pid 148 tid 149] long name D:\J8\lib\ext\meta-index > D:\J8\lib\ext\META-I~1 a=00000000 b=00000000 err=0
+[462720 pid 148 tid 149] long name D:\J8\lib\ext\meta-index > D:\J8\lib\ext\META-I~1 a=00000000 b=00000000 err=0
+[462975 pid 148 tid 149] long name C:\WINNT31\Sun\Java\lib\ext\meta-index > C:\WINNT31\Sun\Java\lib\ext\META-I~1 a=00000000 b=00000000 err=3
+[463155 pid 148 tid 149] long name D:\J8\LIB\EXT\sunmscapi.jar > D:\J8\LIB\EXT\SUNMSC~1.JAR a=00000000 b=00000000 err=0
+[463155 pid 148 tid 149] long name D:\J8\LIB\EXT\sunmscapi.jar > D:\J8\LIB\EXT\SUNMSC~1.JAR a=00000000 b=00000000 err=0
+[463170 pid 148 tid 149] long name D:\J8\LIB\EXT\sunmscapi.jar > D:\J8\LIB\EXT\SUNMSC~1.JAR a=00000000 b=00000000 err=0
+[463170 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge-32.jar > D:\J8\LIB\EXT\ACCESS~1.JAR a=00000000 b=00000000 err=0
+[463185 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge-32.jar > D:\J8\LIB\EXT\ACCESS~1.JAR a=00000000 b=00000000 err=0
+[463185 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge-32.jar > D:\J8\LIB\EXT\ACCESS~1.JAR a=00000000 b=00000000 err=0
+[463215 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge.jar > D:\J8\LIB\EXT\ACCESS~2.JAR a=00000000 b=00000000 err=0
+[463230 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge.jar > D:\J8\LIB\EXT\ACCESS~2.JAR a=00000000 b=00000000 err=0
+[463230 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge.jar > D:\J8\LIB\EXT\ACCESS~2.JAR a=00000000 b=00000000 err=0
+[463245 pid 148 tid 149] long name D:\J8\LIB\EXT\localedata.jar > D:\J8\LIB\EXT\LOCALE~1.JAR a=00000000 b=00000000 err=0
+[463245 pid 148 tid 149] long name D:\J8\LIB\EXT\localedata.jar > D:\J8\LIB\EXT\LOCALE~1.JAR a=00000000 b=00000000 err=0
+[463260 pid 148 tid 149] long name D:\J8\LIB\EXT\localedata.jar > D:\J8\LIB\EXT\LOCALE~1.JAR a=00000000 b=00000000 err=0
+[463275 pid 148 tid 149] long name D:\J8\LIB\EXT\sunjce_provider.jar > D:\J8\LIB\EXT\SUNJCE~1.JAR a=00000000 b=00000000 err=0
+[463275 pid 148 tid 149] long name D:\J8\LIB\EXT\sunjce_provider.jar > D:\J8\LIB\EXT\SUNJCE~1.JAR a=00000000 b=00000000 err=0
+[463290 pid 148 tid 149] long name D:\J8\LIB\EXT\sunjce_provider.jar > D:\J8\LIB\EXT\SUNJCE~1.JAR a=00000000 b=00000000 err=0
+[463320 pid 148 tid 149] long name D:\J8\LIB\EXT\sunpkcs11.jar > D:\J8\LIB\EXT\SUNPKC~1.JAR a=00000000 b=00000000 err=0
+[463335 pid 148 tid 149] long name D:\J8\LIB\EXT\sunpkcs11.jar > D:\J8\LIB\EXT\SUNPKC~1.JAR a=00000000 b=00000000 err=0
+[463350 pid 148 tid 149] long name D:\J8\LIB\EXT\sunpkcs11.jar > D:\J8\LIB\EXT\SUNPKC~1.JAR a=00000000 b=00000000 err=0
+[464535 pid 148 tid 149] GetProcAddress: none _Java_java_security_AccessController_doPrivileged@16 a=00840000 b=00000000 err=127
+[464550 pid 148 tid 149] GetProcAddress: none _Java_java_security_AccessController_doPrivileged@16 a=008a0000 b=00000000 err=127
+[464595 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_initIDs@8 a=00840000 b=00000000 err=127
+[464730 pid 148 tid 149] long name D:\J8\LIB\EXT\sunmscapi.jar > D:\J8\LIB\EXT\SUNMSC~1.JAR a=00000000 b=00000000 err=0
+[464745 pid 148 tid 149] long name D:\J8\LIB\EXT\sunmscapi.jar > D:\J8\LIB\EXT\SUNMSC~1.JAR a=00000000 b=00000000 err=0
+[464760 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge-32.jar > D:\J8\LIB\EXT\ACCESS~1.JAR a=00000000 b=00000000 err=0
+[464760 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge-32.jar > D:\J8\LIB\EXT\ACCESS~1.JAR a=00000000 b=00000000 err=0
+[464790 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge.jar > D:\J8\LIB\EXT\ACCESS~2.JAR a=00000000 b=00000000 err=0
+[464790 pid 148 tid 149] long name D:\J8\LIB\EXT\access-bridge.jar > D:\J8\LIB\EXT\ACCESS~2.JAR a=00000000 b=00000000 err=0
+[464790 pid 148 tid 149] long name D:\J8\LIB\EXT\localedata.jar > D:\J8\LIB\EXT\LOCALE~1.JAR a=00000000 b=00000000 err=0
+[464790 pid 148 tid 149] long name D:\J8\LIB\EXT\localedata.jar > D:\J8\LIB\EXT\LOCALE~1.JAR a=00000000 b=00000000 err=0
+[464805 pid 148 tid 149] long name D:\J8\LIB\EXT\sunjce_provider.jar > D:\J8\LIB\EXT\SUNJCE~1.JAR a=00000000 b=00000000 err=0
+[464820 pid 148 tid 149] long name D:\J8\LIB\EXT\sunjce_provider.jar > D:\J8\LIB\EXT\SUNJCE~1.JAR a=00000000 b=00000000 err=0
+[464820 pid 148 tid 149] long name D:\J8\LIB\EXT\sunpkcs11.jar > D:\J8\LIB\EXT\SUNPKC~1.JAR a=00000000 b=00000000 err=0
+[464820 pid 148 tid 149] long name D:\J8\LIB\EXT\sunpkcs11.jar > D:\J8\LIB\EXT\SUNPKC~1.JAR a=00000000 b=00000000 err=0
+[465075 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_open@28 a=00840000 b=00000000 err=127
+[465135 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getTotal@16 a=00840000 b=00000000 err=127
+[465135 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_startsWithLOC@16 a=00840000 b=00000000 err=127
+[465150 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getManifestNum@16 a=00840000 b=00000000 err=127
+[465165 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntry@20 a=00840000 b=00000000 err=127
+[465180 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntryFlag@16 a=00840000 b=00000000 err=127
+[465180 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntryBytes@20 a=00840000 b=00000000 err=127
+[465195 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntryTime@16 a=00840000 b=00000000 err=127
+[465195 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntryCrc@16 a=00840000 b=00000000 err=127
+[465195 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntrySize@16 a=00840000 b=00000000 err=127
+[465210 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntryCSize@16 a=00840000 b=00000000 err=127
+[465210 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_getEntryMethod@16 a=00840000 b=00000000 err=127
+[465210 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_freeEntry@24 a=00840000 b=00000000 err=127
+[465240 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_Inflater_initIDs@8 a=00840000 b=00000000 err=127
+[465255 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_Inflater_init@12 a=00840000 b=00000000 err=127
+[465270 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_Inflater_inflateBytes@28 a=00840000 b=00000000 err=127
+[465285 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_ZipFile_read@44 a=00840000 b=00000000 err=127
+[465285 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_Inflater_reset@16 a=00840000 b=00000000 err=127
+[465330 pid 148 tid 149] GetProcAddress: none _Java_java_util_jar_JarFile_getMetaInfEntryNames@8 a=00840000 b=00000000 err=127
+[465345 pid 148 tid 149] GetProcAddress: none _Java_java_util_zip_CRC32_updateBytes@24 a=00840000 b=00000000 err=127
+[466530 pid 148 tid 149] long name D:\J8\lib\resources.jar > D:\J8\lib\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[466530 pid 148 tid 149] long name D:\J8\lib\resources.jar > D:\J8\lib\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[466545 pid 148 tid 149] long name D:\J8\lib\meta-index > D:\J8\lib\META-I~1 a=00000000 b=00000000 err=0
+[466545 pid 148 tid 149] long name D:\J8\lib\meta-index > D:\J8\lib\META-I~1 a=00000000 b=00000000 err=0
+[466545 pid 148 tid 149] long name D:\J8\lib\meta-index > D:\J8\lib\META-I~1 a=00000000 b=00000000 err=0
+[467010 pid 148 tid 149] long name D:\J8\lib\sunrsasign.jar > D:\J8\lib\SUNRSA~1.JAR a=00000000 b=00000000 err=2
+[467040 pid 148 tid 149] long name D:\J8\meta-index > D:\J8\META-I~1 a=00000000 b=00000000 err=2
+[467055 pid 148 tid 149] long name D:\J8\lib\resources.jar > D:\J8\lib\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467055 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467070 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467070 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467070 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467070 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467070 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467100 pid 148 tid 149] long name D:\J8\LIB\sunrsasign.jar > D:\J8\LIB\SUNRSA~1.JAR a=00000000 b=00000000 err=2
+[467100 pid 148 tid 149] long name D:\J8\LIB\sunrsasign.jar > D:\J8\LIB\SUNRSA~1.JAR a=00000000 b=00000000 err=2
+[467175 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467175 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[467175 pid 148 tid 149] long name D:\J8\LIB\sunrsasign.jar > D:\J8\LIB\SUNRSA~1.JAR a=00000000 b=00000000 err=2
+[467295 pid 148 tid 149] GetProcAddress: none _Java_java_security_AccessController_doPrivileged@16 a=00840000 b=00000000 err=127
+[467295 pid 148 tid 149] GetProcAddress: none _Java_java_security_AccessController_doPrivileged@16 a=008a0000 b=00000000 err=127
+[467400 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad_awt@8 a=00400000 b=00000000 err=127
+[467415 pid 148 tid 149] GetProcAddress: none JNI_OnLoad_awt a=00400000 b=00000000 err=127
+[468000 pid 152] REXLDR: the system's DLL is too old for it CreateProxyFromTypeInfo a=00000000 b=00000000
+[468060 pid 152] REXLDR: the system's DLL is too old for it IUnknown_QueryInterface_Proxy a=00000000 b=00000000
+[469395 pid 152] REXLDR TLS entry stub D:\J8\BIN\RXRPCRT4.DLL a=00000000 b=00000000
+[469395 pid 152] REXLDR patched D:\J8\BIN\RXRPCRT4.DLL a=02100a03 b=030a0001
+[471705 pid 152] REXLDR TLS entry stub D:\J8\BIN\OLE32.DLL a=00000000 b=00000000
+[471720 pid 152] REXLDR patched D:\J8\BIN\OLE32.DLL a=02100a03 b=030a0001
+[475755 pid 152] REXLDR TLS entry stub D:\J8\BIN\OLEAUT32.DLL a=00000000 b=00000000
+[475755 pid 152] REXLDR patched D:\J8\BIN\OLEAUT32.DLL a=02100a03 b=030a0001
+[476250 pid 152] REXLDR: import by its short name VCRUNTIME140.dll a=00000000 b=00000000
+[481215 pid 152] REXLDR TLS entry stub D:\J8\BIN\_REX\AWT.DNW a=00000000 b=00000000
+[481215 pid 152] REXLDR patched D:\J8\BIN\_REX\AWT.DNW a=02100a03 b=030a0001
+[483975 pid 148 tid 149] REXLDR /PREP D:\J8\BIN\AWT.DLL a=00000000 b=00000000 err=2
+[484995 pid 148 tid 149] TLS index for a DLL loaded at run time D:\J8\BIN\RXRPCRT4.DLL a=00000003 b=00000004 err=0
+[485040 pid 148 tid 149] TLS index for a DLL loaded at run time D:\J8\BIN\ole32.dll a=00000004 b=00000004 err=0
+[485100 pid 148 tid 149] TLS index for a DLL loaded at run time D:\J8\BIN\OLEAUT32.dll a=00000005 b=00000004 err=0
+[485340 pid 148 tid 149] TLS index for a DLL loaded at run time D:\J8\BIN\AWT.DLL a=00000006 b=00000008 err=203
+[485355 pid 148 tid 149] long name D:\J8\BIN\api-ms-win-core-synch-l1-2-0.dll > D:\J8\BIN\API-M~27.DLL a=00000000 b=00000000 err=0
+[485520 pid 148 tid 149] long name C:\REXDATA\.accessibility.properties > C:\REXDATA\ACCESS~1.PRO a=00000000 b=00000000 err=2
+[485535 pid 148 tid 149] long name D:\J8\lib\accessibility.properties > D:\J8\lib\ACCESS~1.PRO a=00000000 b=00000000 err=0
+[488490 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Toolkit_initIDs@8 a=00840000 b=00000000 err=127
+[488505 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Toolkit_initIDs@8 a=008a0000 b=00000000 err=127
+[488505 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Insets_initIDs@8 a=00840000 b=00000000 err=127
+[488505 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Insets_initIDs@8 a=008a0000 b=00000000 err=127
+[488520 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Component_initIDs@8 a=00840000 b=00000000 err=127
+[488520 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Component_initIDs@8 a=008a0000 b=00000000 err=127
+[488535 pid 148 tid 149] GetProcAddress: none _Java_java_awt_AWTEvent_initIDs@8 a=00840000 b=00000000 err=127
+[488535 pid 148 tid 149] GetProcAddress: none _Java_java_awt_AWTEvent_initIDs@8 a=008a0000 b=00000000 err=127
+[488580 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad_awt@8 a=00400000 b=00000000 err=127
+[488580 pid 148 tid 149] GetProcAddress: none JNI_OnLoad_awt a=00400000 b=00000000 err=127
+[488580 pid 148 tid 149] GetProcAddress: none _Java_java_awt_event_InputEvent_initIDs@8 a=00840000 b=00000000 err=127
+[488580 pid 148 tid 149] GetProcAddress: none _Java_java_awt_event_InputEvent_initIDs@8 a=008a0000 b=00000000 err=127
+[488640 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WObjectPeer_initIDs@8 a=00840000 b=00000000 err=127
+[488640 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WObjectPeer_initIDs@8 a=008a0000 b=00000000 err=127
+[488685 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Font_initIDs@8 a=00840000 b=00000000 err=127
+[488685 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Font_initIDs@8 a=008a0000 b=00000000 err=127
+[489000 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Container_initIDs@8 a=00840000 b=00000000 err=127
+[489000 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Container_initIDs@8 a=008a0000 b=00000000 err=127
+[489060 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Window_initIDs@8 a=00840000 b=00000000 err=127
+[489060 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Window_initIDs@8 a=008a0000 b=00000000 err=127
+[489105 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Frame_initIDs@8 a=00840000 b=00000000 err=127
+[489105 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Frame_initIDs@8 a=008a0000 b=00000000 err=127
+[489525 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Cursor_initIDs@8 a=00840000 b=00000000 err=127
+[489525 pid 148 tid 149] GetProcAddress: none _Java_java_awt_Cursor_initIDs@8 a=008a0000 b=00000000 err=127
+[489690 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad_awt@8 a=00400000 b=00000000 err=127
+[489690 pid 148 tid 149] GetProcAddress: none JNI_OnLoad_awt a=00400000 b=00000000 err=127
+[489705 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_initIDs@8 a=00840000 b=00000000 err=127
+[489705 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_initIDs@8 a=008a0000 b=00000000 err=127
+[489750 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_SurfaceData_initIDs@8 a=00840000 b=00000000 err=127
+[489750 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_SurfaceData_initIDs@8 a=008a0000 b=00000000 err=127
+[489900 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad_awt@8 a=00400000 b=00000000 err=127
+[489900 pid 148 tid 149] GetProcAddress: none JNI_OnLoad_awt a=00400000 b=00000000 err=127
+[489900 pid 148 tid 149] GetProcAddress: none _Java_java_awt_image_ColorModel_initIDs@8 a=00840000 b=00000000 err=127
+[489915 pid 148 tid 149] GetProcAddress: none _Java_java_awt_image_ColorModel_initIDs@8 a=008a0000 b=00000000 err=127
+[490035 pid 148 tid 149] GetProcAddress: none _Java_java_awt_image_IndexColorModel_initIDs@8 a=00840000 b=00000000 err=127
+[490035 pid 148 tid 149] GetProcAddress: none _Java_java_awt_image_IndexColorModel_initIDs@8 a=008a0000 b=00000000 err=127
+[490095 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[490095 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[490110 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[490110 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[490155 pid 148 tid 149] long name D:\J8\LIB\resources.jar > D:\J8\LIB\RESOUR~1.JAR a=00000000 b=00000000 err=0
+[490380 pid 148 tid 149] long name D:\J8\lib\fonts\LucidaSansRegular.ttf > D:\J8\lib\fonts\LUCIDA~1.TTF a=00000000 b=00000000 err=3
+[490425 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_pipe_SpanClipRenderer_initIDs@16 a=00840000 b=00000000 err=127
+[490425 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_pipe_SpanClipRenderer_initIDs@16 a=008a0000 b=00000000 err=127
+[490425 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_pipe_Region_initIDs@8 a=00840000 b=00000000 err=127
+[490425 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_pipe_Region_initIDs@8 a=008a0000 b=00000000 err=127
+[490530 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_windows_WindowsFlags_initNativeFlags@8 a=00840000 b=00000000 err=127
+[490545 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_windows_WindowsFlags_initNativeFlags@8 a=008a0000 b=00000000 err=127
+[490545 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_Win32GraphicsEnvironment_initDisplay@8 a=00840000 b=00000000 err=127
+[490560 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_Win32GraphicsEnvironment_initDisplay@8 a=008a0000 b=00000000 err=127
+[490575 pid 148 tid 149] PATH: folder of a DLL loaded by its path C:\WINNT31\system32 a=00000000 b=00000000 err=126
+[490680 pid 148 tid 149] CreateFileW: path not found \etc\release a=00000003 b=80000000 err=3
+[490680 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_Win32GraphicsEnvironment_getNumScreens@8 a=00840000 b=00000000 err=127
+[490680 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_Win32GraphicsEnvironment_getNumScreens@8 a=008a0000 b=00000000 err=127
+[490710 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_Win32GraphicsDevice_initIDs@8 a=00840000 b=00000000 err=127
+[490710 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_Win32GraphicsDevice_initIDs@8 a=008a0000 b=00000000 err=127
+[490740 pid 148 tid 149] runtime DLL for a system file C:\REXAPPS\REX\ROSRT\opengl32.dll a=00000000 b=00000000 err=2
+[491415 pid 153] REXLDR patched C:\REXAPPS\REX\RT\MSVCRT.DLL a=02100a03 b=030a0001
+[498825 pid 153] REXLDR TLS entry stub C:\REXAPPS\REX\RT\OPENGL32.DLL a=00000000 b=00000000
+[498825 pid 153] REXLDR patched C:\REXAPPS\REX\RT\OPENGL32.DLL a=02100a03 b=030a0000
+[498885 pid 153] REXLDR /RT C:\REXAPPS\REX\RT\opengl32.dll a=00000000 b=00000000
+[498900 pid 148 tid 149] REXLDR /RT opengl32.dll a=00000000 b=00000000 err=3
+[498900 pid 148 tid 149] PATH: folder of a DLL loaded by its path C:\REXAPPS\REX\RT a=00000000 b=00000000 err=3
+[498960 pid 148 tid 149] TLS index for a DLL loaded at run time C:\REXAPPS\REX\RT\opengl32.dll a=00000007 b=00000004 err=3
+[499020 pid 148 tid 149] long name D:\J8\BIN\libgcc_s_dw2-1.dll > D:\J8\BIN\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499020 pid 148 tid 149] long name D:\JT\libgcc_s_dw2-1.dll > D:\JT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499035 pid 148 tid 149] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499035 pid 148 tid 149] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499035 pid 148 tid 149] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499035 pid 148 tid 149] long name C:\WINNT31\libgcc_s_dw2-1.dll > C:\WINNT31\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499050 pid 148 tid 149] long name C:\WINNT31\system32\libgcc_s_dw2-1.dll > C:\WINNT31\system32\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499050 pid 148 tid 149] long name C:\REXAPPS\REX\RT\libgcc_s_dw2-1.dll > C:\REXAPPS\REX\RT\LIBGCC~1.DLL a=00000000 b=00000000 err=2
+[499080 pid 148 tid 149] runtime DLL C:\REXAPPS\REX\RT\opengl32.dll a=63bc0000 b=00000000 err=31
+[499140 pid 148 tid 149] GetProcAddress: none _JNI_OnLoad_awt@8 a=00400000 b=00000000 err=127
+[499140 pid 148 tid 149] GetProcAddress: none JNI_OnLoad_awt a=00400000 b=00000000 err=127
+[499155 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_Disposer_initIDs@8 a=00840000 b=00000000 err=127
+[499155 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_Disposer_initIDs@8 a=008a0000 b=00000000 err=127
+[499200 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_startToolkitThread@16 a=00840000 b=00000000 err=127
+[499215 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_startToolkitThread@16 a=008a0000 b=00000000 err=127
+[499230 pid 148 tid 143] GetProcAddress: none _Java_sun_awt_windows_WToolkit_init@8 a=00840000 b=00000000 err=127
+[499230 pid 148 tid 143] GetProcAddress: none _Java_sun_awt_windows_WToolkit_init@8 a=008a0000 b=00000000 err=127
+[499470 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_setDynamicLayoutNative@12 a=00840000 b=00000000 err=127
+[499470 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_setDynamicLayoutNative@12 a=008a0000 b=00000000 err=127
+[499485 pid 148 tid 143] GetProcAddress: none _Java_sun_awt_windows_WToolkit_eventLoop@8 a=00840000 b=00000000 err=127
+[499485 pid 148 tid 143] GetProcAddress: none _Java_sun_awt_windows_WToolkit_eventLoop@8 a=008a0000 b=00000000 err=127
+[499500 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_setExtraMouseButtonsEnabledNative@12 a=00840000 b=00000000 err=127
+[499500 pid 148 tid 149] GetProcAddress: none _Java_sun_awt_windows_WToolkit_setExtraMouseButtonsEnabledNative@12 a=008a0000 b=00000000 err=127
+[499515 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_d3d_D3DGraphicsDevice_initD3D@8 a=00840000 b=00000000 err=127
+[499515 pid 148 tid 149] GetProcAddress: none _Java_sun_java2d_d3d_D3DGraphicsDevice_initD3D@8 a=008a0000 b=00000000 err=127
+[501705 pid 148 tid 143] stand-in from RetroExtender's folder C:\REXAPPS\REX\REXDX.DLL a=037c0000 b=00000000 err=126
+[501825 pid 148 tid 143] CRASH code c0000409 at AWT.DLL+19717, info 00000002 00000000  a=00000000 b=00000000 err=126
+[501825 pid 148 tid 143] CRASH eax=00000000 ebx=0365dfe0 ecx=00000000 edx=00100000 esi=033c0d60 edi=0365dfe0 ebp=037af728 esp=037af298  a=00000000 b=00000000 err=126
+[501840 pid 148 tid 143] CRASH stack esp+8: REXCORE.DLL+28b4  a=00000000 b=00000000 err=126
+[501885 pid 148 tid 143] CRASH stack esp+460: AWT.DLL+1a6d4  a=00000000 b=00000000 err=126
+[501885 pid 148 tid 143] CRASH stack esp+468: AWT.DLL+1a77a  a=00000000 b=00000000 err=126
+[501885 pid 148 tid 143] CRASH stack esp+46c: AWT.DLL+fdfe0  a=00000000 b=00000000 err=126
+[501885 pid 148 tid 143] CRASH stack esp+470: AWT.DLL+fdfe8  a=00000000 b=00000000 err=126
+[501885 pid 148 tid 143] CRASH stack esp+474: AWT.DLL+19d60  a=00000000 b=00000000 err=126
+[501885 pid 148 tid 143] CRASH stack esp+47c: AWT.DLL+fdfe8  a=00000000 b=00000000 err=87
+[501900 pid 148 tid 143] CRASH stack esp+488: AWT.DLL+bbf90  a=00000000 b=00000000 err=87
+[501900 pid 148 tid 143] CRASH stack esp+494: AWT.DLL+1a850  a=00000000 b=00000000 err=87
+[501900 pid 148 tid 143] CRASH stack esp+49c: AWT.DLL+fdfe0  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4a0: AWT.DLL+fdfe8  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4a4: AWT.DLL+a8d00  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4ac: jvm.dll+c0f88  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4b4: AWT.DLL+bc01d  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4c0: AWT.DLL+a9a81  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4cc: AWT.DLL+a9a30  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4d4: AWT.DLL+bef08  a=00000000 b=00000000 err=87
+[501915 pid 148 tid 143] CRASH stack esp+4e0: AWT.DLL+ab635  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+4e4: AWT.DLL+fdfe8  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+4ec: AWT.DLL+b932e  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+4f4: AWT.DLL+a8d00  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+520: AWT.DLL+fdfe0  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+558: AWT.DLL+bf068  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+570: AWT.DLL+a9a30  a=00000000 b=00000000 err=87
+[501930 pid 148 tid 143] CRASH stack esp+574: AWT.DLL+fdfe0  a=00000000 b=00000000 err=87
+[501960 pid 148 tid 143] CRASH stack esp+57c: USER32.dll+4916  a=00000000 b=00000000 err=87
+[501960 pid 148 tid 143] CRASH stack esp+588: AWT.DLL+a9a30  a=00000000 b=00000000 err=87
+[501960 pid 148 tid 143] CRASH stack esp+58c: AWT.DLL+fdfe0  a=00000000 b=00000000 err=87
+[501975 pid 148 tid 143] CRASH stack esp+590: USER32.dll+48c4  a=00000000 b=00000000 err=87
+[501975 pid 148 tid 143] CRASH stack esp+59c: AWT.DLL+a9a30  a=00000000 b=00000000 err=87
+[501975 pid 148 tid 143] CRASH stack esp+5a0: AWT.DLL+fdfe0  a=00000000 b=00000000 err=87
+[501990 pid 148 tid 143] CRASH stack esp+5a8: ntdll.dll+3ae4  a=00000000 b=00000000 err=87
+[501990 pid 148 tid 143] CRASH stack esp+5b8: ntdll.dll+3bac  a=00000000 b=00000000 err=87
+[501990 pid 148 tid 143] CRASH stack esp+5c0: AWT.DLL+b932e  a=00000000 b=00000000 err=87
+[501990 pid 148 tid 143] CRASH stack esp+5c8: AWT.DLL+a8d00  a=00000000 b=00000000 err=87
+[501990 pid 148 tid 143] CRASH stack esp+5dc: AWT.DLL+b931a  a=00000000 b=00000000 err=87
+[501990 pid 148 tid 143] CRASH stack esp+5e0: USER32.dll+3e8d  a=00000000 b=00000000 err=87
+[502005 pid 148 tid 143] CRASH stack esp+5e4: AWT.DLL+106290  a=00000000 b=00000000 err=87
+[502005 pid 148 tid 143] CRASH stack esp+5e8: USER32.dll+f841  a=00000000 b=00000000 err=87
+[502020 pid 148 tid 143] CRASH stack esp+5f8: REXDX.DLL+0  a=00000000 b=00000000 err=87
+[502020 pid 148 tid 143] CRASH stack esp+600: AWT.DLL+aa440  a=00000000 b=00000000 err=87
+[502020 pid 148 tid 143] CRASH stack esp+604: AWT.DLL+a9fa4  a=00000000 b=00000000 err=87
+[502035 pid 148 tid 143] CRASH stack esp+624: AWT.DLL+aa6b5  a=00000000 b=00000000 err=87
+[502050 pid 148 tid 143] CRASH stack esp+634: AWT.DLL+abfe8  a=00000000 b=00000000 err=87
+[502050 pid 148 tid 143] CRASH stack esp+638: AWT.DLL+aa430  a=00000000 b=00000000 err=87
+[502050 pid 148 tid 143] CRASH stack esp+63c: AWT.DLL+a8d00  a=00000000 b=00000000 err=87
+[502050 pid 148 tid 143] CRASH stack esp+658: AWT.DLL+bf190  a=00000000 b=00000000 err=87
+[502065 pid 148 tid 143] CRASH stack esp+71c: jvm.dll+14b664  a=00000000 b=00000000 err=87

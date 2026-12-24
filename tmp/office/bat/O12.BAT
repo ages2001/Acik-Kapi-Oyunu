@@ -1,0 +1,8 @@
+@echo off
+set TEMP=C:\TEMP
+set TMP=C:\TEMP
+if exist D:\APPS\TR.TXT del D:\APPS\TR.TXT
+set REX_TRACE=D:\APPS\TR.TXT
+D:
+cd \O12
+C:\REXAPPS\REX\REXLDR.EXE D:\O12\SETUP.EXE

@@ -1,0 +1,91 @@
+[150060 pid 59] REXLDR patched D:\Firefox\firefox.exe a=02100a03 b=030a0001
+[151065 pid 59] REXLDR TLS entry stub D:\Firefox\mozglue.dll a=00000000 b=00000000
+[151080 pid 59] REXLDR patched D:\Firefox\mozglue.dll a=02100a03 b=030a0001
+[151680 pid 59] REXLDR patched D:\Firefox\MSVCP140.dll a=02100a03 b=030a0001
+[151710 pid 59] REXLDR patched D:\Firefox\VCRUNTIME140.dll a=02100a03 b=030a0001
+[152160 pid 59] REXLDR patched D:\Firefox\ucrtbase.dll a=02100a03 b=030a0001
+[152280 pid 59] REXLDR in place D:\Firefox\firefox.exe a=00000000 b=00000000
+[154680 pid 74 tid 52] process start D:\Firefox\firefox.exe a=00000000 b=0000004a err=0
+[154695 pid 74 tid 52] TLS: modules with thread-local storage at process start (found, in the loader's vector)  a=00000002 b=00000002 err=0
+[155130 pid 74 tid 52] LoadLibrary failed KernelBase.dll a=0000007e b=00000000 err=126
+[155130 pid 74 tid 52] LoadLibrary failed C:\WINNT31\system32\cryptbase.dll a=0000007e b=00000800 err=126
+[155145 pid 74 tid 52] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[155160 pid 74 tid 52] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[155160 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-runtime-l1-1-0.dll a=00000002 b=00000000 err=0
+[155175 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-stdio-l1-1-0.dll a=00000002 b=00000000 err=0
+[155175 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-math-l1-1-0.dll a=00000002 b=00000000 err=0
+[155190 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-filesystem-l1-1-0.dll a=00000002 b=00000000 err=0
+[155190 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-convert-l1-1-0.dll a=00000002 b=00000000 err=0
+[155205 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-string-l1-1-0.dll a=00000002 b=00000000 err=0
+[155205 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-heap-l1-1-0.dll a=00000002 b=00000000 err=0
+[155205 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-environment-l1-1-0.dll a=00000002 b=00000000 err=0
+[155220 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-utility-l1-1-0.dll a=00000002 b=00000000 err=0
+[155220 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-time-l1-1-0.dll a=00000002 b=00000000 err=0
+[155235 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-multibyte-l1-1-0.dll a=00000002 b=00000000 err=0
+[156495 pid 93] REXLDR patched D:\Firefox\nss3.dll a=02100a03 b=030a0001
+[156765 pid 74 tid 52] REXLDR /PREP D:\Firefox\nss3.dll a=00000000 b=00000000 err=0
+[157425 pid 59] REXLDR patched D:\Firefox\lgpllibs.dll a=02100a03 b=030a0001
+[157455 pid 74 tid 52] REXLDR /PREP D:\Firefox\lgpllibs.dll a=00000000 b=00000000 err=0
+[157515 pid 74 tid 52] REXLDR /PREP D:\Firefox\api-ms-win-crt-locale-l1-1-0.dll a=00000002 b=00000000 err=0
+[230910 pid 59] REXLDR TLS entry stub D:\Firefox\xul.dll a=00000000 b=00000000
+[230925 pid 59] REXLDR patched D:\Firefox\xul.dll a=02100a03 b=030a0001
+[231270 pid 74 tid 52] REXLDR /PREP D:\Firefox\xul.dll a=00000000 b=00000000 err=0
+[246300 pid 74 tid 52] TLS index for a DLL loaded at run time D:\Firefox\xul.dll a=00000002 b=00000218 err=0
+[246645 pid 74 tid 52] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[246675 pid 74 tid 93] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[246705 pid 74 tid 93] LoadLibrary failed combase.dll a=0000007e b=00000000 err=126
+[246780 pid 74 tid 60] LoadLibrary failed C:\WINNT31\system32\dwrite.dll a=0000007e b=00000800 err=126
+[247500 pid 74 tid 52] LoadLibrary failed C:\WINNT31\system32\webauthn.dll a=0000007e b=00000800 err=126
+[248055 pid 74 tid 52] LoadLibrary failed C:\WINNT31\system32\shcore a=0000007e b=00000800 err=126
+[248415 pid 74 tid 52] LoadLibrary failed C:\WINNT31\system32\dwrite.dll a=0000007e b=00000800 err=126
+[252555 pid 74 tid 52] TLS index for a DLL loaded at run time D:\Firefox\msimg32.dll a=00000003 b=00000004 err=6
+[252930 pid 74 tid 165] CRASH code 80000003 at xul.dll+a537a8, info 00000000 591a5ade  a=00000000 b=00000000 err=0
+[252930 pid 74 tid 165] CRASH eax=100a6b18 ebx=172ff5e8 ecx=591a5ade edx=001b0528 esi=172ff6e8 edi=172ff6e8 ebp=172ff7c0 esp=172ff540  a=00000000 b=00000000 err=0
+[252945 pid 74 tid 165] CRASH stack esp+70: xul.dll+5a54d62  a=00000000 b=00000000 err=0
+[252945 pid 74 tid 165] CRASH stack esp+74: xul.dll+5b2143c  a=00000000 b=00000000 err=0
+[252945 pid 74 tid 165] CRASH stack esp+c0: xul.dll+519d8a0  a=00000000 b=00000000 err=0
+[252945 pid 74 tid 165] CRASH stack esp+e4: xul.dll+517af18  a=00000000 b=00000000 err=0
+[252975 pid 74 tid 165] CRASH stack esp+114: xul.dll+517af2c  a=00000000 b=00000000 err=0
+[252990 pid 74 tid 165] CRASH stack esp+128: xul.dll+517af40  a=00000000 b=00000000 err=0
+[253005 pid 74 tid 165] CRASH stack esp+13c: xul.dll+517af54  a=00000000 b=00000000 err=0
+[253020 pid 74 tid 165] CRASH stack esp+150: xul.dll+517af68  a=00000000 b=00000000 err=0
+[253035 pid 74 tid 165] CRASH stack esp+164: xul.dll+517af7c  a=00000000 b=00000000 err=0
+[253050 pid 74 tid 165] CRASH stack esp+178: xul.dll+517af90  a=00000000 b=00000000 err=0
+[253065 pid 74 tid 165] CRASH stack esp+18c: xul.dll+517afa4  a=00000000 b=00000000 err=0
+[253080 pid 74 tid 165] CRASH stack esp+1a8: xul.dll+5158998  a=00000000 b=00000000 err=0
+[253080 pid 74 tid 165] CRASH stack esp+1ac: mozglue.dll+37523  a=00000000 b=00000000 err=0
+[253080 pid 74 tid 165] CRASH stack esp+1b8: xul.dll+51589a0  a=00000000 b=00000000 err=0
+[253080 pid 74 tid 165] CRASH stack esp+1c0: MSVCP140.dll+2fe4  a=00000000 b=00000000 err=0
+[253095 pid 74 tid 165] CRASH stack esp+208: xul.dll+1f3df80  a=00000000 b=00000000 err=0
+[253095 pid 74 tid 165] CRASH stack esp+210: MSVCP140.dll+2f94  a=00000000 b=00000000 err=0
+[253095 pid 74 tid 165] CRASH stack esp+250: mozglue.dll+2d320  a=00000000 b=00000000 err=0
+[253110 pid 74 tid 165] CRASH stack esp+284: xul.dll+12a8f81  a=00000000 b=00000000 err=87
+[253110 pid 74 tid 165] CRASH stack esp+2b8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253125 pid 74 tid 165] CRASH stack esp+324: xul.dll+475db0f  a=00000000 b=00000000 err=87
+[253125 pid 74 tid 165] CRASH stack esp+368: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253140 pid 74 tid 165] CRASH stack esp+378: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253155 pid 74 tid 165] CRASH stack esp+388: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253155 pid 74 tid 165] CRASH stack esp+398: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253170 pid 74 tid 165] CRASH stack esp+3a8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253170 pid 74 tid 165] CRASH stack esp+3b8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253185 pid 74 tid 165] CRASH stack esp+418: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253185 pid 74 tid 165] CRASH stack esp+428: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253185 pid 74 tid 165] CRASH stack esp+448: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253200 pid 74 tid 165] CRASH stack esp+458: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253200 pid 74 tid 165] CRASH stack esp+468: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253200 pid 74 tid 165] CRASH stack esp+4ac: xul.dll+472895b  a=00000000 b=00000000 err=87
+[253215 pid 74 tid 165] CRASH stack esp+4d8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253215 pid 74 tid 165] CRASH stack esp+4e8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253215 pid 74 tid 165] CRASH stack esp+4f8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253230 pid 74 tid 165] CRASH stack esp+508: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253230 pid 74 tid 165] CRASH stack esp+538: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253230 pid 74 tid 165] CRASH stack esp+558: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253230 pid 74 tid 165] CRASH stack esp+584: xul.dll+475dda8  a=00000000 b=00000000 err=87
+[253245 pid 74 tid 165] CRASH stack esp+598: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253245 pid 74 tid 165] CRASH stack esp+5a8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253245 pid 74 tid 165] CRASH stack esp+5b8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253260 pid 74 tid 165] CRASH stack esp+5c8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253260 pid 74 tid 165] CRASH stack esp+5d8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253260 pid 74 tid 165] CRASH stack esp+5e8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253275 pid 74 tid 165] CRASH stack esp+5f8: xul.dll+1f3df80  a=00000000 b=00000000 err=87
+[253275 pid 74 tid 165] CRASH stack esp+608: xul.dll+1f3df80  a=00000000 b=00000000 err=87

@@ -1,0 +1,171 @@
+; ---- an MPEG-1 film in the program's window
+open D:\MED\SWEEP.MPG type mpegvideo alias film
+info film product
+= DirectShow
+info film file
+= D:\MED\SWEEP.MPG
+capability film device type
+= digitalvideo
+capability film has video
+= true
+capability film can play
+= true
+capability film can record
+= false
+capability film can stretch
+= true
+status film mode
+= stopped
+status film ready
+= true
+status film media present
+= true
+status film time format
+= milliseconds
+status film number of tracks
+= 1
+status film audio
+= on
+status film video
+= on
+status film speed
+= 1000
+status film volume
+= 1000
+status film length
+~ 10000 60
+set film time format frames
+status film length
+~ 250 1
+status film nominal frame rate
+~ 25000 5
+set film time format ms
+window film handle %w
+where film source
+= 0 0 320 240
+where film destination
+= 0 0 320 240
+put film destination at 40 30 240 180
+where film destination
+= 40 30 240 180
+where film destination max
+= 0 0 320 240
+@shot M5_0.BMP
+put film source at 80 60 160 120
+where film source
+= 80 60 160 120
+@shot M5_1.BMP
+put film source
+put film destination
+where film destination
+= 0 0 320 240
+; ---- play to a place
+play film from 0 to 2000 notify
+@wait 1000
+status film mode
+= playing
+status film position
+~ 900 300
+@end
+@note 1
+status film mode
+= stopped
+status film position
+~ 2000 40
+@shot M5_2.BMP
+; ---- to a place and by pictures
+seek film to 4800
+status film position
+= 4800
+@shot M5_3.BMP
+step film by 5
+status film position
+= 5000
+@shot M5_4.BMP
+step film by 10 reverse
+status film position
+= 4600
+!* seek film to 99999
+; ---- pause and resume
+play film notify
+@wait 1200
+pause film
+status film mode
+= paused
+status film position
+> 4900
+@keep
+@wait 700
+status film position
+@same 0
+@shot M5_5.BMP
+@hdc film M5_6.BMP
+resume film
+status film mode
+= playing
+@wait 600
+status film position
+@keep
+stop film
+@note 4
+status film mode
+= stopped
+status film position
+@same 200
+@hdc film M5_7.BMP
+; ---- volume, one side, off and on
+play film from 6000 notify
+setaudio film volume to 500
+status film volume
+= 500
+@wait 500
+setaudio film left volume to 0
+status film left volume
+= 0
+@wait 500
+setaudio film volume to 1000
+setaudio film off
+status film audio
+= off
+@wait 500
+setaudio film on
+!282 setaudio film volume to 1001
+@end
+@note 1
+status film position
+~ 10000 60
+; ---- at the end already
+play film notify
+@note 1
+seek film to start
+status film position
+= 0
+; ---- again and again
+play film from 9500 repeat notify
+@wait 2500
+status film mode
+= playing
+status film position
+> 9400
+stop film
+@note 4
+; ---- signals
+signal film at 1000 every 500 uservalue 7
+signal film at 1000 every 500 uservalue 7 notify
+@note 1
+play film from 0 to 3000 notify
+@end
+@note 1
+@signals 7
+signal film cancel uservalue 7
+; ---- waiting
+play film from 9000 wait
+status film mode
+= stopped
+; ---- another file on the same device
+load film D:\MED\SWEEP.WMV
+status film length
+status film mode
+= stopped
+close film
+!* status film mode

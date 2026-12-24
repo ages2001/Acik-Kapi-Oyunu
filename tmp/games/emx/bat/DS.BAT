@@ -1,0 +1,6 @@
+@echo off
+D:
+cd \G\DESMU
+set REX_TRACE=D:\T.TRC
+del D:\T.TRC
+C:\REXAPPS\REX\REXLDR.EXE DESMUM~1.EXE

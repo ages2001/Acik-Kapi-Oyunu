@@ -1,0 +1,36 @@
+The target architecture is set to "i386".
+warning: No executable has been specified and target does not support
+determining executable automatically.  Try using the "file" command.
+0x00006a0a in ?? ()
+Hardware assisted breakpoint 1 at 0x100ea0a
+eip 6a0a esp c0ffde04 ebp c0ffdf70 cs e0
+0xc000b8d8 in ?? ()
+Hardware assisted breakpoint 2 at 0x100ea0a
+eip c000b8d8 esp c0ffde64 ebp c0ffdf70 cs 28
+0xc0003b45 in ?? ()
+Hardware assisted breakpoint 3 at 0x100ea0a
+eip c0003b45 esp c0ffde48 ebp c29202b0 cs 28
+0xc000a118 in ?? ()
+Hardware assisted breakpoint 4 at 0x100ea0a
+eip c000a118 esp c0ffdda0 ebp c0ffdf70 cs 28
+0xc0001477 in ?? ()
+Hardware assisted breakpoint 5 at 0x100ea0a
+eip c0001477 esp c0ffdda8 ebp c0ffdf70 cs 28
+0xc0003c2d in ?? ()
+Hardware assisted breakpoint 6 at 0x100ea0a
+eip c0003c2d esp c0ffdd8c ebp c0ffdf70 cs 28
+0xc0003ded in ?? ()
+Hardware assisted breakpoint 7 at 0x100ea0a
+eip c0003ded esp c0ffde58 ebp c0ffdf70 cs 28
+0xc0003e7e in ?? ()
+Hardware assisted breakpoint 8 at 0x100ea0a
+eip c0003e7e esp c0ffde5c ebp c0ffdf70 cs 28
+0xc000c227 in ?? ()
+Hardware assisted breakpoint 9 at 0x100ea0a
+eip c000c227 esp c0ffde70 ebp c0ffdf70 cs 28
+0xc00039ad in ?? ()
+Hardware assisted breakpoint 10 at 0x100ea0a
+eip c00039ad esp c0ffddac ebp c0ffdf70 cs 28
+Cannot execute this command while the target is running.
+Use the "interrupt" command to stop the target
+and then try again.

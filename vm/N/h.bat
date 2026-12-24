@@ -1,0 +1,7 @@
+@echo off
+set TEMP=D:\TMP
+set TMP=D:\TMP
+D:
+cd \NET48
+copy A:\HOLD.EXE D:\NET48
+C:\REXAPPS\REX\REXLDR.EXE D:\NET48\HOLD.EXE

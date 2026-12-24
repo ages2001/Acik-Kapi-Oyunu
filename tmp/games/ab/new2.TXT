@@ -1,0 +1,13 @@
+packed normals: as recorded (vertex types 3ff)
+round 0: 1125.6 ms, processor 200.0 ms
+round 1: 1380.0 ms, processor 180.0 ms
+round 2: 1164.9 ms, processor 160.0 ms
+round 3: 710.5 ms, processor 140.0 ms
+round 4: 720.3 ms, processor 120.0 ms
+round 5: 931.9 ms, processor 160.0 ms
+round 6: 603.0 ms, processor 100.0 ms
+round 7: 1103.0 ms, processor 180.0 ms
+round 8: 783.7 ms, processor 140.0 ms
+round 9: 513.4 ms, processor 100.0 ms
+10 rounds: 766.95 ms each, processor 144.00 ms each
+1024x768, 189 draw calls, 3 clears, best round 513.4 ms

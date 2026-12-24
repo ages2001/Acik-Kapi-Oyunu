@@ -1,0 +1,3 @@
+@echo off
+set REX_GDITRACE=D:\GT.TXT
+C:\REXAPPS\REX\REXLDR.COM %1 %2 %3

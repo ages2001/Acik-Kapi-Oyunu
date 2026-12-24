@@ -1,0 +1,51 @@
+display: 4 bits, 1 planes; CreateDIBSection missing
+ok     32 bits            SetDIBitsToDevice
+ok     32 bits            StretchDIBits
+ok     32 bits            StretchDIBits, double size
+ok     32 bits            SetDIBits
+ok     32 bits            CreateDIBitmap
+FAILED 32 masks RGB       SetDIBitsToDevice: answer 0
+FAILED 32 masks RGB       StretchDIBits: (0,0) is FFFFFF, not 0000FF
+FAILED 32 masks RGB       StretchDIBits, double size: (0,0) is FFFFFF, not 0000FF
+FAILED 32 masks RGB       SetDIBits: answer 0
+FAILED 32 masks RGB       CreateDIBitmap: (0,0) is 000000, not 0000FF
+FAILED 32 masks RGB       GetDIBits names its masks: answer 0, masks 0 0 0, pixels 0 0 0
+FAILED 32 masks BGR       SetDIBitsToDevice: answer 0
+FAILED 32 masks BGR       StretchDIBits: (0,0) is FFFFFF, not 0000FF
+FAILED 32 masks BGR       StretchDIBits, double size: (0,0) is FFFFFF, not 0000FF
+FAILED 32 masks BGR       SetDIBits: answer 0
+FAILED 32 masks BGR       CreateDIBitmap: (0,0) is 000000, not 0000FF
+FAILED 32 masks BGR       GetDIBits names its masks: answer 0, masks 0 0 0, pixels 0 0 0
+FAILED 32 masks RGBX      SetDIBitsToDevice: answer 0
+FAILED 32 masks RGBX      StretchDIBits: (0,0) is FFFF00, not 0000FF
+FAILED 32 masks RGBX      StretchDIBits, double size: (0,0) is FFFF00, not 0000FF
+FAILED 32 masks RGBX      SetDIBits: answer 0
+FAILED 32 masks RGBX      CreateDIBitmap: (0,0) is 000000, not 0000FF
+FAILED 32 masks RGBX      GetDIBits names its masks: answer 0, masks 0 0 0, pixels 0 0 0
+FAILED 32 masks 10-10-10  SetDIBitsToDevice: answer 0
+FAILED 32 masks 10-10-10  StretchDIBits: (0,0) is FFFF00, not 0000FF
+FAILED 32 masks 10-10-10  StretchDIBits, double size: (0,0) is FFFF00, not 0000FF
+FAILED 32 masks 10-10-10  SetDIBits: answer 0
+FAILED 32 masks 10-10-10  CreateDIBitmap: (0,0) is 000000, not 0000FF
+FAILED 32 masks 10-10-10  GetDIBits names its masks: answer 0, masks 0 0 0, pixels 0 0 0
+ok     16 bits            SetDIBitsToDevice
+ok     16 bits            StretchDIBits
+ok     16 bits            StretchDIBits, double size
+ok     16 bits            SetDIBits
+ok     16 bits            CreateDIBitmap
+FAILED 16 masks 5-5-5     SetDIBitsToDevice: answer 0
+FAILED 16 masks 5-5-5     StretchDIBits: (0,0) is 00FFFF, not 0000FF
+FAILED 16 masks 5-5-5     StretchDIBits, double size: (0,0) is 00FFFF, not 0000FF
+FAILED 16 masks 5-5-5     SetDIBits: answer 0
+FAILED 16 masks 5-5-5     CreateDIBitmap: (0,0) is 000000, not 0000FF
+FAILED 16 masks 5-6-5     SetDIBitsToDevice: answer 0
+FAILED 16 masks 5-6-5     StretchDIBits: (0,0) is 00FFFF, not 0000FF
+FAILED 16 masks 5-6-5     StretchDIBits, double size: (0,0) is 00FFFF, not 0000FF
+FAILED 16 masks 5-6-5     SetDIBits: answer 0
+FAILED 16 masks 5-6-5     CreateDIBitmap: (0,0) is 000000, not 0000FF
+FAILED 16 masks 4-4-4     SetDIBitsToDevice: answer 0
+FAILED 16 masks 4-4-4     StretchDIBits: (1,0) is 000000, not 00FF00
+FAILED 16 masks 4-4-4     StretchDIBits, double size: (2,0) is 000000, not 00FF00
+FAILED 16 masks 4-4-4     SetDIBits: answer 0
+FAILED 16 masks 4-4-4     CreateDIBitmap: (0,0) is 800000, not 0000FF
+10 ok, 39 failed

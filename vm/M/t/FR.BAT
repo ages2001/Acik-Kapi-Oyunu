@@ -1,0 +1,3 @@
+@echo off
+set REX_TRACE=D:\F.TRC
+C:\REXAPPS\REX\REXLDR.EXE D:\FRT.EXE

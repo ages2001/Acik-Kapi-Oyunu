@@ -1,0 +1,46 @@
+fsck.fat 4.2 (2021-01-31)
+Checking we can access the last sector of the filesystem
+Boot sector contents:
+System ID "MSDOS5.0"
+Media byte 0xf8 (hard disk)
+       512 bytes per logical sector
+     65536 bytes per cluster
+         1 reserved sector
+First FAT starts at byte 512 (sector 1)
+         2 FATs, 16 bit entries
+    131072 bytes per FAT (= 256 sectors)
+Root directory starts at byte 262656 (sector 513)
+       512 root directory entries
+Data area starts at byte 279040 (sector 545)
+     65384 data clusters (4285005824 bytes)
+63 sectors/track, 255 heads
+        63 hidden sectors
+   8369802 sectors total
+/REXDATA/MYDOCS/~$WIND~1.XLS
+  File size is 165 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 165 bytes.
+/REXDATA/MYDOCS/~$TEST~1.XLS
+  File size is 165 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 165 bytes.
+/REXDATA/MYDOCS/~$TEST~2.XLS
+  File size is 165 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 165 bytes.
+/REXDATA/INETCACH/CONTEN~1.WOR/~WRS{8~3.TMP
+  File size is 1024 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 1024 bytes.
+/REXDATA/INETCACH/CONTEN~1.WOR/~WRS{6~3.TMP
+  File size is 1024 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 1024 bytes.
+/REXDATA/INETCACH/CONTEN~1.WOR/~WRS{A~3.TMP
+  File size is 1024 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 1024 bytes.
+/REXDATA/INETCACH/CONTEN~1.WOR/~WRS{1~2.TMP
+  File size is 1024 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 1024 bytes.
+/WINNT31/SYSTEM32/CONFIG/SOFTWARE.LOG
+  File size is 16384 bytes, cluster chain length is > 65536 bytes.
+  Truncating file to 16384 bytes.
+Checking for unused clusters.
+
+Leaving filesystem unchanged.
+/dev/loop1: 8306 files, 41087/65384 clusters

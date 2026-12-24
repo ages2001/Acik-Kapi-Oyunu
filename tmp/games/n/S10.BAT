@@ -1,0 +1,3 @@
+@echo off
+copy A:\QS.EXE D:\PR\QS.EXE
+C:\REXAPPS\REX\REXLDR.COM D:\PR\QS.EXE
