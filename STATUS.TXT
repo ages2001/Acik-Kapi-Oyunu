@@ -126,7 +126,8 @@ Not started, or not seen working yet
   * A set-up with pages (Welcome, Licence, Folder, Components, Ready, Finish),
     pictures and an uninstaller of the same look.
   * Optional: x64 programs on 32-bit Windows, run by an x64 processor itself
-    (folder SYSTEM64).  An idea so far, nothing of it is written.
+    (folder SYSTEM64), with every HAL (Standard PC, MPS, APIC, ACPI) and one
+    or more processors.  A plan so far, nothing of it is written.
   * The v1.0 package.
 
 The display driver WINVBE (more colours on NT 3.1) is optional and is not
