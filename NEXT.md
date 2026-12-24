@@ -71,6 +71,22 @@ Idea: the processor runs the x64 code itself, no translation.
   Windows 9x (VxD instead of a driver), limit of physical memory a 32-bit
   Windows gives to a driver.  Kernel drivers of x64 programs are out.
 
+- Multiprocessor HALs (HALMPS, ACPI MP) are a goal, not an exception:
+  - all 256 vectors in the long mode IDT; the vector that came is raised again
+    after the switch back and Windows' own handler sends the EOI (to the 8259
+    or the local APIC), REX64.SYS never does; CR8 / the task priority stays as
+    the HAL set it;
+  - page tables' root, GDT, IDT, TSS and stack for each processor; CR0, CR3,
+    CR4 and EFER are per processor, so the others stay in 32-bit mode;
+  - a thread may go on on another processor: the state is loaded anew at each
+    entry; global pages are flushed (CR4.PGE) at each switch;
+  - IPIs (TLB flush, freeze) are interrupts like the others: the sender waits
+    until the switch back, so that has to be short;
+  - NMI in the few instructions of the switch: a handler that is valid in both
+    modes, or the machine resets.
+  Test order: HALX86 with one processor, HALMPS with one, HALMPS with -smp 2
+  and 4 (NT 3.1 with the user's halmps too, 4.0, 2000), ACPI MP (2000, XP).
+
 ### C. Programs and games added
 - WordPad and programs like it (Write, Jarte, AbiWord, RichEdit-based ones).
 - GTA IV (32-bit, Direct3D 9): the user has to supply his own files.
