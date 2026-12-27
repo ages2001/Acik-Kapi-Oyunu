@@ -14,15 +14,20 @@ void __stdcall start(void)
     j = (JOB*)(((DWORD)raw + 511) & ~511); e = (ENT*)((BYTE*)j + SEC); d = (DONE*)((BYTE*)j + SEC * 20);
     GetModuleFileNameA(0, me, MAX_PATH); CreateDirectoryA("C:\\J", 0);
     if (me[0] == 'A' || me[0] == 'a') { STARTUPINFOA s; PROCESS_INFORMATION q; for (i = 0; i < sizeof s; i++) ((BYTE*)&s)[i] = 0; s.cb = sizeof s; CopyFileA(me, "C:\\J\\AGENT.EXE", 0); if (CreateProcessA("C:\\J\\AGENT.EXE", 0, 0, 0, 0, DETACHED_PROCESS, 0, "C:\\J", &s, &q)) ExitProcess(0); }
-    dk = CreateFileA("\\\\.\\PhysicalDrive1", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
-    if (dk == INVALID_HANDLE_VALUE) ExitProcess(1);
-    if (io(0, j, SEC, 0)) last = j->seq;
+    for (i = 1;; i++) {
+        if (i > 3) { Sleep(1000); i = 1; }
+        cp(p, "\\\\.\\PhysicalDrive0"); p[17] = (char)('0' + i); dk = CreateFileA(p, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+        if (dk == INVALID_HANDLE_VALUE) continue;
+        if (io(0, j, SEC, 0) && j->magic[0] == 'R' && j->magic[1] == 'J' && j->magic[2] == 'O' && j->magic[3] == 'B') break;
+        CloseHandle(dk);
+    }
+    last = j->seq;
     for (;;) {
         STARTUPINFOA s; PROCESS_INFORMATION q; HANDLE f; SECURITY_ATTRIBUTES sa; BYTE *b = (BYTE*)(((DWORD)buf + 511) & ~511);
         Sleep(250); if (!io(0, j, SEC, 0) || j->magic[0] != 'R' || j->magic[3] != 'B' || j->seq == last) continue;
         last = j->seq; io(2, e, SEC * 16, 0);
         for (i = 0; i < j->files; i++) {
-            cp(p, "C:\\J\\"); cp(p + 5, e[i].name); f = CreateFileA(p, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+            cp(p, "C:\\J\\"); cp(p + 5, e[i].name); for (n = 5; p[n]; n++) if (p[n] == '\\') { p[n] = 0; CreateDirectoryA(p, 0); p[n] = '\\'; } f = CreateFileA(p, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
             for (n = 0; n < e[i].size; n += k) { DWORD w; k = e[i].size - n; if (k > 0xF000) k = 0xF000; io(e[i].sec + n / SEC, b, (k + 511) & ~511, 0); WriteFile(f, b, k, &w, 0); }
             CloseHandle(f);
         }

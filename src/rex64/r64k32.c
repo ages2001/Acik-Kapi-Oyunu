@@ -8,7 +8,7 @@
 #include "r64.h"
 
 #define LE(e) lasterr(e)
-static void *k32(const char *n) { HMODULE h = GetModuleHandleA("KERNEL32.DLL"); return (void*)GetProcAddress(h, n); }
+void *k32(const char *n) { HMODULE h = GetModuleHandleA("KERNEL32.DLL"); return (void*)GetProcAddress(h, n); }
 
 /* ---- heap: blocks of an x64 program begin at a multiple of 16, those of 32-bit Windows at one of 8 ----
    block = Windows' block + 8 or + 16; the 8 bytes before it: a mark and the distance */
@@ -39,12 +39,14 @@ SYS(HeapFree)
     if (HeapFree((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (void*)(q - d))) RET(1); else { LE(GetLastError()); RET(0); }
 }
 SYS(HeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 16 bytes more are ours */ RET(d ? n - 16 : n); } }
-SYS(HeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; RET(HeapValidate((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0)); }
+/* (NT 3.1 has none of the next three) */
+SYS(HeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; BOOL (WINAPI *p)(HANDLE, DWORD, const void*) = k32("HeapValidate"); RET(p ? p((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0) : 1); }
 SYS(HeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
 SYS(HeapSetInformation) { RET(1); }                             /* a hint: low fragmentation, end at corruption */
 SYS(HeapQueryInformation) { u32 *p = PA(u32, 2); if (ARG(c, 3) >= 4 && p) { *p = 0; if (ARG(c, 4)) *PA(u64, 4) = 4; RET(1); } else { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); } }
-SYS(HeapLock) { RET(HeapLock((HANDLE)A32(0))); }
-SYS(HeapUnlock) { RET(HeapUnlock((HANDLE)A32(0))); }
+static void hlock(CPU *c, const char *n) { BOOL (WINAPI *p)(HANDLE) = k32(n); if (p) { RET(p((HANDLE)A32(0))); } else { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); } }
+SYS(HeapLock) { hlock(c, "HeapLock"); }
+SYS(HeapUnlock) { hlock(c, "HeapUnlock"); }
 SYS(HeapCompact) { RET(0x10000); }
 
 /* ---- memory ---- */
@@ -194,6 +196,15 @@ SYS(RexWake)                                                    /* (address, all
 }
 
 /* ---- the rest ---- */
+WCHAR *env_block(void)                                          /* a copy on the process's heap */
+{
+    WCHAR *(WINAPI *w)(void) = k32("GetEnvironmentStringsW"); char *(WINAPI *a)(void), *s; WCHAR *r, *e = 0; u32 n = 0;
+    if (w && (e = w()) != 0) { while (e[n] || e[n + 1]) n++; n += 2; r = xalloc(2 * n); if (r) xcpy(r, e, 2 * n); return r; }
+    a = k32("GetEnvironmentStringsA"); if (!a) a = k32("GetEnvironmentStrings"); if (!a || !(s = a())) return 0;      /* NT 3.1: the one name, and it is an ANSI block */
+    while (s[n] || s[n + 1]) n++; n += 2; r = xalloc(2 * n); if (r) MultiByteToWideChar(CP_ACP, 0, s, n, r, n); return r;
+}
+SYS(GetEnvironmentStringsW) { RET((u32)env_block()); }
+SYS(FreeEnvironmentStringsW) { u32 p = A32(0); RET(p ? HeapFree(GetProcessHeap(), 0, (void*)p) : 1); }
 SYS(RexTrace) { trace("%s %I", PA(char, 0), ARG(c, 1)); RET(0); }
 static u32 fmsg(CPU *c, int wide)
 {

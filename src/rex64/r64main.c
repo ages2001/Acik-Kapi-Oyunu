@@ -279,7 +279,7 @@ static void make_peb(void)
     *(u64*)(q + 0x20) = (s64)(s32)GetStdHandle(STD_INPUT_HANDLE); *(u64*)(q + 0x28) = (s64)(s32)GetStdHandle(STD_OUTPUT_HANDLE); *(u64*)(q + 0x30) = (s64)(s32)GetStdHandle(STD_ERROR_HANDLE);
     dir[0] = 0; GetCurrentDirectoryW(MAX_PATH - 2, dir); if (dir[0] && dir[wlen(dir) - 1] != '\\') wcat(dir, L"\\");
     ustr(q + 0x38, dir); ustr(q + 0x50, L""); ustr(q + 0x60, prog_path); ustr(q + 0x70, prog_cmd); ustr(q + 0xB0, prog_path);
-    *(u64*)(q + 0x80) = (u32)GetEnvironmentStringsW();
+    *(u64*)(q + 0x80) = (u32)env_block();
 }
 SYS(GetCommandLineW) { RET((u32)prog_cmd); }
 SYS(GetCommandLineA)

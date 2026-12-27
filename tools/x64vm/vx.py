@@ -4,17 +4,17 @@ by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
 
     vx.py base NAME                    start the system from its disk (overlay), log on, start the agent, keep the state
     vx.py run NAME [opts] CMD          from the state: files to C:\\J, run CMD there, print its output
-       -f FILE   a file for C:\\J (several; FILE=NAME8.3)      -t SECS  -s PNG  picture at the end   -S SECS PNG  picture after SECS   -w  visible window (no output)   -k  leave the machine on
+       -R        REX64.EXE and SYSTEM64      -f FILE   a file for C:\\J (several; FILE=NAME8.3)      -t SECS  -s PNG  picture at the end   -S SECS PNG  picture after SECS   -w  visible window (no output)   -k  leave the machine on
        -K "keys"  qmp.py arguments before the picture
     vx.py more NAME [opts] CMD         the same in the machine left on with -k
     vx.py q NAME ...                   qmp.py arguments ; vx.py kill NAME
 Systems: see T.  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME+TAG).
 """
 import os, sys, subprocess, time, struct, shutil
-VM = os.environ.get('VM', '/home/claude/vm/x64'); SR = '/home/claude/sr'; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = '/tmp/x64'
+VM = os.environ.get('VM', '/home/claude/vm/x64'); SR = '/home/claude/sr'; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = '/tmp/x64'; B = os.path.abspath(HERE + '/../../bin/x86')
 T = {   # disk, format, memory, processor, logon keys, run keys
- 'nt31': dict(disk='/home/claude/images/nt31/nt31.raw', fmt='raw', mem=64, cpu='core2duo', kind='nt31'),
- 'nt31c': dict(disk='/home/claude/images/nt31/nt31.raw', fmt='raw', mem=64, cpu='coreduo', kind='nt31'),
+ 'nt31': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
+ 'nt31c': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='coreduo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'xp': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='core2duo', kind='xp'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
@@ -31,9 +31,10 @@ def start(n, cdisk, extra=()):
     c = cfg(n); D = d(n)
     if os.path.exists(D + '/q.sock'): os.unlink(D + '/q.sock')
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
-    cmd = ['/opt/qemu-fpu/run64.sh', '-M', 'pc', '-accel', 'tcg,thread=multi,tb-size=64' if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', str(c['mem']), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime', '-nic', 'none',
-           '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=1,cache=unsafe' % D,
+    cmd = ['/opt/qemu-fpu/run64.sh', '-M', 'pc', '-accel', 'tcg,thread=multi,tb-size=64' if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime', '-nic', 'none',
+           '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
            '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + os.environ.get('VX_ARGS', '').split() + list(extra)
+    if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
     subprocess.Popen(cmd, stdout=open(D + '/qemu.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     t = time.time()
     while not os.path.exists(D + '/q.sock') and time.time() - t < 20: time.sleep(0.1)
@@ -69,19 +70,25 @@ def result(n, s, mx):
         if not pids(n): return None, b'(the machine is off)'
         time.sleep(0.3)
     return None, b'(no answer)'
+def over(new, old, fmt):
+    if os.path.exists(new): os.unlink(new)
+    subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', '-F', fmt, '-b', old, new], check=True)
+def newjob(n):
+    f = open(d(n) + '/job.raw', 'wb'); f.truncate(48 << 20); f.write(b'RJOB'); f.close()
 def base(n):
     c = cfg(n); D = d(n); kill(n); b = D + '/base.qcow2'
-    if os.path.exists(b): os.unlink(b)
-    subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', '-F', c['fmt'], '-b', c['disk'], b], check=True)
+    over(b, c['disk'], c['fmt'])
+    if c.get('d'): over(D + '/based.qcow2', c['d'], 'raw')
     subprocess.run(['i686-w64-mingw32-gcc', '-O1', '-nostdlib', '-fno-builtin', '-Wl,-e,_start@0', '-Wl,--subsystem,windows:3.10', '-o', TMP + '/AGENT.EXE', HERE + '/agent.c', '-lkernel32'], check=True)
     subprocess.run(['mformat', '-C', '-f', '1440', '-i', D + '/flop.img', '::'], check=True); subprocess.run(['mcopy', '-o', '-i', D + '/flop.img', TMP + '/AGENT.EXE', '::/'], check=True)
-    open(D + '/job.raw', 'wb').truncate(48 << 20); start(n, b); t0 = time.time()
+    newjob(n); start(n, b); t0 = time.time()
     if c['kind'] == 'nt31':
         from PIL import Image
         r = Image.open(SR + '/ref/logon31.png').convert('RGB').crop((150, 150, 490, 330))
         while time.time() - t0 < 400:
             im = grab(n)
             if im is not None and im.size == (640, 480) and diff(im.crop((150, 150, 490, 330)), r) < 0.03: break
+            if im is not None and im.size == (720, 400) and time.time() - t0 > 25 and im.getpixel((2, 380)) == (0, 0, 168) and b'STOP' in open(D + '/serial.txt', 'rb').read()[-60000:]: qmp(n, 'shot', D + '/boot.png'); sys.exit('STOP screen: %s/boot.png' % D)
             time.sleep(2)
         else: qmp(n, 'shot', D + '/boot.png'); sys.exit('no logon screen: %s/boot.png' % D)
         qmp(n, 'key', 'ctrl-alt-delete', 'wait', 4, 'type', 'rex', 'wait', 1, 'key', 'ret'); time.sleep(8); settle(n, 6, 90)
@@ -99,6 +106,7 @@ def run(n, a, more=False):
     while a and a[0][0] == '-':
         o = a.pop(0)
         if o == '-f': files.append(a.pop(0))
+        elif o == '-R': files += [B + '/REX64.EXE'] + ['%s/SYSTEM64/%s=SYSTEM64\\%s' % (B, x, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + ([B + '/REX64.SYS'] if os.path.exists(B + '/REX64.SYS') else [])
         elif o == '-t': tmo = int(a.pop(0))
         elif o == '-s': pics.append((None, a.pop(0)))
         elif o == '-S': pics.append((float(a.pop(0)), a.pop(0)))
@@ -108,8 +116,8 @@ def run(n, a, more=False):
     D = d(n)
     if not more:
         kill(n); r = D + '/run.qcow2'
-        if os.path.exists(r): os.unlink(r)
-        subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', D + '/base.qcow2', r], check=True)
+        over(r, D + '/base.qcow2', 'qcow2')
+        if cfg(n).get('d'): over(D + '/rund.qcow2', D + '/based.qcow2', 'qcow2')
         start(n, r, ['-incoming', 'exec:gzip -dc %s/state.gz' % D]); t = time.time()
         while time.time() - t < 60 and 'running' not in qmp(n, 'hmp', 'info status'): time.sleep(0.3)
         if 'running' not in qmp(n, 'hmp', 'info status'): qmp(n, 'hmp', 'cont')
