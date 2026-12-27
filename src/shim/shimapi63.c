@@ -236,6 +236,7 @@ static LONG ask63(HANDLE h, const PB63 *b, LONG st, int cls, BYTE *buf, ULONG le
     }
     return S_CLASS63;
 }
+DWORD rexsh_syspid(void);                                                       /* shimapi29.c */
 REXAPI LONG WINAPI rex_NtQueryInformationProcess(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret)
 {
     QIP63 q = GetVersion() & 0x80000000UL ? NULL : (QIP63)rexl_proc("NTDLL.DLL", "NtQueryInformationProcess"); PB63 b; LONG st, r; ULONG need = 0; DWORD lo, hi;
@@ -244,6 +245,8 @@ REXAPI LONG WINAPI rex_NtQueryInformationProcess(HANDLE h, int cls, PVOID buf, U
         st = q(h, cls, buf, len, ret);
         if (cls == 0 && st >= 0 && sizeof(void *) == 4 && len >= 24 && rexsh_ppid_override("NtQueryInformationProcess"))      /* (what NT 3.1 has there comes from the kernel's stack) */
             ((PB63 *)buf)->ppid = rexpp_born(h, &lo, &hi) ? rexpp_of((DWORD)((PB63 *)buf)->pid, lo, hi) : 0;
+        if (cls == 0 && st >= 0 && sizeof(void *) == 4 && len >= 24 && !((PB63 *)buf)->ppid && rexsh_ppid_override("NtQueryInformationProcess") && (DWORD)((PB63 *)buf)->pid != rexsh_syspid())
+            ((PB63 *)buf)->ppid = rexsh_syspid();                /* (nobody wrote it down) */
         if (st != S_CLASS63 || cls < 7) return st;
         r = q(h, 0, &b, sizeof b, &need); need = 0;
     } else {                                                                                                        /* Windows 9x: this process only */
