@@ -1,6 +1,6 @@
 /*
  * cdtest.c - a program on a CD: where does it think it is?
- * by ages2001 (RetroExtender)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender)
  *
  *   CDTEST           what the program sees of itself, a DLL beside it, a data
  *   file beside it; then it starts itself twice, with CreateProcess and with

@@ -1,6 +1,6 @@
 /*
  * gltest.c - what the OPENGL32.DLL of this system does
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GLTEST          a turning, lit and textured cube with text; frames per second in the title
  *   GLTEST /T FILE  checks (each draws and reads back), one line each into FILE, and ends

@@ -1,6 +1,6 @@
 /*
  * shimapi22.c - REXSHIM batch 22: DrawText's newer format bits, WM_NOTIFYFORMAT
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Two things every Windows 95 / NT 4.0 common control relies on and USER32
  * of NT 3.1 / NT 3.5 does not have (measured with src/test/lvtest.c on

@@ -1,6 +1,6 @@
 /*
  * shimapi86.c - RetroExtender shim, batch 86: PNG images
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Icons whose images are PNG files (Windows Vista and later): the 256x256
  * image of most icons, and every image of some - Notepad++ 8.9's toolbar

@@ -1,6 +1,6 @@
 /*
  * shimapi407.c - RetroExtender shim, batch 407: low-level keyboard and mouse hooks (Windows NT 4 SP3, 2000)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32    SetWindowsHookExA/W UnhookWindowsHookEx CallNextHookEx
  *

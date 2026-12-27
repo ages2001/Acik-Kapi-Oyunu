@@ -1,4 +1,4 @@
-gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus, LGPL 2.1 or later
+gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/gdiplus, LGPL 2.1 or later
 
 * graphics.c: MLANG.DLL is asked for at run time, and not needed: without it a font that has the
   characters is looked for among the usual ones.  Displays of 16 and 256 colours: dithering
@@ -12,7 +12,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
 
 --- a/font.c
 +++ b/font.c
-@@ -1045,6 +1045,14 @@
+ages2001 -1045,6 +1045,14 ages2001
      if (stat == FontFamilyNotFound)
          stat = GdipCreateFontFamilyFromName(L"Liberation Sans", NULL, nativeFamily);
  
@@ -27,7 +27,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      return stat;
  }
  
-@@ -1588,7 +1596,9 @@
+ages2001 -1588,7 +1596,9 ages2001
  
      param->stat = Ok;
  
@@ -38,7 +38,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
          return 1;
  
      /* skip rotated fonts */
-@@ -1644,6 +1654,8 @@
+ages2001 -1644,6 +1654,8 ages2001
          DeleteObject(hfont);
  
          free(family);
@@ -49,7 +49,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      }
 --- a/graphics.c
 +++ b/graphics.c
-@@ -374,6 +374,9 @@
+ages2001 -374,6 +374,9 ages2001
      }
  }
  
@@ -59,7 +59,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  static void gdi_alpha_blend(GpGraphics *graphics, INT dst_x, INT dst_y, INT dst_width, INT dst_height,
                              HDC hdc, INT src_x, INT src_y, INT src_width, INT src_height)
  {
-@@ -388,7 +391,12 @@
+ages2001 -388,7 +391,12 ages2001
  
      GdipGetCompositingMode(graphics, &comp_mode);
  
@@ -73,7 +73,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
          || comp_mode == CompositingModeSourceCopy)
      {
          TRACE("alpha blending not supported by device, fallback to StretchBlt\n");
-@@ -3528,6 +3536,8 @@
+ages2001 -3528,6 +3536,8 ages2001
              }
              else
              {
@@ -82,7 +82,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
                  StretchBlt(dst_hdc, pti[0].x, pti[0].y, pti[1].x-pti[0].x, pti[2].y-pti[0].y,
                      src_hdc, srcx, srcy, srcwidth, srcheight, SRCCOPY);
              }
-@@ -5443,6 +5453,58 @@
+ages2001 -5443,6 +5453,58 ages2001
      return GdipIsVisibleRect(graphics, (REAL)x, (REAL)y, (REAL)width, (REAL)height, result);
  }
  
@@ -141,7 +141,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  /* Populates gdip_font_link_info struct based on the base_font and input string */
  static void generate_font_link_info(struct gdip_format_string_info *info, DWORD length, GDIPCONST GpFont *base_font)
  {
-@@ -5467,7 +5529,7 @@
+ages2001 -5467,7 +5529,7 ages2001
          if (info->string[progress] == '\r' || info->string[progress] == '\n')
              glyph_indices[progress] = 0;
  
@@ -150,7 +150,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  
      get_font_hfont(info->graphics, base_font, NULL, &hfont, NULL, NULL);
  
-@@ -5487,15 +5549,24 @@
+ages2001 -5487,15 +5549,24 ages2001
          }
          else
          {
@@ -176,7 +176,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
                  if (stat == Ok)
                      section->font = gpfont;
                  else
-@@ -5511,7 +5582,7 @@
+ages2001 -5511,7 +5582,7 ages2001
      }
  
      DeleteObject(hfont);
@@ -185,7 +185,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      free(glyph_indices);
  }
  
-@@ -6069,6 +6140,67 @@
+ages2001 -6069,6 +6140,67 ages2001
      return Ok;
  }
  
@@ -253,7 +253,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  struct draw_string_args {
      GDIPCONST GpBrush *brush;
      REAL x, y, rel_width, rel_height, ascent;
-@@ -6097,6 +6229,9 @@
+ages2001 -6097,6 +6229,9 ages2001
          stat = draw_driver_string(info->graphics, &info->string[i], to_draw_length,
              section->font, info->format, args->brush, &position,
              DriverStringOptionsCmapLookup|DriverStringOptionsRealizedAdvance, NULL);
@@ -263,7 +263,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
          position.X += size.cx / args->rel_width;
          i += to_draw_length;
          if (stat != Ok || (i - info->index) >= info->length) break;
-@@ -7774,10 +7909,22 @@
+ages2001 -7774,10 +7909,22 ages2001
      int pixel_data_stride;
      GpRect pixel_area;
      UINT ggo_flags = GGO_GRAY8_BITMAP;
@@ -286,7 +286,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
      if (!(flags & DriverStringOptionsCmapLookup))
          ggo_flags |= GGO_GLYPH_INDEX;
  
-@@ -7895,7 +8042,7 @@
+ages2001 -7895,7 +8042,7 ages2001
  
          left = pti[i].x + glyphmetrics.gmptGlyphOrigin.x;
          top = pti[i].y - glyphmetrics.gmptGlyphOrigin.y;
@@ -295,7 +295,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
  
          for (y=0; y<glyphmetrics.gmBlackBoxY; y++)
          {
-@@ -7903,8 +8050,15 @@
+ages2001 -7903,8 +8050,15 ages2001
              BYTE *text_val = text_mask + (left - min_x) + (top - min_y + y) * text_mask_stride;
              for (x=0; x<glyphmetrics.gmBlackBoxX; x++)
              {
@@ -315,7 +315,7 @@ gdiplus.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/gdiplus,
          }
 --- a/region.c
 +++ b/region.c
-@@ -20,6 +20,8 @@
+ages2001 -20,6 +20,8 ages2001
  
  #include <assert.h>
  #include <stdarg.h>

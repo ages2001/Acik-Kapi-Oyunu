@@ -1,4 +1,4 @@
-/* nstest.c - probe: private namespaces for kernel objects (batch 344)  by ages2001
+/* nstest.c - probe: private namespaces for kernel objects (batch 344)  by the Retro Driver Consortium (initial development: ages2001)
  * two aliases for one boundary meet the same object; another boundary does not; NSTEST.TXT has the answers */
 #include <windows.h>
 #include <stdio.h>

@@ -1,7 +1,7 @@
 /*
  * devenum_late.c - Video for Windows and DirectSound, looked for when
  *                  DEVENUM.DLL lists the codecs and devices
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.x has no AVICAP32.DLL and not every system has a MSVFW32.DLL
  * or DSOUND.DLL: then there are none of those devices and codecs to list.

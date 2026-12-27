@@ -1,7 +1,7 @@
 /*
  * shimapi37.c - RetroExtender shim: the rest of the DLLs Chromium / Electron
  *               delay-load that the old systems lack
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A delay-loaded function that cannot be found ends a Chromium program (its
  * delay-load hook crashes on purpose).  Every function of these DLLs that

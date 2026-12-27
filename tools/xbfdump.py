@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """xbfdump.py - what a compiled XAML page (.xbf, version 2) says, step by step
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
   python3 -I tools/xbfdump.py FILE.xbf
 

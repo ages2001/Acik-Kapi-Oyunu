@@ -1,6 +1,6 @@
 /*
  * p7test.c - RetroExtender probe: can this system's CRYPT32 read a signed message?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * P7TEST output-file message-file...
  *

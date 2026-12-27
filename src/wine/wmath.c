@@ -1,6 +1,6 @@
 /*
  * wmath.c - C library functions that Wine's headers and musl use and MSVCRT.DLL does not have
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdarg.h>
 #include <stddef.h>

@@ -2,7 +2,7 @@
  * shtest.c - RetroExtender probe: shell item identifier lists, file
  *            information, the folder browser, in-process COM activation and
  *            the smaller functions of REXSHIM batches 49 and 50
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SHTEST output-file [browse]
  *

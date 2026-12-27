@@ -1,4 +1,4 @@
-/* setdw.c - RetroExtender (REX) by ages2001, GPL-2.0: SETDW KEY NAME NUMBER - a DWORD under HKEY_LOCAL_MACHINE (test machines) */
+/* setdw.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0: SETDW KEY NAME NUMBER - a DWORD under HKEY_LOCAL_MACHINE (test machines) */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

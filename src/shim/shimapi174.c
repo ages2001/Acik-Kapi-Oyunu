@@ -1,7 +1,7 @@
 /*
  * shimapi174.c - RetroExtender shim, batch 174: what the print spooler answers
  *                when it fails, on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Enum... and Get... functions of WINSPOOL say how large the buffer has to
  * be.  When NT 3.1's spooler fails for another reason - an environment it does

@@ -1,6 +1,6 @@
 /*
  * gl3test.c - OpenGL 3.2 core profile: is it there, does it draw right, how fast
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GL3TEST /T FILE  checks (each draws and reads back), one line each into FILE
  *   GL3TEST /B FILE  milliseconds for a picture of 640 x 400 with the shaders of

@@ -1,6 +1,6 @@
 /*
  * dxtnl.c - RetroExtender DirectX: vertices - fetch, transform, light, clip
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Direct3D's fixed-function geometry: world matrices with vertex blending,
  * up to 64 lights, fog, texture coordinate generation and transforms, user

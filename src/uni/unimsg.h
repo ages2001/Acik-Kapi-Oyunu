@@ -1,6 +1,6 @@
 /*
  * unimsg.h - REXUNI: what the window part's files share (rexuni5, 8, 9)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef UNIMSG_H
 #define UNIMSG_H

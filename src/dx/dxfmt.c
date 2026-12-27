@@ -1,6 +1,6 @@
 /*
  * dxfmt.c - RetroExtender DirectX: pixel formats, DXT textures, image copies
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include "rexdx.h"
 

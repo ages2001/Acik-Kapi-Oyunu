@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mkrelease.sh - assemble the RetroExtender source+binary release zip
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 VER="${REX_VERSION:-$(grep -m1 -oE '\[[0-9]+\.[0-9]+(\.[0-9]+)?(-[a-z0-9]+)?\]' "$HERE/CHANGELOG.md" | tr -d '[]')}"

@@ -1,7 +1,7 @@
 /*
  * shimapi169.c - RetroExtender shim, batch 169: what MFC42.DLL and Visual
  *                Basic 5 ask for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GetProcessVersion (Windows NT 3.5, 95): the version of Windows a program is
  * made for, the subsystem version in its header.  MFC 4 draws its windows

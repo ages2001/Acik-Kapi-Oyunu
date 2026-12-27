@@ -1,7 +1,7 @@
 /*
  * nsptest.c - the shell's namespace: the desktop folder, My Computer, a
  *             folder of files, through IShellFolder
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     NSPTEST [OUT.TXT]           through REXLDR on Windows NT 3.x (which has no shell of that kind)
  */

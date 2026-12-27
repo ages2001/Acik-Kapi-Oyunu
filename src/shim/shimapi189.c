@@ -1,7 +1,7 @@
 /*
  * shimapi189.c - RetroExtender shim: GetClipBox of a window that reaches over
  *                the edge of the screen, before Windows Vista
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Where every window is drawn on a surface of its own (desktop composition,
  * Windows Vista and later), the clip box of a window's DC is the whole client

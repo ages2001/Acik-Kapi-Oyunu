@@ -1,7 +1,7 @@
 /*
  * shimapi261.c - RetroExtender shim, batch 261: a true-colour view of a
  *                display with fewer than 256 colours
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A VGA display of 16 colours is four planes of one bit: GetDeviceCaps
  * answers BITSPIXEL 1 and PLANES 4, and a bitmap compatible with it has the

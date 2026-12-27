@@ -1,6 +1,6 @@
 /*
  * shimapi147.c - RetroExtender shim, batch 147: "is this machine connected?"
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The network list manager (Windows Vista) is the COM class programs ask
  * whether there is a network and an Internet connection.  Without it Rufus

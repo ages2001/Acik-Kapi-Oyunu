@@ -1,4 +1,4 @@
-/* lentest.c by ages2001: what the functions that fill a buffer answer when it is too small, exact or missing */
+/* lentest.c by the Retro Driver Consortium (initial development: ages2001): what the functions that fill a buffer answer when it is too small, exact or missing */
 #include <windows.h>
 #include <stdio.h>
 static FILE *o; static char a[600]; static WCHAR w[600];

@@ -1,6 +1,6 @@
 /*
  * d3d9.c - RetroExtender DirectX: the Direct3D 9 interfaces
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * One adapter with one device type (HAL), fixed-function vertex and pixel
  * processing.  Not there, and said so: vertex and pixel shaders (caps version

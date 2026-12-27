@@ -1,6 +1,6 @@
 # RetroExtender Compatibility Matrix
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 This document is deliberately honest. RetroExtender raises the ceiling of what
 runs on legacy Windows as far as the hardware and the operating system will
@@ -28,7 +28,7 @@ The REX runtime itself (all of `bin/x86`) is checked to load on NT 3.1, 3.5, 3.5
 
 | Application (version) | NT3.1 | NT3.5x | NT4 | 95 | 98 | ME | 2000 | XP | XP x64 | Notes |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| **Adobe Flash Player 32** (32.0.0.465) | N | N | N | **V** | N | N | N | N | N | Via ages2001's **FLASHWIN** port, packaged by REX (`FLASH32`) with the **WINSIMD 1.3** runtime pack on NT 3.x/4.0/95/98 FE (SSE2 state). Validated on 95 RTM: install, VxD live after restart, SWF plays. |
+| **Adobe Flash Player 32** (32.0.0.465) | N | N | N | **V** | N | N | N | N | N | Via ages2001's **FLASHWIN** port, packaged by REX (`FLASH32`) with the **WINSIMD 1.4** runtime pack on NT 3.x/4.0/95/98 FE (SSE2 state). Validated on 95 RTM: install, VxD live after restart, SWF plays. |
 | **Adobe Flash Player 10** (10.3.183.90) | N | N | N | N | N | N | N | N | N | FLASHWIN `FLASH10`; runs without SSE2, WINSIMD optional (fast path). |
 | **7-Zip** (**26.06**, latest) | S | S | · | S (**V¹** 24.09) | S | · | S | N | N | Unicode-only program. All six export tables check clean after REX (`7ZIP` package): REXUNI *W layer and REXCORE "XP" on 9x; on NT 3.x / 95 RTM the **ReactOS runtime** (comctl32 6 list view / image lists / property sheets, msvcrt, shlwapi) is placed next to it; NT 3.1 gets IAT relocation. ¹ 24.09 validated on real 95 RTM (`docs/img/7zip-win95.png`). |
 | **CPU-Z** (3.02, latest) | S | S | · | S | S | · | S | N | N | `CPUZ` package: GDI+ from the ReactOS runtime where `gdiplus.dll` is missing (all below XP). Its hardware-access kernel driver is an XP-era NT driver: on 9x and NT 3.x/4.0 CPU-Z shows what CPUID and the user-mode queries report. |
@@ -49,7 +49,7 @@ The REX runtime itself (all of `bin/x86`) is checked to load on NT 3.1, 3.5, 3.5
 | **WhatsApp** | – | – | – | – | – | – | – | o | o | The current desktop app is UWP (out of scope); **WhatsApp Web** in Firefox 115 / Supermium is the path. |
 | **Chromium / Supermium** (latest) | – | – | – | – | – | – | – | N | N | Supermium is self-contained for XP (its own `pwrp_k32` layer). Below XP: no modern browser engine. |
 | **MyPal** | – | – | – | – | – | – | – | N | N | XP-class Gecko fork, self-contained. |
-| **Firefox** (**115.45.0 ESR**, the last Firefox line for Windows 7; later ones are Windows 10 only) | **V** | S | · | **V** | S | · | **V** (115.44, 52.9 ESR) | N (52.9) · S (115) | N (52.9) · S (115) | `FF115` package with **REXDW.DLL** (DirectWrite, `docs/DIRECTWRITE.md`), REXFONTS and WINSIMD 1.3. **Windows NT 3.1 - validated on the real internet** (QEMU, through the test host's HTTPS proxy): example.org in Latin / Arabic / Chinese / Cyrillic, MDN (SVG text), Stack Overflow, html5test.co **541 / 588**, css3test.com 54 %, badssl.com and its expired-certificate warning, a public Google Docs document, Wikimedia Commons, OpenStreetMap, Wikipedia, YouTube home page, WhatsApp Web's log-in page; WebM video plays (`docs/img/ff115-nt31-mdn.png`, `-html5test.png`, `-video.png`, `-scripts.png`); IndexedDB, localStorage. **Windows 95 RTM - validated** with local pages (no network card in that test image yet): UI, text in many scripts, colour emoji, SVG text, 19+ minutes without a fault (`docs/img/ff115-win95-emoji.png`). **Windows 2000 - validated** with 115.44 (`docs/img/ff115-win2000.png`) and Firefox 52.9 ESR (`ff52-win2000.png`). **Not available / open**: H.264 and AAC (Firefox decodes them through Media Foundation, which these systems lack; VP8/VP9/AV1/Opus/Vorbis are built in); WebGL (needs Direct3D 9Ex/11); one process only, so no service workers; colour emoji missing on NT 3.1; details and the list of what could not be measured in the test environment in EXAMPLE-FF115.md. NT 3.5x, 98: import-complete, not run yet. NT 4.0, ME: no test image here. |
+| **Firefox** (**115.45.0 ESR**, the last Firefox line for Windows 7; later ones are Windows 10 only) | **V** | S | · | **V** | S | · | **V** (115.44, 52.9 ESR) | N (52.9) · S (115) | N (52.9) · S (115) | `FF115` package with **REXDW.DLL** (DirectWrite, `docs/DIRECTWRITE.md`), REXFONTS and WINSIMD 1.4. **Windows NT 3.1 - validated on the real internet** (QEMU, through the test host's HTTPS proxy): example.org in Latin / Arabic / Chinese / Cyrillic, MDN (SVG text), Stack Overflow, html5test.co **541 / 588**, css3test.com 54 %, badssl.com and its expired-certificate warning, a public Google Docs document, Wikimedia Commons, OpenStreetMap, Wikipedia, YouTube home page, WhatsApp Web's log-in page; WebM video plays (`docs/img/ff115-nt31-mdn.png`, `-html5test.png`, `-video.png`, `-scripts.png`); IndexedDB, localStorage. **Windows 95 RTM - validated** with local pages (no network card in that test image yet): UI, text in many scripts, colour emoji, SVG text, 19+ minutes without a fault (`docs/img/ff115-win95-emoji.png`). **Windows 2000 - validated** with 115.44 (`docs/img/ff115-win2000.png`) and Firefox 52.9 ESR (`ff52-win2000.png`). **Not available / open**: H.264 and AAC (Firefox decodes them through Media Foundation, which these systems lack; VP8/VP9/AV1/Opus/Vorbis are built in); WebGL (needs Direct3D 9Ex/11); one process only, so no service workers; colour emoji missing on NT 3.1; details and the list of what could not be measured in the test environment in EXAMPLE-FF115.md. NT 3.5x, 98: import-complete, not run yet. NT 4.0, ME: no test image here. |
 | **Electron** (electron-legacy **44.10.2**: Chromium 152, Node 24; any Electron application packaged the same way) | **V** | · | · | · | · | · | · | · | · | `ELECTRON` package (EXAMPLE-ELECTRON.md). **Windows NT 3.1 - validated** in QEMU: the self-test application, its menus and pages, tray icon with context menu and balloon (REX notification area), Core Audio endpoints over AUDIONT, the GPU / renderer / network-service processes each started once (`docs/img/electron44-nt31-selftest.png`, `-traymenu.png`, `-balloon.png`). GPU off (no Direct3D 11 / OpenGL), Skia in software. Other systems: in progress. |
 | **VirtualBox** | – | – | – | – | – | – | – | o (4.3.40) | o (4.3.40) | Ring-0 hypervisor driver: no shim path. 4.3.40 is the last officially XP-hosted release (5.1.x reportedly works unofficially). |
 | **VLC media player** | o (0.8) | o (0.8) | o (1.1) | o (1.1) | o (1.1) | o (1.1) | o (2.2.8) | **N/S** (3.0.21) | N/S (3.0.21) | VideoLAN restored Windows XP support in 3.0.x, so **3.0.21** (the current release) runs on XP SP3; REX covers its few Vista/7 imports where present. Below XP the newest that reaches each tier: VLC 2.2.8 (2000), 1.1.11 (NT4/9x/2000), 0.8.6i (NT 3.x/9x). Not a wall — only the version moves with the tier. |
@@ -65,10 +65,10 @@ The REX runtime itself (all of `bin/x86`) is checked to load on NT 3.1, 3.5, 3.5
 
 | Runtime | NT3.1 | NT3.5x | NT4 | 95 | 98 | ME | 2000 | XP | XP x64 | Notes |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
-| SIMD (SSE..AVX) state | V⁴ | ·⁴ | V⁴ | **V** | ·⁴ | N | N | N | N | **WINSIMD 1.3** pack (`MinTier=NT31 MaxTier=NT4`). ⁴ validated by the WINSIMD project itself on NT 3.1/NT 4.0. |
+| SIMD (SSE..AVX) state | V⁴ | ·⁴ | V⁴ | **V** | ·⁴ | N | N | N | N | **WINSIMD 1.4** pack (`MinTier=NT31 MaxTier=NT4`). ⁴ validated by the WINSIMD project itself on NT 3.1/NT 4.0. |
 | .NET 1.0/1.1 | – | – | N | N | N | N | N | N | N | |
 | .NET 2.0–3.5 | – | – | – | P | P | P | N | N | N | 9x via the `dotnet9x` pack. |
-| .NET 4.0 / 4.8 | – | – | – | – | P (4.8) | – | P | N | N | 98: `dotnet48-98` pack; 2000: BlackWingCat extended kernel pack. |
+| .NET 4.0 / 4.8 | – | – | – | – | P (4.8) | – | P | N | N | Through RetroExtender's own .NET support (CLR host, MSCOREE); see STATUS.TXT for what was seen where. |
 | VC++ 2005–2015 | – | – | P | P | P | P | N | N | N | |
 | VC++ 2015–2022 (UCRT, msvcp140 14.3x) | S | S | S | S | S | S | **V** | **S** | N | App-local runtime (`ucrtbase`, `msvcp140`, `vcruntime140` + REX). **Validated on Windows 2000** by Firefox 115 ESR, which is built with exactly this runtime. Older systems: import-complete through REXSHIM (API sets → KERNEL32, Vista thread pool, batch 9–11). |
 | DirectX 9.0c / June 2010 | – | – | – | N | N | N | N | N | N | `dx9` / `dxjun2010` packs. |
@@ -85,7 +85,7 @@ The REX runtime itself (all of `bin/x86`) is checked to load on NT 3.1, 3.5, 3.5
   Programs — the uninstall is the group's Uninstall item, as designed.)
 - **Windows 95 / 98 / ME** — REXUNI (the *W layer), REXSHIM for the NT-only
   kernel/advapi calls, REXCORE version reporting for programs that refuse 9x,
-  runtime packs; validated with Flash 32 (install + WINSIMD 1.3 VxD live + SWF
+  runtime packs; validated with Flash 32 (install + WINSIMD 1.4 VxD live + SWF
   playback) and 7-Zip 24.09 on real 95 RTM.
 - **NT 4.0** — the NT side of the same layers (no test image here; NT 4.0 sits
   between NT 3.51 and 2000 in every export table REX relies on).

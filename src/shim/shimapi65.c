@@ -1,6 +1,6 @@
 /*
  * shimapi65.c - RetroExtender shim, batch 65: languages and countries (REXNLS.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The functions of Windows Vista and later that ask for a language by its name,
  * compare and map text by today's rules, tell of countries, bring Unicode text

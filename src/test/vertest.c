@@ -1,6 +1,6 @@
 /*
  * vertest.c - guest probe: which Windows does a program see?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   VERTEST            writes VERTEST.TXT next to itself
  *

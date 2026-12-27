@@ -1,7 +1,7 @@
 /*
  * rexpri.h - RetroExtender: reads resources.pri, the texts and pictures of a
  *            packaged program (a "Package Resource Index", Windows 8 and later)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The file is a list of sections: names (a tree "Resources/AppName",
  * "Files/Assets/Logo.png"), decisions (which qualifiers the candidates of a

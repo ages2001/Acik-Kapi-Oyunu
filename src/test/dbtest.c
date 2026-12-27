@@ -1,4 +1,4 @@
-/* DBT.EXE by ages2001 (src/test/dbtest.c): a tab control painted through a buffer the way Notepad++ does it (WM_PRINT into a memory DC) */
+/* DBT.EXE by the Retro Driver Consortium (initial development: ages2001) (src/test/dbtest.c): a tab control painted through a buffer the way Notepad++ does it (WM_PRINT into a memory DC) */
 #include <windows.h>
 #include <commctrl.h>
 #include <stdio.h>

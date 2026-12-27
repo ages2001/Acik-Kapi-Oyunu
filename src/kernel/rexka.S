@@ -1,7 +1,7 @@
 /*
  * RetroExtender - REXK.SYS: the parts written in assembly.
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001
  * Licensed under the GNU General Public License version 2.
  *
  * Helpers MSVC-built drivers import from NTOSKRNL.EXE that Windows NT 3.1's

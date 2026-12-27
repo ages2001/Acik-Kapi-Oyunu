@@ -2,7 +2,7 @@
  * shimapi77.c - RetroExtender shim, batch 77: pictures (IPicture) whose
  *               bitmap is a DIB section, as programs written for Windows XP
  *               and later expect
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * OleLoadPicture and OleLoadPicturePath of OLE Automation load a bitmap as a
  * DIB section from Windows XP on: GetObject then gives the address of its

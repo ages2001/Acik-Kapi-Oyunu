@@ -1,6 +1,6 @@
 /*
  * udtest.c - RetroExtender probe: the windows beside a window that is being created
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * UDTEST output-file [show]        (show: each dialog stays for four seconds)
  *

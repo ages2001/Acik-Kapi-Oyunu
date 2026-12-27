@@ -1,6 +1,6 @@
 /*
  * clstest.c - RetroExtender probe: window classes named by their atom
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CLSTEST output-file [REXSHIM.DLL]
  *

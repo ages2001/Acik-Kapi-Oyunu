@@ -1,6 +1,6 @@
 /*
  * shimapi239.c - RetroExtender shim, batch 239: the shell's items and property stores
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows Vista gave the shell's tree of folders a second face: every file,
  * drive and folder is an IShellItem, several of them an IShellItemArray, and

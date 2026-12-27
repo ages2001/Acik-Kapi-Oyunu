@@ -1,6 +1,6 @@
 /*
  * rxmedia.h - REXMEDIA.DLL: what Wine's filters use of RetroExtender's side
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef RXMEDIA_H
 #define RXMEDIA_H

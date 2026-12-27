@@ -1,5 +1,5 @@
 /* propkeys.h - the names of Windows' properties and their keys
- * by ages2001 - made by tools/mkpropk.py (names from the PKEY_ constants of Wine's and mingw-w64's propkey.h, LGPL) */
+ * by the Retro Driver Consortium (initial development: ages2001) - made by tools/mkpropk.py (names from the PKEY_ constants of Wine's and mingw-w64's propkey.h, LGPL) */
 static const struct { G239 f; const char *n; } PROPKEYS[] = {
     { { 0x000214A1UL, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } },
       "Status=9;" },

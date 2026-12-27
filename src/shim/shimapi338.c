@@ -1,7 +1,7 @@
 /*
  * shimapi338.c - RetroExtender shim, batch 338: centred and right-aligned
  *                edit fields of one line
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ES_CENTER and ES_RIGHT work for a field of one line since Windows 98 and
  * Windows 2000.  Windows NT up to 4.0 and Windows 95 know them for fields of

@@ -1,6 +1,6 @@
 /*
  * shimapi202.c - RetroExtender shim, batch 202: functions of the kernel a system has but answers otherwise
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The table of which function is taken over on which system: src/common/rexfix.h.
  *

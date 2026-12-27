@@ -1,6 +1,6 @@
 /*
  * shimapi20.c - RetroExtender missing-API implementations, batch 20
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The classic look of Windows controls, drawn with plain GDI, for hosts
  * whose USER32 has no DrawEdge / DrawFrameControl (NT 3.1; NT 3.5 before SP3):

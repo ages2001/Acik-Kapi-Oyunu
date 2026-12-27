@@ -1,6 +1,6 @@
 /*
  * rnbcrypt.c - REXNET.DLL: the ciphers and keys behind BCRYPT (CNG), on mbed TLS
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's bcrypt_main.c keeps the CNG objects and does the hashes; for
  * encryption, signatures and key agreement it calls this table (GnuTLS in

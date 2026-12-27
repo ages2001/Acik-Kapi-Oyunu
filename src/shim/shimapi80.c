@@ -1,7 +1,7 @@
 /*
  * shimapi80.c - RetroExtender shim, batch 80: window procedures that leave
  *               the stack as they found it on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A window procedure is __stdcall: it removes its four arguments.  Some
  * programs subclass with a function of another convention behind a cast

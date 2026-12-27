@@ -1,6 +1,6 @@
 # Windows NT 3.1: what REX does differently there
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 Windows NT 3.1 (build 511, 1993) is the oldest system RetroExtender targets.
 It runs current programs only after REX has dealt with a handful of loader
@@ -12,7 +12,7 @@ found on a real NT 3.1 installation (QEMU), with the tools in `tools/`.
 | Need | How |
 |------|-----|
 | **512 MB and more RAM** | The UNINTLDR boot loader (ages2001's patched Windows Server 2003 SP2 `NTLDR` 5.2.3790.3959 + its `NTDETECT.COM`) boots NT 3.1 with 1 GB in the test VM. NT 3.1's own `NTLDR` stays on the original disk. |
-| **SSE / SSE2 state** | NT 3.1 does not set CR4.OSFXSR, so SSE code faults. The **WINSIMD 1.3** runtime pack (`PACKS.INI`, `MinTier=NT31`) installs the WINSIMD driver. Validated in the Firefox run: after the restart REXTDRV reports `WSSVC yes` and `GuardFlags=0x3 (XMM guard ACTIVE)`. |
+| **SSE / SSE2 state** | NT 3.1 does not set CR4.OSFXSR, so SSE code faults. The **WINSIMD 1.4** runtime pack (`PACKS.INI`, `MinTier=NT31`) installs the WINSIMD driver. Validated in the Firefox run: after the restart REXTDRV reports `WSSVC yes` and `GuardFlags=0x3 (XMM guard ACTIVE)`. |
 | **Kernel memory for programs of many processes** | All processes of a user share one quota: with 512 MB of RAM 16 MB of paged and 7 MB of nonpaged pool. Chrome 159 with ten processes and 180 threads needs 4.6 and 6.3 MB beside the 1.6 and 2.7 MB of the system; past the limit calls fail with `STATUS_QUOTA_EXCEEDED` (*"The application failed to initialize properly (0xc0000044)"*). The values `PagedPoolQuota` and `NonPagedPoolQuota` (MB, 0: the system's choice) under `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management` raise it from the next start on; 64 and 32 were taken over as they are |
 | **More than 2 GB on one FAT volume** | FAT16 with clusters of 64 KB, at most 4095 MB. NT 3.1 starts from such a volume, CHKDSK finds nothing to complain about and copies compare equal (measured, build 528, 4090 MB). The setup of Office 2007 wants 1573 MB free on it; service packs and current programs unpack as much again. Each small file takes 64 KB. |
 
@@ -139,7 +139,7 @@ them (they are in REXCORE's always-redirected set):
 | No `CP_UTF8` in `MultiByteToWideChar` / `WideCharToMultiByte`. Firefox showed an empty "Firefox" message box: XPCOM could not convert its own path. | REXCORE converts UTF-8 itself when the host refuses the code page. |
 | `CreateThread(..., lpThreadId = NULL)` writes through the NULL pointer (an access violation inside kernel32). | REXCORE passes a local variable. `STACK_SIZE_PARAM_IS_A_RESERVATION` is dropped before NT 5. |
 | `LoadLibraryEx` knows only flags 1, 2 and 8. | `LOAD_LIBRARY_SEARCH_*` are translated (see CHANGELOG 0.3.0). |
-| Firefox's DLL blocklist hooks `ntdll!LdrLoadDll`. On NT 3.1 every `LoadLibrary` then failed, first seen as a delay-load failure of `USER32.dll` (exception `c06d007e`). | `Neuter=mozglue.dll:?DllBlocklist_Initialize@@YAXI@Z` with `NeuterMaxTier=NT35` in the FF115 package. |
+| Firefox's DLL blocklist hooks `ntdll!LdrLoadDll`. On NT 3.1 every `LoadLibrary` then failed, first seen as a delay-load failure of `USER32.dll` (exception `c06d007e`). | `Neuter=mozglue.dll:?DllBlocklist_Initializeages2001YAXI@Z` with `NeuterMaxTier=NT35` in the FF115 package. |
 | No OLE32 at all. Firefox's MTA thread asserts `IsCurrentThreadExplicitMTA()` (`MOZ_RELEASE_ASSERT`, an `int 3` that Dr. Watson reports as "hardcoded breakpoint"). | `ole32.dll` imports go to REXSHIM, which records each thread's `CoInitializeEx` apartment, so `CoGetApartmentType` answers as Windows does. |
 | `VirtualAlloc(MEM_COMMIT)` over pages already committed keeps their old protection (and reports success). Firefox's JIT commits code pages `PAGE_EXECUTE_READ`, re-commits them `PAGE_READWRITE` and writes: an access violation. | REXCORE's `VirtualAlloc` sets the requested protection with `VirtualProtect` afterwards (NT 3.x only). |
 | No message-only windows (`HWND_MESSAGE` parent, Windows 2000+; also missing on NT 4.0 and 9x). Firefox's `nsAppShell::Init` failed, `MOZ_RELEASE_ASSERT(NS_SUCCEEDED(rv))`. | REXCORE's `CreateWindowExA/W` create a hidden, unowned tool window instead. |

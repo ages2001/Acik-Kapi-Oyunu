@@ -1,6 +1,6 @@
 /*
  * rexdwcrt.c - RetroExtender DirectWrite (REXDW.DLL): the C library it needs, and its entry point
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXDW.DLL must load on every Windows from NT 3.1 and 95 on.  Those have
  * no common C runtime DLL (NT 3.1: CRTDLL only; msvcrt.dll came later and

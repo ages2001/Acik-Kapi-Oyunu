@@ -1,6 +1,6 @@
 /*
  * shimapi7.c - RetroExtender missing-API implementations, batch 7
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Calls that later Windows 95 updates (IE 3/4 common controls, the OLE /
  * DCOM95 update) added and that Windows 95 RTM and NT 3.x lack, as imported

@@ -1,6 +1,6 @@
 /*
  * cbotst.c - RetroExtender probe: an owner-drawn combo box with an edit field (CBS_DROPDOWN, CBS_OWNERDRAWFIXED, CBS_HASSTRINGS)
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  *   CBOTST output-file
  *

@@ -1,4 +1,4 @@
-/* hngtest.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* hngtest.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A window that draws its own title bar (its client area is the whole window,
  * as Office 2007 and today's browsers do) takes no message for SECS seconds
  * while a window over it goes away.  What did the system paint, and does the

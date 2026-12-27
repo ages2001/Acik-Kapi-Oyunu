@@ -1,4 +1,4 @@
-msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32, LGPL 2.1 or later
+msvfw32.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/msvfw32, LGPL 2.1 or later
 
 * msvideo_main.c: after the codecs that are installed come the ones in this DLL (msvfw32_media.c).
 * drawdib.c: the pictures go to the screen dithered (msvfw32_screen.c), from plain memory; the colours
@@ -6,7 +6,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
 
 --- a/drawdib.c
 +++ b/drawdib.c
-@@ -29,6 +29,7 @@
+ages2001 -29,6 +29,7 ages2001
  #include "wingdi.h"
  #include "winuser.h"
  #include "vfw.h"
@@ -14,7 +14,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  
  #include "wine/debug.h"
  
-@@ -45,9 +46,6 @@
+ages2001 -45,9 +46,6 ages2001
      BOOL                begun;		/* DrawDibBegin has been called */
      LPBITMAPINFOHEADER  lpbiOut;	/* Output format */
      HIC                 hic;		/* HIC for decompression */
@@ -24,7 +24,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      LPVOID              lpvbits;	/* Buffer for holding decompressed dib */
      HDRAWDIB            hSelf;
      struct tagWINE_HDD* next;
-@@ -144,19 +142,6 @@
+ages2001 -144,19 +142,6 ages2001
  
      whdd->begun = FALSE;
  
@@ -44,7 +44,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      if (whdd->hic) 
      {
          ICDecompressEnd(whdd->hic);
-@@ -164,6 +149,7 @@
+ages2001 -164,6 +149,7 ages2001
          whdd->hic = 0;
      }
  
@@ -52,7 +52,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      whdd->lpvbits = NULL;
  
      return ret;
-@@ -205,7 +191,7 @@
+ages2001 -205,7 +191,7 ages2001
      {
          DWORD size = 0;
  
@@ -61,7 +61,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
          if (!whdd->hic) 
          {
              WARN("Could not open IC. biCompression == 0x%08lx\n", lpbi->biCompression);
-@@ -246,7 +232,7 @@
+ages2001 -246,7 +232,7 ages2001
          DWORD dwSize;
          /* No compression */
          TRACE("Not compressed!\n");
@@ -70,7 +70,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
          {
              /* we don't draw inverted DIBs */
              TRACE("detected inverted DIB\n");
-@@ -260,23 +246,13 @@
+ages2001 -260,23 +246,13 ages2001
          }
      }
  
@@ -98,7 +98,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      }
  
      if (ret) 
-@@ -295,6 +271,7 @@
+ages2001 -295,6 +271,7 ages2001
      {
          if (whdd->hic)
              ICClose(whdd->hic);
@@ -106,7 +106,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
          free(whdd->lpbiOut);
          whdd->lpbiOut = NULL;
      }
-@@ -366,7 +343,7 @@
+ages2001 -366,7 +343,7 ages2001
      if (dxSrc == -1 && dySrc == -1)
      {
          dxSrc = lpbi->biWidth;
@@ -115,7 +115,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      }
      /* If destination dimensions are not specified derive them from source */
      if (dxDst == -1 && dyDst == -1)
-@@ -391,8 +368,10 @@
+ages2001 -391,8 +368,10 ages2001
          else
          {
              /* BI_RGB: lpbi->biSizeImage isn't reliable */
@@ -127,7 +127,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
          }
      }
      if (!(wFlags & DDF_DONTDRAW) && whdd->hpal)
-@@ -403,7 +382,9 @@
+ages2001 -403,7 +382,9 ages2001
           SelectPalette(hdc, whdd->hpal, FALSE);
      }
  
@@ -138,7 +138,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      TRACE("Painting %dx%d at %d,%d from %dx%d at %d,%d -> %d\n",
            dxDst, dyDst, xDst, yDst, dxSrc, dySrc, xSrc, ySrc, ret);
  
-@@ -431,7 +412,22 @@
+ages2001 -431,7 +412,22 ages2001
   */
  BOOL VFWAPI DrawDibChangePalette(HDRAWDIB hdd, int iStart, int iLen, LPPALETTEENTRY lppe)
  {
@@ -164,7 +164,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  
 --- a/mciwnd.c
 +++ b/mciwnd.c
-@@ -32,6 +32,8 @@
+ages2001 -32,6 +32,8 ages2001
  #include "vfw.h"
  #include "digitalv.h"
  #include "commctrl.h"
@@ -173,7 +173,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(mci);
-@@ -58,14 +60,109 @@
+ages2001 -58,14 +60,109 ages2001
      MCIERROR    lasterror;
      WCHAR       return_string[128];
      WORD        active_timer, inactive_timer;
@@ -283,7 +283,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  /***********************************************************************
   *                MCIWndRegisterClass                [MSVFW32.@]
   *
-@@ -203,7 +300,16 @@
+ages2001 -203,7 +300,16 ages2001
      MCIWND_notify_pos(mwi);
  
      if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
@@ -301,7 +301,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  
      if (!(mwi->dwStyle & MCIWNDF_SHOWALL))
          return;
-@@ -256,6 +362,19 @@
+ages2001 -256,6 +362,19 ages2001
      SetWindowTextW(mwi->hWnd, buffer);
  }
  
@@ -321,7 +321,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  static LRESULT MCIWND_Create(HWND hWnd, LPCREATESTRUCTW cs)
  {
      HWND hChld;
-@@ -280,30 +399,27 @@
+ages2001 -280,30 +399,27 ages2001
      mwi->position = -1;
      mwi->zoom = 100;
  
@@ -361,7 +361,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
                                  hWnd, (HMENU)CTL_TRACKBAR, cs->hInstance, 0L);
          TRACE("Get status: %p\n", hChld);
      }
-@@ -334,7 +450,7 @@
+ages2001 -334,7 +450,7 ages2001
              HWND parent = cs->hwndParent;
              if (!parent) parent = GetWindow(hWnd, GW_OWNER);
  
@@ -370,7 +370,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
          }
      }
  
-@@ -357,24 +473,77 @@
+ages2001 -357,24 +473,77 ages2001
          break;
  
      case MCI_MODE_PLAY:
@@ -453,7 +453,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      }
      return 0L;
  }
-@@ -498,6 +667,46 @@
+ages2001 -498,6 +667,46 ages2001
              return 1;
          }
  
@@ -500,7 +500,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      case WM_COMMAND:
          return MCIWND_Command(mwi, wParam, lParam);
  
-@@ -517,9 +726,12 @@
+ages2001 -517,9 +726,12 ages2001
          return 0;
  
      case WM_SIZE:
@@ -516,7 +516,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  
          if (!(mwi->dwStyle & MCIWNDF_NOAUTOSIZEMOVIE))
          {
-@@ -529,7 +741,7 @@
+ages2001 -529,7 +741,7 ages2001
              rc.right = LOWORD(lParam);
              rc.bottom = HIWORD(lParam);
              if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
@@ -525,7 +525,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
              SendMessageW(hWnd, MCIWNDM_PUT_DEST, 0, (LPARAM)&rc);
          }
          MCIWND_notify_size(mwi);
-@@ -663,7 +875,7 @@
+ages2001 -663,7 +875,7 ages2001
              }
  
              if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
@@ -534,7 +534,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
              AdjustWindowRect(&rc, GetWindowLongW(hWnd, GWL_STYLE), FALSE);
              SetWindowPos(hWnd, 0, 0, 0, rc.right - rc.left,
                           rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-@@ -896,7 +1108,7 @@
+ages2001 -896,7 +1108,7 ages2001
              mci_play.dwCallback = (DWORD_PTR)hWnd;
              mci_play.dwFrom = lParam;
              mwi->lasterror = mciSendCommandW(mwi->mci, MCI_PLAY,
@@ -543,7 +543,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
                                               (DWORD_PTR)&mci_play);
              if (mwi->lasterror)
              {
-@@ -918,7 +1130,7 @@
+ages2001 -918,7 +1130,7 ages2001
              mci_play.dwCallback = (DWORD_PTR)hWnd;
              mci_play.dwTo = lParam;
              mwi->lasterror = mciSendCommandW(mwi->mci, MCI_PLAY,
@@ -552,7 +552,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
                                               (DWORD_PTR)&mci_play);
              if (mwi->lasterror)
              {
-@@ -1273,7 +1485,7 @@
+ages2001 -1273,7 +1485,7 ages2001
              rc.bottom = MulDiv(mwi->size.cy, mwi->zoom, 100);
  
              if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
@@ -561,7 +561,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
              AdjustWindowRect(&rc, GetWindowLongW(hWnd, GWL_STYLE), FALSE);
              SetWindowPos(hWnd, 0, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
                           SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-@@ -1300,16 +1512,80 @@
+ages2001 -1300,16 +1512,80 ages2001
          }
  
      case MCIWNDM_SETVOLUME:
@@ -644,7 +644,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      case MCIWNDM_PALETTEKICK:
      case MCIWNDM_OPENINTERFACE:
          FIXME("support for MCIWNDM_ message WM_USER+%d not implemented\n", wMsg - WM_USER);
-@@ -1371,7 +1647,7 @@
+ages2001 -1371,7 +1647,7 ages2001
              GetClientRect(hWnd, &rc);
              rc.bottom = rc.top;
              if (!(mwi->dwStyle & MCIWNDF_NOPLAYBAR))
@@ -655,7 +655,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
                           rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 --- a/msvideo_main.c
 +++ b/msvideo_main.c
-@@ -40,6 +40,7 @@
+ages2001 -40,6 +40,7 ages2001
  #include "commdlg.h"
  #include "vfw.h"
  #include "msvideo_private.h"
@@ -663,7 +663,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
  #include "wine/debug.h"
  #include "wine/list.h"
  
-@@ -290,6 +291,7 @@
+ages2001 -290,6 +291,7 ages2001
              info->fccHandler = ret_handler;
              MultiByteToWideChar(CP_ACP, 0, buf, -1, info->szDriver, ARRAY_SIZE(info->szDriver));
              TRACE("Returning codec %s, driver %s.\n", debugstr_a(name_buf), debugstr_a(buf));
@@ -671,7 +671,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
              return TRUE;
          }
          RegCloseKey(key);
-@@ -322,6 +324,16 @@
+ages2001 -322,6 +324,16 ages2001
              return TRUE;
      }
  
@@ -688,7 +688,7 @@ msvfw32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msvfw32,
      info->fccType = type;
      info->fccHandler = handler;
      WARN("No driver found for codec %s.%s.\n", debugstr_fourcc(type), debugstr_fourcc(handler));
-@@ -495,7 +507,17 @@
+ages2001 -495,7 +507,17 ages2001
  
          hdrv = OpenDriver(codecname, drv32W, (LPARAM)&icopen);
          if (!hdrv)

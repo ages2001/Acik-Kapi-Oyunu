@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkexp.py - export lists from exports.txt and the compiled objects
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     mkexp.py wc  EXPORTS.TXT OUT.EXP OBJ...              Open Watcom (wlink EXPORT lines)
     mkexp.py def NM EXPORTS.TXT DLLNAME OUT.DEF OBJ...   mingw (.def file)

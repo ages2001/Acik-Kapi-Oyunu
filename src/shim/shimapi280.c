@@ -1,6 +1,6 @@
 /*
  * shimapi280.c - REXSHIM batch 280: DirectShow where the system has none
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.x, NT 4.0 and 95 come without DirectShow (ActiveMovie,
  * DirectX Media): CoCreateInstance(CLSID_FilterGraph) finds no class, and a

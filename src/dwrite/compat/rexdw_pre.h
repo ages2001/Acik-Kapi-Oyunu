@@ -1,6 +1,6 @@
 /*
  * rexdw_pre.h - RetroExtender DirectWrite (REXDW): included before every Wine source file
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's dwrite is written against Wine's own Windows headers; REXDW is
  * built with the mingw-w64 ones.  The few names that differ are supplied here.

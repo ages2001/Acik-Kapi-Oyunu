@@ -1,6 +1,6 @@
 /*
  * rexcfg.c - REXCFG.EXE : compatibility settings editor
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   REXCFG <profile.rxp | program.exe>   settings of one application
  *   REXCFG                               asks for the program (an Open dialog)
@@ -13,7 +13,7 @@
  *
  * A portable, shell-independent editor - the same compatibility knobs the
  * REXPROP.DLL property-sheet page exposes, but usable on every tier including
- * the Program Manager hosts.  As in KernelEx, the Windows version a program
+ * the Program Manager hosts.  The Windows version a program
  * is told it runs on can be chosen per program and as a system-wide default;
  * the list holds every DOS-based Windows from 95 on and every NT-based
  * Windows from NT 3.1 to Windows 11.  The dialogs and their profile /

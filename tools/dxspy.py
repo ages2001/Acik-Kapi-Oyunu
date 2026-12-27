@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """dxspy.py - names for the call log of REXDX.DLL (REX_TRACE + REX_DXAPI)
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 usage: python3 -I tools/dxspy.py TRACE.TXT [HEADER-DIR]
 

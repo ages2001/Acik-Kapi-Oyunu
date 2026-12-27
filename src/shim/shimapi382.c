@@ -1,7 +1,7 @@
 /*
  * shimapi382.c - RetroExtender shim, batch 382: the one window station and the
  *                one desktop of Windows 95, 98 and ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * USER32 of these systems exports the window station functions of Windows NT
  * without code: they say "not implemented" (error 120).  Programs go through

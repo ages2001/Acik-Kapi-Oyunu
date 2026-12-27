@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stub9x.py - imports that end on a Windows 9x stub after REX's patch
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/stub9x.py SYSDIR PAYLOAD_DIR [PAYLOAD_DIR ...]
 

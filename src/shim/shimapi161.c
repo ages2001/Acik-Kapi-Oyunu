@@ -1,6 +1,6 @@
 /*
  * shimapi161.c - RetroExtender shim, batch 161: named pipes of Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WaitNamedPipe answers "file not found" at once for a pipe nobody serves.
  * NT 3.1 does so too while no such pipe exists, but not when the server has

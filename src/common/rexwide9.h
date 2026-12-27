@@ -1,6 +1,6 @@
 /*
  * rexwide9.h - the *W functions REX's own DLLs call on Windows 95 / 98 / ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The systems based on DOS export most *W functions only as stubs that say
  * "not implemented".  A program gets REXUNI's in their place when REXLDR

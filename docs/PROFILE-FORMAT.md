@@ -55,7 +55,7 @@ All keys live in the `[RetroExtender]` section.
 
 ### Compatibility mode
 
-As in KernelEx, the reported Windows version can be set **per program**
+The reported Windows version can be set **per program**
 (`CompatMode=` in its profile) and **system-wide** (the default every program
 with `CompatMode=default` gets; value `CompatMode` under
 `HKEY_LOCAL_MACHINE\SOFTWARE\RetroExtender`). The program's own setting

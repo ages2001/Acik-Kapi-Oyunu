@@ -1,6 +1,6 @@
 /*
  * rexinno.h - RetroExtender: the Windows version an Inno Setup installer asks for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Such an installer refuses an older Windows with "This program does not
  * support the version of Windows your computer is running."  What it asks for is

@@ -1,4 +1,4 @@
-wmvcore.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/wmvcore, LGPL 2.1 or later
+wmvcore.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/wmvcore, LGPL 2.1 or later
 
 The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IWMSyncReader.
 
@@ -16,7 +16,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
 
 --- a/async_reader.c
 +++ b/async_reader.c
-@@ -43,6 +43,7 @@
+ages2001 -43,6 +43,7 ages2001
          QWORD start;
          QWORD duration;
          void *context;
@@ -24,7 +24,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      } start;
  };
  
-@@ -60,10 +61,12 @@
+ages2001 -60,10 +61,12 ages2001
  
  struct sample
  {
@@ -38,7 +38,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  };
  
  struct async_reader
-@@ -99,6 +102,26 @@
+ages2001 -99,6 +102,26 ages2001
  
      bool user_clock;
      QWORD user_time;
@@ -65,7 +65,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  };
  
  struct allocator
-@@ -235,32 +258,46 @@
+ages2001 -235,32 +258,46 ages2001
  
      if (!reader->user_clock)
      {
@@ -123,7 +123,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
          SleepConditionVariableCS(&reader->callback_cv, &reader->callback_cs, timeout);
      }
  
-@@ -271,60 +308,149 @@
+ages2001 -271,60 +308,149 ages2001
  {
      IWMReaderCallbackAdvanced *callback_advanced = reader->callback_advanced;
      IWMReaderCallback *callback = reader->callback;
@@ -295,7 +295,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
          LeaveCriticalSection(&reader->callback_cs);
  
          IWMReaderCallback_OnStatus(callback, WMT_END_OF_STREAMING, S_OK,
-@@ -332,16 +458,8 @@
+ages2001 -332,16 +458,8 ages2001
          IWMReaderCallback_OnStatus(callback, WMT_EOF, S_OK,
                  WMT_TYPE_DWORD, (BYTE *)&zero, reader->context);
  
@@ -313,7 +313,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  
          TRACE("Reached end of stream; exiting.\n");
      }
-@@ -377,9 +495,24 @@
+ages2001 -377,9 +495,24 ages2001
                  {
                      reader->context = op->u.start.context;
                      if (SUCCEEDED(hr))
@@ -339,7 +339,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  
                      LeaveCriticalSection(&reader->callback_cs);
                      IWMReaderCallback_OnStatus(reader->callback, WMT_STARTED, hr,
-@@ -392,6 +525,9 @@
+ages2001 -392,6 +525,9 ages2001
                  }
  
                  case ASYNC_OP_STOP:
@@ -349,7 +349,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
                      LeaveCriticalSection(&reader->callback_cs);
                      IWMReaderCallback_OnStatus(reader->callback, WMT_STOPPED, hr,
                              WMT_TYPE_DWORD, (BYTE *)&zero, reader->context);
-@@ -412,6 +548,8 @@
+ages2001 -412,6 +548,8 ages2001
              free(op);
          }
  
@@ -358,7 +358,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
          if (reader->running && list_empty(&reader->async_ops))
              SleepConditionVariableCS(&reader->callback_cv, &reader->callback_cs, INFINITE);
      }
-@@ -433,6 +571,22 @@
+ages2001 -433,6 +571,22 ages2001
          reader->callback_thread = NULL;
      }
  
@@ -381,7 +381,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      LIST_FOR_EACH_ENTRY_SAFE(op, next, &reader->async_ops, struct async_op, entry)
      {
          list_remove(&op->entry);
-@@ -471,6 +625,9 @@
+ages2001 -471,6 +625,9 ages2001
      }
  
      reader->running = true;
@@ -391,7 +391,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      if (!(reader->callback_thread = CreateThread(NULL, 0, async_reader_callback_thread, reader, 0, NULL)))
          goto error;
  
-@@ -678,22 +835,25 @@
+ages2001 -678,22 +835,25 ages2001
  static HRESULT WINAPI WMReader_Start(IWMReader *iface,
          QWORD start, QWORD duration, float rate, void *context)
  {
@@ -421,7 +421,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  
      LeaveCriticalSection(&reader->cs);
  
-@@ -721,16 +881,42 @@
+ages2001 -721,16 +881,42 ages2001
  
  static HRESULT WINAPI WMReader_Pause(IWMReader *iface)
  {
@@ -470,7 +470,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static const IWMReaderVtbl WMReaderVtbl = {
-@@ -788,9 +974,14 @@
+ages2001 -788,9 +974,14 ages2001
  
  static HRESULT WINAPI WMReaderAdvanced_GetUserProvidedClock(IWMReaderAdvanced6 *iface, BOOL *user_clock)
  {
@@ -488,7 +488,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced_DeliverTime(IWMReaderAdvanced6 *iface, QWORD time)
-@@ -808,7 +999,10 @@
+ages2001 -808,7 +999,10 ages2001
          return E_UNEXPECTED;
      }
  
@@ -500,7 +500,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  
      LeaveCriticalSection(&reader->callback_cs);
      WakeConditionVariable(&reader->callback_cv);
-@@ -817,16 +1011,24 @@
+ages2001 -817,16 +1011,24 ages2001
  
  static HRESULT WINAPI WMReaderAdvanced_SetManualStreamSelection(IWMReaderAdvanced6 *iface, BOOL selection)
  {
@@ -531,7 +531,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced_SetStreamsSelected(IWMReaderAdvanced6 *iface,
-@@ -852,16 +1054,24 @@
+ages2001 -852,16 +1054,24 ages2001
  
  static HRESULT WINAPI WMReaderAdvanced_SetReceiveSelectionCallbacks(IWMReaderAdvanced6 *iface, BOOL get_callbacks)
  {
@@ -562,7 +562,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced_SetReceiveStreamSamples(IWMReaderAdvanced6 *iface,
-@@ -877,9 +1087,11 @@
+ages2001 -877,9 +1087,11 ages2001
  static HRESULT WINAPI WMReaderAdvanced_GetReceiveStreamSamples(IWMReaderAdvanced6 *iface, WORD stream_num,
          BOOL *receive_stream_samples)
  {
@@ -577,7 +577,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced_SetAllocateForOutput(IWMReaderAdvanced6 *iface, DWORD output, BOOL allocate)
-@@ -888,6 +1100,8 @@
+ages2001 -888,6 +1100,8 ages2001
  
      TRACE("reader %p, output %lu, allocate %d.\n", reader, output, allocate);
  
@@ -586,7 +586,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      return IWMSyncReader2_SetAllocateForOutput(reader->reader, output, allocate ? reader->allocator : NULL);
  }
  
-@@ -914,6 +1128,8 @@
+ages2001 -914,6 +1128,8 ages2001
  
      TRACE("reader %p, stream_number %u, allocate %d.\n", reader, stream_number, allocate);
  
@@ -595,7 +595,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      return IWMSyncReader2_SetAllocateForStream(reader->reader, stream_number, allocate ? reader->allocator : NULL);
  }
  
-@@ -936,9 +1152,27 @@
+ages2001 -936,9 +1152,27 ages2001
  
  static HRESULT WINAPI WMReaderAdvanced_GetStatistics(IWMReaderAdvanced6 *iface, WM_READER_STATISTICS *statistics)
  {
@@ -626,7 +626,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced_SetClientInfo(IWMReaderAdvanced6 *iface, WM_READER_CLIENTINFO *client_info)
-@@ -950,9 +1184,11 @@
+ages2001 -950,9 +1184,11 ages2001
  
  static HRESULT WINAPI WMReaderAdvanced_GetMaxOutputSampleSize(IWMReaderAdvanced6 *iface, DWORD output, DWORD *max)
  {
@@ -641,7 +641,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced_GetMaxStreamSampleSize(IWMReaderAdvanced6 *iface,
-@@ -974,31 +1210,64 @@
+ages2001 -974,31 +1210,64 ages2001
  
  static HRESULT WINAPI WMReaderAdvanced2_SetPlayMode(IWMReaderAdvanced6 *iface, WMT_PLAY_MODE mode)
  {
@@ -718,7 +718,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced2_GetSaveAsProgress(IWMReaderAdvanced6 *iface, DWORD *percent)
-@@ -1033,17 +1302,52 @@
+ages2001 -1033,17 +1302,52 ages2001
  static HRESULT WINAPI WMReaderAdvanced2_GetOutputSetting(IWMReaderAdvanced6 *iface, DWORD output_num,
          const WCHAR *name, WMT_ATTR_DATATYPE *type, BYTE *value, WORD *length)
  {
@@ -777,7 +777,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI WMReaderAdvanced2_Preroll(IWMReaderAdvanced6 *iface, QWORD start, QWORD duration, float rate)
-@@ -1751,9 +2055,23 @@
+ages2001 -1751,9 +2055,23 ages2001
  
  static HRESULT WINAPI readclock_GetTime(IWMReaderStreamClock *iface, QWORD *now)
  {
@@ -804,7 +804,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI readclock_SetTimer(IWMReaderStreamClock *iface, QWORD when, void *param, DWORD *id)
-@@ -1847,9 +2165,14 @@
+ages2001 -1847,9 +2165,14 ages2001
  
  static HRESULT WINAPI refclock_GetTime(IReferenceClock *iface, REFERENCE_TIME *time)
  {
@@ -822,7 +822,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  static HRESULT WINAPI refclock_AdviseTime(IReferenceClock *iface, REFERENCE_TIME basetime,
-@@ -1922,11 +2245,13 @@
+ages2001 -1922,11 +2245,13 ages2001
          goto failed;
      IWMReader_Release(&object->IWMReader_iface);
  
@@ -840,7 +840,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      *reader = &object->IWMReader_iface;
 --- a/wmvcore.spec
 +++ b/wmvcore.spec
-@@ -1,20 +1,20 @@
+ages2001 -1,20 +1,20 ages2001
  @ stdcall WMCheckURLExtension(wstr)
  @ stdcall WMCheckURLScheme(wstr)
  @ stdcall WMCreateBackupRestorerPrivate(ptr ptr) WMCreateBackupRestorer
@@ -869,7 +869,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  @ stdcall WMIsContentProtected(wstr ptr)
 --- a/wmvcore_main.c
 +++ b/wmvcore_main.c
-@@ -44,13 +44,32 @@
+ages2001 -44,13 +44,32 ages2001
      return winegstreamer_create_wm_sync_reader(NULL, (void **)reader);
  }
  
@@ -903,7 +903,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
      return NS_E_INVALID_NAME;
  }
  
-@@ -82,16 +101,48 @@
+ages2001 -82,16 +101,48 ages2001
      return E_NOTIMPL;
  }
  
@@ -954,7 +954,7 @@ The files are read by REXMEDIA.DLL (src/media, wmvcore_late.c), which has the IW
  }
  
  typedef struct {
-@@ -236,3 +287,61 @@
+ages2001 -236,3 +287,61 ages2001
      *ret = (IWMProfileManager *)&profile_mgr->IWMProfileManager2_iface;
      return S_OK;
  }

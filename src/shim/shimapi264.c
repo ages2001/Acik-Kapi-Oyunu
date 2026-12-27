@@ -1,7 +1,7 @@
 /*
  * shimapi264.c - RetroExtender shim, batch 264: \Device\Afd, the way newer
  *                programs wait for many sockets
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs that wait for sockets through a completion port do it, since about
  * 2015, by asking the driver below Winsock itself: NtCreateFile on

@@ -1,7 +1,7 @@
 /*
  * shimapi50.c - RetroExtender shim: the shell's item identifiers, file
  *               information and folder browser for Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1, 3.5 and 3.51 have Program Manager and File Manager, not
  * the Windows 95 shell: their SHELL32 knows no item identifier lists

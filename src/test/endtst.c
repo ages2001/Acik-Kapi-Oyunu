@@ -1,4 +1,4 @@
-/* endtst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* endtst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A process that ends while its threads come and go ends every time: 60 of
  * them one after the other, each with six threads that start and end others,
  * and ExitProcess in the middle of it.  Run it through REXLDR (before

@@ -1,7 +1,7 @@
 /*
  * shimapi400.c - RetroExtender shim, batch 400: a question asked hundreds of
  *                times for one picture
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.x keeps the windows in another process (CSRSS): each
  * GetForegroundWindow sends it a message and waits for the answer, and the

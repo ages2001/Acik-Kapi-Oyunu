@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkovr.py - the list of REXSHIM's take-over questions
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/mkovr.py OUT.h           (build.sh calls it; OUT.h is only written when it changes)
 

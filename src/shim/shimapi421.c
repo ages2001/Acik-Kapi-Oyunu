@@ -1,6 +1,6 @@
 /*
  * shimapi421.c - RetroExtender shim, batch 421: what the C++/CX and .NET runtimes ask for besides the classes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  ResolveDelayLoadedAPI, ResolveDelayLoadsFromDll,
  *             QueryOptionalDelayLoadedAPI (Windows 8 and 10: the compiler's

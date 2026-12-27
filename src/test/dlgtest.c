@@ -1,6 +1,6 @@
 /* dlgtest.c - does the host understand the extended resource formats?
  *
- * by ages2001 (RetroExtender test)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test)
  *
  * Builds a DLGTEMPLATEEX (DIALOGEX) and a classic DLGTEMPLATE with the same
  * three controls and a MENUEX and a classic menu template in memory and gives

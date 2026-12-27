@@ -1,6 +1,6 @@
 /*
  * shimapi57.c - RetroExtender shim, batch 57: asynchronous transfers on REXSHIM's own completion ports; cancelling them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  CancelIo CancelIoEx (shimapi11.c and shimapi9.c had them)
  *   ntdll     NtCancelIoFileEx

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mktz.py SYSTEM.REG > src/shim/shimtz.h : the time zones of today's Windows as a C table
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 SYSTEM.REG is the machine's part of a Wine prefix ("wineboot -i" makes one):
 Wine writes the zones there under Software\\Microsoft\\Windows NT\\CurrentVersion\\
@@ -47,7 +47,7 @@ for n, z in sorted(Z.items()):
     assert z["Dlt"] == (std or n.replace("Standard", "Daylight")), n
     rows.append('{ "%s", "%s", "%s", %s, %d, %d, %d }' % (n, std, z["Display"].replace('"', '\\"'), rule(z["tzi"]), at, len(dyn) - at, ys[-1] if ys else 0))
 print("""/* shimtz.h - the time zones of today's Windows (for shimapi214.c); written by tools/mktz.py, do not edit
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * name of the zone and of its standard time (the daylight time's name has
  * "Daylight" for "Standard"), another name of the standard time, what is

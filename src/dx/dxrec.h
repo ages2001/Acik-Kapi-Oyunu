@@ -1,6 +1,6 @@
 /*
  * dxrec.h - RetroExtender DirectX: a recorded picture (dxrec.c writes it, src/test/d9play.c plays it)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef DXREC_H
 #define DXREC_H

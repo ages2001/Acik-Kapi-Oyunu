@@ -1,6 +1,6 @@
 /*
  * rexdx.h - RetroExtender DirectX (REXDX.DLL): what its parts share
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXDX is DirectX for the Windows versions that have none (Windows NT 3.x,
  * Windows 95 before anybody installed it) or an older one (NT 4.0 ends at

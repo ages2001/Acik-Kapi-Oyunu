@@ -1,4 +1,4 @@
-REXDW.DLL - DirectWrite for Windows versions before Windows 7 (RetroExtender, by ages2001)
+REXDW.DLL - DirectWrite for Windows versions before Windows 7 (RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
 
 Built by tools/mkdwrite.sh from:
 

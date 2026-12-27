@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkrexk.py - REXK.SYS's export table from src/kernel/rexk_names.txt
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkrexk.py OUTDIR
 

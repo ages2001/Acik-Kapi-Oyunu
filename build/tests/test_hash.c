@@ -1,5 +1,5 @@
 /* test_hash.c - host-side check of src/shim/rexhash.h against known vectors
- * by ages2001;  cc -I src/shim build/tests/test_hash.c && ./a.out */
+ * by the Retro Driver Consortium (initial development: ages2001);  cc -I src/shim build/tests/test_hash.c && ./a.out */
 #include <stdio.h>
 #include "rexhash.h"
 static int t(int alg, const char *msg, unsigned long rep, const char *hex)

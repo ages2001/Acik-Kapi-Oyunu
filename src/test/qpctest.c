@@ -1,6 +1,6 @@
 /*
  * qpctest.c - RetroExtender probe: does the performance counter go back?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * QPCTEST output-file [raw]
  *

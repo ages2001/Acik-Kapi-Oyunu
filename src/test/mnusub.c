@@ -1,6 +1,6 @@
 /*
  * mnusub.c - RetroExtender probe: does a popup keep its submenu when its item is changed?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * MNUSUB output-file
  *

@@ -1,6 +1,6 @@
 /*
  * shimapi23.c - REXSHIM batch 23: SystemParametersInfo
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SystemParametersInfo grew with every Windows version, and a query the
  * running system does not know simply fails.  Measured on NT 3.1

@@ -1,6 +1,6 @@
 /* rexshim.rc - REXSHIM.DLL's resources: the shell icons for NT 3.x
  * (tools/mkshellico.py; SHGFI_ICONLOCATION points here, shimapi50.c).
- * The order is the ExtractIcon index.  by ages2001 */
+ * The order is the ExtractIcon index.  by the Retro Driver Consortium (initial development: ages2001) */
 1 ICON "RXFOLDER.ICO"
 2 ICON "RXFOPEN.ICO"
 3 ICON "RXDOC.ICO"

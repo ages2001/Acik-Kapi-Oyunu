@@ -1,6 +1,6 @@
 /*
  * dbghelp_late.c - what Wine's DBGHELP.DLL finds in Wine's KERNEL32 only
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Debug information of GCC / Clang names source files the Unix way; Wine
  * turns such a name into a drive letter's.  Here the name is given as it is.

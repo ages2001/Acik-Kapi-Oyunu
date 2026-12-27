@@ -1,6 +1,6 @@
 /*
  * shim171.c - RetroExtender: the functions of batch 171 (src/shim/shimapi171.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SHIM171 REXSHIM.DLL
  */

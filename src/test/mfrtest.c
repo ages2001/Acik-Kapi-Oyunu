@@ -1,5 +1,5 @@
 /* mfrtest.c - Media Foundation's source reader (REXSHIM batch 422, or the system's)
- * by ages2001 (RetroExtender test):  MFRTEST [-log FILE] FILE...
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test):  MFRTEST [-log FILE] FILE...
  * Reads every stream of every file to its end and tells the form, the length, the sum of what came; then jumps to the
  * middle; then the same with a callback.  WAVE files are compared with their own bytes. */
 #define COBJMACROS

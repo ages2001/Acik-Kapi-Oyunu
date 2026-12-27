@@ -1,6 +1,6 @@
 /*
  * rnwin.c - REXNET.DLL: common controls, taken when they are needed
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Only CRYPTUI's dialogs use COMCTL32.  Windows NT 3.x has one without image
  * lists and property sheets; a program started through RetroExtender has the

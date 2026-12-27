@@ -1,7 +1,7 @@
 /*
  * rexlegacy.h - helpers that keep REX's own binaries loadable on the oldest
  * targets (Windows NT 3.1 and Windows 95 RTM).
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * tools/tiercheck.py checks every REX binary against the real export tables
  * of NT 3.1 / 95 RTM / 98 FE / 2000.  A few common Win32 calls are absent on

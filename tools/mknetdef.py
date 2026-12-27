@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mknetdef.py - the exports of REXNET.DLL, from the .spec files of the Wine modules in it
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     mknetdef.py list SPEC_DIR                     name, DLL, argument bytes of every function
     mknetdef.py def  SPEC_DIR NM OUT.DEF OUT.KEEP OBJ...   (tools/mknet.sh, at link time)

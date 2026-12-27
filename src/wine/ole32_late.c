@@ -1,6 +1,6 @@
 /*
  * ole32_late.c - OLE32.DLL made of three of Wine's modules, and functions it needs seldom
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine 11 keeps COM itself in COMBASE.DLL and structured storage in COML2.DLL,
  * and OLE32.DLL forwards to them, as Windows does since 8 and 10.  Windows NT

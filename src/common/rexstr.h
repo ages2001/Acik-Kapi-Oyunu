@@ -1,6 +1,6 @@
 /*
  * rexstr.h - small string / path helpers (8.3-aware)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef REXSTR_H
 #define REXSTR_H

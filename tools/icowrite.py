@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """icowrite.py - write Windows icon files every Windows from NT 3.1 on can draw
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     from icowrite import write_ico
     write_ico(path, rgba_image, deep=(48, 32, 16), flat=(32, 16))

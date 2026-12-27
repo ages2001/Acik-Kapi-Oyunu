@@ -1,5 +1,5 @@
 // svctest.cpp - classes of REXWRT.DLL that answer questions, without a package:  SVCTEST [FILE]
-// by ages2001 (RetroExtender test; built by tools/mkwebtest.sh CPPWINRT_INCLUDE svctest)
+// by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test; built by tools/mkwebtest.sh CPPWINRT_INCLUDE svctest)
 #include <windows.h>
 #include <stdio.h>
 #include <string>

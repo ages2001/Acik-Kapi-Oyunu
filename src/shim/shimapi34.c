@@ -1,6 +1,6 @@
 /*
  * shimapi34.c - RetroExtender shim: TaskDialog and TaskDialogIndirect
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The task dialog is COMCTL32 6.10 (Vista).  Programs for Windows 7 show
  * their message boxes with it (Electron's dialog.showMessageBox and

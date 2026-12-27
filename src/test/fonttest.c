@@ -1,6 +1,6 @@
 /*
  * fonttest.c - guest probe: what the host's GDI says about font data
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   FONTTEST [FACE] [FILE.TTF [FACE-IN-FILE]]     writes FONTTEST.TXT to the current directory
  *

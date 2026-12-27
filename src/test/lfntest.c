@@ -1,7 +1,7 @@
 /*
  * lfntest.c - LFNTEST.EXE: long file names on a drive that keeps 8.3 ones
  *             (Windows NT 3.1's FAT, REXSHIM's shimapi90.c / 26 / 164)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   LFNTEST X:\DIR [FILES]       works in X:\DIR\LFN Test Folder (removed again)
  *

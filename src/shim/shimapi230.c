@@ -1,6 +1,6 @@
 /*
  * shimapi230.c - RetroExtender shim, batch 230: devices - their properties, lists, drivers to choose from, HID
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   setupapi / cfgmgr32
  *     SetupDiGetDevicePropertyW SetupDiGetDevicePropertyKeys CM_Get_DevNode_PropertyW     (Windows Vista)

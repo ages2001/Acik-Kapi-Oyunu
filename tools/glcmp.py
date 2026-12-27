@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """glcmp.py A B [SHOW] - compares two files of GLCMP.EXE (src/test/glcmp.c) scene by scene
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 Prints how many pixels differ and the SHOW (12) worst scenes with their state.
 Differences that are Mesa's: colours without perspective correction, a flat

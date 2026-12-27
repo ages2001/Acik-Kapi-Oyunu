@@ -1,4 +1,4 @@
-/* rexldr.rc - resources for REXLDR.EXE (by ages2001) */
+/* rexldr.rc - resources for REXLDR.EXE (by the Retro Driver Consortium (initial development: ages2001)) */
 #include <winver.h>
 1 ICON "REXAPP.ICO"
 1 VERSIONINFO
@@ -11,14 +11,14 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName",      "ages2001"
+      VALUE "CompanyName",      "Retro Driver Consortium"
       VALUE "FileDescription",  "RetroExtender Launcher"
       VALUE "FileVersion",      "1.0"
       VALUE "InternalName",     "REXLDR"
       VALUE "OriginalFilename", "REXLDR.EXE"
       VALUE "ProductName",      "RetroExtender"
       VALUE "ProductVersion",   "1.0"
-      VALUE "LegalCopyright",   "Copyright (C) 2026 ages2001"
+      VALUE "LegalCopyright",   "Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001"
     END
   END
   BLOCK "VarFileInfo"

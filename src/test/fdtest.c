@@ -1,6 +1,6 @@
 /*
  * fdtest.c - the Open dialog three ways, and why one does not come up
- * by ages2001 (RetroExtender)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender)
  *
  *   FDTEST [-]a|w|c|s ...  (-: without the common controls)
  *    a: GetOpenFileNameA, w: GetOpenFileNameW, c: the COM

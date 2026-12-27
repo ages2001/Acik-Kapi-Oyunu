@@ -1,6 +1,6 @@
 /*
  * dxfix.h - RetroExtender DirectX: 64-bit products and quotients of whole numbers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * What the rasteriser needs of the 386's wide multiplication and division.
  * C has no words for "the upper half of a product", and Open Watcom calls its

@@ -1,7 +1,7 @@
 /*
  * shimapi184.c - RetroExtender shim: section names and structures of
  *                profile (.INI) files
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GetPrivateProfileSectionNames and Get / WritePrivateProfileStruct came with
  * Windows 95 / NT 4.0 (measured on NT 3.1: not exported; Notepad++'s

@@ -1,6 +1,6 @@
 /*
  * rexsetup.c - REXSETUP.EXE : OS-aware application installer
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   REXSETUP [package.ini] [install-dir]
  *
@@ -1326,7 +1326,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     name   = rex_ini_get(pkg, "Package", "Name", "Application");
     appId  = rex_ini_get(pkg, "Package", "AppId", "REXAPP");
     ver    = rex_ini_get(pkg, "Package", "Version", REX_VER_STR);
-    pub    = rex_ini_get(pkg, "Package", "Publisher", "ages2001 / RetroExtender");
+    pub    = rex_ini_get(pkg, "Package", "Publisher", "Retro Driver Consortium");
     exeRel = rex_ini_get(pkg, "Package", "AppExe", "APP.EXE");
     iconRel= rex_ini_get(pkg, "Package", "Icon", "");
     scName = rex_ini_get(pkg, "Package", "ShortcutName", name);
@@ -1710,7 +1710,7 @@ bind:
                         if (rex_ini_get_bool(pkg, "Package", "CfgPick", 0)) wsprintfA(cfgcmd, "%s%s%s", qc, cfg, qc);
                         else wsprintfA(cfgcmd, "%s%s%s %s%s%s", qc, cfg, qc, qp, profile, qp);
                         wsprintfA(cfgname, "%.70s Compatibility", scName);
-                        rex_progman_additem(cfgcmd, cfgname, cfg, 0);
+                        rex_progman_additem(cfgcmd, cfgname, *iconapp ? pa : cfg, 0);   /* (cfg has 32 bit icons too) */
                     }
                 }
                 rex_progman_additem(pmuncmd, unname, pu, 0);

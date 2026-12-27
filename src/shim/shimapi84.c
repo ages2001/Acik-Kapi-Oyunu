@@ -1,7 +1,7 @@
 /*
  * shimapi84.c - RetroExtender shim, batch 84: UTF-8 text streamed into a
  *               RichEdit control
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RichEdit 4.1 (MSFTEDIT, Windows XP SP1+) reads plain text that starts
  * with a UTF-8 byte-order mark (EF BB BF) as UTF-8.  The RichEdit of the

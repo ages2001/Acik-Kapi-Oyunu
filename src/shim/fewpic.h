@@ -1,6 +1,6 @@
 /*
  * fewpic.h - pictures on a display of 16 or 256 colours
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On such a display REXSHIM gives every pixel the one of the sixteen colours
  * (of 256 the twenty the system keeps) that looks most like it (shimapi17.c).

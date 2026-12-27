@@ -1,7 +1,7 @@
 /*
  * faudio_late.c - what FAudio (XAUDIO2, XACTENGINE, XAPOFX) takes from Media
  *                 Foundation, found when a WMA sound is played
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Only the decoder of WMA sounds needs these; it makes the decoder object
  * first (CoCreateInstance) and gives up when there is none, so that a system

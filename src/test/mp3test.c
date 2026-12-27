@@ -1,7 +1,7 @@
 /*
  * mp3test.c - MP3TEST.EXE: MPEG layer 3 through the Audio Compression Manager,
  *             the way players and games do it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   MP3TEST [-dll NAME] IN.MP3 OUT.WAV [bytes per call [rate [bits [channels]]]]
  *

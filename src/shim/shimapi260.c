@@ -1,7 +1,7 @@
 /*
  * shimapi260.c - RetroExtender shim, batch 260: IPv6 sockets where the
  *                system has IPv4 only
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Since Windows Vista a program may take for granted that a socket of the
  * family AF_INET6 can be made, also on a computer without any IPv6 network:

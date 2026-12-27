@@ -1,6 +1,6 @@
 /* lvtest.c - does a report-mode list view show its labels?
  *
- * by ages2001 (RetroExtender test)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test)
  *
  * An ANSI program in the style of a VCL application: list views in report
  * mode whose labels and images are supplied through LVN_GETDISPINFOA, one of

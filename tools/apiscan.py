@@ -2,7 +2,7 @@
 """apiscan.py - which Windows functions do today's programs need, and which of
 them do the old systems and RetroExtender not have?
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     apiscan.py scan [--id ID --name N --version V --kind K --url U --sha256 H] PATH...
                                      unpack (archives, installers), read every

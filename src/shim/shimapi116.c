@@ -1,7 +1,7 @@
 /*
  * shimapi116.c - RetroExtender shim: the registry of "another" computer that
  *                is this one
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RegConnectRegistryA/W with a name that means the computer itself (NULL, ".",
  * "\\.", its own name): programs written for several computers ask for their

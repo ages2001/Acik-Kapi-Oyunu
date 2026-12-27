@@ -1,4 +1,4 @@
-/* SB.EXE by ages2001 (src/test/sbtest.c): SS_BITMAP: how the picture lies in a static control that is not as large as it */
+/* SB.EXE by the Retro Driver Consortium (initial development: ages2001) (src/test/sbtest.c): SS_BITMAP: how the picture lies in a static control that is not as large as it */
 #include <windows.h>
 #include <stdio.h>
 #ifndef STM_SETIMAGE

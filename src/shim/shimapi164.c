@@ -1,7 +1,7 @@
 /*
  * shimapi164.c - RetroExtender shim, batch 164: long file names on Windows
  *                NT 3.1 for the other functions that take a file's path
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * shimapi90.c keeps long names on NT 3.1's FAT drives and shimapi26.c hands
  * the short ones to CreateFile, DeleteFile, FindFirstFile and so on.  A path

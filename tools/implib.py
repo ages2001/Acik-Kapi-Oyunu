@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """implib.py DEF OUT.a DLLTOOL - import library of a DLL built by tools/mkwine.sh
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 Its .def file says  name=symbol@bytes ; a program calls symbol@bytes and the
 DLL exports name: dlltool wants that as  symbol@bytes  with --kill-at, and

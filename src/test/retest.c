@@ -1,6 +1,6 @@
 /*
  * retest.c - RetroExtender probe: a RichEdit 2.0 control
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RETEST output-file
  *

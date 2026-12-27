@@ -1,6 +1,6 @@
 /*
  * shimapi150.c - RetroExtender shim, batch 150: pop-up menus on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TrackPopupMenu(Ex) of NT 3.x against what programs since Windows 95 expect:
  *

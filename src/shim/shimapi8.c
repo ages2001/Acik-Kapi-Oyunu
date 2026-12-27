@@ -1,6 +1,6 @@
 /*
  * shimapi8.c - RetroExtender missing-API implementations, batch 8
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * kernel32 / advapi32 calls that Windows 9x and NT 3.x lack outright (no
  * stub at all, so a static import stops the program from loading):

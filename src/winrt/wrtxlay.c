@@ -1,6 +1,6 @@
 /*
  * wrtxlay.c - RetroExtender's Windows Runtime: XAML - the tree of elements, layout, drawing
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * An element's size comes in two steps, as in Windows: each says how much
  * room it wants (measure), then gets a place (arrange).  Drawing is done with

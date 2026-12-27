@@ -1,6 +1,6 @@
 /*
  * wrtxml.c - RetroExtender's Windows Runtime: Windows.Data.Xml.Dom, and the templates of tiles, toasts and badges
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A document is a tree of XN; the objects a program holds are handed out for
  * its nodes when they are asked for (the same one for the same node as long

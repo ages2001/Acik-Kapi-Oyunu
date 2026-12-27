@@ -1,7 +1,7 @@
 /*
  * fhtest.c - guest probe: files by handle, fibre-local storage, threads' names, power settings,
  * what is told of a system without composition, themes, large files, debugger
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     FHTEST.EXE OUT [REXSHIM.DLL]        (see rxt.h; shimapi207.c, shimapi208.c)
  *

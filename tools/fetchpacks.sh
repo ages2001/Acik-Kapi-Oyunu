@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # fetchpacks.sh - download the GitHub-released runtime-pack payloads into
 # runtime/<id>/ so REXSETUP's apply_packs() can run them on the target.
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # RetroExtender does not redistribute these third-party binaries; this script
 # fetches each from its own GitHub release at build/package time.  DirectX's
@@ -39,12 +39,6 @@ echo "[*] OpenGL 3.x for OPENGL32.DLL (Mesa 24, MSYS2's 32-bit build)"
 echo "[*] .NET Framework 2.0-3.5 for Windows 9x (itsmattkc/dotnet9x)"
 get dotnet9x "https://github.com/itsmattkc/dotnet9x/releases/download/continuous/dotnet9x.exe" \
     dotnet9x.exe
-
-echo "[*] .NET Framework 4.8 for Windows 98 (11EJDE11/dotnet48-win98)"
-# the dotnet48-win98 payload is produced from that repo's build; clone + build
-# it there, or drop its installer into runtime/dotnet48-98/.
-[ -n "${DOTNET48_URL:-}" ] && get dotnet48-98 "$DOTNET48_URL" "$(basename "$DOTNET48_URL")" || \
-    echo "  (set DOTNET48_URL to its release asset, or build from 11EJDE11/dotnet48-win98)"
 
 echo "[*] DirectX End-User Runtime June 2010 (Microsoft)"
 [ -n "${DXJUN2010_URL:-}" ] && get dxjun2010 "$DXJUN2010_URL" directx_Jun2010_redist.exe || \

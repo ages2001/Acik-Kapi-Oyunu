@@ -1,6 +1,6 @@
 /*
  * windowscodecs_late.c - what Wine 11.0's WINDOWSCODECS.DLL leaves out
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Five functions of Windows that are only names in Wine's list: the two
  * string enumerator calls WPF makes (BitmapMetadata), and the three about

@@ -1,6 +1,6 @@
 /*
  * wine/unixlib.h - REXNET.DLL: the "Unix library" of a Wine module is mbed TLS here
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * In Wine these calls leave Windows code for a library of the host system
  * (GnuTLS).  In REXNET each module's table of functions is written on

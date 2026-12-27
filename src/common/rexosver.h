@@ -1,6 +1,6 @@
 /*
  * rexosver.h - RetroExtender: the Windows versions a program can be told it runs on
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * One table for every part that deals with the "compatibility mode":
  *

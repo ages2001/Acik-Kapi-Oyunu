@@ -1,6 +1,6 @@
 /*
  * shimapi326.c - RetroExtender shim, batch 326: a program is told when a disk or stick comes or goes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32  RegisterDeviceNotificationA/W UnregisterDeviceNotification
  *

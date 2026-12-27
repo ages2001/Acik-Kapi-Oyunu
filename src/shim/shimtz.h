@@ -1,5 +1,5 @@
 /* shimtz.h - the time zones of today's Windows (for shimapi214.c); written by tools/mktz.py, do not edit
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * name of the zone and of its standard time (the daylight time's name has
  * "Daylight" for "Standard"), another name of the standard time, what is

@@ -1,7 +1,7 @@
 /*
  * origtest.c - ORIGTEST.EXE: files REX prepared in place, read, copied, moved
  *              and deleted (src/shim/shimapi167.c).  Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ORIGTEST FOLDER REXSHIM.DLL PROGRAM.EXE
  *

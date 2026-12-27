@@ -1,7 +1,7 @@
 /*
  * catest.c - CATEST.DLL: custom actions of a Windows Installer package that end
  *            in an exception, and one that has to run after them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Built with mingw-w64 (no C runtime):
  *   i686-w64-mingw32-gcc -shared -Os -s -o CATEST.DLL catest.c -Wl,--kill-at

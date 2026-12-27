@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mksnd.sh FOLDER - what soundapp needs: three sound files (needs ffmpeg) and the import library of XAUDIO2_9.DLL
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 set -eu
 D="$1"; mkdir -p "$D"
 ffmpeg -v error -y -f lavfi -i "sine=frequency=440:duration=3:sample_rate=44100" -f lavfi -i "sine=frequency=660:duration=3:sample_rate=44100" -filter_complex "[0][1]amerge=inputs=2" -c:a pcm_s16le "$D/a.wav"

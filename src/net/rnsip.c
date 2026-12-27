@@ -1,6 +1,6 @@
 /*
  * rnsip.c - REXNET.DLL: the signed file types besides programs, and what their hashes cover
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's WINTRUST checks the hash of a program only; of a cabinet, a Windows
  * Installer package or a file named in a catalog it checks that somebody

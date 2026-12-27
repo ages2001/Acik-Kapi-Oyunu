@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tiercheck.py - will this PE load on each legacy Windows?
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 Checks every import of a PE file against the real export tables of the system
 DLLs of each target OS (tools/osexp/<os>.gz: every PE32 DLL in the system

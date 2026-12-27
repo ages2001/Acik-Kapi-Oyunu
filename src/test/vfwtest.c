@@ -1,7 +1,7 @@
 /*
  * vfwtest.c - VFWTEST: films and sounds by the older interfaces: Video for
  *             Windows (AVIFile, DrawDib), MCI, the ACM
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   VFWTEST FILE.AVI [/log:FILE] [/snap:N,N...] [/size:WxH] [/best]
  *        AVIFileOpen, AVIStreamGetFrame and DrawDibDraw, at the film's own

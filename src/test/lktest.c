@@ -1,6 +1,6 @@
 /*
  * lktest.c - LKTEST.EXE: what the installer-side host checks see (test tool, not shipped)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     LKTEST <dll> <name> [<name> ...]   GetModuleHandle / system-folder load of
  *                                         <dll>, then GetProcAddress of each name:

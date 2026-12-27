@@ -1,6 +1,6 @@
 /*
  * wdbg.c - Wine's debug channels in the DLLs tools/mkwine.sh builds
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The same as in REXNET.DLL (src/net/compat/wine/debug.h): ERR, FIXME and
  * WARN go to the file REX_TRACE names, one line each, TRACE only in a DLL

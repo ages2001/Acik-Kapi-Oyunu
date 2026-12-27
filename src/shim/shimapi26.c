@@ -1,6 +1,6 @@
 /*
  * shimapi26.c - RetroExtender shim: device-syntax paths ("\\?\C:\dir\file")
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs prefix a path with "\\?\" to hand it to the system unparsed
  * (Firefox does it for everything below its profile's "storage" directory).
@@ -46,6 +46,7 @@
 #include "shimhost.h"
 #include "rexlegacy.h"
 #include "rexvol.h"
+#include "rexkeep.h"
 #include "rexftr.h"
 
 #define REXAPI
@@ -647,7 +648,9 @@ static BOOL moved26(BOOL r, const WCHAR *a, const WCHAR *b, const WCHAR *d, DWOR
     return r;
 }
 REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { BOOL r; PW(a, s); NW(b, d); r = moved26(MoveFileW(a_, b_), a_, b_, d, 0); if (r) rexsh_cpl_put(b_); return r; }
-REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { BOOL r; PW(a, s); NW(b, d); r = moved26(MoveFileExW(a_, b_, fl), a_, b_, d, fl); if (r && !(fl & 4)) rexsh_cpl_put(b_); return r; }
+REX_KEEP(keep26w, WCHAR, WIN32_FIND_DATAW, FindFirstFileW, lstrlenW, lstrcmpiW)
+REX_KEEP(keep26a, char, WIN32_FIND_DATAA, FindFirstFileA, lstrlenA, lstrcmpiA)
+REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { BOOL r; WCHAR k[MAX_PATH]; PW(a, s); NW(b, d); r = moved26(MoveFileExW(a_, (fl & 5) == 1 && keep26w(b_, k, MAX_PATH) ? k : b_, fl), a_, b_, d, fl); if (r && !(fl & 4)) rexsh_cpl_put(b_); return r; }
 /* a file onto itself: refused (NT 3.1 answers that it was copied; measured with Wine's file test) */
 int rexsh_same_file(LPCWSTR s, LPCWSTR d);                                     /* shimapi218.c */
 /* The store of side-by-side assemblies, <Windows>\winsxs with its folders
@@ -684,7 +687,7 @@ REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 {
     WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
     if (WIDE26(ws, s) && (!d || WIDE26(wd, d))) return rex_MoveFileExW(ws, d ? wd : NULL, fl);
-    { PA(a, s); NA(b, d); return MoveFileExA(a_, b_, fl); }
+    { char k[MAX_PATH]; PA(a, s); NA(b, d); return MoveFileExA(a_, (fl & 5) == 1 && keep26a(b_, k, MAX_PATH) ? k : b_, fl); }
 }
 REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
 {

@@ -1,6 +1,6 @@
 /*
  * shimapi321.c - RetroExtender shim, batch 321: the devices of Windows NT 3.x / 4.0, and what a disk is
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Where the facts come from (rexdevs.h says what is made of them):
  *   PCI functions            REXK.SYS reads them (IOCTL_REXK_PCILIST)

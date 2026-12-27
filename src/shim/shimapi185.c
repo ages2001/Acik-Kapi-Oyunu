@@ -1,7 +1,7 @@
 /*
  * shimapi185.c - RetroExtender shim: wsprintf and wvsprintf with the formats
  *                of later systems
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * USER32's wsprintf family learned %p, %I64d / %I64u / %I64x, %I32d and %Id
  * with Windows 2000 / XP.  Older ones print the letters (measured on NT 3.1:

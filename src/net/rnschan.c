@@ -1,6 +1,6 @@
 /*
  * rnschan.c - REXNET.DLL: SChannel's TLS, on mbed TLS
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * secur32's SSPI code (Wine's schannel.c) hands the protocol work to a table
  * of functions; in Wine they call GnuTLS, here mbed TLS 3: TLS 1.2 and 1.3,

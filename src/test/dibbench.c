@@ -1,7 +1,7 @@
 /* dibbench.c - how the host's GDI treats the "double negative height" blit of
  * a top-down DIB (cairo's upload_box), and how long each way of putting a
  * 32-bpp frame on the screen takes.  Writes C:\REXT\DIBBENCH.TXT.
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

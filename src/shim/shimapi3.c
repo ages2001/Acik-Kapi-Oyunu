@@ -1,6 +1,6 @@
 /*
  * shimapi3.c - RetroExtender missing-API implementations, batch 3
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Theme / DWM entry points that modern applications import but that are absent
  * (dwmapi.dll as a whole is Vista+) or missing specific functions on Windows XP

@@ -1,6 +1,6 @@
 /*
  * rexperf.h - performance counters of products this system cannot load (REXSHIM's LODCTR, REXLDR)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A service whose key has a subkey Performance with a value Library adds its
  * counters to HKEY_PERFORMANCE_DATA: ADVAPI32 loads the DLL into every program

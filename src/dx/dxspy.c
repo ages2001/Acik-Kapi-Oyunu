@@ -1,6 +1,6 @@
 /*
  * dxspy.c - RetroExtender DirectX: what a program calls, for finding out why it is not content
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REX_DXAPI=<n> together with REX_TRACE=<file>: the first n calls of any
  * method of any DirectX object become a line each - table, number of the

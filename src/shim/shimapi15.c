@@ -1,7 +1,7 @@
 /*
  * shimapi15.c - REXSHIM batch 15: what Qt 5.6 programs (MultiMC, the
  * Minecraft launcher) import beyond the earlier batches
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by tools/simrex.py against MultiMC's Qt5Core / Qt5Gui / Qt5Network /
  * qwindows.dll on NT 3.1 ... NT 4.0 and Windows 95 / 98.  As everywhere in

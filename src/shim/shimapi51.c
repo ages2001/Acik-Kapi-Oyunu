@@ -1,7 +1,7 @@
 /*
  * shimapi51.c - RetroExtender shim: shell links (CLSID_ShellLink) for the
  *               systems whose shell has none, with Program Manager items
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Setup programs make their Start Menu entries with the shell link object:
  * CoCreateInstance(CLSID_ShellLink, IID_IShellLinkW), SetPath / SetArguments

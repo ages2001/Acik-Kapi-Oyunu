@@ -1,5 +1,5 @@
 // xamlapp.cpp - a small packaged program with a XAML page: layout, texts, buttons, resources, styles, events, properties of its own
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // xaml: xamlapp/App.xaml xamlapp/MainPage.xaml
 // clang: (the headers of XAML take g++ 1.4 GB, clang 0.9)

@@ -2,7 +2,7 @@
  * dbgrun.c - runs a program under the Win32 debug interface and writes down
  *            what happens: DLLs loaded and unloaded, every exception with the
  *            code addresses on the stack, debug texts, exit codes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DBGRUN OUT.TXT [-d] [-a] [-b MODULE+HEX ...] PROGRAM [arguments]
  *     -d   also each DLL's entry point: the reason, and what it returned when

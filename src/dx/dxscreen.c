@@ -1,6 +1,6 @@
 /*
  * dxscreen.c - RetroExtender DirectX: a finished frame to the screen
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GDI is the only way to the screen on Windows NT 3.1, and its DIB calls
  * convert pixel by pixel in CSRSS.  Measured there with DXBENCH.EXE for a

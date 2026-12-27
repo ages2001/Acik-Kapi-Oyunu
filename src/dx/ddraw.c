@@ -1,6 +1,6 @@
 /*
  * ddraw.c - RetroExtender DirectX: DirectDraw 1 to 7
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Surfaces are memory, a blit is a loop over it, and the picture goes to the
  * screen through dxscreen.c.  The display mode is never changed - Windows

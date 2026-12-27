@@ -1,6 +1,6 @@
 /*
  * rexdw.c - RetroExtender DirectWrite (REXDW.DLL): glue between Wine's dwrite and a static FreeType
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXDW.DLL is DirectWrite for the Windows versions that have none (every
  * target of RetroExtender: DirectWrite arrived with Windows 7).  It is

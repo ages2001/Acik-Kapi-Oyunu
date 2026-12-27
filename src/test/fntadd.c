@@ -1,6 +1,6 @@
 /*
  * fntadd.c - FNTADD.EXE: which font files of a folder the system takes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   FNTADD FOLDER [keep]     AddFontResource for each .TTF, .TTC and .FON of the
  *                            folder, one line each, flushed before the call (a

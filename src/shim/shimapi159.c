@@ -1,7 +1,7 @@
 /*
  * shimapi159.c - RetroExtender shim, batch 159: a program puts a Control
  *                Panel applet into the system folder of Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Control Panel of NT 3.x loads every *.CPL of the system folder and is
  * not run through RetroExtender: an applet made for a later Windows only gave

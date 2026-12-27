@@ -1,6 +1,6 @@
 /*
  * shimapi215.c - RetroExtender shim, batch 215: DLLs of later systems a program is bound to
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A program that names D2D1.DLL, DXVA2.DLL, WINSCARD.DLL ... in its import
  * table does not start at all where the file is not there, whether it needs

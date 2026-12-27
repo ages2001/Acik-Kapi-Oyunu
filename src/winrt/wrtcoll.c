@@ -1,6 +1,6 @@
 /*
  * wrtcoll.c - RetroExtender's Windows Runtime: collections, values, operations
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The generic interfaces are done once for all types they are used with: the
  * functions here get the method's description and its arguments as they lie on

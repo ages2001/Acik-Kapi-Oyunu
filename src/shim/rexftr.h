@@ -1,7 +1,7 @@
 /*
  * rexftr.h - REXSHIM: a record of the file calls (REX_FILETRACE=1, with
  *            REX_TRACE=file)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * To be included after windows.h, in the files whose wrappers call the
  * system's file functions: each call goes on as it is, and its name, its path,

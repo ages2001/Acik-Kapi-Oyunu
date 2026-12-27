@@ -1,4 +1,4 @@
-/* modtst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* modtst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A DLL this system has not (uxtheme.dll), looked for the way Chromium's
  * PinSystemLibrary does: by its full path in the system folder, then a
  * function by a number nobody knows.  VS Code called function 135 of its own

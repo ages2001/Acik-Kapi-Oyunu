@@ -1,6 +1,6 @@
 /*
  * shimapi229.c - RetroExtender shim, batch 229: vectored exception handlers, and what NTDLL has had since
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  AddVectoredExceptionHandler RemoveVectoredExceptionHandler       (Windows XP)
  *             AddVectoredContinueHandler RemoveVectoredContinueHandler         (Windows Vista)

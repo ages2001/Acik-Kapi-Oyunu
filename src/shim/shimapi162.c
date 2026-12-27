@@ -1,6 +1,6 @@
 /*
  * shimapi162.c - RetroExtender shim, batch 162: regional formats and calendars
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1's KERNEL32 has the national language functions GetLocaleInfoW,
  * GetDateFormatW, GetTimeFormatW and a few more; NT 3.5 brought the rest.

@@ -1,7 +1,7 @@
 /*
  * shimapi170.c - RetroExtender shim, batch 170: what components of Windows 7
  *                ask of the system
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The script engines of Internet Explorer 9 - 11, the common libraries of
  * Windows 7 and collectors of memory in general:

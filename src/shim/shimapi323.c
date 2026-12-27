@@ -1,6 +1,6 @@
 /*
  * shimapi323.c - RetroExtender shim, batch 323: USB devices, hubs and controllers on Windows NT 3.x / 4.0 and 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * These systems have no USB of their own; their USB drivers have a list of the
  * devices for their own tools.  From it come

@@ -1,7 +1,7 @@
 /*
  * shimapi44.c - RetroExtender shim: Core Audio (MMDevAPI / WASAPI) over the
  *               system's waveOut / waveIn
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Core Audio interfaces are Windows Vista.  Chromium (and so Electron
  * and the Chromium browsers) plays and records only through them: without

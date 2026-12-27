@@ -1,6 +1,6 @@
 /*
  * dptest.c - RetroExtender probe: replacing a dialog's procedure
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DPTEST output-file [s]
  *

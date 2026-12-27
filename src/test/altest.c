@@ -1,6 +1,6 @@
 /*
  * altest.c - RetroExtender guest probe: programs started with an attribute list (batch 62)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     ALTEST.EXE OUT [REXSHIM.DLL]
  *     ALTEST.EXE child <what> <handles, hexadecimal>     (started by the first form)

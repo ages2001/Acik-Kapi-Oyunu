@@ -1,6 +1,6 @@
 /*
  * shimapi63.c - RetroExtender shim, batch 63: what later systems tell of a process
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll  NtQueryInformationProcess NtSetInformationProcess
  *          NtCreateDebugObject   debug objects are Windows XP's: not before

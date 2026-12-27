@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stdrelay.py - connect stdin/stdout to a TCP port (for QEMU's guestfwd=...-cmd:)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     -nic user,restrict=on,guestfwd=tcp:10.0.2.100:3128-cmd:python3 tools/stdrelay.py HOST PORT
 

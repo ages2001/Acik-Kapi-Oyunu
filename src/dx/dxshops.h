@@ -1,6 +1,6 @@
 /*
  * dxshops.h - RetroExtender DirectX: the instructions of shaders
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef DXSHOPS_H
 #define DXSHOPS_H

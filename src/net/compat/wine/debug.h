@@ -1,6 +1,6 @@
 /*
  * wine/debug.h - REXNET.DLL: Wine's debug channels, written to RetroExtender's trace
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's TRACE / WARN / FIXME / ERR go to ntdll's debug output, which exists
  * only in Wine.  In REXNET they go where REXCORE's and REXSHIM's lines go:

@@ -1,5 +1,5 @@
 /* cptest.c - the one-byte code pages of the system (or of REXCORE) against src/common/rexsbcs.h
- * by ages2001 (RetroExtender test):  CPTEST [FILE] */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test):  CPTEST [FILE] */
 #include <windows.h>
 #include <stdio.h>
 #include "../common/rexsbcs.h"

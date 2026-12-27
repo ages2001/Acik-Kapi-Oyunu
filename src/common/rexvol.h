@@ -1,6 +1,6 @@
 /*
  * rexvol.h - names of volumes for systems without Windows 2000's mount manager
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * "\\?\Volume{52455856-0000-0000-0000-0000000000LL}\" is the volume of drive
  * letter LL (two hexadecimal digits: 43 = C).  Like the real names it belongs

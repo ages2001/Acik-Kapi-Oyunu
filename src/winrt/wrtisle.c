@@ -1,6 +1,6 @@
 /*
  * wrtisle.c - RetroExtender's Windows Runtime: XAML inside the windows of an ordinary program (XAML islands)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DesktopWindowXamlSource puts a page into a child window of a window the
  * program has made itself (IDesktopWindowXamlSourceNative.AttachToWindow).

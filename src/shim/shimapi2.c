@@ -1,6 +1,6 @@
 /*
  * shimapi2.c - RetroExtender missing-API implementations, batch 2
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Higher-level modern APIs that real applications commonly require on the
  * 2000/XP sweet spot: condition variables, the locale-name family, a few

@@ -1,5 +1,5 @@
 /* ncpfx.h - NCTEST: a self-made RSA-2048 key and certificate ("REX test", password "rex") as PKCS #12 files,
- * one as current programs write them (AES, PBES2), one with RC2-40 / 3DES as Windows did before - by ages2001 */
+ * one as current programs write them (AES, PBES2), one with RC2-40 / 3DES as Windows did before - by the Retro Driver Consortium (initial development: ages2001) */
 static const BYTE g_pfxnew[2658] = {
     48,130,10,94,2,1,3,48,130,10,20,6,9,42,134,72,134,247,13,1,7,1,160,130,
     10,5,4,130,10,1,48,130,9,253,48,130,4,82,6,9,42,134,72,134,247,13,1,7,

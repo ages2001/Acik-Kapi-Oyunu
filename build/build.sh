@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RetroExtender - cross build orchestrator
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # Produces PE binaries for every supported tier:
 #   bin/nt31/  Open Watcom, subsystem 3.10  -> NT 3.1 / 3.5 / 3.51 (+ NT4/9x)

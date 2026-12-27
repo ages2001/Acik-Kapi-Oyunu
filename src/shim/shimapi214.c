@@ -1,6 +1,6 @@
 /*
  * shimapi214.c - RetroExtender shim, batch 214: time zones, clocks, environment
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  SystemTimeToTzSpecificLocalTime(Ex) TzSpecificLocalTimeToSystemTime(Ex)
  *             GetDynamicTimeZoneInformation SetDynamicTimeZoneInformation

@@ -1,4 +1,4 @@
-/* hosttst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* hosttst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * GetHostNameW: the same name as gethostname, and its errors.  Run it through
  * REXLDR. */
 #include <windows.h>

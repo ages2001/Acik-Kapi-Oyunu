@@ -1,6 +1,6 @@
 /*
  * mscoree.c - MSCOREE.DLL for systems that have none: the door to the .NET Framework
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  * Every .NET program imports _CorExeMain from MSCOREE.DLL.  Windows 7 and
  * later have that file themselves, so the set-ups of .NET 4.5 to 4.8 do not

@@ -1,7 +1,7 @@
 /*
  * rexdirs.h - REXCORE: which file the LOAD_LIBRARY_SEARCH_... flags mean, on a
  *             system whose loader does not know them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Part of rexcore.c.
  *

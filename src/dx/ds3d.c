@@ -1,6 +1,6 @@
 /*
  * ds3d.c - RetroExtender DirectX: DirectSound's 3D buffers and the listener
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Two loudspeakers and a mixer in software: the place of a sound becomes a
  * volume for the left and the right side and a change of its frequency.

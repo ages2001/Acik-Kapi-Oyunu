@@ -1,4 +1,4 @@
-/* lyrtst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* lyrtst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A window with alpha per pixel (UpdateLayeredWindow): 12 pixels of nothing
  * around a solid square.  The window behind changes its colour while the popup
  * is open; the edge has to show the new colour, the square stays.  Run it

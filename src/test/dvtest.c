@@ -2,7 +2,7 @@
  * dvtest.c - RetroExtender guest probe: devices (properties, lists, drivers, human interface
  *            devices), tokens, programs as another user, private objects, services' descriptions,
  *            encrypted files, levels of trust, trace sessions (batches 230 and 231)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     DVTEST.EXE OUT [REXSHIM.DLL]
  */

@@ -1,6 +1,6 @@
 /*
  * modtest.c - RetroExtender probe: the system's kernel module list
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NtQuerySystemInformation(SystemModuleInformation = 11), as PSAPI's
  * EnumDeviceDrivers reads it: status, length, the count and the first

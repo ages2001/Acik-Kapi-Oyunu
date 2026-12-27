@@ -1,6 +1,6 @@
 /*
  * shimapi219.c - RetroExtender shim, batch 219: long and short path names, the current folder
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  GetLongPathNameA/W GetShortPathNameA/W GetCurrentDirectoryA/W
  *

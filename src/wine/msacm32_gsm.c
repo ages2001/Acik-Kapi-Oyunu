@@ -1,6 +1,6 @@
 /*
  * msacm32_gsm.c - GSM 6.10 inside MSACM32.DLL (Wine's MSGSM32.ACM)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #define NDEBUG
 #define GSM_DriverProc rxa_wine_gsm

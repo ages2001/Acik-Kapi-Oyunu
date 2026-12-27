@@ -1,6 +1,6 @@
 /*
  * rextdrv.c - REXTDRV.EXE : in-guest validation driver for REX packages
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Runs inside a test VM (started from the StartUp group / a logon command)
  * and drives a two-boot test of one package, writing everything it observes

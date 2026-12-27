@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # verify_build.py - sanity-check the produced RetroExtender binaries
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #  1. every shipped binary is present (bin/x86 = universal NT 3.1..XP + 9x,
 #     bin/x64 = XP x64);

@@ -1,6 +1,6 @@
 /*
  * rexini.h - minimal self-contained INI reader for .RXP profiles
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Deliberately independent of GetPrivateProfileString so the same parser can
  * run inside the injected core (REXCORE) where calling back into the host

@@ -1,6 +1,6 @@
 /*
  * shimapi228.c - RetroExtender shim, batch 228: files - replacing one, its final name, its valid length
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  ReplaceFileA/W (Windows 2000)
  *             GetFinalPathNameByHandleA/W (Windows Vista)

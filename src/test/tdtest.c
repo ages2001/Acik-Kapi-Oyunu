@@ -1,6 +1,6 @@
 /*
  * tdtest.c - RetroExtender probe: TaskDialogIndirect
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TDTEST output-file DLL [seconds]
  *

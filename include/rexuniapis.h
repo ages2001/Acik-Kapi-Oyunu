@@ -1,6 +1,6 @@
 /*
  * rexuniapis.h - canonical list of *W APIs that REXUNI.DLL provides
- * by ages2001 - made by tools/mkuniapi.py from src/uni/exports.txt
+ * by the Retro Driver Consortium (initial development: ages2001) - made by tools/mkuniapi.py from src/uni/exports.txt
  *
  * REXLDR/REXSETUP redirect these imported names to REXUNI.DLL on the Win9x
  * tier (where the host *W exports are non-functional stubs) when a profile

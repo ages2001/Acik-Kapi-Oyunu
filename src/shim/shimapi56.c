@@ -1,7 +1,7 @@
 /*
  * shimapi56.c - RetroExtender shim: Windows 8 package / app-container
  *               queries, GetSystemTimes, AcquireCredentialsHandleA
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Asked by Electron 25 programs (Visual Studio Code 1.83, the last 32-bit
  * VS Code) and their helpers:

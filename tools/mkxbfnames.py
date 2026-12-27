@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkxbfnames.py - the numbers compiled XAML pages (.xbf, version 2) use for the system's types and properties
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
   python3 -I tools/mkxbfnames.py StableXbfIndexes.g.h [OUT]      (default: src/winrt/xbfnames.bin)
 

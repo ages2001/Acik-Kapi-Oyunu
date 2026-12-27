@@ -1,4 +1,4 @@
-/* basetst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* basetst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A window that takes its title bar into the client area, does not erase and
  * does not paint yet (Chrome, Electron) shows the colour of its class, not
  * what was on the screen; one that paints keeps what it painted; an ordinary

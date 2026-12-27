@@ -1,4 +1,4 @@
-/* rexnone.rc - resources for REXNONE.EXE (by ages2001)
+/* rexnone.rc - resources for REXNONE.EXE (by the Retro Driver Consortium (initial development: ages2001))
  * The numeric file version is Windows 7 SP1's: programs compare the version
  * of the tool this file stands for (src/loader/rexnone.c). */
 #include <winver.h>
@@ -13,14 +13,14 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName",      "ages2001"
+      VALUE "CompanyName",      "Retro Driver Consortium"
       VALUE "FileDescription",  "RetroExtender: a Windows program this system does not have"
       VALUE "FileVersion",      "1.0"
       VALUE "InternalName",     "REXNONE"
       VALUE "OriginalFilename", "REXNONE.EXE"
       VALUE "ProductName",      "RetroExtender"
       VALUE "ProductVersion",   "1.0"
-      VALUE "LegalCopyright",   "Copyright (C) 2026 ages2001"
+      VALUE "LegalCopyright",   "Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001"
     END
   END
   BLOCK "VarFileInfo"

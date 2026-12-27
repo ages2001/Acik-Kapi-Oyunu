@@ -2,7 +2,7 @@
  * shimapi49.c - RetroExtender shim: in-process COM activation for systems
  *               without OLE32 (Windows NT 3.1), and smaller gaps found by
  *               the import checks of the requested applications
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1 has no 32-bit OLE: REXSHIM is its OLE32.  Until now its
  * CoCreateInstance knew only the classes REXSHIM implements itself

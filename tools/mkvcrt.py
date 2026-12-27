@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkvcrt.py - the Visual C++ runtime DLLs RetroExtender places beside a program
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkvcrt.py [AIO_EXE] [OUT_DIR] [VC6_EXE]
 
@@ -107,7 +107,7 @@ def main():
                  "; redistributable files from abbodi1406's VisualCppRedist AIO and Microsoft's",
                  "; own of Visual C++ 6.0 SP6, for programs on systems without them.  REXLDR",
                  "; copies a DLL a program imports beside it under the 8.3 name and points the",
-                 "; import at it.  by ages2001", "[copy]"]
+                 "; import at it.  by the Retro Driver Consortium (initial development: ages2001)", "[copy]"]
         for name in sorted(found):
             s = short_name(name, used)
             used.add(s)

@@ -1,6 +1,6 @@
 /*
  * shimapi345.c - RetroExtender shim, batch 345: the next window of a program comes to the front on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A program closes one window and shows the next: a set-up's list of
  * warnings, then its wizard; a log-in, then the main window.  Later systems

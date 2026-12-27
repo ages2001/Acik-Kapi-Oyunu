@@ -1,6 +1,6 @@
 /*
  * wine/debug.h - RetroExtender DirectWrite (REXDW): Wine's debug channels, written to the REXDW trace file
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's TRACE/WARN/FIXME/ERR go to ntdll's debug output, which does not
  * exist outside Wine.  In REXDW they go to the file named by the environment

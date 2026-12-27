@@ -1,6 +1,6 @@
 /*
  * rexmem.h - RetroExtender: memcmp four bytes at a time
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Open Watcom's library compares with "repe cmpsb", four clock cycles for each
  * byte on a Pentium.  REXSHIM compares whole pictures: the memory of a DIB

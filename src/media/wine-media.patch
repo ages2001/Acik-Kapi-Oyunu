@@ -1,4 +1,4 @@
-wine-media.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/winegstreamer, LGPL 2.1 or later
+wine-media.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/winegstreamer, LGPL 2.1 or later
 
 The filters stay Wine's; what GStreamer does for them there is src/media/rxback.c (FFmpeg) here.
 
@@ -18,7 +18,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
 
 --- a/quartz_parser.c
 +++ b/quartz_parser.c
-@@ -33,6 +33,7 @@
+ages2001 -33,6 +33,7 ages2001
  #include "wmcodecdsp.h"
  #include "initguid.h"
  #include "ksmedia.h"
@@ -26,7 +26,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
  WINE_DEFAULT_DEBUG_CHANNEL(quartz);
  
-@@ -75,8 +76,6 @@
+ages2001 -75,8 +76,6 ages2001
  
      bool flushing;
  
@@ -35,7 +35,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      BOOL (*init_gst)(struct parser *filter);
      HRESULT (*source_query_accept)(struct parser_source *pin, const AM_MEDIA_TYPE *mt);
      HRESULT (*source_get_media_type)(struct parser_source *pin, unsigned int index, AM_MEDIA_TYPE *mt);
-@@ -1271,7 +1270,7 @@
+ages2001 -1271,7 +1270,7 ages2001
          if (offset)
              start_reftime += scale_uint64(offset, 10000000, bytes_per_second);
          start_reftime -= pin->seek.llCurrent;
@@ -44,7 +44,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
          if (buffer->has_duration)
          {
-@@ -1280,9 +1279,9 @@
+ages2001 -1280,9 +1279,9 ages2001
  
              pin->prev_end_pts = end_pts;
              if (offset + size < buffer->size)
@@ -56,7 +56,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
              IMediaSample_SetTime(sample, &start_reftime, &end_reftime);
              IMediaSample_SetMediaTime(sample, &start_reftime, &end_reftime);
-@@ -1378,6 +1377,7 @@
+ages2001 -1378,6 +1377,7 ages2001
              /* Dynamic format change. */
              if ((hr = IMediaSample_GetMediaType(sample, &mt)) == S_OK)
              {
@@ -64,7 +64,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
                  struct wg_format format;
  
                  if (filter->output_compressed)
-@@ -1403,17 +1403,10 @@
+ages2001 -1403,17 +1403,10 ages2001
                          pin->current_format = format;
                          wg_parser_stream_enable(pin->wg_stream, &format);
  
@@ -86,7 +86,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
                      }
                  }
                  else
-@@ -1448,6 +1441,10 @@
+ages2001 -1448,6 +1441,10 ages2001
  
      TRACE("Starting streaming thread for pin %p.\n", pin);
  
@@ -97,7 +97,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      for (;;)
      {
          struct wg_parser_buffer buffer;
-@@ -1492,56 +1489,18 @@
+ages2001 -1492,56 +1489,18 ages2001
      return 0;
  }
  
@@ -162,7 +162,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static inline struct parser_source *impl_from_IMediaSeeking(IMediaSeeking *iface)
-@@ -1617,8 +1576,9 @@
+ages2001 -1617,8 +1576,9 ages2001
          if (source->pin.pin.peer)
          {
              ret = amt_to_wg_format(&source->pin.pin.mt, &source->current_format);
@@ -174,7 +174,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          }
          else
          {
-@@ -1719,7 +1679,7 @@
+ages2001 -1719,7 +1679,7 ages2001
      IAsyncReader_Length(filter->reader, &file_size, &unused);
  
      filter->sink_connected = true;
@@ -183,7 +183,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
      if (FAILED(hr = wg_parser_connect(filter->wg_parser, file_size, NULL)))
          goto err;
-@@ -1833,9 +1793,14 @@
+ages2001 -1833,9 +1793,14 ages2001
              return E_OUTOFMEMORY;
          return S_OK;
      }
@@ -199,7 +199,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          if (!amt_from_wg_format(mt, &format, false))
              return E_OUTOFMEMORY;
          return S_OK;
-@@ -2230,6 +2195,8 @@
+ages2001 -2230,6 +2195,8 ages2001
          *out = &pin->seek.IMediaSeeking_iface;
      else if (IsEqualGUID(iid, &IID_IQualityControl))
          *out = &pin->IQualityControl_iface;
@@ -208,7 +208,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      else
          return E_NOINTERFACE;
  
-@@ -2363,11 +2330,7 @@
+ages2001 -2363,11 +2330,7 ages2001
  
      wg_parser_disconnect(This->wg_parser);
  
@@ -220,7 +220,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
      This->source_count = 0;
      free(This->sources);
-@@ -2500,7 +2463,15 @@
+ages2001 -2500,7 +2463,15 ages2001
      HRESULT hr;
  
      wg_parser_stream_get_current_format(pin->wg_stream, &format);
@@ -237,7 +237,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          format.u.video.height = -format.u.video.height;
      if (!amt_from_wg_format(&pad_mt, &format, false))
          return E_OUTOFMEMORY;
-@@ -2541,7 +2512,9 @@
+ages2001 -2541,7 +2512,9 ages2001
      else if (index > 0)
          return VFW_S_NO_MORE_ITEMS;
  
@@ -250,7 +250,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return E_OUTOFMEMORY;
 --- a/quartz_transform.c
 +++ b/quartz_transform.c
-@@ -23,6 +23,7 @@
+ages2001 -23,6 +23,7 ages2001
  
  #include "mferror.h"
  #include "mpegtype.h"
@@ -258,7 +258,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
  WINE_DEFAULT_DEBUG_CHANNEL(quartz);
  WINE_DECLARE_DEBUG_CHANNEL(winediag);
-@@ -104,6 +105,7 @@
+ages2001 -104,6 +105,7 ages2001
  {
      struct transform *filter = impl_from_strmbase_filter(iface);
      struct wg_transform_attrs attrs = {0};
@@ -266,7 +266,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      HRESULT hr;
  
      if (filter->source.pin.peer)
-@@ -112,8 +114,13 @@
+ages2001 -112,8 +114,13 ages2001
              return hr;
  
          CopyMediaType(&filter->source_mt, &filter->source.pin.mt);
@@ -282,7 +282,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          {
              wg_sample_queue_destroy(filter->sample_queue);
              return hr;
-@@ -137,6 +144,7 @@
+ages2001 -137,6 +144,7 ages2001
  
          EnterCriticalSection(&filter->filter.stream_cs);
          wg_transform_destroy(filter->transform);
@@ -290,7 +290,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          wg_sample_queue_destroy(filter->sample_queue);
          LeaveCriticalSection(&filter->filter.stream_cs);
          FreeMediaType(&filter->source_mt);
-@@ -307,6 +315,49 @@
+ages2001 -307,6 +315,49 ages2001
              && !memcmp(a->pbFormat, b->pbFormat, a->cbFormat);
  }
  
@@ -340,7 +340,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  static HRESULT WINAPI transform_sink_receive(struct strmbase_sink *pin, IMediaSample *sample)
  {
      struct transform *filter = impl_from_strmbase_filter(pin->pin.filter);
-@@ -336,8 +387,6 @@
+ages2001 -336,8 +387,6 ages2001
  
      if ((hr = IMediaSample_GetMediaType(output_sample, &mt)) == S_OK)
      {
@@ -349,7 +349,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          if (compare_media_types(mt, &filter->source_mt))
          {
              DeleteMediaType(mt);
-@@ -353,10 +402,9 @@
+ages2001 -353,10 +402,9 ages2001
              filter->source_mt = *mt;
              CoTaskMemFree(mt);
  
@@ -363,7 +363,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          }
      }
      else if (hr != S_FALSE)
-@@ -366,51 +414,46 @@
+ages2001 -366,51 +414,46 ages2001
  
      hr = wg_sample_create_quartz(sample, &wg_sample);
      if (FAILED(hr))
@@ -445,7 +445,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static const struct strmbase_sink_ops sink_ops =
-@@ -418,6 +461,8 @@
+ages2001 -418,6 +461,8 ages2001
      .base.pin_query_accept = transform_sink_query_accept,
      .base.pin_query_interface = transform_sink_query_interface,
      .pfnReceive = transform_sink_receive,
@@ -454,7 +454,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  };
  
  static HRESULT transform_source_query_accept(struct strmbase_pin *pin, const AM_MEDIA_TYPE *mt)
-@@ -800,7 +845,7 @@
+ages2001 -800,7 +845,7 ages2001
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
@@ -463,7 +463,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -939,7 +984,7 @@
+ages2001 -939,7 +984,7 ages2001
  
      if (FAILED(hr = check_video_transform_support(&input_format, &output_format)))
      {
@@ -472,7 +472,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          return hr;
      }
  
-@@ -1057,7 +1102,7 @@
+ages2001 -1057,7 +1102,7 ages2001
  
      if (FAILED(hr = check_audio_transform_support(&input_format.wfx, &output_format)))
      {
@@ -483,7 +483,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
 --- a/wm_reader.c
 +++ b/wm_reader.c
-@@ -19,6 +19,7 @@
+ages2001 -19,6 +19,7 ages2001
  #include "gst_private.h"
  #include "initguid.h"
  #include "wmsdk.h"
@@ -491,7 +491,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
  WINE_DEFAULT_DEBUG_CHANNEL(wmvcore);
  
-@@ -37,6 +38,8 @@
+ages2001 -37,6 +38,8 ages2001
  
      IWMReaderAllocatorEx *output_allocator;
      IWMReaderAllocatorEx *stream_allocator;
@@ -500,7 +500,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  };
  
  struct wm_reader
-@@ -53,30 +56,60 @@
+ages2001 -53,30 +56,60 ages2001
      LONG refcount;
  
      CRITICAL_SECTION cs;
@@ -567,7 +567,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  struct output_props
  {
      IWMOutputMediaProps IWMOutputMediaProps_iface;
-@@ -288,8 +321,15 @@
+ages2001 -288,8 +321,15 ages2001
  
  static HRESULT WINAPI buffer_GetLength(INSSBuffer *iface, DWORD *size)
  {
@@ -585,7 +585,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI buffer_SetLength(INSSBuffer *iface, DWORD size)
-@@ -449,10 +489,35 @@
+ages2001 -449,10 +489,35 ages2001
      return E_NOTIMPL;
  }
  
@@ -623,7 +623,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI stream_config_SetStreamName(IWMStreamConfig *iface, const WCHAR *name)
-@@ -463,8 +528,14 @@
+ages2001 -463,8 +528,14 ages2001
  
  static HRESULT WINAPI stream_config_GetConnectionName(IWMStreamConfig *iface, WCHAR *name, WORD *len)
  {
@@ -640,7 +640,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI stream_config_SetConnectionName(IWMStreamConfig *iface, const WCHAR *name)
-@@ -475,8 +546,15 @@
+ages2001 -475,8 +546,15 ages2001
  
  static HRESULT WINAPI stream_config_GetBitrate(IWMStreamConfig *iface, DWORD *bitrate)
  {
@@ -658,7 +658,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI stream_config_SetBitrate(IWMStreamConfig *iface, DWORD bitrate)
-@@ -540,8 +618,8 @@
+ages2001 -540,8 +618,8 ages2001
  
  static HRESULT WINAPI stream_props_GetType(IWMMediaProps *iface, GUID *major_type)
  {
@@ -669,7 +669,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI stream_props_GetMediaType(IWMMediaProps *iface, WM_MEDIA_TYPE *mt, DWORD *size)
-@@ -591,92 +669,31 @@
+ages2001 -591,92 +669,31 ages2001
      stream_props_SetMediaType,
  };
  
@@ -781,7 +781,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static struct wm_reader *impl_from_IWMProfile3(IWMProfile3 *iface)
-@@ -997,85 +1014,205 @@
+ages2001 -997,85 +1014,205 ages2001
      return IUnknown_Release(reader->outer);
  }
  
@@ -1041,7 +1041,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI header_info_SetAttribute(IWMHeaderInfo3 *iface, WORD stream_number,
-@@ -1088,8 +1225,12 @@
+ages2001 -1088,8 +1225,12 ages2001
  
  static HRESULT WINAPI header_info_GetMarkerCount(IWMHeaderInfo3 *iface, WORD *count)
  {
@@ -1056,7 +1056,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI header_info_GetMarker(IWMHeaderInfo3 *iface,
-@@ -1113,8 +1254,12 @@
+ages2001 -1113,8 +1254,12 ages2001
  
  static HRESULT WINAPI header_info_GetScriptCount(IWMHeaderInfo3 *iface, WORD *count)
  {
@@ -1071,7 +1071,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI header_info_GetScript(IWMHeaderInfo3 *iface, WORD index, WCHAR *type,
-@@ -1155,26 +1300,34 @@
+ages2001 -1155,26 +1300,34 ages2001
  
  static HRESULT WINAPI header_info_GetAttributeCountEx(IWMHeaderInfo3 *iface, WORD stream_number, WORD *count)
  {
@@ -1115,7 +1115,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI header_info_ModifyAttribute(IWMHeaderInfo3 *iface, WORD stream_number,
-@@ -1314,8 +1467,20 @@
+ages2001 -1314,8 +1467,20 ages2001
  
  static HRESULT WINAPI packet_size_GetMaxPacketSize(IWMPacketSize2 *iface, DWORD *size)
  {
@@ -1138,7 +1138,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI packet_size_SetMaxPacketSize(IWMPacketSize2 *iface, DWORD size)
-@@ -1471,34 +1636,54 @@
+ages2001 -1471,34 +1636,54 ages2001
      }
  }
  
@@ -1209,7 +1209,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      }
  
      reader->stream_count = wg_parser_get_stream_count(reader->wg_parser);
-@@ -1517,6 +1702,8 @@
+ages2001 -1517,6 +1702,8 ages2001
          stream->reader = reader;
          stream->index = i;
          stream->selection = WMT_ON;
@@ -1218,7 +1218,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
          wg_parser_stream_get_current_format(stream->wg_stream, &stream->format);
          if (stream->format.major_type == WG_MAJOR_TYPE_AUDIO)
          {
-@@ -1549,31 +1736,10 @@
+ages2001 -1549,31 +1736,10 ages2001
       * Now that they're all enabled seek back to the start again. */
      wg_parser_stream_seek(reader->streams[0].wg_stream, 1.0, 0, 0,
              AM_SEEKING_AbsolutePositioning, AM_SEEKING_NoPositioning);
@@ -1250,7 +1250,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      wg_parser_destroy(reader->wg_parser);
      reader->wg_parser = 0;
  
-@@ -1586,21 +1752,10 @@
+ages2001 -1586,21 +1752,10 ages2001
      HRESULT hr;
      WORD i;
  
@@ -1272,7 +1272,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      wg_parser_destroy(reader->wg_parser);
      reader->wg_parser = 0;
  
-@@ -1608,23 +1763,11 @@
+ages2001 -1608,23 +1763,11 ages2001
          return E_OUTOFMEMORY;
  
      reader->wg_parser = wg_parser;
@@ -1298,7 +1298,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      }
  
      assert(reader->stream_count == wg_parser_get_stream_count(reader->wg_parser));
-@@ -1645,29 +1788,11 @@
+ages2001 -1645,29 +1788,11 ages2001
       * Now that they're all enabled seek back to the start again. */
      wg_parser_stream_seek(reader->streams[0].wg_stream, 1.0, 0, 0,
              AM_SEEKING_AbsolutePositioning, AM_SEEKING_NoPositioning);
@@ -1330,7 +1330,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      wg_parser_destroy(reader->wg_parser);
      reader->wg_parser = 0;
  
-@@ -1734,7 +1859,7 @@
+ages2001 -1734,7 +1859,7 ages2001
      struct buffer *buffer;
  
      if (!stream->read_compressed && stream->output_allocator)
@@ -1339,7 +1339,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
                  size, sample, 0, 0, 0, NULL);
  
      if (stream->read_compressed && stream->stream_allocator)
-@@ -1892,7 +2017,6 @@
+ages2001 -1892,7 +2017,6 ages2001
          IWMSyncReader2_Close(&reader->IWMSyncReader2_iface);
  
          DeleteCriticalSection(&reader->cs);
@@ -1347,7 +1347,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
          free(reader);
      }
-@@ -1933,6 +2057,7 @@
+ages2001 -1933,6 +2057,7 ages2001
  static HRESULT WINAPI reader_Close(IWMSyncReader2 *iface)
  {
      struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
@@ -1355,7 +1355,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
      TRACE("reader %p.\n", reader);
  
-@@ -1944,23 +2069,14 @@
+ages2001 -1944,23 +2069,14 ages2001
          return NS_E_INVALID_REQUEST;
      }
  
@@ -1381,7 +1381,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  
      if (reader->source_stream)
          IStream_Release(reader->source_stream);
-@@ -2032,9 +2148,14 @@
+ages2001 -2032,9 +2148,14 ages2001
      if (!stream_number && !output_number && !ret_stream_number)
          return E_INVALIDARG;
  
@@ -1397,7 +1397,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      if (!stream_number)
          stream = NULL;
      else if (!(stream = wm_reader_get_stream_by_stream_number(reader, stream_number)))
-@@ -2067,13 +2188,11 @@
+ages2001 -2067,13 +2188,11 ages2001
          stream->eos = true;
  
      if (output_number && hr == S_OK)
@@ -1412,7 +1412,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      return hr;
  }
  
-@@ -2198,11 +2317,15 @@
+ages2001 -2198,11 +2317,15 ages2001
          WORD stream_number, DWORD *output)
  {
      struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
@@ -1430,7 +1430,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI reader_GetOutputProps(IWMSyncReader2 *iface,
-@@ -2226,12 +2349,48 @@
+ages2001 -2226,12 +2349,48 ages2001
      return *props ? S_OK : E_OUTOFMEMORY;
  }
  
@@ -1482,7 +1482,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI reader_GetReadStreamSamples(IWMSyncReader2 *iface, WORD stream_number, BOOL *compressed)
-@@ -2259,11 +2418,15 @@
+ages2001 -2259,11 +2418,15 ages2001
          DWORD output, WORD *stream_number)
  {
      struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
@@ -1500,7 +1500,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI reader_GetStreamSelected(IWMSyncReader2 *iface,
-@@ -2410,10 +2573,9 @@
+ages2001 -2410,10 +2573,9 ages2001
          return E_FAIL;
      }
  
@@ -1512,7 +1512,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      {
          hr = E_INVALIDARG;
          goto out;
-@@ -2457,6 +2619,7 @@
+ages2001 -2457,6 +2619,7 ages2001
          goto out;
      }
  
@@ -1520,7 +1520,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      stream->format = format;
      wg_parser_stream_enable(stream->wg_stream, &format);
  
-@@ -2478,8 +2641,6 @@
+ages2001 -2478,8 +2641,6 ages2001
  
  out:
      LeaveCriticalSection(&reader->cs);
@@ -1529,7 +1529,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      return hr;
  }
  
-@@ -2487,30 +2648,31 @@
+ages2001 -2487,30 +2648,31 ages2001
          const WCHAR *name, WMT_ATTR_DATATYPE type, const BYTE *value, WORD size)
  {
      struct wm_reader *reader = impl_from_IWMSyncReader2(iface);
@@ -1579,7 +1579,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
  }
  
  static HRESULT WINAPI reader_SetRange(IWMSyncReader2 *iface, QWORD start, LONGLONG duration)
-@@ -2520,20 +2682,26 @@
+ages2001 -2520,20 +2682,26 ages2001
  
      TRACE("reader %p, start %I64u, duration %I64d.\n", reader, start, duration);
  
@@ -1611,7 +1611,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      return S_OK;
  }
  
-@@ -2580,7 +2748,6 @@
+ages2001 -2580,7 +2748,6 ages2001
      if (!count)
          return E_INVALIDARG;
  
@@ -1619,7 +1619,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      EnterCriticalSection(&reader->cs);
  
      for (i = 0; i < count; ++i)
-@@ -2589,8 +2756,6 @@
+ages2001 -2589,8 +2756,6 ages2001
          {
              LeaveCriticalSection(&reader->cs);
              WARN("Invalid stream number %u; returning NS_E_INVALID_REQUEST.\n", stream_numbers[i]);
@@ -1628,7 +1628,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
              return NS_E_INVALID_REQUEST;
          }
      }
-@@ -2624,8 +2789,6 @@
+ages2001 -2624,8 +2789,6 ages2001
      }
  
      LeaveCriticalSection(&reader->cs);
@@ -1637,7 +1637,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      return S_OK;
  }
  
-@@ -2688,7 +2851,6 @@
+ages2001 -2688,7 +2851,6 ages2001
          return E_INVALIDARG;
      }
  
@@ -1645,7 +1645,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      if ((*allocator = stream->output_allocator))
          IWMReaderAllocatorEx_AddRef(*allocator);
  
-@@ -2785,9 +2947,6 @@
+ages2001 -2785,9 +2947,6 ages2001
  
      TRACE("out %p.\n", out);
  
@@ -1655,7 +1655,7 @@ The filters stay Wine's; what GStreamer does for them there is src/media/rxback.
      if (!(object = calloc(1, sizeof(*object))))
          return E_OUTOFMEMORY;
  
-@@ -2802,8 +2961,7 @@
+ages2001 -2802,8 +2961,7 ages2001
      object->outer = outer ? outer : &object->IUnknown_inner;
      object->refcount = 1;
  

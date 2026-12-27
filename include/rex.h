@@ -1,12 +1,12 @@
 /*
  * rex.h - RetroExtender public definitions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RetroExtender (REX) is a compatibility-extension framework that lets modern
  * applications run on legacy Windows (NT 3.1 - XP x64, and the Win9x family)
  * by supplying the Win32 APIs those applications expect but the host OS lacks,
  * together with per-application compatibility profiles, an OS-aware installer,
- * and a KernelEx-style compatibility property sheet.
+ * and a compatibility property sheet.
  *
  * This header is shared by every REX component and is kept strictly C89 so it
  * builds under Open Watcom (for the NT 3.x tier) as well as mingw-w64.
@@ -25,8 +25,8 @@
 
 #define REX_NAME        "RetroExtender"
 #define REX_SHORTNAME   "REX"
-#define REX_AUTHOR      "ages2001"
-#define REX_COPYRIGHT   "Copyright (C) 2026 ages2001"
+#define REX_AUTHOR      "Retro Driver Consortium"
+#define REX_COPYRIGHT   "Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001"
 
 /* ------------------------------------------------------------------------- */
 /* Target OS tiers                                                           */

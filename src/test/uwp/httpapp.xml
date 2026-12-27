@@ -4,7 +4,7 @@
   <mp:PhoneIdentity PhoneProductId="3b0f0a5c-7c1d-4b43-9a0e-2f0d3f1b2c79" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
   <Properties>
     <DisplayName>UWP HTTP Test</DisplayName>
-    <PublisherDisplayName>ages2001</PublisherDisplayName>
+    <PublisherDisplayName>Retro Driver Consortium</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>

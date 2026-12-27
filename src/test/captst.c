@@ -1,4 +1,4 @@
-/* captst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* captst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A window whose client area covers its title bar (WM_NCCALCSIZE answered with
  * nothing taken) and paints green: a new text and another active window must
  * not bring the system's title bar.  An ordinary window beside it for

@@ -1,6 +1,6 @@
 /*
  * uitest.c - RetroExtender guest probe: classic control drawing, host vs. REXSHIM
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     UITEST.EXE            (next to REXSHIM.DLL; writes into its own folder)
  *

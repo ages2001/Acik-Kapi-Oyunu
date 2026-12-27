@@ -1,4 +1,4 @@
-/* rexdoor.rc - resources of REXDOOR.DLL, by ages2001.  WINMM takes the words of
+/* rexdoor.rc - resources of REXDOOR.DLL, by the Retro Driver Consortium (initial development: ages2001).  WINMM takes the words of
  * a driver's own answers (MCI_RESOURCE_DRIVER: "status film audio") from the
  * DLL it has loaded, which is this one, not MCIQTZ32.DLL. */
 #include <windows.h>
@@ -21,11 +21,11 @@ BEGIN
     BEGIN
         BLOCK "040904E4"
         BEGIN
-            VALUE "CompanyName", "ages2001"
+            VALUE "CompanyName", "Retro Driver Consortium"
             VALUE "FileDescription", "[MCI] RetroExtender films and music (DirectShow)"
             VALUE "FileVersion", "1.0"
             VALUE "InternalName", "REXDOOR"
-            VALUE "LegalCopyright", "Copyright (C) 2026 ages2001, GPL-2.0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001, GPL-2.0"
             VALUE "OriginalFilename", "REXDOOR.DLL"
             VALUE "ProductName", "RetroExtender"
         END

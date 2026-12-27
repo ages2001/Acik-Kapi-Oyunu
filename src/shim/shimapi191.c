@@ -1,6 +1,6 @@
 /*
  * shimapi191.c - RetroExtender shim: which part this computer has in a domain
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NETAPI32's DsRoleGetPrimaryDomainInformation and DsRoleFreeMemory (Windows
  * 2000) and NetGetAadJoinInformation (Windows 10 1607).  Chromium browsers ask

@@ -2,7 +2,7 @@
  * rexuni4.c - REXUNI.DLL batch 4: menus, dialogs, resources, locale/string
  *             information and the remaining kernel32/shell32 *W calls that
  *             exist only as non-working stubs on Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Model (as in rexuni2.c): windows and dialogs are created through the ANSI
  * API, so the system talks ANSI to them; every *W call the application makes

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """dibcmp.py A B [NEAR] - compares two files of DIBTEST.EXE (src/test/dibtest.c) step by step
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 A step is one byte for what was done, one for the section, 100 x 80 pixels of
 three bytes and then the fourth bytes of the same pixels.  It differs when a

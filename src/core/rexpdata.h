@@ -1,6 +1,6 @@
 /*
  * rexpdata.h - REXCORE: HKEY_PERFORMANCE_DATA with the counters of RexLibrary
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * What src/common/rexperf.h took from the system's programs is added here for
  * the programs of RetroExtender: the libraries are opened as ADVAPI32 does it

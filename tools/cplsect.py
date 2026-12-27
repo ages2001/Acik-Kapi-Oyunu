@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """cplsect.py - names the data section of the Control Panel stand-in ".rex"
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/cplsect.py REXCPL.DLL          (build.sh)
 

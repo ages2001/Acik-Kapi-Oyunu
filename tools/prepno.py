@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """prepno.py - the number of this RetroExtender's way of preparing programs
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/prepno.py OUT.h          (build.sh calls it; OUT.h is only written when the number changes)
 

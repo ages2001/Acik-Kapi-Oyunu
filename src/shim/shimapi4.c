@@ -1,6 +1,6 @@
 /*
  * shimapi4.c - RetroExtender missing-API implementations, batch 4
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The XP-era Win32 surface that Windows 2000 (and older) lacks, as imported
  * by XP-targeted applications such as Firefox 52 ESR, the VC++ 2015-2019

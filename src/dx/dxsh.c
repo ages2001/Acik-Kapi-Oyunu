@@ -1,6 +1,6 @@
 /*
  * dxsh.c - RetroExtender DirectX: shader programs - reading and checking them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A shader arrives as DWORDs: a version, instructions with their registers,
  * an end mark.  Here they are taken apart (rx_sh_ins), checked against what

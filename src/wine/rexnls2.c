@@ -1,6 +1,6 @@
 /*
  * rexnls2.c - RetroExtender: what Wine's language module needs around it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Only functions that Windows NT 3.1 and Windows 95 have: the DLL is loaded by
  * REXSHIM without REXLDR's help, on every system.

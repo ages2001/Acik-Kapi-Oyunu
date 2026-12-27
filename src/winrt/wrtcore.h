@@ -1,6 +1,6 @@
 /*
  * wrtcore.h - RetroExtender's Windows Runtime: a view and its window (wrtcore.c, wrtdisp.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef WRTCORE_H
 #define WRTCORE_H

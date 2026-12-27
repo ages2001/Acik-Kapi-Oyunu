@@ -3,7 +3,7 @@
  *             and by folders; then what installers do with such a name (delete
  *             the file, make a folder of that name); a folder that held long
  *             names and is emptied has to go
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   TMPTEST X:\DIR\OUT.TXT       works in X:\DIR\TT
  *

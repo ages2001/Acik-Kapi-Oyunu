@@ -1,7 +1,7 @@
 /*
  * shimapi166.c - RetroExtender shim, batch 166: dates, times, locales and
  *                language names where a system has only part of the functions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  IsValidLocale IsValidLocaleName
  *             GetDateFormatA / W GetTimeFormatA / W

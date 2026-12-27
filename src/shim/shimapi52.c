@@ -1,7 +1,7 @@
 /*
  * shimapi52.c - RetroExtender shim: file associations (AssocQueryString,
  *               AssocQueryKey) for systems whose SHLWAPI has none
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SHLWAPI's association functions came with Internet Explorer 5 (Windows
  * 2000, and 98 / NT 4.0 with IE 5).  Programs ask them which program opens

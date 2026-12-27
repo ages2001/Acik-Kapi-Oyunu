@@ -1,7 +1,7 @@
 /*
  * shimapi71.c - RetroExtender shim: the RPC run time's proxy/stub DLL
  *               helpers for systems that lack them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A COM proxy/stub DLL built by MIDL (dlldata.c with REGISTER_PROXY_DLL)
  * exports DllRegisterServer, DllUnregisterServer, DllGetClassObject and

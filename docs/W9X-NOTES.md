@@ -1,6 +1,6 @@
 # Windows 95: what REX does differently there
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 Windows 95 (4.00.950, the first release of July 1995) looks like a relative of
 Windows NT 4.0 to a program and is another system underneath: half of USER and

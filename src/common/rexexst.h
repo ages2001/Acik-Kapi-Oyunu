@@ -1,6 +1,6 @@
 /*
  * rexexst.h - extended window styles the running system refuses
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 4.0 makes no window at all when its extended style has a bit it
  * does not know, and sets no error (measured on SP1, USER32 CreateWindowExW:

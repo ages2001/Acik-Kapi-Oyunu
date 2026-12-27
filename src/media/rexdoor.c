@@ -1,9 +1,9 @@
 /*
  * rexdoor.c - REXDOOR.DLL: the MCI devices of RetroExtender, as the system's
  *             own multimedia DLL sees them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
- * Copyright (C) 2026 ages2001.  This program is free software; you can
+ * Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001.  This program is free software; you can
  * redistribute it and/or modify it under the terms of the GNU General Public
  * License version 2 as published by the Free Software Foundation.
  *

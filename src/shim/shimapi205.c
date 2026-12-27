@@ -1,7 +1,7 @@
 /*
  * shimapi205.c - RetroExtender shim, batch 205: what a process or thread is asked
  * and told by programs of Windows 8 and later
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by tools/apiscan.py over the program corpus (docs/CORPUS.md): functions
  * programs are bound to at the start and that only answered "not available".

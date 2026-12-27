@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkrxa.py - pack a directory tree into PAYLOAD.RXA for REXSETUP
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkrxa.py SRCDIR OUT.RXA [--exclude NAME ...]
 

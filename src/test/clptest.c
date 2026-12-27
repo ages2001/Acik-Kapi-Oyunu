@@ -1,6 +1,6 @@
 /*
  * clptest.c - guest probe: clip regions of a memory DC, step by step
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   CLPTEST            one line a step; the same lines on every Windows
  *

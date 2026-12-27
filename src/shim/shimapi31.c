@@ -1,7 +1,7 @@
 /*
  * shimapi31.c - RetroExtender shim: what Electron / Chromium import that the
  *               other batches do not provide
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by tools/simrex.py on electron-legacy 44.10.2 (Chromium 152) for
  * every tier; each function here is a real implementation, or fails the way

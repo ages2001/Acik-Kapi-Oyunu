@@ -1,7 +1,7 @@
 /*
  * shimapi113.c - RetroExtender shim, batch 113: where SETUPAPI's functions
  *                are found, LZ32 under KERNEL32's name, RtlIsTextUnicode
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The doors of shimapi112.c go to the system's SETUPAPI.DLL where there is
  * one (it may lack a newer function: then REXSHIM's own follows, if there is

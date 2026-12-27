@@ -1,6 +1,6 @@
 /*
  * shimapi285.c - REXSHIM batch 285: MIDI streams (midiStreamOpen ...) on Windows NT 3.1 and 3.5
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Since Windows 95 / NT 3.51 WINMM plays buffers of MIDI events with their times by
  * itself: midiStreamOpen, midiStreamOut, midiStreamRestart - the usual way for the

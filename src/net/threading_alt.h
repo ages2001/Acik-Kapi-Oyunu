@@ -1,6 +1,6 @@
 /*
  * threading_alt.h - REXNET.DLL: mbed TLS's mutexes are critical sections
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef RN_THREADING_ALT_H
 #define RN_THREADING_ALT_H

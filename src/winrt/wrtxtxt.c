@@ -1,6 +1,6 @@
 /*
  * wrtxtxt.c - RetroExtender's Windows Runtime: XAML from its text
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * XamlReader.Load, and the looks that controls have when neither the program
  * nor its page gives them a template (defaults.xaml, part of this DLL; written

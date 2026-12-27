@@ -1,4 +1,4 @@
-/* dibband.c - do big DIBs, top row first and bottom row first, come and go with their rows in order?   by ages2001
+/* dibband.c - do big DIBs, top row first and bottom row first, come and go with their rows in order?   by the Retro Driver Consortium (initial development: ages2001)
  * Each row has its number as its colour (5 bits each of green and red); the runs of rows are written down. */
 #include <windows.h>
 #include <stdio.h>

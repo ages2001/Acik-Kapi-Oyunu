@@ -1,6 +1,6 @@
 /*
  * shimapi10.c - RetroExtender missing-API implementations, batch 10
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The NT 5 surface that Windows 98 / ME / 95 (and partly NT 4 / NT 3.x)
  * lack, as measured for Firefox 115 ESR and the VC++ 14 runtime against the

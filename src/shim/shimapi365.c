@@ -1,6 +1,6 @@
 /*
  * shimapi365.c - REXSHIM batch 365: no thread starves on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NT 3.x gives the processor to the thread of the highest priority and to no
  * other as long as that one can run.  Later systems look for threads that

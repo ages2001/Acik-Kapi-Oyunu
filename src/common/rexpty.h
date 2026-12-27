@@ -1,7 +1,7 @@
 /*
  * rexpty.h - RetroExtender: what REXSHIM (shimapi369.c, CreatePseudoConsole)
  *            and the console host (rexpty.c, in REXNONE.EXE) share
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A section with this structure and five events, named "REXPTY<pid>-<n>" and
  * that name with a letter behind it.

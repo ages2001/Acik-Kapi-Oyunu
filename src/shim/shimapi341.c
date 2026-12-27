@@ -1,6 +1,6 @@
 /*
  * shimapi341.c - RetroExtender shim, batch 341: the system's cursors of later Windows versions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32   LoadCursorA LoadCursorW   (without a module: the hand, arrow with question mark, "not here",
  *            arrow with hourglass, four arrows)

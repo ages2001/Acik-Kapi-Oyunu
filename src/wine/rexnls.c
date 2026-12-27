@@ -1,6 +1,6 @@
 /*
  * rexnls.c - RetroExtender: REXNLS.DLL, the languages and countries of today
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1 knows 40 languages, by number only, and the questions of 1993
  * about them; Windows 95 a hundred.  Programs of today ask by name ("tr-TR"),

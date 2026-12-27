@@ -11,7 +11,7 @@ import javax.swing.tree.*;
 
 /**
  * JWIN2 - a Swing window with the usual controls and a Java 2D picture (Java 1.2 to 21).
- * by ages2001 - RetroExtender test program, GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - RetroExtender test program, GPL-2.0
  *
  * java JWIN2 [metal | windows | motif | nimbus | system] [tab number]
  */

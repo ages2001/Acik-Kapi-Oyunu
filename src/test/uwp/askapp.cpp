@@ -1,5 +1,5 @@
 // askapp.cpp - a packaged program (UWP) that asks a question: MessageDialog with three commands
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 #include <windows.h>
 #include <unknwn.h>
 #include <inspectable.h>

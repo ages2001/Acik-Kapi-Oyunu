@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # mkicons.py - generate RetroExtender icons
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # Produces:
 #   res/REXAPP.ICO   application icon (CRT monitor + orange "uplift" chevron)

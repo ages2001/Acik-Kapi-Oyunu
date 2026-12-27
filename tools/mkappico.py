@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkappico.py - per-application icon set for a RetroExtender package
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkappico.py APP.EXE OUTDIR BASE
 

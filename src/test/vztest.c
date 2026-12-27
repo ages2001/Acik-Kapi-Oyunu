@@ -1,6 +1,6 @@
 /*
  * vztest.c - guest probe: volumes by name, time zones, clocks, environment, registry copies, security descriptors
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     VZTEST.EXE OUT [REXSHIM.DLL]        (see rxt.h; shimapi211.c, 213.c, 214.c)
  */

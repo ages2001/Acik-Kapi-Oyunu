@@ -1,6 +1,6 @@
 /*
  * cwtest.c - RetroExtender guest probe: is a program whole that is started right after it was written?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     CWTEST.EXE OUT FILE [ROUNDS]      FILE: a large EXE or DLL to make copies of
  *

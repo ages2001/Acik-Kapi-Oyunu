@@ -1,7 +1,7 @@
 /*
  * sitest.c - RetroExtender guest probe: the shell's items, property stores, the screen as Windows 7
  *            describes it, stock icons, drawing into a buffer, sessions (batches 237, 238 and 239)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     SITEST.EXE OUT [REXSHIM.DLL]
  */

@@ -1,6 +1,6 @@
 /*
  * rexwatch.c - REXLDR /SVCWATCH <process> <service>: the failure actions of a service
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 2000's service controller starts a service again, restarts the
  * computer or runs a program when the service's program ends without having

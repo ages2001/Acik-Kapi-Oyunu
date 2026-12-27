@@ -1,6 +1,6 @@
 /*
  * shimapi27.c - RetroExtender shim: world transforms on Windows 95 / 98 / ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GDI32 of the DOS-based Windows versions exports SetWorldTransform,
  * GetWorldTransform and ModifyWorldTransform as "not implemented" stubs, and

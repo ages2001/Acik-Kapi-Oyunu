@@ -1,6 +1,6 @@
 /*
  * shimapi11.c - RetroExtender missing-API implementations, batch 11
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NT 3.1 / 3.5 / 3.51 and Windows 95 RTM: whole DLLs and NT 4-era calls the
  * oldest systems lack, with real implementations wherever the work can be

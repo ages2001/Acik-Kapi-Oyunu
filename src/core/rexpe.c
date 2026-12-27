@@ -1,6 +1,6 @@
 /*
  * rexpe.c - PE import-table patcher
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Technique ("one redirect descriptor per function"):
  *

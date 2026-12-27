@@ -1,6 +1,6 @@
 /*
  * rexuni.c - REXUNI.DLL : Unicode (*W) API layer for Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On the Win9x family most wide-character (*W) exports are present but stubbed
  * to fail (ERROR_CALL_NOT_IMPLEMENTED), so a modern application that calls them

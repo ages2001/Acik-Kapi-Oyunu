@@ -1,6 +1,6 @@
 /*
  * rncrypt.c - REXNET.DLL: root certificates, PKCS #12 files, SChannel's certificate check
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Root certificates.  The "Root" store of a user is what the registry holds
  * under SOFTWARE\Microsoft\SystemCertificates\Root (HKEY_CURRENT_USER and

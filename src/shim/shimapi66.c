@@ -1,6 +1,6 @@
 /*
  * shimapi66.c - RetroExtender shim, batch 66: who is at the other end of a named pipe
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * exports: GetNamedPipeClientProcessId GetNamedPipeServerProcessId
  *          GetNamedPipeClientSessionId GetNamedPipeServerSessionId

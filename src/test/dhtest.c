@@ -1,6 +1,6 @@
 /*
  * dhtest.c - RetroExtender guest probe: DBGHELP.DLL (Wine's, a runtime DLL of RetroExtender's)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     DHTEST.EXE OUT [DBGHELP.DLL]
  *
@@ -47,7 +47,7 @@ int main(int argc, char **argv)
         GetTempPathA(MAX_PATH, p); lstrcatA(p, "RXDH.DMP"); f = CreateFileA(p, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL); ERR(); ok = MiniDumpWriteDump(me, GetCurrentProcessId(), f, 0, NULL, NULL, NULL); OK2(ok, "a dump: %lx", LE());
         if (ok) { static BYTE b[65536]; DWORD *h = (DWORD *)b, k; int thr = 0, mods = 0, sys = 0; SetFilePointer(f, 0, NULL, FILE_BEGIN); ReadFile(f, b, sizeof b, &n, NULL); OK3(h[0] == 0x504D444DUL, "its mark: %lx, %lu bytes", h[0], GetFileSize(f, NULL)); for (k = 0; k < h[2] && h[3] + 12 * k + 12 <= n; k++) { DWORD *e = (DWORD *)(b + h[3]) + 3 * k; if (e[0] == 3 && e[2] < n) thr = (int)*(DWORD *)(b + e[2]); if (e[0] == 4 && e[2] < n) mods = (int)*(DWORD *)(b + e[2]); if (e[0] == 7) sys = 1; } OK4(thr >= 2 && mods > 3 && sys, "threads %d, modules %d, the system %d", thr, mods, sys); }
         CloseHandle(f); ResumeThread(t); g_deep = 1; SetEvent(g_out); WaitForSingleObject(t, 5000); CloseHandle(t);
-        n = UnDecorateSymbolName("?f@C@@QAEHH@Z", p, sizeof p, 0); OK3(n && strstr(p, "C::f(int)"), "a C++ name: %lu, %s", n, p);
+        n = UnDecorateSymbolName("?f@Cages2001QAEHH@Z", p, sizeof p, 0); OK3(n && strstr(p, "C::f(int)"), "a C++ name: %lu, %s", n, p);
         { ULONG sz = 0; BYTE *e = (BYTE *)ImageDirectoryEntryToData((PVOID)kb, TRUE, 0, &sz); OK3(e && sz > 100, "an export table: %p, %lu", e, sz); }
         { WCHAR w[64]; ok = SymSetSearchPathW(me, L"C:\\SYM"); OK2(ok, "where to look: %lu", LE()); w[0] = 0; ok = SymGetSearchPathW(me, w, 64); OK2(ok && !lstrcmpW(w, L"C:\\SYM"), "asked back: %lu", LE()); }
         ok = SymCleanup(me); OK2(ok, "given back: %lu", LE()); ERR(); ok = SymCleanup(me); OK2(!ok, "not twice: %lu", LE()); (void)i;

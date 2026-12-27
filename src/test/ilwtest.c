@@ -1,4 +1,4 @@
-/* ILW.EXE by ages2001 (src/test/ilwtest.c): image lists of every depth written to a stream (ImageList_Write) and read again */
+/* ILW.EXE by the Retro Driver Consortium (initial development: ages2001) (src/test/ilwtest.c): image lists of every depth written to a stream (ImageList_Write) and read again */
 #define COBJMACROS
 #include <windows.h>
 #include <ole2.h>

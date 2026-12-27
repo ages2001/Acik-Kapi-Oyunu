@@ -3,7 +3,7 @@
  * draws the scenes below into a 320x240 render target with the DLL named
  * (default, or -: d3d9.dll) and saves each as OUTDIR\D9nn.BMP; OUTDIR\D9TEST.TXT has
  * the caps, results of calls and times.  tools/dxcmp.py compares two folders.
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

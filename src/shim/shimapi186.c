@@ -1,6 +1,6 @@
 /*
  * shimapi186.c - RetroExtender shim: volume information of an open file
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GetVolumeInformationByHandleW came with Windows Vista (Mozilla's installer
  * asks it whether the volume of its own file keeps named streams).  Windows

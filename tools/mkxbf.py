@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkxbf.py - compiles a XAML page into .xbf (version 2.1), for the test programs
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
   python3 -I tools/mkxbf.py PAGE.xaml OUT.xbf [CONNECT.h]
 

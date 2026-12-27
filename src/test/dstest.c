@@ -1,7 +1,7 @@
 /*
  * dstest.c - DSTEST.EXE: DirectSound, call by call, with sounds whose
  *            recording can be measured
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DSTEST OUT.TXT [DLL [3d | fx]]   DLL: REXDX.DLL (default) or DSOUND.DLL
  *

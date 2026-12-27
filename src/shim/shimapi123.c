@@ -1,6 +1,6 @@
 /*
  * shimapi123.c - REXSHIM batch 123: RegSetValueEx counts the end of a string, on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Many programs give RegSetValueEx the length of a string without its closing
  * zero.  Windows NT 4.0 and later store one character more when the one

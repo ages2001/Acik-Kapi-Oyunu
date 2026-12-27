@@ -1,6 +1,6 @@
 /*
  * dktest.c - RetroExtender probe: raw disk access on Windows 9x and NT
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DKTEST output-file
  *

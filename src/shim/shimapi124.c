@@ -1,6 +1,6 @@
 /*
  * shimapi124.c - REXSHIM batch 124: joyGetPosEx, and joyGetDevCaps with the larger structure of Windows 95, on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.x knows a joystick with three axes and four buttons: a JOYCAPS
  * of 72 bytes and joyGetPos (joyGetPosEx came with NT 3.51).  Programs since

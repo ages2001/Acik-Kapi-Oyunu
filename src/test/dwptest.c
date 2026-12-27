@@ -1,6 +1,6 @@
 /*
  * dwptest.c - two entries of DeferWindowPos for the same window (MFC shows and sizes a control bar that way)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DWPTEST > FILE     what a child window hears when it is shown and made narrower in one go
  */

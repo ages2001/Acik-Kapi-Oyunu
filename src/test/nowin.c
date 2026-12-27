@@ -1,4 +1,4 @@
-/* nowin.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* nowin.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * CREATE_NO_WINDOW: a console program started with it has a console (its output
  * goes into the pipe, CONOUT$ opens) and no window on the screen; one without
  * the flag has one; a window program is shown as ever.  Run it through REXLDR. */

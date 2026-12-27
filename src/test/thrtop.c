@@ -1,4 +1,4 @@
-/* thrtop.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* thrtop.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Windows NT 3.x: which threads have the processor, and which want it and do
  * not get it?  "thrtop SECONDS": the times of all threads at the start and at
  * the end, a look at their state ten times a second in between.  Threads that

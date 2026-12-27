@@ -1,6 +1,6 @@
 /*
  * shimapi212.c - RetroExtender shim, batch 212: atoms as later Windows answers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  AddAtomA/W FindAtomA/W GlobalAddAtomA/W GlobalFindAtomA/W
  *             GetAtomNameA/W GlobalGetAtomNameA/W

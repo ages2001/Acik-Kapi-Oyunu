@@ -1,6 +1,6 @@
 /*
  * cftest.c - guest probe: the C functions of MSVCRT.DLL and NTDLL.DLL that came after Visual C++ 6
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     CFTEST.EXE OUT [REXSHIM.DLL]        (see rxt.h; shimapi209.c, shimapi210.c)
  */

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # mkunitab.py - the character tables of REXUNI (src/uni/unitab.h)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   python3 -I tools/mkunitab.py [OUT.H]        (default: src/uni/unitab.h)
 #

@@ -1,6 +1,6 @@
 /*
  * shimapi232.c - RetroExtender shim, batch 232: what is asked about a thread, memory of any process
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll     NtQueryInformationThread NtSetInformationThread: the information classes of Windows
  *             NT 3.5 up to 10 the running system does not know

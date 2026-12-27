@@ -1,6 +1,6 @@
 /*
  * iptest.c - RetroExtender probe: IP Helper and NLA
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * IPTEST output-file [DLL]
  *

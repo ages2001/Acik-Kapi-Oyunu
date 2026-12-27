@@ -1,6 +1,6 @@
 /*
  * shimapi220.c - RetroExtender shim, batch 220: the native questions about files on older Windows NT
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll  NtQueryDirectoryFile   (libuv - Node.js, Electron - lists folders with it, Cygwin too)
  *          NtQueryInformationFile

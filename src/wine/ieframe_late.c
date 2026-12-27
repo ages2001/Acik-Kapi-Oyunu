@@ -1,6 +1,6 @@
 /*
  * ieframe_late.c - RetroExtender: what Wine's IEFRAME.DLL wants of other DLLs
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SHSetParentHwnd is SHLWAPI.DLL's function 167, without a name: mingw-w64's
  * library of that DLL does not have it, and the SHLWAPI.DLL of Internet

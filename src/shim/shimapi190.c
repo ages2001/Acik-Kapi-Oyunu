@@ -1,6 +1,6 @@
 /*
  * shimapi190.c - RetroExtender shim: ICMP echo (ping) and TransmitFile
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * IPHLPAPI's IcmpCreateFile, IcmpSendEcho, IcmpSendEcho2, IcmpSendEcho2Ex,
  * IcmpParseReplies and IcmpCloseHandle (.NET's Ping, tracing programs) on

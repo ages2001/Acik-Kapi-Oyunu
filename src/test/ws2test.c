@@ -1,6 +1,6 @@
 /*
  * ws2test.c - guest probe: Winsock 2 (on NT 3.x and Windows 95: REXSHIM's layer on Winsock 1.1, shimapi183.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   WS2TEST OUT
  *

@@ -1,6 +1,6 @@
 /*
  * pitest.c - RetroExtender guest probe: what NtQueryInformationProcess tells (batch 63)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     PITEST.EXE OUT [REXSHIM.DLL]
  */

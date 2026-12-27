@@ -1,6 +1,6 @@
 /*
  * shimapi87.c - RetroExtender shim, batch 87: WM_PRINT on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WM_PRINT (0x0317) asks a window to draw itself into a given DC - the
  * client area (PRF_CLIENT: WM_PRINTCLIENT), its background (PRF_ERASEBKGND:

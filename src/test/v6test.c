@@ -1,6 +1,6 @@
 /*
  * v6test.c - guest probe: IPv6 sockets (on systems without IPv6: REXSHIM's, shimapi260.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   V6TEST OUT
  *

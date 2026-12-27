@@ -1,4 +1,4 @@
-/* icntest.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* icntest.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * The icon of a file type step by step: ICNTEST EXT [FILE INDEX] - run it through REXLDR */
 #include <windows.h>
 #include <shellapi.h>

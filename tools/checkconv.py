@@ -9,7 +9,7 @@ which shows up much later as "impossible" data.  The expected form of each
 name comes from the MinGW-w64 import libraries (`__imp__Name@N` or
 `__imp__Name`), the implemented form from the compiled objects: the MinGW
 x86 objects (`_rex_X@N`) and the Open Watcom ones (wdis labels).
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 usage: python3 tools/checkconv.py      (after build/build.sh)
 exit status 1 when a mismatch is found

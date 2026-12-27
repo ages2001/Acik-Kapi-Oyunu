@@ -1,6 +1,6 @@
 /*
  * dxfix.c - RetroExtender DirectX: the usual surface in whole numbers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The picture of a level game is made of triangles that all want the same:
  * one filtered texture times the colour of the corners, a depth test, perhaps

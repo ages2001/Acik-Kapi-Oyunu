@@ -1,6 +1,6 @@
 /*
  * apctest.c - RetroExtender probe: calls queued to another thread
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * APCTEST output-file
  *

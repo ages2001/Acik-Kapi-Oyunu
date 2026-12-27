@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """addbatch.py - export the functions of a REXSHIM source file (src/shim/shimapi<N>.c)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/addbatch.py NUM "comment" [Name[=symbol] ...]
 

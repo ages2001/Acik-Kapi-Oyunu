@@ -1,6 +1,6 @@
 /*
  * rxrpcss.c - RXRPCSS.DLL: the running object table for systems without OLE32
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * OLE's running object table is one list for all programs: a document that is
  * open in one program is found there by another one that has a link to it

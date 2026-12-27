@@ -1,6 +1,6 @@
 /*
  * rkdup.c - RetroExtender probe: DuplicateHandle on a registry key
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RKDUP output-file
  *

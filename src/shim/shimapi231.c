@@ -1,6 +1,6 @@
 /*
  * shimapi231.c - RetroExtender shim, batch 231: tokens, programs as another user, services, encrypted files, levels of trust, event tracing sessions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   tokens      DuplicateTokenEx ImpersonateLoggedOnUser (Windows NT 3.51 / 4.0) LogonUserA LogonUserExA
  *               GetWindowsAccountDomainSid CreatePrivateObjectSecurityEx / ...WithMultipleInheritance

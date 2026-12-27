@@ -1,6 +1,6 @@
 /*
  * rexshort.c - shortcut creation across shell personalities
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <windows.h>
 #include <ddeml.h>

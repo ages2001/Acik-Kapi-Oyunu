@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mkwtest.sh - build Wine's own conformance tests of the DLLs tools/mkwine.sh builds
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkwtest.sh MODULE...      build/winesrc/build/wtest/<MODULE>_T.EXE  (quartz devenum qedit ...)
 #

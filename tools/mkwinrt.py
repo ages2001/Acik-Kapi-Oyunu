@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkwinrt.py - the tables of the Windows Runtime's classes for REXWRT.DLL
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
   python3 -I tools/mkwinrt.py WINMD_DIR [OUT]      (default: src/winrt/wrtmeta.bin)
 

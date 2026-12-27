@@ -1,4 +1,4 @@
-/* cfgtst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* cfgtst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Executable memory with PAGE_TARGETS_INVALID (Windows 10, for Control Flow
  * Guard), as V8 asks for it when it is told Windows 10 (Node.js: "Fatal
  * javascript OOM").  Run it through REXLDR. */

@@ -1,6 +1,6 @@
 /*
  * rexgro.c - RetroExtender: stack probing for the Open Watcom builds
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The x86 binaries are built with -s (no __CHK stack checks: the run-time
  * library checks against the thread's stack bounds as it recorded them, which

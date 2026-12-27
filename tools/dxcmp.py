@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dxcmp.py - compare two folders of pictures D9TEST.EXE (or another picture test) saved
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/dxcmp.py DIR_A DIR_B [SHEET.png] [PATTERN]
 

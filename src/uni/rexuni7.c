@@ -2,7 +2,7 @@
  * rexuni7.c - REXUNI batch 7: the *W calls of current 7-Zip, WinRAR, CPU-Z
  * and of the ReactOS runtime DLLs (comctl32 6, gdiplus, usp10) that Windows
  * 95 / 98 / ME only stub out
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * kernel32  Global{Add,Find,GetName}AtomW GetProfileIntW OpenSemaphoreW
  *           EnumResourceNamesW EnumResourceLanguagesW FoldStringW

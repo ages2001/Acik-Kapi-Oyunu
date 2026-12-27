@@ -1,6 +1,6 @@
 /*
  * grtest.c - GRTEST: a film played the way a game plays it (DirectShow)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GRTEST FILE [/log:FILE] [/seek:MS] [/full] [/vol:N] [/own] [/loop:N] [/pause]
  *               [/rate:N] [/snap:MS,MS...] [/end:MS] [/stay] [/novideo] [/size:WxH]

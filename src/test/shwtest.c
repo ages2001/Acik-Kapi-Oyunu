@@ -1,7 +1,7 @@
 /*
  * shwtest.c - SHWTEST.EXE: is a picture that reached the screen in small
  *             steps the same as the picture shown at once?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SHWTEST OUTDIR [DLL]
  *

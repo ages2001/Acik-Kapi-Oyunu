@@ -1,5 +1,5 @@
 // adsapp.cpp - a packaged program with a framework package: Microsoft's advertising library (Microsoft.Advertising.Xaml, NuGet)
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // Many programs of the Store have that library, made with C++/CX.  Its service
 // has ended (2020), so all that can be tested is that its classes are there,

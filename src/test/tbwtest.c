@@ -1,5 +1,5 @@
 /* tbwtest.c - how wide is a toolbar with CCS_NOPARENTALIGN: the system's COMCTL32 beside another one
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  * TBWTEST file dll... : a parent of 500 pixels, a toolbar with three buttons, given 100 by 24 pixels */
 #include <windows.h>
 #include <commctrl.h>

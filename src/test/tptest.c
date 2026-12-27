@@ -1,6 +1,6 @@
 /*
  * tptest.c - guest probe: waiting on addresses, barriers, the thread pool, registered waits
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     TPTEST.EXE OUT [REXSHIM.DLL]        (see rxt.h)
  *

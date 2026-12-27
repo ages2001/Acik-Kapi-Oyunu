@@ -1,4 +1,4 @@
-/* proptst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* proptst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Window properties seen from another process: the parent sets some on a window
  * of its own, by name and by global atom, and starts itself as a child that
  * reads them.  Later systems keep the names in the global atom table, NT 3.1

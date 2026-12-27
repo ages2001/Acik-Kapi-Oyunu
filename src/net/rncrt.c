@@ -1,6 +1,6 @@
 /*
  * rncrt.c - REXNET.DLL: the C library functions its parts use
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXNET.DLL has to load on every Windows from NT 3.1 and 95 on; they have
  * no C runtime DLL in common.  It is linked with -nostdlib, and this file

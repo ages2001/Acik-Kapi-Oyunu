@@ -1,6 +1,6 @@
 # Example: Java on Windows NT 3.1
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 Which Java runs, how it is put on the machine, what was tested, and what each
 version needed. Everything here was measured on Windows NT 3.1 in QEMU

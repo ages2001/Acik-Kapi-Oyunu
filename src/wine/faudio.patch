@@ -1,9 +1,9 @@
 FAudio of Wine 11.0 for RetroExtender: voices without a mastering voice are refused, not a crash
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 --- a/src/FAudio.c
 +++ b/src/FAudio.c
-@@ -286,6 +286,15 @@
+ages2001 -286,6 +286,15 ages2001
  	LOG_API_ENTER(audio)
  	LOG_FORMAT(audio, pSourceFormat)
  
@@ -19,7 +19,7 @@ by ages2001
  	*ppSourceVoice = (FAudioSourceVoice*) audio->pMalloc(sizeof(FAudioVoice));
  	FAudio_zero(*ppSourceVoice, sizeof(FAudioSourceVoice));
  	(*ppSourceVoice)->audio = audio;
-@@ -599,6 +608,15 @@
+ages2001 -599,6 +608,15 ages2001
  
  	LOG_API_ENTER(audio)
  

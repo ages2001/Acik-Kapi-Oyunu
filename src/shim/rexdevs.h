@@ -1,6 +1,6 @@
 /*
  * rexdevs.h - REXSHIM: the devices of this computer, one view for every function that is asked about them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 2000 and later keep a tree of the devices that are there.  Windows NT
  * 3.x / 4.0 have none, Windows 95 / 98 / ME one that knows no disk interfaces.

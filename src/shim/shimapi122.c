@@ -1,6 +1,6 @@
 /*
  * shimapi122.c - REXSHIM batch 122: lstrlen, lstrcpy, lstrcat with no string, on Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On every later Windows a NULL is harmless here: lstrlen answers 0, lstrcpy
  * and lstrcat answer NULL (the functions catch the access violation).  NT

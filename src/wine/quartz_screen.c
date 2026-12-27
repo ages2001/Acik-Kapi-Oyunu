@@ -1,6 +1,6 @@
 /*
  * quartz_screen.c - the pictures of DirectShow's video renderer to the screen
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's renderer hands every picture to StretchDIBits.  On a display of 16
  * or 256 colours GDI takes the nearest colour for each pixel then, and on

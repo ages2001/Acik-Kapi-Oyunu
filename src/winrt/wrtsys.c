@@ -1,6 +1,6 @@
 /*
  * wrtsys.c - RetroExtender's Windows Runtime: the package, its data, addresses, the system
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Package, PackageId, ApplicationData with its settings (kept in SETTINGS.DAT
  * of the package's data folder), Uri, Launcher, ApiInformation, AnalyticsInfo,

@@ -1,6 +1,6 @@
 /*
  * shimapi360.c - REXSHIM batch 360: the service RpcSs on Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * OLE32 and RPCRT4 of ReactOS ask the service controller for "RpcSs", start it
  * and wait until it runs, when nobody answers at their endpoints "irot" (the

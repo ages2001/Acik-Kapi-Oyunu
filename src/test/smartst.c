@@ -1,6 +1,6 @@
 /*
  * smartst.c - RetroExtender probe: S.M.A.R.T. of a disk, by every way programs use
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SMARTST output-file [disk number [all]]
  *

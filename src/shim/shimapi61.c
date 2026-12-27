@@ -1,7 +1,7 @@
 /*
  * shimapi61.c - RetroExtender shim: the native file functions libuv asks
  *               NTDLL for, on Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * libuv (Node.js, so Electron) fetches its NTDLL functions with
  * GetProcAddress when it starts, and ends the process when one is missing:

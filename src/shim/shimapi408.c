@@ -1,6 +1,6 @@
 /*
  * shimapi408.c - RetroExtender shim, batch 408: long names in VERSION.DLL's installer functions and for registry files (Windows NT 3.1)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   version   VerInstallFileA/W VerFindFileA/W
  *   advapi32  RegLoadKeyA/W RegSaveKeyA/W

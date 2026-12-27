@@ -1,6 +1,6 @@
 /* RetroExtender - REXWRT.DLL: keyboard accelerators of XAML
  * SPDX-License-Identifier: GPL-2.0
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * An element can have KeyboardAccelerators (Ctrl+S on the entry "Save" of a
  * menu that is not even open).  A key goes first to those of the element that

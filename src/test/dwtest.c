@@ -1,6 +1,6 @@
 /*
  * dwtest.c - RetroExtender probe: is there a working DirectWrite?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DWTEST [output-file] [text] [family] [dll] [font-folder]
  *        text: plain ASCII, or "u:4E2D,6587,1F600" - code points in hexadecimal

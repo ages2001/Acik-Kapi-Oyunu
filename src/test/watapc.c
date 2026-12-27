@@ -1,4 +1,4 @@
-/* watapc.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* watapc.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A watched folder with a completion routine, the way @parcel/watcher (VS Code)
  * does it: hEvent holds a pointer of the program's own, the routine is called in
  * an alertable wait of the thread that asked, changes buffers and asks again

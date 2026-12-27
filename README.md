@@ -1,7 +1,7 @@
 # RetroExtender (REX)
 
 **Run modern Windows applications on legacy Windows — honestly.**
-*by ages2001*
+*by the Retro Driver Consortium (initial development: ages2001)*
 
 RetroExtender is a compatibility-extension framework for Windows **NT 3.1
 through XP x64** and the **Windows 9x** family. It makes applications that
@@ -171,7 +171,7 @@ Windows 2000 (earlier build, local test page), 7-Zip 24.09 and Flash Player 32
 on Windows 95 RTM.
 
 **Firefox 115 ESR on Windows NT 3.1 — in progress, not yet rendering a page.**
-On a real NT 3.1 installation (QEMU, UNINTLDR for 1 GB, WINSIMD 1.3 for SSE2)
+On a real NT 3.1 installation (QEMU, UNINTLDR for 1 GB, WINSIMD 1.4 for SSE2)
 REXSETUP installs it to NTFS with a Program Manager group, every DLL loads,
 XPCOM, the JS engine, the widget layer and nsAppShell start. Each blocker found
 on the way is fixed and written up in [docs/NT31-NOTES.md](docs/NT31-NOTES.md)

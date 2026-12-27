@@ -1,7 +1,7 @@
 /*
  * shimapi53.c - RetroExtender shim: a WinHTTP transport over the system's
  *               WinINet, for systems without WINHTTP.DLL
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WinHTTP came with Windows 2000 SP3 and XP.  Windows 98 / ME, NT 4.0 and
  * Windows 2000 before SP3 have WinINet (Internet Explorer's HTTP client,

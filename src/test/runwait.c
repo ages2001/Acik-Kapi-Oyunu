@@ -1,6 +1,6 @@
 /*
  * runwait.c - RetroExtender probe: start a program, wait, write its exit code
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RUNWAIT output-file command line...
  *

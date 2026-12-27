@@ -1,7 +1,7 @@
 /*
  * shimapi146.c - RetroExtender shim, batch 146: icons as they are: their own
  *                size and their alpha channel, on systems before Windows XP
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1 has icons of one size only.  Measured there (a program that
  * calls CreateIconIndirect and GetIconInfo): an image of 16 x 16 or 24 x 24

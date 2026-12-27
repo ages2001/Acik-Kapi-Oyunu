@@ -1,7 +1,7 @@
 /*
  * shimapi141.c - RetroExtender shim, batch 141: SHELL32's functions known by
  *                number, and its change notifications, for Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 95's SHELL32 exports about 270 functions by number only (2,
  * SHChangeNotifyRegister; 61 ... 75; 182, ShellMessageBox; 680,

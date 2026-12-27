@@ -1,6 +1,6 @@
 /*
  * rnmb.c - REXNET.DLL: mbed TLS's needs, and small bridges to CryptoAPI
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Random numbers come from RtlGenRandom (ADVAPI32 of Windows 2000 and later;
  * REXSHIM's generator before that), time from the system clock, mutexes are

@@ -1,6 +1,6 @@
 /*
  * fstest.c - guest probe: the file calls a database library makes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   FSTEST [DIR]        writes FSTEST.TXT to the current directory
  *

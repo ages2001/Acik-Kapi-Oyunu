@@ -1,7 +1,7 @@
 /*
  * shimapi43.c - RetroExtender shim: the IP Helper API and Network Location
  *               Awareness where the system has none or an older one
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * IPHLPAPI.DLL is Windows 98 / NT 4.0 SP4; GetAdaptersAddresses is XP, and
  * its Vista layout (IP_ADAPTER_ADDRESSES_LH: OnLinkPrefixLength, gateways,

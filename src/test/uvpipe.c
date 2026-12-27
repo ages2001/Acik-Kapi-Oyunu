@@ -1,4 +1,4 @@
-/* uvpipe.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* uvpipe.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * The pipe between a program and its child as libuv makes it (Node.js,
  * Electron): a named pipe "\\?\pipe\uv\NAME-PID", its other end opened by the
  * same process, both checked; then a byte each way, and the ways to wait for

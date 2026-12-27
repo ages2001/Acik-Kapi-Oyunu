@@ -844,7 +844,7 @@ Windows 95 loader's rules for patched images. **by ages2001**
   imports by ordinal.
 
 - **Compatibility mode, per program and system-wide** (`src/common/rexosver.h`,
-  REXCORE, REXSHIM `shimapi10.c`, REXCFG, REXSETUP). As in KernelEx, the
+  REXCORE, REXSHIM `shimapi10.c`, REXCFG, REXSETUP). The
   Windows version a program is told it runs on can be chosen for one program
   (profile key `CompatMode=<key>`) and as a default for all of them
   (`REXCFG /G`, stored in `HKLM\SOFTWARE\RetroExtender`). One table lists
@@ -2913,7 +2913,7 @@ First working foundation. **by ages2001**
   app list (22 entries) with a machine-readable `Status`
   (SUPPORTED/PARTIAL/OLDER/SELFPORT/WALL) and, for walls, the physical reason,
   so tooling reports limits as data rather than shipping broken profiles.
-- **REXCFG.EXE** — KernelEx-style per-app compatibility settings dialog.
+- **REXCFG.EXE** — per-app compatibility settings dialog.
 - **REXPROP.DLL** — shell property-sheet handler adding a "RetroExtender"
   compatibility tab to the right-click Properties of `.EXE` and `.RXP` files on
   Explorer hosts (IShellExtInit + IShellPropSheetExt; self-registering via

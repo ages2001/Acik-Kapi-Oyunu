@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ttcsplit.py - write one font of a TrueType collection as a plain .ttf
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/ttcsplit.py COLLECTION.ttc INDEX OUT.ttf
 

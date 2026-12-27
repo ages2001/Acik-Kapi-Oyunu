@@ -1,6 +1,6 @@
 /*
  * wrtcomp.c - RetroExtender's Windows Runtime: Windows.Storage.Compression
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A Compressor keeps what is written to it and gives it to the stream behind
  * it in one piece when FinishAsync is called; a Decompressor reads that

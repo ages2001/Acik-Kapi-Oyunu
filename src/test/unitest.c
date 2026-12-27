@@ -1,6 +1,6 @@
 /*
  * unitest.c - UNICODE window procedures and messages: what arrives where
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   UNITEST [OUT.TXT]          default C:\UT.TXT; started through REXLDR on Windows 9x
  *

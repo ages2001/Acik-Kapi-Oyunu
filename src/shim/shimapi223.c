@@ -1,6 +1,6 @@
 /*
  * shimapi223.c - RetroExtender shim, batch 223: what today's Chrome, Chromium and Supermium are bound to and nobody had
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32    IsWindowArranged GetCurrentInputMessageSource SetWindowDisplayAffinity GetWindowDisplayAffinity
  *             DefRawInputProc DisableProcessWindowsGhosting SetWindowCompositionAttribute MessageBoxTimeoutA/W

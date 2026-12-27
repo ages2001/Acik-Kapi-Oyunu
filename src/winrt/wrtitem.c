@@ -1,6 +1,6 @@
 /*
  * wrtitem.c - RetroExtender's Windows Runtime: XAML - lists and what opens
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ItemsControl and all that are built on it (ListView, GridView, ListBox,
  * ComboBox, FlipView, Pivot): the items of Items or ItemsSource each get a

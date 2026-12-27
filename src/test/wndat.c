@@ -1,5 +1,5 @@
 /* wndat.c - which windows are at a point of the screen
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  * WNDAT x y file : WindowFromPoint, and all windows of that program's top window from top to bottom */
 #include <windows.h>
 #include <stdio.h>

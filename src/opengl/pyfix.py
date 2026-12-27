@@ -1,5 +1,5 @@
 # pyfix.py FILE... : the few Python 2 forms in Mesa 8's generator scripts, for Python 3 (tools/mkgl.sh)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 import re, sys
 for f in sys.argv[1:]:
     t = open(f, encoding='utf8').read().split('\n'); o = []; i = 0

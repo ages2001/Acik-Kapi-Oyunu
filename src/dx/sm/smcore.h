@@ -1,7 +1,7 @@
 /*
  * smcore.h - RetroExtender DirectX: shaders of version 2 and 3, what the part
  *            that counts and the part that draws have in common
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * smcore.c is compiled by GCC, twice: with SSE2 and for a 486's FPU.  It knows
  * nothing of Direct3D's objects and calls nobody; the structures here have the

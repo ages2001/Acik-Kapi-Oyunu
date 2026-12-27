@@ -1,6 +1,6 @@
 /*
  * fxtest.c - FXTEST.EXE: DirectSound's effects, measured
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   FXTEST OUT.TXT [DLL]      DLL: REXDX.DLL (default), DSOUND.DLL, DSDMO.DLL
  *

@@ -1,7 +1,7 @@
 /*
  * rexuni10.c - REXUNI.DLL batch 10: upper and lower case, character types and
  *              the comparison of texts, for all of Unicode
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * kernel32  LCMapStringW GetStringTypeW GetStringTypeExW CompareStringW
  *           lstrcmpW lstrcmpiW

@@ -1,11 +1,11 @@
-strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbase, LGPL 2.1 or later
+strmbase.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's libs/strmbase, LGPL 2.1 or later
 
 * renderer.c: a flush while paused asks for a new sample before the renderer is paused again (as
   Windows does).
 
 --- a/renderer.c
 +++ b/renderer.c
-@@ -20,6 +20,7 @@
+ages2001 -20,6 +20,7 ages2001
  
  #define COBJMACROS
  #include "wine/strmbase.h"
@@ -13,7 +13,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(quartz);
-@@ -334,6 +335,60 @@
+ages2001 -334,6 +335,60 ages2001
      return S_OK;
  }
  
@@ -74,7 +74,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
  static HRESULT WINAPI BaseRenderer_Receive(struct strmbase_sink *pin, IMediaSample *sample)
  {
      struct strmbase_renderer *filter = impl_from_IPin(&pin->pin.IPin_iface);
-@@ -368,7 +423,9 @@
+ages2001 -368,7 +423,9 ages2001
  
      if (state == State_Paused)
      {
@@ -85,7 +85,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
  
          filter->current_sample = sample;
  
-@@ -376,10 +433,21 @@
+ages2001 -376,10 +433,21 ages2001
  
          SetEvent(filter->state_event);
          LeaveCriticalSection(&filter->filter.stream_cs);
@@ -108,7 +108,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
      }
  
      if (need_wait)
-@@ -445,10 +513,13 @@
+ages2001 -445,10 +513,13 ages2001
  static HRESULT sink_eos(struct strmbase_sink *iface)
  {
      struct strmbase_renderer *filter = impl_from_IPin(&iface->pin.IPin_iface);
@@ -122,7 +122,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
  
      if (filter->filter.state == State_Running && graph
              && SUCCEEDED(IFilterGraph_QueryInterface(graph,
-@@ -483,6 +554,9 @@
+ages2001 -483,6 +554,9 ages2001
      reset_qos(filter);
      strmbase_passthrough_invalidate_time(&filter->passthrough);
      ResetEvent(filter->flush_event);
@@ -132,7 +132,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
  
      LeaveCriticalSection(&filter->filter.stream_cs);
      return S_OK;
-@@ -569,6 +643,16 @@
+ages2001 -569,6 +643,16 ages2001
  
  void strmbase_renderer_cleanup(struct strmbase_renderer *filter)
  {
@@ -149,7 +149,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
      if (filter->sink.pin.peer)
          IPin_Disconnect(filter->sink.pin.peer);
      IPin_Disconnect(&filter->sink.pin.IPin_iface);
-@@ -586,6 +670,8 @@
+ages2001 -586,6 +670,8 ages2001
  void strmbase_renderer_init(struct strmbase_renderer *filter, IUnknown *outer,
          const CLSID *clsid, const WCHAR *sink_name, const struct strmbase_renderer_ops *ops)
  {
@@ -158,7 +158,7 @@ strmbase.patch - changes of RetroExtender (ages2001) to Wine 11.0's libs/strmbas
      memset(filter, 0, sizeof(*filter));
      strmbase_filter_init(&filter->filter, outer, clsid, &filter_ops);
      strmbase_passthrough_init(&filter->passthrough, (IUnknown *)&filter->filter.IBaseFilter_iface);
-@@ -600,4 +686,13 @@
+ages2001 -600,4 +686,13 ages2001
      filter->advise_event = CreateEventW(NULL, FALSE, FALSE, NULL);
      filter->run_event = CreateEventW(NULL, TRUE, FALSE, NULL);
      filter->flush_event = CreateEventW(NULL, TRUE, TRUE, NULL);

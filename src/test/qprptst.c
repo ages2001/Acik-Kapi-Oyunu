@@ -1,6 +1,6 @@
 /*
  * qprptst.c - RetroExtender probe: what a disk answers to IOCTL_STORAGE_QUERY_PROPERTY
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  *   QPRPTST output-file
  *

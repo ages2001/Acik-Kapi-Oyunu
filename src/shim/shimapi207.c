@@ -1,7 +1,7 @@
 /*
  * shimapi207.c - RetroExtender shim, batch 207: files by handle - every class of
  * information, opening again, by number, streams, hard links
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  GetFileInformationByHandleEx  classes 0, 1, 2, 7 - 11, 13 - 20, 23, 24
  *             SetFileInformationByHandle    classes 0, 3 - 6, 12, 21, 22

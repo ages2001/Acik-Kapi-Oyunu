@@ -1,4 +1,4 @@
-// RetroExtender defaults for Firefox 52 ESR on legacy Windows - by ages2001
+// RetroExtender defaults for Firefox 52 ESR on legacy Windows - by the Retro Driver Consortium (initial development: ages2001)
 // Loaded as default prefs (users can still change every one of them).
 pref("browser.shell.checkDefaultBrowser", false);
 pref("browser.startup.homepage_override.mstone", "ignore");

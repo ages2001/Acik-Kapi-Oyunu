@@ -1,6 +1,6 @@
 /* RetroExtender - REXWRT.DLL: how texts look
  * SPDX-License-Identifier: GPL-2.0
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * XAML's own font is Segoe UI (Segoe UI Variable in Windows 11).  It is used
  * where it is installed; RexUI has the same widths (runtime/fonts/REXUI.TXT)

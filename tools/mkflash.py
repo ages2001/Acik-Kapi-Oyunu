@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkflash.py - assemble the FLASH32 / FLASH10 RetroExtender packages
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkflash.py FLASHWIN_DIR WINSIMD_DIR OUT_DIR
 

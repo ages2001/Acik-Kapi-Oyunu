@@ -3,7 +3,7 @@
  * exports each under.  Used by rexpe (install-time binding; the host check
  * is asked with "#<ordinal>") and by REXCORE's GetProcAddress (a program
  * asking a DLL for an ordinal the system's copy does not have).
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef REXORDMAP_H
 #define REXORDMAP_H

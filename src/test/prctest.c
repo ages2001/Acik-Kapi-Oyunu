@@ -1,6 +1,6 @@
 /*
  * prctest.c - RetroExtender probe: the system's process list, raw
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NtQuerySystemInformation(SystemProcessInformation = 5) as the system gives
  * it: for each record its length, the dwords +40h ... +5Ch (base priority,

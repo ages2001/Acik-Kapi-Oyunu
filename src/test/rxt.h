@@ -1,6 +1,6 @@
 /*
  * rxt.h - RetroExtender guest probes: checks, a report file, functions by name
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     PROBE.EXE OUT [DLL]     the functions come from the DLL named (REXSHIM.DLL)
  *                             or, without one, from the system's own DLLs (for a

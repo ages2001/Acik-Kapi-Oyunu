@@ -1,7 +1,7 @@
 /*
  * shimapi403.c - RetroExtender shim, batch 403: keyboard layouts by their
  *                handles on systems without GetKeyboardLayout
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1 has LoadKeyboardLayout and ActivateKeyboardLayout, but no
  * way to ask which layouts there are.  REXSHIM's GetKeyboardLayout and

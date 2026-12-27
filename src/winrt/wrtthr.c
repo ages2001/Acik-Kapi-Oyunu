@@ -1,6 +1,6 @@
 /*
  * wrtthr.c - RetroExtender's Windows Runtime: work on other threads, timers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ThreadPool.RunAsync gives each piece of work a thread of its own (programs
  * keep whole loops in there, a pool would only stand in the way); a

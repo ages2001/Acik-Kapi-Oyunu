@@ -1,5 +1,5 @@
 // webtest.cpp - Windows.Web.Http of REXWRT.DLL without a package:  WEBTEST http://127.0.0.1:8099
-// by ages2001 (RetroExtender test)
+// by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test)
 //
 // Takes the classes straight from REXWRT.DLL and the texts from REXSHIM.DLL, so
 // that it can be run on any Windows (and Wine) beside the two.  Build:

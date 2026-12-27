@@ -1,7 +1,7 @@
 /*
  * rexuni2.c - REXUNI.DLL batch 2: characters, string and picture resources,
  *             message boxes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * (Window classes, procedures, messages and window text: rexuni8.c.)
  */

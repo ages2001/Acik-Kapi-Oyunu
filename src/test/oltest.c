@@ -1,6 +1,6 @@
 /*
  * oltest.c - RetroExtender probe: does OLE start?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * OLTEST output-file [o]
  *

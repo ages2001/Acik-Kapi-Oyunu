@@ -1,6 +1,6 @@
 /*
  * rdtest.c - RetroExtender probe: ReadDirectoryChangesW
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RDTEST output-file directory [DLL]
  *

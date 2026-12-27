@@ -1,6 +1,6 @@
 /*
  * dlfcn.h - RetroExtender DirectWrite (REXDW): dlopen/dlsym over the statically linked FreeType
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef REXDW_DLFCN_H
 #define REXDW_DLFCN_H

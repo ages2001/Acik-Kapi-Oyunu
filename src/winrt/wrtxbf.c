@@ -1,6 +1,6 @@
 /*
  * wrtxbf.c - RetroExtender's Windows Runtime: XAML - compiled pages (.xbf)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Visual Studio turns App.xaml into App.xbf, "XAML Binary Format" version 2:
  * tables of strings, types and properties, then one or more streams of small

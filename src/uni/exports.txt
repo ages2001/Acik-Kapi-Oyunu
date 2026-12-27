@@ -1,5 +1,5 @@
 # RetroExtender REXUNI export map (real *W name  internal symbol)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 RexUniVersion                   rexu_UniVersion
 # kernel32 files
 CreateFileW                     rexu_CreateFileW

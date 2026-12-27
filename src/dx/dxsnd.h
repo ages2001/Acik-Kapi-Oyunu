@@ -1,7 +1,7 @@
 /*
  * dxsnd.h - RetroExtender DirectX: what dsound.c (buffers, mixer) and ds3d.c
  *           (3D buffers and the listener) have in common
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef DXSND_H
 #define DXSND_H

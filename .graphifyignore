@@ -1,8 +1,0 @@
-bin/
-runtime/
-docs/img/
-build/obj/
-tools/osexp/
-*.TTF
-*.exe
-*.dll

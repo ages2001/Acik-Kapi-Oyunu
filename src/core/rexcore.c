@@ -1,6 +1,6 @@
 /*
  * rexcore.c - REXCORE.DLL runtime compatibility layer
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXCORE is force-loaded into a patched application (REXPATCH adds it as an
  * import dependency).  On load it:

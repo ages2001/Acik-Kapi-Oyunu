@@ -1,6 +1,6 @@
 /*
  * shimapi301.c - RetroExtender shim, batch 301: handles on their way to another process, before Windows 2000
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   HICON_ HDC_ HRGN_ HFONT_ HMONITOR_ HWND_ HMENU_ HACCEL_ HBRUSH_ UserSize UserMarshal UserUnmarshal UserFree
  *             What a proxy made by MIDL calls for a handle among the arguments

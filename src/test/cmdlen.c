@@ -1,4 +1,4 @@
-/* cmdlen.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* cmdlen.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Command lines of 100 to 30000 characters for a program in a folder with a
  * long name ("C:\PRB\A folder with a long name\Its long program name.exe"),
  * quoted, without an application name, as Chromium starts its helper

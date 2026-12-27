@@ -2,7 +2,7 @@
  * afdtest.c - guest probe: waiting for sockets through \Device\Afd and a
  *             completion port, as wepoll (Java 17 and later), mio (Rust) and
  *             others do (on Windows NT 3.1: REXSHIM's, shimapi264.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   AFDTEST OUT
  *

@@ -1,12 +1,12 @@
 wine-mf.patch - Wine 11.0's Media Foundation transforms and media source (dlls/winegstreamer) for REXMF.DLL
-by ages2001; the files stay under the LGPL 2.1 or later
+by the Retro Driver Consortium (initial development: ages2001); the files stay under the LGPL 2.1 or later
 
 mfplat.c: without the class factory (rxmf.c has the classes); media_source.c: the parser reads the byte
 stream itself when it wants something (rxback.c), without a thread that feeds it.
 
 --- a/media_source.c
 +++ b/media_source.c
-@@ -19,6 +19,7 @@
+ages2001 -19,6 +19,7 ages2001
   */
  
  #include "gst_private.h"
@@ -14,7 +14,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
  
  #include "mfapi.h"
  #include "mferror.h"
-@@ -200,8 +201,6 @@
+ages2001 -200,8 +201,6 ages2001
      } state;
      float rate;
  
@@ -23,7 +23,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
  };
  
  static inline struct media_stream *impl_from_IMFMediaStream(IMFMediaStream *iface)
-@@ -877,64 +876,28 @@
+ages2001 -877,64 +876,28 ages2001
      source_async_commands_Invoke,
  };
  
@@ -105,7 +105,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
  }
  
  static HRESULT WINAPI media_stream_QueryInterface(IMFMediaStream *iface, REFIID riid, void **out)
-@@ -1577,9 +1540,6 @@
+ages2001 -1577,9 +1540,6 ages2001
  
      wg_parser_disconnect(source->wg_parser);
  
@@ -115,7 +115,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
  
      IMFMediaEventQueue_QueueEventParamVar(source->event_queue, MEError, &GUID_NULL, MF_E_SHUTDOWN, NULL);
      IMFMediaEventQueue_Shutdown(source->event_queue);
-@@ -1675,7 +1635,7 @@
+ages2001 -1675,7 +1635,7 ages2001
      }
      object->wg_parser = parser;
  
@@ -124,7 +124,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
  
      object->state = SOURCE_OPENING;
  
-@@ -1735,12 +1695,6 @@
+ages2001 -1735,12 +1695,6 ages2001
  
      if (stream_count != UINT_MAX)
          wg_parser_disconnect(object->wg_parser);
@@ -139,7 +139,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
      if (object->async_commands_queue)
 --- a/mfplat.c
 +++ b/mfplat.c
-@@ -44,127 +44,7 @@
+ages2001 -44,127 +44,7 ages2001
  DEFINE_MEDIATYPE_GUID(MFVideoFormat_ABGR32,D3DFMT_A8B8G8R8);
  DEFINE_GUID(MEDIASUBTYPE_WMV_Unknown, 0x7ce12ca9,0xbfbf,0x43d9,0x9d,0x00,0x82,0xb8,0xed,0x54,0x31,0x6b);
  

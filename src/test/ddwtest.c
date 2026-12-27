@@ -1,6 +1,6 @@
 /*
  * ddwtest.c - DDWTEST.EXE: DirectDraw from any DLL, call by call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DDWTEST OUTDIR [DLL [part...]]     DLL: REXDX.DLL (default) or DDRAW.DLL
  *

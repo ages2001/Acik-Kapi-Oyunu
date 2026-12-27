@@ -1,7 +1,7 @@
 /*
  * wmvcore_late.c - the reader behind WMVCORE.DLL: REXMEDIA.DLL's, loaded when
  *                  a program makes the first one
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdarg.h>
 #include <windef.h>

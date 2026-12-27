@@ -1,7 +1,7 @@
 /*
  * shimapi380.c - RetroExtender shim, batch 380: what Task Manager of Windows
  *                2000 / XP asks NTDLL for, on the systems based on DOS
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   RtlLargeIntegerToChar        a 64-bit number as text
  *   RtlTimeToElapsedTimeFields   a length of time in days, hours, minutes ...

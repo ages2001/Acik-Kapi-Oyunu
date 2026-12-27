@@ -1,6 +1,6 @@
 /*
  * wrtstor.c - RetroExtender's Windows Runtime: folders, files, streams, buffers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * StorageFolder, StorageFile, FileIO, PathIO, the streams on a file or in
  * memory, Buffer, DataReader, DataWriter, CryptographicBuffer.  All calls go

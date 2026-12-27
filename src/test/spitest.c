@@ -1,6 +1,6 @@
 /* spitest.c - which SystemParametersInfo queries does the host answer?
  *
- * by ages2001 (RetroExtender test)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test)
  *
  * Calls every "get" action known up to Windows 7 through the host's USER32
  * (ANSI) with a zeroed buffer whose first field is the structure size where

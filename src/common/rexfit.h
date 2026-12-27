@@ -1,7 +1,7 @@
 /*
  * rexfit.h - RetroExtender: what every prepared file gets for this Windows,
  *            whichever tool prepared it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXSETUP (packages) and REXLDR (programs of any origin) bind a file's
  * imports each in its own way; the changes below belong to the system, not to

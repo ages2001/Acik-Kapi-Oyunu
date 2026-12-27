@@ -1,7 +1,7 @@
 /*
  * shimapi24.c - REXSHIM batch 24: what Windows 9x only stubs - security
  *               descriptors, ACLs and SIDs as data; file range locks
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 95 / 98 / ME have no security model, and their ADVAPI32 exports the
  * NT security functions as stubs (see shimhost.h; the stub routine, read from

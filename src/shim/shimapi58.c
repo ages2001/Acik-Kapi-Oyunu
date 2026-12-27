@@ -1,6 +1,6 @@
 /*
  * shimapi58.c - RetroExtender shim, batch 58: COM's contexts before Windows 2000, helpers of NTDLL
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ole32     CoWaitForMultipleHandles CoGetObjectContext CoGetDefaultContext CoGetContextToken
  *             CoAllowSetForegroundWindow StgCreateStorageEx StgOpenStorageEx

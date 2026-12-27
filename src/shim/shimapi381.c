@@ -1,7 +1,7 @@
 /*
  * shimapi381.c - RetroExtender shim, batch 381: NtQuerySystemInformation on
  *                Windows 95, 98 and ME, for the numbers of the whole computer
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Task Manager of Windows 2000 / XP ends without a word when it is not told
  * the size of a page, the number of processors, how long each was idle and

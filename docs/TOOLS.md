@@ -1,6 +1,6 @@
 # RetroExtender tools
 
-**by ages2001** — everything under `tools/` and `src/test/`, all host-side
+**by the Retro Driver Consortium (initial development: ages2001)** — everything under `tools/` and `src/test/`, all host-side
 Python 3 (pefile, Pillow) except the in-guest driver.
 
 ## tiercheck.py — will it load there?

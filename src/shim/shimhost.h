@@ -1,6 +1,6 @@
 /*
  * shimhost.h - REXSHIM: "does the host really have this function?"
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Included by every shimapi*.c after its other headers.
  *

@@ -1,7 +1,7 @@
 /*
  * shimapi46.c - RetroExtender shim: a notification area for the systems
  *               whose shell has none (Windows NT 3.x, Program Manager)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Shell_NotifyIcon is the Windows 95 / NT 4.0 shell's.  Under Program
  * Manager there is no taskbar: programs that keep an icon there (Electron

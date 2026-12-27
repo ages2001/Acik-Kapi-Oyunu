@@ -1,7 +1,7 @@
 /*
  * shimapi149.c - RetroExtender shim, batch 149: fonts of later systems by
  *                their kind (Windows NT 3.x and 4.0)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A font name NT 3.1 does not have ends in its font mapper.  Measured there
  * for eighteen names, six sizes and two weights: whatever is asked for -

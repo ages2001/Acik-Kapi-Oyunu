@@ -3,7 +3,7 @@
  * way modern drivers are (XP-era imports) that uses what Windows NT 3.1's
  * NTOSKRNL/HAL lack.  REXLDR /PREPSYS binds it to REXK.SYS; DRVTEST loads
  * it, opens \\.\RexProbe and asks for the result of each check.
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * IOCTL 0x222000 (in: caller's process id, out: text) runs the checks in
  * the caller's context and returns one line per check.

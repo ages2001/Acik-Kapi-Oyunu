@@ -1,7 +1,7 @@
 /*
  * shimapi118.c - RetroExtender shim, batch 118: what else a service is told
  *                (ChangeServiceConfig2, QueryServiceConfig2) before Windows 2000
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A service's description and what is to happen when its program fails.
  * Windows 2000 keeps both in the service's key; so does this, under the same

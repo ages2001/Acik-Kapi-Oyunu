@@ -1,6 +1,6 @@
 /*
  * shimapi343.c - RetroExtender shim, batch 343: a string of the resources by its address
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * LoadStringW with no room (a length of 0) gives a pointer to the string where it
  * lies in the resources and its length.  Windows NT 3.1 answers 0 and leaves the

@@ -1,6 +1,6 @@
 /*
  * hstest.c - guest probe: HTTP and HTTPS through WinINet and WinHTTP, and what each says about a certificate
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   HSTEST OUT [-p HOST:PORT] [-u USER:PASSWORD] [-x TEXT] [-d DLL] [-w | -h] [-n BYTES] URL [URL ...]
  *

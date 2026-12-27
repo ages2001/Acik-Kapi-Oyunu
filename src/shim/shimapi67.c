@@ -1,6 +1,6 @@
 /*
  * shimapi67.c - RetroExtender shim, batch 67: the heaps of a process and what is in them (Windows NT 3.1)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * exports: GetProcessHeaps HeapWalk
  *

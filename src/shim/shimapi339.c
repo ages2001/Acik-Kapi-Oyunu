@@ -1,7 +1,7 @@
 /*
  * shimapi339.c - RetroExtender shim, batch 339: a toolbar button that is
  *                switched off looks like one
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Every Windows from 95 on draws the picture of a disabled toolbar button
  * engraved: its lines in the shadow colour, one point further down and to the

@@ -1,6 +1,6 @@
 /*
  * shimapi333.c - RetroExtender shim, batch 333: pictures onto a display of 16 colours, on Windows 95 / 98 / ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * BitBlt from a section of 24 or 32 bits to the screen, or to a bitmap in its
  * format, makes the VGA driver of Windows 9x look for the nearest of its

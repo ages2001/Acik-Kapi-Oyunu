@@ -1,6 +1,6 @@
 /*
  * actest.c - RetroExtender probe: the Audio Compression Manager (batch 54)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ACTEST output-file
  *

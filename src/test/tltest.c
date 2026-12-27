@@ -1,6 +1,6 @@
 /*
  * tltest.c - RetroExtender probe: the process / thread / module lists (Toolhelp)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TLTEST output-file [REXSHIM.DLL path]
  *

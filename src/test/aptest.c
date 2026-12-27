@@ -1,7 +1,7 @@
 /*
  * aptest.c - RetroExtender guest probe: calls queued for a thread, ports, copying with a report,
  *            Restart Manager, access checks, matrices, system classes (batches 215 - 218)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     APTEST.EXE OUT [REXSHIM.DLL]
  */

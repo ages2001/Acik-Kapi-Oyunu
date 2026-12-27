@@ -1,6 +1,6 @@
 /*
  * rexcpl.h - what stands at the end of a Control Panel stand-in
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * file:  the DLL | REXCPL_HEAD | REXCPL_ITEM ... | REXCPL_TAIL
  * Written by REXRUND /CPLINFO, read by src/cpl/rexcpl.c and REXLDR.

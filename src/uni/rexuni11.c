@@ -2,7 +2,7 @@
  * rexuni11.c - REXUNI batch 11: the *W calls Windows 95 / 98 / ME only stub out
  *              while their ANSI form works, found by going through the export
  *              tables of Windows 95 RTM's DLLs (tools/stub9x.py, stubs())
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * kernel32  GetProfileSectionW WriteProfileSectionW WriteProfileStringW
  *           CreateMailslotW SetComputerNameW BuildCommDCBAndTimeoutsW

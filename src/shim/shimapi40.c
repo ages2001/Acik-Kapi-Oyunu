@@ -1,7 +1,7 @@
 /*
  * shimapi40.c - RetroExtender shim: job objects where the system has none
  *               (Windows NT 3.x / 4.0, Windows 9x)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Job objects came with Windows 2000.  Chromium puts its unsandboxed utility
  * processes (the network service among them) into a job that kills them when

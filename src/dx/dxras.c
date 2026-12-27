@@ -1,6 +1,6 @@
 /*
  * dxras.c - RetroExtender DirectX: the rasteriser
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A triangle becomes horizontal runs; a run is worked on as a whole, one step
  * after the other (depth, texture, texture stages, fog, alpha test, blending)

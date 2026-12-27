@@ -1,4 +1,4 @@
-/* apttst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* apttst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Which COM apartment is a thread in?  Asked the way programs do that look
  * into the thread block themselves (TEB+F80h, flags at +0Ch: 80h single,
  * 140h multithreaded; Chrome's base::win::GetComApartmentTypeForThread) and

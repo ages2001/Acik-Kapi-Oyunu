@@ -1,6 +1,6 @@
 /*
  * nftest.c - RetroExtender guest probe: the names of files as they were written (batches 90, 164, 220)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     NFTEST.EXE OUT [REXSHIM.DLL [PARTS]]      PARTS: 1 lists, 2 native lists, 4 native questions, 8 renaming, 16 OpenFile
  *

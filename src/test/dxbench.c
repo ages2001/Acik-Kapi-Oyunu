@@ -2,7 +2,7 @@
  * whole frames on the screen (REXDX): format, palette, layout of the raw bits
  * of a compatible bitmap, and the time of each way of sending a 640x480 frame.
  *     DXBENCH.EXE OUT.TXT
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

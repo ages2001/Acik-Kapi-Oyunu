@@ -1,6 +1,6 @@
 /*
  * rexappx.h - what a packaged program's AppxManifest.xml says
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Read by REXLDR (which unpacks .appx / .msix files), REXSHIM (GetCurrent-
  * PackageFullName ...) and REXWRT (Windows.ApplicationModel.Package).  Header

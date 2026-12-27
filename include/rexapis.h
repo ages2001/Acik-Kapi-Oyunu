@@ -1,6 +1,6 @@
 /*
  * rexapis.h - canonical list of APIs that REXSHIM.DLL provides
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Kept in sync with src/shim/exports.txt.  REXLDR / REXSETUP use this list for
  * "AutoRedirect": when a profile does not name specific imports, every one of

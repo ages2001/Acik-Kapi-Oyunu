@@ -1,6 +1,6 @@
 /*
  * mfplat_fwd.c - MFPLAT.DLL's work queue functions, which are RTWORKQ.DLL's
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine exports them as forwarders ("MFCancelWorkItem = rtworkq.RtwqCancelWorkItem").
  * Windows NT 3.1's loader does not follow those: here they are jumps.

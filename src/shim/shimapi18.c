@@ -1,6 +1,6 @@
 /*
  * shimapi18.c - REXSHIM batch 18: text by glyph index
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Modern text stacks (Firefox's HarfBuzz + Skia, Qt, DirectWrite-less
  * Chromium) shape text themselves from the font's own tables and hand GDI

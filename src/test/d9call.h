@@ -1,5 +1,5 @@
 /* d9call.h - Direct3D 9 for D9TEST's and RWTEST's scenes (d8call.h: the same on version 8)
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #ifndef D9CALL_H
 #define D9CALL_H
 #pragma disable_message(202)

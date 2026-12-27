@@ -1,6 +1,6 @@
 /*
  * seltest.c - guest probe: how many sockets select() really watches
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SELTEST        writes SELTEST.TXT to the current directory
  *

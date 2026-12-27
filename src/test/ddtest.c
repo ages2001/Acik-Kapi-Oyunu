@@ -1,6 +1,6 @@
 /*
  * ddtest.c - RetroExtender probe: files dropped on an OLE drop target
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DDTEST output-file [seconds]
  *

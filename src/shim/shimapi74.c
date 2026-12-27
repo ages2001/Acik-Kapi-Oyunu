@@ -1,7 +1,7 @@
 /*
  * shimapi74.c - RetroExtender shim: bitmaps in static controls on
  *               Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SS_BITMAP and STM_SETIMAGE / STM_GETIMAGE came with Windows 95 and NT 4.0.
  * The static control of NT 3.x ignores the message and draws nothing for

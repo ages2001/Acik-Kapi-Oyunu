@@ -1,4 +1,4 @@
-dxdiagn.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/dxdiagn, LGPL 2.1 or later
+dxdiagn.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/dxdiagn, LGPL 2.1 or later
 
 * provider.c: where there is no WMI (Windows NT 3.x, 4.0 and Windows 9x without it) the processor's
   name comes from the registry.  Without it the whole provider failed, and PopCap's installers
@@ -6,7 +6,7 @@ dxdiagn.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/dxdiagn,
 
 --- a/provider.c
 +++ b/provider.c
-@@ -743,6 +743,30 @@
+ages2001 -743,6 +743,30 ages2001
          return hr;
  
      hr = fill_processor_information(node);

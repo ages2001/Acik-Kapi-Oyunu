@@ -1,6 +1,6 @@
 /*
  * dxmain.c - RetroExtender DirectX (REXDX.DLL): memory, trace, load and unload
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #define INITGUID
 #include "rexdx.h"

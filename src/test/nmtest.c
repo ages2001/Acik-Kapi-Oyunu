@@ -1,7 +1,7 @@
 /*
  * nmtest.c - RetroExtender probe: the last error after creating a named
  *            object that did not exist yet
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NMTEST output-file
  *

@@ -1,6 +1,6 @@
 /*
  * wrtdisp.c - RetroExtender's Windows Runtime: what a program learns about its view, the display, the system's look
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ApplicationView, DisplayInformation, DisplayProperties, UISettings,
  * AccessibilitySettings, SystemNavigationManager, InputPane, the splash

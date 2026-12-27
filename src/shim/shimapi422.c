@@ -1,6 +1,6 @@
 /*
  * shimapi422.c - RetroExtender shim, batch 422: Media Foundation's source reader
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   mfreadwrite  MFCreateSourceReaderFromURL, MFCreateSourceReaderFromByteStream
  *   mfplat       MFCreateFile, MFCreateMFByteStreamOnStream, -OnStreamEx

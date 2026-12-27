@@ -1,6 +1,6 @@
 /*
  * shimapi335.c - RetroExtender shim, batch 335: what Windows XP's own programs ask for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SHRegGetValueA / W          (SHLWAPI) RegGetValue under its other name (WordPad)
  *   PrivCopyFileExW             (KERNEL32) CopyFileEx, as ULIB.DLL calls it (Registry Editor)

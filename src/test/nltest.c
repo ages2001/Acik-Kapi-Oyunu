@@ -1,6 +1,6 @@
 /*
  * nltest.c - RetroExtender guest probe: languages and countries by name (batch 65, REXNLS.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     NLTEST.EXE OUT [REXSHIM.DLL]
  */

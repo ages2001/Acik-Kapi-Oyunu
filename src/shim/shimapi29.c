@@ -1,6 +1,6 @@
 /*
  * shimapi29.c - REXSHIM batch 29: Toolhelp (process, thread, module and heap lists) and PSAPI
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CreateToolhelp32Snapshot and the First / Next functions come from Windows
  * 95; Windows 2000 was the first NT to have them.  NT 3.1, 3.5x and 4.0 have

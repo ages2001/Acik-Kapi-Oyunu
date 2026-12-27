@@ -1,7 +1,7 @@
 /*
  * shimapi151.c - RetroExtender shim, batch 151: which device is behind a handle,
  *                and the disks of ATDISK, on Windows NT 3.x / 4.0
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   rexsh_devname   the device's name (NtQueryObject: "\Device\Harddisk0\Partition1",
  *                   "\Device\CdRom0"), its kind, number and partition

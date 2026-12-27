@@ -1,9 +1,9 @@
 Wine 11.0 XAudio 2.8 for RetroExtender: no sound card is an error of CreateMasteringVoice, and a lock is given back
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 --- a/xaudio_dll.c
 +++ b/xaudio_dll.c
-@@ -1655,7 +1655,7 @@
+ages2001 -1655,7 +1655,7 ages2001
              src->effect_chain);
      free_voice_sends(faudio_sends);
      if(FAILED(hr)){
@@ -12,7 +12,7 @@ by ages2001
          free_effect_chain(src->effect_chain);
          return hr;
      }
-@@ -1748,6 +1748,7 @@
+ages2001 -1748,6 +1748,7 ages2001
  {
      IXAudio2Impl *This = impl_from_IXAudio2(iface);
      FAudioEffectChain *chain;
@@ -20,7 +20,7 @@ by ages2001
  
      TRACE("(%p)->(%p, %u, %u, 0x%x, %p)\n", This,
              ppMasteringVoice, inputChannels, inputSampleRate, flags, pEffectChain);
-@@ -1777,16 +1778,34 @@
+ages2001 -1777,16 +1778,34 ages2001
  #if XAUDIO2_VER >= 8
      TRACE("device id %s, category %#x\n", debugstr_w(deviceId), streamCategory);
  

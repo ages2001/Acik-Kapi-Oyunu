@@ -1,6 +1,6 @@
 /*
  * rexdwft.c - RetroExtender DirectWrite (REXDW.DLL): FreeType's system interface
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Replaces FreeType's src/base/ftsystem.c.  dwrite hands FreeType fonts as
  * memory blocks only (FT_New_Memory_Face), so there is no file access here;

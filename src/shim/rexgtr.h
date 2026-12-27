@@ -1,6 +1,6 @@
 /*
  * rexgtr.h - REXSHIM: a record of the drawing calls (REX_GDITRACE=file)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * For finding out where a wrong pixel comes from.  With REX_GDITRACE set, each
  * drawing call of the program that goes through REXSHIM writes one line: the

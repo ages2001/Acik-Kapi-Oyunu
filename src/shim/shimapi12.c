@@ -1,6 +1,6 @@
 /*
  * shimapi12.c - RetroExtender missing-API implementations, batch 12
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The surface of current 7-Zip, WinRAR and CPU-Z, and of the ReactOS / Wine
  * runtime DLLs REX puts next to programs on the oldest systems (comctl32 6,

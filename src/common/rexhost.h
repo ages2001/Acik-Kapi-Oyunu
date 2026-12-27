@@ -1,7 +1,7 @@
 /*
  * rexhost.h - "what does the running OS really have?" checks used when
  * patching on the target itself (REXSETUP at install time, REXLDR at launch).
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Because REX patches on the machine that will run the application, it can
  * ask that machine directly instead of guessing from a version number:

@@ -1,6 +1,6 @@
 /*
  * shimapi72.c - RetroExtender shim: profile (.INI) files in UTF-16
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GetPrivateProfileString / Int / Section and WritePrivateProfileString /
  * Section read and write a UTF-16LE file with a byte order mark as Unicode

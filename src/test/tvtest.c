@@ -1,6 +1,6 @@
 /*
  * tvtest.c - RetroExtender probe: a tree view of the common controls
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TVTEST output-file
  *

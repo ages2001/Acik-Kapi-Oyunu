@@ -1,4 +1,4 @@
-/* synccan.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* synccan.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * CancelSynchronousIo: a thread sits in ReadFile on a pipe, another one calls
  * it back, the way libuv does (Node.js, Electron).  Also that such reads still
  * bring data, the end of the pipe, reads of no bytes, and how long a question

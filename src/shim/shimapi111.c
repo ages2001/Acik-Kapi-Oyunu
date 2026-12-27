@@ -1,6 +1,6 @@
 /*
  * shimapi111.c - RetroExtender shim, batch 111: reading INF files (SETUPAPI)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.x has no SETUPAPI.DLL (Windows 95 / NT 4.0).  Programs also
  * keep their own settings in INF form and read them with it: the setup

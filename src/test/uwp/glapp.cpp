@@ -1,5 +1,5 @@
 // glapp.cpp - a small packaged program (UWP) that draws with OpenGL ES 2 through ANGLE
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // ANGLE (Google's, in Microsoft's build for UWP: NuGet ANGLE.WindowsStore)
 // turns OpenGL ES into Direct3D 11.  Engines like cocos2d-x use it for their

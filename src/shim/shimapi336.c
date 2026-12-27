@@ -1,7 +1,7 @@
 /*
  * shimapi336.c - RetroExtender shim, batch 336: the scripts of a font
  *                (Windows NT 3.x)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * EnumFontFamiliesEx tells every font once per script it has: "Western",
  * "Turkish", "Greek" ...  NT 3.x has only EnumFontFamilies, which tells a font

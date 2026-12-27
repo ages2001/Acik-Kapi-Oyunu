@@ -1,7 +1,7 @@
 /*
  * shimapi194.c - RetroExtender shim: named pipes as programs since Windows
  * Vista create them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CreateNamedPipe on every Windows NT before Vista:
  *

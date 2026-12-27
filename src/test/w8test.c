@@ -1,7 +1,7 @@
 /*
  * w8test.c - RetroExtender probe: what programs of Windows 8 and later take
  * for granted about shared memory and registry watches
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * W8TEST output-file [raw]
  *

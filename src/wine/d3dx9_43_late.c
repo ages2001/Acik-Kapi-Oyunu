@@ -1,6 +1,6 @@
 /*
  * d3dx9_43_late.c - what D3DX9 takes from WINDOWSCODECS.DLL, found when a picture is read
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine loads WINDOWSCODECS.DLL at the first call (DELAYIMPORTS); so does this.
  */

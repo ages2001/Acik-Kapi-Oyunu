@@ -1,6 +1,6 @@
 /*
  * dxrec.c - RetroExtender DirectX: one picture of a program, for the bench
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REX_DXREC=<file>: the first picture with more than 1000 triangles (or the
  * one REX_DXRECN=<n> such pictures later) is written there with everything it

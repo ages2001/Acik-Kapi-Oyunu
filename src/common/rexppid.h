@@ -1,6 +1,6 @@
 /*
  * rexppid.h - which process started which, for Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1 does not tell a process's parent: neither the process list
  * (NtQuerySystemInformation class 5, +48h) nor NtQueryInformationProcess

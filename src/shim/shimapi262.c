@@ -1,7 +1,7 @@
 /*
  * shimapi262.c - RetroExtender shim, batch 262: the shell's namespace for
  *                Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Since Windows 95 the shell shows everything as one tree of folders - the
  * desktop, My Computer with the drives, the network, the files - and hands it

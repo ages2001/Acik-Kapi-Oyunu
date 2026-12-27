@@ -1,6 +1,6 @@
 /*
  * regset.c - guest helper: write registry values from a batch file (NT 3.1 has no REG.EXE)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   REGSET KEY NAME VALUE [KEY NAME VALUE ...]
  *

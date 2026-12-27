@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """vmtest.py - install and run a REX package inside a real legacy Windows VM
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/vmtest.py --image DISK.vhd --pkg PKGDIR --work DIR
                             [--os w9x|nt] [--set key=value ...] [--swf FILE]
@@ -66,7 +66,7 @@ def part_offset(raw):
 
 class Mt:
     def __init__(self, raw):
-        self.img = "%s@@%d" % (raw, part_offset(raw))
+        self.img = "%sages2001%d" % (raw, part_offset(raw))
         self.env = dict(os.environ, MTOOLS_SKIP_CHECK="1", MTOOLS_NO_VFAT="0")
 
     def run(self, *a, check=True, capture=False):

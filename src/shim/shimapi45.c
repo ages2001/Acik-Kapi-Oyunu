@@ -1,7 +1,7 @@
 /*
  * shimapi45.c - RetroExtender shim: the Media Foundation platform objects
  *               where the system has no Media Foundation (before Vista)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Media Foundation is Windows Vista.  Programs that use it for hardware
  * decoding or capture start the platform first and then look for transforms

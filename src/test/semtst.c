@@ -1,4 +1,4 @@
-/* semtst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* semtst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Has every critical section of a process still a semaphore of its own?  The
  * program starts itself as a child in several ways (plain, with handles handed
  * down, with a list of them); each child walks the system's list of critical

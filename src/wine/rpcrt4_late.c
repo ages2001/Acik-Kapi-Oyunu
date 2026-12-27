@@ -1,6 +1,6 @@
 /*
  * rpcrt4_late.c - functions RPCRT4.DLL (Wine) needs seldom, found at the first call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Sockets (WS2_32), RPC over HTTP (WININET), authentication (SECUR32), the
  * network cards' addresses for a UUID (IPHLPAPI) and what goes through COM

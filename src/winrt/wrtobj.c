@@ -1,6 +1,6 @@
 /*
  * wrtobj.c - RetroExtender's Windows Runtime: objects
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Any class of the tables can be made; its interfaces come into being when a
  * program asks for them.  The table of methods of an interface is made once:

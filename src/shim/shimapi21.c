@@ -1,6 +1,6 @@
 /*
  * shimapi21.c - RetroExtender missing-API implementations, batch 21
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * What programs written with Delphi / C++Builder and MFC ask of systems
  * that have no OLE 2 at all (NT 3.1) or no Explorer shell (NT 3.x):

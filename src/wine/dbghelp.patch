@@ -1,9 +1,9 @@
 Wine 11.0 DBGHELP for RetroExtender: the target is a process of Windows, not of Wine
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 --- a/dbghelp.c
 +++ b/dbghelp.c
-@@ -329,99 +329,16 @@
+ages2001 -329,99 +329,16 ages2001
   *		check_live_target
   *
   */

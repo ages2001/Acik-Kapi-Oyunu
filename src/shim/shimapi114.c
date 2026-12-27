@@ -1,6 +1,6 @@
 /*
  * shimapi114.c - RetroExtender shim: work items and timer queues; ends of ntdll, shlwapi and tracing
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Work items and timer queues came with Windows 2000.  Until now REXSHIM made
  * a new thread for every work item and for every timer.  A new thread is dear

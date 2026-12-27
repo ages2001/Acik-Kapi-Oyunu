@@ -1,6 +1,6 @@
 /*
  * shimapi120.c - REXSHIM batch 120: DirectX entry points -> REXDX.DLL
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Bound only where the system's own DLL is absent or lacks the function
  * (Windows NT 3.x has no DirectX at all, NT 4.0 ends at DirectX 3, Windows 95

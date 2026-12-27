@@ -1,6 +1,6 @@
 /*
  * drvtest.c - RetroExtender probe: a program's own kernel driver
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DRVTEST output-file driver.sys service-name [device-name]
  *
