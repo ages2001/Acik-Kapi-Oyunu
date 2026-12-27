@@ -5,7 +5,7 @@ The work queue functions are jumps to RTWORKQ.DLL (src/wine/mfplat_fwd.c), not
 forwarders: Windows NT 3.1's loader does not follow those.
 --- a/main.c
 +++ b/main.c
-ages2001 -55,6 +55,8 ages2001
+@@ -55,6 +55,8 @@
  
  WINE_DEFAULT_DEBUG_CHANNEL(mfplat);
  
@@ -14,7 +14,7 @@ ages2001 -55,6 +55,8 ages2001
  struct local_handler
  {
      struct list entry;
-ages2001 -1344,6 +1346,7 ages2001
+@@ -1344,6 +1346,7 @@
      struct list mfts;
      HRESULT hr;
  
@@ -22,7 +22,7 @@ ages2001 -1344,6 +1346,7 ages2001
      TRACE("%s, %#x, %s, %s, %p, %p, %p.\n", debugstr_mf_guid(&category), flags, debugstr_reg_typeinfo(input_type),
              debugstr_reg_typeinfo(output_type), attributes, clsids, count);
  
-ages2001 -1391,6 +1394,7 ages2001
+@@ -1391,6 +1394,7 @@
  HRESULT WINAPI MFTEnumEx(GUID category, UINT32 flags, const MFT_REGISTER_TYPE_INFO *input_type,
          const MFT_REGISTER_TYPE_INFO *output_type, IMFActivate ***activate, UINT32 *count)
  {
@@ -30,7 +30,7 @@ ages2001 -1391,6 +1394,7 ages2001
      TRACE("%s, %#x, %s, %s, %p, %p.\n", debugstr_mf_guid(&category), flags, debugstr_reg_typeinfo(input_type),
              debugstr_reg_typeinfo(output_type), activate, count);
  
-ages2001 -1403,6 +1407,7 ages2001
+@@ -1403,6 +1407,7 @@
  HRESULT WINAPI MFTEnum2(GUID category, UINT32 flags, const MFT_REGISTER_TYPE_INFO *input_type,
          const MFT_REGISTER_TYPE_INFO *output_type, IMFAttributes *attributes, IMFActivate ***activate, UINT32 *count)
  {
@@ -38,7 +38,7 @@ ages2001 -1403,6 +1407,7 ages2001
      TRACE("%s, %#x, %s, %s, %p, %p, %p.\n", debugstr_mf_guid(&category), flags, debugstr_reg_typeinfo(input_type),
              debugstr_reg_typeinfo(output_type), attributes, activate, count);
  
-ages2001 -1550,6 +1555,7 ages2001
+@@ -1550,6 +1555,7 @@
      HKEY hroot, hmft;
      DWORD ret;
  
@@ -46,7 +46,7 @@ ages2001 -1550,6 +1555,7 ages2001
      TRACE("%s, %p, %p, %p, %p, %p, %p.\n", debugstr_guid(&clsid), name, input_types,
              input_types_count, output_types, output_types_count, attributes);
  
-ages2001 -1599,6 +1605,7 ages2001
+@@ -1599,6 +1605,7 @@
          return MF_E_BAD_STARTUP_VERSION;
  
      RtwqStartup();
@@ -54,7 +54,7 @@ ages2001 -1599,6 +1605,7 ages2001
  
      return S_OK;
  }
-ages2001 -6794,6 +6801,7 ages2001
+@@ -6794,6 +6801,7 @@
  {
      struct source_resolver *object;
  
@@ -64,7 +64,7 @@ ages2001 -6794,6 +6801,7 ages2001
      if (!resolver)
 --- a/mfplat.spec
 +++ b/mfplat.spec
-ages2001 -15,22 +15,22 ages2001
+@@ -15,22 +15,22 @@
  @ stub GetAMSubtypeFromD3DFormat
  @ stub GetD3DFormatFromMFSubtype
  @ stub LFGetGlobalPool
@@ -93,7 +93,7 @@ ages2001 -15,22 +15,22 ages2001
  @ stdcall MFCompareFullToPartialMediaType(ptr ptr)
  @ stub MFCompareSockaddrAddresses
  @ stub MFConvertColorInfoFromDXVA
-ages2001 -41,7 +41,7 ages2001
+@@ -41,7 +41,7 @@
  @ stdcall MFCreate2DMediaBuffer(long long long long ptr)
  @ stdcall MFCreateAMMediaTypeFromMFMediaType(ptr int128 ptr)
  @ stdcall MFCreateAlignedMemoryBuffer(long long ptr)
@@ -102,7 +102,7 @@ ages2001 -41,7 +41,7 ages2001
  @ stdcall MFCreateAttributes(ptr long)
  @ stdcall MFCreateAudioMediaType(ptr ptr)
  @ stdcall MFCreateCollection(ptr)
-ages2001 -90,8 +90,8 ages2001
+@@ -90,8 +90,8 @@
  @ stub MFDeserializePresentationDescriptor
  @ stdcall MFEndCreateFile(ptr ptr)
  @ stub MFEndGetHostByName
@@ -113,7 +113,7 @@ ages2001 -90,8 +90,8 ages2001
  @ stdcall MFFrameRateToAverageTimePerFrame(long long ptr)
  @ stub MFFreeAdaptersAddresses
  @ stub MFGetAdaptersAddresses
-ages2001 -112,9 +112,9 ages2001
+@@ -112,9 +112,9 @@
  @ stdcall MFGetSystemTime()
  @ stdcall MFGetTimerPeriodicity(ptr)
  @ stub MFGetUncompressedVideoFormat
@@ -126,7 +126,7 @@ ages2001 -112,9 +112,9 ages2001
  @ stdcall MFHeapAlloc(long long str long long)
  @ stdcall MFHeapFree(ptr)
  @ stdcall MFInitAMMediaTypeFromMFMediaType(ptr int128 ptr)
-ages2001 -130,14 +130,14 ages2001
+@@ -130,14 +130,14 @@
  @ stdcall MFInitVideoFormat_RGB(ptr long long long)
  @ stdcall MFInvokeCallback(ptr)
  @ stub MFJoinIoPort
@@ -146,7 +146,7 @@ ages2001 -130,14 +130,14 ages2001
  @ stdcall MFPutWorkItem(long ptr ptr)
  @ stdcall MFPutWorkItem2(long long ptr ptr)
  @ stdcall MFPutWorkItemEx(long ptr)
-ages2001 -145,10 +145,10 ages2001
+@@ -145,10 +145,10 @@
  @ stub MFRecordError
  @ stdcall MFRegisterLocalByteStreamHandler(wstr wstr ptr)
  @ stdcall MFRegisterLocalSchemeHandler(wstr ptr)
@@ -160,7 +160,7 @@ ages2001 -145,10 +145,10 ages2001
  @ stub MFSerializeAttributesToStream
  @ stub MFSerializeEvent
  @ stub MFSerializeMediaTypeToStream
-ages2001 -167,14 +167,14 ages2001
+@@ -167,14 +167,14 @@
  @ stdcall MFTUnregister(int128)
  @ stdcall MFTUnregisterLocal(ptr)
  @ stdcall MFTUnregisterLocalByCLSID(int128)

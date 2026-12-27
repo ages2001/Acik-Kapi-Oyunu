@@ -12,7 +12,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
 
 --- a/font.c
 +++ b/font.c
-ages2001 -1045,6 +1045,14 ages2001
+@@ -1045,6 +1045,14 @@
      if (stat == FontFamilyNotFound)
          stat = GdipCreateFontFamilyFromName(L"Liberation Sans", NULL, nativeFamily);
  
@@ -27,7 +27,7 @@ ages2001 -1045,6 +1045,14 ages2001
      return stat;
  }
  
-ages2001 -1588,7 +1596,9 ages2001
+@@ -1588,7 +1596,9 @@
  
      param->stat = Ok;
  
@@ -38,7 +38,7 @@ ages2001 -1588,7 +1596,9 ages2001
          return 1;
  
      /* skip rotated fonts */
-ages2001 -1644,6 +1654,8 ages2001
+@@ -1644,6 +1654,8 @@
          DeleteObject(hfont);
  
          free(family);
@@ -49,7 +49,7 @@ ages2001 -1644,6 +1654,8 ages2001
      }
 --- a/graphics.c
 +++ b/graphics.c
-ages2001 -374,6 +374,9 ages2001
+@@ -374,6 +374,9 @@
      }
  }
  
@@ -59,7 +59,7 @@ ages2001 -374,6 +374,9 ages2001
  static void gdi_alpha_blend(GpGraphics *graphics, INT dst_x, INT dst_y, INT dst_width, INT dst_height,
                              HDC hdc, INT src_x, INT src_y, INT src_width, INT src_height)
  {
-ages2001 -388,7 +391,12 ages2001
+@@ -388,7 +391,12 @@
  
      GdipGetCompositingMode(graphics, &comp_mode);
  
@@ -73,7 +73,7 @@ ages2001 -388,7 +391,12 ages2001
          || comp_mode == CompositingModeSourceCopy)
      {
          TRACE("alpha blending not supported by device, fallback to StretchBlt\n");
-ages2001 -3528,6 +3536,8 ages2001
+@@ -3528,6 +3536,8 @@
              }
              else
              {
@@ -82,7 +82,7 @@ ages2001 -3528,6 +3536,8 ages2001
                  StretchBlt(dst_hdc, pti[0].x, pti[0].y, pti[1].x-pti[0].x, pti[2].y-pti[0].y,
                      src_hdc, srcx, srcy, srcwidth, srcheight, SRCCOPY);
              }
-ages2001 -5443,6 +5453,58 ages2001
+@@ -5443,6 +5453,58 @@
      return GdipIsVisibleRect(graphics, (REAL)x, (REAL)y, (REAL)width, (REAL)height, result);
  }
  
@@ -141,7 +141,7 @@ ages2001 -5443,6 +5453,58 ages2001
  /* Populates gdip_font_link_info struct based on the base_font and input string */
  static void generate_font_link_info(struct gdip_format_string_info *info, DWORD length, GDIPCONST GpFont *base_font)
  {
-ages2001 -5467,7 +5529,7 ages2001
+@@ -5467,7 +5529,7 @@
          if (info->string[progress] == '\r' || info->string[progress] == '\n')
              glyph_indices[progress] = 0;
  
@@ -150,7 +150,7 @@ ages2001 -5467,7 +5529,7 ages2001
  
      get_font_hfont(info->graphics, base_font, NULL, &hfont, NULL, NULL);
  
-ages2001 -5487,15 +5549,24 ages2001
+@@ -5487,15 +5549,24 @@
          }
          else
          {
@@ -176,7 +176,7 @@ ages2001 -5487,15 +5549,24 ages2001
                  if (stat == Ok)
                      section->font = gpfont;
                  else
-ages2001 -5511,7 +5582,7 ages2001
+@@ -5511,7 +5582,7 @@
      }
  
      DeleteObject(hfont);
@@ -185,7 +185,7 @@ ages2001 -5511,7 +5582,7 ages2001
      free(glyph_indices);
  }
  
-ages2001 -6069,6 +6140,67 ages2001
+@@ -6069,6 +6140,67 @@
      return Ok;
  }
  
@@ -253,7 +253,7 @@ ages2001 -6069,6 +6140,67 ages2001
  struct draw_string_args {
      GDIPCONST GpBrush *brush;
      REAL x, y, rel_width, rel_height, ascent;
-ages2001 -6097,6 +6229,9 ages2001
+@@ -6097,6 +6229,9 @@
          stat = draw_driver_string(info->graphics, &info->string[i], to_draw_length,
              section->font, info->format, args->brush, &position,
              DriverStringOptionsCmapLookup|DriverStringOptionsRealizedAdvance, NULL);
@@ -263,7 +263,7 @@ ages2001 -6097,6 +6229,9 ages2001
          position.X += size.cx / args->rel_width;
          i += to_draw_length;
          if (stat != Ok || (i - info->index) >= info->length) break;
-ages2001 -7774,10 +7909,22 ages2001
+@@ -7774,10 +7909,22 @@
      int pixel_data_stride;
      GpRect pixel_area;
      UINT ggo_flags = GGO_GRAY8_BITMAP;
@@ -286,7 +286,7 @@ ages2001 -7774,10 +7909,22 ages2001
      if (!(flags & DriverStringOptionsCmapLookup))
          ggo_flags |= GGO_GLYPH_INDEX;
  
-ages2001 -7895,7 +8042,7 ages2001
+@@ -7895,7 +8042,7 @@
  
          left = pti[i].x + glyphmetrics.gmptGlyphOrigin.x;
          top = pti[i].y - glyphmetrics.gmptGlyphOrigin.y;
@@ -295,7 +295,7 @@ ages2001 -7895,7 +8042,7 ages2001
  
          for (y=0; y<glyphmetrics.gmBlackBoxY; y++)
          {
-ages2001 -7903,8 +8050,15 ages2001
+@@ -7903,8 +8050,15 @@
              BYTE *text_val = text_mask + (left - min_x) + (top - min_y + y) * text_mask_stride;
              for (x=0; x<glyphmetrics.gmBlackBoxX; x++)
              {
@@ -315,7 +315,7 @@ ages2001 -7903,8 +8050,15 ages2001
          }
 --- a/region.c
 +++ b/region.c
-ages2001 -20,6 +20,8 ages2001
+@@ -20,6 +20,8 @@
  
  #include <assert.h>
  #include <stdarg.h>

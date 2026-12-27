@@ -66,7 +66,7 @@ def part_offset(raw):
 
 class Mt:
     def __init__(self, raw):
-        self.img = "%sages2001%d" % (raw, part_offset(raw))
+        self.img = "%s@@%d" % (raw, part_offset(raw))
         self.env = dict(os.environ, MTOOLS_SKIP_CHECK="1", MTOOLS_NO_VFAT="0")
 
     def run(self, *a, check=True, capture=False):

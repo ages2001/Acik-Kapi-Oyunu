@@ -33,6 +33,7 @@
 #include "rexosver.h"
 #include "rexinno.h"
 #include "rexkeep.h"
+#include "rexsimd.h"
 #include "../setup/rexshort.h"
 #include "../setup/rexicon.h"
 #include <string.h>
@@ -2381,7 +2382,7 @@ again:
          * ERROR_NOACCESS (measured: Firefox 115 from Mozilla's installer on
          * NT 3.1, delay load of USER32.dll, c06d007e, no window) */
         static const struct { const char *dll, *fn; int argbytes; rex_tier_t max; } NT[] = {
-            { "mozglue.dll", "?DllBlocklist_Initializeages2001YAXI@Z", 0, REX_TIER_NT35 },
+            { "mozglue.dll", "?DllBlocklist_Initialize@@YAXI@Z", 0, REX_TIER_NT35 },
         };
         int i;
         if (app[0]) known_neuter(app, tmp, base, tier);      /* the program's description says it */
@@ -3550,6 +3551,14 @@ launch:
     }
     if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
     rexg_end();
+    if (!nested) {
+        int simd = rex_simd_start();
+        if (simd) ldr_trace(simd == 1 ? "REXLDR: WINSIMD was not running - started" : "REXLDR: WINSIMD is not running and could not be started", "", GetLastError(), 0);
+#ifndef REX_CONSOLE
+        if (simd == 2) MessageBoxA(NULL, "WINSIMD, the driver that switches the processor's SSE instructions on, is installed but not running.\n\n"
+            "Many programs of today end at once without it. Restart Windows, then start the program again. The program is tried now all the same.", REX_NAME, MB_ICONWARNING | MB_OK);
+#endif
+    }
     /* the programs this one starts, and the DLLs it loads at run time, are
      * prepared the same way on demand by REXCORE (REX_LDR names this file) */
     SetEnvironmentVariableA("REX_LDR", self);
