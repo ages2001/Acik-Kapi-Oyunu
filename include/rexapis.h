@@ -1207,6 +1207,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GdiTransparentBlt",
     /* batch 408: long names in VERSION.DLL's installer functions and for registry files (NT 3.1) */
     "VerInstallFileA", "VerInstallFileW", "VerFindFileA", "VerFindFileW", "RegLoadKeyA", "RegLoadKeyW", "RegSaveKeyA", "RegSaveKeyW",
+    /* batch 333: bitmaps of 32 bits on Windows 9x */
+    "CreateBitmap", "CreateBitmapIndirect",
+    /* batch 27: GM_ADVANCED on Windows 95 / 98 / ME */
+    "SetGraphicsMode", "GetGraphicsMode",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

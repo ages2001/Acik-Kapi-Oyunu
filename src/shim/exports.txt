@@ -5651,6 +5651,12 @@ RegLoadKeyA                              rex_RegLoadKeyA
 RegLoadKeyW                              rex_RegLoadKeyW
 RegSaveKeyA                              rex_RegSaveKeyA
 RegSaveKeyW                              rex_RegSaveKeyW
+# shimapi333.c: bitmaps of 32 bits on Windows 9x
+CreateBitmap                             rex_CreateBitmap
+CreateBitmapIndirect                     rex_CreateBitmapIndirect
+# shimapi27.c: GM_ADVANCED on Windows 95 / 98 / ME
+SetGraphicsMode                          rex_SetGraphicsMode
+GetGraphicsMode                          rex_GetGraphicsMode
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9895,10 +9901,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-ParseApplicationUserModelId              rex_ParseApplicationUserModelId
-FormatApplicationUserModelId             rex_FormatApplicationUserModelId
-VerifyApplicationUserModelId             rex_VerifyApplicationUserModelId
-VerifyPackageFamilyName                  rex_VerifyPackageFamilyName
-PackageNameAndPublisherIdFromFamilyName  rex_PackageNameAndPublisherIdFromFamilyName
-PackageFullNameFromId                    rex_PackageFullNameFromId
-PackageFamilyNameFromId                  rex_PackageFamilyNameFromId
