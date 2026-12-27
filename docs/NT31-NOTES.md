@@ -43,7 +43,7 @@ then *Add Software - TCP/IP Protocol*, static address. `NETTEST.EXE` checks
 the path to a proxy; Firefox gets the proxy and its CA through
 `user.js` and `distribution\policies.json`.
 
-## Long file names: NTFS, and `PAYLOAD.RXA`
+## Long file names: FATWIN, NTFS, and `PAYLOAD.RXA`
 
 NT 3.1's FAT keeps only 8.3 names. VFAT long names arrived with NT 3.5 and
 Windows 95. Its **NTFS** (version 1.1) and HPFS keep long names. Programs
@@ -63,6 +63,17 @@ such as Firefox open files by their long names (`mozavcodec.dll`,
   `LOCALAPP`, `MYDOCS`, ...). For long-name programs REXSETUP points that
   variable, and `TEMP`/`TMP`, at `<install drive>\REXDATA`, so profiles and
   caches land on the NTFS drive too.
+* **FATWIN** (`runtime/fatwin`, Retro Driver Consortium, GPL-2.0; formerly
+  FATNT) is a FAT12/16/32 driver with long names. On NT 3.1, and on no other
+  system, REXSETUP asks whether to install it when neither it nor FATNT is
+  there. NT 3.1's loader takes the boot volume's driver by the file name
+  `Fastfat.sys`, so FATINST puts FATWIN in its place (the original becomes
+  `Fastfat.sav`) and Setup looks *inside* the file for the names of the two
+  drivers. It works after a restart. An installed FATNT is left alone.
+  `REXSETUP /S` does not install it; `REXSETUP /S /FATWIN` does.
+* **Without either**, REXCORE keeps the long names of programs it runs in a
+  list per folder (`_REXLFN.TXT`); the files themselves have 8.3 names. Such a
+  folder still works after FATWIN was installed.
 * In the test, NT 3.1 formatted the target itself: `format e: /fs:ntfs`.
 
 ## The image loader

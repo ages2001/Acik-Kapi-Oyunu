@@ -10,8 +10,8 @@
 # the Windows Runtime for packaged programs (REXWRT), DirectWrite (REXDW.DLL), the network DLL (REXNET.DLL) and the fonts
 # (REXFONTS\) for programs that need them, the ReactOS runtime DLLs (ROSRT\),
 # the Visual C++ runtimes (VCRT\, tools/mkvcrt.py), the descriptions of known
-# programs (APPS\, tools/mkapps.py), WINSIMD for the systems that need it, the
-# manual and the licence.  Every name is 8.3, so the folder can be copied to any
+# programs (APPS\, tools/mkapps.py), WINSIMD for the systems that need it,
+# FATWIN (long file names on FAT drives of Windows NT 3.1), the manual and the licence.  Every name is 8.3, so the folder can be copied to any
 # medium.  Needs the built binaries in bin/x86 and the runtime/ folders
 # (tools/fetchpacks.sh, tools/mkdwrite.sh, tools/mknet.sh).
 set -eu
@@ -31,7 +31,7 @@ python3 "$HERE/tools/mkapps.py" "$PAY/APPS" "$HERE/packages"
 sed 's/\r$//; /^!\[/d; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"   # (without the lines of pictures)
 sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
 python3 "$HERE/tools/mkpkg.py" "$HERE/packages/REX" "$PAY" "$OUT" REXLDR.EXE REX \
-    --rosrt "$HERE/runtime/rosrt" --winsimd "$HERE/runtime/winsimd" \
+    --rosrt "$HERE/runtime/rosrt" --winsimd "$HERE/runtime/winsimd" --fatwin "$HERE/runtime/fatwin" \
     --fonts "$HERE/runtime/fonts" --dwrite "$HERE/runtime/dwrite" --net "$HERE/runtime/net" \
     $( [ -s "$HERE/runtime/vcrt/VCRT.INI" ] && echo --vcrt "$HERE/runtime/vcrt" )
 # every name must be 8.3

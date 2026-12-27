@@ -424,7 +424,7 @@ static void getprops51(L51 *o, const BYTE *d, DWORD n)  /* d: behind the signatu
  * or digits and four hex digits of a hash of the long name, the extension's
  * first three - the same for Save and Load, so a link saved there loads again
  * by its long name.  The Program Manager item keeps the long name.  (With
- * FATNT, or on NTFS, the long name itself is used.)  Measured on NT 3.1 / FAT:
+ * FATWIN, or on NTFS, the long name itself is used.)  Measured on NT 3.1 / FAT:
  * SHTEST's IPersistFile::Save of "SHTEST probe.lnk" failed with 0x8007007B. */
 static int is83c51(const WCHAR *c, int n)
 {

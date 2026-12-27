@@ -35,13 +35,16 @@ the `docs` folder.
 | **Disk** | about 200 MB free for RetroExtender itself |
 | **Memory** | what the *program* asks for: a small tool runs with 32 MB, a current browser wants 512 MB or more |
 
-RetroExtender never changes a file of Windows itself.
+RetroExtender never changes a file of Windows itself. (The one exception is
+the driver FATWIN on Windows NT 3.1, and only when you say Yes to it.)
 
 > **Windows NT 3.1 on a FAT disk:** NT 3.1 keeps only short names (8 letters,
-> a dot, 3 letters) on FAT disks, and today's programs need long ones. Have a
-> second disk or partition formatted with **NTFS** (or HPFS) and install your
-> programs there. RetroExtender then keeps their settings and temporary files
-> on that disk too, in the folder `\REXDATA`.
+> a dot, 3 letters) on FAT disks, and today's programs need long ones. Setup
+> offers **FATWIN** for that (chapter 2, step 3), a driver of the Retro Driver
+> Consortium that gives FAT disks long names. A second disk or partition
+> formatted with **NTFS** (or HPFS) does as well: install your programs there,
+> and RetroExtender keeps their settings and temporary files on that disk too,
+> in the folder `\REXDATA`.
 
 ---
 
@@ -57,8 +60,15 @@ network. Every file in it has a short name, so any medium will do.
 
 ![Program Manager, File, Run: D:\\SETUP\\REXSETUP.EXE](docs/img/manual/RUN.png)
 
-**Step 3.** Wait. Setup asks nothing; it copies RetroExtender to
-`C:\REXAPPS\REX` (the disk Windows is on) and says when it is done.
+**Step 3.** Wait. Setup copies RetroExtender to `C:\REXAPPS\REX` (the disk
+Windows is on) and says when it is done.
+
+On **Windows NT 3.1**, and on no other system, it first asks whether to install
+**FATWIN**, when neither FATWIN nor its older version FATNT is there. With
+**Yes** FAT disks keep long file names after the next restart of Windows. The
+original driver stays as `Fastfat.sav`;
+`C:\REXAPPS\REX\FATWIN\FATINST.EXE /U` puts it back. With **No** Setup goes on
+and tells you what will not work; start it again when you change your mind.
 
 ![Setup copies the files](docs/img/manual/COPYING.png) ![RetroExtender was installed to C:\\REXAPPS\\REX](docs/img/manual/DONE.png)
 
@@ -117,8 +127,8 @@ files ...):
 
 1. Double-click **RetroExtender** and choose the installer. When it asks about
    an icon, say **No**.
-2. Go through the installer as usual. On Windows NT 3.1 choose a folder on
-   your NTFS disk, for example `D:\PROGRAMS\...`.
+2. Go through the installer as usual. On Windows NT 3.1 without
+   FATWIN choose a folder on your NTFS disk, for example `D:\PROGRAMS\...`.
 3. Afterwards start the program with the icon **its installer** made, like on
    any Windows. RetroExtender has prepared the program on the way; you do not
    need the RetroExtender icon for it again.
@@ -239,7 +249,8 @@ over the ones beside it.
 | "... requires Windows 8 / 10 or newer" | Chapter 6: choose a newer version. |
 | Nothing happens, or the program closes at once (NT 3.x, NT 4.0, 95, 98 First Edition) | It probably needs SSE: restart Windows once after installing RetroExtender (chapter 2, step 4). |
 | The first start takes very long | Let it finish; it is quick the next time. |
-| "Cannot find ..." or half of the program is missing on NT 3.1 | It was installed on a FAT disk. Install it on an NTFS or HPFS disk (chapter 1). |
+| "Cannot find ..." or half of the program is missing on NT 3.1 | It was installed on a FAT disk without long names. Start RetroExtender's Setup again and let it install FATWIN, or install the program on an NTFS or HPFS disk (chapter 1). |
+| Setup: "the file REXPKG.INI ... is missing" | `REXSETUP.EXE` was opened inside the zip file, or copied alone. Unpack the whole zip and start `REXSETUP.EXE` in its `SETUP` folder. |
 | "Not enough memory" | Give the machine more memory, or make the paging file bigger (Control Panel, System, *Virtual Memory*). |
 | "This is not a valid Win32 application" | It is a 64-bit program. Get the 32-bit (x86) version; 64-bit ones run on XP x64 only. |
 | An icon in Program Manager looks plain | Program Manager of NT 3.x shows icons of 16 colours only. |

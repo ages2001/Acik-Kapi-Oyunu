@@ -47,6 +47,7 @@ static void logline(const char *kind, const char *val)
 /* What is going on (rexprog.h).  g_work: the amount of the stage, g_done of it. */
 static char g_what[64];                  /* the package's name */
 static long g_work, g_done, g_npe;
+static rex_tier_t g_tier;
 static int  g_own;                       /* RetroExtender's own package (Prepare=1) */
 static void stage(const char *line, long work)
 {
@@ -343,6 +344,7 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
         if (fd.cFileName[0] == '.') continue;
         if (g_cancel) break;
         if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
+        if (!inplace && g_tier != REX_TIER_NT31 && rex_stricmp(fd.cFileName, "FATWIN") == 0) continue;   /* (Windows NT 3.1's only) */
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
@@ -383,52 +385,122 @@ static char longname_drive(void)
     return 0;
 }
 
-/* ---- FATNT ---------------------------------------------------------------
- * FATNT (https://github.com/ages2001/FATNT, GPLv3) is a FAT12/16/32 file
- * system driver for Windows NT 3.1 - 4.0 with long (VFAT) names.  A package
- * built with "mkpkg.py --fatnt DIR" carries it in FATNT\.  When a LongNames=1
- * program is to be installed on a FAT volume of Windows NT 3.1 (whose own
- * Fastfat.sys keeps 8.3 names only), Setup offers to install the driver:
- * FATINST.EXE backs Fastfat.sys up as Fastfat.sav and puts FATNT in its
- * place - the one system file touched, restored by "FATINST /U".  It takes
- * effect after a restart; Setup is then run again.
- * Returns 1 = driver installed (restart needed), 0 = not offered / declined /
- * failed (the caller reports the 8.3 problem). */
-static int fatnt_offer(const char *srcdir, const char *instdir, const char *name, int consent)
+/* ---- FATWIN --------------------------------------------------------------
+ * FATWIN (formerly FATNT; Retro Driver Consortium, GNU GPL v2) is a FAT12/16/32
+ * file system driver with long (VFAT) names.  Windows NT 3.1's own Fastfat.sys
+ * keeps 8.3 names only, so on that system, and on no other, Setup asks once
+ * whether the driver shall be installed when neither FATWIN nor FATNT is there.
+ * The package carries it in FATWIN\ (mkpkg.py --fatwin).  FATINST.EXE keeps
+ * Fastfat.sys as Fastfat.sav and puts FATWIN in its place - NT 3.1's loader
+ * takes the boot volume's file system by that name - so the name of a file
+ * says nothing: the driver is known by the names inside it (its device
+ * \FatWin or \FatNt, its export "fatwin.sys" or "fatnt.sys").  An installed
+ * FATNT stays as it is: it has long names too, and FATINST would replace it. */
+enum { FW_HAVE = 1, FW_NEW, FW_NO, FW_FAIL, FW_NONE };
+
+static int has_bytes(const unsigned char *b, DWORD n, const char *t, int wide)
 {
-    char dir[MAX_PATH], exe[MAX_PATH], sys[MAX_PATH], root[4], fs[32], cmd[MAX_PATH + 8], q[700];
+    DWORD i, k, L = (DWORD)lstrlenA(t), w = wide ? 2 : 1;
+    if (n < L * w) return 0;
+    for (i = 0; i <= n - L * w; i++) {
+        for (k = 0; k < L; k++)
+            if ((b[i + k * w] | 0x20) != ((unsigned char)t[k] | 0x20) || (wide && b[i + k * w + 1])) break;
+        if (k == L) return 1;
+    }
+    return 0;
+}
+/* the driver file <system>\drivers\<name>: is it FATNT or FATWIN? */
+static int fat_ours(const char *name)
+{
+    char sys[MAX_PATH], path[MAX_PATH]; unsigned char *b; DWORD n, got = 0; HANDLE h; int r = 0;
+    GetSystemDirectoryA(sys, MAX_PATH);
+    if (lstrlenA(sys) + lstrlenA(name) + 12 >= MAX_PATH) return 0;
+    wsprintfA(path, "%s\\drivers\\%s", sys, name);
+    h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL);
+    if (n >= 1024 && n < 0x400000UL && (b = (unsigned char *)malloc(n)) != NULL) {
+        if (ReadFile(h, b, n, &got, NULL) && got == n)
+            r = has_bytes(b, n, "fatwin.sys", 0) || has_bytes(b, n, "fatnt.sys", 0) ||
+                has_bytes(b, n, "\\FatWin", 1) || has_bytes(b, n, "\\FatNt", 1);
+        free(b);
+    }
+    CloseHandle(h);
+    return r;
+}
+/* a service of its own (FATINST /DISABLE): there and not switched off */
+static int fat_service(const char *name)
+{
+    char k[96]; HKEY h; DWORD start = 4, t, cb = sizeof start; int r = 0;
+    wsprintfA(k, "SYSTEM\\CurrentControlSet\\Services\\%s", name);
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, k, 0, KEY_QUERY_VALUE, &h) != ERROR_SUCCESS) return 0;
+    if (RegQueryValueExA(h, "Start", NULL, &t, (BYTE *)&start, &cb) == ERROR_SUCCESS && start < 4) r = 1;
+    RegCloseKey(h);
+    return r;
+}
+static int fatwin_there(void)
+{
+    return fat_ours("fastfat.sys") || (fat_service("fatwin") && fat_ours("fatwin.sys")) ||
+           (fat_service("fatnt") && fat_ours("fatnt.sys"));
+}
+/* a hard disk volume with FAT: only there the driver changes anything */
+static int fat_drive(void)
+{
+    char r[4] = "C:\\", fs[32];
+    for (r[0] = 'C'; r[0] <= 'Z'; r[0]++) {
+        fs[0] = 0;
+        if (GetDriveTypeA(r) == DRIVE_FIXED && GetVolumeInformationA(r, NULL, 0, NULL, NULL, NULL, fs, sizeof fs) &&
+            rexl_strnicmp(fs, "FAT", 3) == 0) return 1;
+    }
+    return 0;
+}
+static int fatwin_step(const char *srcdir, const char *name, int consent)
+{
+    char dir[MAX_PATH], exe[MAX_PATH], sys[MAX_PATH], cmd[MAX_PATH + 8], q[1400];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 1;
-    rex_path_join(srcdir, "FATNT", dir, MAX_PATH);
+    if (fatwin_there()) return FW_HAVE;
+    if (!fat_drive()) return FW_NONE;
+    rex_path_join(srcdir, "FATWIN", dir, MAX_PATH);
     rex_path_join(dir, "FATINST.EXE", exe, MAX_PATH);
-    rex_path_join(dir, "FATNT.SYS", sys, MAX_PATH);
-    if (GetFileAttributesA(exe) == 0xFFFFFFFF || GetFileAttributesA(sys) == 0xFFFFFFFF) return 0;
-    root[0] = instdir[0]; root[1] = ':'; root[2] = '\\'; root[3] = 0; fs[0] = 0;
-    GetVolumeInformationA(root, NULL, 0, NULL, NULL, NULL, fs, sizeof fs);
-    if (rex_stricmp(fs, "FAT")) return 0;           /* only a FAT volume gains anything */
+    rex_path_join(dir, "FATWIN.SYS", sys, MAX_PATH);
+    if (GetFileAttributesA(exe) == 0xFFFFFFFF || GetFileAttributesA(sys) == 0xFFFFFFFF) return FW_NONE;
     if (!consent) {
-        if (g_silent) return 0;                     /* unattended: only with /FATNT */
-        wsprintfA(q, "%s needs long file names, and drive %c: (FAT on Windows NT 3.1) "
-                  "keeps only 8.3 names.\n\n"
-                  "Setup can install FATNT, a FAT file system driver with long file names "
-                  "(by ages2001, GNU GPL v3). It replaces Fastfat.sys - the original is kept "
-                  "as Fastfat.sav and FATINST /U restores it - and takes effect after a "
-                  "restart.\n\nInstall FATNT now?", name, instdir[0]);
-        if (MessageBoxA(NULL, q, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
+        if (g_silent) return FW_NO;                 /* unattended: only with /FATWIN */
+        wsprintfA(q, "Windows NT 3.1 keeps only short file names (8.3) on FAT drives. Many programs need long ones.\n\n"
+                  "Setup can install FATWIN, a FAT file system driver with long file names "
+                  "(Retro Driver Consortium, GNU GPL v2). It takes the place of Fastfat.sys; the original "
+                  "is kept as Fastfat.sav, and FATWIN\\FATINST.EXE /U in the folder of %s puts it back.\n\n"
+                  "FATWIN works after the next restart of Windows.\n\nInstall FATWIN now?", name);
+        if (MessageBoxA(NULL, q, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) != IDYES) {
+            wsprintfA(q, "Setup goes on without FATWIN.\n\n"
+                      "On FAT drives of this computer these will not work:\n\n"
+                      "-  RetroExtender packages that need long file names: Firefox, MyPal, Electron programs, "
+                      "Visual Studio Code, Python, MultiMC, Notepad++, WinRAR, Winamp, IrfanView, UltraISO and others. "
+                      "Their Setup will not install them there.\n"
+                      "-  Programs that are not started with RetroExtender and look for their files by long names.\n\n"
+                      "Programs started with RetroExtender keep their long names in lists of their own; "
+                      "File Manager and the command prompt show the short names.\n\n"
+                      "Run this Setup again to install FATWIN later.");
+            msg(q);
+            return FW_NO;
+        }
     }
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;       /* (a console program; its exit code is what counts) */
     wsprintfA(cmd, "\"%s\"", exe);
-    if (!CreateProcessA(exe, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) return 0;
-    WaitForSingleObject(pi.hProcess, 120000UL);
-    GetExitCodeProcess(pi.hProcess, &rc);
-    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    if (rc != 0) {
-        wsprintfA(q, "FATNT could not be installed (FATINST exit code %lu).", (unsigned long)rc);
-        err(q);
-        return 0;
+    if (!CreateProcessA(exe, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) rc = GetLastError();
+    else {
+        if (WaitForSingleObject(pi.hProcess, 120000UL) != WAIT_OBJECT_0 || !GetExitCodeProcess(pi.hProcess, &rc)) rc = 1460;
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
-    wsprintfA(q, "FATNT is installed. Restart Windows, then run this Setup again to install %s.", name);
-    msg(q);
-    return 1;
+    if (rc == 0 && !fatwin_there()) rc = 2;         /* (the driver is really in its place) */
+    if (rc != 0) {
+        wsprintfA(q, "FATWIN could not be installed (error %lu). Only an administrator can install it.\n\n"
+                  "Setup goes on without it: FAT drives keep only short file names.", (unsigned long)rc);
+        err(q);
+        return FW_FAIL;
+    }
+    return FW_NEW;
 }
 
 static int rd_all(HANDLE h, void *b, DWORD n)
@@ -720,7 +792,6 @@ static int g_autoredir = 1, g_uni = 0, g_npatched = 0, g_core = 0;
  * become static imports of the TlsHosts EXEs (pre-Vista loaders set up TLS
  * only for modules present at process start) */
 static char g_tlspre[512], g_tlshosts[512], g_instdir[MAX_PATH];
-static rex_tier_t g_tier;
 
 static int name_in_list(const char *name, const char *list);
 
@@ -1109,6 +1180,73 @@ static rex_shell_t detect_shell_now(rex_tier_t *tout)
     return rex_detect_shell(t);
 }
 
+/* This program's file.  A folder with letters that the ANSI character set lacks
+ * ("?"), with double-byte ones (their second byte may be a backslash) or a very
+ * long one is taken by its short names, so everything below can open it. */
+static void self_path(char *self)
+{
+    typedef DWORD (WINAPI *PA)(LPCSTR, LPSTR, DWORD);
+    typedef DWORD (WINAPI *PW)(LPCWSTR, LPWSTR, DWORD);
+    HMODULE k = GetModuleHandleA("KERNEL32.DLL"); PA pa; PW pw; int i, odd = 0; DWORD n;
+    char s[MAX_PATH]; WCHAR w[MAX_PATH], v[MAX_PATH]; BOOL lost = FALSE;
+    self[0] = 0;
+    n = GetModuleFileNameA(NULL, self, MAX_PATH);
+    self[n < MAX_PATH ? n : MAX_PATH - 1] = 0;
+    for (i = 0; self[i]; i++) if (self[i] == '?' || (self[i] & 0x80)) odd = 1;
+    if (!odd && i < 180) return;
+    if (!(GetVersion() & 0x80000000UL) && (pw = (PW)GetProcAddress(k, "GetShortPathNameW")) != NULL) {
+        n = GetModuleFileNameW(NULL, w, MAX_PATH);
+        if (n && n < MAX_PATH && (n = pw(w, v, MAX_PATH)) != 0 && n < MAX_PATH &&
+            WideCharToMultiByte(CP_ACP, 0, v, -1, s, MAX_PATH, NULL, &lost) && !lost) lstrcpyA(self, s);
+    } else if ((pa = (PA)GetProcAddress(k, "GetShortPathNameA")) != NULL) {
+        n = pa(self, s, MAX_PATH);
+        if (n && n < MAX_PATH) lstrcpyA(self, s);
+    }
+}
+/* The arguments.  A program that starts Setup with its path without quotation
+ * marks ("C:\Documents and Settings\...\REXSETUP.EXE") leaves the part after
+ * the first blank in front of them: "and" was taken for the descriptor. */
+static LPSTR own_args(const char *self, LPSTR given)
+{
+    LPSTR c = GetCommandLineA(); int n = lstrlenA(self); const char *p, *base = "REXSETUP.EXE"; char full[MAX_PATH];
+    DWORD m = GetModuleFileNameA(NULL, full, MAX_PATH);
+    if (!c || *c == '"') return given;
+    if (m && m < MAX_PATH && rexl_strnicmp(c, full, (int)m) == 0 && (c[m] == 0 || c[m] == ' ' || c[m] == '\t')) return c + m;
+    if (rexl_strnicmp(c, self, n) == 0 && (c[n] == 0 || c[n] == ' ' || c[n] == '\t')) return c + n;
+    base = rex_basename(self);
+    for (p = given; *p; p++)                /* ("and Settings\...\REXSETUP.EXE /S") */
+        if (p > given && p[-1] == '\\' && rexl_strnicmp(p, base, lstrlenA(base)) == 0 && !strchr(given, '"')) return (LPSTR)p + lstrlenA(base);
+    return given;
+}
+static int is_fullpath(const char *p) { return (p[0] && p[1] == ':') || p[0] == '\\'; }
+/* The package next door: SETUP\ below this folder, beside it, or beside its
+ * parent (the release: bin\x86\REXSETUP.exe and SETUP\).  Its own REXSETUP.EXE
+ * goes on with the same arguments.  Returns its exit code, -1 = none there. */
+static int other_setup(const char *srcdir, const char *args)
+{
+    static const char *at[3] = { "SETUP", "..\\SETUP", "..\\..\\SETUP" };
+    char d[MAX_PATH], full[MAX_PATH], f[MAX_PATH], *cmd; LPSTR fp; int i; DWORD rc = 1; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    for (i = 0; i < 3; i++) {
+        rex_path_join(srcdir, at[i], d, MAX_PATH);
+        if (!GetFullPathNameA(d, MAX_PATH, full, &fp)) continue;
+        rex_path_join(full, "REXPKG.INI", f, MAX_PATH);
+        if (GetFileAttributesA(f) == 0xFFFFFFFFUL) continue;
+        rex_path_join(full, "REXSETUP.EXE", f, MAX_PATH);
+        if (GetFileAttributesA(f) == 0xFFFFFFFFUL) continue;
+        if ((cmd = (char *)malloc(lstrlenA(f) + lstrlenA(args) + 8)) == NULL) return -1;
+        lstrcpyA(cmd, "\""); lstrcatA(cmd, f); lstrcatA(cmd, "\" "); lstrcatA(cmd, args);
+        ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+        i = CreateProcessA(f, cmd, NULL, NULL, FALSE, 0, NULL, full, &si, &pi);
+        free(cmd);
+        if (!i) return -1;
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        GetExitCodeProcess(pi.hProcess, &rc);
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        return (int)rc;
+    }
+    return -1;
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char self[MAX_PATH], srcdir[MAX_PATH];
@@ -1116,21 +1254,22 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     char appexe[MAX_PATH], appbase[MAX_PATH], profile[MAX_PATH];
     char iconapp[MAX_PATH], iconuni[MAX_PATH], appargs[MAX_PATH];
     char patchone[MAX_PATH];       /* /PATCH=<file>: see below */
+    char a1[MAX_PATH] = "", a2[MAX_PATH] = "";
     const char *name, *appId, *ver, *pub, *exeRel, *iconRel, *group, *scName;
     rex_ini *pkg;
     rex_tier_t tier; rex_shell_t shell;
     char buf[1024];
-    int longnames;
+    int longnames, fw = 0;
     (void)prev; (void)show; (void)inst;
 
-    GetModuleFileNameA(NULL, self, MAX_PATH);
+    self_path(self);
     rex_dirname(self, srcdir, MAX_PATH);
+    cmdline = own_args(self, cmdline);
     g_silent = has_flag(cmdline, "/S");
     patchone[0] = 0;
 
     /* arg1 = package ini (default REXPKG.INI beside setup); arg2 = install dir */
     {
-        char a1[MAX_PATH]="", a2[MAX_PATH]="";
         char tok[MAX_PATH]; char *p = cmdline, *t; int slot = 0;
         while (*p) {
             while (*p==' '||*p=='\t') p++;
@@ -1144,14 +1283,45 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             if (slot==0){ rex_strlcpy(a1,tok,MAX_PATH); slot=1; }
             else if (slot==1){ rex_strlcpy(a2,tok,MAX_PATH); slot=2; }
         }
-        if (a1[0]) rex_path_join(srcdir, a1, pkgini, MAX_PATH);
-        else       rex_path_join(srcdir, "REXPKG.INI", pkgini, MAX_PATH);
+        if (a1[0] && !rex_ends_with(a1, ".INI")) {      /* no descriptor: the folder to install to */
+            DWORD at = GetFileAttributesA(a1);
+            if (at != 0xFFFFFFFFUL && !(at & FILE_ATTRIBUTE_DIRECTORY)) {
+                wsprintfA(buf, "%.260s\n\nThis is Setup; it does not start other programs. Install RetroExtender, "
+                          "then open this file with the RetroExtender icon.", a1);
+                err(buf); return 2;
+            }
+            if (!a2[0]) rex_strlcpy(a2, a1, MAX_PATH);
+            a1[0] = 0;
+        }
+        if (!a1[0])              rex_path_join(srcdir, "REXPKG.INI", pkgini, MAX_PATH);
+        else if (is_fullpath(a1)) rex_strlcpy(pkgini, a1, MAX_PATH);
+        else {
+            rex_path_join(srcdir, a1, pkgini, MAX_PATH);
+            if (GetFileAttributesA(pkgini) == 0xFFFFFFFFUL) rex_strlcpy(pkgini, a1, MAX_PATH);
+        }
         instdir[0] = 0;
         if (a2[0]) rex_strlcpy(instdir, a2, MAX_PATH);
     }
 
     pkg = rex_ini_load(pkgini);
-    if (!pkg) { err("Cannot read the package descriptor (REXPKG.INI)."); return 1; }
+    if (!pkg) {
+        DWORD e = GetFileAttributesA(pkgini) == 0xFFFFFFFFUL ? GetLastError() : 0;
+        if (!a1[0]) {
+            /* started from somewhere else in the unpacked release (bin\x86, its
+             * first folder): the package in SETUP\ has a REXSETUP.EXE of its own */
+            int rc = other_setup(srcdir, cmdline);
+            if (rc >= 0) return rc;
+            wsprintfA(buf, "Setup cannot go on: the file REXPKG.INI, which says what is to be installed, is missing in\n%.260s\n\n"
+                      "REXSETUP.EXE needs the other files of its package beside it. They are missing when it is opened "
+                      "inside the ZIP file, or copied alone.\n\n"
+                      "Unpack the whole ZIP file into a folder, then run REXSETUP.EXE in its SETUP folder.", srcdir);
+            err(buf);
+        } else {
+            wsprintfA(buf, "The package descriptor cannot be read (error %lu):\n%.260s", (unsigned long)e, pkgini);
+            err(buf);
+        }
+        return 1;
+    }
 
     name   = rex_ini_get(pkg, "Package", "Name", "Application");
     appId  = rex_ini_get(pkg, "Package", "AppId", "REXAPP");
@@ -1193,6 +1363,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    /* Windows NT 3.1 only: the driver for long file names on FAT */
+    if (tier == REX_TIER_NT31 && !patchone[0]) fw = fatwin_step(srcdir, name, has_flag(cmdline, "/FATWIN"));
+
     /* default install dir: <windrive>\REXAPPS\<AppId>; a LongNames=1
      * package goes to the first drive that keeps long names when the
      * Windows drive does not (NT 3.1 on FAT, with an NTFS/HPFS data drive) */
@@ -1208,15 +1381,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         wsprintfA(instdir, "%sREXAPPS\\%s", win, appId);
     }
     if (longnames && vol_maxname(instdir) < 255) {
-        if (tier == REX_TIER_NT31 && fatnt_offer(srcdir, instdir, name, has_flag(cmdline, "/FATNT"))) {
+        if (fw == FW_NEW || fw == FW_HAVE) {
+            wsprintfA(buf, "FATWIN is installed, but it works only after a restart of Windows. "
+                      "Restart Windows, then run this Setup again to install %s.", name);
+            msg(buf);
             rex_ini_free(pkg);
             return 5;                     /* restart, then run Setup again */
         }
         wsprintfA(buf, "%s needs a drive with long file names.\n\n"
                   "%c: keeps only 8.3 names (on Windows NT 3.1 this is the FAT file "
                   "system). Install to an NTFS or HPFS drive, e.g. one formatted with "
-                  "FORMAT d: /FS:NTFS, or install the FATNT driver "
-                  "(https://github.com/ages2001/FATNT), which adds long names to FAT.",
+                  "FORMAT d: /FS:NTFS, or let RetroExtender's Setup install FATWIN, "
+                  "which adds long names to FAT.",
                   name, instdir[0]);
         err(buf);
         rex_ini_free(pkg);
@@ -1638,8 +1814,9 @@ bind:
     if (g_log) fclose(g_log);
     rex_ini_free(pkg);
 
-    wsprintfA(buf, "%s was installed to:\n%s\n\nHost: %s%s", name, instdir,
+    wsprintfA(buf, "%s was installed to:\n%s\n\nHost: %s%s%s", name, instdir,
               rex_tier_name(tier),
+              fw == FW_NEW ? "\n\nFATWIN was installed. Restart Windows: from then on FAT drives keep long file names." : "",
               g_reboot ? "\n\nA runtime component was installed. Restart Windows "
                          "before starting the application." : "");
     msg(buf);

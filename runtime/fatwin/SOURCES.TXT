@@ -1,0 +1,8 @@
+FATWIN 1.4 (23 December 2026) - FAT12/16/32 file system driver with long names
+Retro Driver Consortium; initial development by ages2001.  GNU GPL version 2 (LICENSE).
+
+bin\   the programs of FATWIN's bin\NT folder, unchanged
+src\NT, inst, chk, fmt, build   their source, unchanged (build/build_cross.sh)
+
+The complete package has more: MS-DOS, Windows 3.x, 9x and 2000 to 11, tests and
+the manual for DOS.  RetroExtender offers FATWIN on Windows NT 3.1 only.

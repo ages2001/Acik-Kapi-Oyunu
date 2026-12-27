@@ -6,7 +6,7 @@ by ages2001
     python3 tools/mkpkg.py RECIPE_DIR PAYLOAD_DIR OUT_DIR ICON_EXE ICON_BASE
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
                            [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
-                           [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
+                           [--fatwin FATWIN_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
                            [--net NET_DIR]
                            [--ucrt UCRT_DIR] [--vcrt VCRT_DIR]
 
@@ -22,10 +22,11 @@ that loads a kernel driver of its own (REXLDR /PREPSYS binds it).  --winsimd put
 WINSIMD release) into OUT_DIR/winsimd/ for a PACKS.INI that lists "winsimd".  Nothing in the payload is modified here -
 patching happens on the target machine, at install time, by REXSETUP.
 
---fatnt puts the FATNT file system driver (github.com/ages2001/FATNT, GPLv3;
-a checkout or its bin/ folder) into OUT_DIR/FATNT/: on Windows NT 3.1, whose
-own FAT driver keeps 8.3 names only, REXSETUP offers to install it when a
-LongNames=1 package is to go on a FAT volume (see docs/NT31-NOTES.md).
+--fatwin puts the FATWIN file system driver (Retro Driver Consortium, GPLv2;
+runtime/fatwin or an unpacked FATWIN release) into OUT_DIR/FATWIN/: on Windows
+NT 3.1, whose own FAT driver keeps 8.3 names only, REXSETUP asks whether to
+install it when neither FATWIN nor its older version FATNT is there (see
+docs/NT31-NOTES.md).  No other system is asked, or gets the folder.
 
 --rosrt puts the ReactOS runtime DLLs (LGPL; from a ReactOS release, see
 tools/fetchpacks.sh) into OUT_DIR/ROSRT/ with ROSRT.INI: REXSETUP copies each
@@ -220,7 +221,7 @@ def main(argv):
     sysdrv = False
     rosrt = None
     need_over = {}
-    fatnt = None
+    fatwin = None
     fonts = None
     dwrite = None
     net = None
@@ -236,8 +237,8 @@ def main(argv):
             rxa = True
         elif a == "--rosrt":
             rosrt = next(it)
-        elif a == "--fatnt":
-            fatnt = next(it)
+        elif a == "--fatwin":
+            fatwin = next(it)
         elif a == "--fonts":
             fonts = next(it)
         elif a == "--dwrite":
@@ -328,17 +329,21 @@ def main(argv):
         os.makedirs(vd, exist_ok=True)
         for f in os.listdir(vcrt):
             shutil.copy(os.path.join(vcrt, f), os.path.join(vd, f.upper()))
-    if fatnt:
-        fb = os.path.join(fatnt, "bin") if os.path.isdir(os.path.join(fatnt, "bin")) else fatnt
-        fd = os.path.join(out, "FATNT")
+    if fatwin:
+        fb = next((d for d in (os.path.join(fatwin, "bin", "NT"), os.path.join(fatwin, "bin"), fatwin)
+                   if os.path.exists(os.path.join(d, "fatwin.sys"))), None)
+        if fb is None:
+            sys.exit("no fatwin.sys in %s" % fatwin)
+        fd = os.path.join(out, "FATWIN")
         os.makedirs(fd, exist_ok=True)
-        for f in ("fatnt.sys", "fatinst.exe", "fatchk.exe", "fatfmt.exe"):
+        for f in ("fatwin.sys", "fatinst.exe", "fatchk.exe", "fatfmt.exe"):
             shutil.copy(os.path.join(fb, f), os.path.join(fd, f.upper()))
-        for f, t in (("LICENSE", "LICENSE"), ("README.md", "README.MD")):
-            for base in (fatnt, fb):
-                if os.path.exists(os.path.join(base, f)):
-                    shutil.copy(os.path.join(base, f), os.path.join(fd, t))
-                    break
+        for f, t in (("LICENSE", "LICENSE.TXT"), ("README.md", "README.TXT"), ("SOURCES.TXT", "SOURCES.TXT")):
+            if os.path.exists(os.path.join(fatwin, f)):      # (Notepad's line ends)
+                with open(os.path.join(fatwin, f), "rb") as fh:
+                    d = fh.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                with open(os.path.join(fd, t), "wb") as fh:
+                    fh.write(d)
     if rosrt:
         rd = os.path.join(out, "ROSRT")
         os.makedirs(rd, exist_ok=True)
@@ -385,7 +390,7 @@ def main(argv):
         if f.startswith("_") and f.endswith(".png"):
             os.remove(os.path.join(out, f))
     if rxa:
-        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATNT", "VCRT"}
+        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATWIN", "VCRT"}
         stage = out + ".rxa-stage"
         shutil.rmtree(stage, ignore_errors=True)
         os.makedirs(stage)

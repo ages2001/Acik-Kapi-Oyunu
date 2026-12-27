@@ -107,15 +107,9 @@ else
     echo "  have rosrt/"
 fi
 
-echo "[*] FATNT - FAT driver with long file names for Windows NT 3.1 - 4.0 (ages2001/FATNT, GPLv3)"
-# for LongNames=1 packages on a FAT volume of NT 3.1: tools/mkpkg.py --fatnt runtime/fatnt
-if [ ! -s "$RT/fatnt/bin/fatnt.sys" ]; then
-    rm -rf "$RT/fatnt"
-    git clone -q --depth 1 https://github.com/ages2001/FATNT "$RT/fatnt" && rm -rf "$RT/fatnt/.git" &&
-        echo "  have fatnt/ ($(ls "$RT/fatnt/bin" | wc -l) files in bin/)" || echo "  FAILED fatnt" >&2
-else
-    echo "  have fatnt/"
-fi
+echo "[*] FATWIN - FAT driver with long file names, for Windows NT 3.1 (Retro Driver Consortium, GPLv2)"
+# part of the repository (runtime/fatwin, with its source): nothing to fetch
+if [ -s "$RT/fatwin/bin/fatwin.sys" ]; then echo "  have fatwin/"; else echo "  MISSING fatwin/ (git checkout runtime/fatwin)" >&2; fi
 
 echo "[*] Universal CRT, app-local (Microsoft redistributable files, from the official Firefox ESR installer)"
 # for VC++ 2015+ programs that expect the system's UCRT: tools/mkpkg.py --ucrt runtime/ucrt
