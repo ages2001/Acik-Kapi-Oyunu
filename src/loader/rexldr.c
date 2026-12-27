@@ -3334,6 +3334,21 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (q && *p == '"') p++;
         while (*p == ' ' || *p == '\t') p++;
         args = p;
+        /* a path with blanks and no quotation marks (File, Run: REXLDR C:\Program Files\7-Zip\7zFM.exe): the
+         * shortest beginning that is a program, the way CreateProcess looks for it */
+        if (!q && *p && (strchr(target, '\\') || strchr(target, ':'))) {
+            const char *b = cmdline, *e = p; char c[MAX_PATH], f[MAX_PATH]; DWORD a;
+            while (*b == ' ' || *b == '\t') b++;
+            rex_strlcpy(f, target, MAX_PATH); find_program(f); a = GetFileAttributesA(f);
+            while ((a == 0xFFFFFFFFUL || (a & FILE_ATTRIBUTE_DIRECTORY)) && *e) {
+                while (*e && *e != ' ' && *e != '\t') e++;
+                if (e - b >= MAX_PATH - 5) break;
+                memcpy(c, b, (size_t)(e - b)); c[e - b] = 0;
+                rex_strlcpy(f, c, MAX_PATH); find_program(f); a = GetFileAttributesA(f);
+                while (*e == ' ' || *e == '\t') e++;
+                if (a != 0xFFFFFFFFUL && !(a & FILE_ATTRIBUTE_DIRECTORY)) { rex_strlcpy(target, c, MAX_PATH); args = (char *)e; }
+            }
+        }
     }
     if (target[0] == '\0') {
 #ifdef REX_CONSOLE
@@ -3354,6 +3369,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (GetFullPathNameA(target, MAX_PATH, targdir, &fp) == 0)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
+        if (GetFileAttributesA(target) == 0xFFFFFFFFUL) {       /* (nothing is written beside a name that is no file) */
+            char m[MAX_PATH + 40]; wsprintfA(m, "Cannot find the program:\n%s", target); die(m);
+        }
         long_name(target, NULL);
     }
     {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
