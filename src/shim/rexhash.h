@@ -2,7 +2,7 @@
  * rexhash.h - compact MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512 for the
  * REXSHIM bcrypt layer (Windows 2000 / XP have no CNG; the CryptoAPI of 2000
  * and XP before SP3 has no SHA-2 at all).
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Header-only, C89, no CRT beyond memcpy/memset.  Tested against the FIPS
  * 180-4 / RFC 1321 vectors by build/test_hash.c.

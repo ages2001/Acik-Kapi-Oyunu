@@ -1,6 +1,6 @@
 /*
  * shimapi330.c - RetroExtender shim, batch 330: device questions of Windows XP and 7 on Windows 2000, XP and Vista
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   cfgmgr32  CM_Get_Device_ID_List(_Size)(_Ex)A/W
  *   kernel32  DeviceIoControl: IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX (Windows 2000)

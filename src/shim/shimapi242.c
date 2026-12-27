@@ -2,7 +2,7 @@
  * shimapi242.c - RetroExtender shim, batch 242: HeapFree of nothing, and
  *                functions of NTDLL the ReactOS runtime DLLs use, on
  *                Windows 95 / 98 / ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * HeapFree(heap, 0, NULL) does nothing on Windows NT and returns TRUE; the
  * runtime DLLs and many programs rely on it.  Windows 95 takes the block's

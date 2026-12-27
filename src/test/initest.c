@@ -1,6 +1,6 @@
 /*
  * initest.c - RetroExtender probe: profile (.INI) files in UTF-16
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * INITEST output-file [s]
  * INITEST output-file s|h w FILE SECTION KEY VALUE [SECTION KEY VALUE ...]

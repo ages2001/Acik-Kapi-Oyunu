@@ -22,7 +22,7 @@ import java.awt.image.BufferedImage;
 /**
  * JCON2 - what came with Java 1.4: new I/O with channels, selectors, mapped files and locks, character sets,
  * regular expressions, logging, preferences (the registry), pictures, sound, XML, encryption.
- * by ages2001 - RetroExtender test program, GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - RetroExtender test program, GPL-2.0
  *
  * java JCON2 [OUT.TXT [PART]]     (language level 1.4: no generics; Java 1.4 to 21)
  */

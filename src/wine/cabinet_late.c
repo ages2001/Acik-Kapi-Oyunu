@@ -1,6 +1,6 @@
 /*
  * cabinet_late.c - CABINET.DLL from Wine: its version
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  * Wine's DllGetVersion asks SHLWAPI's helper, which reads the version of the
  * DLL's own resource.  Told here: that of Windows 2000's CABINET.DLL.

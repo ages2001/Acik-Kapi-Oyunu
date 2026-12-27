@@ -1,6 +1,6 @@
 /*
  * postest.c - RetroExtender probe: the flags of the functions that move windows
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * POSTEST output-file
  *

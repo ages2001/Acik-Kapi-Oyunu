@@ -1,7 +1,7 @@
 /*
  * shimapi428.c - RetroExtender shim, batch 428: Direct2D's render targets
  *                without a graphics card (Windows before 7)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RichEdit 8 (Windows 11's Notepad), and other programs since Windows 7, draw
  * their windows with Direct2D.  Here a target is a picture in memory, 32 bits

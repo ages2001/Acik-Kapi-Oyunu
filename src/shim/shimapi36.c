@@ -1,7 +1,7 @@
 /*
  * shimapi36.c - RetroExtender shim: SHLWAPI path helpers, QISearch and
  *               memory streams
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SHLWAPI.DLL came with Internet Explorer 4 / Windows 98 / NT 4.0 + IE; NT
  * 3.x and Windows 95 RTM have none.  Chromium's file enumerator calls

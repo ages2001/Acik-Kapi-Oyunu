@@ -1,6 +1,6 @@
 /*
  * shimapi25.c - REXSHIM batch 25: extended dialog and menu templates
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DIALOGEX and MENUEX resources came with Windows 95 / NT 4.0, and nearly
  * every program built since uses them.  Measured on NT 3.1

@@ -1,6 +1,6 @@
 /*
  * dsfx.c - RetroExtender DirectX: DirectSound's effects as media objects
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DirectX 8 and 9 come with a set of sound effects as COM classes (DSDMO.DLL).
  * RenderWare's sound library makes the I3DL2 reverb by itself and sends all it

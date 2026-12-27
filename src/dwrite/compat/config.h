@@ -1,6 +1,6 @@
 /*
  * config.h - RetroExtender DirectWrite (REXDW): build configuration for Wine's dwrite sources
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine builds dlls/dwrite/freetype.c into a separate Unix library and finds
  * FreeType with dlopen().  Here the same file is compiled into the PE and

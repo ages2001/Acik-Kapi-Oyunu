@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkswf.py - build REXTEST.SWF, the Flash package validation movie
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkswf.py OUT.SWF
 

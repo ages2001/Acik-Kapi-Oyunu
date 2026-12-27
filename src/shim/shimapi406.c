@@ -1,6 +1,6 @@
 /*
  * shimapi406.c - RetroExtender shim, batch 406: DragDetect on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NT 3.1's DragDetect waits in the window server: as long as no message of
  * the mouse is there it calls the server's own WaitMessage, and that one

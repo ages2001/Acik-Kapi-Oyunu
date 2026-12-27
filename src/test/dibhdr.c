@@ -1,7 +1,7 @@
 /*
  * RetroExtender - DIBHDR: which bitmap headers GDI32 and USER32 take
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License version 2 as published

@@ -1,7 +1,7 @@
 /*
  * shimapi188.c - RetroExtender shim: window properties named by a global atom
  *                on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SetProp / GetProp / RemoveProp take a string or an atom.  Windows NT 3.1
  * keeps the atom's number only: a string is looked up in the program's own

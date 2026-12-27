@@ -1,6 +1,6 @@
 /*
  * crtest.c - RetroExtender probe: CryptoAPI digests
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CRTEST output-file [REXSHIM.DLL path [signed-file]]
  *

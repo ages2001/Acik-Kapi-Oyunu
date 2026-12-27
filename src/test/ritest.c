@@ -2,7 +2,7 @@
  * ritest.c - RetroExtender guest probe: raw input, events of windows, shell hook messages, facts
  *            about controls and menus, stack kept for an overflow's handler, services, pages
  *            (batches 234, 235 and 236)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     RITEST.EXE OUT [REXSHIM.DLL]
  */

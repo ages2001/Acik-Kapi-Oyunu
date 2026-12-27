@@ -1,5 +1,5 @@
 // dxapp.hlsl - shaders of the Direct3D 11 test program (dxapp.cpp), for feature level 9_3
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 // Compiled with Microsoft's D3DCompiler_47 into dxapp_sh.h: vs_4_0_level_9_3, ps_4_0_level_9_3 (see tools/mkuwpt.sh)
 cbuffer Frame : register(b0) { float4x4 wvp; float4x4 world; float4 light; };
 Texture2D tex : register(t0); SamplerState smp : register(s0);

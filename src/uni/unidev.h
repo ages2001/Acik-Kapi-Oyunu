@@ -1,6 +1,6 @@
 /*
  * unidev.h - REXUNI: device-syntax paths ("\\?\C:\dir\file") on Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NT programs prefix a path with "\\?\" to pass it to the system unparsed.
  * The DOS-based Windows versions do not know the prefix and look for a

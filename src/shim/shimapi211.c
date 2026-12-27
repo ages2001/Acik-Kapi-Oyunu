@@ -1,7 +1,7 @@
 /*
  * shimapi211.c - RetroExtender shim, batch 211: registry, security and package
  * functions programs of the corpus are bound to
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   advapi32  RegLoadMUIStringA/W RegCopyTreeA/W RegRenameKey RegConnectRegistryExA/W
  *             RegOpenCurrentUser RegOpenUserClassesRoot RegDisable / Enable /

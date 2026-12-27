@@ -1,7 +1,7 @@
 /*
  * msacm32_media.c - the codecs that are in MSACM32.DLL itself: MP3, Windows
  *                   Media Audio, AC-3 ... to PCM, by REXMEDIA.DLL
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows' ACM has ADPCM (Microsoft's and IMA), G.711, GSM 6.10 and, since 98
  * and 2000, an MP3 decoder; each is a driver file of its own there.  Windows

@@ -1,7 +1,7 @@
 /*
  * rexggo.h - GetGlyphOutline: pictures with grey levels and outlines with
  *            cubic curves, made from the outline every system gives
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GGO_BITMAP (1), GGO_NATIVE (2)        every Windows
  *   GGO_BEZIER (3)                        Windows 2000 and later

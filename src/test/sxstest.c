@@ -1,7 +1,7 @@
 /*
  * sxstest.c - SXSTEST.EXE: installs side-by-side assemblies the way Windows
  *             Installer does (IAssemblyCache of SXS.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SXSTEST MANIFEST...    each manifest with the files beside it; says what
  *                          InstallAssembly answers and whether the store,

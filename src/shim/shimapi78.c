@@ -1,7 +1,7 @@
 /*
  * shimapi78.c - RetroExtender shim, batch 78: what Process Explorer and
  *               SumatraPDF import that the old systems lack
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll     NtSuspendProcess / NtResumeProcess (Windows XP+): every thread
  *             of the process, with the toolhelp snapshot of shimapi29.c and

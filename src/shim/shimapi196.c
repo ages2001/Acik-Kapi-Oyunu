@@ -1,7 +1,7 @@
 /*
  * shimapi196.c - RetroExtender shim: watching a registry key, for programs
  * that do not care which thread began it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RegNotifyChangeKeyValue
  *   REG_NOTIFY_THREAD_AGNOSTIC (10000000h) came with Windows 8.  Every system

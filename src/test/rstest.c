@@ -1,4 +1,4 @@
-/* rstest.c by ages2001: when does a RichEdit field without the focus move its text to the caret? */
+/* rstest.c by the Retro Driver Consortium (initial development: ages2001): when does a RichEdit field without the focus move its text to the caret? */
 #include <windows.h>
 #include <stdio.h>
 #define FV(e) ((int)SendMessageA(e,0xCE,0,0))

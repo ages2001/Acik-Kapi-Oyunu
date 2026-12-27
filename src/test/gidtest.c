@@ -1,6 +1,6 @@
 /*
  * gidtest.c - RetroExtender probe: glyph numbers of bitmap and TrueType fonts
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GIDTEST output-file
  *

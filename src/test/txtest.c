@@ -1,6 +1,6 @@
 /* txtest.c - RetroExtender guest probe: DrawText format bits, host vs. REXSHIM
  *
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     TXTEST.EXE            (next to REXSHIM.DLL; writes into its own folder)
  *

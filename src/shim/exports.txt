@@ -1,5 +1,5 @@
 # RetroExtender REXSHIM export map
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # Format:  <RealWin32Name> <internal_symbol>
 # The build generates REXSHIM.def from this list by resolving each internal

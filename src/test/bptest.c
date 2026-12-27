@@ -1,4 +1,4 @@
-/* bptest.c - INT 3, a single step and a thread's context as a debugger inside the process (the CLR) meets them   by ages2001 */
+/* bptest.c - INT 3, a single step and a thread's context as a debugger inside the process (the CLR) meets them   by the Retro Driver Consortium (initial development: ages2001) */
 #include <windows.h>
 #include <stdio.h>
 static FILE *o; static BYTE *code; static DWORD at, eip, cod, n, fl;

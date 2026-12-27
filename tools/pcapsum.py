@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """pcapsum.py - what happened to each TCP connection of a guest
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/pcapsum.py CAPTURE.pcap [-a] [GUEST_IP]
 

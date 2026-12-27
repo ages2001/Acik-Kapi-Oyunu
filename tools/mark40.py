@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mark40.py - marks a program of REX as one made for Windows 4.0
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/mark40.py FILE.EXE...        (build.sh, REXRUND.EXE)
 

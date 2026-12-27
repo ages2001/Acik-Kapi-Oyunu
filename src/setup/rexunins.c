@@ -1,6 +1,6 @@
 /*
  * rexunins.c - REXUNINS.EXE : reverses a RetroExtender installation
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   REXUNINS <UNINST.LOG>
  *
@@ -272,10 +272,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* RetroExtender itself: the prepared copies REXLDR made beside it (SHADOW\,
      * the DLLs of its Windows Installer in MSI\, its store of patched runtime DLLs) are in no log */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) {
-        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "_REX" };
+        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ICONS", "_REX" };
         char d[MAX_PATH], s2[MAX_PATH]; int j;
         rex_dirname(files[i], d, MAX_PATH);
-        for (j = 0; j < 8; j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2); }
+        for (j = 0; j < (int)(sizeof sub / sizeof sub[0]); j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2); }
     }
 
     /* directories: try now; schedule leftover (incl. this exe) for reboot */

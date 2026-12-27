@@ -1,6 +1,6 @@
 /*
  * rexlog.h - lightweight logging (file + OutputDebugString)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef REXLOG_H
 #define REXLOG_H

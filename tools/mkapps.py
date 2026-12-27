@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkapps.py - make RetroExtender's APPS folder (descriptions of known programs)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkapps.py OUT_DIR [PACKAGES_DIR]
 

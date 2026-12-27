@@ -1,6 +1,6 @@
 /*
  * shimapi217.c - RetroExtender shim, batch 217: asynchronous procedure calls before Windows NT 4.0
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * QueueUserAPC came with Windows NT 4.0 and 95.  NT 3.1, 3.5 and 3.51 have the
  * kernel's side of it - ReadFileEx calls a function in the thread that began

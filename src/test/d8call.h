@@ -1,5 +1,5 @@
 /* d8call.h - Direct3D 8 without its header (Open Watcom has none), in the words of Direct3D 9
- * by ages2001 (RetroExtender test)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test)
  *
  * D9TEST's scenes and RWTEST call a version 9 device through C(Method, (args)).
  * With this header the same scenes run on a version 8 device: each x8_Method

@@ -1,6 +1,6 @@
 /*
  * shimapi16.c - REXSHIM batch 16: COM classes of newer Windows versions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs built for Windows Vista / 7 create a few shell COM objects with
  * CoCreateInstance that older systems have no class for.  The call does not

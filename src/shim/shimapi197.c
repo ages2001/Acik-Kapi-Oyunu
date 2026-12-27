@@ -1,6 +1,6 @@
 /*
  * shimapi197.c - RetroExtender shim: a performance counter that never goes back
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * QueryPerformanceCounter on Windows NT 3.x and 4.0
  *   The older HALs add what the timer chip has counted to the ticks seen so

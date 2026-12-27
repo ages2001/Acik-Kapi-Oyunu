@@ -1,6 +1,6 @@
 /*
  * gdiplus_late.c - WINDOWSCODECS.DLL loaded when GDI+ first reads or writes a picture file
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's GDIPLUS imports the two functions "delayed".  Here they are found at
  * the first call: most programs only draw, and the codecs with their

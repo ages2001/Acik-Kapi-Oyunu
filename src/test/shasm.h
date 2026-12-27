@@ -2,7 +2,7 @@
  *     n = sh_asm("vs_1_1\n dcl_position v0\n m4x4 oPos, v0, c0\n", tokens);
  * One instruction a line; "+ " in front: co-issued.  On a mistake it prints the
  * line and returns 0.
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #ifndef SHASM_H
 #define SHASM_H
 #include <ctype.h>

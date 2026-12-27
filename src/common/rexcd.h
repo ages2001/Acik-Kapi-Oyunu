@@ -1,7 +1,7 @@
 /*
  * rexcd.h - RetroExtender: programs in a folder that cannot be written (a CD,
  *           a DVD, a read-only share)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXLDR prepares a program where it is: the original goes to _REX\, the
  * prepared file takes its place, the runtime is put beside it.  On a CD none of

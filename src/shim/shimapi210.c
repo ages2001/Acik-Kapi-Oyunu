@@ -1,6 +1,6 @@
 /*
  * shimapi210.c - RetroExtender shim, batch 210: the C functions of NTDLL.DLL
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NTDLL.DLL carries a small C run time for the programs and drivers that have
  * no other.  Windows NT 3.1's has a dozen of its functions, Windows 95 / 98's

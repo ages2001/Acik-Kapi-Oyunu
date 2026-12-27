@@ -1,6 +1,6 @@
 /*
  * shimapi233.c - RetroExtender shim, batch 233: USER32 and GDI32 - desktops by wide names, gamma, screens that turn, small questions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32    OpenDesktopW OpenWindowStationW (Windows NT 3.5; NT 3.1 has the A forms)
  *             SetUserObjectInformationA/W GetGuiResources BlockInput ChangeWindowMessageFilter

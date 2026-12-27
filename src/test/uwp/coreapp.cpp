@@ -1,5 +1,5 @@
 // coreapp.cpp - a small packaged program (UWP): its window, its events, its package, its settings
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // C++/WinRT, built by tools/mkuwpt.sh into COREAPP.APPX.  It asks the Windows
 // Runtime for the things every such program needs and shows the answers in its

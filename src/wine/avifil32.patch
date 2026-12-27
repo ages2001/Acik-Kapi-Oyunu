@@ -1,11 +1,11 @@
-avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil32, LGPL 2.1 or later
+avifil32.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/avifil32, LGPL 2.1 or later
 
 * api.c: files, streams and compressors of this DLL are made without the registry (a system without
   AVIFIL32.DLL has nothing registered for it); a handler a program has registered is used as before.
 
 --- a/api.c
 +++ b/api.c
-@@ -150,10 +150,26 @@
+ages2001 -150,10 +150,26 ages2001
    return S_OK;
  }
  
@@ -32,7 +32,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
    LPWSTR szExt = wcsrchr(szFile, '.');
    LONG   len = ARRAY_SIZE(szValue);
  
-@@ -162,9 +178,16 @@
+ages2001 -162,9 +178,16 ages2001
  
    szExt++;
  
@@ -51,7 +51,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
  
    return (AVIFILE_CLSIDFromString(szValue, lpclsid) == S_OK);
  }
-@@ -180,9 +203,8 @@
+ages2001 -180,9 +203,8 ages2001
   *		AVIFileExit		(AVIFIL32.@)
   */
  void WINAPI AVIFileExit(void) {
@@ -63,7 +63,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
  }
  
  /***********************************************************************
-@@ -248,7 +270,7 @@
+ages2001 -248,7 +270,7 ages2001
      clsidHandler = *lpHandler;
  
    /* create instance of handler */
@@ -72,7 +72,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
    if (FAILED(hr) || *ppfile == NULL)
      return hr;
  
-@@ -479,7 +501,7 @@
+ages2001 -479,7 +501,7 ages2001
    if (pclsidHandler == NULL)
      return AVIERR_UNSUPPORTED;
  
@@ -81,7 +81,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
    if (FAILED(hr) || *ppavi == NULL)
      return hr;
  
-@@ -718,14 +740,19 @@
+ages2001 -718,14 +740,19 ages2001
        return hr;
  
      wsprintfA(szRegKey, "AVIFile\\Compressors\\%4.4s", (char*)&asiw.fccType);
@@ -105,7 +105,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
    if (FAILED(hr) || *ppsCompressed == NULL)
      return hr;
  
-@@ -998,6 +1025,10 @@
+ages2001 -998,6 +1025,10 ages2001
  HRESULT WINAPI AVIBuildFilterW(LPWSTR szFilter, LONG cbFilter, BOOL fSaving)
  {
    static const WCHAR all_files[] = L"*.*\0";
@@ -116,7 +116,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
  
    AVIFilter *lp;
    WCHAR      szAllFiles[40];
-@@ -1029,16 +1060,21 @@
+ages2001 -1029,16 +1060,21 ages2001
     * First filter is named "All multimedia files" and its filter is a
     * collection of all possible extensions except "*.*".
     */
@@ -144,7 +144,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
        break;
  
      /* search if the CLSID is already known */
-@@ -1076,21 +1112,22 @@
+ages2001 -1076,21 +1112,22 ages2001
      else
        lstrcatW(lp[0].szExtensions, szValue);
    }
@@ -175,7 +175,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
      } else
        size = LoadStringW(AVIFILE_hModule,IDS_ALLMULTIMEDIA,szFilter,cbFilter);
  
-@@ -1100,7 +1137,7 @@
+ages2001 -1100,7 +1137,7 ages2001
        szFilter[0] = 0;
        szFilter[1] = 0;
        free(lp);
@@ -184,7 +184,7 @@ avifil32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/avifil3
        return AVIERR_BUFFERTOOSMALL;
      }
      cbFilter -= size;
-@@ -1113,7 +1150,7 @@
+ages2001 -1113,7 +1150,7 ages2001
      szFilter += size;
    }
  

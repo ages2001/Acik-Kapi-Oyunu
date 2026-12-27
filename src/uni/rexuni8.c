@@ -1,6 +1,6 @@
 /*
  * rexuni8.c - REXUNI.DLL batch 8: window procedures and messages
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On Windows 95 / 98 / ME every window is an ANSI window: the system sends
  * WM_SETTEXT, WM_GETTEXT, WM_CREATE, WM_CHAR, LB_ADDSTRING ... with ANSI text

@@ -1,6 +1,6 @@
 /*
  * edgetst.c - DrawEdge and DrawFrameControl, every kind, as numbers to compare between systems
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  *   EDGETST              result: EDGETST.TXT in the current folder
  *

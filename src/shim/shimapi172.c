@@ -2,7 +2,7 @@
  * shimapi172.c - RetroExtender shim, batch 172: what a Windows Installer patch
  *                applies to (MsiExtractPatchXMLData) and which files of an
  *                installed product it brings (MsiGetPatchFileList)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows Installer 3.0's MsiExtractPatchXMLData describes a patch file (.msp)
  * as XML after the schema patch_applicability.xsd; installers of service packs

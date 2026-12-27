@@ -1,5 +1,5 @@
 // dxapp.cpp - a small packaged program (UWP) that draws with Direct3D 11
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // A cube with a texture (mip levels, depth buffer, one light) over a coloured
 // background, and see-through pictures before it.  Feature level 9_3, a swap

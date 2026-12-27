@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mkclr.sh - RXMSCOR.DLL: REX's MSCOREE.DLL, the door to the .NET Framework (src/clr/mscoree.c)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkclr.sh            runtime/rosrt/rxmscor.dll (x86), runtime/clr/x64/RXMSCOR.DLL (x64)
 #

@@ -1,6 +1,6 @@
 /*
  * dlgid.c - RetroExtender probe: controls with the number -1 (IDC_STATIC)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DLGID output-file
  *

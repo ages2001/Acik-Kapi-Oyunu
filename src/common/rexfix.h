@@ -1,6 +1,6 @@
 /*
  * rexfix.h - functions a system has but answers otherwise than the later ones
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * One table for both sides: REXLDR / REXSETUP bind a program's import of such a
  * function to REXSHIM on the systems named (rexhost.h, rexh_lacks), and

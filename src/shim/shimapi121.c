@@ -1,7 +1,7 @@
 /*
  * shimapi121.c - RetroExtender shim: MPEG audio layer 3 for the Audio
  *                Compression Manager (shimapi54.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows has an MP3 decoder in its ACM since Windows 98 and 2000; games play
  * their music through it (Multimedia Fusion's MP3FLT.SFT, others).  On

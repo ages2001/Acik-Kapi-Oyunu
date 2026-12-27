@@ -1,6 +1,6 @@
 /*
  * dxvs.c - RetroExtender DirectX: vertex shaders
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A vertex shader becomes a list of instructions whose registers are places in
  * one block of floats, so that running it is nothing but arithmetic.  Straight

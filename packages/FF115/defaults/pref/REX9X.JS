@@ -1,4 +1,4 @@
-// RetroExtender defaults for Firefox 115 ESR on Windows 95 / 98 / ME only - by ages2001
+// RetroExtender defaults for Firefox 115 ESR on Windows 95 / 98 / ME only - by the Retro Driver Consortium (initial development: ages2001)
 // (REXPKG.INI: OnlyOn.WIN9X - removed again when installed on any other system).
 // There Firefox runs as one process (Env.WIN9X: MOZ_FORCE_DISABLE_E10S).
 // One process: a page that asks for cross-origin isolation (COOP: same-origin

@@ -1,7 +1,7 @@
 /*
  * quartz_late.c - DDRAW.DLL and DSOUND.DLL loaded when QUARTZ.DLL needs them:
  *                 for a video mixing renderer, for the first sound
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Most films need neither, and on a system without DirectX they are
  * RetroExtender's REXDX.DLL, which is not beside every DLL.

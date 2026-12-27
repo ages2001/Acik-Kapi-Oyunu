@@ -1,7 +1,7 @@
 /*
  * shimapi82.c - RetroExtender shim, batch 82: the UTF-8 code page in the
  *               code-page queries
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CP_UTF8 (65001) came with Windows NT 4.0 and Windows 98.  REXCORE
  * converts UTF-8 itself where the system cannot (MultiByteToWideChar /

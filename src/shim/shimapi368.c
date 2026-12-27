@@ -1,9 +1,9 @@
 /*
  * shimapi368.c - REXSHIM batch 368: a window with a title bar of its own does
  *                not show what was on the screen before, on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
- * Copyright (C) 2026 ages2001.  GPL-2.0, see the file COPYING.
+ * Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001.  GPL-2.0, see the file COPYING.
  *
  * Chrome, Electron (Visual Studio Code) and others make their title bar a part
  * of the client area (WM_NCCALCSIZE), answer WM_ERASEBKGND without erasing and

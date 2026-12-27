@@ -1,7 +1,7 @@
 /*
  * shimapi281.c - REXSHIM batch 281: MCI's films and music where the system
  *                has no driver for them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * "open intro.mpg type mpegvideo", "open song.mp3": MCI finds the driver in
  * the registry (MCI32, MCI Extensions), and Windows NT 3.x, NT 4.0 have none

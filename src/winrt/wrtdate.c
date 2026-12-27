@@ -1,6 +1,6 @@
 /*
  * wrtdate.c - RetroExtender's Windows Runtime: Windows.Globalization.Calendar, DateTimeFormatting, Language
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Days, months and hours as the user's Windows writes them (GetLocaleInfo).
  * The calendar is the Gregorian one, the zone the computer's own or UTC; what

@@ -1,4 +1,4 @@
-/* MBT.EXE by ages2001 (src/test/mbtest.c): drawing steps of an owner-drawn tab in a memory DC with a screen bitmap: which step touches pixels far from it */
+/* MBT.EXE by the Retro Driver Consortium (initial development: ages2001) (src/test/mbtest.c): drawing steps of an owner-drawn tab in a memory DC with a screen bitmap: which step touches pixels far from it */
 #include <windows.h>
 #include <commctrl.h>
 #include <stdio.h>

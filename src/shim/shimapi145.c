@@ -1,7 +1,7 @@
 /*
  * shimapi145.c - RetroExtender shim, batch 145: the Windows 95 colours of
  *                dialogs and controls on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A dialog of a program marked for Windows 4.0 or later has the colour of a
  * push button's face since Windows 95 / NT 4.0 (DS_3DLOOK, which the system

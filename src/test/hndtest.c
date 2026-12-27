@@ -1,6 +1,6 @@
 /*
  * hndtest.c - RetroExtender probe: the system's handle list
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NtQuerySystemInformation(SystemHandleInformation = 16), as Process
  * Explorer reads it without its driver: status, length, the count and the

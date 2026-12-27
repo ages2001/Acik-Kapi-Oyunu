@@ -2,7 +2,7 @@
  *     D9PLAY.EXE FILE OUT.BMP [DLL [ROUNDS]]
  * with the DLL named (default, or -: d3d9.dll).  OUT.BMP is what came out,
  * OUT.TXT how long a round took: by the clock, and of the process's own time.
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

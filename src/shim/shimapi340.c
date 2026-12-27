@@ -1,6 +1,6 @@
 /*
  * shimapi340.c - RetroExtender shim, batch 340: what WPF's drawing asks for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   winmm   timeBeginPeriod timeEndPeriod
  *       NT 3.1's clock ticks every 10 or 15 ms and cannot be made faster; its

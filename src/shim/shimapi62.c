@@ -1,7 +1,7 @@
 /*
  * shimapi62.c - RetroExtender shim, batch 62: programs started with an
  *               attribute list (STARTUPINFOEX)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * exports: InitializeProcThreadAttributeList UpdateProcThreadAttribute
  *          DeleteProcThreadAttributeList CreateProcessAsUserW

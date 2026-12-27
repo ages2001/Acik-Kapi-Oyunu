@@ -1,6 +1,6 @@
 /*
  * gwptst.c - RetroExtender probe: GetWindowPlacement of a window that was never shown
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  *   GWPTST output-file
  *

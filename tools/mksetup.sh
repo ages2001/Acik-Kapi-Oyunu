@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mksetup.sh - build RetroExtender's own setup package (the SETUP folder of a release)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mksetup.sh [OUT_DIR]            default: ./SETUP
 #

@@ -1,6 +1,6 @@
 /*
  * viewtest.c - RetroExtender guest probe: the mouse and the sizes in a full-screen mode that is not the screen's (batch 401)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     VIEWTEST.EXE OUT [WIDTH HEIGHT]        (800 600; to be started through REXLDR)
  *

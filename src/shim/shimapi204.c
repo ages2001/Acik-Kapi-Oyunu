@@ -1,6 +1,6 @@
 /*
  * shimapi204.c - RetroExtender shim, batch 204: the basics of the Windows Runtime
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs of the last years are bound to these functions (api-ms-win-core-
  * winrt-string, -winrt-error and their kin) although most of them use the

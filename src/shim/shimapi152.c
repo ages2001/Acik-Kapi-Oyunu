@@ -1,7 +1,7 @@
 /*
  * shimapi152.c - RetroExtender shim, batch 152: the list of a combo box is
  *                as high as its items need (Windows NT 3.x)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The height in a dialog template or in CreateWindow is the height of an
  * opened combo box.  With common controls 6 (Windows XP) nobody has to give

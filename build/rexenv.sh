@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RetroExtender - toolchain environment (Linux cross-build host)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # Sourcing this script configures Open Watcom v2 and mingw-w64 so that
 # build.sh can produce PE binaries for every supported legacy Windows tier.

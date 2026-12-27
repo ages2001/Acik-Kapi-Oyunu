@@ -1,6 +1,6 @@
 /*
  * tabtest.c - RetroExtender probe: a tab control and a mouse click
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TABTEST output-file [seconds]
  *

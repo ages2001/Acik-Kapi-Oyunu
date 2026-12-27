@@ -1,6 +1,6 @@
 /*
  * dplay.c - RetroExtender DirectX: DirectPlay, its lobby, and DirectMusic, without anything behind them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Many games of the DirectX 5 to 7 years import DPLAYX.DLL for their network
  * part, ask the lobby whether they were started from one, and go on without;

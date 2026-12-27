@@ -1,21 +1,25 @@
 # RetroExtender runtime packs
 
 Some applications need more than missing-API shims — they need whole runtimes
-(.NET, Visual C++ redistributables, DirectX) or a broader system-API back-port.
+(.NET, Visual C++ redistributables, DirectX).
 RetroExtender treats these as **runtime packs**: deployable bundles that REXSETUP
 can apply for a target tier. REX does **not** redistribute third-party binaries;
 it integrates them from their own sources under their own licenses.
+
+## What is never used
+
+RetroExtender contains its own code, code of free projects under their
+licences (Wine, ReactOS, Mesa, FreeType, mbed TLS, ...; see the `SOURCES.TXT`
+files) and Microsoft's redistributable runtime files unchanged. Modified
+system files of other projects, "extended kernels" and anything that comes from
+source code its owner did not publish are not used, not bundled, not fetched
+and not supported as packs.
 
 ## Referenced projects
 
 | Pack | Source project | Tier | Role |
 |------|----------------|------|------|
-| `onecore` | shorthorn-project/one-core-api-binaries | 2000 / XP | Broad modern system-API back-port. |
 | `dotnet9x` | itsmattkc/dotnet9x | Win9x | Runs .NET Framework on 95/98/ME. |
-| `dotnet48-98` | 11EJDE11/dotnet48-win98 | Win98 | .NET Framework 4.8 on Windows 98. |
-| `cncnet98` | 11EJDE11/cncnet-win98 | Win98 | Network/runtime fixes used alongside the above. |
-| `kernelex` | KernelEx | Win9x | Per-app API extension + compatibility DB. |
-| `bwc2k` | BlackWingCat Extended Kernel | 2000 | Pushes Windows 2000 toward XP-class APIs. |
 | `dx9` / `dxjun2010` | Microsoft DirectX redist | 9x/2000/XP | DirectX 9.0c and the June 2010 end-user runtime. |
 | `vcredist` | abbodi1406/vcredist (GitHub) | NT4–XP x64 | **VisualCppRedist AIO**: every VC++ 2005–2026 runtime the host supports, in one `.exe`. On Windows XP it installs the VC++ 2019 redist and the Universal CRT (KB3118401); silent switch `/aiT`. The AIO is a GitHub *release* asset (not in the git tree); the packager drops it into `runtime/vcredist/`. For programs that carry their own UCRT/`msvcp140`, REX serves that API surface app-locally instead (validated: Firefox 115 on Windows 2000). |
 
@@ -66,9 +70,8 @@ Not covered: Telugu, Khmer, Tibetan, Myanmar and the supplementary planes
 
 `tools/fetchpacks.sh` downloads the GitHub-released pack binaries into
 `runtime/<id>/` (the VC++ AIO and the dotnet9x installer are GitHub *release*
-assets, fetched directly). DirectX's June 2010 runtime and the .NET 4.8/98
-installer are supplied by the packager (`DXJUN2010_URL` / `DOTNET48_URL`, or
-dropped in). RetroExtender ships none of these third-party binaries in the
+assets, fetched directly). DirectX's June 2010 runtime is supplied by the
+packager (`DXJUN2010_URL`, or dropped in). RetroExtender ships none of these third-party binaries in the
 source tree; they are fetched at package time.
 
 ## Pack descriptor (implemented)

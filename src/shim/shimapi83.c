@@ -1,7 +1,7 @@
 /*
  * shimapi83.c - RetroExtender shim, batch 83: LOCALE_INVARIANT and the
  *               linguistic flags on systems that predate them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * LOCALE_INVARIANT (0x007F) came with Windows 2000/XP; the custom-locale
  * identifiers (LOCALE_CUSTOM_DEFAULT 0x0C00, LOCALE_CUSTOM_UNSPECIFIED

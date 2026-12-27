@@ -1,5 +1,5 @@
 /* shscenes.h - SHDTEST's scenes
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include "shasm.h"
 /* ---- helpers ---- */
 typedef D3DVERTEXELEMENT9 VE;

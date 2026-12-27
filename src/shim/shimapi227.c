@@ -1,6 +1,6 @@
 /*
  * shimapi227.c - RetroExtender shim, batch 227: modules - by which name, how often, and is there such an API set
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32    GetModuleHandleExA/W (Windows XP), GetModuleFileNameA/W
  *   ntdll       LdrGetDllHandle LdrGetDllHandleEx LdrGetDllFullName LdrAddRefDll

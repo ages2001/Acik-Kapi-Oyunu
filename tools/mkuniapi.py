@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkuniapi.py - include/rexuniapis.h from src/uni/exports.txt
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/mkuniapi.py          (build.sh calls it; the header is only written when it changes)
 
@@ -13,7 +13,7 @@ n = [x for x in n if x != 'RexUniVersion']
 if len(set(n)) != len(n): raise SystemExit('mkuniapi: a name twice in src/uni/exports.txt: %s' % sorted(x for x in set(n) if n.count(x) > 1))
 s = '''/*
  * rexuniapis.h - canonical list of *W APIs that REXUNI.DLL provides
- * by ages2001 - made by tools/mkuniapi.py from src/uni/exports.txt
+ * by the Retro Driver Consortium (initial development: ages2001) - made by tools/mkuniapi.py from src/uni/exports.txt
  *
  * REXLDR/REXSETUP redirect these imported names to REXUNI.DLL on the Win9x
  * tier (where the host *W exports are non-functional stubs) when a profile

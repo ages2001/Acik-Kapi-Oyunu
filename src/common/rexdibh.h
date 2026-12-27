@@ -1,6 +1,6 @@
 /*
  * rexdibh.h - does GDI32 take a bitmap header longer than BITMAPINFOHEADER?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Asked of the running system with a BITMAPV5HEADER of 32 bits and colour
  * masks, the way programs of today make every picture with alpha.  Measured

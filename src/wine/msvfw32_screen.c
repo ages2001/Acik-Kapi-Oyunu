@@ -1,6 +1,6 @@
 /*
  * msvfw32_screen.c - DrawDib's pictures to the screen
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DrawDibDraw is what programs use to have a picture of many colours shown
  * well on a display of few: Windows' own one dithers.  Into a window it goes

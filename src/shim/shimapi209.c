@@ -1,7 +1,7 @@
 /*
  * shimapi209.c - RetroExtender shim, batch 209: C functions MSVCRT.DLL and NTDLL.DLL
  * got after the time of Visual C++ 6
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * MinGW programs (GIMP, Inkscape, the MSYS2 packages) and Microsoft's own DLLs
  * are bound to MSVCRT.DLL as Windows XP or Vista has it.  Windows 98, NT 4.0 and

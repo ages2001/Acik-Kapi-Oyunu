@@ -1,6 +1,6 @@
 /*
  * engtest.c - RetroExtender: script engines (IActiveScript), used directly
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ENGTEST ENGINE.DLL [OUT]
  *

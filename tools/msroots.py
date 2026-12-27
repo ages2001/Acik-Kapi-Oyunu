@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """msroots.py - the root certificates Windows trusts for signed programs
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 -I tools/msroots.py ROOTSTORE.C AUTHROOT.STL CERTDATA.TXT OUT.BIN
 

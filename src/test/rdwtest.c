@@ -1,6 +1,6 @@
 /*
  * rdwtest.c - guest probe: what RedrawWindow leaves to be painted
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   RDWTEST            one line a case; the same lines on every Windows
  *

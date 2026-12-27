@@ -1,6 +1,6 @@
 /*
  * shimapi344.c - RetroExtender shim, batch 344: private namespaces for kernel objects
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows Vista keeps objects of programs that trust each other apart from
  * all others: a boundary descriptor (a name and the accounts a program has to

@@ -1,7 +1,7 @@
 /*
  * shimapi208.c - RetroExtender shim, batch 208: functions that only answered a
  * constant until now
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by a look through REXSHIM for functions whose whole body was one
  * "return", ranked with the program corpus (docs/CORPUS.md): most modern

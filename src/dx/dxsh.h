@@ -1,6 +1,6 @@
 /*
  * dxsh.h - RetroExtender DirectX: shader programs, taken apart
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef DXSH_H
 #define DXSH_H

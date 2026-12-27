@@ -1,6 +1,6 @@
 /*
  * wrtmain.c - RetroExtender's Windows Runtime: entry points, trace, tables, strings
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include "wrt.h"
 #include "../common/rexlegacy.h"

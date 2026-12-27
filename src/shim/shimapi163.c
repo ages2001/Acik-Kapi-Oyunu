@@ -1,7 +1,7 @@
 /*
  * shimapi163.c - RetroExtender shim, batch 163: files in pieces, small
  *                things Office 2007 imports
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ReadFileScatter, WriteFileGather       through one buffer
  *   Get / SetProcessWorkingSetSize         NT 3.5; the native calls are older

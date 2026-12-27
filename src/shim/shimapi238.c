@@ -1,6 +1,6 @@
 /*
  * shimapi238.c - RetroExtender shim, batch 238: drawing into a buffer, text of a theme, input contexts, sessions, profiles
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   uxtheme   BeginBufferedPaint EndBufferedPaint GetBufferedPaintDC GetBufferedPaintTargetDC
  *             GetBufferedPaintTargetRect GetBufferedPaintBits BufferedPaintClear BufferedPaintSetAlpha

@@ -1,7 +1,7 @@
 /*
  * shimapi401.c - RetroExtender shim, batch 401: the mouse in a full-screen
  *                mode that is not the screen's own
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXDX.DLL never changes the display mode: it shows the picture of the mode a
  * program has set enlarged or shrunk on the screen there is.  The mouse stayed

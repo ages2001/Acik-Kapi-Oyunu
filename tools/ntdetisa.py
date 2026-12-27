@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ntdetisa.py - make the Server 2003 SP2 NTDETECT.COM report the ISA bus first
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/ntdetisa.py NTDETECT.COM OUT.COM
 

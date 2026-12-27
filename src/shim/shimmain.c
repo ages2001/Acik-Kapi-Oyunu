@@ -1,6 +1,6 @@
 /*
  * shimmain.c - REXSHIM.DLL entry point
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXSHIM is a passive implementation library: it holds no global state of its
  * own beyond lazily-initialised synchronisation primitives; DllMain sees to the

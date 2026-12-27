@@ -1,6 +1,6 @@
 /*
  * shimapi235.c - RetroExtender shim, batch 235: raw input (Windows XP) made from the messages of older systems
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32    RegisterRawInputDevices GetRegisteredRawInputDevices GetRawInputData GetRawInputBuffer
  *             GetRawInputDeviceList GetRawInputDeviceInfoA/W DefRawInputProc ClipCursor GetClipCursor

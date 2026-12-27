@@ -1,6 +1,6 @@
 /*
  * dxd3d.h - RetroExtender DirectX: Direct3D inside (rasteriser, vertices, objects)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef DXD3D_H
 #define DXD3D_H

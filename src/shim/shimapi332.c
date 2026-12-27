@@ -1,6 +1,6 @@
 /*
  * shimapi332.c - RetroExtender shim, batch 332: menu items with the masks of Windows 98 and 2000, on NT 3.51 and 4.0
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 98 and 2000 split MIIM_TYPE ("type and text") into MIIM_FTYPE and
  * MIIM_STRING and added MIIM_BITMAP, with a longer structure.  USER32 of NT 3.51

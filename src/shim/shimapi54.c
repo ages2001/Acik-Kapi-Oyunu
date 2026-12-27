@@ -1,7 +1,7 @@
 /*
  * shimapi54.c - RetroExtender shim: the Audio Compression Manager (MSACM32)
  *               for Windows NT 3.1, with its PCM converter
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * MSACM32.DLL came with Windows NT 3.5 and Windows 95.  On NT 3.1 a program
  * that imports or delay-loads it (Winamp's playback and its disk writer,

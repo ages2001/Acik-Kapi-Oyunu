@@ -1,6 +1,6 @@
 /*
  * cbxtest.c - RetroExtender probe: Enter in a ComboBoxEx's edit
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CBXTEST output-file
  *

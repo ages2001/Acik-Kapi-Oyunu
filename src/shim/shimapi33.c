@@ -1,7 +1,7 @@
 /*
  * shimapi33.c - RetroExtender shim: locale names in GetLocaleInfo, and the
  *               preferred UI language lists (Vista)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GetLocaleInfoW.  NT 3.1 answers ERROR_INVALID_PARAMETER for the LCTYPEs
  * that came later (measured with LCTEST: LOCALE_SISO639LANGNAME 0x59,

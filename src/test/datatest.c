@@ -1,7 +1,7 @@
 /*
  * datatest.c - RetroExtender: DLLs loaded as data files, and loads that fail
  *              (src/core/rexdata.h).  Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DATATEST REXCORE.DLL FOLDER FILE...
  *

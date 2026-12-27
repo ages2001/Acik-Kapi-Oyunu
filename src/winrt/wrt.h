@@ -1,6 +1,6 @@
 /*
  * wrt.h - RetroExtender's Windows Runtime (REXWRT.DLL): what its parts share
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Packaged programs ("UWP", since Windows 8) get every system class by name
  * from RoGetActivationFactory.  A Windows without the Windows Runtime has

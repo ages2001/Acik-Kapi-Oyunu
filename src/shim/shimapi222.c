@@ -1,6 +1,6 @@
 /*
  * shimapi222.c - RetroExtender shim, batch 222: access rights to processes and threads that came with Windows Vista
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  OpenProcess OpenThread DuplicateHandle QueryFullProcessImageNameA/W DebugActiveProcess
  *   ntdll     NtOpenProcess NtOpenThread NtDuplicateObject (shimapi206.c)

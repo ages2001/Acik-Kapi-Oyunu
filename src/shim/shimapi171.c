@@ -1,7 +1,7 @@
 /*
  * shimapi171.c - RetroExtender shim, batch 171: what the programs of Office
  *                2007 ask of DLLs the older systems lack
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * What can be done with the means of the system is done: the icon of a kind
  * of file (SHELL32), the default printer, the domain or workgroup of the

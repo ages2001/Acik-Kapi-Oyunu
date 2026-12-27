@@ -1,6 +1,6 @@
 /*
  * rexcompat.c - shared compatibility-dialog load/save
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Windows version a program is told it runs on ("compatibility mode")
  * can be set per program (profile key CompatMode) and system-wide (registry,

@@ -1,6 +1,6 @@
 /*
  * vkd3d.h - before each source of VKD3D (tools/mkwine.sh)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * C99 mathematics that Wine's <math.h> declares for newer C runtimes only; the
  * functions are musl's (libmusl.a).

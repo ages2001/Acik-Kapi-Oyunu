@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkappx.py - a package (.appx) from a folder, or a bundle (.appxbundle) from packages
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
   python3 -I tools/mkappx.py FOLDER OUT.appx          (FOLDER has AppxManifest.xml)
   python3 -I tools/mkappx.py --bundle OUT.appxbundle A.appx B.appx ...

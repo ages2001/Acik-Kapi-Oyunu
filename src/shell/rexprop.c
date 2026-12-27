@@ -1,6 +1,6 @@
 /*
  * rexprop.c - REXPROP.DLL : RetroExtender shell property-sheet handler
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Adds a "RetroExtender" tab to the right-click Properties of an .EXE (and of
  * a .RXP profile) on Explorer shells (NT4 / 9x / 2000 / XP), hosting the shared

@@ -1,6 +1,6 @@
 /*
  * shimapi361.c - REXSHIM batch 361: the caret's timer message on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The blinking caret comes to a program as WM_SYSTIMER (118h), twice a second.
  * Its wParam is FFFFh on Windows 95 and since NT 4.0; Windows NT 3.1 gives

@@ -1,6 +1,6 @@
 /*
  * dxsm.c - RetroExtender DirectX: shaders of version 2 and 3
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A pixel shader from version 2.0 on, or a vertex shader 3.0, becomes a list
  * for sm/smcore.c, which counts 64 pixels or vertices at a time in floating

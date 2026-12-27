@@ -1,6 +1,6 @@
 /*
  * lctest.c - load counts of all DLLs while one is loaded and freed again and again
- * by ages2001 - GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - GPL-2.0
  *
  *   LCTEST FILE.DLL [TIMES]      result: LCTEST.TXT in the current folder
  *

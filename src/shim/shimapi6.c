@@ -1,6 +1,6 @@
 /*
  * shimapi6.c - RetroExtender missing-API implementations, batch 6
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Vista / Windows 7 kernel32 surface that current VC++ 2019-2022 runtimes
  * (msvcp140 14.2x+) and current Java 8 builds import, rebuilt on primitives

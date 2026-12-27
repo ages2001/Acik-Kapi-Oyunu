@@ -1,6 +1,6 @@
 /*
  * shimapi234.c - RetroExtender shim, batch 234: functions that only failed, or only said "yes", before
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   advapi32  QueryServiceStatusEx (Windows 2000)
  *   user32    GetComboBoxInfo GetScrollBarInfo (Windows 98 / NT 4.0 SP6)

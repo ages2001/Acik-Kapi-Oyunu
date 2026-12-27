@@ -1,7 +1,7 @@
 /*
  * iltest.c - RetroExtender probe: what InterlockedIncrement and
  *            InterlockedDecrement return
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ILTEST output-file [s]
  *

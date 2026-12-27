@@ -1,6 +1,6 @@
 /*
  * shimapi59.c - RetroExtender shim, batch 59: small differences of processes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  GetStartupInfoA GetStartupInfoW   Windows NT 3.x says "the standard handles are given"
  *             (STARTF_USESTDHANDLES) and leaves the three fields as they were - whatever the program's

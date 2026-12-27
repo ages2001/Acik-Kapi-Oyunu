@@ -1,7 +1,7 @@
 /*
  * wcrt.c - functions of the newer C runtimes that MSVCRT.DLL has not, for the
  *          modules tools/mkwine.sh builds (linked where one is needed)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stddef.h>
 void *malloc(size_t); void *realloc(void *, size_t); void *memset(void *, int, size_t); size_t _msize(void *);

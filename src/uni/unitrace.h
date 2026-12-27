@@ -1,7 +1,7 @@
 /*
  * unitrace.h - one line in the trace file (REX_TRACE=file), for DLLs that have
  * no trace of their own
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The same form as REXCORE's and REXSHIM's lines:
  *   [tick pid tid] what detail a=... b=... err=...

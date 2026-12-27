@@ -1,6 +1,6 @@
 /*
  * shimapi420.c - RetroExtender shim, batch 420: packaged programs (UWP, MSIX)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A packaged program knows who it is: GetCurrentPackageFullName and its kin
  * read it here from the AppxManifest.xml the program's EXE lies beside

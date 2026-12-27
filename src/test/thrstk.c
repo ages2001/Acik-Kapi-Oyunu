@@ -1,6 +1,6 @@
 /*
  * thrstk.c - where the threads of a running process stand
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   THRSTK OUT.TXT PID [PID ...]       (decimal, or hexadecimal with 0x)
  *

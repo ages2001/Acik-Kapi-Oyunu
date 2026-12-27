@@ -1,6 +1,6 @@
 /*
  * shimapi425.c - RetroExtender shim, batch 425: the geometries of Direct2D
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * D2D1CreateFactory gives a factory that makes geometries: paths, rectangles,
  * ellipses, groups, transformed ones.  They keep what they are given and can

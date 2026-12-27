@@ -1,4 +1,4 @@
-/* CLB.EXE by ages2001 (src/test/clbtest.c): window classes whose background is a system colour (index + 1), also the later ones */
+/* CLB.EXE by the Retro Driver Consortium (initial development: ages2001) (src/test/clbtest.c): window classes whose background is a system colour (index + 1), also the later ones */
 #include <windows.h>
 #include <stdio.h>
 static LRESULT CALLBACK wp(HWND h,UINT m,WPARAM p,LPARAM l){ return DefWindowProcW(h,m,p,l); }

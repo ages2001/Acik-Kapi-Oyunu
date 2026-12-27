@@ -1,6 +1,6 @@
 /*
  * wrtpri.c - RetroExtender's Windows Runtime: resources.pri, the texts and pictures of a package
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The format is in src/common/rexpri.h.  Asked for are texts ("ms-resource:Name",
  * ResourceLoader), files with a scale or language in their name (Logo.scale-200.png

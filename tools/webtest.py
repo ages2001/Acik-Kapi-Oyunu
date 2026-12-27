@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # webtest.py - the little server for src/test/webtest.cpp and src/test/uwp/httpapp.cpp
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   python3 -I tools/webtest.py PORT      serves 127.0.0.1:PORT
 #   python3 -I tools/webtest.py -         one connection on stdin / stdout (QEMU: guestfwd=tcp:10.0.2.100:80-cmd:...)

@@ -1,6 +1,6 @@
 /*
  * shimapi192.c - RetroExtender shim: default programs
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * What opens an address (https:, mailto:) or a file, and which program is the
  * default for it, on systems before Windows Vista:

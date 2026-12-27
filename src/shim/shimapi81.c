@@ -1,7 +1,7 @@
 /*
  * shimapi81.c - RetroExtender shim, batch 81: stock objects the old
  *               systems do not have
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DEFAULT_GUI_FONT (17)  Windows 95 / NT 4.0.  GetStockObject answers NULL
  *                          on Windows NT 3.x; MFC programs take its font

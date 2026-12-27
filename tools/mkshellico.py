@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkshellico.py - the shell icons REXSHIM carries for Windows NT 3.x
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkshellico.py [OUT_DIR]      (default: res/)
 

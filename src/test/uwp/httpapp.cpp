@@ -1,5 +1,5 @@
 // httpapp.cpp - a packaged program (UWP) that uses the network: Windows.Web.Http.HttpClient
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 // clang: (compiled by clang)
 //
 // Asks tools/webtest.py's little server at http://10.0.2.100 (QEMU's guestfwd)

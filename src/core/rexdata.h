@@ -1,7 +1,7 @@
 /*
  * rexdata.h - REXCORE: DLLs loaded as data files on a system that cannot do
  *             it, and what a load that failed leaves in the process
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Part of rexcore.c.
  *

@@ -1,7 +1,7 @@
 /*
  * resdll.c - RetroExtender: a DLL of resources only, without a relocation
  *            table, whose address is taken (rexpe_no_fixups, rexpe_mark)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   RESDLL REXLDR.EXE FOLDER
  *

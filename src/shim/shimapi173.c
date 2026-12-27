@@ -1,7 +1,7 @@
 /*
  * shimapi173.c - RetroExtender shim, batch 173: the Restart Manager
  *                (RSTRTMGR.DLL, Windows Vista)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A setup program names the files it is going to replace and asks which
  * programs and services use them; it can have them closed and started again.

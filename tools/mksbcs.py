@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # mksbcs.py - the upper halves of the one-byte code pages (src/common/rexsbcs.h), from Python's codecs
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   python3 -I tools/mksbcs.py > src/common/rexsbcs.h
 #
@@ -22,7 +22,7 @@ W = {10000: {0xBD: 0x2126},
      28598: {0xAF: 0x203E, 0xFD: 0xF7BF, 0xFE: 0xF7C0}}
 print('''/*
  * rexsbcs.h - the one-byte code pages, for systems that do not have them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Made by tools/mksbcs.py; do not edit.  20127 (ASCII) has no table: its
  * upper half is empty.  With REXSBCS_NAMES only the list of the pages.

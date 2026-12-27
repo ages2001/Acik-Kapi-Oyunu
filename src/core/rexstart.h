@@ -1,7 +1,7 @@
 /*
  * rexstart.h - REXCORE: what a program's first thread does not catch reaches
  *              the program's own filter on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Part of rexcore.c.  x86 only.
  *

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkpkg.py - assemble a RetroExtender package folder from an app payload
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkpkg.py RECIPE_DIR PAYLOAD_DIR OUT_DIR ICON_EXE ICON_BASE
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
@@ -180,7 +180,7 @@ def rosrt_ini(folder, full, need_over={}):
     lines = ["; ReactOS runtime DLLs for systems that lack them (LGPL / GPL, ReactOS 0.4.15,",
              "; https://reactos.org - sources at https://github.com/reactos/reactos).",
              "; REXSETUP copies a DLL next to the program when the host has no such DLL,",
-             "; or (value given) one without that export.  by ages2001", "[copy]"]
+             "; or (value given) one without that export.  by the Retro Driver Consortium (initial development: ages2001)", "[copy]"]
     use = [(d, n) for d, n in ROSRT_SET if d in have and (full or d not in ROSRT_DEMAND)]
     lines += ["%s=%s" % (d.upper(), need_over.get(d, n)) for d, n in use]
     lines += ["[demand]"] + ["%s=1" % d.upper() for d in ROSRT_DEMAND if full and d in have]

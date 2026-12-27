@@ -1,6 +1,6 @@
 /*
  * uniface.h - the user interface fonts of later systems on Windows 95 and 98
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * "MS Shell Dlg 2", Tahoma, Segoe UI: every program since Windows 2000 names
  * one of them in its dialogs.  Windows 95 has none of them and its font

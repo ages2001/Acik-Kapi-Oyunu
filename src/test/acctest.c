@@ -1,7 +1,7 @@
 /*
  * acctest.c - RetroExtender probe: access rights for processes and threads
  * that came with Windows Vista
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ACCTEST output-file [raw]
  *

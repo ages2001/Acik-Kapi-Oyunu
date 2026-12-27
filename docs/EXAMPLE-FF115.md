@@ -1,6 +1,6 @@
 # Example: Firefox 115 ESR on Windows 2000 / XP
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 Firefox 115 ESR is the newest Firefox that can still draw text without
 DirectWrite: its GDI font back-end (`gfxGDIFontList`) was removed in the
@@ -46,12 +46,12 @@ finds the module loaded.
 for the sandbox and e10s switches), `defaults/pref/REXPREFS.JS` (single
 process, software WebRender, no GPU/RDD/socket processes, no D3D),
 `distribution/policies.json` (no updater, no telemetry, no default-browser
-agent), `PACKS.INI` (WINSIMD 1.3 for the systems that do not save XMM
+agent), `PACKS.INI` (WINSIMD 1.4 for the systems that do not save XMM
 state). Build it with
 
 ```sh
 python3 tools/mkpkg.py packages/FF115 <firefox-115esr core dir> out/FF115 \
-    firefox.exe FF115 --winsimd <WINSIMD 1.3 release>
+    firefox.exe FF115 --winsimd <WINSIMD 1.4 release>
 ```
 
 ## Validation log

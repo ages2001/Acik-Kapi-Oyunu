@@ -1,6 +1,6 @@
 /*
  * shimapi64.c - RetroExtender shim, batch 64: rights that older systems do not know
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll     NtOpenProcessToken NtOpenThreadToken
  *

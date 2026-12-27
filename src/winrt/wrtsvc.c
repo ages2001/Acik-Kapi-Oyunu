@@ -1,6 +1,6 @@
 /*
  * wrtsvc.c - RetroExtender's Windows Runtime: services a program can ask for that are not here
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Microsoft Store, an account of Microsoft's, an advertising number,
  * devices behind a permission: a program meets them as on a Windows 10 where

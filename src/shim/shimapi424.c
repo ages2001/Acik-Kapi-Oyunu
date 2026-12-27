@@ -1,6 +1,6 @@
 /*
  * shimapi424.c - RetroExtender shim, batch 424: names of Windows Runtime types taken apart
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   wintypes  RoParseTypeName (Windows 8): the parts of a name with types in
  *             it, "IMap`2<String, IReference`1<Int32>>" is "IMap`2", "String",

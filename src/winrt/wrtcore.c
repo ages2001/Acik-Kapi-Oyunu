@@ -1,6 +1,6 @@
 /*
  * wrtcore.c - RetroExtender's Windows Runtime: the application, its window, its messages
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CoreApplication.Run makes a thread for the view, as Windows does (main() is
  * in the multithreaded apartment, the view has its own), and goes through the

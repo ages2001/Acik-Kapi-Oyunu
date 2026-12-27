@@ -1,7 +1,7 @@
 /*
  * shimapi143.c - RetroExtender shim, batch 143: the static control of
  *                Windows 95 on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * NT 3.x's static control knows the types 0 ... 0Ch and SS_ICON.  What came
  * with Windows 95 / NT 4.0 is ignored there:

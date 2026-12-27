@@ -1,6 +1,6 @@
 /*
  * rexprog.h - RetroExtender's progress window
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXLDR prepares a program before its first start, REXSETUP copies and
  * prepares a whole package.  Both take minutes on a slow machine, and on

@@ -1,6 +1,6 @@
 /*
  * autest.c - RetroExtender probe: Core Audio (MMDevAPI / WASAPI)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * AUTEST output-file [DLL] [SECONDS]
  *

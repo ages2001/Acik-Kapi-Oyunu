@@ -1,6 +1,6 @@
 /*
  * shimapi224.c - RetroExtender shim, batch 224: told when a DLL comes or goes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll  LdrRegisterDllNotification LdrUnregisterDllNotification   (Windows Vista)
  *

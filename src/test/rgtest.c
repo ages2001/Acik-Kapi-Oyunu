@@ -1,6 +1,6 @@
 /*
  * rgtest.c - RetroExtender guest probe: windows cut to a shape (SetWindowRgn; shimapi28.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     RGTEST.EXE OUT [REXSHIM.DLL]
  */

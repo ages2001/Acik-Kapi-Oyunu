@@ -1,6 +1,6 @@
 /*
  * shimapi19.c - REXSHIM batch 19: what the import sweep found
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * tools/simrex.py over every packaged program x every supported system
  * (static and delay-load imports) left these names without an owner.  They

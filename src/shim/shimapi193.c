@@ -1,6 +1,6 @@
 /*
  * shimapi193.c - RetroExtender shim: what the Chromium family still lacked
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found with the imports and delay imports of Chrome 159, a Chromium snapshot
  * (1780040) and Supermium 150, all 32-bit.

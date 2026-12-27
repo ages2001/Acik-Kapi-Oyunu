@@ -1,10 +1,10 @@
-RetroExtender's changes to Wine 11.0's D3DX9_43.DLL (LGPL 2.1 or later), by ages2001.
+RetroExtender's changes to Wine 11.0's D3DX9_43.DLL (LGPL 2.1 or later), by the Retro Driver Consortium (initial development: ages2001).
 Applied by tools/mkwine.sh.
 
 One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wine/dxver.h).
 --- a/d3dx9_43.spec
 +++ b/d3dx9_43.spec
-@@ -327,3 +327,6 @@
+ages2001 -327,3 +327,6 ages2001
  @ stdcall D3DXVec4Transform(ptr ptr ptr)
  @ stdcall D3DXVec4TransformArray(ptr long ptr long ptr long)
  @ stdcall D3DXWeldVertices(ptr long ptr ptr ptr ptr ptr)
@@ -13,7 +13,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
 +@ stdcall D3DXCreateFragmentLinkerEx(ptr long long ptr)
 --- a/effect.c
 +++ b/effect.c
-@@ -22,6 +22,7 @@
+ages2001 -22,6 +22,7 ages2001
  #include <assert.h>
  
  #include "d3dx9_private.h"
@@ -21,7 +21,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
  #include "d3dcompiler.h"
  #include "winternl.h"
  #include "wine/list.h"
-@@ -4513,7 +4514,7 @@
+ages2001 -4513,7 +4514,7 ages2001
  }
  #endif
  
@@ -30,7 +30,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
  {
      /*** IUnknown methods ***/
      d3dx_effect_QueryInterface,
-@@ -6556,6 +6557,8 @@
+ages2001 -6556,6 +6557,8 ages2001
      unsigned int i, j;
      HRESULT hr;
  
@@ -39,7 +39,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
      effect->ID3DXEffect_iface.lpVtbl = &ID3DXEffect_Vtbl;
      effect->ref = 1;
  
-@@ -6688,11 +6691,7 @@
+ages2001 -6688,11 +6691,7 ages2001
          const char *data, SIZE_T data_size, const D3D_SHADER_MACRO *defines, ID3DInclude *include,
          UINT flags, ID3DBlob **errors, struct ID3DXEffectPool *pool, const char *skip_constants_string)
  {
@@ -54,7 +54,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
      unsigned int tag;
 --- a/main.c
 +++ b/main.c
-@@ -23,12 +23,13 @@
+ages2001 -23,12 +23,13 ages2001
  
  #include "initguid.h"
  #include "d3dx9_private.h"
@@ -71,7 +71,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
  DWORD WINAPI D3DXCpuOptimizations(BOOL enable)
 --- a/shader.c
 +++ b/shader.c
-@@ -21,6 +21,15 @@
+ages2001 -21,6 +21,15 ages2001
  #include <assert.h>
  
  #include "d3dx9_private.h"
@@ -87,7 +87,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
  #include "d3dcommon.h"
  #include "d3dcompiler.h"
  
-@@ -190,21 +198,11 @@
+ages2001 -190,21 +198,11 ages2001
  
  static BOOL WINAPI load_d3dassemble_once(INIT_ONCE *once, void *param, void **context)
  {
@@ -111,7 +111,7 @@ One file for D3DX9_24.DLL to D3DX9_43.DLL: which one it is says its name (src/wi
  
      *assemble = (void *)GetProcAddress(mod, "D3DAssemble");
      return TRUE;
-@@ -454,19 +452,26 @@
+ages2001 -454,19 +452,26 ages2001
              debugstr_a(data), length, defines, include, debugstr_a(function), debugstr_a(profile),
              flags, shader, error_msgs, constant_table);
  

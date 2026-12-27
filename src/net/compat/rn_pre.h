@@ -1,6 +1,6 @@
 /*
  * rn_pre.h - REXNET.DLL: included before every Wine source file
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef RN_PRE_H
 #define RN_PRE_H

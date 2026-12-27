@@ -1,6 +1,6 @@
 /*
  * attrlist.h - the attribute list of STARTUPINFOEX and CreateRemoteThreadEx
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * As later systems lay it out (Wine's process test looks at it).
  */

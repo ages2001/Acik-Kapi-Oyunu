@@ -1,6 +1,6 @@
 /*
  * wrtxhlp.c - RetroExtender's Windows Runtime: the small helpers of XAML
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SizeHelper, RectHelper, PointHelper, ThicknessHelper, CornerRadiusHelper,
  * GridLengthHelper, DurationHelper, KeyTimeHelper, RepeatBehaviorHelper,

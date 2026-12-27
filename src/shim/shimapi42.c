@@ -1,7 +1,7 @@
 /*
  * shimapi42.c - RetroExtender shim: ReadDirectoryChangesW where the system
  *               has none (Windows NT 3.x, Windows 9x)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ReadDirectoryChangesW is NT 4.0.  Chromium watches files with it (the
  * hosts file for its DNS cache: "DNS hosts watch failed to start" on NT

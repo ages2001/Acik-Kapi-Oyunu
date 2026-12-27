@@ -1,6 +1,6 @@
 /*
  * hwtest.c - RetroExtender guest probe: the heaps of a process and what is in them (batch 67)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     HWTEST.EXE OUT [REXSHIM.DLL]
  */

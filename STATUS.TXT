@@ -1,5 +1,5 @@
 RetroExtender (REX) 1.0-prerelease1 - work status
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 State of: 2026-12-24 (sections A and B).  This is the first prerelease
 of 1.0, not the release.  Sections 1 - 4 are the notes of
 18 December and earlier, kept for their details; where they differ from A

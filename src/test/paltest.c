@@ -1,6 +1,6 @@
 /*
  * paltest.c - RetroExtender probe: DIB sections of 1, 4 and 8 bits
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * PALTEST output-file
  *

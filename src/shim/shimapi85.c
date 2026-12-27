@@ -2,7 +2,7 @@
  * shimapi85.c - RetroExtender shim, batch 85: what Windows 95's buttons can
  *               and those of Windows NT 3.x cannot: BS_MULTILINE, pictures
  *               (BS_BITMAP, BS_ICON, BM_SETIMAGE), BS_PUSHLIKE
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * BS_MULTILINE (0x2000) is a Windows 95 / NT 4.0 button style.  The buttons
  * of Windows NT 3.x draw their text on one line whatever the style: a long

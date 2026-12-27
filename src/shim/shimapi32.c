@@ -1,7 +1,7 @@
 /*
  * shimapi32.c - RetroExtender shim: directory handles on Windows 9x, and
  *               GetFinalPathNameByHandle as Vista answers it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Directory handles.  Windows NT opens a directory like a file when
  * CreateFile is given FILE_FLAG_BACKUP_SEMANTICS, and programs do that to ask

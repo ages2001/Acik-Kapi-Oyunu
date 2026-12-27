@@ -1,7 +1,7 @@
 /*
  * fsctst.c - RetroExtender test: the fonts EnumFontFamiliesEx tells, with
  * their scripts and code pages
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   FSCTST.EXE [face]     -> FSCTST.TXT beside the program
  */

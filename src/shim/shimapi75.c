@@ -1,7 +1,7 @@
 /*
  * shimapi75.c - RetroExtender shim, batch 75: InterlockedIncrement and
  *               InterlockedDecrement that return the new value
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 4.0 and Windows 98 return the new value of the variable.  The
  * systems before them (Windows NT 3.1 ... 3.51, Windows 95) only promise

@@ -1,4 +1,4 @@
-/* envempty.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* envempty.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * An environment variable that is there and empty ("HOMESHARE=" of every
  * Windows NT log-on) is not one that is missing: 0 characters and no error, by
  * import and by GetProcAddress, with and without room (Node.js could not start

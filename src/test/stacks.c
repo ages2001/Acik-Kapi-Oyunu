@@ -1,6 +1,6 @@
 /*
  * stacks.c - RetroExtender tool: what every thread of a running process is doing
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * STACKS output-file process-id...
  *

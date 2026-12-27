@@ -1,7 +1,7 @@
 /*
  * shimapi90.c - RetroExtender shim, batch 90: long file names on the FAT
  *               drives of Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The FAT file system of Windows NT 3.1 keeps 8.3 names only (long names on
  * FAT came with NT 3.5).  Programs and their setups use long names all the

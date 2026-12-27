@@ -1,6 +1,6 @@
 /*
  * shimapi216.c - RetroExtender shim, batch 216: questions to the system newer than NT 3.x / 4.0
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ntdll     NtQuerySystemInformationEx, and for NtQuerySystemInformation
  *             (shimapi29.c) the classes a system does not know: processor

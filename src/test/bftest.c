@@ -1,7 +1,7 @@
 /*
  * bftest.c - pictures with colour masks (BI_BITFIELDS) and DIB sections of
  *            every such kind: what GDI makes of them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     BFTEST [OUT.TXT]            through REXLDR; alone: what the system does
  *

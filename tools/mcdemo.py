@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mcdemo.py - Minecraft: Java Edition for a test of its demo mode
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/mcdemo.py VERSION FOLDER [--sounds no]      e.g.  tools/mcdemo.py 1.8.9 /tmp/mc189
     tools/mcdemo.py --list                            the versions Mojang offers

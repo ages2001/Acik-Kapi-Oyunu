@@ -1,7 +1,7 @@
 /*
  * shimapi76.c - RetroExtender shim, batch 76: the keyboard in dialogs that
  *               hold other dialogs, on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Since Windows 95 a dialog can hold child dialogs (DS_CONTROL,
  * WS_EX_CONTROLPARENT): Tab walks through the controls of all of them,

@@ -1,6 +1,6 @@
 /*
  * shimapi226.c - RetroExtender shim, batch 226: the folders a program's DLLs come from
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  AddDllDirectory RemoveDllDirectory SetDefaultDllDirectories   (Windows 8, 7 with KB2533623)
  *             SetDllDirectoryA/W GetDllDirectoryA/W                         (Windows XP SP1)

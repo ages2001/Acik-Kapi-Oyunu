@@ -1,6 +1,6 @@
 /* vshtest.c - shaders without a picture: IDirect3DShaderValidator9
  *     VSHTEST.EXE OUT [DLL]
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include "rxt.h"
 typedef struct VAL VAL;
 typedef HRESULT (WINAPI *VCB)(const char *file, int line, DWORD x, DWORD id, const char *text, void *ctx);

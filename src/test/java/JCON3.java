@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.*;
 /**
  * JCON3 - what came with Java 5 to 7: concurrency, files as Path with attributes, watched folders,
  * asynchronous channels (I/O completion ports), processes with redirected files.
- * by ages2001 - RetroExtender test program, GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - RetroExtender test program, GPL-2.0
  *
  * java JCON3 [OUT.TXT [PART]]     (language level 7; Java 7 to 21)
  */

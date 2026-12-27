@@ -1,4 +1,4 @@
-/* rexdlg.rc - shared RetroExtender compatibility dialogs (by ages2001) */
+/* rexdlg.rc - shared RetroExtender compatibility dialogs (by the Retro Driver Consortium (initial development: ages2001)) */
 /* Included by rexcfg.rc and rexprop.rc.
  * Classic DIALOG templates on purpose: Windows NT 3.x cannot read DIALOGEX. */
 #include "../src/shell/rexcompat.h"

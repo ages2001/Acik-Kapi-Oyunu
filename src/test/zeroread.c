@@ -1,4 +1,4 @@
-/* zeroread.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* zeroread.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A socket read the way libuv (Node.js, Electron) does it: a WSARecv of no
  * bytes on a completion port says that something is there, then plain reads
  * take it.  A second thread sends 24 MB over 127.0.0.1 in pieces of all sizes,

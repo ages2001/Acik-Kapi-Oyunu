@@ -1,7 +1,7 @@
 /*
  * shimapi363.c - REXSHIM batch 363: the first ShowWindow of a window that was
  *                created maximized or minimized, on Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A window made without WS_VISIBLE is owed one WM_SIZE and one WM_MOVE: they
  * come at the end of its first ShowWindow.  NT 3.1 forgets them when that

@@ -1,6 +1,6 @@
 /*
  * msvfw32_cvid.c - Cinepak inside MSVFW32.DLL (Wine's ICCVID.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On Windows this codec is a DLL of its own that the registry names, and a
  * system or program that has one uses that.  Here it is part of the DLL that

@@ -1,6 +1,6 @@
 /*
  * locdump.c - what GetLocaleInfoW says for the LCTYPEs newer than Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Built with mingw-w64 and run under Wine by tools/mklocinf.py; one line per
  * answer: LCID LCTYPE and the characters in hexadecimal.

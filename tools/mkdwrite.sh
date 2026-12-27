@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mkdwrite.sh - build REXDW.DLL, RetroExtender's DirectWrite for Windows
 # versions that have none (everything before Windows 7)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkdwrite.sh [OUT_DIR]          (default: runtime/dwrite)
 #
@@ -108,7 +108,7 @@ cp "$WINE_SRC/COPYING.LIB" "$OUT/WINE-LGPL.TXT"
 cp "$WINE_SRC/AUTHORS"     "$OUT/WINE-AUTHORS.TXT"
 cp "$FREETYPE_SRC/docs/FTL.TXT" "$OUT/FREETYPE-FTL.TXT"
 cat > "$OUT/SOURCES.TXT" <<EOF
-REXDW.DLL - DirectWrite for Windows versions before Windows 7 (RetroExtender, by ages2001)
+REXDW.DLL - DirectWrite for Windows versions before Windows 7 (RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
 
 Built by tools/mkdwrite.sh from:
 

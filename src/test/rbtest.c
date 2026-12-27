@@ -1,4 +1,4 @@
-/* rbtest.c by ages2001: a radio button whose parent paints its background in WM_CTLCOLOR... and gives the hollow brush */
+/* rbtest.c by the Retro Driver Consortium (initial development: ages2001): a radio button whose parent paints its background in WM_CTLCOLOR... and gives the hollow brush */
 #include <windows.h>
 #include <stdio.h>
 static FILE *o; static HWND w,b[4]; static int cc;

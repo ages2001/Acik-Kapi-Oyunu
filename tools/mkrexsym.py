@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # mkrexsym.py - REXSYM.TTF: signs under the numbers "Segoe Fluent Icons" and "Segoe MDL2 Assets" give them
 # SPDX-License-Identifier: GPL-2.0
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # The drawings are Microsoft's fluentui-system-icons (MIT licence, runtime/fonts/REXSYM.TXT); tools/rexsym.map says which one
 # stands for which number.  Microsoft's fonts themselves belong to Windows and are neither used nor contained.

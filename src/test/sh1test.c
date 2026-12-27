@@ -1,4 +1,4 @@
-/* sh1test.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* sh1test.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Which WM_SIZE / WM_WINDOWPOSCHANGED does a top-level window get when it is
  * created, sized while hidden and shown in each state?  Compare the output of
  * two systems.  Only what NT 3.1 has is imported. */

@@ -1,6 +1,6 @@
 # Example: Electron applications
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 Electron bundles Chromium and Node.js; an application is `electron.exe`
 (often renamed) with its `resources` folder (`app.asar` or `app\`). The

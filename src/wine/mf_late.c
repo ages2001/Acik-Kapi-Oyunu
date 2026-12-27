@@ -1,7 +1,7 @@
 /*
  * mf_late.c - functions MF.DLL asks for only now and then: a film from the
  *             network
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdarg.h>
 #include <windef.h>

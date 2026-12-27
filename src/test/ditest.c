@@ -1,6 +1,6 @@
 /*
  * ditest.c - DITEST.EXE: DirectInput from any DLL, keyboard and mouse
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DITEST OUTDIR [DLL [part...]]      DLL: REXDX.DLL (default), DINPUT.DLL
  *

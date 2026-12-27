@@ -1,6 +1,6 @@
 /*
  * shimapi108.c - RetroExtender shim, batch 108: font names of later systems
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows gives a name that is no font but has an entry in FontSubstitutes
  * the font it stands for: EnumFontFamilies("Helv") reports Arial.  Windows

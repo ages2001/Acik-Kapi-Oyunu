@@ -1,6 +1,6 @@
 /*
  * shimapi203.c - RetroExtender shim, batch 203: the path functions of Windows 8
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   pathcch   PathAllocCanonicalize PathAllocCombine PathCchAddBackslash(Ex)
  *             PathCchAddExtension PathCchAppend(Ex) PathCchCanonicalize(Ex)

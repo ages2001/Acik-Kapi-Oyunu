@@ -1,6 +1,6 @@
 /*
  * oleaut32_late.c - functions OLEAUT32.DLL (Wine) needs seldom, found at the first call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Pictures in PNG, GIF and JPEG (WINDOWSCODECS), pictures from an address
  * (URLMON) and property pages (COMCTL32): a program that only wants strings

@@ -1,6 +1,6 @@
 /*
  * shimapi.c - RetroExtender missing-API implementations (REXSHIM.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Each function here is a modern Win32 entry point that is absent from one or
  * more legacy hosts (NT 3.1 through XP, and the Win9x family).  REXCORE.DLL

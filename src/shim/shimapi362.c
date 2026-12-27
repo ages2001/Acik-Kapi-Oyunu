@@ -1,6 +1,6 @@
 /*
  * shimapi362.c - REXSHIM batch 362: RedrawWindow with a region on Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On NT 3.1 a region is known to the program and to the GDI server under two
  * numbers.  InvalidateRgn, ValidateRgn, GetUpdateRgn, ScrollDC and

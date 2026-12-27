@@ -1,6 +1,6 @@
 /*
  * shimapi13.c - RetroExtender missing-API implementations, batch 13
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Windows 8 / 10 surface of current CPython (3.15, python.org's x86
  * embeddable build) and its bundled OpenSSL / sqlite / libffi, for Windows

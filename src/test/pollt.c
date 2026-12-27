@@ -5,7 +5,7 @@
  * waits and lets the instruction run again.  Every register (and, with SSE2,
  * every XMM register) must be the same afterwards, and the address in the
  * exception record must be the page's.
- * by ages2001 (RetroExtender test) */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>

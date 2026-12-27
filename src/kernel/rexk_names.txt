@@ -1,5 +1,5 @@
 # RetroExtender - REXK.SYS export names (tools/mkrexk.py)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 # F name : a function of the system's, reached through REXK
 # I name : a function REXK has its own version of (src/kernel/rexk.c)

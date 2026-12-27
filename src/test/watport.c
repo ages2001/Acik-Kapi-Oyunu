@@ -1,4 +1,4 @@
-/* watport.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* watport.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A watched folder on a completion port whose handle is closed while the call
  * waits: the packet comes all the same, and says that the call has ended
  * (libuv waits for it before a program ends: VS Code stayed in memory for ever

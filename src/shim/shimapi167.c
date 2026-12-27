@@ -1,7 +1,7 @@
 /*
  * shimapi167.c - RetroExtender shim, batch 167: files REX prepared in place,
  *                as programs know them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXLDR changes a program or DLL where it lies and keeps the original in the
  * folder _REX\ beside it.  For everybody who only reads or copies such a file

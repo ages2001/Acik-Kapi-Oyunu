@@ -1,6 +1,6 @@
 /*
  * tlstest.c - RetroExtender probe: thread-local storage of a DLL loaded at run time
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TLSTEST output-file dll [raw]
  *

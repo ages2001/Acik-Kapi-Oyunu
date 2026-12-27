@@ -1,6 +1,6 @@
 /*
  * nettest.c - guest probe: is TCP/IP up, and does the proxy answer?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   NETTEST HOST PORT [URL]      e.g.  NETTEST 10.0.2.100 3128 http://example.com/
  *

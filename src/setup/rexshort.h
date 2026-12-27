@@ -1,6 +1,6 @@
 /*
  * rexshort.h - shortcut creation across shell personalities
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   Explorer shell (NT4 / Win9x / 2000 / XP):  real .lnk files via IShellLink.
  *   Program Manager (Win32s / NT 3.1 / 3.5x) :  group + items via DDE to PROGMAN.

@@ -1,6 +1,6 @@
 /*
  * imgtest.c - RetroExtender probe: image lists and small icons
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A window with four rows, each drawing the same icon through a COMCTL32
  * image list: ILC_COLOR4|ILC_MASK, ILC_COLOR8|ILC_MASK, ILC_COLOR24|ILC_MASK,

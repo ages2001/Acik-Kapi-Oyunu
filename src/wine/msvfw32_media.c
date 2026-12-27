@@ -1,6 +1,6 @@
 /*
  * msvfw32_media.c - the codecs that are in MSVFW32.DLL itself
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Video for Windows asks the system's driver list for the codec of a film
  * ("vidc.XVID" in Drivers32).  Windows NT 3.1 has one codec there, and later

@@ -1,6 +1,6 @@
 /*
  * wsptest.c - RetroExtender probe: USER32's wsprintf family
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WSPTEST output-file [s]
  *

@@ -1,6 +1,6 @@
 /*
  * shimapi218.c - RetroExtender shim, batch 218: copying and moving files with progress
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CopyFileEx came with Windows NT 4.0 and 98.  Before, REXSHIM copied without
  * calling the program's routine: a progress bar stood still and "Cancel" did

@@ -1,7 +1,7 @@
 /* vistest.c - what happens to a window's visible region when WS_VISIBLE is
  * toggled with SetWindowLong around WM_SETTEXT (Firefox's nsWindow does that)
  * while another thread draws into the window with GetDC.  Writes
- * C:\REXT\VISTEST.TXT.  by ages2001 (RetroExtender test) */
+ * C:\REXT\VISTEST.TXT.  by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test) */
 #include <windows.h>
 #include <stdio.h>
 static HWND g_w; static volatile LONG g_type = -1, g_n, g_quit; static RECT g_rc; static volatile LONG g_col;

@@ -1,6 +1,6 @@
 /*
  * shimapi282.c - REXSHIM batch 282: Media Foundation's classes where the system has none
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Media Foundation came with Windows Vista.  Before it RetroExtender gives a
  * program its own MFPLAT, MF, MFREADWRITE and RTWORKQ (Wine's, tools/mkwine.sh);

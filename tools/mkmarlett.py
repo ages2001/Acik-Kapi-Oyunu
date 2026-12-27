@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkmarlett.py - the Marlett font for the font pack (runtime/fonts/MARLETT.TTF)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkmarlett.py Marlett.ttf runtime/fonts/MARLETT.TTF
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkwtest.py - Wine's conformance tests as single x86 programs, for measuring a system (and REX on it)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     mkwtest.py build DLL[/TEST]...       build (kernel32, user32/msg, ...) into build/obj/wtest/
     mkwtest.py table FILE.TXT...         sums of result files, one line each

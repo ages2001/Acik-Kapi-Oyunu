@@ -1,7 +1,7 @@
 /*
  * shimapi73.c - RetroExtender shim: comparing strings without regard to
  *               case on Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On Windows NT 3.1 a comparison that ignores case also ignores the
  * difference between a space, a tab, a carriage return and a line feed

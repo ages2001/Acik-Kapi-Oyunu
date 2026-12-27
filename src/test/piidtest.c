@@ -1,5 +1,5 @@
 /* piidtest.c - the numbers of generic interfaces (REXSHIM batch 421) against those Windows' headers have
- * by ages2001 (RetroExtender test):  PIIDTEST [DLL] */
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test):  PIIDTEST [DLL] */
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>

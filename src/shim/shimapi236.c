@@ -1,6 +1,6 @@
 /*
  * shimapi236.c - RetroExtender shim, batch 236: events of windows (WinEvents of Windows 98 / 2000) and the shell's hook messages
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32    SetWinEventHook UnhookWinEvent NotifyWinEvent IsWinEventHookInstalled
  *             RegisterShellHookWindow DeregisterShellHookWindow

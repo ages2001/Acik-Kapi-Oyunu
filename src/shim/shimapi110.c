@@ -1,7 +1,7 @@
 /*
  * shimapi110.c - RetroExtender shim, batch 110: waitable timers, context
  *                help ids, computer names of the directory
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  CreateWaitableTimerA/W/ExA, OpenWaitableTimerA/W,
  *             SetWaitableTimer, CancelWaitableTimer (Windows NT 4.0 / 98)

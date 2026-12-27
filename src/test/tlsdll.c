@@ -1,6 +1,6 @@
 /*
  * tlsdll.c - RetroExtender probe: the DLL for TLSTEST.EXE
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A DLL with thread-local storage and a TLS callback, which counts its calls.
  * Not built by build.sh (Open Watcom makes no TLS directory for a DLL):

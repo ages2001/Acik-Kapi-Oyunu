@@ -1,6 +1,6 @@
 /*
  * wine/unixlib.h - RetroExtender DirectWrite (REXDW): the "Unix call" is a plain call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * In Wine the font back-end (freetype.c) lives on the Unix side and is
  * reached through __wine_unix_call().  In REXDW it is part of the same DLL.

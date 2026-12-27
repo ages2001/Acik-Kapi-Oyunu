@@ -1,6 +1,6 @@
 /*
  * rexclass.h - the classes root of Windows 2000 and later on older systems
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Since Windows 2000 HKEY_CLASSES_ROOT shows the user's own classes
  * (HKEY_CURRENT_USER\Software\Classes) over the computer's

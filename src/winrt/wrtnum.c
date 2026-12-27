@@ -1,6 +1,6 @@
 /*
  * wrtnum.c - RetroExtender's Windows Runtime: Windows.Globalization.NumberFormatting, fonts of a language
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Numbers as texts the way the user's Windows writes them (GetLocaleInfo:
  * decimal point, grouping, signs, currency), and back.  Digits other than

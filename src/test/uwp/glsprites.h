@@ -1,5 +1,5 @@
 // glsprites.h - turning sprites with OpenGL ES 2 through ANGLE, for glapp.cpp and xglapp.cpp
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // What an engine like cocos2d-x does: a texture, one buffer of corners with
 // colours, an engine's usual shader; a display at feature level 10 or 9_3.

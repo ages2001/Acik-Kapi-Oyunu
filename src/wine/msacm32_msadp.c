@@ -1,7 +1,7 @@
 /*
  * msacm32_msadp.c - Microsoft ADPCM inside MSACM32.DLL (Wine's MSADP32.ACM),
  *                   with the encoder Wine's driver has not
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A block has for each channel the number of a pair of prediction
  * coefficients (seven are the format's own), a step size and two samples as

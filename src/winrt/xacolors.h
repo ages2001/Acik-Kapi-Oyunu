@@ -1,4 +1,4 @@
-/* xacolors.h - the names of colours in XAML (Windows.UI.Colors) - for wrtxaml.c, by ages2001 */
+/* xacolors.h - the names of colours in XAML (Windows.UI.Colors) - for wrtxaml.c, by the Retro Driver Consortium (initial development: ages2001) */
 static const struct { const char *n; DWORD c; } COL[] = { { "Transparent", 0x00FFFFFFUL },
     { "AliceBlue", 0xFFF0F8FFUL }, { "AntiqueWhite", 0xFFFAEBD7UL }, { "Aqua", 0xFF00FFFFUL }, { "Aquamarine", 0xFF7FFFD4UL }, { "Azure", 0xFFF0FFFFUL }, { "Beige", 0xFFF5F5DCUL },
     { "Bisque", 0xFFFFE4C4UL }, { "Black", 0xFF000000UL }, { "BlanchedAlmond", 0xFFFFEBCDUL }, { "Blue", 0xFF0000FFUL }, { "BlueViolet", 0xFF8A2BE2UL }, { "Brown", 0xFFA52A2AUL },

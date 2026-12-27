@@ -1,6 +1,6 @@
 /*
  * rexpid.h - process ids on Windows 9x as programs for Windows NT expect them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A Windows 95 / 98 / ME process id is an obfuscated pointer: 0xFFFxxxxx.
  * Programs written for Windows NT keep process ids in signed 32-bit

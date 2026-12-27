@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """droprossym.py FILE... - removes the ".rossym" section of ReactOS's DLLs and programs
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 ReactOS's build puts the debugging symbols for its own kernel's back traces
 into the last section of every file: half of the size of the DLLs in

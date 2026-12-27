@@ -1,7 +1,7 @@
 /*
  * shimapi140.c - RetroExtender shim, batch 140: programs of a later Windows'
  *                system folder that a program takes for granted
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A program made for Windows 8 knows that BCDBOOT.EXE is in the system folder
  * and does not look: Rufus 4.16 reads the file version of

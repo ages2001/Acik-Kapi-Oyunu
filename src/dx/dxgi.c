@@ -1,6 +1,6 @@
 /*
  * dxgi.c - RetroExtender DirectX: DXGI, the way of a Direct3D 11 picture to the window
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * One adapter (the processor), one output (the screen as it is), swap chains
  * for a window, for the CoreWindow of a packaged program and "for

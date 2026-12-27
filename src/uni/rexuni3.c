@@ -1,7 +1,7 @@
 /*
  * rexuni3.c - REXUNI.DLL batch 3: the rest of the Unicode surface that
  *             Unicode-only applications (7-Zip 24, Python 3, ...) use on 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Same approach as rexuni.c / rexuni2.c: convert to the ANSI form and call
  * it.  Where Windows 9x has no ANSI equivalent at all (security descriptors,

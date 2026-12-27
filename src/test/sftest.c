@@ -1,4 +1,4 @@
-/* sftest.c by ages2001: static controls of the picture kinds without a picture: what is painted with the parent's brush? */
+/* sftest.c by the Retro Driver Consortium (initial development: ages2001): static controls of the picture kinds without a picture: what is painted with the parent's brush? */
 #include <windows.h>
 #include <stdio.h>
 static FILE *o; static HWND w; static HBRUSH y,pt; static int ask,use;

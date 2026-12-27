@@ -1,7 +1,7 @@
 /*
  * suatest.c - SETUPAPI beyond INF reading: cabinets, file queues, disk
  *             space, an installation section (shimapi112.c / 113.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SUATEST [CABINET [FOLDER]]      report on standard output and in SUATEST.TXT
  *

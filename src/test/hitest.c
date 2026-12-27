@@ -1,6 +1,6 @@
 /*
  * hitest.c - RetroExtender probe: does a handle made inheritable afterwards reach a child process?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * HITEST output-file [REXSHIM.DLL path]
  *

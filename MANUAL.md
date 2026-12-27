@@ -1,6 +1,6 @@
 # RetroExtender - User Manual
 
-*Version 1.0-prerelease1, by ages2001*
+*Version 1.0-prerelease1, by the Retro Driver Consortium (initial development: ages2001)*
 
 RetroExtender (REX) lets programs written for a newer Windows run on an older
 one. This manual shows how to install it, how to start your first program with

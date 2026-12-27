@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # mkosexp.py - build tools/osexp/<os>.gz (the export tables simrex.py and
 # tiercheck.py check against) from a directory of a system's DLLs
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #     mkosexp.py <os-name> <dir-with-system32-files>
 #

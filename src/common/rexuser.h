@@ -1,6 +1,6 @@
 /*
  * rexuser.h - the user's name on Windows 95 / 98 / ME when nobody has logged on
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Those systems start without a logon when no network and no user profiles are
  * set up, or when the logon box is closed with Esc.  GetUserName fails then,

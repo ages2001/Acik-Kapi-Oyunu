@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mkwebtest.sh CPPWINRT_INCLUDE [NAME] - src/test/webtest.cpp (svctest.cpp) -> build/obj/webtest.exe  (tools/mkuwpt.sh tells what CPPWINRT_INCLUDE is)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 set -eu; N="${2:-webtest}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"; T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 G="$(ls -d /usr/lib/gcc/i686-w64-mingw32/*-posix | tail -1)/include/c++"

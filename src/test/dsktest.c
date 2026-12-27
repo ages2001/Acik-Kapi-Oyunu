@@ -1,6 +1,6 @@
 /*
  * dsktest.c - RetroExtender probe: disks, sticks and volumes as a program sees them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DSKTEST OUT [PART ...]            (no PART: setup disk vol hub)
  *

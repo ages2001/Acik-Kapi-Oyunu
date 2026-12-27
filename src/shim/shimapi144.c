@@ -1,7 +1,7 @@
 /*
  * shimapi144.c - RetroExtender shim, batch 144: CryptoAPI with keys, where
  *                ADVAPI32 has none
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CryptoAPI came with Windows NT 4.0 and Windows 95 OSR2.  On NT 3.x and the
  * first Windows 95 REXSHIM's CryptAcquireContext gave a provider that hashes

@@ -1,6 +1,6 @@
 /*
  * nctest.c - guest probe: certificates, SChannel, URLMON and cryptography the way programs call them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   NCTEST OUT [-d DLL] [-p HOST:PORT] [-s HOST]... [-u URL]... [-v FILE]... [-l]
  *

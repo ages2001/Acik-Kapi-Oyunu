@@ -1,7 +1,7 @@
 /*
  * shimapi322.c - RetroExtender shim, batch 322: the devices of a computer with
  *                Windows 95 / 98 / ME, as Windows 2000 lists them (rexdevs.h)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Those systems have a tree of devices, Configuration Manager's, but no names
  * for disks and no interfaces: a disk tool that lists the interfaces of the

@@ -1,7 +1,7 @@
 /*
  * shimapi115.c - RetroExtender shim: signed .NET programs on Windows NT 3.x;
  *                performance counter names (loadperf)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * MapViewOfFile / MapViewOfFileEx
  *   Windows NT 3.x starts no program that asks for a later subsystem version

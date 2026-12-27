@@ -1,5 +1,5 @@
 // soundapp.cpp - a packaged program (UWP) with sound, the way games for the Store make it
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 // with: $SND/a.wav $SND/b.mp3 $SND/c.m4a
 // libs: $SND/libxa29.a $SND/libmfx.a -lmfplat -lmfreadwrite -lmfuuid
 //

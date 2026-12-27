@@ -1,6 +1,6 @@
 /*
  * smcore.c - RetroExtender DirectX: shaders of version 2 and 3, the counting
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Compiled by GCC, twice: SM(x) = sse_x with SSE2, x87_x without any of it.
  * One instruction is one short loop over all pixels, which the compiler turns

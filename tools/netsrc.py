@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """netsrc.py - fetch the mbed TLS sources REXNET.DLL is built from
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 -I tools/netsrc.py mbedtls VERSION OUT_DIR
 

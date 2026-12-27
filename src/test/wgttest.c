@@ -1,6 +1,6 @@
 /*
  * wgttest.c - RetroExtender probe: which face the font mapper takes for a weight
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   WGTTEST OUTPUT-FILE [FACE [HEIGHT]]
  *

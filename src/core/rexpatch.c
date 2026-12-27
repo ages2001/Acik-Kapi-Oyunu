@@ -1,6 +1,6 @@
 /*
  * rexpatch.c - REXPATCH command-line front end to the import patcher
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXPATCH IN OUT SHIMDLL NAME [NAME...]
  *   Rewrites IN -> OUT so that each imported NAME resolves from SHIMDLL.
@@ -20,7 +20,7 @@ int main(int argc, char **argv)
 
     if (argc < 5) {
         fprintf(stderr,
-            "RetroExtender REXPATCH (by ages2001)\n"
+            "RetroExtender REXPATCH (by the Retro Driver Consortium (initial development: ages2001))\n"
             "usage: %s <in.exe> <out.exe> <SHIM.DLL> <ImportName> [ImportName...]\n",
             argv[0]);
         return 2;

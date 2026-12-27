@@ -1,6 +1,6 @@
 /*
  * shimapi284.c - REXSHIM batch 284: the size of dialog windows on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A window with a title bar and DS_MODALFRAME has a frame of five pixels on
  * Windows NT 3.x (the dialog frame of Windows 3.x), one with a title bar only a

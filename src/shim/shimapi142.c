@@ -1,7 +1,7 @@
 /*
  * shimapi142.c - RetroExtender shim, batch 142: USER32's window, menu and
  *                desktop functions of Windows 98 / 2000 and later
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * They were "not available" stubs.  A program that uses the structure
  * without looking at the return value then works with what lay on its stack:

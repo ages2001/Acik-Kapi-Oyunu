@@ -1,4 +1,4 @@
-/* hogtest.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* hogtest.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A thread of higher priority spins without a pause until a normal one has
  * finished a little work.  Later systems let the second one through, NT 3.1
  * never does (this test gives up after 60 s).  Run it through REXLDR.

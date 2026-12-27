@@ -1,6 +1,6 @@
 /*
  * rexcompat.h - shared compatibility-dialog IDs and load/save logic
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Used by both REXCFG.EXE (standalone editor) and REXPROP.DLL (shell property
  * sheet) so the compatibility UI and its profile I/O are defined once.

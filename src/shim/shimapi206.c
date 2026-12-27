@@ -1,7 +1,7 @@
 /*
  * shimapi206.c - RetroExtender shim, batch 206: the native file and registry
  * functions as programs of Windows 7 and later call them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Rust's standard library, Go and the MSYS2 / Cygwin programs open files through
  * NTDLL.DLL.  What an older system does otherwise:

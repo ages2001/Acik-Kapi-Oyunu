@@ -1,6 +1,6 @@
 /*
  * shimlook.c - RetroExtender shim: the system's functions are looked up once
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Most functions of REXSHIM ask first whether the system has them:
  * GetModuleHandle and GetProcAddress.  Both take the loader's lock (on Windows

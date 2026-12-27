@@ -1,7 +1,7 @@
 /*
  * msvfw32_dib.c - the codec "DIB " of MSVFW32.DLL: pictures that are not
  *                 packed at all, in another number of colours or size
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * AVIStreamGetFrameOpen and ICGetDisplayFormat ask for it when a film has
  * plain pictures and the program wants them in 16, 24 or 32 bits (Windows'

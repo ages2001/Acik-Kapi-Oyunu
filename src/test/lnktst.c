@@ -1,4 +1,4 @@
-/* lnktst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* lnktst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * The properties of a shell link (IPropertyStore, Windows 7): setup programs
  * give the link the program's AppUserModelID there.  Sets four, saves the
  * link, loads the file into a second link and reads them back.  The file stays

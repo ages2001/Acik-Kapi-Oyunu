@@ -1,6 +1,6 @@
 /*
  * btntest.c - guest probe: Windows 95's buttons with pictures and BS_PUSHLIKE
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   BTNTEST            a window with every kind; Esc ends it
  *

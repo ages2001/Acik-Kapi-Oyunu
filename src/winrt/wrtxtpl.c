@@ -1,6 +1,6 @@
 /*
  * wrtxtpl.c - RetroExtender's Windows Runtime: XAML - templates, visual states, bindings
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A control with a ControlTemplate is what the template says: its tree is made
  * once more for each control and becomes the control's only child.  Values the

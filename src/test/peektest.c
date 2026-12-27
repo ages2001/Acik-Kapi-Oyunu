@@ -1,4 +1,4 @@
-/* peektest.c - PeekMessage with the PM_QS_ flags: which kind of message comes, and does it stay in the queue?   by ages2001 */
+/* peektest.c - PeekMessage with the PM_QS_ flags: which kind of message comes, and does it stay in the queue?   by the Retro Driver Consortium (initial development: ages2001) */
 #include <windows.h>
 #include <stdio.h>
 static FILE *o; static int bad;

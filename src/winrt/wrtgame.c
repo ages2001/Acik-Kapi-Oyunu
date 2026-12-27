@@ -1,6 +1,6 @@
 /*
  * wrtgame.c - RetroExtender's Windows Runtime: what games and small programs ask for beside their window
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Gamepad (XInput's, by way of REXSHIM), sensors (there are none),
  * MessageDialog, DisplayRequest (no screen saver while a film runs),

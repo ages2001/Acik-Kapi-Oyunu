@@ -1,6 +1,6 @@
 /*
  * dxps.c - RetroExtender DirectX: pixel shaders
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A pixel shader runs over a piece of a line, up to 64 pixels, one instruction
  * after the other: a register is four rows of numbers (red, green, blue,

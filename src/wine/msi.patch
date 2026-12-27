@@ -1,4 +1,4 @@
-msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.1 or later
+msi.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/msi, LGPL 2.1 or later
 
 * table.c: the search for a row by its primary key compares the key columns in place and begins
   behind the row found last; new rows move pointers, not rows.  One patch of the .NET Framework
@@ -12,7 +12,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
 
 --- a/action.c
 +++ b/action.c
-@@ -69,6 +69,12 @@
+ages2001 -69,6 +69,12 ages2001
      return rc;
  }
  
@@ -25,7 +25,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  static void ui_actioninfo(MSIPACKAGE *package, const WCHAR *action, BOOL start, INT rc)
  {
      MSIRECORD *row;
-@@ -518,7 +524,7 @@
+ages2001 -518,7 +524,7 ages2001
          return ERROR_INSTALL_USEREXIT;
      ui_actioninfo(package, action, TRUE, 0);
      arc = ACTION_CustomAction(package, action);
@@ -34,7 +34,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      if (arc == ERROR_FUNCTION_NOT_CALLED && needs_ui_sequence(package))
      {
-@@ -2683,6 +2689,32 @@
+ages2001 -2683,6 +2689,32 ages2001
      return ret;
  }
  
@@ -67,7 +67,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  static UINT ITERATE_WriteRegistryValues(MSIRECORD *row, LPVOID param)
  {
      MSIPACKAGE *package = param;
-@@ -2764,6 +2796,7 @@
+ages2001 -2764,6 +2796,7 ages2001
              free( new_value );
              new_value = new;
          }
@@ -75,7 +75,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          if (!check_first)
          {
              TRACE( "setting value %s of %s type %lu\n", debugstr_w(deformated), debugstr_w(uikey), type );
-@@ -2809,6 +2842,10 @@
+ages2001 -2809,6 +2842,10 ages2001
      if (rc != ERROR_SUCCESS)
          return ERROR_SUCCESS;
  
@@ -86,7 +86,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      rc = MSI_IterateRecords(view, NULL, ITERATE_WriteRegistryValues, package);
      msiobj_release(&view->hdr);
      return rc;
-@@ -2948,7 +2985,9 @@
+ages2001 -2948,7 +2985,9 ages2001
  
      deformat_string( package, name, &deformated_name );
  
@@ -97,7 +97,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      else delete_value( comp, hkey_root, deformated_key, deformated_name );
      free( deformated_key );
  
-@@ -5349,12 +5388,31 @@
+ages2001 -5349,12 +5388,31 ages2001
      return rc;
  }
  
@@ -129,7 +129,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5449,7 +5507,7 @@
+ages2001 -5449,7 +5507,7 ages2001
          rc = ACTION_ProcessExecSequence(package, exec_sequence);
  
          /* Send return value and INSTALLEND. */
@@ -138,7 +138,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          uirow = MSI_CreateRecord(3);
          if (!uirow)
          {
-@@ -5830,7 +5888,8 @@
+ages2001 -5830,7 +5888,8 ages2001
  
      if (!service)
      {
@@ -148,7 +148,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6288,12 @@
+ages2001 -6229,6 +6288,12 ages2001
          free( name );
          return ERROR_SUCCESS;
      }
@@ -161,7 +161,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7792,7 +7857,7 @@
+ages2001 -7792,7 +7857,7 ages2001
              {
                  ui_actioninfo( package, action, TRUE, 0 );
                  rc = StandardActions[i].handler( package );
@@ -170,7 +170,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
                  if (StandardActions[i].action_rollback && !package->need_rollback)
                  {
-@@ -7974,7 +8039,10 @@
+ages2001 -7974,7 +8039,10 ages2001
      if (rc == ERROR_SUCCESS)
          ACTION_PerformEndAction(package, action, -1);
      else if (rc == ERROR_INSTALL_USEREXIT)
@@ -181,7 +181,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8061,16 @@
+ages2001 -7993,12 +8061,16 ages2001
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -200,7 +200,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  }
 --- a/custom.c
 +++ b/custom.c
-@@ -320,11 +320,24 @@
+ages2001 -320,11 +320,24 ages2001
      return ERROR_SUCCESS;
  }
  
@@ -227,7 +227,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      switch (rc)
      {
-@@ -413,7 +426,7 @@
+ages2001 -413,7 +426,7 ages2001
          msi_dialog_check_messages( info->handle );
  
          if (!(info->type & msidbCustomActionTypeContinue))
@@ -238,7 +238,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      }
 --- a/files.c
 +++ b/files.c
-@@ -148,6 +148,33 @@
+ages2001 -148,6 +148,33 ages2001
      return ret;
  }
  
@@ -272,7 +272,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  static BOOL apply_filepatch( MSIPACKAGE *package, const WCHAR *patch, const WCHAR *old, const WCHAR *new )
  {
      BOOL ret;
-@@ -433,6 +460,7 @@
+ages2001 -433,6 +460,7 ages2001
  
      TRACE("Copying %s to %s\n", debugstr_w(source), debugstr_w(file->TargetPath));
  
@@ -280,7 +280,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      gle = copy_file_attributes( package, file, source );
      if (gle == ERROR_SUCCESS)
          return gle;
-@@ -449,6 +477,9 @@
+ages2001 -449,6 +477,9 ages2001
          gle = copy_file_attributes( package, file, source );
          TRACE("Overwriting existing file: %d\n", gle);
      }
@@ -290,7 +290,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (gle == ERROR_SHARING_VIOLATION || gle == ERROR_USER_MAPPED_FILE)
      {
          WCHAR *tmpfileW, *pathW, *p;
-@@ -486,6 +517,29 @@
+ages2001 -486,6 +517,29 ages2001
      return gle;
  }
  
@@ -320,7 +320,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  static UINT create_folder( MSIPACKAGE *package, const WCHAR *dir )
  {
      MSIFOLDER *folder;
-@@ -585,6 +639,7 @@
+ages2001 -585,6 +639,7 ages2001
  
      if (package->script == SCRIPT_NONE)
          return msi_schedule_action(package, SCRIPT_INSTALL, L"InstallFiles");
@@ -328,7 +328,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      schedule_install_files(package);
      mi = calloc(1, sizeof(MSIMEDIAINFO));
-@@ -644,7 +699,8 @@
+ages2001 -644,7 +699,8 ages2001
              {
                  create_folder(package, file->Component->Directory);
              }
@@ -338,7 +338,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
              if (rc != ERROR_SUCCESS)
              {
                  ERR("Failed to copy %s to %s (%u)\n", debugstr_w(source), debugstr_w(file->TargetPath), rc);
-@@ -723,6 +779,7 @@
+ages2001 -723,6 +779,7 ages2001
      if (!tmpfile) return ERROR_INSTALL_FAILURE;
      if (apply_filepatch( package, patch->path, patch->File->TargetPath, tmpfile ))
      {
@@ -346,7 +346,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          msi_delete_file( package, patch->File->TargetPath );
          msi_move_file( package, tmpfile, patch->File->TargetPath, 0 );
      }
-@@ -765,6 +822,7 @@
+ages2001 -765,6 +822,7 ages2001
  
          if ((path = msi_get_assembly_path( displayname )))
          {
@@ -354,7 +354,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
              if (!msi_copy_file( package, path, patch->File->TargetPath, FALSE ))
              {
                  ERR( "failed to copy file %s -> %s (%lu)\n", debugstr_w(path),
-@@ -888,6 +946,8 @@
+ages2001 -888,6 +946,8 ages2001
      if (options == msidbMoveFileOptionsMove)
      {
          TRACE("moving %s -> %s\n", debugstr_w(source), debugstr_w(dest));
@@ -363,7 +363,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          ret = msi_move_file( package, source, dest, MOVEFILE_REPLACE_EXISTING );
          if (!ret)
          {
-@@ -898,6 +958,7 @@
+ages2001 -898,6 +958,7 ages2001
      else
      {
          TRACE("copying %s -> %s\n", debugstr_w(source), debugstr_w(dest));
@@ -371,7 +371,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          ret = msi_copy_file( package, source, dest, FALSE );
          if (!ret)
          {
-@@ -1386,6 +1447,7 @@
+ages2001 -1386,6 +1447,7 ages2001
      }
  
      TRACE("Removing duplicate %s of %s\n", debugstr_w(dest), debugstr_w(file->TargetPath));
@@ -379,7 +379,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (!msi_delete_file( package, dest ))
      {
          WARN( "failed to delete duplicate file %s (%lu)\n", debugstr_w(dest), GetLastError() );
-@@ -1504,6 +1566,7 @@
+ages2001 -1504,6 +1566,7 ages2001
          lstrcatW(path, filename);
  
          TRACE("Deleting misc file: %s\n", debugstr_w(path));
@@ -387,7 +387,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          msi_delete_file( package, path );
      }
      else
-@@ -1549,7 +1612,8 @@
+ages2001 -1549,7 +1612,8 ages2001
      if (package->script == SCRIPT_NONE)
          return msi_schedule_action(package, SCRIPT_INSTALL, L"RemoveFiles");
  
@@ -397,7 +397,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (r == ERROR_SUCCESS)
      {
          r = MSI_IterateRecords(view, NULL, ITERATE_RemoveFiles, package);
-@@ -1579,6 +1643,12 @@
+ages2001 -1579,6 +1643,12 ages2001
              continue;
          }
  
@@ -410,7 +410,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          if (file->Version)
          {
              ver = msi_get_disk_file_version( package, file->TargetPath );
-@@ -1596,6 +1666,7 @@
+ages2001 -1596,6 +1666,7 ages2001
  
          TRACE("removing %s\n", debugstr_w(file->File) );
  
@@ -420,7 +420,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
          {
 --- a/media.c
 +++ b/media.c
-@@ -421,6 +421,7 @@
+ages2001 -421,6 +421,7 ages2001
      attrs = attrs & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM);
      if (!attrs) attrs = FILE_ATTRIBUTE_NORMAL;
  
@@ -428,7 +428,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
      if (handle == INVALID_HANDLE_VALUE)
      {
-@@ -441,6 +442,13 @@
+ages2001 -441,6 +442,13 ages2001
              if (handle != INVALID_HANDLE_VALUE) goto done;
              err = GetLastError();
          }
@@ -444,7 +444,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
              WCHAR *tmpfileW, *tmppathW, *p;
 --- a/msi.c
 +++ b/msi.c
-@@ -1901,6 +1901,7 @@
+ages2001 -1901,6 +1901,7 ages2001
  {
      TRACE( "%#lx, %s, %#lx\n", dwLogMode, debugstr_w(szLogFile), attributes );
  
@@ -454,7 +454,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (szLogFile)
 --- a/msi_main.c
 +++ b/msi_main.c
-@@ -48,6 +48,7 @@
+ages2001 -48,6 +48,7 ages2001
  LPVOID                   gUIContext       = NULL;
  LPVOID                   gUIContextRecord = NULL;
  WCHAR                   *gszLogFile       = NULL;
@@ -464,7 +464,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  WCHAR sysdir[MAX_PATH];
 --- a/msipriv.h
 +++ b/msipriv.h
-@@ -469,6 +469,7 @@
+ages2001 -469,6 +469,7 ages2001
      struct list sourcelist_info;
      struct list sourcelist_media;
  
@@ -472,7 +472,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      unsigned char scheduled_action_running : 1;
      unsigned char commit_action_running : 1;
      unsigned char rollback_action_running : 1;
-@@ -1009,6 +1010,7 @@
+ages2001 -1009,6 +1010,7 ages2001
  extern LPVOID gUIContext;
  extern LPVOID gUIContextRecord;
  extern WCHAR *gszLogFile;
@@ -480,7 +480,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  extern HINSTANCE msi_hInstance;
  
  /* action related functions */
-@@ -1106,6 +1108,15 @@
+ages2001 -1106,6 +1108,15 ages2001
  extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
  extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
  extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
@@ -498,7 +498,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  extern DWORD msi_get_disk_file_size( MSIPACKAGE *, const WCHAR * );
 --- a/package.c
 +++ b/package.c
-@@ -1513,6 +1513,7 @@
+ages2001 -1513,6 +1513,7 ages2001
      if (gszLogFile)
          package->log_file = CreateFileW( gszLogFile, GENERIC_WRITE, FILE_SHARE_WRITE, NULL,
                                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL );
@@ -506,7 +506,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      /* FIXME: when should these messages be sent? */
      data_row = MSI_CreateRecord(3);
-@@ -1816,6 +1817,15 @@
+ages2001 -1816,6 +1817,15 ages2001
      msg = malloc( len );
      WideCharToMultiByte( CP_ACP, 0, message, -1, msg, len, NULL, NULL );
  
@@ -522,7 +522,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if (gUIHandlerRecord && (gUIFilterRecord & log_type))
      {
          MSIHANDLE rec = alloc_msihandle(&record->hdr);
-@@ -1840,13 +1850,6 @@
+ages2001 -1840,13 +1850,6 ages2001
      if (!rc)
          rc = internal_ui_handler(package, eMessageType, record, message);
  
@@ -538,7 +538,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
 --- a/table.c
 +++ b/table.c
-@@ -62,6 +62,7 @@
+ages2001 -62,6 +62,7 ages2001
      BYTE **data;
      BOOL *data_persistent;
      UINT row_count;
@@ -546,7 +546,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      struct list entry;
      struct column_info *colinfo;
      UINT col_count;
-@@ -591,6 +592,7 @@
+ages2001 -591,6 +592,7 ages2001
          return ERROR_FUNCTION_FAILED;
  
      table->row_count = 0;
@@ -554,7 +554,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      table->data = NULL;
      table->data_persistent = NULL;
      table->colinfo = NULL;
-@@ -727,6 +729,7 @@
+ages2001 -727,6 +729,7 ages2001
  
      table->ref_count = 0;
      table->row_count = 0;
@@ -562,7 +562,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      table->data = NULL;
      table->data_persistent = NULL;
      table->colinfo = NULL;
-@@ -1497,7 +1500,7 @@
+ages2001 -1497,7 +1500,7 ages2001
      if (*num == -1)
          *num = tv->table->row_count;
  
@@ -571,7 +571,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if( *data_ptr )
          p = realloc( *data_ptr, sz );
      else
-@@ -1508,7 +1511,7 @@
+ages2001 -1508,7 +1511,7 ages2001
          return ERROR_NOT_ENOUGH_MEMORY;
      }
  
@@ -580,7 +580,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
      if( *data_persist_ptr )
          b = realloc( *data_persist_ptr, sz );
      else
-@@ -1725,7 +1728,8 @@
+ages2001 -1725,7 +1728,8 ages2001
  static UINT TABLE_insert_row( struct tagMSIVIEW *view, MSIRECORD *rec, UINT row, BOOL temporary )
  {
      struct table_view *tv = (struct table_view *)view;
@@ -590,7 +590,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      TRACE("%p %p %s\n", tv, rec, temporary ? "TRUE" : "FALSE" );
  
-@@ -1742,13 +1746,13 @@
+ages2001 -1742,13 +1746,13 ages2001
      if( r != ERROR_SUCCESS )
          return r;
  
@@ -611,7 +611,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      /* Re-set the persistence flag */
      tv->table->data_persistent[row] = !temporary;
-@@ -1782,13 +1786,10 @@
+ages2001 -1782,13 +1786,10 ages2001
          tv->columns[i].hash_table = NULL;
      }
  
@@ -629,7 +629,7 @@ msi.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msi, LGPL 2.
  
      return ERROR_SUCCESS;
  }
-@@ -3134,53 +3135,61 @@
+ages2001 -3134,53 +3135,61 ages2001
      return data;
  }
  

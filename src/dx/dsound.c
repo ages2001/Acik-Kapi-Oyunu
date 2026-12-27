@@ -1,6 +1,6 @@
 /*
  * dsound.c - RetroExtender DirectX: DirectSound over waveOut
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * One mixer for the process: a thread mixes every playing buffer into short
  * blocks and keeps a few of them queued at waveOut.  Buffers are memory, 8 or

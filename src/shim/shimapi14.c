@@ -2,7 +2,7 @@
  * shimapi14.c - REXSHIM batch 14: functions programs reach through
  * delay-load imports (resolved at first call by the delay helper's
  * GetProcAddress, which REXCORE answers from the host, then from REXSHIM)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by tools/simrex.py's delay-import check against Firefox 115 ESR's
  * xul.dll and firefox.exe on Windows NT 3.1 / 3.5 / 95.  Each function uses

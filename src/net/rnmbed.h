@@ -1,6 +1,6 @@
 /*
  * rnmbed.h - REXNET.DLL: the mbed TLS configuration (MBEDTLS_CONFIG_FILE)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * TLS 1.2 and 1.3, client and server, with what today's servers offer:
  * ECDHE / DHE / RSA key exchange, AES-GCM / CCM / CBC and ChaCha20-Poly1305,

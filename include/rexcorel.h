@@ -1,6 +1,6 @@
 /*
  * rexcorel.h - RetroExtender: the names REXCORE.DLL always takes over
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Imports of these functions are bound to REXCORE.DLL on every host, even
  * where the system exports them: the system's version behaves differently

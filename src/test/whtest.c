@@ -1,6 +1,6 @@
 /*
  * whtest.c - RetroExtender probe: WinHTTP (REXSHIM batch 53 over WinINet)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WHTEST output-file host port path [secure] [async] [proxy host:port]
  *

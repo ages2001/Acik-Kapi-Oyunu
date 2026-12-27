@@ -1,6 +1,6 @@
 /*
  * shimapi117.c - RetroExtender shim: is a printer's DEVMODE whole?
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * IsValidDevmodeA/W (WINSPOOL.DRV, Windows XP SP2 / Server 2003 SP1): a
  * DEVMODE that came from a file or another program is only passed on when it

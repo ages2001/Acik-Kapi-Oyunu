@@ -1,4 +1,4 @@
-/* uvread.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* uvread.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * How libuv (Node.js, Electron) reads what a child writes: a named pipe of its
  * own on a completion port, a read of no bytes to hear that something is
  * there, PeekNamedPipe and a read for it, and so on until the child has closed

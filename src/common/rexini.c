@@ -1,6 +1,6 @@
 /*
  * rexini.c - minimal self-contained INI reader
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Supports: [sections], key=value, ';' and '#' comments, leading/trailing
  * whitespace trimming, and case-insensitive section/key lookup.  No external

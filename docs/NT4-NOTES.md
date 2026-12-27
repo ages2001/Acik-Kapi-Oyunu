@@ -1,6 +1,6 @@
 # Windows NT 4.0: what REX does differently there
 
-**by ages2001**
+**by the Retro Driver Consortium (initial development: ages2001)**
 
 Everything here was measured on Windows NT 4.0 Workstation SP1 (build 1381) in
 QEMU, 640 x 480 with 16 colours, before it was changed. Service Pack 6a and

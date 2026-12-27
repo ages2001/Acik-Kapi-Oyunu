@@ -1,6 +1,6 @@
 /*
  * rexos.c - host OS / tier / shell detection
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Kept C89 and dependency-free so it builds for Windows NT 3.1 (Open Watcom)
  * all the way up to Windows XP x64 (mingw-w64).  Anything newer than NT 3.1 is

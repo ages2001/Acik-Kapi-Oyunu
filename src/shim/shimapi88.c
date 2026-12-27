@@ -2,7 +2,7 @@
 /*
  * shimapi88.c - RetroExtender shim, batch 88: menu item text on Windows
  *               NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Two things the menus of NT 3.x cannot show:
  *

@@ -1,7 +1,7 @@
 /*
  * shimapi168.c - RetroExtender shim, batch 168: the network configuration
  *                (INetCfg) of Windows 2000
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Setup programs of network components - Virtual PC's network driver, packet
  * filters, VPN clients, virtual machines - install them through the COM class

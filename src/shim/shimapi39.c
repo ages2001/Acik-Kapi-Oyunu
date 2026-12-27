@@ -1,7 +1,7 @@
 /*
  * shimapi39.c - RetroExtender shim: data protection (CryptProtectData,
  *               CryptUnprotectData, CryptProtectMemory, CryptUnprotectMemory)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DPAPI is Windows 2000.  Chromium keeps its cookie and password key with
  * it ("Failed to encrypt: This function is only valid in Windows NT mode"

@@ -1,7 +1,7 @@
 /*
  * shimapi89.c - RetroExtender shim, batch 89: rebar band structures of
  *               Windows Vista for the older common controls
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REBARBANDINFO grew to 100 bytes with Windows Vista (rcChevronLocation,
  * uChevronState).  The rebar of COMCTL32 5.x / 6.0 takes a band only when

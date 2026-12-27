@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """dxcheck.py - are REXDX's method tables those of the interfaces?
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/dxcheck.py [HEADER-DIR]       (default /usr/share/mingw-w64/include: MinGW's DirectX headers)
 

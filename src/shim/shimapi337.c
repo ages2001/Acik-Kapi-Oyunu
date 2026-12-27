@@ -1,7 +1,7 @@
 /*
  * shimapi337.c - RetroExtender shim, batch 337: the buttons of common controls
  *                6 ask their window how to paint them (NM_CUSTOMDRAW)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * With a manifest for common controls 6 a push button tells its parent before
  * its ground and before its text is painted (WM_NOTIFY, NM_CUSTOMDRAW), and

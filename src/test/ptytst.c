@@ -1,4 +1,4 @@
-/* ptytst.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* ptytst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A pseudo console (Windows 10): the command interpreter runs in one, gets
  * keys as a terminal sends them, its screen comes back as a terminal's
  * sequences (PTYOUT.TXT: all of them, for an emulator that is not REX's).

@@ -1,6 +1,6 @@
 /*
  * wrtxaml.h - RetroExtender's Windows Runtime: XAML, what its parts share
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   wrtxaml.c   Application, Window, Frame, properties (DependencyObject),
  *               values from texts, resources, events, input

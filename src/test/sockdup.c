@@ -1,4 +1,4 @@
-/* sockdup.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* sockdup.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A socket for another process.  "sockdup ADDRESS PORT raw": the handle is
  * duplicated for a child, which uses it with WSOCK32 as it is (can the system
  * do that at all?).  "sockdup ADDRESS PORT": WSADuplicateSocket and WSASocket,

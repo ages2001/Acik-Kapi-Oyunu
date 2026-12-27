@@ -1,4 +1,4 @@
-// RetroExtender defaults for Mypal 78 on systems before Windows XP - by ages2001
+// RetroExtender defaults for Mypal 78 on systems before Windows XP - by the Retro Driver Consortium (initial development: ages2001)
 // Loaded as default prefs (users can still change every one of them).
 pref("browser.shell.checkDefaultBrowser", false);
 pref("browser.launcherProcess.enabled", false);   // no launcher re-exec

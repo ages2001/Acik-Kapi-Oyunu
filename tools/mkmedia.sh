@@ -2,7 +2,7 @@
 # mkmedia.sh - build REXMEDIA.DLL: the file formats and codecs behind
 #              DirectShow (and Windows Media Format, Video for Windows, Media
 #              Foundation) for Windows versions that have none
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkmedia.sh                     runtime/rosrt/rexmedia.dll
 #   RN_TRACE=1 tools/mkmedia.sh          with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)

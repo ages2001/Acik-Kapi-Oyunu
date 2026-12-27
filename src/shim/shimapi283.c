@@ -1,6 +1,6 @@
 /*
  * shimapi283.c - REXSHIM batch 283: the mixer functions of WINMM on Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1's WINMM has the volumes of the devices (waveOutSetVolume,
  * midiOutSetVolume, auxSetVolume) and no mixer (it came with NT 3.5 and 95).

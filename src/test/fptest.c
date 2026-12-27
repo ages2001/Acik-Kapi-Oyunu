@@ -1,6 +1,6 @@
 /*
  * fptest.c - RetroExtender probe: path functions and their buffer rules
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * FPTEST output-file [DLL ...]
  *

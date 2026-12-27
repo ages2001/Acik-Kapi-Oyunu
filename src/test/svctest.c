@@ -1,6 +1,6 @@
 /*
  * svctest.c - RetroExtender: a program as a service (src/shim/shimapi95.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SVCTEST              (through REXLDR, by an administrator, Windows NT)
  *

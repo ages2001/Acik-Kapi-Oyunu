@@ -1,6 +1,6 @@
 /*
  * shimapi342.c - RetroExtender shim, batch 342: the fonts WPF falls back to
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WPF looks for a character its font does not have in the families four files
  * of the Fonts folder name (Global*.CompositeFont, put there by the .NET Framework's

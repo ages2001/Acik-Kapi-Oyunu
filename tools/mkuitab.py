@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkuitab.py - glyph metrics for REXSHIM's DrawFrameControl, measured on a real host
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkuitab.py UIREAL.BMP > src/shim/shimui20.h
 

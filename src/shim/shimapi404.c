@@ -1,7 +1,7 @@
 /*
  * shimapi404.c - RetroExtender shim, batch 404: what an edit field is asked
  *                since Windows 95
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * EM_GETLIMITTEXT, EM_GETMARGINS, EM_POSFROMCHAR and EM_CHARFROMPOS are
  * unknown to the edit field of Windows NT 3.1, which answers 0.  Programs

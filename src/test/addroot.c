@@ -1,4 +1,4 @@
-/* addroot.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* addroot.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * Puts a certificate (DER file) into this user's store of trusted roots, the
  * way "Install certificate" does, and looks whether it is there afterwards.
  * For test systems whose only way out is a proxy with a root of its own.

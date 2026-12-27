@@ -1,6 +1,6 @@
 /*
  * shimapi9.c - RetroExtender missing-API implementations, batch 9
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The Windows 7 surface of Firefox 115 ESR (the last Firefox with a GDI font
  * back-end) and of programs built like it, for Windows 2000 / XP:

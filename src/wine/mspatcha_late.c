@@ -1,6 +1,6 @@
 /*
  * mspatcha_late.c - RtlComputeCrc32, which NTDLL.DLL has since Windows XP
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdarg.h>
 #include <windef.h>

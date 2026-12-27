@@ -1,6 +1,6 @@
 /*
  * rmtest.c - RMTEST.EXE: the Restart Manager (src/shim/shimapi173.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   RMTEST [DLL]       DLL: where the functions are (default RSTRTMGR.DLL)
  *

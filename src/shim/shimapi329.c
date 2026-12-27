@@ -1,6 +1,6 @@
 /*
  * shimapi329.c - RetroExtender shim, batch 329: controls by their numbers on Windows 95, 98 and ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A control's number has 16 bits there.  A dialog template's -1 (IDC_STATIC)
  * is kept as 65535, and GetDlgItem(dialog, -1) finds nothing (measured on 98

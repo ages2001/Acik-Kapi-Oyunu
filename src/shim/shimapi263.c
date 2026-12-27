@@ -1,7 +1,7 @@
 /*
  * shimapi263.c - RetroExtender shim, batch 263: DBGHELP - the stack and the
  *                names on it, for programs that report their own crashes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1 has no DBGHELP.DLL, NT 3.5 to 98 only an old IMAGEHLP.  The
  * programs that write crash reports (Java, Qt, crash handlers of all kinds)

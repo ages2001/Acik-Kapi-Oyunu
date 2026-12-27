@@ -1,7 +1,7 @@
 /*
  * dxver.h - one DLL for many versions: D3DX9_24.DLL to D3DX9_43.DLL and
  *           D3DCOMPILER_33.DLL to D3DCOMPILER_47.DLL
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine builds each version from the same sources with another number.  Here
  * there is one file; REXLDR copies it under the name that is asked for

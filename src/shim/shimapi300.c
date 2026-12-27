@@ -1,6 +1,6 @@
 /*
  * shimapi300.c - RetroExtender shim, batch 300: thread local storage under an index the program was not given
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   TlsAlloc TlsSetValue
  *             Process Explorer 17 runs "idx = TlsAlloc(); TlsSetValue(0, idx)" in

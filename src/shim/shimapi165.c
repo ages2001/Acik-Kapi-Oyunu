@@ -2,7 +2,7 @@
  * shimapi165.c - RetroExtender shim, batch 165: the page setup dialog, menu
  *                items by place, private data and other functions current
  *                programs ask for (Office 2007, Acrobat Reader)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   comdlg32  PageSetupDlg (Windows 95, NT 3.51): paper, source, orientation
  *             and margins, over the system's own PrintDlg and printer driver

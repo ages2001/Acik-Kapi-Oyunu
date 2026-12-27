@@ -1,6 +1,6 @@
 /*
  * cltest.c - RetroExtender probe: CommandLineToArgvW and GetCommandLineW
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CLTEST output-file [DLL ...]
  *

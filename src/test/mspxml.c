@@ -1,6 +1,6 @@
 /*
  * mspxml.c - RetroExtender: MsiExtractPatchXMLData (src/shim/shimapi172.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   MSPXML REXSHIM.DLL FILE.MSP      prints what the patch applies to
  *   MSPXML REXSHIM.DLL FILE.MSP[;FILE.MSP] {PRODUCT}

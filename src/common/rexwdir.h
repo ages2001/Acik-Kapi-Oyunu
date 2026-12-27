@@ -1,6 +1,6 @@
 /*
  * rexwdir.h - RetroExtender: which files in the Windows folder are Windows' own
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows' own files are never prepared: the system runs them itself, and
  * RetroExtender does not change system files.  But not everything below the

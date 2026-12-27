@@ -9,7 +9,7 @@ import java.util.zip.*;
 
 /**
  * JCON1 - what every Java can do in a console program (class file level 1.1, Java 1.1.8 to 21).
- * by ages2001 - RetroExtender test program, GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - RetroExtender test program, GPL-2.0
  *
  * java JCON1 [OUT.TXT [PART]]  : one line for each check, the same lines into OUT.TXT (UTF-8); only the checks with PART in their name
  */

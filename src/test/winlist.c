@@ -1,6 +1,6 @@
 /*
  * winlist.c - guest probe: every top-level window on the desktop
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   WINLIST [-N] [CLASS-PART]      writes WINLIST.TXT to the current directory
  *

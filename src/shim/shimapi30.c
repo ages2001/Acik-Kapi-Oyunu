@@ -1,6 +1,6 @@
 /*
  * shimapi30.c - RetroExtender shim: local named pipes on Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 95 / 98 / ME can open a named pipe that a Windows NT machine
  * offers, but cannot offer one: CreateNamedPipe fails with

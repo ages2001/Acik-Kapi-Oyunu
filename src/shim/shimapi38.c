@@ -1,7 +1,7 @@
 /*
  * shimapi38.c - RetroExtender shim: SDDL - security identifiers and security
  *               descriptors as strings (Windows 2000)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ConvertStringSidToSid(A/W)   "S-1-5-32-544" and the two-letter SDDL
  *       aliases (WD, SY, BA, BU, AU, ... the integrity levels LW / ME / HI /

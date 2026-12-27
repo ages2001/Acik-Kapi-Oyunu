@@ -1,7 +1,7 @@
 /*
  * shimapi48.c - RetroExtender shim: trustee helpers of the access-control
  *               API, and RegSaveKeyEx
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The ACLAPI helpers below arrived with Windows NT 4.0 (BuildExplicitAccess-
  * WithName, the trustee builders and readers); RegSaveKeyEx with Windows XP.

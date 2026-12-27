@@ -1,6 +1,6 @@
 /*
  * d3d8.c - RetroExtender DirectX: the Direct3D 8 interfaces
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A thin layer over the same device as Direct3D 9 (dxres.c, dxtnl.c, dxras.c,
  * dxsh.c).  What is different from version 9 is done here: filters and

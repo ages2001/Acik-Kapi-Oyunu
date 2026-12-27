@@ -1,4 +1,4 @@
-/* rndtest.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* rndtest.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * GetRandomRgn(dc, rgn, 4), the visible region (GDI+ clips to it), and the
  * clip box: a window alone, covered in part by another window, uncovered. */
 #include <windows.h>

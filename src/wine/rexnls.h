@@ -1,6 +1,6 @@
 /*
  * rexnls.h - RetroExtender: names for REXNLS.DLL, in front of every source of it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's modules call the registry in UTF-16, the heap and the critical sections
  * of NTDLL.  REXNLS.DLL runs where these are not (Windows 95/98: the wide

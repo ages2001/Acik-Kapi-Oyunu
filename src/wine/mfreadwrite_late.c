@@ -1,6 +1,6 @@
 /*
  * mfreadwrite_late.c - functions MFREADWRITE.DLL asks for only when it writes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdarg.h>
 #include <windef.h>

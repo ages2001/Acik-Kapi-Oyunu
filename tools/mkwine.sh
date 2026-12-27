@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...; rexnls; rxrpcss)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)

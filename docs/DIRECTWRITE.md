@@ -1,6 +1,6 @@
 # DirectWrite on Windows versions that have none (REXDW.DLL)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 DirectWrite (`dwrite.dll`) arrived with Windows 7. Every target of
 RetroExtender is older, and programs written for Windows 7 or later use it

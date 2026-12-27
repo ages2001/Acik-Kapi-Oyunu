@@ -1,7 +1,7 @@
 /*
  * shimapi153.c - RetroExtender shim, batch 153: which common controls a
  *                program is told it has
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On old systems programs get ReactOS's common controls beside them under the
  * name RXCOMCTL.DLL.  Two questions are open to a program that wants to know

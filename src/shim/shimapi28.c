@@ -1,6 +1,6 @@
 /*
  * shimapi28.c - RetroExtender shim: layered windows before Windows 2000
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * UpdateLayeredWindow (Windows 2000) hands the system a 32-bit picture with
  * an alpha channel; the system keeps it and blends it over whatever is

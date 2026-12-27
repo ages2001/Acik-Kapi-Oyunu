@@ -2,7 +2,7 @@
  * shimapi405.c - RetroExtender shim, batch 405: the taskbar's object for
  *                systems whose taskbar has none, and for those without a
  *                taskbar
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CLSID_TaskbarList came with Internet Explorer 4 (ITaskbarList), its later
  * interfaces with Windows XP (2) and Windows 7 (3, 4).  Programs that were

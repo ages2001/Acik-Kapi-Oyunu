@@ -1,6 +1,6 @@
 /*
  * gdxtest.c - RetroExtender probe: what GDI does with a bitmap deleted while a DC still has it, and with font names it does not know
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GDXTEST OUT.TXT
  *

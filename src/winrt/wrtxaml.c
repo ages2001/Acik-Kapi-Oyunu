@@ -1,6 +1,6 @@
 /*
  * wrtxaml.c - RetroExtender's Windows Runtime: XAML - programs, windows, properties, events
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Every class of Windows.UI.Xaml comes from the tables like all others; a
  * property is kept with its object (wrtobj.c), and wrtxlay.c looks there for

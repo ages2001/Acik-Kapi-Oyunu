@@ -1,6 +1,6 @@
 /*
  * natest.c - guest probe: information classes of processes and threads, native files, keys, pipes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     NATEST.EXE OUT [REXSHIM.DLL]        (see rxt.h)
  *

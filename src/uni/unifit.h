@@ -1,6 +1,6 @@
 /*
  * unifit.h - REXUNI: text that is shown, in the code page of Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Menus, windows and lists of Windows 9x hold ANSI text.  A character the code
  * page does not have comes out as "?" or "_" (measured on Windows 95: the

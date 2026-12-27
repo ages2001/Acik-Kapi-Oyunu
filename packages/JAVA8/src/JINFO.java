@@ -1,6 +1,6 @@
 // JINFO - "Java 8 Info": what the Java runtime sees on this machine.
 // Shipped with the RetroExtender JAVA8 package as its desktop/Program
-// Manager entry.  by ages2001
+// Manager entry.  by the Retro Driver Consortium (initial development: ages2001)
 import java.awt.*;
 import java.io.*;
 import java.lang.management.*;

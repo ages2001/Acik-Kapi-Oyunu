@@ -1,6 +1,6 @@
 /*
  * shimapi60.c - RetroExtender shim: access tokens on Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 95 / 98 / ME have no security model: ADVAPI32 exports the token
  * functions, but they fail with ERROR_CALL_NOT_IMPLEMENTED ("This function

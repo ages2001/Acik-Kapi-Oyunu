@@ -1,5 +1,5 @@
 # REXCORE.DLL exports (clean name  internal symbol)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 RexCoreInit     RexCoreInit
 RexCoreVersion  RexCoreVersion
 RexTlsEntry     RexTlsEntry

@@ -1,6 +1,6 @@
 /*
  * dxres.c - RetroExtender DirectX: what Direct3D 8 and 9 share
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Objects and their reference counts, textures, surfaces, buffers, the
  * device's state with state blocks, back buffers and showing them.  The two

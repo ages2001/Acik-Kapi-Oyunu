@@ -1,6 +1,6 @@
 /*
  * mixtest.c - WINMM's mixer and MIDI streams
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   MIXTEST [/log:FILE] [/midi]
  *

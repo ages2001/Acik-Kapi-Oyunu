@@ -1,7 +1,7 @@
 /*
  * rexwgl.c - RetroExtender OpenGL (OPENGL32.DLL): the Windows side of Mesa's
  *            software rasteriser
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows got OpenGL with NT 3.5 and Windows 95 OSR 2; NT 3.1 has neither
  * OPENGL32.DLL nor the pixel format functions of GDI32 (REXSHIM has those

@@ -1,6 +1,6 @@
 /*
  * d3d11.c - RetroExtender DirectX: Direct3D 11 at feature level 9.3
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Direct3D 11 also runs on graphics cards of the Direct3D 9 generation: it
  * calls that "feature level 9_1 to 9_3", and a program made for Windows 8 and

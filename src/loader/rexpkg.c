@@ -1,6 +1,6 @@
 /*
  * rexpkg.c - REXLDR: packages of today's Windows (.appx, .msix, .appxbundle, .msixbundle)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   REXLDR X.APPX             asks, unpacks, makes the icons, starts the program
  *   REXLDR DIR\AppxManifest.xml  a folder that is already unpacked (copied

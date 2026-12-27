@@ -1,6 +1,6 @@
 /*
  * mcitest.c - MCITEST: a list of MCI commands, carried out and judged
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   MCITEST SCRIPT.TXT [LOG.TXT]
  *

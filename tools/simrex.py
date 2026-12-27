@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # simrex.py - what remains missing after REX on an OS, from its real export DB
-# by ages2001.  usage: simrex.py PAYLOADDIR OS [extra local dirs...]
+# by the Retro Driver Consortium (initial development: ages2001).  usage: simrex.py PAYLOADDIR OS [extra local dirs...]
 import sys,os,re; sys.path.insert(0,''+__import__("os").path.dirname(__import__("os").path.abspath(__file__))+''); import tiercheck as t, pefile
 pefile.MAX_SYMBOL_EXPORT_COUNT = 0x20000      # Qt5 DLLs export more than pefile's default cap
 rosrt=None

@@ -1,7 +1,7 @@
 /*
  * rexuni6.c - REXUNI batch 6: the *W calls Firefox 115 ESR and the VC++ 14
  * runtime use that Windows 95 / 98 / ME only stub out
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * kernel32  lstrcmpW lstrcpynW GetStartupInfoW GetComputerNameW
  *           Get/WritePrivateProfileStringW SearchPathW FindResourceW

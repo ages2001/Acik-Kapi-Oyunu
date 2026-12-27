@@ -1,7 +1,7 @@
 /*
  * vehtest.c - RetroExtender guest probe: vectored exception handlers, the base frame of the first
  *             thread, modules, replacing a file, results of overlapped operations (batches 227 - 229)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     VEHTEST.EXE OUT [REXSHIM.DLL]
  */

@@ -1,7 +1,7 @@
 /*
  * envtest.c - RetroExtender probe: what the system's GetEnvironmentStrings
  *             functions return
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ENVTEST output-file [s|x [child-output-file]]
  *

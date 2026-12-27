@@ -1,6 +1,6 @@
 /*
  * d3d7.c - RetroExtender DirectX: Direct3D 2 to 7, which live on DirectDraw
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * IDirect3D to IDirect3D7 are interfaces of the DirectDraw object, a texture
  * is a surface, and a device draws into a surface - with the rasteriser of

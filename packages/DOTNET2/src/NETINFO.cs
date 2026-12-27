@@ -1,4 +1,4 @@
-// NETINFO - .NET Framework validation app for RetroExtender - by ages2001
+// NETINFO - .NET Framework validation app for RetroExtender - by the Retro Driver Consortium (initial development: ages2001)
 // Shows the CLR version, the OS the runtime sees, a generic collection, LINQ-free
 // lambda-less delegates (C# 2) and a WinForms window: proof that the runtime,
 // the BCL and System.Windows.Forms all work on the host.

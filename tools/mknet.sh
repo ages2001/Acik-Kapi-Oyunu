@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mknet.sh - build REXNET.DLL: Internet, TLS, certificates and CryptoAPI for
 # Windows versions that have none (NT 3.x; 95 and NT 4.0 without Internet Explorer)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mknet.sh [OUT_DIR]             (default: runtime/net)
 #   X64=0 tools/mknet.sh                 the 32-bit DLL only
@@ -150,7 +150,7 @@ build i686-w64-mingw32   x86 "-march=i586 -mtune=generic" "_DllMainCRTStartup@12
 
 cp "$W/COPYING.LIB" "$OUT/WINELGPL.TXT"; cp "$W/AUTHORS" "$OUT/WINEAUTH.TXT"; cp "$M/LICENSE" "$OUT/MBEDTLS.TXT"
 cat > "$OUT/SOURCES.TXT" <<EOF
-REXNET.DLL - Internet, TLS, certificates and CryptoAPI for Windows versions without them (RetroExtender, by ages2001)
+REXNET.DLL - Internet, TLS, certificates and CryptoAPI for Windows versions without them (RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
 
 Built by tools/mknet.sh from:
 

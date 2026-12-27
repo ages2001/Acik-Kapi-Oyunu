@@ -1,5 +1,5 @@
 /* rexmf.rc - REXMF.DLL: version
-   by ages2001 */
+   by the Retro Driver Consortium (initial development: ages2001) */
 #include <windows.h>
 
 1 VERSIONINFO
@@ -12,7 +12,7 @@ BEGIN
     BEGIN
         BLOCK "040904E4"
         BEGIN
-            VALUE "CompanyName", "ages2001"
+            VALUE "CompanyName", "Retro Driver Consortium"
             VALUE "FileDescription", "RetroExtender: Media Foundation transforms and sources (Wine)"
             VALUE "FileVersion", "1.0"
             VALUE "InternalName", "REXMF"

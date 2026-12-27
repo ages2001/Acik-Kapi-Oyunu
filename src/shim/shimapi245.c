@@ -1,7 +1,7 @@
 /*
  * shimapi245.c - RetroExtender shim, batch 245: disks and drives as devices on
  *                the systems based on DOS (Windows 95, 98, ME)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * On Windows NT a disk is a file: "\\.\PhysicalDrive0" is opened, read by
  * sectors, and asked for its geometry, partitions and name with

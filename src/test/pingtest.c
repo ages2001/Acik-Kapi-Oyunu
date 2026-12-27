@@ -1,6 +1,6 @@
 /*
  * pingtest.c - RetroExtender probe: IcmpSendEcho and TransmitFile
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * PINGTEST output-file address [silent-address]
  *

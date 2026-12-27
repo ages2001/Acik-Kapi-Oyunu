@@ -1,6 +1,6 @@
 /*
  * alptest.c - RetroExtender probe: pixels on their way through GDI, 32 bits to the display's own and back
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   ALPTEST OUTPUT-FILE
  *

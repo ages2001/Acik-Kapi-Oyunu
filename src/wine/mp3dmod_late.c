@@ -1,6 +1,6 @@
 /*
  * mp3dmod_late.c - MP3DMOD.DLL: what its MPEG audio decoder (libmpg123) wants of the C library
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdio.h>
 

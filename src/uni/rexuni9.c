@@ -1,6 +1,6 @@
 /*
  * rexuni9.c - REXUNI.DLL batch 9: the common dialogs (COMDLG32.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * All nine *W functions of Windows 95's COMDLG32.DLL only return an error
  * (measured: PuTTY 0.85's "Browse..." did nothing).  Here the request is

@@ -1,6 +1,6 @@
 /*
  * msi_undo.c - what an installation that fails puts back (additions to Wine's msi)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's Windows Installer undoes a failed installation by removing what the
  * package installs.  Files, registry values and services that were there

@@ -1,4 +1,4 @@
-msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32, LGPL 2.1 or later
+msacm32.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/msacm32, LGPL 2.1 or later
 
 * internal.c: the codecs in this DLL (msacm32_media.c: ADPCM, G.711, GSM 6.10, MP3 and more) come
   after the ones that are installed; reading the registry's list did not go past the first long value.
@@ -6,7 +6,7 @@ msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32,
 
 --- a/format.c
 +++ b/format.c
-@@ -578,7 +578,6 @@
+ages2001 -578,7 +578,6 ages2001
      unsigned int			i, j;
  
      if (fdwEnum & ACM_FORMATENUMF_SUGGEST) {
@@ -14,7 +14,7 @@ msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32,
          ACMDRVFORMATSUGGEST adfs;
          pafd->dwFormatIndex = 0;
          memset(&aftd, 0, sizeof(aftd));
-@@ -608,8 +607,8 @@
+ages2001 -608,8 +607,8 ages2001
                  !(pafd->fdwSupport & ACMDRIVERDETAILS_SUPPORTF_HARDWARE))
                  continue;
  
@@ -27,7 +27,7 @@ msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32,
                  continue;
 --- a/internal.c
 +++ b/internal.c
-@@ -314,7 +314,8 @@
+ages2001 -314,7 +314,8 ages2001
  
      padid->pACMDriverList = NULL;
      
@@ -37,7 +37,7 @@ msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32,
          padid->pPrevACMDriverID = NULL;
          padid->pNextACMDriverID = MSACM_pFirstACMDriverID;
          if (MSACM_pFirstACMDriverID)
-@@ -332,16 +333,37 @@
+ages2001 -332,16 +333,37 ages2001
  	    MSACM_pFirstACMDriverID = padid;
      }
      /* disable the driver if we cannot load the cache */
@@ -77,7 +77,7 @@ msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32,
  /***********************************************************************
   *           MSACM_RegisterAllDrivers()
   */
-@@ -377,6 +399,8 @@
+ages2001 -377,6 +399,8 ages2001
  	    if (!wcsnicmp(valname, msacmW, ARRAY_SIZE(msacmW)))
  		MSACM_RegisterDriver(valname, buf, 0);
  	    ++i;
@@ -86,7 +86,7 @@ msacm32.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/msacm32,
  	}
      	RegCloseKey( hKey );
      }
-@@ -392,8 +416,8 @@
+ages2001 -392,8 +416,8 ages2001
  	    *name = '=';
  	}
      }

@@ -1,7 +1,7 @@
 /*
  * shimapi246.c - RetroExtender shim, batch 246: the signature of a file REX
  *                prepared is that of its original
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A program REXLDR prepared in place is another file to whoever checks its
  * signature, and programs check their own: Rufus 4.16 asks "This version of

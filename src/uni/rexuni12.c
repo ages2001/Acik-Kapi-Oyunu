@@ -1,7 +1,7 @@
 /*
  * rexuni12.c - REXUNI batch 12: sound, the notification area and the About box
  *              for Unicode programs on Windows 95 / 98 / ME
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * WINMM.DLL and SHELL32.DLL have these *W functions there, but each is only
  * "push 78h / call SetLastError / return 0 (or MMSYSERR_NOTSUPPORTED)" -

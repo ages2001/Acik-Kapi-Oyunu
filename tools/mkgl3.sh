@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mkgl3.sh - a newer OpenGL (3.3) for programs that ask for version 3 or a core
 # profile, beside OPENGL32.DLL (tools/mkgl.sh, OpenGL 2.1)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkgl3.sh [RUNTIME_DIR]      (default: runtime)
 #

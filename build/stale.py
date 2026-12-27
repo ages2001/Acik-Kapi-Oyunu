@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stale.py - which sources have to be compiled again?
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 -I build/stale.py OBJDIR TIER EXT "FLAGS" source.c ...
 

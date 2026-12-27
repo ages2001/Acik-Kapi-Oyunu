@@ -1,6 +1,6 @@
 /*
  * sdtest.c - RetroExtender probe: SDDL conversions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SDTEST output-file DLL
  *

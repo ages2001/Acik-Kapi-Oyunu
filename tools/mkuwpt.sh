@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # mkuwpt.sh - the test programs for packaged programs (UWP): src/test/uwp -> build/obj/uwpt/*.APPX
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkuwpt.sh CPPWINRT_INCLUDE [NAME...]
 #

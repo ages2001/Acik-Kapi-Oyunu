@@ -1,5 +1,5 @@
 // webchecks.h - Windows.Web.Http against tools/webtest.py's little server
-// by ages2001 (RetroExtender test; used by httpapp.cpp and webtest.cpp)
+// by the Retro Driver Consortium (initial development: ages2001) (RetroExtender test; used by httpapp.cpp and webtest.cpp)
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Storage.Streams.h>

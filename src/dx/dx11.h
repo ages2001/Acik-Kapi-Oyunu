@@ -1,6 +1,6 @@
 /*
  * dx11.h - RetroExtender DirectX: Direct3D 11 and DXGI, what the two parts share
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The headers of Direct3D 11 are mingw-w64's (Wine's, LGPL); Open Watcom has
  * none.  build.sh puts them into a folder of their own.

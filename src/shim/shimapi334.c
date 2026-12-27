@@ -1,6 +1,6 @@
 /*
  * shimapi334.c - RetroExtender shim, batch 334: what Windows' own programs of 2000 and XP ask for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GetSiteSidFromToken      (ADVAPI32) the site a restricted token was made for.  Tokens have been restricted since
  *                            Windows 2000; before that no token belongs to a site, and the answer is NULL, as it is on

@@ -1,7 +1,7 @@
 /*
  * shimapi187.c - RetroExtender shim: window texts with characters the bitmap
  *                fonts of Windows NT 3.x do not have
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Buttons, static texts and title bars are drawn by the system itself, with
  * MS Sans Serif or System.  Those fonts hold 20h - 7Eh and A0h - FFh on NT 3.x

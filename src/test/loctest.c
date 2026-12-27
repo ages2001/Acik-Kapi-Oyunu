@@ -1,7 +1,7 @@
 /*
  * loctest.c - LOCTEST.EXE: locales, dates, times and searching in text
  *             (src/shim/shimapi166.c), checked against what Windows answers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   LOCTEST [REXSHIM.DLL]     with REXSHIM.DLL its functions are used, else
  *                             the system's (a function that is not there is

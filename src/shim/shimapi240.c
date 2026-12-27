@@ -1,7 +1,7 @@
 /*
  * shimapi240.c - RetroExtender shim, batch 240: critical sections on Windows
  *                95 / 98 / ME that were never initialised by a call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine, ReactOS and many current C libraries fill a CRITICAL_SECTION in at
  * compile time ({ debug, -1, 0, 0, 0, 0 }): on Windows NT that is a free

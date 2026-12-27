@@ -2,7 +2,7 @@
  * shimapi158.c - RetroExtender shim, batch 158: dialogs of Windows 95 on
  *                Windows NT 3.x - their units, and plain colours on displays
  *                of few colours; the later flags of SetWindowPos
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Dialog units.  NT 3.x makes the font of every dialog template bold and
  * derives the units from it: for "MS Sans Serif" 8 a unit is 7/4 of a pixel

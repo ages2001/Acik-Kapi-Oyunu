@@ -1,6 +1,6 @@
 /*
  * rexdwsys.c - RetroExtender DirectWrite (REXDW.DLL): what Wine's dwrite expects from the system
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's dwrite assumes a Windows 7 class system in three places.  This file
  * answers them with what every target of RetroExtender has:

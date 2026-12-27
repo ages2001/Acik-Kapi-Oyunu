@@ -1,7 +1,7 @@
 /*
  * shimapi402.c - RetroExtender shim, batch 402: a key that is down, as later
  *                systems say it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows NT 3.1's GetKeyState answers 8000h or 8001h for a key that is down
  * (measured).  By the documentation only the highest bit counts, but Qt 5

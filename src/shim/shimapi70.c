@@ -1,7 +1,7 @@
 /*
  * shimapi70.c - RetroExtender shim: IMM32 input-context locks and
  *               SHCreateStreamOnFile for systems that have neither
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by checking the imports of the ReactOS runtime DLLs REXLDR and
  * REXSETUP put beside programs on Windows NT 3.1 (no IMM32, no SHLWAPI)

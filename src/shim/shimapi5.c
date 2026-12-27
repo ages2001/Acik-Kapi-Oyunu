@@ -1,6 +1,6 @@
 /*
  * shimapi5.c - RetroExtender: the whole UxTheme API, "classic" edition
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * uxtheme.dll first shipped with Windows XP.  On Windows 2000 and older, REX
  * repoints an application's entire uxtheme.dll import descriptor at REXSHIM

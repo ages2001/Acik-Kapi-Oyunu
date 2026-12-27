@@ -1,6 +1,6 @@
 /*
  * rnmain.c - REXNET.DLL: entry point, trace, and what ties the modules together
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXNET.DLL is the Internet and certificate side of Windows for systems
  * that have none (Windows NT 3.x, Windows 95 and NT 4.0 without Internet

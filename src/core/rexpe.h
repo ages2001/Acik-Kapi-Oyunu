@@ -1,6 +1,6 @@
 /*
  * rexpe.h - PE import-table patcher (the RetroExtender core enabler)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Rewrites a copy of a target executable/DLL so that a chosen set of imported
  * functions are resolved from REXSHIM.DLL instead of from the host system DLL

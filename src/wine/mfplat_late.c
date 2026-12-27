@@ -1,7 +1,7 @@
 /*
  * mfplat_late.c - functions of later Windows versions MFPLAT.DLL asks for
  *                 only now and then (a temporary file, a path from a URL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdarg.h>
 #include <windef.h>

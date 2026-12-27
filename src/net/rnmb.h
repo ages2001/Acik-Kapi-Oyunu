@@ -1,6 +1,6 @@
 /*
  * rnmb.h - REXNET.DLL: mbed TLS as the DLL's parts use it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef RNMB_H
 #define RNMB_H

@@ -1,6 +1,6 @@
 /*
  * rexpeek.h - the PM_QS_ flags of PeekMessage where the system does not know them
- * by ages2001   (REXSHIM: NT 3.1 - NT 4.0; REXUNI: Windows 95)
+ * by the Retro Driver Consortium (initial development: ages2001)   (REXSHIM: NT 3.1 - NT 4.0; REXUNI: Windows 95)
  *
  * Since Windows 98 / 2000 the high word of PeekMessage's flags says which kinds
  * of messages are wanted (the QS_ numbers).  An older system answers such a call

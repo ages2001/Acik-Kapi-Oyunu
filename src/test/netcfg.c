@@ -1,6 +1,6 @@
 /*
  * netcfg.c - RetroExtender: the network configuration (INetCfg, batch 168)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   NETCFG DLL list OUT                    what is installed
  *   NETCFG DLL install INF NAME OUT        copy the INF as setup programs do

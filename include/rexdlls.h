@@ -1,6 +1,6 @@
 /*
  * rexdlls.h - RetroExtender: DLLs REXSHIM (or an older system DLL) stands in for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * One list for the three places that need it: REXSETUP / REXLDR rename the
  * import descriptors of an image at install time, and REXCORE answers

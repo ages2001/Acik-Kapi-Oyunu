@@ -1,6 +1,6 @@
 /*
  * shimapi248.c - RetroExtender shim, batch 248: NTDLL's empty functions of Windows 9x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 95's NTDLL.DLL exports fifteen functions that consist of a "ret":
  * no result, and eight of them take fewer arguments off the stack than their

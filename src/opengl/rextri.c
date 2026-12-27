@@ -1,7 +1,7 @@
 /*
  * rextri.c - RetroExtender OpenGL (OPENGL32.DLL): triangles through the
  *            rasteriser of REXDX (src/dx/dxras.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Mesa's software rasteriser works on every pixel in floating point as soon
  * as a triangle has two textures, or a texture and fog.  dxras.c does the same

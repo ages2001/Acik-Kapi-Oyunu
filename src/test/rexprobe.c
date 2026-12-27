@@ -1,6 +1,6 @@
 /*
  * rexprobe.c - REXPROBE.EXE: in-guest loader probe (test tool, not shipped)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     REXPROBE.EXE <logfile> <dll> [<dll> ...]
  *

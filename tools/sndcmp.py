@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """sndcmp.py - what is in a recording of DSTEST.EXE (or any sound)
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     sndcmp.py FILE.WAV [quiet=200] [gap=0.12]
     sndcmp.py -two A.WAV B.WAV       the same sound? (MP3TEST and another decoder)

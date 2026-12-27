@@ -1,6 +1,6 @@
 /*
  * shimapi35.c - RetroExtender shim: POWRPROF and the WinHTTP proxy functions
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * POWRPROF.DLL (Windows 2000).  Chromium's power monitor loads it (a delay
  * import: the delay helper ends the program when the DLL is missing - seen

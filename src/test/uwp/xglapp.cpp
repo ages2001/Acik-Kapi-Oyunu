@@ -1,5 +1,5 @@
 // xglapp.cpp - a packaged program that draws with OpenGL ES into a SwapChainPanel of a XAML page
-// by ages2001
+// by the Retro Driver Consortium (initial development: ages2001)
 //
 // The way cocos2d-x's Windows 10 programs work: the page's panel gets a swap
 // chain through ANGLE when it is loaded, a work item of the thread pool draws

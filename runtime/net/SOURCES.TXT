@@ -1,4 +1,4 @@
-REXNET.DLL - Internet, TLS, certificates and CryptoAPI for Windows versions without them (RetroExtender, by ages2001)
+REXNET.DLL - Internet, TLS, certificates and CryptoAPI for Windows versions without them (RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
 
 Built by tools/mknet.sh from:
 

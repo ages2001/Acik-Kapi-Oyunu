@@ -1,6 +1,6 @@
 /*
  * shimapi346.c - RetroExtender shim, batch 346: DPI awareness of processes, threads and windows
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 10 keeps for every thread how its windows look at the resolution of
  * a monitor.  Here nothing is ever scaled, so the answer changes no picture;

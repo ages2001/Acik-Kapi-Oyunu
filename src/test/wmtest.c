@@ -1,7 +1,7 @@
 /*
  * wmtest.c - WMTEST: a Windows Media file read the way a game plays the
  *            player's own music (WMVCORE.DLL)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   WMTEST FILE [/log:FILE] [/out:FILE.WAV] [/play] [/rate:HZ] [/ch:N] [/bits:N]
  *               [/from:MS] [/len:MS] [/async] [/clock] [/pause] [/packed]

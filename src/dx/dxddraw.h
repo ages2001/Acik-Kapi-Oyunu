@@ -1,6 +1,6 @@
 /*
  * dxddraw.h - RetroExtender DirectX: DirectDraw objects, as ddraw.c and d3d7.c share them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #ifndef DXDDRAW_H
 #define DXDDRAW_H

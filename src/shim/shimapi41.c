@@ -1,7 +1,7 @@
 /*
  * shimapi41.c - RetroExtender shim: LoadImage where USER32 has none (NT 3.1),
  *               icons of every colour depth, LookupIconIdFromDirectoryEx
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * LoadImage came with Windows 95 / NT 3.51.  Programs load their window and
  * tray icons from .ico files with it (LR_LOADFROMFILE: Electron's

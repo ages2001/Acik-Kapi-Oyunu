@@ -1,6 +1,6 @@
 /*
  * rexlog.c - lightweight logging
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Uses the raw Win32 file API (not the CRT) so it is safe to call from the
  * injected core early during process start, before the CRT is initialised.

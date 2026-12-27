@@ -1,6 +1,6 @@
 /*
  * shimapi119.c - RetroExtender shim, batch 119: what WPF asks the system for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   NtSecureConnectPort (Windows 2000)   connects to a local procedure call port
  *       and lets the kernel check who has made it: NtConnectPort, which every NT

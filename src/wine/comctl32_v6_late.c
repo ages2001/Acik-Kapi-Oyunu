@@ -1,6 +1,6 @@
 /*
  * comctl32_v6_late.c - what COMCTL32 6 (Wine) takes from other DLLs, found at the first call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * UXTHEME is not there before Windows XP: OpenThemeData gives nothing then,
  * and the controls draw themselves the classic way.  WINMM (animations) and

@@ -1,7 +1,7 @@
 /*
  * shimapi47.c - RetroExtender shim: ANSI string, path and registry helpers
  *               of SHLWAPI, and BuildExplicitAccessWithName
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SHLWAPI came with Internet Explorer 4: Windows 95 and Windows NT 3.x / 4.0
  * without it have none, and the copy of Windows 98 (first edition) lacks

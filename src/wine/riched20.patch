@@ -1,4 +1,4 @@
-riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched20, LGPL 2.1 or later
+riched20.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/riched20, LGPL 2.1 or later
 
 * editor.c: WM_SETFONT is no step to undo: EM_SETTEXTMODE failed after it.
 * editor.c: fields (\field) of RTF show their result.  A link written by Word was left out with its text
@@ -11,7 +11,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
 
 --- a/editor.c
 +++ b/editor.c
-@@ -1670,6 +1670,11 @@
+ages2001 -1670,6 +1670,11 ages2001
        RTFSetDestinationCallback(&parser, rtfPict, ME_RTFReadPictGroup);
        RTFSetDestinationCallback(&parser, rtfObject, ME_RTFReadObjectGroup);
        RTFSetDestinationCallback(&parser, rtfParNumbering, ME_RTFReadParnumGroup);
@@ -23,7 +23,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
        if (!parser.editor->bEmulateVersion10) /* v4.1 */
        {
          RTFSetDestinationCallback(&parser, rtfNoNestTables, RTFSkipGroup);
-@@ -2148,7 +2153,7 @@
+ages2001 -2148,7 +2153,7 ages2001
  
      if (!editor->bHideSelection) ME_InvalidateSelection( editor );
      end = set_selection_cursors( editor, to, from );
@@ -32,7 +32,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      if (!editor->bHideSelection) ME_InvalidateSelection( editor );
      update_caret( editor );
      ME_Repaint( editor );
-@@ -3288,7 +3293,12 @@
+ages2001 -3288,7 +3293,12 ages2001
  /* Messages specific to Richedit controls */
  
    case EM_STREAMIN:
@@ -46,7 +46,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
    case EM_STREAMOUT:
     return ME_StreamOut(editor, wParam, (EDITSTREAM *)lParam);
    case EM_EMPTYUNDOBUFFER:
-@@ -3582,7 +3592,7 @@
+ages2001 -3582,7 +3592,7 ages2001
      return len;
    }
    case EM_SCROLLCARET:
@@ -55,7 +55,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      return 0;
    case WM_SETFONT:
    {
-@@ -3602,8 +3612,14 @@
+ages2001 -3602,8 +3612,14 ages2001
      ITextHost_TxReleaseDC(editor->texthost, hDC);
      if (editor->mode & TM_RICHTEXT) {
        ME_Cursor start;
@@ -70,7 +70,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      }
      ME_SetDefaultCharFormat(editor, &fmt);
  
-@@ -3942,6 +3958,7 @@
+ages2001 -3942,6 +3958,7 ages2001
      break;
    case WM_SETFOCUS:
      editor->bHaveFocus = TRUE;
@@ -80,7 +80,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      ITextHost_TxNotify( editor->texthost, EN_SETFOCUS, NULL );
 --- a/editor.h
 +++ b/editor.h
-@@ -241,6 +241,7 @@
+ages2001 -241,6 +241,7 ages2001
  void ME_Repaint(ME_TextEditor *editor);
  void ME_RewrapRepaint(ME_TextEditor *editor);
  void ME_UpdateRepaint(ME_TextEditor *editor, BOOL update_now);
@@ -90,7 +90,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
  BOOL ME_SetZoom(ME_TextEditor *editor, int numerator, int denominator);
 --- a/editstr.h
 +++ b/editstr.h
-@@ -428,6 +428,7 @@
+ages2001 -428,6 +428,7 ages2001
    BOOL AutoURLDetect_bEnable;
    WCHAR password_char;
    BOOL bHaveFocus;
@@ -100,7 +100,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
    int imeStartIndex;
 --- a/paint.c
 +++ b/paint.c
-@@ -139,7 +139,7 @@
+ages2001 -139,7 +139,7 ages2001
      ME_UpdateScrollBar(editor);
  
    /* Ensure that the cursor is visible */
@@ -109,7 +109,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
  
    update_caret( editor );
  
-@@ -1207,6 +1207,15 @@
+ages2001 -1207,6 +1207,15 ages2001
    }
  }
  
@@ -127,7 +127,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
    ME_Run *run = cursor->run;
 --- a/richole.c
 +++ b/richole.c
-@@ -81,6 +81,12 @@
+ages2001 -81,6 +81,12 ages2001
  
      hr = LoadRegTypeLib(&LIBID_tom, 1, 0, LOCALE_SYSTEM_DEFAULT, &tl);
      if (FAILED(hr)) {
@@ -142,7 +142,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      }
 --- a/style.c
 +++ b/style.c
-@@ -164,6 +164,9 @@
+ages2001 -164,6 +164,9 ages2001
    COPY_STYLE_ITEM(CFM_CHARSET, bCharSet);
    COPY_STYLE_ITEM(CFM_COLOR, crTextColor);
    COPY_STYLE_ITEM_MEMCPY(CFM_FACE, szFaceName);
@@ -154,7 +154,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
    COPY_STYLE_ITEM(CFM_OFFSET, yOffset);
 --- a/txthost.c
 +++ b/txthost.c
-@@ -45,6 +45,8 @@
+ages2001 -45,6 +45,8 ages2001
      unsigned int use_set_rect : 1;
      unsigned int use_back_colour : 1;
      unsigned int defer_release : 1;
@@ -163,7 +163,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      PARAFORMAT2 para_fmt;
      DWORD props, scrollbars, event_mask;
      RECT client_rect, set_rect;
-@@ -116,6 +118,8 @@
+ages2001 -116,6 +118,8 ages2001
      host_init_props( texthost );
      texthost->event_mask = 0;
      texthost->use_set_rect = 0;
@@ -172,7 +172,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      SetRectEmpty( &texthost->set_rect );
      GetClientRect( hwnd, &texthost->client_rect );
      texthost->use_back_colour = 0;
-@@ -362,7 +366,8 @@
+ages2001 -362,7 +366,8 ages2001
      {
          *rect = host->client_rect;
          if (host->client_edge) rect->top += 1;
@@ -182,7 +182,7 @@ riched20.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/riched2
      }
      else *rect = host->set_rect;
  
-@@ -1448,6 +1453,22 @@
+ages2001 -1448,6 +1453,22 ages2001
          }
          ITextServices_OnTxPropertyBitsChange( host->text_srv, TXTBIT_CLIENTRECTCHANGE, 0 );
          break;

@@ -1,6 +1,6 @@
 /*
  * shimapi213.c - RetroExtender shim, batch 213: volumes by name
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 2000's mount manager gives every volume a name of its own
  * ("\\?\Volume{GUID}\"), lists the volumes and says on which drive letters and

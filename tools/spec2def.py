@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """spec2def.py FILE.spec DLLNAME NM OUT.def OBJ... - the exports of a Wine module as a linker's .def file
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
 A Wine .spec file lists a DLL's exports: "@ stdcall Name(args) [implementation]", with an ordinal or "@", flags
 (-private, -noname, -arch=..., -ordinal) and stubs.  Written are the ones OBJ define, under their plain names (the

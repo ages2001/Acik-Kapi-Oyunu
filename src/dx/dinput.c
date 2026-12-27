@@ -1,6 +1,6 @@
 /*
  * dinput.c - RetroExtender DirectX: DirectInput 1 to 8, keyboard, mouse, joysticks
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Where the input comes from: hooks on the thread of the program's window see
  * every key and mouse message when the program takes it from its queue - with

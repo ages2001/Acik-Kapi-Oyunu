@@ -1,6 +1,6 @@
 /*
  * shimapi17.c - REXSHIM batch 17: DIB sections for Windows NT 3.1
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CreateDIBSection (NT 3.5 / Windows 95) gives a program a bitmap whose
  * pixels it can read and write directly while GDI draws into the very same

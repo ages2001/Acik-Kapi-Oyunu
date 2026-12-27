@@ -1,5 +1,5 @@
 /* rexmedia.rc - REXMEDIA.DLL: version, registration script
-   by ages2001 */
+   by the Retro Driver Consortium (initial development: ages2001) */
 #include <windows.h>
 
 1 VERSIONINFO
@@ -12,7 +12,7 @@ BEGIN
     BEGIN
         BLOCK "040904E4"
         BEGIN
-            VALUE "CompanyName", "ages2001"
+            VALUE "CompanyName", "Retro Driver Consortium"
             VALUE "FileDescription", "RetroExtender: media formats and codecs (Wine, FFmpeg)"
             VALUE "FileVersion", "1.0"
             VALUE "InternalName", "REXMEDIA"

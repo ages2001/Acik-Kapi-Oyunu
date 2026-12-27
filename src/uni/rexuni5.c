@@ -1,7 +1,7 @@
 /*
  * rexuni5.c - REXUNI.DLL batch 5: common controls in both directions, and
  *             dialog procedures
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 95's comctl32 (4.00) knows only the ANSI forms of the common-control
  * messages and notifications.  A Unicode program sends LVM_INSERTITEMW,

@@ -1,6 +1,6 @@
 /*
  * rexstr.c - small string / path helpers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <string.h>
 #include <ctype.h>

@@ -1,6 +1,6 @@
 /*
  * shimapi325.c - RetroExtender shim, batch 325: ATA commands for a disk - IDENTIFY and S.M.A.R.T.
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs that show a disk's health (CrystalDiskInfo, BOOTICE, HWiNFO) send
  * ATA commands to "\\.\PhysicalDriveN" in one of five wrappings, and a system

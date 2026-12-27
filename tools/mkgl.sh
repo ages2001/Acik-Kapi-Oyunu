@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mkgl.sh - build OPENGL32.DLL, the software OpenGL for Windows versions that
 # have none (NT 3.1, NT 3.5, Windows 95 before OSR 2)
-# by ages2001
+# by the Retro Driver Consortium (initial development: ages2001)
 #
 #   tools/mkgl.sh [RUNTIME_DIR]      (default: runtime)
 #

@@ -1,5 +1,5 @@
 /* fmttest.c - FormatMessageW: wide inserts, widths, WININET's texts (src/uni/rexuni3.c, src/shim/shimapi103.c)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  * FMTTEST [file]: a line for each check, "ok" or what came */
 #include <windows.h>
 #include <stdio.h>

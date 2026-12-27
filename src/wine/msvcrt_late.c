@@ -1,7 +1,7 @@
 /*
  * msvcrt_late.c - what Wine's MSVCRT.DLL has only as a name, or finds at the
  *                 first call
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * USER32 and ADVAPI32 are not loaded with the runtime (a console program or a
  * service needs neither): the message box of abort() and rand_s() find their

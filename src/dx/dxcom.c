@@ -1,6 +1,6 @@
 /*
  * dxcom.c - RetroExtender DirectX: the class objects, for CoCreateInstance
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs may create DirectDraw, DirectSound and DirectInput as COM classes.
  * With DirectX installed the registry names its DLLs for them; without it

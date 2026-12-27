@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkrexui.py - runtime/fonts/REXUI*.TTF: the stand-in for Segoe UI
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/mkrexui.py FOLDER     (FOLDER: selawk*.ttf of Selawik 1.01,
         https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip)

@@ -2,7 +2,7 @@
  * RetroExtender - REXSHIM: Winsock 2 on systems that have Winsock 1.1 only
  * (Windows NT 3.x, Windows 95 without the Winsock 2 update).
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms of the GNU General Public License version 2 as published

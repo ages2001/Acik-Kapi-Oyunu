@@ -1,6 +1,6 @@
 /*
  * shimapi195.c - RetroExtender shim: the list of unloaded DLLs
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * RtlGetUnloadEventTrace (Windows XP), RtlGetUnloadEventTraceEx (Vista):
  *   where NTDLL keeps no record of unloaded DLLs the list is an empty one -

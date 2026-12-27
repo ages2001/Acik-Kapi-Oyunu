@@ -1,7 +1,7 @@
 /*
  * shimapi241.c - RetroExtender shim, batch 241: the shell's icon lists for the
  *                common controls programs get from RetroExtender
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SHGetFileInfo(SHGFI_SYSICONINDEX) answers with the shell's own image list,
  * made by the system's COMCTL32.  Where that is too old for today's programs

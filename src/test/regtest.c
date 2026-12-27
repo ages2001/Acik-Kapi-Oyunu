@@ -1,4 +1,4 @@
-/* regtest.c - RetroExtender (REX) by ages2001, GPL-2.0
+/* regtest.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
  * A window procedure that does not give ebx, esi and edi back.  Windows 2000
  * and later keep them around every window procedure, NT 3.1's USER32 lives on
  * them.  Run it through REXLDR; without it NT 3.1 ends the program. */

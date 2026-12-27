@@ -2,7 +2,7 @@
  * shimapi55.c - RetroExtender shim: WLDAP32 for systems without an LDAP
  *               client (Windows NT 3.x, Windows 95 without the directory
  *               services client), and CertFreeCertificateChainEngine
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Programs built with libcurl import WLDAP32 by ordinal for ldap:// URLs
  * (Notepad++'s updater GUP.EXE, many download clients).  Where the system

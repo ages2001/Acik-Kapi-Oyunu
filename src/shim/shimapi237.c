@@ -1,6 +1,6 @@
 /*
  * shimapi237.c - RetroExtender shim, batch 237: the screen as Windows 7 describes it, the shell's stock icons, the newer print dialog
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   user32    GetDisplayConfigBufferSizes QueryDisplayConfig DisplayConfigGetDeviceInfo
  *             DisplayConfigSetDeviceInfo SetDisplayConfig

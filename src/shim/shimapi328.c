@@ -1,6 +1,6 @@
 /*
  * shimapi328.c - RetroExtender shim, batch 328: the CryptoAPI provider with AES and SHA-256 beside the system's
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * PROV_RSA_AES (24), the provider with AES and SHA-256, came with Windows XP.
  * Windows 98, ME, NT 4.0 and 2000 have a CryptoAPI and answer "provider type

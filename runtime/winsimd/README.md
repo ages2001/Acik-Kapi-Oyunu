@@ -1,10 +1,18 @@
-# WINSIMD 1.3
+# WINSIMD 1.4
 
 A CPU SIMD-enabling driver for **Windows NT 3.1 / 3.5x / 4.0 / 2000 / XP** (i386),
 **Windows XP x64** (amd64) and **Windows 95 / 98 / ME**. When the processor
 supports them, it makes MMX / SSE..SSE4.2 / AVX / AVX2 / AVX-512 usable without
 conflicting with what the OS already does. Since 1.2 it also keeps those
 registers correct across thread switches where the OS does not.
+
+## New in 1.4
+
+* **No more STOP 0x7F on NT 3.1** when a program runs with unmasked SSE
+  exceptions: CR4.OSXMMEXCPT stays off where the system has no handler for
+  vector 19. The program gets an illegal instruction exception instead.
+* The context guard leaves half of the free nonpaged pool to others on small
+  machines.
 
 ## New in 1.3
 

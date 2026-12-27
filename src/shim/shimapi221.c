@@ -1,6 +1,6 @@
 /*
  * shimapi221.c - RetroExtender shim, batch 221: environment variables that are missing, and ones that are empty
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  GetEnvironmentVariableA/W SetEnvironmentVariableA/W
  *

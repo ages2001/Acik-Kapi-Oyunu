@@ -1,6 +1,6 @@
 /*
  * shimapi320.c - RetroExtender shim, batch 320: the tree of this computer's devices
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * See rexdevs.h.  A node is a device; its number stays the same as long as the
  * process lives, also when the device goes and comes back.  A device is known

@@ -1,6 +1,6 @@
 /*
  * shimapi347.c - REXSHIM batch 347: image lists of the common controls 6
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * ImageList_WriteEx, ImageList_ReadEx and HIMAGELIST_QueryInterface came with
  * COMCTL32 6 (Windows XP).  Delphi programs take ImageList_WriteEx when it is

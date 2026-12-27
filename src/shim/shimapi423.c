@@ -1,6 +1,6 @@
 /*
  * shimapi423.c - RetroExtender shim, batch 423: small functions of Windows 10 that packaged programs import
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  GetIntegratedDisplaySize (Windows 10): the diagonal of a
  *             built-in screen in inches.  Windows Calculator (2016) imports

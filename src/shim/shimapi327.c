@@ -1,6 +1,6 @@
 /*
  * shimapi327.c - RetroExtender shim, batch 327: two lists of devices, the system's and REXSHIM's
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Windows 98, ME and NT 4.0 have a SETUPAPI.DLL and a CFGMGR32.DLL, but no
  * list of disks, volumes or USB devices in them: 98 and ME know the

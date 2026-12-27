@@ -1,7 +1,7 @@
 /*
  * shimapi247.c - RetroExtender shim, batch 247: small answers of Windows 95 / 98
  *                / ME that programs for Windows NT do not expect
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GetUserNameA                nobody logged on: src/common/rexuser.h
  *   GetLogicalDriveStringsA     Windows 95 answers "c:\", Windows NT "C:\": disk

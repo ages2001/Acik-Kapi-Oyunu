@@ -1,6 +1,6 @@
 /*
  * rtworkq_late.c - functions of later Windows versions RTWORKQ.DLL asks for
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * CoIncrementMTAUsage is Windows 8's: REXSHIM.DLL has it, and REXCORE's
  * GetProcAddress finds it there under OLE32's name (in Wine it is COMBASE's).

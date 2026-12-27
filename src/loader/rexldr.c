@@ -1,6 +1,6 @@
 /*
  * rexldr.c - REXLDR.EXE : the RetroExtender launcher
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * REXLDR <target.exe> [arguments...]
  *
@@ -32,7 +32,9 @@
 #include "rexcd.h"
 #include "rexosver.h"
 #include "rexinno.h"
+#include "rexkeep.h"
 #include "../setup/rexshort.h"
+#include "../setup/rexicon.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -1775,11 +1777,12 @@ static void note_start(const PROCESS_INFORMATION *pi)
 static rex_ini *g_prep_ini; static int g_prep_set, g_prep_force = 1, g_prep_auto = 1, g_prep_uni;
 /* put the finished file in place of the original in one step, so that no
  * other process ever finds half a file there */
+REX_KEEP(keep_name, char, WIN32_FIND_DATAA, FindFirstFileA, lstrlenA, lstrcmpiA)
 static int replace_file(const char *tmp, const char *path)
 {
-    typedef BOOL (WINAPI *MFE)(LPCSTR, LPCSTR, DWORD);
+    typedef BOOL (WINAPI *MFE)(LPCSTR, LPCSTR, DWORD); char kn[MAX_PATH];
     MFE mfe = (GetVersion() & 0x80000000UL) ? NULL : (MFE)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
-    if (mfe && mfe(tmp, path, 1 /* MOVEFILE_REPLACE_EXISTING */)) return 1;
+    if (mfe && mfe(tmp, keep_name(path, kn, MAX_PATH) ? kn : path, 1 /* MOVEFILE_REPLACE_EXISTING */)) return 1;   /* (rexkeep.h) */
     SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
     if (!DeleteFileA(path)) return 0;
     return MoveFileA(tmp, path);
@@ -2378,7 +2381,7 @@ again:
          * ERROR_NOACCESS (measured: Firefox 115 from Mozilla's installer on
          * NT 3.1, delay load of USER32.dll, c06d007e, no window) */
         static const struct { const char *dll, *fn; int argbytes; rex_tier_t max; } NT[] = {
-            { "mozglue.dll", "?DllBlocklist_Initialize@@YAXI@Z", 0, REX_TIER_NT35 },
+            { "mozglue.dll", "?DllBlocklist_Initializeages2001YAXI@Z", 0, REX_TIER_NT35 },
         };
         int i;
         if (app[0]) known_neuter(app, tmp, base, tier);      /* the program's description says it */
@@ -2740,8 +2743,13 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
     if (rex_detect_shell(rex_detect_tier()) == REX_SHELL_PROGMAN) {
         char cmd[MAX_PATH * 2 + 8]; const char *q1 = strchr(self, ' ') ? "\"" : "", *q2 = strchr(target, ' ') ? "\"" : "";
         wsprintfA(cmd, "%s%s%s %s%s%s", q1, self, q1, q2, target, q2);
-        /* Program Manager cannot read 32 bit icons: RetroExtender's 16 colour one */
-        rex_path_join(instdir, "REX16.ICO", ico, MAX_PATH);
+        /* Program Manager cannot read 32 bit icons: the program's own in 16 colours (rexicon.h), else RetroExtender's */
+        {   char dir[MAX_PATH]; const char *c; DWORD k = 2166136261UL;
+            for (c = target; *c; c++) k = (k ^ (BYTE)(*c >= 'a' && *c <= 'z' ? *c - 32 : *c)) * 16777619UL;
+            rex_path_join(instdir, "ICONS", dir, MAX_PATH); CreateDirectoryA(dir, NULL);
+            wsprintfA(ico, "%s\\%08lX.ICO", dir, k);
+        }
+        if (!rex_icon_file(target, ico)) rex_path_join(instdir, "REX16.ICO", ico, MAX_PATH);
         if (GetFileAttributesA(ico) == 0xFFFFFFFF) rex_strlcpy(ico, self, MAX_PATH);
         if (rex_progman_begin("RetroExtender")) { rex_progman_additem(cmd, name, ico, 0); rex_progman_end(); }
     } else {

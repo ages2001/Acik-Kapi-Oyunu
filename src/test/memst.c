@@ -1,4 +1,4 @@
-/* memst.c - RetroExtender (REX) by ages2001, GPL-2.0: the machine's memory and page file, in KB */
+/* memst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0: the machine's memory and page file, in KB */
 #include <windows.h>
 #include <stdio.h>
 int main(void)

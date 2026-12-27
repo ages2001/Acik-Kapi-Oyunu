@@ -1,6 +1,6 @@
 /*
  * wrtvis.c - RetroExtender's Windows Runtime: Windows.UI.Composition, as far as XAML programs use it
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Visuals, brushes and property sets are kept as they are asked for, but there
  * is no engine of moving layers behind them: an animation is at its end at

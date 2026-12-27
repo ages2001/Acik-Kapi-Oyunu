@@ -1,6 +1,6 @@
 /*
  * rexsbcs.h - the one-byte code pages, for systems that do not have them
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Made by tools/mksbcs.py; do not edit.  20127 (ASCII) has no table: its
  * upper half is empty.  With REXSBCS_NAMES only the list of the pages.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """mkroots.py - Mozilla's list of root certificates, in the form REXNET.DLL carries
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 -I tools/mkroots.py certdata.txt OUT.BIN [CODEROOT.BIN]
 

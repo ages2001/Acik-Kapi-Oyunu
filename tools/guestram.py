@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """guestram.py - read a frozen (or running) 32-bit Windows guest from its RAM
 
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     python3 tools/guestram.py dump    QMP.sock RAM.bin [SIZE_MB]
     python3 tools/guestram.py mods    RAM.bin CR3

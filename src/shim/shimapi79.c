@@ -1,7 +1,7 @@
 /*
  * shimapi79.c - RetroExtender shim, batch 79: the rest of SHLWAPI's string,
  *               path, registry, URL and colour helpers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Where the system has no SHLWAPI.DLL (Windows NT 3.x, Windows 95 without
  * Internet Explorer 4) REX points the whole DLL at REXSHIM (rexdlls.h).

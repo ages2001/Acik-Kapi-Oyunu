@@ -1,6 +1,6 @@
 /*
  * gbbtest.c - RetroExtender probe: GetBitmapBits and SetBitmapBits of a DIB section
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * GBBTEST output-file
  *

@@ -1,6 +1,6 @@
 /*
  * shimapi331.c - RetroExtender shim, batch 331: where the pattern of an edit field begins
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A program answers WM_CTLCOLOREDIT / WM_CTLCOLORSTATIC of an edit field with a
  * brush, and the field paints its ground with it.  A brush made of a bitmap as

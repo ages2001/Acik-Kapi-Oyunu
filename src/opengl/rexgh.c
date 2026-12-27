@@ -1,7 +1,7 @@
 /*
  * rexgh.c - REXGH.DLL: four functions the newer Mesa (REXGAL3.DLL) takes
  *              from other libraries
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * That build of Mesa imports POSIX regular expressions (from libsystre, which
  * brings libtre, libintl and libiconv, 1.6 MB) and one function of zlib.  The

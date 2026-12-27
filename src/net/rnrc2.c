@@ -1,6 +1,6 @@
 /*
  * rnrc2.c - REXNET.DLL: RC2-CBC for old PKCS #12 files, on LibTomCrypt
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <stdlib.h>
 #include <string.h>

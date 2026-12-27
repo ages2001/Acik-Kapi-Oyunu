@@ -1,7 +1,7 @@
 /*
  * pstest.c - a wizard as MFC makes it: PropertySheet under a CBT hook that
  * takes over the window while it is being created
- * by ages2001 (RetroExtender)
+ * by the Retro Driver Consortium (initial development: ages2001) (RetroExtender)
  *
  *   PSTEST [0|1|2|3 ...]   0: no hook, 1: a hook that only looks, 2: one that
  *   replaces the window procedure as MFC does, 3: as 2, a plain dialog instead

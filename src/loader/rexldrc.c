@@ -1,6 +1,6 @@
 /*
  * rexldrc.c - REXLDR.COM: REXLDR for a command prompt
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   REXLDR java -version            typed at a command prompt
  *   REXLDR javac Hello.java > log   output, input and exit code as usual

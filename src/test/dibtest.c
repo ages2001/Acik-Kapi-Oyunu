@@ -2,7 +2,7 @@
  * dibtest.c - DIBTEST.EXE: drawing on DIB sections, to compare REXSHIM's
  *             emulation (src/shim/shimapi17.c, AlphaBlend in shimapi12.c)
  *             with a real GDI
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   DIBTEST FILE N [REXSHIM.DLL]   N random steps (copies with and without a
  *                                  raster operation, blends, pictures of 1 to 32

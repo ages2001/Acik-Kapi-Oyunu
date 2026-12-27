@@ -1,7 +1,7 @@
 /*
  * shimapi200.c - RetroExtender shim, batch 200: waiting on an address, synchronisation
  * barriers, interrupt times, failing fast
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Found by tools/apiscan.py over the program corpus (docs/CORPUS.md).  Rust's
  * standard library, Go, .NET and the C++ library of Visual C++ 2019 and later

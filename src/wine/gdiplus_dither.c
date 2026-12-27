@@ -1,6 +1,6 @@
 /*
  * gdiplus_dither.c - GDI+ pictures, gradients and transparent colours on displays of 16 and 256 colours
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Whatever GDI+ computes pixel by pixel goes to the screen through
  * GdiAlphaBlend.  On a display with a palette GDI then takes the nearest

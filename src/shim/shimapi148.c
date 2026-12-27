@@ -1,7 +1,7 @@
 /*
  * shimapi148.c - RetroExtender shim, batch 148: a character the font does not
  *                have, taken from another font (Windows NT 3.x and 4.0)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * The bitmap fonts of NT 3.x (MS Sans Serif, MS Serif, System) hold the
  * characters 20h - FFh and nothing else, not even the bullet, the dash and

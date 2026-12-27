@@ -1,6 +1,6 @@
 /*
  * shimapi225.c - RetroExtender shim, batch 225: a console's colours and popups
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   kernel32  GetConsoleScreenBufferInfoEx SetConsoleScreenBufferInfoEx   (Windows Vista)
  *             GetConsoleInputExeNameA/W SetConsoleInputExeNameA/W         (Windows XP)

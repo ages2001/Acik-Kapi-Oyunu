@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkpropk.py - src/shim/propkeys.h: the names of Windows' properties and their keys
-by ages2001
+by the Retro Driver Consortium (initial development: ages2001)
 
     tools/mkpropk.py PROPKEY.H...
 
@@ -25,7 +25,7 @@ for f in sys.argv[1:]:
         keys.setdefault(g, {}).setdefault(v[11], m.group(1).replace("_", "."))
         # (names whose own words hold an underscore do not exist among them)
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-o = ["/* propkeys.h - the names of Windows' properties and their keys", " * by ages2001 - made by tools/mkpropk.py (names from the PKEY_ constants of Wine's and mingw-w64's propkey.h, LGPL) */",
+o = ["/* propkeys.h - the names of Windows' properties and their keys", " * by the Retro Driver Consortium (initial development: ages2001) - made by tools/mkpropk.py (names from the PKEY_ constants of Wine's and mingw-w64's propkey.h, LGPL) */",
      "static const struct { G239 f; const char *n; } PROPKEYS[] = {"]
 n = 0
 for g, d in sorted(keys.items()):

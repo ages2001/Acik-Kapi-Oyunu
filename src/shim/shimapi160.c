@@ -1,7 +1,7 @@
 /*
  * shimapi160.c - RetroExtender shim, batch 160: version resources read from
  *                the file itself
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * VERSION.DLL of Windows NT 3.1 loads a file as a program image
  * (LoadLibraryEx with DONT_RESOLVE_DLL_REFERENCES) to read its version

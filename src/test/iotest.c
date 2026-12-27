@@ -1,6 +1,6 @@
 /*
  * iotest.c - RetroExtender guest probe: transfers on a completion port, cancelling them (batch 57)
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *     IOTEST.EXE OUT [REXSHIM.DLL]
  */

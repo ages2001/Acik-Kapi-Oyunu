@@ -1,7 +1,7 @@
 /*
  * shimapi364.c - REXSHIM batch 364: SendMessageTimeout without a place for the
  *                answer on Windows NT 3.x
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A program that does not want the answer gives NULL.  NT 3.1's USER32 writes
  * it all the same, to address 0 (USER32+1E2CEh, read and seen: PowerPoint

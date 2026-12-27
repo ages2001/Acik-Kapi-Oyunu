@@ -1,7 +1,7 @@
 /*
  * qcap_late.c - Video for Windows, looked for when QCAP.DLL compresses
  *               pictures; no filter for capture devices
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Wine's capture filter works with the Linux system below it (v4l.c,
  * vfwcapture.c are left out: qcap.skip).  Windows NT 3.x has no AVICAP32.DLL,

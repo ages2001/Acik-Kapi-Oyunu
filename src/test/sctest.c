@@ -1,7 +1,7 @@
 /*
  * sctest.c - RetroExtender probe: how the system's string comparison orders
  *            blanks and control characters
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * SCTEST output-file [s]
  *

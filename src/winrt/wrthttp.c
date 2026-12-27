@@ -1,6 +1,6 @@
 /*
  * wrthttp.c - RetroExtender's Windows Runtime: Windows.Web.Http
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * HttpClient, its requests, answers, contents and headers, on WinHTTP (the
  * system's own, or REXNET.DLL's by way of REXSHIM).  Redirections and cookies

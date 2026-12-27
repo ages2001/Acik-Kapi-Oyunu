@@ -1,6 +1,6 @@
 /*
  * wrtvexp.c - RetroExtender's Windows Runtime: Windows.UI.Composition, values that follow others; shapes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * An expression ("ColorRGB(_theme.Foreground.W, ...)", "_.Progress") is kept
  * with what it refers to and worked out whenever its value is asked for, so a

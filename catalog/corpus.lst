@@ -1,5 +1,5 @@
 ; corpus.lst - the programs of catalog/CORPUS.TXT and where their makers give them away
-; by ages2001
+; by the Retro Driver Consortium (initial development: ages2001)
 ;
 ; id | name | version | kind | URL [| option=value]
 ;   only=REGEX        only images whose path matches

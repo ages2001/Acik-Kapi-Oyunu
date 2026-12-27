@@ -1,6 +1,6 @@
 /*
  * glcmp.c - GLCMP.EXE: random OpenGL scenes, to compare two rasterisers
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   GLCMP FILE N [FIRST]     N scenes of 160 x 120, each picture (RGBA), depth
  *                            and stencil into FILE, their states into FILE.txt

@@ -1,6 +1,6 @@
 /*
  * shimapi201.c - RetroExtender shim, batch 201: the thread pool of Windows Vista, whole
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Until now REXSHIM had work, timer and wait objects only, each armed timer
  * and each wait with a thread of its own; pools, cleanup groups and I/O

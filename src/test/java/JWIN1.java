@@ -5,7 +5,7 @@ import java.awt.image.*;
 
 /**
  * JWIN1 - a window with the system's own controls (AWT, class file level 1.1, Java 1.1.8 to 21).
- * by ages2001 - RetroExtender test program, GPL-2.0
+ * by the Retro Driver Consortium (initial development: ages2001) - RetroExtender test program, GPL-2.0
  *
  * java JWIN1 : the window; its File menu has the file dialogs, the clipboard, printing, a dialog and the fonts
  */

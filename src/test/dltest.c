@@ -1,6 +1,6 @@
 /*
  * dltest.c - RetroExtender probe: what a program's dialog becomes
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * DLTEST output-file program.exe dialog-id [s]
  *

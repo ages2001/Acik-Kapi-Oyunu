@@ -1,11 +1,11 @@
-windowscodecs.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/windowscodecs, LGPL 2.1 or later
+windowscodecs.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/windowscodecs, LGPL 2.1 or later
 
 * libtiff.c: its messages went to Wine's debug channels, which are not here.
 * windowscodecs.spec: the five functions of src/wine/windowscodecs_late.c.
 
 --- a/libtiff.c	2026-12-22 14:42:41.761590196 +0300
 +++ b/libtiff.c	2026-12-22 14:42:41.834962976 +0300
-@@ -38,16 +38,11 @@
+ages2001 -38,16 +38,11 ages2001
  
  static void tiff_error_handler( const char *module, const char *format, va_list args )
  {
@@ -25,7 +25,7 @@ windowscodecs.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/wi
  static tsize_t tiff_stream_read(thandle_t client_data, tdata_t data, tsize_t size)
 --- a/windowscodecs.spec	2026-12-22 14:47:14.241182967 +0300
 +++ b/windowscodecs.spec	2026-12-22 14:47:14.332622297 +0300
-@@ -2,8 +2,8 @@
+ages2001 -2,8 +2,8 ages2001
  @ stdcall -private DllGetClassObject(ptr ptr ptr)
  @ stdcall -private DllRegisterServer()
  @ stdcall -private DllUnregisterServer()
@@ -36,7 +36,7 @@ windowscodecs.patch - changes of RetroExtender (ages2001) to Wine 11.0's dlls/wi
  @ stdcall IPropertyBag2_Write_Proxy(ptr long ptr ptr)
  @ stdcall IWICBitmapClipper_Initialize_Proxy(ptr ptr ptr) IWICBitmapClipper_Initialize_Proxy_W
  @ stdcall IWICBitmapCodecInfo_DoesSupportAnimation_Proxy(ptr ptr) IWICBitmapCodecInfo_DoesSupportAnimation_Proxy_W
-@@ -109,10 +109,10 @@
+ages2001 -109,10 +109,10 ages2001
  @ stdcall WICCreateBitmapFromSectionEx(long long ptr long long long long ptr)
  @ stdcall WICCreateColorContext_Proxy(ptr ptr)
  @ stdcall WICCreateImagingFactory_Proxy(long ptr)

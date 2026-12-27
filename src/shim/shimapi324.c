@@ -1,6 +1,6 @@
 /*
  * shimapi324.c - RetroExtender shim, batch 324: the disk control codes of Windows 2000 and later
- * by ages2001
+ * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Disk tools ask DeviceIoControl for what Windows NT 3.x and 4.0 have under
  * other codes or not at all.  When the system refuses one of these codes, the
