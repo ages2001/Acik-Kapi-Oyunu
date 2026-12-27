@@ -166,3 +166,4 @@ zeroread ws2_32.lib
 envempty
 bigio
 apndtst
+delwrite

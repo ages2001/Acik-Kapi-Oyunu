@@ -1020,6 +1020,7 @@ void rexsh_mask_closed(HANDLE h);
 void rexsh_afd_close(HANDLE h);
 void rexsh_usb_closed(HANDLE h);
 int rexsh_kept(HANDLE h);
+void rexsh_delmark_close(HANDLE h);                      /* shimapi207.c */
 REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r;
@@ -1029,7 +1030,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
-    ap26_drop(h);
+    ap26_drop(h); rexsh_delmark_close(h);
     rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {

@@ -276,6 +276,34 @@ static LONG moved207(HANDLE h, BOOL over, HANDLE root, const WCHAR *name, int c)
     if (nt.s) HeapFree(GetProcessHeap(), 0, nt.s);
     return st;
 }
+/* A file marked for deletion (FileDispositionInfo).  Windows NT 3.1 refuses
+ * everything with its handle from then on, STATUS_DELETE_PENDING, taking the mark
+ * away as well (measured, src/test/delwrite.c); later systems go on with it until
+ * it is closed.  A file writer that marks first, so that nothing is left behind
+ * when it is interrupted, and takes the mark away at the end (Chrome's set-up)
+ * wrote nothing there.  On Windows NT 3.x the mark is kept here and given to the
+ * system when the handle is closed, or the process ends (shimapi26.c, 370). */
+#define DEL207 64
+static HANDLE g_del207[DEL207]; static LONG g_ndel207;
+static int mark207(HANDLE h, int on, LONG *st)
+{
+    BY_HANDLE_FILE_INFORMATION fi; DWORD acc = 0; int i; IOSB207 io; typedef LONG (NTAPI *Q)(HANDLE, void *, void *, ULONG, int); Q q; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    for (i = 0; i < DEL207; i++) if (h && g_del207[i] == h) { if (!on) { g_del207[i] = NULL; InterlockedDecrement(&g_ndel207); } *st = 0; return 1; }
+    if (!on || GetFileType(h) != FILE_TYPE_DISK || !(GetFileInformationByHandle)(h, &fi) || (fi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    if (fi.dwFileAttributes & FILE_ATTRIBUTE_READONLY) { *st = (LONG)0xC0000121UL; return 1; }                   /* STATUS_CANNOT_DELETE */
+    q = (Q)rexl_proc("NTDLL.DLL", "NtQueryInformationFile");
+    if (q && q(h, &io, &acc, 4, 8) >= 0 && !(acc & DELETE)) { *st = (LONG)0xC0000022UL; return 1; }
+    for (i = 0; i < DEL207; i++) if (!g_del207[i] && !InterlockedExchange((LONG *)&g_del207[i], (LONG)(LONG_PTR)h)) { InterlockedIncrement(&g_ndel207); *st = 0; return 1; }
+    return 0;
+}
+void rexsh_delmark_close(HANDLE h)
+{
+    int i; BYTE yes = 1; DWORD e;
+    if (g_ndel207 <= 0 || !h) return;
+    for (i = 0; i < DEL207; i++) if (g_del207[i] == h) { g_del207[i] = NULL; InterlockedDecrement(&g_ndel207); e = GetLastError(); set207(h, &yes, 1, 13); SetLastError(e); return; }
+}
+void rexsh_delmark_all(void) { int i; if (g_ndel207 > 0) for (i = 0; i < DEL207; i++) if (g_del207[i]) rexsh_delmark_close(g_del207[i]); }
 REXAPI BOOL WINAPI rex_SetFileInformationByHandle(HANDLE h, int cls, LPVOID buf, DWORD size)
 {
     PGI f = (PGI)rexl_proc("KERNEL32.DLL", "SetFileInformationByHandle"); BYTE *b = (BYTE *)buf; int i;
@@ -306,7 +334,7 @@ REXAPI BOOL WINAPI rex_SetFileInformationByHandle(HANDLE h, int cls, LPVOID buf,
         HeapFree(GetProcessHeap(), 0, name);
         return st207(st);
     }
-    case 4: { BYTE d; if (size < 1) return no207(ERROR_BAD_LENGTH); d = (BYTE)(b[0] != 0); return st207(set207(h, &d, 1, 13)); }     /* FileDispositionInfo */
+    case 4: { BYTE d; if (size < 1) return no207(ERROR_BAD_LENGTH); d = (BYTE)(b[0] != 0); { LONG st; if (mark207(h, d, &st)) return st207(st); } return st207(set207(h, &d, 1, 13)); }     /* FileDispositionInfo */
     case 5: return size < 8 ? no207(ERROR_BAD_LENGTH) : st207(set207(h, b, 8, 19));  /* FileAllocationInfo */
     case 6: return size < 8 ? no207(ERROR_BAD_LENGTH) : st207(set207(h, b, 8, 20));  /* FileEndOfFileInfo */
     case 12:                                                                         /* FileIoPriorityHintInfo: IoPriorityHintNormal is what every request has */
