@@ -501,6 +501,42 @@ U BOOL WINAPI rexu_GetTextExtentPoint32W(HDC dc, LPCWSTR s, int n, LPSIZE sz)
     return GetTextExtentPoint32A(dc, a, l, sz);
 }
 
+/* A bitmap font that GDI makes bold.  Windows 9x makes it so for the kind of
+ * device it is first used on, and keeps that for all: measured on 98, text on
+ * a DIB section comes out thin when a display bitmap had the font before, and
+ * too fat the other way round (Firefox 13's bold words).  Here the light font
+ * is drawn twice, one dot apart, which is the same everywhere.  -1: not done */
+typedef BOOL (WINAPI *P_ETO3)(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, const INT *);
+#define BOLD3 16
+static int bold3(P_ETO3 sys, HDC dc, int x, int y, UINT o, const RECT *r, LPCWSTR s, UINT n, const INT *dx, const TEXTMETRICA *tm)
+{
+    static struct { LOGFONTA l; HFONT f; } tw[BOLD3]; static int next; static CRITICAL_SECTION cs; static int cs_made; static LONG making;
+    LOGFONTA l; HGDIOBJ old; HFONT f = NULL; INT b[512]; UINT i, al = GetTextAlign(dc); int w, bk, ok;
+    if (tm->tmOverhang < 1 || tm->tmWeight <= FW_MEDIUM || tm->tmItalic || n > 512 || (al & (TA_UPDATECP | TA_RTLREADING)) || GetMapMode(dc) != MM_TEXT) return -1;
+    memset(&l, 0, sizeof l);
+    if (!GetObjectA(GetCurrentObject(dc, OBJ_FONT), sizeof l, &l) || l.lfEscapement || l.lfWidth) return -1;
+    if (!cs_made) { while (InterlockedExchange((LONG *)&making, 1)) Sleep(0); if (!cs_made) { InitializeCriticalSection(&cs); cs_made = 1; } making = 0; }
+    l.lfWeight = FW_NORMAL;
+    EnterCriticalSection(&cs);
+    for (i = 0; i < BOLD3 && !f; i++) if (tw[i].f && !memcmp(&tw[i].l, &l, sizeof l)) f = tw[i].f;
+    if (!f && (f = CreateFontIndirectA(&l)) != NULL) {
+        if (tw[next].f) DeleteObject(tw[next].f);              /* (one that is selected somewhere stays: the call fails) */
+        tw[next].l = l; tw[next].f = f; next = (next + 1) % BOLD3;
+    }
+    old = f ? SelectObject(dc, f) : NULL;
+    if (!old) { LeaveCriticalSection(&cs); return -1; }
+    for (i = 0; i < n; i++) {
+        if (dx) b[i] = dx[i];
+        else { char c[2]; w = 0; if (WideCharToMultiByte(CP_ACP, 0, s + i, 1, c, 2, NULL, NULL) == 1) GetCharWidthA(dc, (BYTE)c[0], (BYTE)c[0], &w); b[i] = w + 1; }
+    }
+    bk = GetBkMode(dc);
+    ok = sys(dc, x, y, o, r, s, n, b);
+    if (ok) { SetBkMode(dc, TRANSPARENT); ok = sys(dc, x + 1, y, o & ~(UINT)ETO_OPAQUE, r, s, n, b); SetBkMode(dc, bk); }
+    SelectObject(dc, old);
+    LeaveCriticalSection(&cs);
+    return ok;
+}
+
 U BOOL WINAPI rexu_ExtTextOutW(HDC dc, int x, int y, UINT o, const RECT *r, LPCWSTR s, UINT n, const INT *dx)
 {
     /* Windows 95 has a real ExtTextOutW: any Unicode character of a TrueType
@@ -537,9 +573,12 @@ U BOOL WINAPI rexu_ExtTextOutW(HDC dc, int x, int y, UINT o, const RECT *r, LPCW
      * (measured on Windows 95: with the flag this GDI draws both bytes of each
      * one, a bar after every letter - the ReactOS RichEdit, licence text of
      * Notepad++'s installer) */
-    if (sys && (o & 0x0010) && s && n) {
+    if (sys && s && n) {
         TEXTMETRICA tm;
-        if (GetTextMetricsA(dc, &tm) && !(tm.tmPitchAndFamily & TMPF_TRUETYPE)) o &= ~0x0010U;
+        if (GetTextMetricsA(dc, &tm) && !(tm.tmPitchAndFamily & TMPF_TRUETYPE)) {
+            o &= ~0x0010U;
+            if ((l = bold3(sys, dc, x, y, o, r, s, n, dx, &tm)) != -1) return (BOOL)l;
+        }
     }
     if (sys) return sys(dc, x, y, o, r, s, n, dx);
     l = WideCharToMultiByte(CP_ACP, 0, s, (int)n, a, sizeof a, NULL, NULL);
