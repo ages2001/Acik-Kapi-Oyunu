@@ -6,7 +6,7 @@ dxdiagn.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
 
 --- a/provider.c
 +++ b/provider.c
-ages2001 -743,6 +743,30 ages2001
+@@ -743,6 +743,30 @@
          return hr;
  
      hr = fill_processor_information(node);

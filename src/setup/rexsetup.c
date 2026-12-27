@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include "rex.h"
 #include "rexlegacy.h"
+#include "rexsimd.h"
 #include "rexini.h"
 #include "rexstr.h"
 #include "rexapis.h"
@@ -268,7 +269,9 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
             if (run_in_dir(dir, apply)) {
                 DWORD disp;
                 logline("PACK", id);
-                if (rex_ini_get_bool(ini, sect, "Reboot", 0)) g_reboot = 1;
+                /* a driver Windows can start now needs no restart (rexsimd.h); one that
+                 * was running already is the old one: the new one comes with the restart */
+                if (rex_ini_get_bool(ini, sect, "Reboot", 0) && (lstrcmpiA(id, "winsimd") || rex_simd_start() != 1)) g_reboot = 1;
                 if (*ver && RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &k, &disp) == ERROR_SUCCESS) {
                     RegSetValueExA(k, id, 0, REG_SZ, (const BYTE *)ver, (DWORD)lstrlenA(ver) + 1);
                     RegCloseKey(k);

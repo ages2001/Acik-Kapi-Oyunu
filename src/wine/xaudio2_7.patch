@@ -3,7 +3,7 @@ by the Retro Driver Consortium (initial development: ages2001)
 
 --- a/xaudio_dll.c
 +++ b/xaudio_dll.c
-ages2001 -1655,7 +1655,7 ages2001
+@@ -1655,7 +1655,7 @@
              src->effect_chain);
      free_voice_sends(faudio_sends);
      if(FAILED(hr)){
@@ -12,7 +12,7 @@ ages2001 -1655,7 +1655,7 ages2001
          free_effect_chain(src->effect_chain);
          return hr;
      }
-ages2001 -1748,6 +1748,7 ages2001
+@@ -1748,6 +1748,7 @@
  {
      IXAudio2Impl *This = impl_from_IXAudio2(iface);
      FAudioEffectChain *chain;
@@ -20,7 +20,7 @@ ages2001 -1748,6 +1748,7 ages2001
  
      TRACE("(%p)->(%p, %u, %u, 0x%x, %p)\n", This,
              ppMasteringVoice, inputChannels, inputSampleRate, flags, pEffectChain);
-ages2001 -1777,16 +1778,34 ages2001
+@@ -1777,16 +1778,34 @@
  #if XAUDIO2_VER >= 8
      TRACE("device id %s, category %#x\n", debugstr_w(deviceId), streamCategory);
  

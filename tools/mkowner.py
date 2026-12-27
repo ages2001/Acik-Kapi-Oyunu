@@ -15,13 +15,12 @@ for f in subprocess.run(['git', 'ls-files'], capture_output=True, text=True).std
     if b'ages2001' not in b or b'\0' in b: continue
     o = b
     s = b.decode('utf-8', 'surrogateescape')
-    s = re.sub(r'Copyright \(C\) 2026 ages2001', 'Copyright (C) 2026 %s; initial development by @@' % RDC, s)
-    s = re.sub(r'(?<!development )by ages2001', 'by the %s (initial development: @@)' % RDC, s)
-    s = re.sub(r'RetroExtender \(ages2001\)', 'RetroExtender (%s; initial development: @@)' % RDC, s)
+    s = re.sub(r'Copyright \(C\) 2026 ages2001', 'Copyright (C) 2026 %s; initial development by ages2001' % RDC, s)
+    s = re.sub(r'(?<!development )by ages2001', 'by the %s (initial development: ages2001)' % RDC, s)
+    s = re.sub(r'RetroExtender \(ages2001\)', 'RetroExtender (%s; initial development: ages2001)' % RDC, s)
     s = re.sub(r'("CompanyName",\s*)"ages2001"', r'\1"%s"' % RDC, s)
     s = re.sub(r'^(Publisher=)ages2001', r'\1' + RDC, s, flags=re.M)
     s = s.replace('<PublisherDisplayName>ages2001<', '<PublisherDisplayName>%s<' % RDC).replace('"ages2001 / RetroExtender"', '"%s"' % RDC)
-    s = s.replace('@@', 'ages2001')
     b = s.encode('utf-8', 'surrogateescape')
     if b != o: open(f, 'wb').write(b); n += 1
 print(n, 'files')

@@ -6,7 +6,7 @@ stream itself when it wants something (rxback.c), without a thread that feeds it
 
 --- a/media_source.c
 +++ b/media_source.c
-ages2001 -19,6 +19,7 ages2001
+@@ -19,6 +19,7 @@
   */
  
  #include "gst_private.h"
@@ -14,7 +14,7 @@ ages2001 -19,6 +19,7 ages2001
  
  #include "mfapi.h"
  #include "mferror.h"
-ages2001 -200,8 +201,6 ages2001
+@@ -200,8 +201,6 @@
      } state;
      float rate;
  
@@ -23,7 +23,7 @@ ages2001 -200,8 +201,6 ages2001
  };
  
  static inline struct media_stream *impl_from_IMFMediaStream(IMFMediaStream *iface)
-ages2001 -877,64 +876,28 ages2001
+@@ -877,64 +876,28 @@
      source_async_commands_Invoke,
  };
  
@@ -105,7 +105,7 @@ ages2001 -877,64 +876,28 ages2001
  }
  
  static HRESULT WINAPI media_stream_QueryInterface(IMFMediaStream *iface, REFIID riid, void **out)
-ages2001 -1577,9 +1540,6 ages2001
+@@ -1577,9 +1540,6 @@
  
      wg_parser_disconnect(source->wg_parser);
  
@@ -115,7 +115,7 @@ ages2001 -1577,9 +1540,6 ages2001
  
      IMFMediaEventQueue_QueueEventParamVar(source->event_queue, MEError, &GUID_NULL, MF_E_SHUTDOWN, NULL);
      IMFMediaEventQueue_Shutdown(source->event_queue);
-ages2001 -1675,7 +1635,7 ages2001
+@@ -1675,7 +1635,7 @@
      }
      object->wg_parser = parser;
  
@@ -124,7 +124,7 @@ ages2001 -1675,7 +1635,7 ages2001
  
      object->state = SOURCE_OPENING;
  
-ages2001 -1735,12 +1695,6 ages2001
+@@ -1735,12 +1695,6 @@
  
      if (stream_count != UINT_MAX)
          wg_parser_disconnect(object->wg_parser);
@@ -139,7 +139,7 @@ ages2001 -1735,12 +1695,6 ages2001
      if (object->async_commands_queue)
 --- a/mfplat.c
 +++ b/mfplat.c
-ages2001 -44,127 +44,7 ages2001
+@@ -44,127 +44,7 @@
  DEFINE_MEDIATYPE_GUID(MFVideoFormat_ABGR32,D3DFMT_A8B8G8R8);
  DEFINE_GUID(MEDIASUBTYPE_WMV_Unknown, 0x7ce12ca9,0xbfbf,0x43d9,0x9d,0x00,0x82,0xb8,0xed,0x54,0x31,0x6b);
  
