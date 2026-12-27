@@ -5,7 +5,7 @@ strmbase.patch - changes of RetroExtender (Retro Driver Consortium; initial deve
 
 --- a/renderer.c
 +++ b/renderer.c
-ages2001 -20,6 +20,7 ages2001
+@@ -20,6 +20,7 @@
  
  #define COBJMACROS
  #include "wine/strmbase.h"
@@ -13,7 +13,7 @@ ages2001 -20,6 +20,7 ages2001
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(quartz);
-ages2001 -334,6 +335,60 ages2001
+@@ -334,6 +335,60 @@
      return S_OK;
  }
  
@@ -74,7 +74,7 @@ ages2001 -334,6 +335,60 ages2001
  static HRESULT WINAPI BaseRenderer_Receive(struct strmbase_sink *pin, IMediaSample *sample)
  {
      struct strmbase_renderer *filter = impl_from_IPin(&pin->pin.IPin_iface);
-ages2001 -368,7 +423,9 ages2001
+@@ -368,7 +423,9 @@
  
      if (state == State_Paused)
      {
@@ -85,7 +85,7 @@ ages2001 -368,7 +423,9 ages2001
  
          filter->current_sample = sample;
  
-ages2001 -376,10 +433,21 ages2001
+@@ -376,10 +433,21 @@
  
          SetEvent(filter->state_event);
          LeaveCriticalSection(&filter->filter.stream_cs);
@@ -108,7 +108,7 @@ ages2001 -376,10 +433,21 ages2001
      }
  
      if (need_wait)
-ages2001 -445,10 +513,13 ages2001
+@@ -445,10 +513,13 @@
  static HRESULT sink_eos(struct strmbase_sink *iface)
  {
      struct strmbase_renderer *filter = impl_from_IPin(&iface->pin.IPin_iface);
@@ -122,7 +122,7 @@ ages2001 -445,10 +513,13 ages2001
  
      if (filter->filter.state == State_Running && graph
              && SUCCEEDED(IFilterGraph_QueryInterface(graph,
-ages2001 -483,6 +554,9 ages2001
+@@ -483,6 +554,9 @@
      reset_qos(filter);
      strmbase_passthrough_invalidate_time(&filter->passthrough);
      ResetEvent(filter->flush_event);
@@ -132,7 +132,7 @@ ages2001 -483,6 +554,9 ages2001
  
      LeaveCriticalSection(&filter->filter.stream_cs);
      return S_OK;
-ages2001 -569,6 +643,16 ages2001
+@@ -569,6 +643,16 @@
  
  void strmbase_renderer_cleanup(struct strmbase_renderer *filter)
  {
@@ -149,7 +149,7 @@ ages2001 -569,6 +643,16 ages2001
      if (filter->sink.pin.peer)
          IPin_Disconnect(filter->sink.pin.peer);
      IPin_Disconnect(&filter->sink.pin.IPin_iface);
-ages2001 -586,6 +670,8 ages2001
+@@ -586,6 +670,8 @@
  void strmbase_renderer_init(struct strmbase_renderer *filter, IUnknown *outer,
          const CLSID *clsid, const WCHAR *sink_name, const struct strmbase_renderer_ops *ops)
  {
@@ -158,7 +158,7 @@ ages2001 -586,6 +670,8 ages2001
      memset(filter, 0, sizeof(*filter));
      strmbase_filter_init(&filter->filter, outer, clsid, &filter_ops);
      strmbase_passthrough_init(&filter->passthrough, (IUnknown *)&filter->filter.IBaseFilter_iface);
-ages2001 -600,4 +686,13 ages2001
+@@ -600,4 +686,13 @@
      filter->advise_event = CreateEventW(NULL, FALSE, FALSE, NULL);
      filter->run_event = CreateEventW(NULL, TRUE, FALSE, NULL);
      filter->flush_event = CreateEventW(NULL, TRUE, TRUE, NULL);

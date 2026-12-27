@@ -2382,7 +2382,7 @@ again:
          * ERROR_NOACCESS (measured: Firefox 115 from Mozilla's installer on
          * NT 3.1, delay load of USER32.dll, c06d007e, no window) */
         static const struct { const char *dll, *fn; int argbytes; rex_tier_t max; } NT[] = {
-            { "mozglue.dll", "?DllBlocklist_Initializeages2001YAXI@Z", 0, REX_TIER_NT35 },
+            { "mozglue.dll", "?DllBlocklist_Initialize@@YAXI@Z", 0, REX_TIER_NT35 },
         };
         int i;
         if (app[0]) known_neuter(app, tmp, base, tier);      /* the program's description says it */

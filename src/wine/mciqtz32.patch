@@ -13,7 +13,7 @@ name makes it an AVIVideo device (positions in pictures at first).
 The command table returns 32-bit numbers (type 13 is unknown to Windows NT 3.1).
 --- a/mciavi_res.rc
 +++ b/mciavi_res.rc
-ages2001 -22,7 +22,7 ages2001
+@@ -22,7 +22,7 @@
  #include "mmddk.h"
  #include "digitalv.h"
  
@@ -22,7 +22,7 @@ ages2001 -22,7 +22,7 ages2001
  
  MCIAVI RCDATA
  BEGIN
-ages2001 -572,4 +572,6 ages2001
+@@ -572,4 +572,6 @@
  
  MCI_ON_S,			"on"
  MCI_OFF_S,			"off"
@@ -31,7 +31,7 @@ ages2001 -572,4 +572,6 ages2001
  END
 --- a/mciqtz.c
 +++ b/mciqtz.c
-ages2001 -17,6 +17,12 ages2001
+@@ -17,6 +17,12 @@
   * License along with this library; if not, write to the Free Software
   * Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
   */
@@ -44,7 +44,7 @@ ages2001 -17,6 +17,12 ages2001
  
  #include <stdarg.h>
  #include <stdbool.h>
-ages2001 -24,22 +30,20 ages2001
+@@ -24,22 +30,20 @@
  #include "windef.h"
  #include "winbase.h"
  #include "winuser.h"
@@ -72,7 +72,7 @@ ages2001 -24,22 +30,20 ages2001
  
  static HINSTANCE MCIQTZ_hInstance = 0;
  
-ages2001 -71,334 +75,691 ages2001
+@@ -71,334 +75,691 @@
      return wma;
  }
  
@@ -981,7 +981,7 @@ ages2001 -71,334 +75,691 ages2001
  }
  
  /***************************************************************************
-ages2001 -407,67 +768,148 ages2001
+@@ -407,67 +768,148 @@
  static DWORD CALLBACK MCIQTZ_notifyThread(LPVOID parm)
  {
      WINE_MCIQTZ* wma = (WINE_MCIQTZ *)parm;
@@ -1181,7 +1181,7 @@ ages2001 -407,67 +768,148 ages2001
  }
  
  /***************************************************************************
-ages2001 -476,108 +918,147 ages2001
+@@ -476,108 +918,147 @@
  static DWORD MCIQTZ_mciPlay(UINT wDevID, DWORD dwFlags, LPMCI_PLAY_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1382,7 +1382,7 @@ ages2001 -476,108 +918,147 ages2001
  
      if (dwFlags & MCI_NOTIFY)
          MCIQTZ_mciNotify(lpParms->dwCallback, wma, MCI_NOTIFY_SUCCESSFUL);
-ages2001 -586,28 +1067,97 ages2001
+@@ -586,28 +1067,97 @@
  }
  
  /***************************************************************************
@@ -1490,7 +1490,7 @@ ages2001 -586,28 +1067,97 ages2001
      return 0;
  }
  
-ages2001 -617,19 +1167,24 ages2001
+@@ -617,19 +1167,24 @@
  static DWORD MCIQTZ_mciPause(UINT wDevID, DWORD dwFlags, LPMCI_GENERIC_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1521,7 +1521,7 @@ ages2001 -617,19 +1167,24 ages2001
  
      return 0;
  }
-ages2001 -640,20 +1195,73 ages2001
+@@ -640,20 +1195,73 @@
  static DWORD MCIQTZ_mciResume(UINT wDevID, DWORD dwFlags, LPMCI_GENERIC_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1600,7 +1600,7 @@ ages2001 -640,20 +1195,73 ages2001
      return 0;
  }
  
-ages2001 -663,6 +1271,7 ages2001
+@@ -663,6 +1271,7 @@
  static DWORD MCIQTZ_mciGetDevCaps(UINT wDevID, DWORD dwFlags, LPMCI_GETDEVCAPS_PARMS lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1608,7 +1608,7 @@ ages2001 -663,6 +1271,7 ages2001
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-ages2001 -677,91 +1286,74 ages2001
+@@ -677,91 +1286,74 @@
          return MCIERR_MISSING_PARAMETER;
  
      switch (lpParms->dwItem) {
@@ -1739,7 +1739,7 @@ ages2001 -677,91 +1286,74 ages2001
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-ages2001 -772,43 +1364,57 ages2001
+@@ -772,43 +1364,57 @@
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
  
@@ -1820,7 +1820,7 @@ ages2001 -772,43 +1364,57 ages2001
  }
  
  /***************************************************************************
-ages2001 -817,8 +1423,8 ages2001
+@@ -817,8 +1423,8 @@
  static DWORD MCIQTZ_mciStatus(UINT wDevID, DWORD dwFlags, LPMCI_DGV_STATUS_PARMSW lpParms)
  {
      WINE_MCIQTZ* wma;
@@ -1831,7 +1831,7 @@ ages2001 -817,8 +1423,8 ages2001
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-ages2001 -831,79 +1437,131 ages2001
+@@ -831,79 +1437,131 @@
  
      if (!(dwFlags & MCI_STATUS_ITEM)) {
          WARN("No status item specified\n");
@@ -2024,7 +2024,7 @@ ages2001 -831,79 +1437,131 ages2001
      }
  
      if (dwFlags & MCI_NOTIFY)
-ages2001 -913,15 +1571,68 ages2001
+@@ -913,15 +1571,68 @@
  }
  
  /***************************************************************************
@@ -2096,7 +2096,7 @@ ages2001 -913,15 +1571,68 ages2001
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
  
-ages2001 -931,56 +1642,33 ages2001
+@@ -931,56 +1642,33 @@
      wma = MCIQTZ_mciGetOpenDev(wDevID);
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
@@ -2174,7 +2174,7 @@ ages2001 -931,56 +1642,33 ages2001
  }
  
  /***************************************************************************
-ages2001 -1001,29 +1689,30 ages2001
+@@ -1001,29 +1689,30 @@
          return 0;
  
      if (dwFlags & MCI_DGV_WINDOW_HWND) {
@@ -2216,7 +2216,7 @@ ages2001 -1001,29 +1689,30 ages2001
          }
      }
      if (dwFlags & MCI_DGV_WINDOW_STATE) {
-ages2001 -1031,6 +1720,7 ages2001
+@@ -1031,6 +1720,7 @@
              return MCIERR_NO_WINDOW;
          TRACE("Setting nCmdShow to %d\n", lpParms->nCmdShow);
          ShowWindow(wma->parent, lpParms->nCmdShow);
@@ -2224,7 +2224,7 @@ ages2001 -1031,6 +1720,7 ages2001
      }
      if (dwFlags & MCI_DGV_WINDOW_TEXT) {
          if (!wma->parent)
-ages2001 -1038,16 +1728,21 ages2001
+@@ -1038,16 +1728,21 @@
          TRACE("Setting caption to %s\n", debugstr_w(lpParms->lpstrText));
          SetWindowTextW(wma->parent, lpParms->lpstrText);
      }
@@ -2248,7 +2248,7 @@ ages2001 -1038,16 +1728,21 ages2001
      HRESULT hr;
  
      TRACE("(%04x, %08lX, %p)\n", wDevID, dwFlags, lpParms);
-ages2001 -1057,36 +1752,64 ages2001
+@@ -1057,36 +1752,64 @@
  
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
@@ -2338,7 +2338,7 @@ ages2001 -1057,36 +1752,64 ages2001
  
      return 0;
  }
-ages2001 -1097,7 +1820,10 ages2001
+@@ -1097,7 +1820,10 @@
  static DWORD MCIQTZ_mciUpdate(UINT wDevID, DWORD dwFlags, LPMCI_DGV_UPDATE_PARMS lpParms)
  {
      WINE_MCIQTZ *wma;
@@ -2350,7 +2350,7 @@ ages2001 -1097,7 +1820,10 ages2001
  
      TRACE("%04x, %08lx, %p\n", wDevID, dwFlags, lpParms);
  
-ages2001 -1107,52 +1833,58 ages2001
+@@ -1107,52 +1833,58 @@
      wma = MCIQTZ_mciGetOpenDev(wDevID);
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
@@ -2453,7 +2453,7 @@ ages2001 -1107,52 +1833,58 ages2001
  }
  
  /***************************************************************************
-ages2001 -1161,7 +1893,7 ages2001
+@@ -1161,7 +1893,7 @@
  static DWORD MCIQTZ_mciSetAudio(UINT wDevID, DWORD dwFlags, LPMCI_DGV_SETAUDIO_PARMSW lpParms)
  {
      WINE_MCIQTZ *wma;
@@ -2462,7 +2462,7 @@ ages2001 -1161,7 +1893,7 ages2001
  
      TRACE("(%04x, %08lx, %p)\n", wDevID, dwFlags, lpParms);
  
-ages2001 -1172,44 +1904,143 ages2001
+@@ -1172,44 +1904,143 @@
      if (!wma)
          return MCIERR_INVALID_DEVICE_ID;
  
@@ -2633,7 +2633,7 @@ ages2001 -1172,44 +1904,143 ages2001
  /*======================================================================*
   *                          MCI QTZ entry points                        *
   *======================================================================*/
-ages2001 -1230,8 +2061,8 ages2001
+@@ -1230,8 +2061,8 @@
          case DRV_CLOSE:                 return MCIQTZ_drvClose(dwDevID);
          case DRV_ENABLE:                return 1;
          case DRV_DISABLE:               return 1;
@@ -2644,7 +2644,7 @@ ages2001 -1230,8 +2061,8 ages2001
          case DRV_INSTALL:               return DRVCNF_RESTART;
          case DRV_REMOVE:                return DRVCNF_RESTART;
      }
-ages2001 -1252,49 +2083,45 ages2001
+@@ -1252,49 +2083,45 @@
          case MCI_SET:           return MCIQTZ_mciSet       (dwDevID, dwParam1, (LPMCI_DGV_SET_PARMS)       dwParam2);
          case MCI_STATUS:        return MCIQTZ_mciStatus    (dwDevID, dwParam1, (LPMCI_DGV_STATUS_PARMSW)   dwParam2);
          case MCI_WHERE:         return MCIQTZ_mciWhere     (dwDevID, dwParam1, (LPMCI_DGV_RECT_PARMS)      dwParam2);
@@ -2710,7 +2710,7 @@ ages2001 -1252,49 +2083,45 ages2001
      }
 --- a/mciqtz_private.h
 +++ b/mciqtz_private.h
-ages2001 -25,10 +25,14 ages2001
+@@ -25,10 +25,14 @@
  
  #include "dshow.h"
  
@@ -2726,7 +2726,7 @@ ages2001 -25,10 +25,14 ages2001
      IGraphBuilder* pgraph;
      IMediaControl* pmctrl;
      IMediaSeeking* seek;
-ages2001 -37,16 +41,31 ages2001
+@@ -37,16 +41,31 @@
      IBasicVideo*   vidbasic;
      IBasicAudio*   audio;
      DWORD          time_format;

@@ -4,7 +4,7 @@ Applied by tools/mkwine.sh.
 MFCreateSourceResolver is a jump to MFPLAT.DLL (src/wine/mf_fwd.c), not a forwarder.
 --- a/mf.spec
 +++ b/mf.spec
-ages2001 -60,7 +60,7 ages2001
+@@ -60,7 +60,7 @@
  @ stdcall MFCreateSequencerSource(ptr ptr)
  @ stub MFCreateSequencerSourceRemoteStream
  @ stdcall MFCreateSimpleTypeHandler(ptr)
