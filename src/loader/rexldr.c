@@ -1847,8 +1847,13 @@ static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
 {
     static int depth; static char seen[96][MAX_PATH]; static int nseen; int i;
+    /* the files being prepared right now, outermost first: two DLLs that import each other (SETUPAPI and CFGMGR32) led back
+     * to the first one, which was prepared a second time inside of its own preparation - its new file was gone when the
+     * outer one wanted to put it in place, and then the DLL was missing altogether (measured: Firefox 115 on NT 3.51 after
+     * an update of RetroExtender, c06d007e for SETUPAPI) */
+    static const char *busy[8];
     char *im = depth < 6 ? rexpe_import_dlls(file) : NULL, *q, dep[MAX_PATH];
-    depth++;
+    busy[depth++] = self;
     for (q = im; q && *q; q += lstrlenA(q) + 1) {
         if (!rex_stricmp(q, "REXSHIM.DLL") || !rex_stricmp(q, "REXCORE.DLL") || !rex_stricmp(q, "REXUNI.DLL") || !rex_stricmp(q, "REXDX.DLL") || !rex_stricmp(q, "REXWRT.DLL")) continue;
         rex_path_join(dir, q, dep, MAX_PATH);
@@ -1871,6 +1876,8 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
         if (i < nseen) continue;                              /* once per run */
+        for (i = 0; i < depth; i++) if (busy[i] && !rex_stricmp(busy[i], dep)) break;
+        if (i < depth) continue;                              /* (it is being prepared) */
         if (nseen < 96) rex_strlcpy(seen[nseen++], dep, MAX_PATH);
         prep_inplace(instdir, dep);
     }
