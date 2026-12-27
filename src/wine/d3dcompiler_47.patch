@@ -4,7 +4,7 @@ Applied by tools/mkwine.sh.
 One file for D3DCOMPILER_33.DLL to D3DCOMPILER_47.DLL: which one it is says its name (src/wine/dxver.h).
 --- a/compiler.c
 +++ b/compiler.c
-ages2001 -24,6 +24,7 ages2001
+@@ -24,6 +24,7 @@
  #include "wine/debug.h"
  
  #include "d3dcompiler_private.h"
@@ -12,7 +12,7 @@ ages2001 -24,6 +24,7 ages2001
  
  WINE_DEFAULT_DEBUG_CHANNEL(d3dcompiler);
  
-ages2001 -333,7 +334,7 ages2001
+@@ -333,7 +334,7 @@
          shader_blob = &dummy_blob;
  
      hr = vkd3d_D3DCompile2VKD3D(data, data_size, filename, macros, include, entry_point, profile, flags, effect_flags,
@@ -21,7 +21,7 @@ ages2001 -333,7 +334,7 ages2001
      if (SUCCEEDED(hr) && shader_blob == &dummy_blob)
          ID3D10Blob_Release(dummy_blob);
      return hr;
-ages2001 -387,10 +388,8 ages2001
+@@ -387,10 +388,8 @@
      if (comments)
          FIXME("Ignoring comments %s.\n", debugstr_a(comments));
  
@@ -35,14 +35,14 @@ ages2001 -387,10 +388,8 ages2001
          source_type = VKD3D_SHADER_SOURCE_DXBC_TPF;
 --- a/d3dcompiler_47.spec
 +++ b/d3dcompiler_47.spec
-ages2001 -27,3 +27,4 ages2001
+@@ -27,3 +27,4 @@
  @ stdcall D3DStripShader(ptr long long ptr)
  @ stdcall D3DWriteBlobToFile(ptr wstr long)
  @ stub DebugSetMute
 +@ stdcall vkd3d_D3DCompile2VKD3D(ptr long str ptr ptr str str long long long ptr long ptr ptr long)
 --- a/reflection.c
 +++ b/reflection.c
-ages2001 -21,6 +21,8 ages2001
+@@ -21,6 +21,8 @@
  #include "initguid.h"
  #include "d3dcompiler_private.h"
  #include "d3d10.h"
@@ -51,7 +51,7 @@ ages2001 -21,6 +21,8 ages2001
  
  #if !D3D_COMPILER_VERSION
  #define ID3D11ShaderReflection ID3D10ShaderReflection
-ages2001 -352,7 +354,7 ages2001
+@@ -352,7 +354,7 @@
  
      if (IsEqualGUID(riid, &IID_ID3D11ShaderReflection)
              || IsEqualGUID(riid, &IID_IUnknown)
@@ -60,7 +60,7 @@ ages2001 -352,7 +354,7 ages2001
      {
          IUnknown_AddRef(iface);
          *object = iface;
-ages2001 -1479,9 +1481,7 ages2001
+@@ -1479,9 +1481,7 @@
      size_t size = data_size >> 2;
      uint32_t target_version;
      const char *ptr = data;
@@ -70,7 +70,7 @@ ages2001 -1479,9 +1481,7 ages2001
      HRESULT hr;
  
      TRACE("Size %Iu.\n", size);
-ages2001 -1502,16 +1502,13 ages2001
+@@ -1502,16 +1502,13 @@
      TRACE("Target: %#x.\n", r->target);
  
      target_version = r->target & D3DCOMPILER_SHADER_TARGET_VERSION_MASK;
@@ -89,7 +89,7 @@ ages2001 -1502,16 +1502,13 ages2001
  
      r->flags = read_u32(&ptr);
      TRACE("Flags: %u.\n", r->flags);
-ages2001 -2009,7 +2006,7 ages2001
+@@ -2009,7 +2006,7 @@
      if (!data || data_size < 32)
      {
          WARN("Invalid argument supplied.\n");
@@ -98,7 +98,7 @@ ages2001 -2009,7 +2006,7 ages2001
              return D3DERR_INVALIDCALL;
          if (D3D_COMPILER_VERSION)
              return E_INVALIDARG;
-ages2001 -2019,22 +2016,18 ages2001
+@@ -2019,22 +2016,18 @@
      if (temp[6] != data_size)
      {
          WARN("Wrong size supplied.\n");
