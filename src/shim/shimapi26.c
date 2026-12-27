@@ -361,7 +361,32 @@ static DEL26 *taken26(HANDLE h)                           /* the one this handle
     return d;
 }
 void rexsh_selfdel_exit(void) { DEL26 *d; for (d = g_del26; d; d = d->next) { (CloseHandle)(d->h); gone26(d->f); } g_del26 = NULL; }
+/* A file opened for appending only (FILE_APPEND_DATA without FILE_WRITE_DATA):
+ * every write goes to its end.  Windows NT 3.1 writes where the position is
+ * (measured, src/test/apndtst.c: two programs, or two starts of one, wrote over
+ * each other's lines in the log files of Chromium programs).  Such handles are
+ * kept here, and WriteFile gives "the end" as the place - the file system's own
+ * way (FILE_WRITE_TO_END_OF_FILE), so that writers do not come between. */
+#define APN26 64
+static HANDLE g_ap26[APN26]; static LONG g_nap26;
+static int appends26(HANDLE h) { int i; if (g_nap26 > 0) for (i = 0; i < APN26; i++) if (g_ap26[i] == h) return 1; return 0; }
+static void ap26_add(HANDLE h) { int i; for (i = 0; i < APN26; i++) if (!g_ap26[i] && !InterlockedExchange((LONG *)&g_ap26[i], (LONG)(LONG_PTR)h)) { InterlockedIncrement(&g_nap26); return; } }
+static void ap26_drop(HANDLE h) { int i; if (g_nap26 > 0) for (i = 0; i < APN26; i++) if (g_ap26[i] == h) { g_ap26[i] = NULL; InterlockedDecrement(&g_nap26); } }
+void rexsh_append_dup(HANDLE from, HANDLE to) { if (to && appends26(from)) ap26_add(to); }                     /* shimapi222.c */
+static HANDLE new26(HANDLE h, DWORD acc)
+{
+    if (h == INVALID_HANDLE_VALUE || !old26()) return h;
+    ap26_drop(h);                                          /* (the number of one that was closed behind our back) */
+    if ((acc & FILE_APPEND_DATA) && !(acc & (FILE_WRITE_DATA | GENERIC_WRITE | GENERIC_ALL)) && GetFileType(h) == FILE_TYPE_DISK) ap26_add(h);
+    return h;
+}
+static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
+static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
+{ DWORD e; HANDLE h = cfw26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); SetLastError(e); return h; }
+REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
+{ DWORD e; HANDLE h = cfa26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); SetLastError(e); return h; }
+static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
     if (inherit26(fl, sa, disp)) { HANDLE h = open26w(f, acc, share, sa, disp, fl & ~FILE_FLAG_DELETE_ON_CLOSE, tmpl); h = apart26(h, acc, sa); noted26(h, f); return h; }
@@ -407,7 +432,7 @@ static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa
     }
     }
 }
-REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
+static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     char pb[MAX_PATH]; f = rexsh_pipename_a(f, pb);
     if (inherit26(fl, sa, disp) && f) {
@@ -913,6 +938,37 @@ static BOOL rw9x(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, i
  * an OVERLAPPED looks for that (measured on NT 3.1, src/test/aptest.c) */
 static int eof26(HANDLE h) { return old26() && GetFileType(h) == FILE_TYPE_DISK; }
 int rexsh_syncread(HANDLE h, BOOL *r);                                          /* shimapi367.c: a wait for a pipe that CancelSynchronousIo can end */
+/* One call for many megabytes past the cache (FILE_FLAG_NO_BUFFERING): the
+ * system locks the whole buffer in memory first, and Windows NT 3.1 refuses
+ * that from 16 MB on (measured, src/test/bigio.c: ERROR_INVALID_USER_BUFFER,
+ * for 153 MB ERROR_NOT_ENOUGH_MEMORY or ERROR_ACCESS_DENIED, nothing
+ * transferred; Chrome's set-up writes its 153 MB archive with one call).  Later
+ * systems take it.  Then it is done in pieces of a megabyte, and is over when
+ * the call comes back.  0: not such a case, the refusal stands. */
+int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key);                                 /* shimapi11.c */
+static int pieces26(HANDLE h, void *buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, int write, BOOL *r)
+{
+    DWORD e = GetLastError(), all = 0; void *port; ULONG_PTR key; HANDLE ev = NULL; int ok = 1;
+    if (n <= 0x100000UL || (e != ERROR_INVALID_USER_BUFFER && e != ERROR_NOT_ENOUGH_MEMORY && e != ERROR_ACCESS_DENIED && e != ERROR_NOACCESS && e != ERROR_NO_SYSTEM_RESOURCES &&
+        e != 1453 /* ERROR_WORKING_SET_QUOTA */) || GetFileType(h) != FILE_TYPE_DISK || (ov && rexsh_port_find(h, &port, &key))) { SetLastError(e); return 0; }
+    if (ov && (ev = CreateEventA(NULL, TRUE, FALSE, NULL)) == NULL) { SetLastError(e); return 0; }
+    while (all < n) {
+        DWORD k = n - all > 0x100000UL ? 0x100000UL : n - all, got = 0; OVERLAPPED o;
+        if (ov) {
+            memset(&o, 0, sizeof o); o.hEvent = ev; o.Offset = ov->Offset + all; o.OffsetHigh = ov->OffsetHigh + (o.Offset < all); ResetEvent(ev);
+        }
+        ok = write ? (WriteFile)(h, (BYTE *)buf + all, k, &got, ov ? &o : NULL) : (ReadFile)(h, (BYTE *)buf + all, k, &got, ov ? &o : NULL);
+        if (!ok && ov && GetLastError() == ERROR_IO_PENDING) ok = (GetOverlappedResult)(h, &o, &got, TRUE);
+        if (!ok) break;
+        all += got;
+        if (got < k) break;
+    }
+    if (!ok) { DWORD e2 = GetLastError(); if (!all) { if (e2 == ERROR_HANDLE_EOF) e = e2; } else if (!write && e2 == ERROR_HANDLE_EOF) ok = 1; else e = e2; }
+    if (ev) CloseHandle(ev);
+    if (ov) { ov->Internal = ok ? 0 : 0xC0000001UL; ov->InternalHigh = all; if (ok && ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1)); }
+    *done = all; *r = ok; SetLastError(ok ? ERROR_SUCCESS : e);
+    return 1;
+}
 REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOVERLAPPED ov)
 {
     DWORD dummy = 0; BOOL r;
@@ -922,6 +978,7 @@ REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOV
     if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
     if (ov && rexsh_port_io(IO26_READ, h, NULL, 0, buf, n, 0, ov, NULL, &r)) { *got = 0; return r; }
     BEGIN26(ov); r = (ReadFile)(h, buf, n, got, ov); r = done26(r, got, ov); GOING26(r, h, ov);
+    if (!r && n > 0x100000UL && GetLastError() != ERROR_IO_PENDING) pieces26(h, buf, n, got, ov, 0, &r);
     return r && ov && n && !*got && eof26(h) ? (SetLastError(ERROR_HANDLE_EOF), FALSE) : r;
 }
 REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov)
@@ -929,8 +986,14 @@ REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LP
     DWORD dummy = 0; BOOL r;
     if (!put) put = &dummy;
     if (is9x26()) return rw9x(h, (LPVOID)buf, n, put, ov, 1);
+    if (g_nap26 > 0 && n && appends26(h)) {
+        OVERLAPPED end;
+        if (ov) ov->Offset = ov->OffsetHigh = 0xFFFFFFFFUL;
+        else { memset(&end, 0, sizeof end); end.Offset = end.OffsetHigh = 0xFFFFFFFFUL; return (WriteFile)(h, buf, n, put, &end); }
+    }
     if (ov && rexsh_port_io(IO26_WRITE, h, (void *)buf, n, NULL, 0, 0, ov, NULL, &r)) { *put = 0; return r; }
     BEGIN26(ov); r = (WriteFile)(h, buf, n, put, ov); r = done26(r, put, ov); GOING26(r, h, ov);
+    if (!r && n > 0x100000UL && GetLastError() != ERROR_IO_PENDING && pieces26(h, (void *)buf, n, put, ov, 1, &r)) return r;
     if (!r && GetLastError() == ERROR_NOACCESS) SetLastError(ERROR_INVALID_USER_BUFFER);         /* (what later systems say for a bad buffer) */
     return r;
 }
@@ -966,6 +1029,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
+    ap26_drop(h);
     rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {
