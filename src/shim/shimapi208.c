@@ -190,7 +190,15 @@ void rexsh_fls_thread(void)
  * loads a DLL, would wait for ever under it (the newest Windows Calculator did on NT 3.1) */
 REXAPI void WINAPI rex_ExitThread(DWORD code) { rexsh_fls_thread(); ExitThread(code); }
 typedef struct { LPTHREAD_START_ROUTINE fn; LPVOID arg; } BG208;
-static DWORD WINAPI begin208(LPVOID p) { BG208 b = *(BG208 *)p; DWORD r; HeapFree(GetProcessHeap(), 0, p); r = b.fn(b.arg); rexsh_fls_thread(); return r; }
+/* Windows' own thread start finds its frame by EBP again: a thread function that leaves its argument on the stack (cdecl) or changes
+ * EBX, ESI, EDI does no harm there, so it must do none here (Firefox 13 on Windows 98 returned into nowhere) */
+#if defined(__WATCOMC__) && defined(__386__)
+DWORD call208(LPTHREAD_START_ROUTINE fn, LPVOID arg);
+#pragma aux call208 = "push ebp" "mov ebp,esp" "push eax" "call edx" "mov esp,ebp" "pop ebp" __parm [__edx] [__eax] __value [__eax] __modify [__ebx __ecx __edx __esi __edi];
+#else
+#define call208(fn, arg) (fn)(arg)
+#endif
+static DWORD WINAPI begin208(LPVOID p) { BG208 b = *(BG208 *)p; DWORD r; HeapFree(GetProcessHeap(), 0, p); r = call208(b.fn, b.arg); rexsh_fls_thread(); return r; }
 /* for REXCORE's CreateThread: a thread that only returns from its function; nothing is changed when nobody keeps anything for threads */
 LPTHREAD_START_ROUTINE WINAPI rex_ThreadWrap(LPTHREAD_START_ROUTINE fn, LPVOID *arg)
 { BG208 *b; if (g_fsl208 == FLSOUT208 || !fn || (b = (BG208 *)HeapAlloc(GetProcessHeap(), 0, sizeof *b)) == NULL) return fn; b->fn = fn; b->arg = *arg; *arg = b; return begin208; }
