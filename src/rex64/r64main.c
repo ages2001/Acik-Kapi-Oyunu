@@ -1,0 +1,326 @@
+/*
+ * RetroExtender - REX64.EXE: start, threads, the loop around the engine,
+ * calls in both directions, faults.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ *
+ * The program lives in this process.  Its memory below 4 GB is the
+ * process's own at the same addresses, so what it hands to Windows needs no
+ * copying; only structures with pointers in them are converted (r64thk.c).
+ */
+#include "r64.h"
+
+CRITICAL_SECTION r64_cs; THR *r64_thrs; int r64_trace; char r64_dir[MAX_PATH]; u32 r64_peb, r64_retstub;
+static DWORD tls_thr; static HANDLE tr_file; static u32 xmem; static int opt_flat;
+static const WCHAR *prog_cmd; static WCHAR prog_path[MAX_PATH];
+void __stdcall r64_yield(void) { Sleep(0); }
+
+/* ---- small helpers: no C runtime (NT 3.1 has none we could use) ---- */
+void xcpy(void *d, const void *s, u32 n) { u8 *a = d; const u8 *b = s; if (a > b && a < b + n) while (n--) a[n] = b[n]; else { u32 k = n >> 2; n &= 3; __asm__ __volatile__("rep; movsl; movl %3,%%ecx; rep; movsb" : "+D"(a), "+S"(b), "+c"(k) : "r"(n) : "memory"); } }
+void xset(void *d, int v, u32 n) { u8 *a = d; while (n--) *a++ = (u8)v; }
+int xcmp(const void *a, const void *b, u32 n) { const u8 *x = a, *y = b; for (; n; n--, x++, y++) if (*x != *y) return *x - *y; return 0; }
+void *memcpy(void *d, const void *s, size_t n) { xcpy(d, s, n); return d; }
+void *memset(void *d, int v, size_t n) { xset(d, v, n); return d; }
+u32 xlen(const char *s) { u32 n = 0; while (s[n]) n++; return n; }
+static int lc(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+int xicmp(const char *a, const char *b) { while (*a && lc((u8)*a) == lc((u8)*b)) a++, b++; return lc((u8)*a) - lc((u8)*b); }
+u32 wlen(const WCHAR *s) { u32 n = 0; while (s[n]) n++; return n; }
+void wcat(WCHAR *d, const WCHAR *s) { d += wlen(d); while ((*d++ = *s++)) ; }
+void w2a(char *d, const WCHAR *s, u32 n) { u32 i; for (i = 0; i + 1 < n && s[i]; i++) d[i] = s[i] < 256 ? (char)s[i] : '?'; d[i] = 0; }
+void *xalloc(u32 n) { return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n); }
+void xfree(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+/* %s %S(wide) %d %x %I (64-bit hex) %c %% */
+int xfmt(char *d, u32 n, const char *f, __builtin_va_list v)
+{
+    char t[24]; u32 k = 0; int i;
+#define PUT(ch) do { if (k + 1 < n) d[k] = (ch); k++; } while (0)
+    for (; *f; f++) {
+        if (*f != '%') { PUT(*f); continue; }
+        switch (*++f) {
+        case 's': { const char *s = __builtin_va_arg(v, const char*); if (!s) s = "(null)"; while (*s) { PUT(*s); s++; } break; }
+        case 'S': { const WCHAR *s = __builtin_va_arg(v, const WCHAR*); if (!s) s = L"(null)"; while (*s) { PUT(*s < 256 ? (char)*s : '?'); s++; } break; }
+        case 'c': PUT((char)__builtin_va_arg(v, int)); break;
+        case 'd': { s32 x = __builtin_va_arg(v, s32); u32 y = x < 0 ? -(u32)x : (u32)x; i = 0; do t[i++] = '0' + y % 10; while (y /= 10); if (x < 0) PUT('-'); while (i) PUT(t[--i]); break; }
+        case 'x': { u32 y = __builtin_va_arg(v, u32); i = 0; do t[i++] = "0123456789abcdef"[y & 15]; while (y >>= 4); while (i) PUT(t[--i]); break; }
+        case 'I': { u64 y = __builtin_va_arg(v, u64); i = 0; do t[i++] = "0123456789abcdef"[y & 15]; while (y >>= 4); while (i) PUT(t[--i]); break; }
+        default: PUT(*f);
+        }
+    }
+    d[k < n ? k : n - 1] = 0; return k < n ? k : n - 1;
+}
+int fmt(char *d, u32 n, const char *f, ...) { __builtin_va_list v; int r; __builtin_va_start(v, f); r = xfmt(d, n, f, v); __builtin_va_end(v); return r; }
+void trace(const char *f, ...)
+{
+    char b[600]; int n; DWORD w, e; __builtin_va_list v;
+    if (!r64_trace) return;
+    e = GetLastError(); n = fmt(b, 20, "%x ", GetCurrentThreadId());
+    __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
+    WriteFile(tr_file, b, n, &w, 0); SetLastError(e);
+}
+void die(const char *f, ...)
+{
+    char b[600]; int n; DWORD w; __builtin_va_list v; HANDLE h; typedef int (WINAPI *MB)(HWND, LPCSTR, LPCSTR, UINT); MB mb;
+    __builtin_va_start(v, f); n = xfmt(b, sizeof b - 2, f, v); __builtin_va_end(v);
+    trace("END: %s", b);
+    h = GetStdHandle(STD_ERROR_HANDLE);
+    if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, n, &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
+    else if ((mb = (MB)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+    ExitProcess(0xC0000005);
+}
+
+/* ---- addresses ---- */
+int add_window(u64 lo, u32 size, u32 host)
+{
+    if (r64_nwin == 64) return 0;
+    r64_win[r64_nwin].lo = lo; r64_win[r64_nwin].hi = lo + size; r64_win[r64_nwin].host = host; r64_nwin++; return 1;
+}
+u32 h32(u64 v)
+{
+    int i; if (!(u32)(v >> 32)) return (u32)v;
+    for (i = 0; i < r64_nwin; i++) if (v >= r64_win[i].lo && v < r64_win[i].hi) return r64_win[i].host + (u32)(v - r64_win[i].lo);
+    return (u32)v;
+}
+u64 g64(u32 p)
+{
+    int i; for (i = 0; i < r64_nwin; i++) if (p >= r64_win[i].host && p - r64_win[i].host < (u32)(r64_win[i].hi - r64_win[i].lo)) return r64_win[i].lo + (p - r64_win[i].host);
+    return p;
+}
+
+/* ---- a 32-bit function with n arguments; the stack is put right whatever its convention is ---- */
+__asm__(".text\n.globl _call32\n_call32:\n"
+    " pushl %ebp\n movl %esp,%ebp\n pushl %esi\n pushl %edi\n pushl %ebx\n"
+    " movl 16(%ebp),%ecx\n movl 12(%ebp),%esi\n leal 0(,%ecx,4),%eax\n subl %eax,%esp\n movl %esp,%edi\n cld\n rep; movsl\n"
+    " call *8(%ebp)\n leal -12(%ebp),%esp\n popl %ebx\n popl %edi\n popl %esi\n popl %ebp\n ret\n");
+
+/* ---- threads ---- */
+THR *thr_cur(void) { return (THR*)TlsGetValue(tls_thr); }
+static THR *thr_new(u32 stksize)
+{
+    static u32 cookie = 0x2B992DDF; THR *t = xalloc(sizeof *t); u8 *m; u32 top;
+    if (!t) return 0;
+    if (stksize < 0x10000) stksize = 0x100000;
+    stksize = (stksize + 0xffff) & ~0xffffu; (void)cookie;
+    m = VirtualAlloc(0, sizeof(CPU) + 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);        /* thread block (2 pages + 1 for TLS), then the processor's state */
+    if (!m) { xfree(t); return 0; }
+    while (!(t->stk = (u32)VirtualAlloc(0, stksize, MEM_RESERVE, PAGE_READWRITE))) if ((stksize >>= 1) < 0x10000) { VirtualFree(m, 0, MEM_RELEASE); xfree(t); return 0; }
+    top = t->stk + stksize; t->stktop = top; t->stklim = top - 0x4000;
+    if (!VirtualAlloc((void*)t->stklim, 0x4000, MEM_COMMIT, PAGE_READWRITE)) return 0;
+    t->teb = (u32)m; t->c = (CPU*)(m + 0x3040); cpu_init(t->c, m + 0x3000);
+    t->event = CreateEventA(0, 0, 0, 0);
+    TEB64(t, 0x08, u64) = top; TEB64(t, 0x10, u64) = t->stklim; TEB64(t, 0x30, u64) = t->teb; TEB64(t, 0x60, u64) = r64_peb;
+    TEB64(t, 0x1478, u64) = t->stk; t->c->gsbase = t->teb;
+    t->c->r[RSP] = top - 0x100;
+    return t;
+}
+static void thr_attach(THR *t)                                  /* in the new thread */
+{
+    MOD *m;
+    TlsSetValue(tls_thr, t); t->tid = GetCurrentThreadId();
+    TEB64(t, 0x40, u64) = GetCurrentProcessId(); TEB64(t, 0x48, u64) = t->tid;
+    EnterCriticalSection(&r64_cs); t->next = r64_thrs; r64_thrs = t;
+    for (m = r64_mods; m; m = m->next) if (m->tlsdir) mod_tls(t, m);
+    LeaveCriticalSection(&r64_cs);
+}
+void thr_free(THR *t)                                           /* its own stack is not in use any more: we run on Windows' one */
+{
+    THR **p; u32 i, *a;
+    EnterCriticalSection(&r64_cs); for (p = &r64_thrs; *p; p = &(*p)->next) if (*p == t) { *p = t->next; break; } LeaveCriticalSection(&r64_cs);
+    if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { for (i = 0; i < 128; i++) if (a[256 + i]) xfree((void*)a[256 + i]); xfree(a); }
+    if (TEB64(t, 0x1780, u32)) xfree((void*)TEB64(t, 0x1780, u32));
+    TlsSetValue(tls_thr, 0); CloseHandle(t->event); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
+}
+/* a thread Windows has made calls the program (timers, console control ...) */
+static THR *thr_need(void)
+{
+    THR *t = thr_cur();
+    if (!t) { t = thr_new(0x40000); if (!t) die("no memory for a thread"); t->foreign = 1; thr_attach(t); mod_thread(DLL_THREAD_ATTACH); }
+    return t;
+}
+
+/* ---- the program's own exceptions: the record and the context on its stack, then NTDLL's dispatcher ---- */
+static u64 disp_fn;
+void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1)
+{
+    u32 sp; u8 *x; int i; THR *t = thr_cur();
+    if (!disp_fn) { MOD *m = mod_find("NTDLL.DLL"); disp_fn = m ? mod_proc(m, "KiUserExceptionDispatcher", 0, 0) : 0; }
+    if (!disp_fn) die("fault %x at %I (%I)", code, c->rip, i1);
+    sp = ((u32)c->r[RSP] - 0x80 - 0x4D0 - 0xA0) & ~15u;
+    if (sp < t->stk + 0x2000 || (u32)(c->r[RSP] >> 32) || (u32)c->r[RSP] > t->stktop) die("the program's stack is gone: fault %x at %I (address %I)", code, c->rip, i1);
+    while (sp - 0x1000 < t->stklim) { t->stklim -= 0x1000; if (!VirtualAlloc((void*)t->stklim, 0x1000, MEM_COMMIT, PAGE_READWRITE)) die("no memory for the program's stack"); TEB64(t, 0x10, u64) = t->stklim; }
+    x = (u8*)sp; xset(x, 0, 0x4D0 + 0x98);
+    *(u32*)(x + 0x30) = 0x10000F; *(u32*)(x + 0x34) = c->mxcsr; *(u16*)(x + 0x38) = 0x33; *(u16*)(x + 0x3A) = 0x2B; *(u16*)(x + 0x3C) = 0x2B; *(u16*)(x + 0x3E) = 0x53; *(u16*)(x + 0x40) = 0x2B; *(u16*)(x + 0x42) = 0x2B;
+    *(u32*)(x + 0x44) = (u32)c->rflags;
+    for (i = 0; i < 16; i++) *(u64*)(x + 0x78 + 8 * i) = c->r[i];
+    *(u64*)(x + 0xF8) = c->rip;
+    *(u16*)(x + 0x100) = (u16)c->fpu[0]; *(u16*)(x + 0x102) = (u16)c->fpu[1]; *(u32*)(x + 0x118) = c->mxcsr; *(u32*)(x + 0x11C) = 0xFFFF;
+    xcpy(x + 0x1A0, c->x, 256);
+    x += 0x4D0; *(u32*)x = code; *(u32*)(x + 4) = flags; *(u64*)(x + 16) = c->rip; *(u32*)(x + 24) = n; *(u64*)(x + 32) = i0; *(u64*)(x + 40) = i1;
+    c->r[RSP] = sp - 0x28; c->r[RCX] = sp + 0x4D0; c->r[RDX] = sp; c->rip = disp_fn; c->rflags = 0x202;       /* (as after a call: rsp + 8 is a multiple of 16) */
+    TEB64(t, 0x68, u32) = TEB64(t, 0x68, u32);
+}
+/* a CONTEXT of the program becomes the processor's state (RtlRestoreContext, NtContinue) */
+SYS(RexContinue)
+{
+    u8 *x = PA(u8, 0); u32 f = *(u32*)(x + 0x30); int i; THR *t = thr_cur(); FRAME *q;
+    for (i = 0; i < 16; i++) c->r[i] = *(u64*)(x + 0x78 + 8 * i);
+    c->rip = *(u64*)(x + 0xF8); c->rflags = *(u32*)(x + 0x44);
+    if (f & 8) { c->mxcsr = *(u32*)(x + 0x34) & 0xffff; xcpy(c->x, x + 0x1A0, 256); }
+    /* out of functions Windows has called: their 32-bit frames are left behind */
+    for (q = t->frame; q && q->up && c->r[RSP] > q->rsp + 0x100; q = q->up) ;
+    if (q != t->frame) { trace("unwinding %d calls of Windows", t->depth); t->frame = q; __builtin_longjmp(q->jb, 1); }
+}
+
+/* ---- the loop ---- */
+#define N_RETURN 0                                              /* call number of the return from a callback */
+static int fault(THR *t, CPU *c)                                /* 1: repaired, go on */
+{
+    u32 a = (u32)c->info[1];
+    if (c->code == 0xC0000005u && !(u32)(c->info[1] >> 32) && a < t->stklim && a >= t->stk + 0x1000) {        /* the stack grows */
+        u32 to = a & ~0xfffu; if (to - 0x3000 > t->stk && to - 0x3000 < to) to -= 0x3000;
+        if (to < t->stk + 0x1000) to = t->stk + 0x1000;
+        if (VirtualAlloc((void*)to, t->stklim - to, MEM_COMMIT, PAGE_READWRITE)) { t->stklim = to; TEB64(t, 0x10, u64) = to; return 1; }
+    }
+    if (c->code == 0xC0000005u && !(u32)(c->info[1] >> 32) && a >= t->stk && a < t->stk + 0x1000) c->code = 0xC00000FDu;
+    return 0;
+}
+static void run(THR *t, u64 *ret)
+{
+    CPU *c = t->c; u32 n; API *a;
+    for (;;) {
+        switch (cpu_run(c)) {
+        case EV_CALL:
+            n = (u32)c->r[RAX];
+            if (n == N_RETURN) { *ret = c->r[R10]; return; }
+            if (n >= (u32)r64_napi) { trace("call number %x at %I?", n, c->rip); raise64(c, 0xC000001C, 0, 0, 0, 0); break; }
+            a = &r64_api[n]; t->api = a; t->calls++;
+            if (a->sys) { if (r64_trace > 1) trace("%s(%I, %I, %I, %I)", a->name, c->r[RCX], c->r[RDX], c->r[R8], c->r[R9]); a->sys(c); if (r64_trace > 2) trace("  = %I", c->r[RAX]); }
+            else generic(c, a);
+            break;
+        case EV_FAULT:
+            if (fault(t, c)) break;
+            trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
+            if (r64_trace) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); }
+            raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
+            break;
+        }
+    }
+}
+u64 guest_call(u64 fn, int n, const u64 *a)
+{
+    THR *t = thr_need(); CPU *c = t->c; u64 rip = c->rip, rsp = c->r[RSP], ret = 0, nv[8]; XMM xs[10]; int i; u32 sp; const API *api = t->api; FRAME f;
+    static const u8 nvr[8] = { RBX, RBP, RSI, RDI, R12, R13, R14, R15 };
+    for (i = 0; i < 8; i++) nv[i] = c->r[nvr[i]];
+    for (i = 0; i < 10; i++) xs[i] = c->x[6 + i];
+    sp = ((u32)rsp - 0x20 - 8 * (n < 4 ? 4 : n)) & ~15u;
+    for (i = 4; i < n; i++) *(u64*)(sp + 8 * i) = a[i];
+    if (n > 0) c->r[RCX] = a[0];
+    if (n > 1) c->r[RDX] = a[1];
+    if (n > 2) c->r[R8] = a[2];
+    if (n > 3) c->r[R9] = a[3];
+    sp -= 8; *(u64*)sp = r64_retstub; c->r[RSP] = sp; c->rip = fn; c->rflags = 0x202;
+    f.up = t->frame; f.rsp = sp; t->frame = &f; t->depth++;
+    __builtin_setjmp(f.jb);
+    t = thr_cur(); c = t->c;
+    run(t, &ret);
+    t->frame = f.up; t->depth--; t->api = api;
+    c->rip = rip; c->r[RSP] = rsp;
+    for (i = 0; i < 8; i++) c->r[nvr[i]] = nv[i];
+    for (i = 0; i < 10; i++) c->x[6 + i] = xs[i];
+    return ret;
+}
+u64 gcall(u64 fn, u64 a, u64 b, u64 c, u64 d) { u64 v[4]; v[0] = a; v[1] = b; v[2] = c; v[3] = d; return guest_call(fn, 4, v); }
+
+/* ---- threads the program makes ---- */
+static DWORD WINAPI thr_main(void *p)
+{
+    THR *t = p; u64 r;
+    thr_attach(t); mod_thread(DLL_THREAD_ATTACH);
+    r = gcall(t->start, t->param, 0, 0, 0);
+    mod_thread(DLL_THREAD_DETACH); thr_free(t); return (u32)r;
+}
+SYS(CreateThread)
+{
+    u32 fl = (u32)ARG(c, 4); THR *t; HANDLE h; DWORD id = 0; u32 sz = (u32)ARG(c, 1);
+    if (!sz) sz = r64_main ? *(u32*)((u8*)r64_main->host + *(u32*)(r64_main->host + 0x3C) + 24 + 72) : 0;
+    t = thr_new(sz); if (!t) { RET(0); TEB64(thr_cur(), 0x68, u32) = ERROR_NOT_ENOUGH_MEMORY; return; }
+    t->start = ARG(c, 2); t->param = ARG(c, 3);
+    h = CreateThread(0, 0x100000, thr_main, t, fl & CREATE_SUSPENDED, &id);
+    if (!h) { TEB64(thr_cur(), 0x68, u32) = GetLastError(); RET(0); return; }
+    if (ARG(c, 5)) *PA(u32, 5) = id;
+    RETS(h);
+}
+SYS(ExitThread) { THR *t = thr_cur(); u32 code = (u32)ARG(c, 0); mod_thread(DLL_THREAD_DETACH); thr_free(t); ExitThread(code); }
+SYS(ExitProcess)
+{
+    static LONG once; MOD *m; u32 code = (u32)ARG(c, 0);
+    if (!InterlockedExchange(&once, 1)) for (m = r64_mods; m; m = m->next) if (m->inited && m->entry && m != r64_main) gcall(m->entry, m->base, DLL_PROCESS_DETACH, 1, 0);
+    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); ExitProcess(code);
+}
+SYS(RexUnhandled)                                               /* nobody wanted the exception: say it and end */
+{
+    u32 *r = PA(u32, 0); u8 *x = PA(u8, 1); u64 at = *(u64*)(r + 4); MOD *m = mod_byaddr(at); (void)x;
+    if (r[0] == 0xC0000005u) die("Unhandled exception %x at %I (%s + %x): %s %I", r[0], at, m ? m->name : "?", m ? (u32)(at - m->base) : 0, r[8] == 1 ? "writing" : r[8] ? "running" : "reading", *(u64*)(r + 10));
+    die("Unhandled exception %x at %I (%s + %x)", r[0], at, m ? m->name : "?", m ? (u32)(at - m->base) : 0);
+}
+
+/* ---- the process block and the parameters ---- */
+static void ustr(u32 at, const WCHAR *s) { u32 n = wlen(s) * 2; void *p = xalloc(n + 2); xcpy(p, s, n); *(u16*)at = (u16)n; *(u16*)(at + 2) = (u16)(n + 2); *(u64*)(at + 8) = (u32)p; }
+static void make_peb(void)
+{
+    u8 *p = VirtualAlloc(0, 0x3000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE); u32 q; SYSTEM_INFO si; WCHAR dir[MAX_PATH];
+    static const u8 rs[] = { 0x49, 0x89, 0xC2, 0x31, 0xC0, 0xCD, 0x2E, 0xCC };        /* mov r10,rax ; xor eax,eax ; int 2Eh */
+    if (!p) die("no memory"); r64_peb = (u32)p; q = r64_peb + 0x1000; r64_retstub = r64_peb + 0x2000; xcpy((void*)r64_retstub, rs, sizeof rs);
+    GetSystemInfo(&si);
+    *(u64*)(p + 0x20) = q; *(u64*)(p + 0x30) = (u32)GetProcessHeap(); *(u32*)(p + 0xB8) = si.dwNumberOfProcessors;
+    *(u32*)(p + 0x118) = 10; *(u32*)(p + 0x11C) = 0; *(u16*)(p + 0x120) = 19045; *(u32*)(p + 0x124) = 2; *(u32*)(p + 0x128) = 3; *(u32*)(p + 0x12C) = 10; *(u64*)(p + 0x18) = r64_peb + 0x800;
+    *(u32*)(p + 0x800) = 0x58; p[0x804] = 1;                     /* PEB_LDR_DATA */
+    *(u32*)q = 0x400; *(u32*)(q + 4) = 0x400; *(u32*)(q + 8) = 1;
+    *(u64*)(q + 0x20) = (s64)(s32)GetStdHandle(STD_INPUT_HANDLE); *(u64*)(q + 0x28) = (s64)(s32)GetStdHandle(STD_OUTPUT_HANDLE); *(u64*)(q + 0x30) = (s64)(s32)GetStdHandle(STD_ERROR_HANDLE);
+    dir[0] = 0; GetCurrentDirectoryW(MAX_PATH - 2, dir); if (dir[0] && dir[wlen(dir) - 1] != '\\') wcat(dir, L"\\");
+    ustr(q + 0x38, dir); ustr(q + 0x50, L""); ustr(q + 0x60, prog_path); ustr(q + 0x70, prog_cmd); ustr(q + 0xB0, prog_path);
+    *(u64*)(q + 0x80) = (u32)GetEnvironmentStringsW();
+}
+SYS(GetCommandLineW) { RET((u32)prog_cmd); }
+SYS(GetCommandLineA)
+{
+    static char *a; if (!a) { int n = WideCharToMultiByte(CP_ACP, 0, prog_cmd, -1, 0, 0, 0, 0); char *p = xalloc(n + 1); WideCharToMultiByte(CP_ACP, 0, prog_cmd, -1, p, n, 0, 0); a = p; }
+    RET((u32)a);
+}
+
+/* ---- command line: REX64 [/T] [/I] PROGRAM.EXE arguments... ---- */
+void __cdecl r64_start(void)
+{
+    const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
+    InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start();
+    GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
+    if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ' && *p != '\t') p++;
+    if (GetEnvironmentVariableA("REX64_TRACE", v, MAX_PATH)) {
+        tr_file = CreateFileA(v, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, 0, 0); if (tr_file != INVALID_HANDLE_VALUE) { SetFilePointer(tr_file, 0, 0, FILE_END); r64_trace = 1; if (GetEnvironmentVariableA("REX64_LEVEL", v, 20)) r64_trace = v[0] - '0'; }
+    }
+    for (;;) {
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p != '/') break;
+        if ((p[1] | 32) == 'i') opt_flat = 1;                   /* the interpreter, also where the processor has long mode */
+        while (*p && *p != ' ') p++;
+    }
+    if (!*p) die("usage: REX64 [/I] PROGRAM.EXE [arguments] - runs an x64 program on 32-bit Windows");
+    prog_cmd = p; q = prog_path;
+    if (*p == '"') { for (p++; *p && *p != '"' && q < prog_path + MAX_PATH - 5; ) *q++ = *p++; } else while (*p && *p != ' ' && *p != '\t' && q < prog_path + MAX_PATH - 5) *q++ = *p++;
+    *q = 0;
+    { WCHAR full[MAX_PATH], *fp; DWORD n = SearchPathW(0, prog_path, L".exe", MAX_PATH, full, &fp); if (n && n < MAX_PATH) { full[n] = 0; xcpy(prog_path, full, 2 * n + 2); } }
+    if (GetFileAttributesW(prog_path) == 0xffffffff) { w2a(v, prog_path, MAX_PATH); die("%s: the program was not found", v); }
+    { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); if (!(a & 0x200000)) die("this processor has no CPUID instruction (a Pentium or later is needed)"); }
+    xmem = 0; make_peb();
+    t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
+    if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
+    r64_main = 0;
+    { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
+    h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
+    peb_modules();
+    trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
+    if (!r64_main->entry) die("the program has no entry point");
+    mod_thread(DLL_PROCESS_ATTACH);
+    r = gcall(r64_main->entry, r64_peb, 0, 0, 0);
+    c_exit: { CPU *c = t->c; c->r[RCX] = r; sys_ExitProcess(c); goto c_exit; }
+}

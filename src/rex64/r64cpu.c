@@ -415,7 +415,7 @@ static const u8 *op0f(CPU *c, const u8 *p, int op, int sz)
         p = modrm(c, p, 0); a = rd_rm(c, sz); for (n = 0; a; a &= a - 1) n++; wrr(c, c->reg, sz, n); setf(c, n ? 0 : F_Z); return p;
     case 0xBC: case 0xBD:
         p = modrm(c, p, 0); a = rd_rm(c, sz);
-        if (!a) { setf(c, (flags(c) & ~F_ALL) | F_Z | F_P); if (sz == 2) c->r[c->reg] = (u32)c->r[c->reg]; return p; }
+        if (!a) { setf(c, F_Z | F_P); return p; }                 /* the register stays as it is (measured) */
         if (op == 0xBC) n = (u32)a ? (u32)__builtin_ctz((u32)a) : 32 + (u32)__builtin_ctz((u32)(a >> 32));
         else n = (u32)(a >> 32) ? 63 - (u32)__builtin_clz((u32)(a >> 32)) : 31 - (u32)__builtin_clz((u32)a);
         wrr(c, c->reg, sz, n); setf(c, 0); return p;

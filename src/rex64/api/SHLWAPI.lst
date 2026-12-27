@@ -1,0 +1,851 @@
+; SHLWAPI.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+#36 AppendMenuWrapW lllp
+#381 AssocCopyVerbs ?
+AssocCreate ppp
+AssocGetPerceivedType pppp
+AssocIsDangerous p
+#410 AssocMakeApplicationByKeyA ?
+#409 AssocMakeApplicationByKeyW ?
+#412 AssocMakeFileExtsToApplicationA ?
+#411 AssocMakeFileExtsToApplicationW ?
+#407 AssocMakeProgid ?
+#408 AssocMakeShell ?
+AssocQueryKeyA llppp
+AssocQueryKeyW llppp
+AssocQueryStringA llpppp
+AssocQueryStringByKeyA llpppp
+AssocQueryStringByKeyW llpppp
+AssocQueryStringW llpppp
+#435 CLSIDFromProgIDWrap pp
+#436 CLSIDFromStringWrap pp
+#332 CallMsgFilterWrapW pl
+#37 CallWindowProcWrapW pllll
+#39 CharLowerBuffWrapW pl
+#453 CharLowerNoDBCSA ?
+#454 CharLowerNoDBCSW ?
+#38 CharLowerWrapW p
+#40 CharNextWrapW p
+#41 CharPrevWrapW pp
+#42 CharToOemWrapW p
+#44 CharUpperBuffWrapW pl
+#451 CharUpperNoDBCSA ?
+#452 CharUpperNoDBCSW ?
+#43 CharUpperWrapW p
+ChrCmpIA ll
+ChrCmpIW ll
+ColorAdjustLuma lll
+ColorHLSToRGB lll
+ColorRGBToHLS lppp
+#159 CompareStringAltW llplpl
+#45 CompareStringWrapW llplpl
+#168 ConnectToConnectionPoint pplppp
+#46 CopyAcceleratorTableWrapW lpl
+#112 CopyFileWrapW ppl
+#47 CreateAcceleratorTableWrapW pl
+#356 CreateAllAccessSecurityAttributes ppl
+#543 CreateColorSpaceWrapW p
+#48 CreateDCWrapW pppp
+#393 CreateDialogIndirectParamWrapW lplpl
+#49 CreateDialogParamWrapW lplpl
+#50 CreateDirectoryWrapW pp
+#51 CreateEventWrapW pllp
+#52 CreateFileWrapW pllplll
+#53 CreateFontIndirectWrapW p
+#300 CreateFontWrapW lllllllllllllp
+#54 CreateICWrapW pppp
+#304 CreateMetaFileWrapW p
+#305 CreateMutexWrapW plp
+#369 CreateProcessWrapW ppppllpppp
+#307 CreateSemaphoreWrapW pllp
+#297 CreateURLFileContentsA ?
+#296 CreateURLFileContentsW ?
+#55 CreateWindowExWrapW lppllllllllp
+#372 DdeCreateStringHandleWrapW lpl
+#371 DdeInitializeWrapW ppll
+#373 DdeQueryStringWrapW lppll
+#56 DefWindowProcWrapW llll
+DelayLoadFailureHook pp
+#57 DeleteFileWrapW p
+#425 DeleteMenuWrap pll
+#426 DestroyMenuWrap l
+#58 DialogBoxIndirectParamWrapW lplpl
+#59 DialogBoxParamWrapW lplpl
+#60 DispatchMessageWrapW p
+DllGetVersion p
+#364 DoesStringRoundTripA ppl
+#365 DoesStringRoundTripW ppl
+#318 DragQueryFileWrapW llpl
+#301 DrawTextExWrapW lplplp
+#61 DrawTextWrapW lplpl
+#392 EndDialogWrap pp
+#63 EnumFontFamiliesExWrapW lppll
+#62 EnumFontFamiliesWrapW lppl
+#64 EnumResourceNamesWrapW lppl
+#255 EventTraceHandler ?
+#306 ExpandEnvironmentStringsWrapW ppl
+#299 ExtTextOutWrapW llllpplp
+#337 ExtractIconExWrapW plppl
+#370 ExtractIconWrapW lpl
+#211 FDSA_DeleteItem pl
+#209 FDSA_Destroy p
+#208 FDSA_Initialize llppl
+#210 FDSA_InsertItem plp
+#65 FindFirstFileWrapW pp
+#341 FindNextFileWrapW lp
+#66 FindResourceWrapW lpp
+#319 FindWindowExWrapW llpp
+#67 FindWindowWrapW pp
+#447 FixSlashesAndColonA ?
+#448 FixSlashesAndColonW p
+#68 FormatMessageWrapW lpllplp
+#269 GUIDFromStringA pp
+#270 GUIDFromStringW pp
+#14 GetAcceptLanguagesA pp
+#15 GetAcceptLanguagesW pp
+#110 GetCharWidth32WrapW llll
+#111 GetCharacterPlacementWrapW lpllpl
+#315 GetClassInfoExWrapW lpp
+#69 GetClassInfoWrapW lpp
+#70 GetClassLongWrapW ll
+#71 GetClassNameWrapW lpl
+#72 GetClipboardFormatNameWrapW lpl
+#73 GetCurrentDirectoryWrapW lp
+#311 GetDateFormatWrapW llpppl
+#74 GetDlgItemTextWrapW llpl
+#442 GetEnvironmentVariableWrapW ppl
+#75 GetFileAttributesWrapW p
+#350 GetFileVersionInfoSizeWrapW pp
+#351 GetFileVersionInfoWrapW pllp
+#76 GetFullPathNameWrapW plpp
+#77 GetLocaleInfoWrapW llpl
+#458 GetLongPathNameWrapA ppl
+#457 GetLongPathNameWrapW ppl
+#328 GetMIMETypeSubKeyA ppl
+#329 GetMIMETypeSubKeyW ppl
+#302 GetMenuItemInfoWrapW lllp
+GetMenuPosFromID pl
+#78 GetMenuStringWrapW llpll
+#79 GetMessageWrapW plll
+#80 GetModuleFileNameWrapW lpl
+#83 GetModuleHandleWrapW p
+#339 GetNumberFormatWrapW llpppl
+#84 GetObjectWrapW llp
+#403 GetOpenFileNameWrapW p
+#250 GetPerfTime -
+#85 GetPrivateProfileIntWrapW pplp
+#312 GetPrivateProfileStringWrapW pppplp
+#368 GetPrivateProfileStructWrapW ppplp
+#86 GetProfileStringWrapW ppppl
+#87 GetPropWrapW lp
+#389 GetSaveFileNameWrapW p
+#475 GetShellSecurityDescriptor pl
+#361 GetShortPathNameWrapW ppl
+#35 GetStringType3ExW plp
+#88 GetStringTypeExWrapW llplp
+#81 GetSystemDirectoryWrapW pl
+#89 GetTempFileNameWrapW pplp
+#90 GetTempPathWrapW lp
+#550 GetTemplateInfoFromHandle ?
+#91 GetTextExtentPoint32WrapW lplp
+#92 GetTextFaceWrapW llp
+#93 GetTextMetricsWrapW lp
+#310 GetTimeFormatWrapW llpppl
+#542 GetUIVersion -
+#362 GetUserNameWrapW pp
+#94 GetWindowLongWrapW ll
+#96 GetWindowTextLengthWrapW l
+#95 GetWindowTextWrapW lpl
+#97 GetWindowsDirectoryWrapW pl
+#489 GlobalAddAtomWrapW p
+#490 GlobalFindAtomWrapW p
+HashData plpl
+#283 IConnectionPoint_InvokeWithCancel pllll
+#285 IConnectionPoint_OnChanged pl
+#284 IConnectionPoint_SimpleInvoke plp
+#207 IContextMenu_Invoke ?
+#551 IShellFolder_CompareIDs ?
+#404 IShellFolder_EnumObjects pplp
+#316 IShellFolder_GetDisplayNameOf ?
+#317 IShellFolder_ParseDisplayName ?
+#184 IStream_Read ppl
+#512 IStream_ReadPidl ?
+#213 IStream_Reset p
+#214 IStream_Size pp
+#212 IStream_Write ppl
+#513 IStream_WritePidl ?
+#169 IUnknown_AtomicRelease p
+#288 IUnknown_CPContainerInvokeIndirect ?
+#286 IUnknown_CPContainerInvokeParam pplpl~
+#287 IUnknown_CPContainerOnChanged pl
+#546 IUnknown_DoContextMenuPopup ?
+#355 IUnknown_EnableModeless pl
+#164 IUnknown_Exec ppllpp
+#175 IUnknown_GetClassID pp
+#256 IUnknown_GetSite ppp
+#172 IUnknown_GetWindow pp
+#190 IUnknown_HandleIRestrict ppppp
+#481 IUnknown_HasFocusIO p
+#509 IUnknown_OnFocusChangeIS ppl
+#189 IUnknown_OnFocusOCS pp
+#514 IUnknown_ProfferService pppp
+#470 IUnknown_ProfferServiceOld ?
+#176 IUnknown_QueryService pppp
+#484 IUnknown_QueryServiceExec ppplllp
+#538 IUnknown_QueryServiceForWebBrowserApp ppp
+#536 IUnknown_QueryServicePropertyBag ?
+#163 IUnknown_QueryStatus pplpp
+#199 IUnknown_Set pp
+#173 IUnknown_SetOwner pp
+#174 IUnknown_SetSite pp
+#539 IUnknown_ShowBrowserBar ?
+#478 IUnknown_TranslateAcceleratorIO pp
+#188 IUnknown_TranslateAcceleratorOCS ppl
+#479 IUnknown_UIActivateIO plp
+#303 InsertMenuItemWrapW lllp
+#98 InsertMenuWrapW llllp
+IntlStrEqWorkerA lppl
+IntlStrEqWorkerW lppl
+#308 IsBadStringPtrWrapW pl
+#28 IsCharAlphaNumericWrapW l
+#25 IsCharAlphaWrapW l
+#30 IsCharBlankW l
+#32 IsCharCntrlW p
+#33 IsCharDigitW l
+#27 IsCharLowerWrapW l
+#31 IsCharPunctW l
+IsCharSpaceA l
+#29 IsCharSpaceW l
+#26 IsCharUpperWrapW l
+#34 IsCharXDigitW l
+#99 IsDialogMessageWrapW lp
+IsInternetESCEnabled -
+#437 IsOS l
+#202 IsQSForward plp
+#100 LoadAcceleratorsWrapW lp
+#101 LoadBitmapWrapW lp
+#102 LoadCursorWrapW lp
+#103 LoadIconWrapW lp
+#104 LoadImageWrapW lpllll
+#105 LoadLibraryExWrapW pll
+#309 LoadLibraryWrapW p
+#106 LoadMenuWrapW lp
+#107 LoadStringWrapW llpl
+#330 MIME_GetExtensionA ppl
+#331 MIME_GetExtensionW ppl
+#405 MLBuildResURLA pplppl
+#406 MLBuildResURLW pplppl
+#431 MLClearMLHInstance l
+#418 MLFreeLibrary l
+#376 MLGetUILanguage -
+#396 MLHtmlHelpA ?
+#398 MLHtmlHelpW ?
+#429 MLIsMLHInstance l
+#377 MLLoadLibraryA pll
+#378 MLLoadLibraryW pll
+#430 MLSetMLHInstance ll
+#395 MLWinHelpA ?
+#397 MLWinHelpW ?
+#485 MapWin32ErrorToSTG ?
+#201 MayExecForward plpllpp
+#200 MayQSForward ppplpp
+#108 MessageBoxIndirectWrapW p
+#340 MessageBoxWrapW lppl
+#486 ModeToCreateFileFlags ?
+#109 ModifyMenuWrapW llllp
+#113 MoveFileWrapW pp
+#449 NextPathA ?
+#450 NextPathW ?
+#114 OemToCharWrapW pp
+#359 OpenEventWrapW llp
+#115 OutputDebugStringWrapW p
+#401 PageSetupDlgWrapW p
+#1 ParseURLA pp
+#2 ParseURLW pp
+PathAddBackslashA p
+PathAddBackslashW p
+PathAddExtensionA pp
+PathAddExtensionW pp
+PathAppendA pp
+PathAppendW pp
+PathBuildRootA pl
+PathBuildRootW pl
+PathCanonicalizeA pp
+PathCanonicalizeW pp
+PathCombineA ppp
+PathCombineW ppp
+PathCommonPrefixA ppp
+PathCommonPrefixW ppp
+PathCompactPathA lpl
+PathCompactPathExA ppll
+PathCompactPathExW ppll
+PathCompactPathW lpl
+PathCreateFromUrlA pppl
+PathCreateFromUrlAlloc ppl
+PathCreateFromUrlW pppl
+PathFileExistsA p
+#445 PathFileExistsAndAttributesA pp
+#446 PathFileExistsAndAttributesW pp
+#3 PathFileExistsDefExtA pl
+#511 PathFileExistsDefExtAndAttributesW ?
+#4 PathFileExistsDefExtW pl
+PathFileExistsW p
+PathFindExtensionA p
+PathFindExtensionW p
+PathFindFileNameA p
+PathFindFileNameW p
+PathFindNextComponentA p
+PathFindNextComponentW p
+PathFindOnPathA pp
+#5 PathFindOnPathExA ppl
+#6 PathFindOnPathExW ppl
+PathFindOnPathW pp
+PathFindSuffixArrayA ppl
+PathFindSuffixArrayW ppl
+PathGetArgsA p
+PathGetArgsW p
+PathGetCharTypeA l
+PathGetCharTypeW l
+PathGetDriveNumberA p
+PathGetDriveNumberW p
+PathIsContentTypeA pp
+PathIsContentTypeW pp
+PathIsDirectoryA p
+PathIsDirectoryEmptyA p
+PathIsDirectoryEmptyW p
+PathIsDirectoryW p
+PathIsFileSpecA p
+PathIsFileSpecW p
+PathIsLFNFileSpecA p
+PathIsLFNFileSpecW p
+PathIsNetworkPathA p
+PathIsNetworkPathW p
+PathIsPrefixA pp
+PathIsPrefixW pp
+PathIsRelativeA p
+PathIsRelativeW p
+PathIsRootA p
+PathIsRootW p
+PathIsSameRootA pp
+PathIsSameRootW pp
+PathIsSystemFolderA pl
+PathIsSystemFolderW pl
+PathIsUNCA p
+PathIsUNCServerA p
+PathIsUNCServerShareA p
+PathIsUNCServerShareW p
+PathIsUNCServerW p
+PathIsUNCW p
+PathIsURLA p
+PathIsURLW p
+#455 PathIsValidCharA ll
+#456 PathIsValidCharW ll
+PathMakePrettyA p
+PathMakePrettyW p
+PathMakeSystemFolderA p
+PathMakeSystemFolderW p
+PathMatchSpecA pp
+PathMatchSpecExA ppl
+PathMatchSpecExW ppl
+PathMatchSpecW pp
+PathParseIconLocationA p
+PathParseIconLocationW p
+PathQuoteSpacesA p
+PathQuoteSpacesW p
+PathRelativePathToA pplpl
+PathRelativePathToW pplpl
+PathRemoveArgsA p
+PathRemoveArgsW p
+PathRemoveBackslashA p
+PathRemoveBackslashW p
+PathRemoveBlanksA p
+PathRemoveBlanksW p
+PathRemoveExtensionA p
+PathRemoveExtensionW p
+PathRemoveFileSpecA p
+PathRemoveFileSpecW p
+PathRenameExtensionA pp
+PathRenameExtensionW pp
+PathSearchAndQualifyA ppl
+PathSearchAndQualifyW ppl
+PathSetDlgItemPathA llp
+PathSetDlgItemPathW llp
+#170 PathSkipLeadingSlashesA p
+PathSkipRootA p
+PathSkipRootW p
+PathStripPathA p
+PathStripPathW p
+PathStripToRootA p
+PathStripToRootW p
+PathUnExpandEnvStringsA ppl
+#465 PathUnExpandEnvStringsForUserA ?
+#466 PathUnExpandEnvStringsForUserW ?
+PathUnExpandEnvStringsW ppl
+PathUndecorateA p
+PathUndecorateW p
+PathUnmakeSystemFolderA p
+PathUnmakeSystemFolderW p
+PathUnquoteSpacesA p
+PathUnquoteSpacesW p
+#116 PeekMessageWrapW pllll
+#289 PlaySoundWrapW pll
+#117 PostMessageWrapW llll
+#118 PostThreadMessageWrapW llll
+#492 PrettifyFileDescriptionW ?
+#402 PrintDlgWrapW p
+#219 QISearch pppp
+#544 QuerySourceCreateFromKey ?
+#120 RegCreateKeyExWrapW lplpllppp
+#119 RegCreateKeyWrapW lpp
+#121 RegDeleteKeyWrapW lp
+#347 RegDeleteValueWrapW lp
+#123 RegEnumKeyExWrapW llpppppp
+#122 RegEnumKeyWrapW llpl
+#366 RegEnumValueWrapW llpppppp
+#125 RegOpenKeyExWrapW lpllp
+#124 RegOpenKeyWrapW lpp
+#126 RegQueryInfoKeyWrapW lppppppppppp
+#128 RegQueryValueExWrapW lppppp
+#127 RegQueryValueWrapW lppp
+#130 RegSetValueExWrapW lpllpl
+#129 RegSetValueWrapW lplpl
+#314 RegisterClassExWrapW p
+#131 RegisterClassWrapW p
+#132 RegisterClipboardFormatWrapW p
+#13 RegisterDefaultAcceptHeaders pp
+#324 RegisterExtensionForMIMETypeA pp
+#325 RegisterExtensionForMIMETypeW pp
+#275 RegisterGlobalHotkeyA ?
+#274 RegisterGlobalHotkeyW ?
+#320 RegisterMIMETypeForExtensionA pp
+#321 RegisterMIMETypeForExtensionW pp
+#133 RegisterWindowMessageWrapW p
+#360 RemoveDirectoryWrapW p
+#134 RemovePropWrapW lp
+#468 RunIndirectRegCommand ?
+#469 RunRegCommand ?
+#160 SHAboutInfoA pl
+#161 SHAboutInfoW pl
+#20 SHAddDataBlock pp
+#7 SHAllocShared pll
+#345 SHAnsiToAnsi ppl
+#215 SHAnsiToUnicode ppl
+#216 SHAnsiToUnicodeCP lppl
+#548 SHAreIconsEqual ?
+SHAutoComplete pl
+#537 SHBoolSystemParametersInfo ?
+#333 SHBrowseForFolderWrapW p
+#265 SHCancelTimerQueueTimer ?
+#293 SHCancelUserWorkItems ?
+#394 SHChangeNotifyWrap llpp
+#264 SHChangeTimerQueueTimer ?
+#374 SHCheckDiskForMediaA ?
+#375 SHCheckDiskForMediaW ?
+#182 SHCheckMenuItem lll
+#549 SHCoCreateInstanceAC pplpp
+#488 SHConvertGraphicsFile ?
+SHCopyKeyA lpll
+SHCopyKeyW lpll
+#12 SHCreateMemStream pl
+#477 SHCreatePropertyBagOnMemory ?
+#472 SHCreatePropertyBagOnProfileSelection ?
+#471 SHCreatePropertyBagOnRegKey lplpp
+SHCreateShellPalette l
+SHCreateStreamOnFileA plp
+SHCreateStreamOnFileEx plllpp
+SHCreateStreamOnFileW plp
+SHCreateStreamWrapper pplp
+#16 SHCreateThread pplp
+SHCreateThreadRef pp
+#261 SHCreateTimerQueue ?
+#257 SHCreateWorkerWindowA ppllpl
+#278 SHCreateWorkerWindowW ppllpl
+#358 SHDefExtractIconWrapW pllppl
+#240 SHDefWindowProc llll
+SHDeleteEmptyKeyA lp
+SHDeleteEmptyKeyW lp
+SHDeleteKeyA lp
+SHDeleteKeyW lp
+SHDeleteOrphanKeyA lp
+SHDeleteOrphanKeyW lp
+#262 SHDeleteTimerQueue ?
+SHDeleteValueA lpp
+SHDeleteValueW lpp
+#277 SHDialogBox ?
+#181 SHEnableMenuItem lll
+SHEnumKeyExA llpp
+SHEnumKeyExW llpp
+SHEnumValueA llppppp
+SHEnumValueW llppppp
+#459 SHExpandEnvironmentStringsA ppl
+#463 SHExpandEnvironmentStringsForUserA pppl
+#464 SHExpandEnvironmentStringsForUserW pppl
+#460 SHExpandEnvironmentStringsW ppl
+#336 SHFileOperationWrapW p
+#197 SHFillRectClr lpl
+#22 SHFindDataBlock pl
+#419 SHFlushSFCacheWrap -
+#353 SHFormatDateTimeA pppl
+#354 SHFormatDateTimeW pppl
+#545 SHForwardContextMenuMsg ?
+#19 SHFreeDataBlockList p
+#10 SHFreeShared ll
+#461 SHGetAppCompatFlags l
+#193 SHGetCurColorRes -
+#349 SHGetFileDescriptionA ?
+#348 SHGetFileDescriptionW ?
+#313 SHGetFileInfoWrapW plpll
+#473 SHGetIniStringUTF7W ?
+#294 SHGetIniStringW ppplp
+SHGetInverseCMAP pl
+#413 SHGetMachineInfo l
+#192 SHGetMenuFromID pl
+#357 SHGetNewLinkInfoWrapW pppll
+#476 SHGetObjectCompatFlags pp
+#334 SHGetPathFromIDListWrapW pp
+#533 SHGetPerScreenResName ?
+#271 SHGetRestriction ppp
+#491 SHGetShellKey lpl
+#443 SHGetSystemWindowsDirectoryA pl
+#444 SHGetSystemWindowsDirectoryW pl
+SHGetThreadRef p
+SHGetValueA lppppp
+#205 SHGetValueGoodBootA lppppp
+#206 SHGetValueGoodBootW lppppp
+SHGetValueW lppppp
+#515 SHGetViewStatePropertyBag pplpp
+#440 SHGetWebFolderFilePathA ppl
+#441 SHGetWebFolderFilePathW ppl
+#222 SHGlobalCounterCreate l
+#422 SHGlobalCounterCreateNamedA pl
+#423 SHGlobalCounterCreateNamedW pl
+#424 SHGlobalCounterDecrement l
+#223 SHGlobalCounterGetValue l
+#224 SHGlobalCounterIncrement l
+#415 SHHtmlHelpOnDemandA ?
+#414 SHHtmlHelpOnDemandW ?
+#342 SHInterlockedCompareExchange ppp
+#363 SHInvokeCommand pppl
+#540 SHInvokeCommandOnContextMenu ?
+#541 SHInvokeCommandsOnContextMen ?
+#279 SHInvokeDefaultCommand ppp
+#204 SHIsChildOrSelf ll
+#166 SHIsEmptyStream p
+#195 SHIsExpandableFolder pp
+SHIsLowMemoryMachine l
+#171 SHIsSameObject pp
+#187 SHLoadFromPropertyBag pp
+#487 SHLoadIndirectString pplp
+#177 SHLoadMenuPopup pp
+#421 SHLoadPersistedDataObject ?
+#385 SHLoadRawAccelerators ?
+#438 SHLoadRegUIStringA ?
+#439 SHLoadRegUIStringW pppl
+#8 SHLockShared ll
+#510 SHLockSharedEx ?
+#11 SHMapHandle lllll
+#179 SHMenuIndexFromID ll
+#185 SHMessageBoxCheckA pppllp
+#291 SHMessageBoxCheckExA ppppplp
+#292 SHMessageBoxCheckExW ppppplp
+#191 SHMessageBoxCheckW pppllp
+#482 SHMessageBoxHelpA ?
+#483 SHMessageBoxHelpW ?
+#290 SHMirrorIcon ?
+SHOpenRegStream2A lppl
+SHOpenRegStream2W lppl
+SHOpenRegStreamA lppl
+SHOpenRegStreamW lppl
+#282 SHPackDispParams ppl~
+#281 SHPackDispParamsV pplp
+#236 SHPinDllOfCLSID p
+#178 SHPropagateMessage pllll
+#535 SHPropertyBag_Delete ?
+#534 SHPropertyBag_ReadBOOL ?
+#498 SHPropertyBag_ReadBOOLOld ?
+#520 SHPropertyBag_ReadBSTR ?
+#507 SHPropertyBag_ReadDWORD ?
+#505 SHPropertyBag_ReadGUID ?
+#529 SHPropertyBag_ReadInt ?
+#496 SHPropertyBag_ReadLONG ppp
+#521 SHPropertyBag_ReadPOINTL ?
+#525 SHPropertyBag_ReadPOINTS ?
+#523 SHPropertyBag_ReadRECTL ?
+#527 SHPropertyBag_ReadSHORT ?
+#494 SHPropertyBag_ReadStr ?
+#531 SHPropertyBag_ReadStream ?
+#493 SHPropertyBag_ReadType ?
+#499 SHPropertyBag_WriteBOOL ?
+#508 SHPropertyBag_WriteDWORD ?
+#506 SHPropertyBag_WriteGUID ?
+#530 SHPropertyBag_WriteInt ?
+#497 SHPropertyBag_WriteLONG ?
+#522 SHPropertyBag_WritePOINTL ?
+#526 SHPropertyBag_WritePOINTS ?
+#524 SHPropertyBag_WriteRECTL ?
+#528 SHPropertyBag_WriteSHORT ?
+#495 SHPropertyBag_WriteStr ?
+#532 SHPropertyBag_WriteStream ?
+SHQueryInfoKeyA lpppp
+SHQueryInfoKeyW lpppp
+#386 SHQueryRawAccelerator ?
+#387 SHQueryRawAcceleratorMsg ?
+SHQueryValueExA lppppp
+SHQueryValueExW lppppp
+#260 SHQueueUserWorkItem lllllpl
+#18 SHReadDataBlockList pp
+SHRegCloseUSKey p
+SHRegCreateUSKeyA pllpl
+SHRegCreateUSKeyW pllpl
+SHRegDeleteEmptyUSKeyA lpl
+SHRegDeleteEmptyUSKeyW lpl
+SHRegDeleteUSValueA lpl
+SHRegDeleteUSValueW lpl
+SHRegDuplicateHKey l
+SHRegEnumUSKeyA llppl
+SHRegEnumUSKeyW llppl
+SHRegEnumUSValueA llpppppl
+SHRegEnumUSValueW llpppppl
+SHRegGetBoolUSValueA ppll
+SHRegGetBoolUSValueW ppll
+#343 SHRegGetCLSIDKeyA ppllp
+#344 SHRegGetCLSIDKeyW ppllp
+#280 SHRegGetIntW ppl
+SHRegGetPathA lpppl
+SHRegGetPathW lpppl
+SHRegGetUSValueA ppppplpl
+SHRegGetUSValueW ppppplpl
+SHRegGetValueA lpplppp
+SHRegGetValueW lpplppp
+SHRegOpenUSKeyA pllpl
+SHRegOpenUSKeyW pllpl
+SHRegQueryInfoUSKeyA lppppl
+SHRegQueryInfoUSKeyW lppppl
+SHRegQueryUSValueA lpppplpl
+SHRegQueryUSValueW lpppplpl
+SHRegSetPathA lpppl
+SHRegSetPathW lpppl
+SHRegSetUSValueA pplpll
+SHRegSetUSValueW pplpll
+SHRegWriteUSValueA lplpll
+SHRegWriteUSValueW lplpll
+#183 SHRegisterClassA p
+#237 SHRegisterClassW p
+SHRegisterValidateTemplate pl
+#258 SHRegisterWaitForSingleObject ?
+SHReleaseThreadRef -
+#180 SHRemoveAllSubMenus l
+#21 SHRemoveDataBlock pl
+#221 SHRemoveDefaultDialogFont p
+#384 SHRestrictedMessageBox ?
+#266 SHRestrictionLookup lppp
+#467 SHRunIndirectRegClientCommand ?
+#198 SHSearchMapInt ppll
+#432 SHSendMessageBroadcastA lll
+#433 SHSendMessageBroadcastW lll
+#220 SHSetDefaultDialogFont pl
+#474 SHSetIniStringUTF7W ?
+#295 SHSetIniStringW pppp
+#167 SHSetParentHwnd lp
+#272 SHSetThreadPoolLimits ?
+SHSetThreadRef p
+#263 SHSetTimerQueueTimer lppllpl
+SHSetValueA lpplpl
+SHSetValueW lpplpl
+#165 SHSetWindowBits llll
+#186 SHSimulateDrop pplpp
+SHSkipJunction pp
+SHStrDupA pp
+SHStrDupW pp
+#23 SHStringFromGUIDA ppl
+#24 SHStringFromGUIDW ppl
+#203 SHStripMneumonicA p
+#225 SHStripMneumonicW p
+#273 SHTerminateThreadPool ?
+#162 SHTruncateString pl
+#217 SHUnicodeToAnsi ppp
+#218 SHUnicodeToAnsiCP lppl
+#346 SHUnicodeToUnicode ppl
+#9 SHUnlockShared p
+#238 SHUnregisterClassesA ppl
+#239 SHUnregisterClassesW ppl
+#259 SHUnregisterWait ?
+#196 SHVerbExistsNA pppl
+#194 SHWaitForSendMessageThread pl
+#267 SHWeakQueryInterface llll
+#268 SHWeakReleaseInterface ll
+#417 SHWinHelpOnDemandA lplpl
+#416 SHWinHelpOnDemandW lplpl
+#17 SHWriteDataBlockList pp
+#519 SKAllocValueW lppppp
+#518 SKDeleteValueW lpp
+#516 SKGetValueW lppppp
+#517 SKSetValueW lpplpl
+#82 SearchPathWrapW ppplpp
+#135 SendDlgItemMessageWrapW lllll
+#434 SendMessageTimeoutWrapW llllllp
+#136 SendMessageWrapW llll
+#137 SetCurrentDirectoryWrapW p
+#138 SetDlgItemTextWrapW llp
+#338 SetFileAttributesWrapW pl
+#139 SetMenuItemInfoWrapW lllp
+#140 SetPropWrapW lpl
+#141 SetWindowLongWrapW lll
+#143 SetWindowTextWrapW lp
+#142 SetWindowsHookExWrapW llll
+#335 ShellExecuteExWrapW p
+ShellMessageBoxA llppl~
+#388 ShellMessageBoxW llppl~
+#380 Shell_GetCachedImageIndexWrapA ?
+#379 Shell_GetCachedImageIndexWrapW ?
+#144 StartDocWrapW lp
+#243 StopWatchA lplll
+#253 StopWatchExA ?
+#254 StopWatchExW ?
+#242 StopWatchFlush -
+#241 StopWatchMode -
+#244 StopWatchW lplll
+#246 StopWatch_CheckMsg ?
+#251 StopWatch_DispatchTime ?
+#247 StopWatch_MarkFrameStart p
+#249 StopWatch_MarkJavaStop ppl
+#248 StopWatch_MarkSameFrameStart ?
+#252 StopWatch_SetMsgLastLocation l
+#245 StopWatch_TimerHandler pplp
+StrCSpnA pp
+StrCSpnIA pp
+StrCSpnIW pp
+StrCSpnW pp
+StrCatBuffA ppl
+StrCatBuffW ppl
+StrCatChainW pllp
+StrCatW pp
+StrChrA pl
+StrChrIA pl
+StrChrIW pl
+StrChrNW pll
+StrChrW pl
+#155 StrCmpCA pp
+#156 StrCmpCW pp
+#157 StrCmpICA pp
+#158 StrCmpICW pp
+StrCmpIW pp
+StrCmpLogicalW pp
+StrCmpNA ppl
+#151 StrCmpNCA ppl
+#152 StrCmpNCW ppl
+StrCmpNIA ppl
+#153 StrCmpNICA ppl
+#154 StrCmpNICW ppl
+StrCmpNIW ppl
+StrCmpNW ppl
+StrCmpW pp
+StrCpyNW ppl
+#399 StrCpyNXA ppl
+#400 StrCpyNXW ppl
+StrCpyW pp
+StrDupA p
+StrDupW p
+StrFormatByteSize64A qpl
+StrFormatByteSizeA lpl
+StrFormatByteSizeEx qlpl
+StrFormatByteSizeW qpl
+StrFormatKBSizeA qpl
+StrFormatKBSizeW qpl
+StrFromTimeIntervalA plll
+StrFromTimeIntervalW plll
+StrIsIntlEqualA lppl
+StrIsIntlEqualW lppl
+StrNCatA ppl
+StrNCatW ppl
+StrPBrkA pp
+StrPBrkW pp
+StrRChrA ppl
+StrRChrIA ppl
+StrRChrIW ppl
+StrRChrW ppl
+StrRStrIA ppp
+StrRStrIW ppp
+StrRetToBSTR ppp
+StrRetToBufA pppl
+StrRetToBufW pppl
+StrRetToStrA ppp
+StrRetToStrW ppp
+StrSpnA pp
+StrSpnW pp
+StrStrA pp
+StrStrIA pp
+StrStrIW pp
+StrStrNIW ppl
+StrStrNW ppl
+StrStrW pp
+StrToInt64ExA plp
+StrToInt64ExW plp
+StrToIntA p
+StrToIntExA plp
+StrToIntExW plp
+StrToIntW p
+StrTrimA pp
+StrTrimW pp
+#145 SystemParametersInfoWrapW llpl
+#428 TrackPopupMenuExWrap lllllp
+#427 TrackPopupMenuWrap llllllp
+#146 TranslateAcceleratorWrapW llp
+#147 UnregisterClassWrapW pl
+#326 UnregisterExtensionForMIMETypeA p
+#327 UnregisterExtensionForMIMETypeW p
+#322 UnregisterMIMETypeForExtensionA p
+#323 UnregisterMIMETypeForExtensionW p
+UrlApplySchemeA pppl
+UrlApplySchemeW pppl
+UrlCanonicalizeA pppl
+UrlCanonicalizeW pppl
+UrlCombineA ppppl
+UrlCombineW ppppl
+UrlCompareA ppl
+UrlCompareW ppl
+#480 UrlCrackW pllp
+UrlCreateFromPathA pppl
+UrlCreateFromPathW pppl
+UrlEscapeA pppl
+UrlEscapeW pppl
+#462 UrlFixupW ppl
+UrlGetLocationA p
+UrlGetLocationW p
+UrlGetPartA pppll
+UrlGetPartW pppll
+UrlHashA ppl
+UrlHashW ppl
+UrlIsA pl
+UrlIsNoHistoryA p
+UrlIsNoHistoryW p
+UrlIsOpaqueA p
+UrlIsOpaqueW p
+UrlIsW pl
+UrlUnescapeA pppl
+UrlUnescapeW pppl
+#352 VerQueryValueWrapW pppp
+#148 VkKeyScanWrapW l
+#391 WNetGetLastErrorWrapW pplpl
+#390 WNetRestoreConnectionWrapW lp
+#276 WhichPlatform -
+#149 WinHelpWrapW lpll
+#298 WritePrivateProfileStringWrapW pppp
+#367 WritePrivateProfileStructWrapW ppplp
+#234 ZoneCheckHost ?
+#235 ZoneCheckHostEx ?
+#226 ZoneCheckPathA ?
+#227 ZoneCheckPathW ?
+#228 ZoneCheckUrlA ?
+#230 ZoneCheckUrlExA ?
+#232 ZoneCheckUrlExCacheA ?
+#233 ZoneCheckUrlExCacheW ?
+#231 ZoneCheckUrlExW ppllllll
+#229 ZoneCheckUrlW ?
+#382 ZoneComputePaneSize p
+#383 ZoneConfigureW ?
+_SHGetInstanceExplorer p
+wnsprintfA plp~
+wnsprintfW plp~
+wvnsprintfA plpp
+wvnsprintfW plpp
+#150 wvsprintfWrapW ppp

@@ -1,0 +1,135 @@
+; WS2_32.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+FreeAddrInfoEx p
+FreeAddrInfoExW p
+FreeAddrInfoW p
+GetAddrInfoExCancel p
+GetAddrInfoExOverlappedResult p
+GetAddrInfoExW pplppppppp
+GetAddrInfoW pppp
+GetHostNameW pl
+GetNameInfoW plplpll
+InetNtopW lppl
+InetPtonW lpp
+#500 WEP ?
+WPUCompleteOverlappedRequest lpllp
+WSAAccept lpppl
+WSAAddressToStringA plppp
+WSAAddressToStringW plppp
+#102 WSAAsyncGetHostByAddr llpllpl
+#103 WSAAsyncGetHostByName llppl
+#105 WSAAsyncGetProtoByName llppl
+#104 WSAAsyncGetProtoByNumber lllpl
+#107 WSAAsyncGetServByName llpppl
+#106 WSAAsyncGetServByPort lllppl
+#101 WSAAsyncSelect llll
+#108 WSACancelAsyncRequest l
+#113 WSACancelBlockingCall -
+#116 WSACleanup -
+WSACloseEvent l
+WSAConnect lplpppp
+WSAConnectByNameA lpppppppp
+WSAConnectByNameW lpppppppp
+WSACreateEvent -
+WSADuplicateSocketA llp
+WSADuplicateSocketW llp
+WSAEnumNameSpaceProvidersA pp
+WSAEnumNameSpaceProvidersW pp
+WSAEnumNetworkEvents llp
+WSAEnumProtocolsA ppp
+WSAEnumProtocolsW ppp
+WSAEventSelect lll
+#111 WSAGetLastError -
+WSAGetOverlappedResult lpplp
+WSAGetQOSByName lpp
+WSAGetServiceClassInfoA pppp
+WSAGetServiceClassInfoW pppp
+WSAGetServiceClassNameByClassIdA ppp
+WSAGetServiceClassNameByClassIdW ppp
+WSAHtonl llp
+WSAHtons llp
+WSAInstallServiceClassA p
+WSAInstallServiceClassW p
+WSAIoctl llplplppp
+#114 WSAIsBlocking -
+WSAJoinLeaf lplppppl
+WSALookupServiceBeginA plp
+WSALookupServiceBeginW plp
+WSALookupServiceEnd l
+WSALookupServiceNextA llpp
+WSALookupServiceNextW llpp
+WSANSPIoctl plplplpp
+WSANtohl llp
+WSANtohs llp
+WSAPoll pll
+WSAProviderConfigChange ppp
+WSARecv lplpppp
+WSARecvDisconnect lp
+WSARecvFrom lplpppppp
+WSARemoveServiceClass p
+WSAResetEvent l
+WSASend lplplpp
+WSASendDisconnect lp
+WSASendMsg lplppp
+WSASendTo lplplplpp
+#109 WSASetBlockingHook p
+WSASetEvent l
+#112 WSASetLastError l
+WSASetServiceA pll
+WSASetServiceW pll
+WSASocketA lllpll
+WSASocketW lllpll
+#115 WSAStartup lp
+WSAStringToAddressA plppp
+WSAStringToAddressW plppp
+#110 WSAUnhookBlockingHook -
+WSAWaitForMultipleEvents lplll
+WSApSetPostRoutine p
+WSCDeinstallProvider pp
+WSCEnableNSProvider pl
+WSCEnumProtocols pppp
+WSCGetApplicationCategory plplpp
+WSCGetProviderInfo plpplp
+WSCGetProviderPath pppp
+WSCInstallNameSpace ppllp
+WSCInstallProvider ppplp
+WSCSetApplicationCategory plpllpp
+WSCUnInstallNameSpace p
+WSCUpdateProvider ?
+WSCWriteNameSpaceOrder ?
+WSCWriteProviderOrder pl
+#151 __WSAFDIsSet lp
+#1 accept lpp
+#2 bind lpl
+#3 closesocket l
+#4 connect lpl
+freeaddrinfo p
+getaddrinfo pppp
+#51 gethostbyaddr pll
+#52 gethostbyname p
+#57 gethostname pl
+getnameinfo plplpll
+#5 getpeername lpp
+#53 getprotobyname p
+#54 getprotobynumber l
+#55 getservbyname pp
+#56 getservbyport lp
+#6 getsockname lpp
+#7 getsockopt lllpp
+#8 htonl l
+#9 htons l
+#11 inet_addr p
+#12 inet_ntoa p
+inet_ntop lppl
+inet_pton lpp
+#10 ioctlsocket llp
+#13 listen ll
+#14 ntohl l
+#15 ntohs l
+#16 recv lpll
+#17 recvfrom lpllpp
+#18 select lpppp
+#19 send lpll
+#20 sendto lpllpl
+#21 setsockopt lllpl
+#22 shutdown ll
+#23 socket lll

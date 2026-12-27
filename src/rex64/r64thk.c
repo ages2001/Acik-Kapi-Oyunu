@@ -1,0 +1,150 @@
+/*
+ * RetroExtender - REX64.EXE: calls of the 64-bit system DLLs carried out by
+ * the 32-bit functions of the same names.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ *
+ * Every function has a short text that says what its arguments are (made by
+ * tools/mk64.py from api/).  What this Windows does not have is taken from
+ * REXSHIM.DLL, as for 32-bit programs.
+ */
+#include "r64.h"
+#include "r64str.h"                                             /* structures: made by tools/mk64.py */
+
+static const char *fields(const char *n, u32 k) { int i; for (i = 0; r64_str[i].n; i++) if (!xcmp(r64_str[i].n, n, k) && !r64_str[i].n[k]) return r64_str[i].f; return 0; }
+#define AL(v, a) (((v) + (a) - 1) & ~((a) - 1))
+static u32 num(const char **f) { u32 n = 0; while (**f >= '0' && **f <= '9') n = n * 10 + *(*f)++ - '0'; if (**f == ';') (*f)++; return n; }
+/* sizes of both layouts */
+void str_size(const char *f, u32 *s64_, u32 *s32_)
+{
+    u32 a = 0, b = 0, al = 1; int c;
+    while ((c = *f++)) switch (c) {
+    case 'd': case 'c': a = AL(a, 4) + 4; b = AL(b, 4) + 4; if (al < 4) al = 4; break;
+    case 'w': a = AL(a, 2) + 2; b = AL(b, 2) + 2; if (al < 2) al = 2; break;
+    case 'b': a++; b++; break;
+    case 'q': a = AL(a, 8) + 8; b = AL(b, 8) + 8; al = 8; break;
+    case 'B': { u32 n = num(&f); a += n; b += n; break; }
+    case 'F': f++; /* fall through */
+    default: a = AL(a, 8) + 8; b = AL(b, 4) + 4; al = 8; break;
+    }
+    *s64_ = AL(a, al); *s32_ = AL(b, al > 4 ? 4 : al);
+}
+void str_to32(const char *f, const u8 *s, u8 *d)
+{
+    u32 a = 0, b = 0, z64, z32; int c; const char *f0 = f; str_size(f0, &z64, &z32);
+    while ((c = *f++)) switch (c) {
+    case 'c': a = AL(a, 4); b = AL(b, 4); *(u32*)(d + b) = z32; a += 4; b += 4; break;
+    case 'd': a = AL(a, 4); b = AL(b, 4); *(u32*)(d + b) = *(u32*)(s + a); a += 4; b += 4; break;
+    case 'w': a = AL(a, 2); b = AL(b, 2); *(u16*)(d + b) = *(u16*)(s + a); a += 2; b += 2; break;
+    case 'b': d[b++] = s[a++]; break;
+    case 'q': a = AL(a, 8); b = AL(b, 8); *(u64*)(d + b) = *(u64*)(s + a); a += 8; b += 8; break;
+    case 'B': { u32 n = num(&f); xcpy(d + b, s + a, n); a += n; b += n; break; }
+    case 'F': case 'W': a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = cb_make(*(u64*)(s + a), c == 'W' ? 'W' : *f++ - '0'); a += 8; b += 4; break;
+    default: a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = c == 'h' ? mod_h32(*(u64*)(s + a)) : h32(*(u64*)(s + a)); a += 8; b += 4; break;
+    }
+}
+void str_to64(const char *f, const u8 *s, u8 *d)
+{
+    u32 a = 0, b = 0; int c;
+    while ((c = *f++)) switch (c) {
+    case 'c': a = AL(a, 4) + 4; b = AL(b, 4) + 4; break;        /* stays as the program has set it */
+    case 'd': a = AL(a, 4); b = AL(b, 4); *(u32*)(d + a) = *(u32*)(s + b); a += 4; b += 4; break;
+    case 'w': a = AL(a, 2); b = AL(b, 2); *(u16*)(d + a) = *(u16*)(s + b); a += 2; b += 2; break;
+    case 'b': d[a++] = s[b++]; break;
+    case 'q': a = AL(a, 8); b = AL(b, 8); *(u64*)(d + a) = *(u64*)(s + b); a += 8; b += 8; break;
+    case 'B': { u32 n = num(&f); xcpy(d + a, s + b, n); a += n; b += n; break; }
+    case 'F': f++; /* fall through */
+    case 'W': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = cb_orig(*(u32*)(s + b)); a += 8; b += 4; break;
+    case 's': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = *(u32*)(s + b); a += 8; b += 4; break;
+    case 'h': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = mod_h64(*(u32*)(s + b)); a += 8; b += 4; break;
+    default: a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = g64s(*(u32*)(s + b)); a += 8; b += 4; break;
+    }
+}
+u64 g64s(u32 v) { return (s32)v < 0 ? (u64)(s64)(s32)v : g64(v); }
+
+/* ---- functions of the program that Windows calls ---- */
+typedef struct CB { u8 code[12]; u32 n; u64 fn; struct CB *next; } CB;
+static CB *cbs; static u32 cb_left; static CB *cb_free;
+extern void cb_entry(void);
+__asm__(".text\n.globl _cb_entry\n_cb_entry:\n"
+    " pushl %ebp\n movl %esp,%ebp\n pushl %ebx\n pushl %esi\n pushl %edi\n pushl %eax\n"
+    " leal 8(%ebp),%ecx\n pushl %ecx\n pushl %eax\n call _cb_c\n addl $8,%esp\n"
+    " popl %edx\n popl %edi\n popl %esi\n popl %ebx\n popl %ebp\n"
+    " popl %ecx\n movl 12(%edx),%edx\n cmpl $16,%edx\n jb 1f\n movl $4,%edx\n1: leal (%esp,%edx,4),%esp\n jmp *%ecx\n");
+u32 __attribute__((used)) cb_c(CB *b, u32 *a)
+{
+    u64 v[16]; u32 i, r;
+    if (b->n == 'W') r = wnd_call(b->fn, a);
+    else { for (i = 0; i < b->n; i++) v[i] = g64s(a[i]); r = (u32)guest_call(b->fn, b->n, v); }
+    return r;
+}
+u32 cb_make(u64 fn, int n)                                      /* the 32-bit function that stands for the program's one */
+{
+    CB *b; if (!fn) return 0;
+    if (!(u32)(fn >> 32)) { u32 a = (u32)fn; if (a - (u32)-0x10000 < 0x10000) return a; }      /* (window procedure "handles", CB_ constants) */
+    EnterCriticalSection(&r64_cs);
+    for (b = cbs; b; b = b->next) if (b->fn == fn && b->n == (u32)n) goto out;
+    if (!cb_left) { cb_free = VirtualAlloc(0, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE); cb_left = cb_free ? 0x1000 / sizeof(CB) : 0; if (!cb_free) { LeaveCriticalSection(&r64_cs); return 0; } }
+    b = cb_free++; cb_left--; b->fn = fn; b->n = n; b->code[0] = 0xB8; *(u32*)(b->code + 1) = (u32)b; b->code[5] = 0xE9; *(u32*)(b->code + 6) = (u32)cb_entry - (u32)(b->code + 10); b->next = cbs; cbs = b;
+out: LeaveCriticalSection(&r64_cs); return (u32)b;
+}
+u64 cb_orig(u32 p) { CB *b; for (b = cbs; b; b = b->next) if ((u32)b == p) return b->fn; return g64s(p); }
+
+/* ---- where the 32-bit function is ---- */
+static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_dir); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
+int api_there(API *a)
+{
+    char f[32]; HMODULE h; u32 n;
+    if (a->sys) return 1;
+    if (a->proc) return a->proc != (void*)1;
+    if (*a->sig == '!') { a->proc = (void*)1; return 0; }
+    n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
+    h = GetModuleHandleA(f); if (!h) h = LoadLibraryA(f);
+    if (h) a->proc = a->name[0] == '#' ? 0 : (void*)GetProcAddress(h, a->name);
+    if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
+    if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
+    return 1;
+}
+void generic(CPU *c, API *a)
+{
+    u32 v[40]; int n = 0, i, k, no = 0; const char *s = a->sig; u64 x, r; THR *t = thr_cur(); u32 buf[400], used = 0, tmp[8];
+    struct { const char *f; u32 at64; u8 *at32; char how; } o[8]; float ff; double fd;
+    if (!api_there(a)) { trace("%s: not there on this Windows", a->name); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; RET(0); return; }
+    for (i = 0; *s && *s != '>' && *s != '~'; s++, i++) {
+        if (*s == '-') break;
+        if (*s == 'f' || *s == 'd') { x = i < 4 ? c->x[i].q[0] : ARG(c, i); v[n++] = (u32)x; if (*s == 'd') v[n++] = (u32)(x >> 32); continue; }
+        x = ARG(c, i);
+        switch (*s) {
+        case 'l': case 'p': v[n++] = h32(x); break;
+        case 'z': v[n++] = (u32)(x >> 32) ? 0xFFFFFFFFu : (u32)x; break;
+        case 'q': v[n++] = (u32)x; v[n++] = (u32)(x >> 32); break;
+        case 'm': v[n++] = mod_h32(x); break;
+        case 'W': v[n++] = cb_make(x, 'W'); break;
+        case 'F': v[n++] = cb_make(x, *++s - '0'); break;
+        case 'H': if (!x) { v[n++] = 0; break; } tmp[no] = h32(*(u64*)h32(x)); o[no].f = 0; o[no].how = '='; o[no].at64 = h32(x); o[no].at32 = (u8*)&tmp[no]; v[n++] = (u32)&tmp[no]; no++; break;
+        case '{': {
+            char how = *++s; const char *e = ++s, *f; u32 z64, z32; while (*e != '}') e++;
+            f = fields(s, e - s); s = e; if (!x) { v[n++] = 0; break; }
+            if (!f) die("no structure for %s", a->name);
+            str_size(f, &z64, &z32); z32 = (z32 + 7) & ~7u; if (used + z32 / 4 > 400) die("structure too large: %s", a->name);
+            o[no].f = f; o[no].how = how; o[no].at64 = h32(x); o[no].at32 = (u8*)(buf + used); used += z32 / 4;
+            xset(o[no].at32, 0, z32);
+            if (how == '>') { if (*f == 'c') str_size(f, &z64, (u32*)o[no].at32); } else str_to32(f, (u8*)o[no].at64, o[no].at32);
+            v[n++] = (u32)o[no].at32; no++; break; }
+        default: die("%s: %c in its description", a->name, *s);
+        }
+    }
+    if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); trace("%s)", b); }
+    while (*s && *s != '>') s++;
+    SetLastError(TEB64(t, 0x68, u32));
+    r = call32(a->proc, v, n);
+    if (*s == '>') {
+        if (s[1] == 'f') { __asm__ __volatile__("fstps %0" : "=m"(ff) : : "st"); c->x[0].f[0] = ff; c->x[0].d[1] = 0; c->x[0].q[1] = 0; }
+        else if (s[1] == 'd') { __asm__ __volatile__("fstpl %0" : "=m"(fd) : : "st"); c->x[0].g[0] = fd; c->x[0].q[1] = 0; }
+    }
+    TEB64(t, 0x68, u32) = GetLastError();
+    for (k = 0; k < no; k++) if (o[k].how != '<') { if (o[k].f) str_to64(o[k].f, o[k].at32, (u8*)o[k].at64); else *(u64*)o[k].at64 = g64s(*(u32*)o[k].at32); }
+    if (*s == '>' && s[1] == 'q') RET(r); else if (*s == '>' && s[1] == 'm') RET(mod_h64((u32)r)); else RET(g64s((u32)r));
+    if (r64_trace > 2) trace("  %s = %I (error %d)", a->name, c->r[RAX], TEB64(t, 0x68, u32));
+}

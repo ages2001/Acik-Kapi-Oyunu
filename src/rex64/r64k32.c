@@ -1,0 +1,239 @@
+/*
+ * RetroExtender - REX64.EXE: the functions of KERNEL32 and NTDLL that need
+ * more than a conversion of their arguments.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ */
+#include "r64.h"
+
+#define LE(e) lasterr(e)
+static void *k32(const char *n) { HMODULE h = GetModuleHandleA("KERNEL32.DLL"); return (void*)GetProcAddress(h, n); }
+
+/* ---- heap: blocks of an x64 program begin at a multiple of 16, those of 32-bit Windows at one of 8 ----
+   block = Windows' block + 8 or + 16; the 8 bytes before it: a mark and the distance */
+#define MARK 0x34365852u
+static void *hmake(u8 *p) { u8 *q; if (!p) return 0; q = (u8*)(((u32)p + 16) & ~15u); ((u32*)q)[-2] = MARK; ((u32*)q)[-1] = q - p; return q; }
+static u32 hdist(u32 q) { return (q & 15) == 0 && ((u32*)q)[-2] == MARK ? ((u32*)q)[-1] : 0; }
+static u32 hflags(u32 f) { return f & (HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY | HEAP_REALLOC_IN_PLACE_ONLY); }         /* (failure is reported by 0, not by an exception) */
+SYS(HeapAlloc)
+{
+    u64 n = ARG(c, 2); void *p = n > 0x7ffe0000u ? 0 : HeapAlloc((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (u32)n + 16);
+    if (!p) LE(ERROR_NOT_ENOUGH_MEMORY); RET((u32)hmake(p));
+}
+SYS(HeapReAlloc)
+{
+    u64 n = ARG(c, 3); u32 q = A32(2), d = q ? hdist(q) : 0, f = hflags((u32)ARG(c, 1)), old; HANDLE h = (HANDLE)A32(0); u8 *p, *r;
+    if (!q || n > 0x7ffe0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
+    if (!d) { RET((u32)HeapReAlloc(h, f, (void*)q, (u32)n)); return; }
+    old = HeapSize(h, 0, (void*)(q - d)) - d;
+    p = HeapReAlloc(h, f, (void*)(q - d), (u32)n + 16); if (!p) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
+    r = (u8*)(((u32)p + 16) & ~15u);
+    if ((u32)(r - p) != d) xcpy(r, p + d, old < (u32)n ? old : (u32)n);
+    if ((f & HEAP_ZERO_MEMORY) && (u32)n > old) xset(r + old, 0, (u32)n - old);
+    ((u32*)r)[-2] = MARK; ((u32*)r)[-1] = r - p; RET((u32)r);
+}
+SYS(HeapFree)
+{
+    u32 q = A32(2), d; if (!q) { RET(1); return; } d = hdist(q); if (d) ((u32*)q)[-2] = 0;
+    if (HeapFree((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (void*)(q - d))) RET(1); else { LE(GetLastError()); RET(0); }
+}
+SYS(HeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 16 bytes more are ours */ RET(d ? n - 16 : n); } }
+SYS(HeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; RET(HeapValidate((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0)); }
+SYS(HeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
+SYS(HeapSetInformation) { RET(1); }                             /* a hint: low fragmentation, end at corruption */
+SYS(HeapQueryInformation) { u32 *p = PA(u32, 2); if (ARG(c, 3) >= 4 && p) { *p = 0; if (ARG(c, 4)) *PA(u64, 4) = 4; RET(1); } else { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); } }
+SYS(HeapLock) { RET(HeapLock((HANDLE)A32(0))); }
+SYS(HeapUnlock) { RET(HeapUnlock((HANDLE)A32(0))); }
+SYS(HeapCompact) { RET(0x10000); }
+
+/* ---- memory ---- */
+SYS(VirtualAlloc)
+{
+    u64 a = ARG(c, 0), n = ARG(c, 1), lo; u32 ty = (u32)ARG(c, 2) & ~(MEM_TOP_DOWN | 0x20000000u | 0x200000u), pr = (u32)ARG(c, 3); void *p; u32 h = h32(a);
+    if ((ty & 0x80000) && !(ty & (MEM_COMMIT | MEM_RESERVE))) { RET(a); return; }                                                  /* MEM_RESET: a hint */
+    ty &= MEM_COMMIT | MEM_RESERVE;
+    if (n > 0x7fff0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
+    if ((u32)(a >> 32) && h == (u32)a) {                         /* above 4 GB, asked for by address: a window there */
+        lo = a & ~0xffffull; n = ((a + n + 0xfff) & ~0xfffull) - lo;
+        if (!(ty & MEM_RESERVE)) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
+        p = VirtualAlloc(0, (u32)n, ty, pr); if (!p) { LE(GetLastError()); RET(0); return; }
+        if (!add_window(lo, (u32)((n + 0xffff) & ~0xffffull), (u32)p)) { VirtualFree(p, 0, MEM_RELEASE); LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
+        RET(lo); return;
+    }
+    if (ty == MEM_COMMIT && !a) ty |= MEM_RESERVE;
+    if (a && (s32)h < 0) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
+    p = VirtualAlloc((void*)h, (u32)n, ty, pr);
+    if (!p) LE(GetLastError()); 
+    if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
+    RET(g64((u32)p));
+}
+SYS(VirtualAllocEx) { u64 s[4]; int i; if ((u32)ARG(c, 0) != 0xffffffffu) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } for (i = 0; i < 4; i++) s[i] = ARG(c, i + 1); c->r[RCX] = s[0]; c->r[RDX] = s[1]; c->r[R8] = s[2]; c->r[R9] = s[3]; sys_VirtualAlloc(c); }
+SYS(VirtualFree)
+{
+    u64 a = ARG(c, 0); u32 h = h32(a), t = (u32)ARG(c, 2); int i; BOOL r = VirtualFree((void*)h, (u32)ARG(c, 1), t);
+    if (!r) LE(GetLastError()); else if (t == MEM_RELEASE && (u32)(a >> 32)) for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == a) { r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; break; }
+    RET(r);
+}
+SYS(VirtualQuery)
+{
+    MEMORY_BASIC_INFORMATION m; u64 a = ARG(c, 0); u8 *d = PA(u8, 1); u32 h = h32(a);
+    if (ARG(c, 2) < 48) { LE(ERROR_BAD_LENGTH); RET(0); return; }
+    xset(d, 0, 48);
+    if (((u32)(a >> 32) && h == (u32)a) || h >= 0x7fff0000u) {   /* nothing there: free up to the next window or the end */
+        u64 e = 0x7fffffff0000ull; int i; if (a >= e) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
+        a &= ~0xfffull; for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo > a && r64_win[i].lo < e) e = r64_win[i].lo;
+        *(u64*)d = a; *(u64*)(d + 24) = e - a; *(u32*)(d + 32) = MEM_FREE; *(u32*)(d + 36) = PAGE_NOACCESS; RET(48); return;
+    }
+    if (!VirtualQuery((void*)h, &m, sizeof m)) { LE(GetLastError()); RET(0); return; }
+    *(u64*)d = g64((u32)m.BaseAddress); *(u64*)(d + 8) = g64((u32)m.AllocationBase); *(u32*)(d + 16) = m.AllocationProtect; *(u64*)(d + 24) = m.RegionSize; *(u32*)(d + 32) = m.State; *(u32*)(d + 36) = m.Protect; *(u32*)(d + 40) = m.Type; RET(48);
+}
+SYS(GlobalMemoryStatusEx)                                       /* 64 bytes in both worlds */
+{
+    typedef BOOL (WINAPI *G)(void*); G g = (G)k32("GlobalMemoryStatusEx"); u8 *d = PA(u8, 0); MEMORYSTATUS m;
+    if (*(u32*)d != 64) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
+    if (g) { RET(g(d)); return; }
+    m.dwLength = sizeof m; GlobalMemoryStatus(&m); *(u32*)(d + 4) = m.dwMemoryLoad; *(u64*)(d + 8) = m.dwTotalPhys; *(u64*)(d + 16) = m.dwAvailPhys; *(u64*)(d + 24) = m.dwTotalPageFile; *(u64*)(d + 32) = m.dwAvailPageFile; *(u64*)(d + 40) = m.dwTotalVirtual; *(u64*)(d + 48) = m.dwAvailVirtual; *(u64*)(d + 56) = 0; RET(1);
+}
+static void sysinfo(CPU *c)
+{
+    SYSTEM_INFO s; u8 *d = PA(u8, 0); GetSystemInfo(&s); xset(d, 0, 48);
+    *(u16*)d = 9; *(u32*)(d + 4) = s.dwPageSize; *(u64*)(d + 8) = 0x10000; *(u64*)(d + 16) = 0x7FFEFFFFull; *(u64*)(d + 24) = s.dwActiveProcessorMask; *(u32*)(d + 32) = s.dwNumberOfProcessors; *(u32*)(d + 36) = 8664; *(u32*)(d + 40) = s.dwAllocationGranularity; *(u16*)(d + 44) = 6; *(u16*)(d + 46) = 0x0F06; RET(0);
+}
+SYS(GetSystemInfo) { sysinfo(c); }
+SYS(GetNativeSystemInfo) { sysinfo(c); }
+
+/* ---- waiting ---- */
+typedef struct OV { struct OV *next; u64 at; OVERLAPPED o; int busy; } OV;
+static OV *ovs; static CRITICAL_SECTION ov_cs; static int ov_init;
+static void ov_lock(void) { if (!ov_init) { InitializeCriticalSection(&ov_cs); ov_init = 1; } EnterCriticalSection(&ov_cs); }
+/* an OVERLAPPED of the program: Windows works with one of ours, which has to stay where it is until the operation is over */
+OVERLAPPED *ov_begin(u64 at)
+{
+    OV *o; u8 *p = (u8*)h32(at); if (!at) return 0;
+    ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ;
+    if (!o) for (o = ovs; o && o->at; o = o->next) ;
+    if (!o) { o = xalloc(sizeof *o); if (!o) { LeaveCriticalSection(&ov_cs); return 0; } o->next = ovs; ovs = o; }
+    o->at = at; o->o.Internal = 0x103; o->o.InternalHigh = 0; o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); o->busy = 1; *(u64*)p = 0x103; *(u64*)(p + 8) = 0;
+    LeaveCriticalSection(&ov_cs); return &o->o;
+}
+static void ov_out(OV *o) { u8 *p = (u8*)h32(o->at); *(u64*)(p + 8) = o->o.InternalHigh; *(u64*)p = (u32)o->o.Internal; o->busy = 0; o->at = 0; }
+void ov_sweep(void)                                             /* what is finished becomes visible to the program */
+{
+    OV *o; if (!ovs) return; ov_lock(); for (o = ovs; o; o = o->next) if (o->busy && o->at && o->o.Internal != 0x103) ov_out(o); LeaveCriticalSection(&ov_cs);
+}
+void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after the call: over, or not begun */
+{
+    OV *o; if (!p) return; o = (OV*)((u8*)p - ((u32)&((OV*)0)->o)); ov_lock();
+    if (!ok && GetLastError() == ERROR_IO_PENDING) ; else { if (!ok && o->o.Internal == 0x103) o->o.Internal = 0xC0000001u; ov_out(o); }
+    LeaveCriticalSection(&ov_cs);
+}
+u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->at; if (a) ov_out(o); } LeaveCriticalSection(&ov_cs); return a ? a : (u32)p; }
+#define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
+SYS(ReadFile)  { u64 ovarg = ARG(c, 4); IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
+SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
+SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
+SYS(LockFileEx) { u64 ovarg = ARG(c, 5); typedef BOOL (WINAPI *P)(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED*); P p = (P)k32("LockFileEx"); if (!p) { u8 *o = PA(u8, 5); BOOL r = LockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 3), (u32)ARG(c, 4)); LE(GetLastError()); RET(r); return; } IO(p((HANDLE)A32(0), (u32)ARG(c, 1), 0, (u32)ARG(c, 3), (u32)ARG(c, 4), ov)); }
+SYS(UnlockFileEx) { u64 ovarg = ARG(c, 4); u8 *o = PA(u8, 4); BOOL r = UnlockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 2), (u32)ARG(c, 3)); (void)ovarg; LE(GetLastError()); RET(r); }
+SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0), ov)); }
+SYS(GetOverlappedResult)
+{
+    u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e;
+    ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ; LeaveCriticalSection(&ov_cs);
+    if (!o) { u32 st = *(u32*)p; if (PA(u32, 2)) *PA(u32, 2) = *(u32*)(p + 8); if (st == 0x103) { LE(ERROR_IO_INCOMPLETE); RET(0); } else if ((s32)st < 0) { LE(st == 0xC0000011u ? ERROR_HANDLE_EOF : ERROR_GEN_FAILURE); RET(0); } else RET(1); return; }
+    r = GetOverlappedResult((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
+    if (PA(u32, 2)) *PA(u32, 2) = n; LE(e); RET(r);
+}
+SYS(GetQueuedCompletionStatus)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, DWORD*, DWORD*, OVERLAPPED**, DWORD); P p = (P)k32("GetQueuedCompletionStatus"); DWORD key = 0; OVERLAPPED *o = 0; BOOL r;
+    if (!p) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    r = p((HANDLE)A32(0), PA(DWORD, 1), &key, &o, (u32)ARG(c, 4)); LE(GetLastError()); if (PA(u64, 2)) *PA(u64, 2) = g64s(key); if (PA(u64, 3)) *PA(u64, 3) = ov_orig(o); RET(r);
+}
+SYS(WaitForSingleObject) { u32 r = WaitForSingleObject((HANDLE)A32(0), (u32)ARG(c, 1)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+SYS(WaitForSingleObjectEx) { u32 r = WaitForSingleObjectEx((HANDLE)A32(0), (u32)ARG(c, 1), (u32)ARG(c, 2)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+static int hlist(CPU *c, int ai, HANDLE *h, u32 n) { u64 *p = PA(u64, ai); u32 i; if (n > 64) { LE(ERROR_INVALID_PARAMETER); RET(0xffffffffu); return 0; } for (i = 0; i < n; i++) h[i] = (HANDLE)h32(p[i]); return 1; }
+SYS(WaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjects(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+SYS(WaitForMultipleObjectsEx) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjectsEx(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+SYS(MsgWaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; typedef DWORD (WINAPI *P)(DWORD, HANDLE*, BOOL, DWORD, DWORD); static P p; if (!p) p = (P)GetProcAddress(LoadLibraryA("USER32.DLL"), "MsgWaitForMultipleObjects"); if (!hlist(c, 1, h, n)) return; r = p(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+SYS(MsgWaitForMultipleObjectsEx)
+{
+    HANDLE h[64]; u32 n = (u32)ARG(c, 0), r, fl = (u32)ARG(c, 4); static BOOL (WINAPI *pk)(void*, HWND, UINT, UINT, UINT); static DWORD (WINAPI *p)(DWORD, HANDLE*, BOOL, DWORD, DWORD); HMODULE u = LoadLibraryA("USER32.DLL"); u8 msg[64];
+    if (!p) { p = (void*)GetProcAddress(u, "MsgWaitForMultipleObjects"); pk = (void*)GetProcAddress(u, "PeekMessageA"); }
+    if (!hlist(c, 1, h, n)) return;
+    if ((fl & 4) && pk(msg, 0, 0, 0, 0)) { RET(n); return; }     /* MWMO_INPUTAVAILABLE */
+    r = p(n, h, fl & 1, (u32)ARG(c, 2), (u32)ARG(c, 3)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r);
+}
+SYS(Sleep) { Sleep((u32)ARG(c, 0)); ov_sweep(); RET(0); }
+SYS(SleepEx) { u32 r = SleepEx((u32)ARG(c, 0), (u32)ARG(c, 1)); ov_sweep(); RET(r); }
+SYS(SwitchToThread) { Sleep(0); RET(1); }
+
+/* WaitOnAddress: everything NTDLL64 waits with (locks, condition variables, once) is made of this */
+typedef struct WA { struct WA *next; u32 at; HANDLE ev; int woken; } WA;
+static WA *was[16]; static CRITICAL_SECTION wa_cs; static int wa_init;
+#define WAH(a) (((a) >> 4 ^ (a) >> 9) & 15)
+void wa_start(void) { InitializeCriticalSection(&wa_cs); wa_init = 1; }
+SYS(RexWait)                                                    /* (address, compare address, size, milliseconds): 0 woken, 258 time */
+{
+    u32 a = A32(0), n = (u32)ARG(c, 2), ms = (u32)ARG(c, 3), r; WA w, **q; THR *t = thr_cur();
+    EnterCriticalSection(&wa_cs);
+    if (xcmp((void*)a, PA(void, 1), n)) { LeaveCriticalSection(&wa_cs); RET(0); return; }
+    w.at = a; w.ev = t->event; w.woken = 0; w.next = was[WAH(a)]; was[WAH(a)] = &w;
+    LeaveCriticalSection(&wa_cs);
+    r = WaitForSingleObject(w.ev, ms);
+    EnterCriticalSection(&wa_cs);
+    if (!w.woken) { for (q = &was[WAH(a)]; *q; q = &(*q)->next) if (*q == &w) { *q = w.next; break; } } else if (r) { WaitForSingleObject(w.ev, 0); r = 0; }
+    LeaveCriticalSection(&wa_cs); RET(r);
+}
+SYS(RexWake)                                                    /* (address, all) */
+{
+    u32 a = A32(0); int all = (int)ARG(c, 1); WA **q;
+    EnterCriticalSection(&wa_cs);
+    for (q = &was[WAH(a)]; *q; ) { WA *w = *q; if (w->at == a) { *q = w->next; w->woken = 1; SetEvent(w->ev); if (!all) break; } else q = &w->next; }
+    LeaveCriticalSection(&wa_cs); RET(0);
+}
+
+/* ---- the rest ---- */
+SYS(RexTrace) { trace("%s %I", PA(char, 0), ARG(c, 1)); RET(0); }
+static u32 fmsg(CPU *c, int wide)
+{
+    u32 fl = (u32)ARG(c, 0), a[24], i, n = 0; u64 *v = PA(u64, 6); u64 src = ARG(c, 1);
+    if (v && !(fl & FORMAT_MESSAGE_IGNORE_INSERTS)) { if (!(fl & FORMAT_MESSAGE_ARGUMENT_ARRAY)) v = (u64*)h32(*v); for (i = 0; i < 24 && !IsBadReadPtr(v + i, 8); i++) { a[i] = h32(v[i]); n = i + 1; } for (; i < 24; i++) a[i] = 0; }
+    fl = n ? fl | FORMAT_MESSAGE_ARGUMENT_ARRAY : fl; SetLastError(0);
+    { void *s = (void*)(fl & FORMAT_MESSAGE_FROM_HMODULE ? mod_h32(src) : h32(src)); DWORD tmp = 0; void *out = fl & FORMAT_MESSAGE_ALLOCATE_BUFFER ? (void*)&tmp : PA(void, 4); u32 r;
+      if ((fl & FORMAT_MESSAGE_FROM_HMODULE) && !src) s = 0;
+      r = wide ? FormatMessageW(fl, s, (u32)ARG(c, 2), (u32)ARG(c, 3), out, (u32)ARG(c, 5), n ? (va_list*)a : 0) : FormatMessageA(fl, s, (u32)ARG(c, 2), (u32)ARG(c, 3), out, (u32)ARG(c, 5), n ? (va_list*)a : 0);
+      if (fl & FORMAT_MESSAGE_ALLOCATE_BUFFER) *PA(u64, 4) = tmp; if (!r) LE(GetLastError()); return r; }
+}
+SYS(FormatMessageW) { RET(fmsg(c, 1)); }
+SYS(FormatMessageA) { RET(fmsg(c, 0)); }
+
+/* programs started by the program: x64 ones through REX64.EXE again */
+static int is64(const WCHAR *p)
+{
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0); u8 h[0x400]; DWORD n = 0; u32 pe;
+    if (f == INVALID_HANDLE_VALUE) return 0; ReadFile(f, h, sizeof h, &n, 0); CloseHandle(f); if (n < 0x100 || h[0] != 'M' || h[1] != 'Z') return 0; pe = *(u32*)(h + 0x3C); return pe < 0x3f0 && *(u32*)(h + pe) == 0x4550 && *(u16*)(h + pe + 4) == 0x8664;
+}
+SYS(CreateProcessW)
+{
+    WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
+    xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
+    if (app) { xcpy(exe, app, 2 * wlen(app) + 2); }
+    else { WCHAR *p = cmd; if (*p == '"') { for (p++; *p && *p != '"' && i < MAX_PATH - 5; ) exe[i++] = *p++; } else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 5) exe[i++] = *p++; exe[i] = 0; }
+    if (!SearchPathW(0, exe, L".exe", MAX_PATH, full, &fp)) full[0] = 0;
+    if (full[0] && is64(full)) {
+        u32 n = wlen(cmd ? cmd : full); line = xalloc(2 * (n + 2 * MAX_PATH + 20)); GetModuleFileNameW(0, me, MAX_PATH); wcat(line, L"\""); wcat(line, me); wcat(line, L"\" ");
+        if (cmd && !app) wcat(line, cmd); else { WCHAR *p = cmd; wcat(line, L"\""); wcat(line, full); wcat(line, L"\""); if (p) { if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ') p++; wcat(line, p); } }
+        app = 0;
+    }
+    r = CreateProcessW(app, line, 0, 0, (u32)ARG(c, 4), fl, PA(void, 6), PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError());
+    trace("CreateProcess(%S) = %d", line ? line : app, r);
+    if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; }
+    if (line != cmd) xfree(line); RET(r);
+}
+SYS(IsProcessorFeaturePresent) { static const u8 yes[] = { 2, 3, 6, 8, 10, 12, 13, 14, 23, 36, 37, 38 }; u32 f = (u32)ARG(c, 0), i; for (i = 0; i < sizeof yes; i++) if (yes[i] == f) { RET(1); return; } RET(0); }
+SYS(GetTickCount64)
+{
+    static u32 last, hi; u32 t; typedef u64 (WINAPI *P)(void); static P p; static int init; if (!init) { p = (P)k32("GetTickCount64"); init = 1; } if (p) { RET(p()); return; }
+    EnterCriticalSection(&r64_cs); t = GetTickCount(); if (t < last) hi++; last = t; { u64 r = (u64)hi << 32 | t; LeaveCriticalSection(&r64_cs); RET(r); }
+}
