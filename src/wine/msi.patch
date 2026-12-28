@@ -441,7 +441,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      return 0;
  }
  
-@@ -2500,60 +2507,124 @@
+@@ -2500,60 +2507,123 @@
      SendMessageW( hwnd, TVM_SETIMAGELIST, TVSIL_STATE, (LPARAM)himl );
  }
  
@@ -501,7 +501,6 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 +    if (feature->ActionRequest == INSTALLSTATE_LOCAL || feature->ActionRequest == INSTALLSTATE_SOURCE)
 +        LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) own += cl->component->cost;
 +    subfeatures( feature, &all, &selected, &cost );
-+    { INT n = 0, en = 0; LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) { n++; en += cl->component->Enabled; } ERR( "DEBUG %s request %d action %d components %d enabled %d own %d sub %d\n", debugstr_w(feature->Feature), feature->ActionRequest, feature->Action, n, en, own, cost ); }
  
 -    if (!(tv->itemNew.mask & TVIF_TEXT))
 +    if (!(text = dialog_get_uitext( dialog, all ? L"SelParentCostPosPos" : L"SelChildCostPos" ))) return NULL;
@@ -607,7 +606,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  }
  
  static UINT dialog_selection_tree( msi_dialog *dialog, MSIRECORD *rec )
-@@ -3655,6 +3726,7 @@
+@@ -3655,6 +3725,7 @@
  
  static LRESULT dialog_oncreate( HWND hwnd, CREATESTRUCTW *cs )
  {
@@ -615,7 +614,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      msi_dialog *dialog = cs->lpCreateParams;
      MSIRECORD *rec = NULL;
      LPWSTR title = NULL;
-@@ -3699,6 +3771,8 @@
+@@ -3699,6 +3770,8 @@
  
      dialog_build_font_list( dialog );
      dialog_fill_controls( dialog );

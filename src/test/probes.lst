@@ -197,3 +197,4 @@ cmdtst user32.lib gdi32.lib
 stdinh
 rmfind
 trsib
+scrtst ole32.lib uuid.lib
