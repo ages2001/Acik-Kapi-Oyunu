@@ -284,15 +284,19 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (!info->handle)
 --- a/database.c
 +++ b/database.c
-@@ -180,6 +180,11 @@
+@@ -180,6 +180,15 @@
      {
          r = StgOpenStorage( szDBPath, NULL,
                STGM_DIRECT|STGM_READ|STGM_SHARE_DENY_WRITE, NULL, 0, &stg);
 +        /* RetroExtender: the cached package of an installation that is running is open for writing (MSI_OpenPackageW, a
 +         * transaction): its helper programs read it beside that (Java 8's INSTALLER.EXE ended when it could not) */
 +        if (r == STG_E_SHAREVIOLATION || r == STG_E_LOCKVIOLATION)
++        {   /* as one reader beside the one writer; the shared transaction asked for next copies the whole package first */
 +            r = StgOpenStorage( szDBPath, NULL,
++                  STGM_DIRECT_SWMR|STGM_READ|STGM_SHARE_DENY_NONE, NULL, 0, &stg);
++            if (FAILED(r)) r = StgOpenStorage( szDBPath, NULL,
 +                  STGM_TRANSACTED|STGM_READ|STGM_SHARE_DENY_NONE, NULL, 0, &stg);
++        }
      }
      else if( mode == MSI_OPEN_CREATE )
      {
