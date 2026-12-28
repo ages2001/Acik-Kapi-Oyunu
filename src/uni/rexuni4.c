@@ -359,7 +359,7 @@ U BOOL WINAPI rexu_GetVersionExW(void *vi)
 }
 
 U HMODULE WINAPI rexu_LoadLibraryExW(LPCWSTR f, HANDLE r, DWORD fl)
-{ char a[MAX_PATH * 2]; return LoadLibraryExA(wa4(f, a, sizeof a), r, fl & 0x0BUL);   /* 9x knows 1, 2, 8 */ }
+{ char a[MAX_PATH * 2]; return LoadLibraryExA(rexsep_one(wa4(f, a, sizeof a)), r, fl & 0x0BUL);   /* 9x knows 1, 2, 8 */ }
 
 U HINSTANCE WINAPI rexu_ShellExecuteW(HWND h, LPCWSTR op, LPCWSTR f, LPCWSTR p, LPCWSTR d, INT sh)
 {

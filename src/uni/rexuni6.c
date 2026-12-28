@@ -172,7 +172,7 @@ FARPROC rexu_ini_shim(const WCHAR *file, const char *name)
 {
     char f[MAX_PATH], p[MAX_PATH * 2]; HANDLE h; BYTE mark[2]; DWORD got = 0; int i, sep = 0; HMODULE m;
     if (!file) return NULL;
-    wa6(file, f, sizeof f);
+    rexsep_one(wa6(file, f, sizeof f));
     for (i = 0; f[i]; i++) if (f[i] == '\\' || f[i] == '/' || f[i] == ':') sep = 1;
     p[0] = 0;
     if (!sep) { UINT n = GetWindowsDirectoryA(p, MAX_PATH - 2); if (n && p[n - 1] != '\\') lstrcatA(p, "\\"); }
@@ -197,7 +197,7 @@ U DWORD WINAPI rexu_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR d
     buf = (char *)HeapAlloc(GetProcessHeap(), 0, n * 2 + 2);
     if (!buf) return 0;
     r = GetPrivateProfileStringA(wa6(sec, s, sizeof s), wa6(key, k, sizeof k), wa6(def ? def : L"", d, sizeof d),
-                                 buf, n * 2, wa6(file, f, sizeof f));
+                                 buf, n * 2, rexsep_one(wa6(file, f, sizeof f)));
     /* lists (NULL section or key) are double-NUL separated: convert piecewise */
     {
         DWORD o = 0; i = 0;
@@ -223,17 +223,17 @@ U BOOL WINAPI rexu_WritePrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR 
     P sh = (P)rexu_ini_shim(file, "WritePrivateProfileStringW");
     if (sh) return sh(sec, key, val, file);
     return WritePrivateProfileStringA(wa6(sec, s, sizeof s), wa6(key, k, sizeof k), wa6(val, v, sizeof v),
-                                      wa6(file, f, sizeof f));
+                                      rexsep_one(wa6(file, f, sizeof f)));
 }
 
 U DWORD WINAPI rexu_SearchPathW(LPCWSTR path, LPCWSTR file, LPCWSTR ext, DWORD n, LPWSTR out, LPWSTR *part)
 {
     char p[2048], f[MAX_PATH], e[32], o[MAX_PATH]; LPSTR fp = NULL; DWORD r;
-    r = SearchPathA(wa6(path, p, sizeof p), wa6(file, f, sizeof f), wa6(ext, e, sizeof e), MAX_PATH, o, &fp);
+    r = SearchPathA(wa6(path, p, sizeof p), rexsep_one(wa6(file, f, sizeof f)), wa6(ext, e, sizeof e), MAX_PATH, o, &fp);
     /* the drivers of the media control interface are 16-bit here: MCICDA.DRV is Windows NT's MCICDA.DLL (CD Player of Windows 2000 asks for the file) */
     if (!r && !path && file && f[0] && lstrlenA(f) > 7) {
         char *q = f + lstrlenA(f) - 4; DWORD e2 = GetLastError();
-        f[3] = 0; if (!lstrcmpiA(f, "mci") && !lstrcmpiA(q, ".dll")) { wa6(file, f, sizeof f); lstrcpyA(q, ".DRV"); r = SearchPathA(NULL, f, NULL, MAX_PATH, o, &fp); }
+        f[3] = 0; if (!lstrcmpiA(f, "mci") && !lstrcmpiA(q, ".dll")) { rexsep_one(wa6(file, f, sizeof f)); lstrcpyA(q, ".DRV"); r = SearchPathA(NULL, f, NULL, MAX_PATH, o, &fp); }
         if (!r) SetLastError(e2);
     }
     if (!r) return 0;
@@ -269,9 +269,9 @@ U BOOL WINAPI rexu_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
     typedef BOOL (WINAPI *P)(LPCSTR, int, LPVOID);
     P g = (P)up6("KERNEL32.DLL", "GetFileAttributesExA");
     char a[MAX_PATH * 2];
-    if (g) { BOOL r = g(wa6(f, a, sizeof a), lvl, info); if (!r) rexu_ftrace("GetFileAttributesExW", a, NULL); return r; }
+    if (g) { BOOL r = g(rexsep_one(wa6(f, a, sizeof a)), lvl, info); if (!r) rexu_ftrace("GetFileAttributesExW", a, NULL); return r; }
     {   /* 95 RTM: FindFirstFile carries the same data */
-        WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA(wa6(f, a, sizeof a), &fd);
+        WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA(rexsep_one(wa6(f, a, sizeof a)), &fd);
         WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
         if (h == INVALID_HANDLE_VALUE) { rexu_ftrace("GetFileAttributesExW (FindFirstFile)", a, NULL); return FALSE; }
         FindClose(h);

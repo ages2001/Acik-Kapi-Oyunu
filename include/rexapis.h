@@ -1245,6 +1245,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetMapMode",
     /* batch 450: VerifyConsoleIoHandle (Windows 95 has none) */
     "VerifyConsoleIoHandle",
+    /* batch 451: file names with two separators in a row on Windows 9x */
+    "GetFullPathNameA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

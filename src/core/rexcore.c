@@ -32,6 +32,7 @@
 #include "rexordmap.h"
 #include "rexosver.h"
 #include "rexbat.h"
+#include "rexsep.h"
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
@@ -4817,6 +4818,7 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
  * them, and no window).  buf: MAX_PATH */
 static LPCSTR noprefix_a(LPCSTR n, char *buf)
 {
+    if ((GetVersion() & 0x80000000UL) && rexsep_at(n) && lstrlenA(n) < MAX_PATH) { lstrcpyA(buf, n); return rexsep_one(buf); }      /* "C:\\\\dir\\x.dll" (rexsep.h) */
     if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
     if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
     if (rexl_strnicmp(n + 4, "UNC\\", 4) || lstrlenA(n) >= MAX_PATH) return n;

@@ -110,10 +110,13 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the web browser control of programs of today beside Internet Explorer 4 and 5 (shimapi388.c, shimapi49.c) */
     { "CoCreateInstance", FX_NT4 | FX_9X | FX_W2K }, { "CoCreateInstanceEx", FX_NT4 | FX_9X | FX_W2K }, { "CoGetClassObject", FX_NT4 | FX_9X | FX_W2K }, { "CoRegisterClassObject", FX_NT35 | FX_NT351 }, { "LoadRegTypeLib", FX_NT4 | FX_9X | FX_W2K },
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
-    { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_W2K | FX_XP },
+    { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_NT4 | FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_9X | FX_NT4 | FX_W2K | FX_XP } /* (the shells of 9x and NT 4.0 do not know Local Application Data, Program Files, ...) */,
     /* access lists with an integrity level (shimapi38.c) */
     /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
+    /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */
+    { "CreateFileA", FX_9X }, { "GetFileAttributesA", FX_9X }, { "SetFileAttributesA", FX_9X }, { "FindFirstFileA", FX_9X }, { "DeleteFileA", FX_9X }, { "CreateDirectoryA", FX_9X }, { "RemoveDirectoryA", FX_9X },
+    { "SetCurrentDirectoryA", FX_9X }, { "GetTempFileNameA", FX_9X }, { "GetShortPathNameA", FX_9X }, { "CopyFileA", FX_9X }, { "MoveFileA", FX_9X }, { "GetFullPathNameA", FX_9X },
     { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
     { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
     { "VirtualQuery", FX_9X }, { "VirtualQueryEx", FX_9X },                /* a module's memory is MEM_IMAGE (shimapi391.c) */

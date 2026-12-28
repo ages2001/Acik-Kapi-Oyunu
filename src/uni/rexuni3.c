@@ -51,6 +51,7 @@ static char *wa(LPCWSTR w, char *buf, int cb)
     undev(buf);
     return buf;
 }
+static char *pa(LPCWSTR w, char *buf, int cb) { return rexsep_one(wa(w, buf, cb)); }        /* the name of a file */
 static void aw(const char *a, LPWSTR w, int cch)
 {
     if (!w || cch <= 0) return;
@@ -66,6 +67,7 @@ static char *walist(LPCWSTR w, char *buf, int cb)
     while (*w && o < cb - 2) {
         int n = WideCharToMultiByte(CP_ACP, 0, w, -1, buf + o, cb - o - 1, NULL, NULL);
         if (n <= 0) break;
+        rexsep_one(buf + o); n = lstrlenA(buf + o) + 1;
         o += n;
         w += wlen(w) + 1;
     }
@@ -81,7 +83,7 @@ U BOOL WINAPI rexu_CopyFileExW(LPCWSTR s, LPCWSTR d, void *prog, LPVOID data, LP
 {
     char x[MAX_PATH * 2], y[MAX_PATH * 2];
     (void)prog; (void)data; (void)cancel;          /* 9x: no progress routine */
-    return CopyFileA(wa(s, x, sizeof x), wa(d, y, sizeof y), (f & 1) != 0);
+    return CopyFileA(pa(s, x, sizeof x), pa(d, y, sizeof y), (f & 1) != 0);
 }
 
 /* an object's name: in a private namespace REXSHIM knows the real one (shimapi344.c) */
@@ -133,14 +135,14 @@ U BOOL WINAPI rexu_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES
         env = envA;
         flags &= ~0x400UL;
     }
-    r = CreateProcessA(wa(app, a, sizeof a), wa(cmd, c, sizeof c), psa, tsa, inh, flags, env,
-                       wa(dir, d, sizeof d), &si, pi);
+    r = CreateProcessA(pa(app, a, sizeof a), wa(cmd, c, sizeof c), psa, tsa, inh, flags, env,
+                       pa(dir, d, sizeof d), &si, pi);
     if (envA) LocalFree(envA);
     return r;
 }
 
 U HANDLE WINAPI rexu_FindFirstChangeNotificationW(LPCWSTR p, BOOL sub, DWORD f)
-{ char a[MAX_PATH * 2]; return FindFirstChangeNotificationA(wa(p, a, sizeof a), sub, f); }
+{ char a[MAX_PATH * 2]; return FindFirstChangeNotificationA(pa(p, a, sizeof a), sub, f); }
 
 /* The inserts of a wide message are wide: "%1" and "%1!s!" are LPWSTR.  KERNEL32's ANSI function would take them
  * for ANSI text and show the first letter.  So it only finds the text; the inserts are put in here:
@@ -259,7 +261,7 @@ U BOOL WINAPI rexu_FreeEnvironmentStringsW(LPWSTR w) { if (w) LocalFree(w); retu
 U DWORD WINAPI rexu_GetCompressedFileSizeW(LPCWSTR p, LPDWORD hi)
 {
     char a[MAX_PATH * 2]; HANDLE h; DWORD lo;
-    h = CreateFileA(wa(p, a, sizeof a), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+    h = CreateFileA(pa(p, a, sizeof a), 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
                     OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return 0xFFFFFFFFUL;
     lo = GetFileSize(h, hi);                       /* FAT: no compression */
@@ -268,7 +270,7 @@ U DWORD WINAPI rexu_GetCompressedFileSizeW(LPCWSTR p, LPDWORD hi)
 }
 
 U BOOL WINAPI rexu_GetDiskFreeSpaceW(LPCWSTR r, LPDWORD spc, LPDWORD bps, LPDWORD fc, LPDWORD tc)
-{ char a[MAX_PATH]; return GetDiskFreeSpaceA(wa(r, a, sizeof a), spc, bps, fc, tc); }
+{ char a[MAX_PATH]; return GetDiskFreeSpaceA(pa(r, a, sizeof a), spc, bps, fc, tc); }
 
 U BOOL WINAPI rexu_GetDiskFreeSpaceExW(LPCWSTR r, PULARGE_INTEGER avail, PULARGE_INTEGER total,
                                        PULARGE_INTEGER freeb)
@@ -277,7 +279,7 @@ U BOOL WINAPI rexu_GetDiskFreeSpaceExW(LPCWSTR r, PULARGE_INTEGER avail, PULARGE
     P ex = (P)up("KERNEL32.DLL", "GetDiskFreeSpaceExA");     /* 95 OSR2+ */
     char a[MAX_PATH], root[4];
     DWORD spc, bps, fc, tc;
-    char *ar = wa(r, a, sizeof a);
+    char *ar = pa(r, a, sizeof a);
     if (ex) return ex(ar, avail, total, freeb);
     if (ar && ar[0] && ar[1] == ':') { root[0] = ar[0]; root[1] = ':'; root[2] = '\\'; root[3] = 0; ar = root; }
     if (!GetDiskFreeSpaceA(ar, &spc, &bps, &fc, &tc)) return FALSE;
@@ -325,7 +327,7 @@ static BOOL move_a(const char *s, const char *d, DWORD f)
 }
 
 U BOOL WINAPI rexu_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD f)
-{ char x[MAX_PATH * 2], y[MAX_PATH * 2]; BOOL r = move_a(wa(s, x, sizeof x), wa(d, y, sizeof y), f);
+{ char x[MAX_PATH * 2], y[MAX_PATH * 2]; BOOL r = move_a(pa(s, x, sizeof x), pa(d, y, sizeof y), f);
   if (!r) rexu_ftrace("MoveFileExW", s ? x : NULL, d ? y : NULL);
   return r; }
 U BOOL WINAPI rexu_MoveFileWithProgressW(LPCWSTR s, LPCWSTR d, void *prog, LPVOID data, DWORD f)
@@ -368,7 +370,7 @@ U BOOL WINAPI rexu_Process32NextW(HANDLE h, void *w) { return p32("Process32Next
 U DWORD WINAPI rexu_GetShortPathNameW(LPCWSTR l, LPWSTR s, DWORD n)
 {
     char a[MAX_PATH * 2], b[MAX_PATH * 2]; DWORD r;
-    r = GetShortPathNameA(wa(l, a, sizeof a), b, sizeof b);
+    r = GetShortPathNameA(pa(l, a, sizeof a), b, sizeof b);
     if (!r || r >= sizeof b) return r;
     if (s && n > r) { aw(b, s, (int)n); return (DWORD)wlen(s); }
     return r + 1;
@@ -379,7 +381,7 @@ U DWORD WINAPI rexu_GetLongPathNameW(LPCWSTR s, LPWSTR l, DWORD n)
     typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD);
     P f = (P)up("KERNEL32.DLL", "GetLongPathNameA");          /* 98+ */
     char a[MAX_PATH * 2], b[MAX_PATH * 2]; DWORD r;
-    wa(s, a, sizeof a);
+    pa(s, a, sizeof a);
     if (f) r = f(a, b, sizeof b);
     else { lstrcpyA(b, a); r = (DWORD)lstrlenA(b); }              /* 95: as given */
     if (!r || r >= sizeof b) return r;
@@ -394,15 +396,15 @@ U UINT WINAPI rexu_GetWindowsDirectoryW(LPWSTR w, UINT n)
 { char a[MAX_PATH]; UINT r = GetWindowsDirectoryA(a, sizeof a); if (!r) return 0;
   if (w && n > r) { aw(a, w, (int)n); return (UINT)wlen(w); } return r + 1; }
 U UINT WINAPI rexu_GetTempFileNameW(LPCWSTR p, LPCWSTR pre, UINT u, LPWSTR out)
-{ char a[MAX_PATH], b[16], c[MAX_PATH]; UINT r = GetTempFileNameA(wa(p, a, sizeof a), wa(pre, b, sizeof b), u, c);
+{ char a[MAX_PATH], b[16], c[MAX_PATH]; UINT r = GetTempFileNameA(pa(p, a, sizeof a), wa(pre, b, sizeof b), u, c);
   if (r) aw(c, out, MAX_PATH); return r; }
 U UINT WINAPI rexu_GetDriveTypeW(LPCWSTR r)
-{ char a[MAX_PATH]; return GetDriveTypeA(wa(r, a, sizeof a)); }
+{ char a[MAX_PATH]; return GetDriveTypeA(pa(r, a, sizeof a)); }
 U BOOL WINAPI rexu_GetVolumeInformationW(LPCWSTR r, LPWSTR vn, DWORD vns, LPDWORD ser, LPDWORD mcl,
                                          LPDWORD fl, LPWSTR fs, DWORD fss)
 {
     char a[MAX_PATH], v[MAX_PATH], f[MAX_PATH];
-    if (!GetVolumeInformationA(wa(r, a, sizeof a), v, sizeof v, ser, mcl, fl, f, sizeof f)) return FALSE;
+    if (!GetVolumeInformationA(pa(r, a, sizeof a), v, sizeof v, ser, mcl, fl, f, sizeof f)) return FALSE;
     aw(v, vn, (int)vns); aw(f, fs, (int)fss);
     return TRUE;
 }
@@ -629,6 +631,11 @@ U BOOL WINAPI rexu_SHGetSpecialFolderPathW(HWND h, LPWSTR w, int csidl, BOOL cre
     if (f2 && f3 && f2(h, csidl & 0xFF, &pidl) >= 0 && pidl && f3(pidl, a)) {
         aw(a, w, MAX_PATH);
         return TRUE;                   /* (the pidl is left for the shell allocator) */
+    }
+    {   /* folders the shell of 95 and 98 has no number for - local and common Application Data, Program Files, Windows, ... - :
+         * REXSHIM's SHGetFolderPath knows them (shimapi10.c).  Mozilla's set-ups ask here and got an empty name */
+        typedef HRESULT (WINAPI *P4)(HWND, int, HANDLE, DWORD, LPSTR); HMODULE m = GetModuleHandleA("REXSHIM.DLL"); P4 f4 = m ? (P4)GetProcAddress(m, "SHGetFolderPathA") : NULL;
+        if (f4 && f4(h, (csidl & 0xFF) | (create ? 0x8000 : 0), NULL, 0, a) == S_OK && a[0]) { aw(a, w, MAX_PATH); return TRUE; }
     }
     return FALSE;
 }

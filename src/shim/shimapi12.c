@@ -1799,7 +1799,8 @@ REXAPI BOOL WINAPI rex_SHGetSpecialFolderPathW(HWND h, LPWSTR out, int csidl, BO
     P n = (P)host12("SHELL32.DLL", "SHGetSpecialFolderPathW");
     PF f = (PF)host12("SHELL32.DLL", "SHGetFolderPathW");
     char a[MAX_PATH];
-    if (n) return n(h, out, csidl, create);
+    if (n && n(h, out, csidl, create)) return TRUE;
+    if (n && (GetVersion() & 0x80000000UL) == 0 && LOBYTE(LOWORD(GetVersion())) >= 5) return FALSE;      /* (older shells do not know all the numbers) */
     if (f && f(h, csidl | (create ? 0x8000 : 0), NULL, 0, out) == S_OK) return TRUE;
     if (!rexsh_folder_fallback(csidl, create, a)) return FALSE;
     MultiByteToWideChar(CP_ACP, 0, a, -1, out, MAX_PATH);
