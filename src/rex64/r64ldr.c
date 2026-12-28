@@ -127,10 +127,15 @@ static void protect(MOD *m)
     u8 *h = (u8*)m->host, *s = OPT(h) + W16(h + W32(h + 0x3C) + 20); int i, n = W16(h + W32(h + 0x3C) + 6); DWORD o;
     for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v && !(c & 0x80000000u)) VirtualProtect(h + W32(s + 12), v, c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
 }
+static void res_move(u8 *r, u32 at, u32 by, int depth)
+{
+    u8 *d = r + at; u32 n = W16(d + 12) + W16(d + 14), i; if (depth > 4) return;
+    for (i = 0; i < n; i++) { u32 o = W32(d + 16 + 8 * i + 4); if (o & 0x80000000u) res_move(r, o & 0x7fffffff, by, depth + 1); else *(u32*)(r + o) += by; }
+}
 /* what 32-bit Windows gets as module handle: a small PE32 head with a copy of the resources */
 u32 mod_h32(u64 hm)
 {
-    MOD *m; u8 *h, *f; u32 rva, sz, i; static const u8 mz[2] = { 'M', 'Z' };
+    MOD *m; u8 *h, *f; u32 rva, sz; static const u8 mz[2] = { 'M', 'Z' };
     if (!hm) m = r64_main; else for (m = r64_mods; m && m->base != (hm & ~3ull); m = m->next) ;
     if (!m) return h32(hm);
     if (m->res32) return m->res32;
@@ -141,11 +146,10 @@ u32 mod_h32(u64 hm)
     f[0x98] = 0x0B; f[0x99] = 1; *(u32*)(f + 0x98 + 28) = (u32)f; *(u32*)(f + 0x98 + 32) = 0x1000; *(u32*)(f + 0x98 + 36) = 0x200; *(u16*)(f + 0x98 + 48) = 4; *(u16*)(f + 0x98 + 40) = 4; *(u32*)(f + 0x98 + 56) = 0x1000 + ((sz + 0xfff) & ~0xfffu); *(u32*)(f + 0x98 + 60) = 0x1000;
     *(u16*)(f + 0x98 + 68) = 2; *(u32*)(f + 0x98 + 92) = 16;
     if (sz) {
-        u32 stack[64], sp = 0; u8 *r = f + 0x1000;
+        u8 *r = f + 0x1000;
         *(u32*)(f + 0x98 + 96 + 16) = 0x1000; *(u32*)(f + 0x98 + 96 + 20) = sz; xcpy(r, h + rva, sz);
         xcpy(f + 0x178, ".rsrc", 5); *(u32*)(f + 0x178 + 8) = sz; *(u32*)(f + 0x178 + 12) = 0x1000; *(u32*)(f + 0x178 + 16) = sz; *(u32*)(f + 0x178 + 36) = 0x40000040;
-        stack[sp++] = 0;                                         /* every data entry holds an RVA: move it */
-        while (sp) { u8 *d = r + stack[--sp]; u32 n = W16(d + 12) + W16(d + 14); for (i = 0; i < n; i++) { u32 o = W32(d + 16 + 8 * i + 4); if (o & 0x80000000u) { if (sp < 64) stack[sp++] = o & 0x7fffffff; } else *(u32*)(r + o) += 0x1000 - rva; } }
+        res_move(r, 0, 0x1000 - rva, 0);                         /* every data entry holds an RVA: move it */
     }
     m->res32 = (u32)f; return m->res32;
 }

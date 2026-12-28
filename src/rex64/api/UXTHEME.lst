@@ -1,0 +1,119 @@
+; UXTHEME.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+#133 AllowDarkModeForWindow pl
+#4 ApplyTheme ppp
+#24 AreThemeHooksActive ?
+BeginBufferedAnimation ppplpppp
+BeginBufferedPaint pplpp
+BufferedPaintClear pp
+BufferedPaintInit -
+BufferedPaintRenderAnimation pp
+BufferedPaintSetAlpha ppl
+BufferedPaintStopAllAnimations p
+BufferedPaintUnInit -
+#29 CheckThemeSignature p
+#46 ClassicAdjustWindowRectEx ?
+#43 ClassicGetSystemMetrics ?
+#44 ClassicSystemParametersInfoA ?
+#45 ClassicSystemParametersInfoW ?
+CloseThemeData p
+#3 CloseThemeFile p
+#60 CreateThemeDataFromObjects ?
+#13 DrawNCPreview ?
+DrawThemeBackground ppllpp
+#47 DrawThemeBackgroundEx ppllpp
+DrawThemeEdge ppllpllp
+DrawThemeIcon ppllppl
+DrawThemeParentBackground ppp
+DrawThemeText ppllplllp
+DrawThemeTextEx ppllpllpp
+#15 DumpLoadedThemeToTextFile ?
+EnableThemeDialogTexture pl
+EnableTheming l
+EndBufferedAnimation pl
+EndBufferedPaint pl
+#9 EnumThemeColors pplp
+#10 EnumThemeSizes pplp
+#8 EnumThemes ppp
+#136 FlushMenuThemes -
+GetBufferedPaintBits ppp
+GetBufferedPaintDC p
+GetBufferedPaintTargetDC p
+GetBufferedPaintTargetRect pp
+#25 GetCurrentChangeNumber ?
+GetCurrentThemeName plplpl
+#28 GetGlobalTheme ?
+#26 GetNewChangeNumber ?
+GetThemeAppProperties -
+GetThemeBackgroundContentRect ppllpp
+GetThemeBackgroundExtent ppllpp
+GetThemeBackgroundRegion ppllpp
+GetThemeBitmap pllllp
+GetThemeBool plllp
+GetThemeColor plllp
+#7 GetThemeDefaults pplpl
+GetThemeDocumentationProperty pppl
+GetThemeEnumValue plllp
+GetThemeFilename plllpl
+GetThemeFont pplllp
+GetThemeInt plllp
+GetThemeIntList plllp
+GetThemeMargins pplllpp
+GetThemeMetric pplllp
+#48 GetThemeParseErrorInfo ?
+GetThemePartSize ppllplp
+GetThemePosition plllp
+GetThemePropertyOrigin plllp
+GetThemeRect plllp
+GetThemeStream plllppp
+GetThemeString plllpl
+GetThemeSysBool pl
+GetThemeSysColor pl
+GetThemeSysColorBrush pl
+GetThemeSysFont plp
+#19 GetThemeSysFont96 ?
+GetThemeSysInt plp
+GetThemeSysSize pl
+#18 GetThemeSysSize96 ?
+GetThemeSysString plpl
+GetThemeTextExtent ppllpllpp
+GetThemeTextMetrics ppllp
+GetThemeTransitionDuration pllllp
+GetWindowTheme p
+HitTestThemeBackground pllllplqp
+#32 InitUserRegistry ?
+#31 InitUserTheme ?
+IsAppThemed -
+IsCompositionActive -
+#137 IsDarkModeAllowedForWindow p
+IsThemeActive -
+IsThemeBackgroundPartiallyTransparent pll
+IsThemeDialogTextureEnabled p
+IsThemePartDefined pll
+#30 LoadTheme ?
+#63 MarkSelection ?
+OpenThemeData pp
+#61 OpenThemeDataEx ppl
+OpenThemeDataForDpi ppl
+#16 OpenThemeDataFromFile ?
+#2 OpenThemeFile ppppl
+#17 OpenThemeFileFromData ?
+#11 ParseThemeIniFile pppp
+#1 QueryThemeServices -
+#33 ReestablishServerConnection ?
+#104 RefreshImmersiveColorPolicyState -
+#36 RefreshThemeForTS ?
+#14 RegisterDefaultTheme ?
+#62 ServerClearStockObjects ?
+#20 SessionAllocate ?
+#21 SessionFree ?
+#27 SetGlobalTheme ?
+#135 SetPreferredAppMode l
+SetThemeAppProperties l
+SetWindowTheme ppp
+SetWindowThemeAttribute plpl
+#132 ShouldAppsUseDarkMode -
+#138 ShouldSystemUseDarkMode -
+#34 ThemeHooksInstall -
+#23 ThemeHooksOff ?
+#22 ThemeHooksOn ?
+#35 ThemeHooksRemove -

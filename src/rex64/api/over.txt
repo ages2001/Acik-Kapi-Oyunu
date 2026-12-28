@@ -433,3 +433,19 @@ ReplaceTextA !
 ReplaceTextW !
 PrintDlgA !
 PrintDlgW !
+[CRYPT32]
+* !
+[WINTRUST]
+* !
+[SENSAPI]
+IsNetworkAlive p
+IsDestinationReachableA pp
+IsDestinationReachableW pp
+[WININET]
+* !
+[UXTHEME]
+* !
+[DWMAPI]
+* !
+[DBGHELP]
+* !

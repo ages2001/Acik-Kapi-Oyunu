@@ -103,12 +103,13 @@ int api_there(API *a)
     if (a->proc) return a->proc != (void*)1;
     if (*a->sig == '!') { a->proc = (void*)1; return 0; }
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
-    h = GetModuleHandleA(f); if (!h) h = LoadLibraryA(f);
+    { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
     if (h) a->proc = a->name[0] == '#' ? 0 : (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
         char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_dir); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
         if (!a->proc && (n = LoadLibraryA("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
+    if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
     return 1;
 }

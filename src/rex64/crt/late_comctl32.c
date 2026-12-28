@@ -28,3 +28,10 @@ HRESULT WINAPI DllGetVersion(DLLVERSIONINFO *v)
     if (v->cbSize < sizeof *v) return E_INVALIDARG;
     v->dwMajorVersion = 5; v->dwMinorVersion = 81; v->dwBuildNumber = 4704; v->dwPlatformID = 1; return S_OK;
 }
+HRESULT WINAPI LoadIconWithScaleDown(HINSTANCE in, const WCHAR *name, int cx, int cy, HICON *out)
+{
+    if (!out) return E_INVALIDARG; *out = (HICON)LoadImageW(in, name, IMAGE_ICON, cx, cy, in ? 0 : LR_SHARED);
+    if (!*out && ((ULONG_PTR)name >> 16)) *out = (HICON)LoadImageW(0, name, IMAGE_ICON, cx, cy, LR_LOADFROMFILE);
+    return *out ? S_OK : HRESULT_FROM_WIN32(GetLastError() ? GetLastError() : ERROR_RESOURCE_NAME_NOT_FOUND);
+}
+HRESULT WINAPI LoadIconMetric(HINSTANCE in, const WCHAR *name, int size, HICON *out) { return LoadIconWithScaleDown(in, name, GetSystemMetrics(size ? SM_CXICON : SM_CXSMICON), GetSystemMetrics(size ? SM_CYICON : SM_CYSMICON), out); }

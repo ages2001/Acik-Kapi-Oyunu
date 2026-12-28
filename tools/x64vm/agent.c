@@ -3,14 +3,14 @@
 #include <windows.h>
 #define SEC 512
 typedef struct { char magic[4]; DWORD seq, files, show, wait, outmax; char cmd[480]; } JOB;
-typedef struct { char name[24]; DWORD sec, size; } ENT;
+typedef struct { char name[56]; DWORD sec, size; } ENT;
 typedef struct { char magic[4]; DWORD seq, code, size, state, pad[123]; } DONE;
 static BYTE buf[0x10000]; static HANDLE dk;
 static BOOL io(DWORD sec, void *p, DWORD n, BOOL w) { DWORD k; LONG hi = (LONG)(sec >> 23); SetFilePointer(dk, sec << 9, &hi, FILE_BEGIN); return w ? WriteFile(dk, p, n, &k, 0) : ReadFile(dk, p, n, &k, 0) && k == n; }
 static void cp(char *d, const char *s) { while ((*d++ = *s++)) ; }
 void __stdcall start(void)
 {
-    static BYTE raw[SEC * 24]; JOB *j; ENT *e; DONE *d; DWORD last = 0, i, n, k; char p[64], me[MAX_PATH];
+    static BYTE raw[SEC * 24]; JOB *j; ENT *e; DONE *d; DWORD last = 0, i, n, k; char p[80], me[MAX_PATH];
     j = (JOB*)(((DWORD)raw + 511) & ~511); e = (ENT*)((BYTE*)j + SEC); d = (DONE*)((BYTE*)j + SEC * 20);
     GetModuleFileNameA(0, me, MAX_PATH); CreateDirectoryA("C:\\J", 0);
     if (me[0] == 'A' || me[0] == 'a') { STARTUPINFOA s; PROCESS_INFORMATION q; for (i = 0; i < sizeof s; i++) ((BYTE*)&s)[i] = 0; s.cb = sizeof s; CopyFileA(me, "C:\\J\\AGENT.EXE", 0); if (CreateProcessA("C:\\J\\AGENT.EXE", 0, 0, 0, 0, DETACHED_PROCESS, 0, "C:\\J", &s, &q)) ExitProcess(0); }
@@ -27,7 +27,7 @@ void __stdcall start(void)
         Sleep(250); if (!io(0, j, SEC, 0) || j->magic[0] != 'R' || j->magic[3] != 'B' || j->seq == last) continue;
         last = j->seq; io(2, e, SEC * 16, 0);
         for (i = 0; i < j->files; i++) {
-            cp(p, "C:\\J\\"); cp(p + 5, e[i].name); for (n = 5; p[n]; n++) if (p[n] == '\\') { p[n] = 0; CreateDirectoryA(p, 0); p[n] = '\\'; } f = CreateFileA(p, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+            if (e[i].name[1] == ':') cp(p, e[i].name); else { cp(p, "C:\\J\\"); cp(p + 5, e[i].name); } for (n = 3; p[n]; n++) if (p[n] == '\\') { p[n] = 0; CreateDirectoryA(p, 0); p[n] = '\\'; } f = CreateFileA(p, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
             for (n = 0; n < e[i].size; n += k) { DWORD w; k = e[i].size - n; if (k > 0xF000) k = 0xF000; io(e[i].sec + n / SEC, b, (k + 511) & ~511, 0); WriteFile(f, b, k, &w, 0); }
             CloseHandle(f);
         }

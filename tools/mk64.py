@@ -11,7 +11,8 @@ import re, os, sys, subprocess, zlib, glob
 HERE = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(HERE, '..', 'src', 'rex64'); OUT, CC = sys.argv[1], sys.argv[2]
 DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200000), ('USER32', 'USER32.DLL', 0x10400000), ('GDI32', 'GDI32.DLL', 0x10600000), ('ADVAPI32', 'ADVAPI32.DLL', 0x10700000),
         ('SHELL32', 'SHELL32.DLL', 0x10800000), ('VERSION', 'VERSION.DLL', 0x10900000), ('WINMM', 'WINMM.DLL', 0x10940000), ('COMDLG32', 'COMDLG32.DLL', 0x10980000), ('WS2_32', 'WS2_32.DLL', 0x109C0000),
-        ('IMM32', 'IMM32.DLL', 0x10A00000), ('MSIMG32', 'MSIMG32.DLL', 0x10A40000), ('PSAPI', 'PSAPI.DLL', 0x10A80000), ('OLEAUT32', 'OLEAUT32.DLL', 0x10AC0000), ('OLE32', 'OLE32.DLL', 0x10AE0000)]
+        ('IMM32', 'IMM32.DLL', 0x10A00000), ('MSIMG32', 'MSIMG32.DLL', 0x10A40000), ('PSAPI', 'PSAPI.DLL', 0x10A80000), ('OLEAUT32', 'OLEAUT32.DLL', 0x10AC0000), ('OLE32', 'OLE32.DLL', 0x10AE0000),
+        ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000)]
 OWN = {'OLEAUT32', 'OLE32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
@@ -35,7 +36,11 @@ def load():
         if l[0] == ';' or not l.strip(): continue
         if l[0] == '$': n, f = l[1:].split(); strs[n] = f; continue
         if l[0] == '[': cur = l.strip()[1:-1]; continue
-        n, s = l.split()[:2]; o = api[cur].get(n, ['', 0])[1]; api[cur][n] = [s, o]
+        n, s = l.split()[:2]
+        if n == '*':                                            # every function of this DLL that has no line of its own
+            for k in api[cur]: api[cur][k][0] = s
+            continue
+        o = api[cur].get(n, ['', 0])[1]; api[cur][n] = [s, o]
         for r in re.findall(r'\{.(\w+)\}', s):
             if r not in strs: sys.exit('over.txt: %s: no structure %s' % (n, r))
     return api, strs

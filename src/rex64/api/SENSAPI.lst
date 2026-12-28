@@ -1,0 +1,4 @@
+; SENSAPI.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+IsDestinationReachableA pp
+IsDestinationReachableW pp
+IsNetworkAlive p

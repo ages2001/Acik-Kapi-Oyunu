@@ -58,7 +58,7 @@ def seq(n): return struct.unpack('<I', open(d(n) + '/job.raw', 'rb').read(8)[4:]
 def post(n, cmd, files=(), show=0, wait=60):
     D = d(n); s = seq(n) + 1; f = open(D + '/job.raw', 'r+b'); sec = 64; ents = b''
     for x in files:
-        src, _, nm = x.partition('='); b = open(src, 'rb').read(); nm = nm or os.path.basename(src).upper(); f.seek(sec * 512); f.write(b); ents += struct.pack('<24sII', nm.encode(), sec, len(b)); sec += (len(b) + 511) // 512
+        src, _, nm = x.partition('='); b = open(src, 'rb').read(); nm = nm or os.path.basename(src).upper(); f.seek(sec * 512); f.write(b); ents += struct.pack('<56sII', nm.encode(), sec, len(b)); sec += (len(b) + 511) // 512
     if sec > 0x10000: sys.exit('too much data')
     f.seek(1024); f.write(ents.ljust(8192, b'\0')); f.seek(8192 + 0); f.flush(); f.seek(16 * 512) ; f.flush()
     f.seek(0); f.write((b'RJOB' + struct.pack('<IIIII', s, len(files), show, wait * 1000, 8 << 20) + cmd.encode()).ljust(512, b'\0')); f.close(); return s
@@ -97,8 +97,8 @@ def base(n):
     else:
         while time.time() - t0 < 520:                                      # the task bar with its green button
             im = grab(n)
-            if im is not None and im.size[1] >= 480: g = im.getpixel((10, im.size[1] - 10)); b = im.getpixel((230, im.size[1] - 15))
-            if im is not None and im.size[1] >= 480 and g[1] > 100 > g[0] and b[2] > 180 and b[0] < 90: break
+            if im is not None and im.size[1] >= 480: g = im.getpixel((10, im.size[1] - 10)); bl = im.getpixel((230, im.size[1] - 15))
+            if im is not None and im.size[1] >= 480 and g[1] > 100 > g[0] and bl[2] > 180 and bl[0] < 90: break
             time.sleep(3)
         time.sleep(20); settle(n, 12, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     for k in range(3):
@@ -119,7 +119,8 @@ def run(n, a, more=False):
     while a and a[0][0] == '-':
         o = a.pop(0)
         if o == '-f': files.append(a.pop(0))
-        elif o == '-R': files += [B + '/REX64.EXE', B + '/REX64W.EXE'] + ['%s/SYSTEM64/%s=SYSTEM64\\%s' % (B, x, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + (['/home/claude/RetroExtender/bin/x86/%s.dll=%s.DLL' % (x, x) for x in ('REXSHIM', 'REXCORE')] + [B + '/REX64.SYS'] if os.path.exists(B + '/REX64.SYS') else [])
+        elif o == '-R':                                                  # into the folder of the RetroExtender the disk has
+            r = 'C:\\REXAPPS\\REX\\'; files += ['%s/%s=%s%s' % (B, x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sSYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + ['/home/claude/RetroExtender/bin/x86/%s.dll=%s%s.DLL' % (x, r, x) for x in ('REXSHIM', 'REXCORE')]
         elif o == '-t': tmo = int(a.pop(0))
         elif o == '-s': pics.append((None, a.pop(0)))
         elif o == '-S': pics.append((float(a.pop(0)), a.pop(0)))
@@ -135,7 +136,7 @@ def run(n, a, more=False):
         start(n, r, ['-incoming', 'exec:gzip -dc %s/state.gz' % D]); t = time.time()
         while time.time() - t < 60 and 'running' not in qmp(n, 'hmp', 'info status'): time.sleep(0.3)
         if 'running' not in qmp(n, 'hmp', 'info status'): qmp(n, 'hmp', 'cont')
-    s = post(n, ' '.join(a), files, show, tmo); t = time.time()
+    s = post(n, ' '.join(a).replace('REX64W ', 'C:\\REXAPPS\\REX\\REX64W ').replace('REX64 ', 'C:\\REXAPPS\\REX\\REX64 '), files, show, tmo); t = time.time()
     for at, p in [x for x in pics if x[0] is not None]:
         while time.time() - t < at: time.sleep(0.2)
         if keys: qmp(n, *keys.split()); keys = None
