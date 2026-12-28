@@ -639,13 +639,14 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigA(SC_HANDLE s, DWORD type, DWORD start
     if (dep) { int n; for (n = 0; dep[n] || dep[n + 1]; n++) if (n > 1000) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; } if (MultiByteToWideChar(CP_ACP, 0, dep, n + 2, wd, 1024)) d = wd; }
     return rex_ChangeServiceConfigW(s, type, start, err, wide95(img, wi, 2 * MAX_PATH), wide95(grp, wg, 260), tag, d, wide95(user, wu, 260), wide95(pw, wp, 260), wide95(dn, wn, 260));
 }
+void rexsh_drvright_tell(void);                                  /* shimapi490.c */
 REXAPI BOOL WINAPI rex_StartServiceW(SC_HANDLE s, DWORD n, LPCWSTR *a)
 {
     BOOL r;
     if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
     r = StartServiceW(s, n, a);
-    if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); SetLastError(e); }
+    if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); if (r) rexsh_drvright_tell(); SetLastError(e); }
     return r;
 }
 REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
@@ -654,7 +655,7 @@ REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
     if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
     r = StartServiceA(s, n, a);
-    if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); SetLastError(e); }
+    if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); if (r) rexsh_drvright_tell(); SetLastError(e); }
     return r;
 }
 

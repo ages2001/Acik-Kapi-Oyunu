@@ -229,6 +229,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                         }
                     }
                     RegDeleteValueA(k, "Loader");
+                    RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\DriverRight");      /* the answers to REXSHIM's question about device drivers (rexdrvr.h) */
                     /* the ProgramFilesDir REXLDR wrote on NT 3.x (rexldr.c) */
                     if (RegQueryValueExA(k, "MadeProgramFilesDir", NULL, NULL, (BYTE *)&made, &mc) == ERROR_SUCCESS && made &&
                         RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion", 0, KEY_WRITE, &cv) == ERROR_SUCCESS) {
