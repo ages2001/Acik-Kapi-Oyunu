@@ -23,6 +23,7 @@
 
 #define REXSBCS_NAMES
 #include "../common/rexsbcs.h"
+#include "../common/rexdbcs.h"
 #define RX_CP_UTF8 65001
 #define RX_CP_UTF7 65000
 #define OURS82(cp) (((cp) == RX_CP_UTF8 || (cp) == RX_CP_UTF7) && !host_utf8_82())
@@ -34,9 +35,18 @@ static int host_utf8_82(void)
     return r;
 }
 
+/* a two-byte page (rexdbcs.h) REXCORE converts: its tables are there */
+int rexsh_home(char *p);
+static int dbcs82(UINT cp)
+{
+    static int f = -1; char p[MAX_PATH]; int i = cp >= 932 ? rexdb_find(cp) : -1; DWORD e;
+    if (i < 0 || IsValidCodePage(cp)) return -1;
+    if (f < 0) { e = GetLastError(); f = rexsh_home(p) && lstrlenA(p) < MAX_PATH - 20 && GetFileAttributesA(lstrcatA(p, "ROSRT\\REXDBCS.DAT")) != 0xFFFFFFFFUL; SetLastError(e); }
+    return f ? i : -1;
+}
 REXAPI BOOL WINAPI rex_IsValidCodePage(UINT cp)
 {
-    if (OURS82(cp)) return TRUE;
+    if (OURS82(cp) || dbcs82(cp) >= 0) return TRUE;
     return IsValidCodePage(cp) || (cp >= 400 && rexsb_find(cp) >= 0);         /* (REXCORE converts those as well: own_page) */
 }
 
@@ -69,6 +79,10 @@ REXAPI BOOL WINAPI rex_GetCPInfo(UINT cp, LPCPINFO ci)
         return TRUE;
     }
     if (GetCPInfo(cp, ci)) return TRUE;
+    if (ci && dbcs82(cp) >= 0) {
+        int i = dbcs82(cp); memset(ci, 0, sizeof *ci); ci->MaxCharSize = 2; ci->DefaultChar[0] = (BYTE)rexdb_cp[i].dfl;
+        memcpy(ci->LeadByte, rexdb_cp[i].lead, 12); return TRUE;
+    }
     if (cp >= 400 && ci && rexsb_find(cp) >= 0) { memset(ci, 0, sizeof *ci); ci->MaxCharSize = 1; ci->DefaultChar[0] = '?'; return TRUE; }
     return cp <= 3 && GetCPInfo(page82(cp), ci);
 }
@@ -83,7 +97,7 @@ REXAPI BOOL WINAPI rex_GetCPInfoExA(UINT cp, DWORD fl, CPXA82 *x)
     typedef BOOL (WINAPI *P)(UINT, DWORD, CPXA82 *);
     HMODULE k = GetModuleHandleA("KERNEL32.DLL"); P h = k ? (P)GetProcAddress(k, "GetCPInfoExA") : NULL;
     CPINFO ci;
-    if (h && !OURS82(cp)) return h(cp, fl, x);
+    if (h && !OURS82(cp) && dbcs82(cp) < 0) return h(cp, fl, x);
     if (!x) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     cp = page82(cp);
     if (!rex_GetCPInfo(cp, &ci)) return FALSE;
@@ -102,7 +116,7 @@ REXAPI BOOL WINAPI rex_GetCPInfoExW(UINT cp, DWORD fl, CPXW82 *x)
     typedef BOOL (WINAPI *P)(UINT, DWORD, CPXW82 *);
     HMODULE k = GetModuleHandleA("KERNEL32.DLL"); P h = k ? (P)GetProcAddress(k, "GetCPInfoExW") : NULL;
     CPXA82 a; int i;
-    if (h && !OURS82(cp) && !(GetVersion() & 0x80000000UL)) return h(cp, fl, x);
+    if (h && !OURS82(cp) && dbcs82(cp) < 0 && !(GetVersion() & 0x80000000UL)) return h(cp, fl, x);
     if (!x) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (!rex_GetCPInfoExA(cp, fl, &a)) return FALSE;
     x->MaxCharSize = a.MaxCharSize; memcpy(x->DefaultChar, a.DefaultChar, 2); memcpy(x->LeadByte, a.LeadByte, 12);

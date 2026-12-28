@@ -118,7 +118,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # compound files with sectors of 4096 bytes, for an OLE32 that refuses them (REXSHIM batch 440)
              ("rxstg.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
-ROSRT_OWN = ["rexnls.dll"]
+ROSRT_OWN = ["rexnls.dll", "rexdbcs.dat"]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
