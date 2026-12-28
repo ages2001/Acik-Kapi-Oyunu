@@ -129,6 +129,8 @@ static int up183;                   /* 1 = Winsock 1.1 only (this file does the 
 void rexsh_v6_hook(FARPROC *socket_, FARPROC *close_, FARPROC *bind_, FARPROC *connect_, FARPROC *accept_, FARPROC *name_, FARPROC *peer_,
                    FARPROC *recvfrom_, FARPROC *sendto_, FARPROC *set_, FARPROC *get_, FARPROC geterr_, FARPROC seterr_);       /* shimapi260.c */
 int rexsh_v6_shown(void);
+int rexsh_lo_on(HMODULE m); FARPROC rexsh_lo_proc(const char *n);       /* shimapi510.c: sockets inside the computer where no TCP/IP is */
+int rexsh_lo_dup(SOCK s, DWORD pid, HANDLE h);
 static int init183(void)
 {
     HMODULE m = NULL; char p[MAX_PATH]; UINT n; int i, r = 2; DWORD e;
@@ -143,12 +145,14 @@ static int init183(void)
     }
     for (i = 0; m && i < H_N; i++) h183[i] = GetProcAddress(m, N183[i]);
     if (!m || !h183[H_socket]) r = 3;
+    if (r == 1 && rexsh_lo_on(m)) for (i = 0; i < H_N; i++) { FARPROC f = rexsh_lo_proc(N183[i]); if (f) h183[i] = f; }
     if (r == 1) rexsh_v6_hook(&h183[H_socket], &h183[H_closesocket], &h183[H_bind], &h183[H_connect], &h183[H_accept], &h183[H_getsockname], &h183[H_getpeername],
                               &h183[H_recvfrom], &h183[H_sendto], &h183[H_setsockopt], &h183[H_getsockopt], h183[H_geterr], h183[H_seterr]);
     SetLastError(e);
     up183 = r;
     return r;
 }
+int rexsh_sock_init(void) { return init183(); }
 static FARPROC ws2_183(const char *fn)      /* the system's Winsock 2 function, NULL on a Winsock 1.1 system */
 {
     return init183() == 2 ? GetProcAddress(GetModuleHandleA("WS2_32.DLL"), fn) : NULL;
@@ -968,6 +972,7 @@ static int dup183(SOCK s, DWORD pid, void *info, int wide)
     if ((p = rex_OpenProcess(PROCESS_DUP_HANDLE, FALSE, pid)) == NULL) return err183(GetLastError() == ERROR_ACCESS_DENIED ? E_ACCES : E_INVAL);
     i = DuplicateHandle(GetCurrentProcess(), (HANDLE)r, p, &h, 0, FALSE, DUPLICATE_SAME_ACCESS); CloseHandle(p);
     if (!i) { rexsh_trace("WSADuplicateSocket: no copy of the handle", NULL, (DWORD)r, GetLastError()); return err183(E_NOBUFS); }
+    if (!rexsh_lo_dup(r, pid, h)) return err183(E_NOBUFS);
     memset(o, 0, wide ? PIWSZ : PIASZ);
     proto183(o, (char *)info + sizeof(PI183), wide, type == 2);
     o->af = af; o->type = type; o->proto = proto; o->resv = (DWORD)(ULONG_PTR)h; o->f4 = fl;
@@ -1459,7 +1464,8 @@ REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, 
 
 /* ---- which calls of a Winsock 1.1 system lead here ------------------------- */
 static const char *const L183[] = { "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt", "ioctlsocket",
-    "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup" };
+    "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket", "WSAAsyncSelect", "WSAStartup",
+    "gethostbyname", "gethostbyaddr", "gethostname", "getservbyname", "getservbyport", "getprotobyname", "getprotobynumber" };         /* (shimapi510.c) */
 /* asked by REXCORE for GetProcAddress on the Winsock DLL (other DLLs may well export a "connect"); rexh_sock11() is the install-time twin */
 REXAPI BOOL WINAPI rex_RexSock11(LPCSTR name)
 {

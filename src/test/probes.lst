@@ -188,3 +188,7 @@ sttrans user32.lib gdi32.lib
 farres
 dlgunit user32.lib gdi32.lib
 frontgo user32.lib gdi32.lib
+dibzero user32.lib gdi32.lib
+acltst advapi32.lib
+lcmtst
+pfptst

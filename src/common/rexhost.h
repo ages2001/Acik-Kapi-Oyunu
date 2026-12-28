@@ -120,12 +120,13 @@ static int rexh_deep(const char *fn)
 }
 
 /* \Device\Afd, by which newer programs wait for sockets, came with Windows
- * NT 3.5: on 3.1 REXSHIM stands in for it (src/shim/shimapi264.c). */
+ * NT 3.5: on 3.1 REXSHIM stands in for it (src/shim/shimapi264.c), on 3.5x
+ * where no TCP/IP is installed (shimapi510.c); else the call goes through. */
 static int rexh_afd(const char *fn)
 {
     static const char *const names[] = { "NtDeviceIoControlFile", "NtCreateFile", "NtCancelIoFile" };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < 3; i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
@@ -727,6 +728,10 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly)
     if (n && n + (UINT)lstrlenA(dll) + 2 < MAX_PATH) {
         p[n] = '\\'; lstrcpyA(p + n + 1, dll);
         if (GetFileAttributesA(p) != 0xFFFFFFFFUL) m = LoadLibraryA(p);
+        /* COMCTL32 of Windows NT 3.1 can be loaded once in a process only: freed and loaded again it refuses (measured: the first
+         * question found it, the second not, and programs got the common controls under the wrong name at their first start).
+         * It stays loaded. */
+        if (m && !(GetVersion() & 0x80000000UL) && LOWORD(GetVersion()) == 0x0A03 && !lstrcmpiA(dll, "COMCTL32.DLL")) { static int kept; if (!kept) { kept = 1; LoadLibraryA(p); } }
     }
     if (!m && (!sysonly || sep)) m = LoadLibraryA(dll);
     SetErrorMode(em);
@@ -858,7 +863,8 @@ static int rexh_sock11(const char *dll, const char *fn)
 {
     static const char *const n[] = { "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
         "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket",
-        "WSAAsyncSelect", "WSAStartup", NULL };
+        "WSAAsyncSelect", "WSAStartup",
+        "gethostbyname", "gethostbyaddr", "gethostname", "getservbyname", "getservbyport", "getprotobyname", "getprotobynumber", NULL };      /* (shimapi510.c) */
     static int no = -1; int i;
     for (i = 0; n[i] && rexl_ncmp(n[i], fn); i++) ;
     if (!n[i]) return -1;

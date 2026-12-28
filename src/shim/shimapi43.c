@@ -102,7 +102,9 @@ static FARPROC host43(const char *dll, const char *fn)
 }
 static FARPROC sock43(const char *fn)
 {
-    FARPROC f = host43("WS2_32.DLL", fn);
+    int rexsh_sock_init(void); FARPROC rexsh_lo_proc(const char *n); FARPROC f;
+    if (rexsh_sock_init() == 1 && (f = rexsh_lo_proc(fn)) != NULL) return f;      /* no TCP/IP: shimapi510.c */
+    f = host43("WS2_32.DLL", fn);
     return f ? f : host43("WSOCK32.DLL", fn);
 }
 static void wsaerr43(int e)

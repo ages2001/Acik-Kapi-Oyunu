@@ -50,15 +50,23 @@ static CRITICAL_SECTION g_cs; static LONG g_csi; static RQ *g_rq; static DWORD g
 static void lk(void) { rexl_cs_once(&g_csi, &g_cs); EnterCriticalSection(&g_cs); }
 #define ulk() LeaveCriticalSection(&g_cs)
 
-int rexsh_afd_none(void) { static int n = -1; if (n < 0) { DWORD v = GetVersion(); n = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50; } return n; }
+int rexsh_sock_init(void); int rexsh_lo_on(HMODULE m);                        /* shimapi183.c, shimapi510.c */
+/* 1: no such driver - Windows NT 3.1, and 3.5x whose sockets are REXSHIM's own (no TCP/IP) */
+int rexsh_afd_none(void)
+{
+    static int n = -1; DWORD v;
+    if (n < 0) { v = GetVersion(); n = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 ? 0 : HIBYTE(LOWORD(v)) < 50 ? 1 : 2; }
+    return n == 2 ? rexsh_sock_init() == 1 && rexsh_lo_on(NULL) : n;
+}
 static int isdev(HANDLE h) { int i; for (i = 0; i < g_ndev; i++) if (g_dev[i] == h && h) return 1; return 0; }
 
 /* NtCreateFile: is it the device?  name: counted, UTF-16 */
 int rexsh_afd_open(const WCHAR *name, int len, HANDLE *h, LONG *st)
 {
     static const WCHAR d[] = { '\\', 'D', 'e', 'v', 'i', 'c', 'e', '\\', 'A', 'f', 'd' }; int i; HANDLE f;
-    if (!rexsh_afd_none() || !name || len < 11 || (len > 11 && name[11] != '\\')) return 0;
+    if (!name || len < 11 || (len > 11 && name[11] != '\\')) return 0;
     for (i = 0; i < 11; i++) if ((name[i] | 0x20) != (d[i] | 0x20)) return 0;
+    if (!rexsh_afd_none()) return 0;
     f = CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
     if (f == INVALID_HANDLE_VALUE) return 0;
     lk();
@@ -188,7 +196,7 @@ static DWORD WINAPI poller(LPVOID unused)
 int rexsh_afd_ioctl(HANDLE h, HANDLE ev, void *apc, void *ctx, void *io, ULONG code, const void *in, ULONG nin, void *out, ULONG nout, LONG *st)
 {
     const PINFO *p = (const PINFO *)in; RQ *q; UINT i, k; DWORD id; HANDLE t;
-    if (!rexsh_afd_none() || code != AFD_POLL) return 0;
+    if (code != AFD_POLL || !rexsh_afd_none()) return 0;
     if (!isdev(h) && !(p && nin >= sizeof *p && p->n == 1 && p->h[0].h == h)) return 0;             /* (a program may ask the socket itself) */
     if (!p || !io || !out || nin < sizeof *p || !p->n || p->n > 4096 || nin < sizeof *p + (p->n - 1) * sizeof(PH) || nout < nin || apc) { *st = (LONG)0xC000000DUL; return 1; }       /* STATUS_INVALID_PARAMETER */
     q = (RQ *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *q + (p->n - 1) * sizeof q->h[0]);
@@ -223,7 +231,7 @@ int rexsh_afd_ioctl(HANDLE h, HANDLE ev, void *apc, void *ctx, void *io, ULONG c
 int rexsh_afd_cancel(HANDLE h, void *io, LONG *st)
 {
     RQ **pp, *q; int n = 0;
-    if (!rexsh_afd_none() || !g_ndev || !isdev(h)) return 0;
+    if (!g_ndev || !isdev(h)) return 0;
     lk();
     for (pp = &g_rq; (q = *pp) != NULL; ) if (q->dev == h && (!io || q->io == (ULONG_PTR *)io)) { *pp = q->next; done(q, (LONG)0xC0000120UL, 0); HeapFree(GetProcessHeap(), 0, q); n++; } else pp = &q->next;
     ulk();

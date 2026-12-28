@@ -223,6 +223,11 @@ static void gob(CPU *c, int wide)
 }
 SYS(GetObjectW) { gob(c, 1); }
 SYS(GetObjectA) { gob(c, 0); }
+/* pictures whose bits are memory of the program: the kernel gives it and takes it back, NTDLL is not asked (r64drv.c) */
+static void gdi(CPU *c, API *a) { if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "GDI32.DLL")) break; a->dll = i; } generic(c, a); }
+static void bits_gone(HANDLE h) { DIBSECTION d; if (r64_direct && h && GetObjectType(h) == OBJ_BITMAP && GetObjectA(h, sizeof d, &d) == sizeof d) drv_gone((u32)d.dsBm.bmBits); }
+SYS(DeleteObject) { static API a = { "DeleteObject", "l" }; bits_gone((HANDLE)A32(0)); gdi(c, &a); }
+SYS(CreateDIBSection) { static API a = { "CreateDIBSection", "lplHll" }; gdi(c, &a); bits_gone((HANDLE)(u32)c->r[RAX]); }
 SYS(CommandLineToArgvW)                                         /* an array of 64-bit pointers, then the strings: one block of LocalFree */
 {
     const WCHAR *s = PA(WCHAR, 0); int *cnt = PA(int, 1); u32 n = 0, len; u64 *v; WCHAR *o; int q = 0, bs, first = 1; if (!*s) s = r64_main->path;
