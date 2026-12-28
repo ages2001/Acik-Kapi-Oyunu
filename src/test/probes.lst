@@ -210,3 +210,5 @@ glymask user32.lib gdi32.lib
 rodata user32.lib gdi32.lib
 regsec advapi32.lib
 lbpt user32.lib
+ldbmp user32.lib gdi32.lib
+picdib user32.lib gdi32.lib
