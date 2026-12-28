@@ -13,7 +13,8 @@
  * ("Java\latest\jre-1.8", "Common Files\Oracle\Java\java8path") and takes the
  * whole installation back when it cannot: "cannot set reparse point".
  *
- * On Windows NT 3.x, whose path names all go through REXSHIM (shimapi26.c),
+ * On Windows NT 3.x, whose path names all go through REXSHIM (shimapi26.c), and
+ * on NT 4.0 (the functions named in rexfix.h do there),
  * FSCTL_SET_REPARSE_POINT for an empty folder is kept in the registry:
  *
  *     HKLM\Software\RetroExtender\Links   "C:\dir\link" = "C:\dir\target"
@@ -47,7 +48,7 @@ static JUNC g_j[MAXJ]; static volatile LONG g_nj;
 static CRITICAL_SECTION g_csj; static LONG volatile g_cij;
 static HKEY g_kj; static FILETIME g_tj; static DWORD g_askedj; static int g_firstj = 1;
 
-static int onj(void) { static int on = -1; if (on < 0) { DWORD v = GetVersion(); on = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; } return on; }
+static int onj(void) { static int on = -1; if (on < 0) { DWORD v = GetVersion(); on = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; } return on; }
 static WCHAR up(WCHAR c) { return c >= 'a' && c <= 'z' ? (WCHAR)(c - 32) : c == '/' ? (WCHAR)'\\' : c < 128 ? c : (WCHAR)(ULONG_PTR)CharUpperW((LPWSTR)(ULONG_PTR)c); }
 static int same(const WCHAR *a, const WCHAR *b, int n) { int i; for (i = 0; i < n; i++) if (up(a[i]) != up(b[i])) return 0; return 1; }
 static WCHAR *dupj(const WCHAR *s) { WCHAR *r = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(lstrlenW(s) + 1) * sizeof(WCHAR)); if (r) lstrcpyW(r, s); return r; }
@@ -182,7 +183,8 @@ static int emptyj(const WCHAR *d)
 int rexsh_junc_ctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, DWORD *ret)
 {
     WCHAR p[MAX_PATH * 2], t[MAX_PATH * 2], *q; const BYTE *b = (const BYTE *)in; DWORD n, i; LONG r;
-    if ((code != 0x000900A4UL && code != 0x000900A8UL && code != 0x000900ACUL) || !onj()) return 0;
+    if (code != 0x000900A4UL && code != 0x000900A8UL && code != 0x000900ACUL) return 0;
+    if (!onj()) return 0;
     n = rex_GetFinalPathNameByHandleW(h, p, MAX_PATH * 2, 0); if (!n || n >= MAX_PATH * 2) return 0;
     q = p; if (n > 6 && p[0] == '\\' && p[2] == '?' && p[5] == ':') q = p + 4;
     if (q[1] != ':') return 0;
