@@ -127,10 +127,12 @@ static void protect(MOD *m)
     u8 *h = (u8*)m->host, *s = OPT(h) + W16(h + W32(h + 0x3C) + 20); int i, n = W16(h + W32(h + 0x3C) + 6); DWORD o;
     for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v && !(c & 0x80000000u)) VirtualProtect(h + W32(s + 12), v, c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
 }
-static void res_move(u8 *r, u32 at, u32 by, int depth)
+/* a data entry holds an RVA.  What lies in the copied section moves with it; what lies elsewhere in the image (UPX leaves it there) is
+ * reached where it is: the distance from the small head, modulo 4 GB */
+static void res_move(u8 *r, u32 at, u32 rva, u32 sz, u32 out, int depth)
 {
     u8 *d = r + at; u32 n = W16(d + 12) + W16(d + 14), i; if (depth > 4) return;
-    for (i = 0; i < n; i++) { u32 o = W32(d + 16 + 8 * i + 4); if (o & 0x80000000u) res_move(r, o & 0x7fffffff, by, depth + 1); else *(u32*)(r + o) += by; }
+    for (i = 0; i < n; i++) { u32 o = W32(d + 16 + 8 * i + 4); if (o & 0x80000000u) res_move(r, o & 0x7fffffff, rva, sz, out, depth + 1); else *(u32*)(r + o) += *(u32*)(r + o) - rva < sz ? 0x1000 - rva : out; }
 }
 /* what 32-bit Windows gets as module handle: a small PE32 head with a copy of the resources */
 u32 mod_h32(u64 hm)
@@ -149,7 +151,7 @@ u32 mod_h32(u64 hm)
         u8 *r = f + 0x1000;
         *(u32*)(f + 0x98 + 96 + 16) = 0x1000; *(u32*)(f + 0x98 + 96 + 20) = sz; xcpy(r, h + rva, sz);
         xcpy(f + 0x178, ".rsrc", 5); *(u32*)(f + 0x178 + 8) = sz; *(u32*)(f + 0x178 + 12) = 0x1000; *(u32*)(f + 0x178 + 16) = sz; *(u32*)(f + 0x178 + 36) = 0x40000040;
-        res_move(r, 0, 0x1000 - rva, 0);                         /* every data entry holds an RVA: move it */
+        res_move(r, 0, rva, sz, m->host - (u32)f, 0);
     }
     m->res32 = (u32)f; return m->res32;
 }
@@ -276,12 +278,20 @@ static const API *api_of(u64 a)                                  /* the thunk at
 {
     const u8 *p = (const u8*)h32(a); if (p[0] == 0x49 && p[1] == 0x89 && p[2] == 0xCA && p[3] == 0xB8 && p[8] == 0xCD && p[9] == 0x2E && *(u32*)(p + 4) < (u32)r64_napi) return &r64_api[*(u32*)(p + 4)]; return 0;
 }
+/* The unpacker of UPX in the program's file fetches the program's imports this way, and ends without a word when one is not there.  It is not a
+ * question of the program: it gets what an import gets, the function that refuses or the one that says its name. */
+static int unpacker(u64 from)
+{
+    const u8 *h, *s; u32 r; MOD *m = mod_byaddr(from); if (!m || m->own) return 0; h = (const u8*)m->host; s = OPT(h) + W16(h + W32(h + 0x3C) + 20); if (xcmp(s, "UPX0", 5) || xcmp(s + 40, "UPX1", 5)) return 0;
+    r = (u32)(from - m->base); return r >= W32(OPT(h) + 16) && r < W32(s + 52) + W32(s + 48);
+}
 SYS(GetProcAddress)
 {
-    u64 h = ARG(c, 0), n = ARG(c, 1), a; MOD *m; const char *s = n >> 16 ? (char*)h32(n) : 0; const API *x;
+    u64 h = ARG(c, 0), n = ARG(c, 1), a, was; MOD *m; const char *s = n >> 16 ? (char*)h32(n) : 0; const API *x;
     if (!h) m = r64_main; else for (m = r64_mods; m && m->base != h; m = m->next) ;
-    a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0;
+    was = a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0;
     if (a && m->own && (x = api_of(a)) != 0 && !api_there((API*)x)) a = 0;       /* this Windows has it not, and RetroExtender has none of its own */
+    if (!a && m && unpacker(*(u64*)(u32)c->r[RSP])) { char b[16]; fmt(b, 16, "#%d", (u32)n); a = was ? was : missing(m->name, s ? s : b); }
     if (!a) { trace("GetProcAddress(%s, %s): not there", m ? m->name : "?", s ? s : "#"); lasterr(ERROR_PROC_NOT_FOUND); } RET(a);
 }
 static void modname(CPU *c, int wide)
