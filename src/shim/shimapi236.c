@@ -92,8 +92,8 @@ static BOOL CALLBACK look236(HWND w, LPARAM first)
     WN236 n, *o = NULL; int i;
     /* (a window whose thread cannot be told - NT 3.5x's own, of another desktop's memory: USER32 meets an access violation of its
      * own there, handled, but every debugger and Dr. Watson showed it instead of a program's real error: asked once only) */
-    n.w = w; n.pid = n.tid = 0; for (i = 0; i < g_nwn && !(g_wn[i].w == w && !g_wn[i].tid); i++) ;
-    if (i == g_nwn) n.tid = GetWindowThreadProcessId(w, &n.pid);
+    n.w = w; n.pid = n.tid = 0; for (i = 0; i < g_nwn && !(g_wn[i].w == w && (!g_wn[i].tid || !g_wn[i].pid)); i++) ;
+    if (i == g_nwn) n.tid = GetWindowThreadProcessId(w, &n.pid); else n.tid = g_wn[i].tid;                              /* (3.51 tells the thread and fails at the process) */
     n.shown = (BYTE)(IsWindowVisible(w) != 0); n.icon = (BYTE)(IsIconic(w) != 0); n.seen = 1; GetWindowRect(w, &n.r);
     for (i = 0; i < g_nwn; i++) if (g_wn[i].w == w && g_wn[i].tid == n.tid) { o = &g_wn[i]; break; }
     n.name = n.shown || !o ? (n.shown ? name236(w) : 0) : o->name;
