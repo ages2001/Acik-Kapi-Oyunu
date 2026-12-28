@@ -817,20 +817,30 @@ BOOLEAN NTAPI rk_impl_SePrivilegeCheck(PPRIVILEGE_SET set, PVOID subj, KPROCESSO
  * ObReferenceObjectByHandle with a NULL type checks no type). */
 typedef BOOLEAN (NTAPI *t_MmIsAddressValid)(PVOID);
 typedef NTSTATUS (NTAPI *t_ZwCreateEvent)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES, ULONG, BOOLEAN);
+static ULONG head_type_off(void)                       /* 0: not established */
+{
+    static ULONG off; static int asked;
+    t_MmIsAddressValid ok = (t_MmIsAddressValid)s_host("MmIsAddressValid");
+    t_IoGetCurrentProcess cur = (t_IoGetCurrentProcess)s_host("IoGetCurrentProcess");
+    POBJECT_TYPE *pt = (POBJECT_TYPE *)s_host("PsProcessType"), *tt = (POBJECT_TYPE *)s_host("PsThreadType");
+    PUCHAR pr, th; ULONG o;
+    if (asked) return off;
+    if (!ok || !cur || !pt || !tt) return 0;
+    pr = (PUCHAR)cur(); th = (PUCHAR)s_KeGetCurrentThread();
+    for (o = 4; o <= 0x40 && !off; o += 4)
+        if (ok(pr - o) && ok(th - o) && *(PVOID *)(pr - o) == (PVOID)*pt && *(PVOID *)(th - o) == (PVOID)*tt) off = o;
+    asked = 1;
+    return off;
+}
 PVOID rkx_event_type(void)
 {
     t_MmIsAddressValid ok = (t_MmIsAddressValid)s_host("MmIsAddressValid");
-    t_IoGetCurrentProcess cur = (t_IoGetCurrentProcess)s_host("IoGetCurrentProcess");
     POBJECT_TYPE *pt = (POBJECT_TYPE *)s_host("PsProcessType"), *tt = (POBJECT_TYPE *)s_host("PsThreadType");
     t_ZwCreateEvent ce = (t_ZwCreateEvent)rk_find("ZwCreateEvent");
     t_ObRefByHandle rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle");
     t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
-    PUCHAR pr, th; ULONG o, found = 0; HANDLE h; OBJECT_ATTRIBUTES oa; PVOID ev = NULL, ty = NULL;
-    if (!ok || !cur || !pt || !tt || !ce || !rb || !cl || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return NULL;
-    pr = (PUCHAR)cur(); th = (PUCHAR)s_KeGetCurrentThread();
-    for (o = 4; o <= 0x40; o += 4)
-        if (ok(pr - o) && ok(th - o) && *(PVOID *)(pr - o) == (PVOID)*pt && *(PVOID *)(th - o) == (PVOID)*tt) { found = o; break; }
-    if (!found) return NULL;
+    ULONG found = head_type_off(); HANDLE h; OBJECT_ATTRIBUTES oa; PVOID ev = NULL, ty = NULL;
+    if (!ok || !pt || !tt || !ce || !rb || !cl || !found || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return NULL;
     InitializeObjectAttributes(&oa, NULL, 0, NULL, NULL);
     if (!NT_SUCCESS(ce(&h, 0x1F0003 /* EVENT_ALL_ACCESS */, &oa, 0 /* NotificationEvent */, FALSE))) return NULL;
     if (NT_SUCCESS(rb(h, 0, NULL, KernelMode, &ev, NULL))) {
@@ -861,6 +871,74 @@ NTSTATUS NTAPI rk_impl_ObOpenObjectByName(PVOID oa, PVOID type, KPROCESSOR_MODE 
     if (h) *h = NULL;
     return STATUS_NOT_IMPLEMENTED;
 }
+
+/* ObReferenceObjectByName: Windows NT 4.0's (NT 3.51 has none either).  Bus
+ * drivers of that time look other drivers up with it: "\Driver\UsbMs", which
+ * they have just loaded with ZwLoadDriver, to call its AddDevice (measured:
+ * the USB stack of Inside Out Networks, usbhub.sys and ionpnp.sys).
+ * The folder is opened by name (ZwOpenDirectoryObject) and its entries are
+ * gone through: an object directory begins with 37 pointers to lists of
+ * { next, object }, on every Windows NT up to XP.  Nothing is believed that
+ * MmIsAddressValid does not confirm, an object counts only if the system
+ * itself gives its name (ObQueryNameString), and it is referenced with the
+ * type the caller asks for.  Not covered: names without a folder, and symbolic
+ * links on the way.  The folder's lock is not exported: an entry that is taken
+ * out in this very moment is the caller's risk, as it knows the object. */
+typedef struct _DENT { struct _DENT *next; PVOID obj; } DENT;
+typedef NTSTATUS (NTAPI *t_ZwOpenDir)(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES);
+typedef NTSTATUS (NTAPI *t_ObQueryName)(PVOID, PVOID, ULONG, PULONG);
+static int same_name(const WCHAR *a, ULONG na, const WCHAR *b, ULONG nb)
+{
+    ULONG i;
+    if (na != nb) return 0;
+    for (i = 0; i < na; i++) if (a[i] != b[i] && s_RtlUpcaseUnicodeChar(a[i]) != s_RtlUpcaseUnicodeChar(b[i])) return 0;
+    return 1;
+}
+NTSTATUS NTAPI rk_impl_ObReferenceObjectByName(PUNICODE_STRING name, ULONG attr, PVOID as, ACCESS_MASK acc, POBJECT_TYPE type,
+                                               KPROCESSOR_MODE mode, PVOID parse, PVOID *out)
+{
+    t_MmIsAddressValid ok = (t_MmIsAddressValid)s_host("MmIsAddressValid");
+    t_ZwOpenDir od = (t_ZwOpenDir)rk_find("ZwOpenDirectoryObject"); t_ObQueryName qn = (t_ObQueryName)s_host("ObQueryNameString");
+    t_ObRefByHandle rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle"); t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
+    UNICODE_STRING dir; OBJECT_ATTRIBUTES oa; HANDLE h; PVOID d = NULL; NTSTATUS st; ULONG n, at = 0, i, b, got; UNICODE_STRING *q; DENT *e;
+    (void)attr; (void)as; (void)mode; (void)parse;
+    if (!out) return STATUS_INVALID_PARAMETER;
+    *out = NULL;
+    if (!name || !name->Buffer || !name->Length || name->Buffer[0] != '\\') return STATUS_OBJECT_PATH_SYNTAX_BAD;
+    if (!ok || !od || !qn || !rb || !cl) return STATUS_NOT_IMPLEMENTED;
+    n = name->Length / 2;
+    for (i = 0; i < n; i++) if (name->Buffer[i] == '\\') at = i;
+    if (at + 1 >= n) return STATUS_OBJECT_NAME_INVALID;
+    dir.Buffer = name->Buffer; dir.Length = dir.MaximumLength = (USHORT)((at ? at : 1) * 2);
+    InitializeObjectAttributes(&oa, &dir, OBJ_CASE_INSENSITIVE, NULL, NULL);
+    st = od(&h, 1 /* DIRECTORY_QUERY */, &oa);
+    if (!NT_SUCCESS(st)) return st;
+    st = rb(h, 0, NULL, KernelMode, &d, NULL);
+    cl(h);
+    if (!NT_SUCCESS(st)) return st;
+    st = STATUS_OBJECT_NAME_NOT_FOUND;
+    q = (UNICODE_STRING *)s_ExAllocatePool(PagedPool, 1024);
+    if (!q) { s_ObDereferenceObject(d); return STATUS_INSUFFICIENT_RESOURCES; }
+    for (b = 0; b < 37 && !*out; b++) {
+        if (!ok((DENT **)d + b)) break;
+        for (e = ((DENT **)d)[b], i = 0; e && i < 4096; e = e->next, i++) {
+            if ((ULONG_PTR)e < 0x80000000UL || !ok(e) || !ok(&e->obj)) break;
+            if ((ULONG_PTR)e->obj < 0x80000000UL || !ok(e->obj)) continue;
+            if (!NT_SUCCESS(qn(e->obj, q, 1000, &got)) || !q->Buffer || !same_name(q->Buffer, q->Length / 2, name->Buffer, n)) continue;
+            st = s_ObReferenceObjectByPointer(e->obj, acc, type, KernelMode);
+            if (NT_SUCCESS(st)) *out = e->obj;
+            break;
+        }
+    }
+    s_ExFreePool(q);
+    s_ObDereferenceObject(d);
+    return st;
+}
+
+/* IoSetThreadHardErrorMode (Windows NT 4.0): whether a device that is not ready
+ * may bring a message box up.  NT 3.x has the switch in the thread, but no
+ * function for it: the answer is that it was on, and the box may come. */
+BOOLEAN NTAPI rk_impl_IoSetThreadHardErrorMode(BOOLEAN on) { (void)on; return TRUE; }
 
 
 /* ===================== Rtl ===================== */
@@ -1223,6 +1301,8 @@ typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
 NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 {
     RX_DRVEXT **slot = (RX_DRVEXT **)((PUCHAR)drv + 0x18);
+    PVOID *dt = (PVOID *)rk_find("IoDriverObjectType");
+    if (dt && !*dt && head_type_off()) *dt = *(PVOID *)((PUCHAR)drv - head_type_off());       /* NT 3.1 exports none: the type of this very object */
     if (!*slot) {
         USHORT n = 0, at = 0, i;
         if (reg && reg->Buffer) {
@@ -1507,7 +1587,7 @@ const RX_IMPL rkx_impl[] = {
     I(KeRestoreFloatingPointState), I(ExIsProcessorFeaturePresent), I(ExSetTimerResolution),
     I(PsGetCurrentThread), I(PsGetProcessId), I(PsGetCurrentThreadId), I(PsGetThreadId), I(PsGetThreadProcessId),
     I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess), I(KePulseEvent), I(MmAllocatePagesForMdl), I(MmFreePagesFromMdl),
-    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(strncpy_s),
+    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(strncpy_s),
     I(RtlGetVersion), I(VerSetConditionMask), I(RtlVerifyVersionInfo), I(RtlTestBit), I(RtlSetBit), I(RtlClearBit),
     I(RtlFindMostSignificantBit), I(RtlFindLeastSignificantBit), I(RtlCreateUnicodeString), I(RtlDowncaseUnicodeString),
     I(RtlUnicodeStringToInteger), I(RtlInt64ToUnicodeString), I(RtlStringFromGUID), I(RtlGUIDFromString), I(RtlHashUnicodeString),

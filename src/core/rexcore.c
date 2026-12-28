@@ -781,7 +781,20 @@ static void load_profile(HINSTANCE self)
      * (a browser's sandbox switches), not the installer's. */
     GetModuleFileNameA(NULL, exe, MAX_PATH);
     rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
-    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0) rex_strlcpy(prof, envp, MAX_PATH); }
+    /* InstallShield's engine (Common Files\InstallShield\Engine\6\Intel 32\
+     * IKERNEL.EXE, Driver\N\IDRIVER.EXE) is one program for all packages: the
+     * profile the first of them left there is not the next one's (measured: a
+     * set-up for Windows NT 4.0 only was refused, its engine saw Windows 7).
+     * The set-up starts it twice: itself, to have it registered, and through
+     * COM, whose service has nothing of the set-up's environment - the first
+     * leaves the set-up's answer in the profile for the second. */
+    for (v = exe; *v && rexl_strnicmp(v, "\\InstallShield\\", 15); v++) ;
+    if (*v && GetFileAttributesA(prof) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && lstrcmpiA(envp, prof) && (ini = rex_ini_load(envp)) != NULL) {
+        const char *m = rex_ini_get(ini, REX_PROFILE_SECTION, "CompatMode", NULL);
+        if (m && *m) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", m, prof);
+        rex_ini_free(ini);
+    }
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL || *v) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && GetFileAttributesA(envp) != 0xFFFFFFFFUL) rex_strlcpy(prof, envp, MAX_PATH); }
     else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
@@ -911,6 +924,12 @@ static void later_env(void)
     static const char SF[] = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders";
     char win[MAX_PATH], v[MAX_PATH], root[MAX_PATH]; DWORD ver = GetVersion(); int n, nt3; SYSTEM_INFO si;
     if (!(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) >= 5) return;
+    /* neither TMP nor TEMP: a program the COM service or the service controller started.  Before Windows 2000 GetTempPath
+     * answers with the current folder then, the system folder (measured on NT 3.51: InstallShield's engine unpacked a
+     * set-up into C:\\WINNT351\\system32\\pft1E~tmp, where every file counts as Windows' own) */
+    if (!(ver & 0x80000000UL) && GetEnvironmentVariableA("TMP", v, 4) == 0 && GetEnvironmentVariableA("TEMP", v, 4) == 0 && GetWindowsDirectoryA(win, MAX_PATH) && win[1] == ':') {
+        v[0] = win[0]; v[1] = ':'; lstrcpyA(v + 2, "\\TEMP"); env_def("TEMP", v, 1); env_def("TMP", v, 1);
+    }
     if (GetEnvironmentVariableA("ProgramFiles", v, 4) > 0 && GetEnvironmentVariableA("APPDATA", v, 4) > 0) return;
     if (!GetWindowsDirectoryA(win, MAX_PATH) || win[1] != ':') return;
     nt3 = !(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) == 3;
@@ -2641,6 +2660,11 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         }
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
+    {   /* the prepared copy of a program of the Windows folder, as in the W form below (measured on NT 3.51: InstallShield 5
+         * runs SYSTEM32\\IONUSB.EXE, which makes a service of itself - "CancelIo could not be located in KERNEL32.dll") */
+        char f[MAX_PATH], sb[MAX_PATH];
+        if (app != found && child_exe_a(app, cmd, f) && winshadow_a(f, sb) == sb) { lstrcpyA(found, sb); app = found; }
+    }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;

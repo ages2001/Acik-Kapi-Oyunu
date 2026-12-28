@@ -13,7 +13,12 @@
  *     or did not load at all, error 31); Windows NT 4.0 has its user profiles
  *     in WINNT\Profiles;
  *   - the .NET Framework's folders Microsoft.NET and assembly: a product's,
- *     put there by its installer.
+ *     put there by its installer;
+ *   - a folder in the system folder that is named with a GUID in braces:
+ *     InstallShield 6 unpacks its helpers there while it runs (measured on
+ *     NT 3.51: SYSTEM32\{82436EB5-...}\STACK406.EXE, a set-up within the set-up
+ *     of Inside Out Networks' USB drivers; it ran without RetroExtender and
+ *     its drivers were not bound to REXK.SYS).
  *
  * Used by REXCORE (DLLs and programs at run time) and REXLDR.
  */
@@ -48,6 +53,11 @@ static int rexl_windows_file(const char *file)
     if (lstrlenA(file) <= n || rexl_strnicmp(file, win, n) || (file[n] != '\\' && win[n - 1] != '\\')) return 0;
     rexl_win_sub(file, win, sub, sizeof sub);
     if (!sub[0]) return 1;
+    i = (int)GetSystemDirectoryA(t, MAX_PATH);
+    if (i > 0 && i < MAX_PATH && !rexl_strnicmp(file, t, i) && file[i] == '\\' && file[i + 1] == '{') {
+        for (k = i + 2; file[k] && file[k] != '\\' && file[k] != '}'; k++) ;
+        if (k - i == 38 && file[k] == '}' && file[k + 1] == '\\') return 0;
+    }
     for (i = 0; FREE[i]; i++) {
         const char *l = FREE[i]; char six[8]; int j;
         if (!lstrcmpiA(sub, l)) return 0;
