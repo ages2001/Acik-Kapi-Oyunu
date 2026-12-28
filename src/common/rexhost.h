@@ -1064,13 +1064,16 @@ static void rexh_subsys_max(int *major, int *minor)
     if (*major == 3 && *minor < 10) *minor = 10;   /* NT 3.1 reports 3.10 */
 }
 
-/* Has this system common controls of its own that are too old for programs of
- * today, so that they get RetroExtender's beside them?  Windows 9x and NT 4.0
- * only: before them the system's own windows have no common controls. */
+/* Has this system common controls of its own, so that programs of today have
+ * RetroExtender's beside them - because the system's are too old, or because
+ * the program asks for version 6?  Both register the same window classes.
+ * Every system before Windows XP that has a COMCTL32.DLL: on NT 3.51 with
+ * version 5.81 in it (it comes with other products) IDLE's Save dialog got the
+ * system's list, which showed none of RetroExtender's pictures. */
 static int rexh_cc_split(void)
 {
     static int on = -1; DWORD v = GetVersion();
-    if (on < 0) on = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) && rexh_has_dll("COMCTL32.DLL") && rexh_lacks("COMCTL32.DLL", REX_CC_NEEDS, NULL);
+    if (on < 0) on = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) && rexh_has_dll("COMCTL32.DLL");
     return on;
 }
 #endif /* REXHOST_H */
