@@ -194,14 +194,16 @@ REXAPI LONG WINAPI rexd_FreeContextBuffer(void *p)
 }
 A WINAPI rexn_EnumerateSecurityPackagesA(A, A); A WINAPI rexn_EnumerateSecurityPackagesW(A, A); A WINAPI rexn_AddCredentialsA(A, A, A, A, A, A, A, A); A WINAPI rexn_AddCredentialsW(A, A, A, A, A, A, A, A);
 A WINAPI rexn_ImportSecurityContextA(A, A, A, A); A WINAPI rexn_ImportSecurityContextW(A, A, A, A); A WINAPI rexn_InitSecurityInterfaceA(void); A WINAPI rexn_InitSecurityInterfaceW(void);
+extern DWORD rexsh_net_binds;           /* shimapi182.c: REXNET.DLL asks for its own table */
+static void *self385(const char *n) { typedef void *(WINAPI *P)(void); HMODULE m = GetModuleHandleA("REXNET.DLL"); P f = m ? (P)GetProcAddress(m, n) : NULL; return f ? f() : NULL; }
 /* the table of all of them, which most programs work with */
 #define T385(n) (void *)rexd_##n
 #define TABLE(x) { (void *)1, (void *)rexn_EnumerateSecurityPackages##x, T385(QueryCredentialsAttributes##x), T385(AcquireCredentialsHandle##x), T385(FreeCredentialsHandle), NULL, T385(InitializeSecurityContext##x), \
     T385(AcceptSecurityContext), T385(CompleteAuthToken), T385(DeleteSecurityContext), T385(ApplyControlToken), T385(QueryContextAttributes##x), T385(ImpersonateSecurityContext), T385(RevertSecurityContext), \
     T385(MakeSignature), T385(VerifySignature), T385(FreeContextBuffer), T385(QuerySecurityPackageInfo##x), T385(EncryptMessage), T385(DecryptMessage), T385(ExportSecurityContext), (void *)rexn_ImportSecurityContext##x, \
     (void *)rexn_AddCredentials##x, NULL, T385(QuerySecurityContextToken), T385(EncryptMessage), T385(DecryptMessage), NULL }
-REXAPI void *WINAPI rexd_InitSecurityInterfaceA(void) { static void *t[28] = TABLE(A); return rexsh_net_own() ? (void *)t : (void *)rexn_InitSecurityInterfaceA(); }
-REXAPI void *WINAPI rexd_InitSecurityInterfaceW(void) { static void *t[28] = TABLE(W); return rexsh_net_own() ? (void *)t : (void *)rexn_InitSecurityInterfaceW(); }
+REXAPI void *WINAPI rexd_InitSecurityInterfaceA(void) { static void *t[28] = TABLE(A); if (rexsh_net_binds == GetCurrentThreadId()) return self385("InitSecurityInterfaceA"); return rexsh_net_own() ? (void *)t : (void *)rexn_InitSecurityInterfaceA(); }
+REXAPI void *WINAPI rexd_InitSecurityInterfaceW(void) { static void *t[28] = TABLE(W); if (rexsh_net_binds == GetCurrentThreadId()) return self385("InitSecurityInterfaceW"); return rexsh_net_own() ? (void *)t : (void *)rexn_InitSecurityInterfaceW(); }
 
 /* ---- WININET: what a control of Internet Explorer in the program's window has to know too -- */
 #define BOTH(n, decl, use, when) A WINAPI rexn_##n decl; REXAPI A WINAPI rexd_##n decl { A r = rexn_##n use; \
