@@ -59,7 +59,11 @@ static LPSECURITY_ATTRIBUTES sa194(LPSECURITY_ATTRIBUTES sa, int nonet, SA194 *t
     memset(t, 0, sizeof *t); *bad = 0;
     if (o) {
         if (!GetSecurityDescriptorDacl(o, &hd, &d, &def)) return sa;
-        if (GetSecurityDescriptorSacl(o, &hs, &s, &def) && hs && s) {
+        /* (a list without an entry, or no list where one is said to be, audits nothing, but asks for the privilege all the same:
+         * XP's BuildSecurityDescriptor writes that into every descriptor, Chromium 126 makes its pipe with one) */
+        if (GetSecurityDescriptorSacl(o, &hs, &s, &def) && hs && !s) label = 1;
+        else if (hs && s && !((ACL194 *)s)->count) label = 1;
+        else if (hs && s) {
             const BYTE *q = (const BYTE *)((ACL194 *)s + 1);
             for (i = 0; i < ((ACL194 *)s)->count; i++, q += ((const ACE194 *)q)->size) if (((const ACE194 *)q)->type >= 0x11) label = 1;
         }
