@@ -581,14 +581,13 @@ FARPROC rexsh_glpf(const char *name);
  * given them by a display driver (WINVBE 1.3) and forwards them to "OPENGL32",
  * which is the one beside the program when there is one - no program with
  * RetroExtender's OPENGL32.DLL started any more (rexfix.h has the imports).
- * Windows NT 3.5 and 3.51 have the five for their own OPENGL32.DLL; a program
- * there gets RetroExtender's (rexl_soft_gl), which knows nothing of a format
+ * Later systems have the five for their own OPENGL32.DLL; a program
+ * there, without a display driver that has OpenGL, gets RetroExtender's (rexl_soft_gl), which knows nothing of a format
  * chosen in GDI32: no context, "no OpenGL 3.1 or newer context could be made"
  * (measured: Falcon 1.4.5 on NT 3.51).  Where that DLL is, it is asked. */
 FARPROC rexsh_gdipf(const char *name)
 {
-    DWORD v = GetVersion();
-    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && (HIBYTE(LOWORD(v)) < 50 || (rexl_soft_gl("OPENGL32.DLL") && rexsh_glpf(name)))) return NULL;
+    if (rexl_nt31_gl() || (rexl_soft_gl("OPENGL32.DLL") && rexsh_glpf(name))) return NULL;
     return host14("GDI32.DLL", name);
 }
 FARPROC rexsh_glpf(const char *name)
@@ -597,7 +596,7 @@ FARPROC rexsh_glpf(const char *name)
     char w[40]; FARPROC f;
     if (!tried) {
         tried = 1; gl = GetModuleHandleA("OPENGL32.DLL");
-        if (rexl_soft_gl("OPENGL32.DLL") && HIBYTE(LOWORD(GetVersion())) >= 50) gl = GetModuleHandleA("RXOPENGL.DLL");       /* (the system has one of the name: REXLDR's alias; the other may be loaded as well) */
+        if (rexl_soft_gl("OPENGL32.DLL") && !rexl_nt31_gl()) gl = GetModuleHandleA("RXOPENGL.DLL");       /* (the system has one of the name: REXLDR's alias; the other may be loaded as well) */
         /* (nobody has it yet: GDI32 of later systems loads it here.  Java 1.3 asks for a pixel format before its first window, and
          * ended without one.  On Windows NT 3.x it is RetroExtender's, as for a program that imports it: rexlegacy.h) */
         if (!gl && rexl_soft_gl("OPENGL32.DLL")) {
@@ -605,7 +604,7 @@ FARPROC rexsh_glpf(const char *name)
             if (nd) gl = nd("OPENGL32.DLL");
         }
         if (!gl) gl = LoadLibraryA("OPENGL32.DLL");
-        if (gl && rexl_soft_gl("OPENGL32.DLL") && HIBYTE(LOWORD(GetVersion())) >= 50 && gl == GetModuleHandleA("OPENGL32.DLL")) gl = NULL;      /* (the system's own: GDI32 knows the way) */
+        if (gl && rexl_soft_gl("OPENGL32.DLL") && !rexl_nt31_gl() && gl == GetModuleHandleA("OPENGL32.DLL") && GetProcAddress(GetModuleHandleA("GDI32.DLL"), name)) gl = NULL;      /* (the system's own: GDI32 knows the way) */
     }
     if (!gl) return NULL;
     f = GetProcAddress(gl, name);

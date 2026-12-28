@@ -201,7 +201,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
-    { "ChoosePixelFormat", FX_NT3 }, { "DescribePixelFormat", FX_NT3 }, { "GetPixelFormat", FX_NT3 }, { "SetPixelFormat", FX_NT3 }, { "SwapBuffers", FX_NT3 },
+    { "ChoosePixelFormat", FX_ALLNT | FX_9X }, { "DescribePixelFormat", FX_ALLNT | FX_9X }, { "GetPixelFormat", FX_ALLNT | FX_9X }, { "SetPixelFormat", FX_ALLNT | FX_9X }, { "SwapBuffers", FX_ALLNT | FX_9X },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
