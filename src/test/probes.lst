@@ -187,3 +187,4 @@ gobtst
 sttrans user32.lib gdi32.lib
 farres
 dlgunit user32.lib gdi32.lib
+frontgo user32.lib gdi32.lib
