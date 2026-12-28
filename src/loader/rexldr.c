@@ -1734,6 +1734,13 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     par[0] = 0;
     if (GetEnvironmentVariableA("REX_PROFILE", par, MAX_PATH) <= 0 || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
     if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, sizeof mode, par);
+    /* a program that needs a newer Windows than the one its starter is told of: no Windows starts it there, so it is
+     * told of its own (Chrome's installer is an unpacker for any Windows, and the setup.exe within asks for 10.0) */
+    if (mode[0] && par[0]) {
+        static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = 0, b = -1;
+        for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
+        if (b >= 0 && a > b) lstrcpyA(mode, am);
+    }
     if (!mode[0]) {
         /* Today's programs and their installers refuse a Windows older than
          * Windows 7 by its version number alone (Mozilla's Firefox 115
