@@ -661,23 +661,54 @@ REXAPI BOOL WINAPI rex_GetDefaultPrinterW(LPWSTR buf, LPDWORD pcch)
     return TRUE;
 }
 
-/* shlwapi!IsOS (ordinal 437) for the questions that have an answer here */
+/* shlwapi!IsOS (ordinal 437): what kind of Windows the program is told of.  The SHLWAPI that is put beside programs says yes
+ * to nearly everything - "member of a domain" among it: Chrome told a private computer's user "Your device is managed by
+ * your organization". */
+DWORD WINAPI rex_NetGetJoinInformation(LPCWSTR server, LPWSTR *name, int *status);          /* shimapi171.c */
+DWORD WINAPI rex_NetApiBufferFree(LPVOID p);
+BOOL WINAPI rex_GetVersionExW(LPOSVERSIONINFOW v);
 REXAPI BOOL WINAPI rex_IsOS(DWORD q)
 {
-    typedef BOOL (WINAPI *P)(DWORD);
-    P h = (P)host14("SHLWAPI.DLL", "IsOS");
-    DWORD v = GetVersion(), mj = v & 0xFF;
-    int nt = is_nt14();
+    typedef BOOL (WINAPI *P)(DWORD); typedef DWORD (WINAPI *PF)(void *);
+    struct { OSVERSIONINFOW v; WORD spmaj, spmin, suite; BYTE type, res; } o; DWORD v = GetVersion(), ver; int nt, server, home, own = is_nt14() && LOBYTE(LOWORD(v)) >= 5;
+    P h = own ? (P)host14("SHLWAPI.DLL", "IsOS") : NULL;
+    if (own && !h) { HMODULE m = GetModuleHandleA("SHLWAPI.DLL"); h = m ? (P)GetProcAddress(m, (LPCSTR)437) : NULL; }
     if (h) return h(q);
+    memset(&o, 0, sizeof o); o.v.dwOSVersionInfoSize = sizeof o;
+    if (!rex_GetVersionExW((LPOSVERSIONINFOW)&o)) { memset(&o, 0, sizeof o); o.v.dwOSVersionInfoSize = sizeof o.v; rex_GetVersionExW(&o.v); }
+    nt = o.v.dwPlatformId == 2; ver = o.v.dwMajorVersion * 100 + o.v.dwMinorVersion; server = nt && o.type > 1; home = nt && (o.suite & 0x0200);
     switch (q) {
-    case 0:  return !nt;                                   /* OS_WINDOWS (9x family) */
+    case 0:  return !nt;                                   /* OS_WINDOWS */
     case 1:  return nt;                                    /* OS_NT */
     case 2:  return !nt;                                   /* OS_WIN95ORGREATER */
-    case 3:  return nt && mj >= 4;                         /* OS_NT4ORGREATER */
-    case 5:  return !nt && (mj > 4 || ((v >> 8) & 0xFF) >= 10);   /* OS_WIN98ORGREATER */
-    case 7:  return nt && mj >= 5;                         /* OS_WIN2000ORGREATER */
+    case 3:  return nt && ver >= 400;                      /* OS_NT4ORGREATER */
+    case 5:  return !nt && ver >= 410;                     /* OS_WIN98ORGREATER */
+    case 6:  return !nt && ver == 410 && LOWORD(o.v.dwBuildNumber) == 1998;
+    case 7:  return nt && ver >= 500;                      /* OS_WIN2000ORGREATER */
+    case 8:  return nt && ver == 500 && !server;           /* OS_WIN2000PRO */
+    case 9:  return nt && ver == 500 && server && !(o.suite & 0x82);
+    case 10: return nt && ver == 500 && server && (o.suite & 0x82) == 2;
+    case 11: return nt && ver == 500 && server && (o.suite & 0x80);
+    case 14: return nt && GetSystemMetrics(0x1000) != 0;   /* OS_TERMINALCLIENT: SM_REMOTESESSION */
+    case 16: return !nt && ver == 400;                     /* OS_WIN95_GOLD */
+    case 17: return !nt && ver >= 490;                     /* OS_MEORGREATER */
+    case 18: return nt && ver >= 501;                      /* OS_XPORGREATER */
+    case 19: return home;                                  /* OS_HOME */
+    case 20: return nt && ver >= 501 && !server && !home;  /* OS_PROFESSIONAL */
+    case 21: return server && (o.suite & 0x80) != 0;       /* OS_DATACENTER */
+    case 22: return server && (o.suite & 0x82) == 2;       /* OS_ADVSERVER */
+    case 23: return server && !(o.suite & 0x82);           /* OS_SERVER */
+    case 29: return server;                                /* OS_ANYSERVER */
+    case 31: return server && (o.suite & 0x0400) != 0;     /* OS_WEBSERVER */
+    case 32: return server && (o.suite & 0x21) != 0;       /* OS_SMALLBUSINESSSERVER */
+    case 28: {                                             /* OS_DOMAINMEMBER */
+        LPWSTR n = NULL; int st = 0; HMODULE m = GetModuleHandleA("NETAPI32.DLL"); PF f = m ? (PF)GetProcAddress(m, "NetApiBufferFree") : NULL;
+        if (rex_NetGetJoinInformation(NULL, &n, &st)) return FALSE;
+        if (n) { if (f) f(n); else rex_NetApiBufferFree(n); }
+        return st == 3;
     }
-    return FALSE;                    /* server, professional, XP-and-later, ... */
+    }
+    return FALSE;                                          /* sessions, tablets, WOW64: there are none here */
 }
 
 /* Windows Installer: none on these systems */
