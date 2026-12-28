@@ -3,7 +3,7 @@ by the Retro Driver Consortium (initial development: ages2001)
 
 --- a/dbghelp.c
 +++ b/dbghelp.c
-ages2001 -329,99 +329,16 ages2001
+@@ -329,99 +329,16 @@
   *		check_live_target
   *
   */

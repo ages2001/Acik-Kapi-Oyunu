@@ -5159,7 +5159,8 @@ static void stack_res(SIZE_T *st, DWORD *fl)
     b = (BYTE *)GetModuleHandleA(NULL); if (!b) return;
     nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
     if (*st <= nt->OptionalHeader.SizeOfStackReserve) *st = 0;
-    else if (!(GetVersion() & 0x80000000UL)) *st = ((*st + 0xFFFFFUL) & ~0xFFFFFUL) - 0x4000UL;     /* (what is reserved is rounded up to a megabyte; four pages less leave the guard page) */
+    else if (!(GetVersion() & 0x80000000UL)) *st = ((*st + 0xFFFFFUL) & ~0xFFFFFUL) - 0x20000UL;    /* (what is reserved is rounded up to a megabyte; 128 KB less leave the guard page and what SetThreadStackGuarantee keeps back:
+                                                                                                         * four pages were too few for the five of Rust's threads, Firefox 115 ended with 80000003 in XUL.DLL on NT 3.51) */
 }
 HANDLE WINAPI rexc_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T st, LPTHREAD_START_ROUTINE fn, LPVOID p, DWORD fl, LPDWORD id)
 {

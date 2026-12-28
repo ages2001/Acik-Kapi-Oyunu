@@ -3,6 +3,45 @@
 All notable changes to RetroExtender are recorded here.
 Format loosely follows Keep a Changelog; versions follow SemVer.
 
+## [1.0-prerelease2] - 2026-12-28
+
+Reports of the first testers. The project now belongs to the Retro Driver
+Consortium; its initial development was done by ages2001.
+
+### Fixed
+
+- **NT 3.51 on NTFS: "The file or directory \REXAPPS\REX is corrupt and unreadable"** during
+  Setup, and the same for folders of programs. A file moved from another folder over one whose
+  name differs in the case of its letters breaks the NTFS driver of NT 3.51, which then marks
+  the drive for a check. RetroExtender keeps the spelling on the disk now, for itself and for
+  the programs it runs (MoveFileEx).
+- **NT 3.1: STOP 0x0000007F (0xD) at the start** on processors with AVX. The driver loader of
+  NT 3.1 does not clear uninitialised data; WINSIMD 1.4 does not rely on it.
+- WINSIMD 1.4: an SSE exception in a program can no longer stop NT 3.1 (found by reading its
+  code; not reproduced).
+- **Programs did nothing after Setup until Windows was restarted** (0xC000001D): WINSIMD is
+  started at once, by Setup and by each start of a program. If that fails, a message says so.
+- **NT 3.51: Firefox 115 ended at its start** (0xC06D007E): RtlCaptureStackBackTrace without a
+  place for the hash.
+- Program Manager showed the MS-DOS icon for "RetroExtender Compatibility" on displays with
+  many colours.
+
+### Added
+
+- Icons that RetroExtender makes in Program Manager show the program's own picture.
+
+### Removed
+
+- The optional packs one-core-api, Windows 2000 Extended Kernel, KernelEx and .NET 4.8 for
+  Windows 98 (which is built on KernelEx), with every mention of them as something to use. They
+  were only entries for downloads: no code or file of theirs has been part of RetroExtender.
+
+### Changed
+
+- Company, copyright and publisher in the files, Setup and Add/Remove Programs: Retro Driver
+  Consortium.
+- README written anew.
+
 ## [1.0-prerelease1] - 2026-12-24
 
 IrfanView 4.76 and UltraISO 9.7 run on Windows NT 3.1; the Windows 95 text,
