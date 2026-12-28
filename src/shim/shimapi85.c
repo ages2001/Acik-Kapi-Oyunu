@@ -275,6 +275,7 @@ static void take85(HWND h, BX85 *b)
 }
 static void again85(HWND h, BX85 *b)
 {
+    if ((GetWindowLongA(h, GWL_STYLE) & 0x0F) == BS_OWNERDRAW) return;     /* its owner has painted it (CrystalDiskMark makes its buttons such after the dialog is there) */
     if (!b) { if ((GetWindowLongA(h, GWL_STYLE) & 0x0F) <= 1) push85(h); else text85(h); }
     else if (b->like) { HDC dc = GetDC(h); if (dc) { like85(h, b, dc); ReleaseDC(h, dc); } }
     else if (b->on && b->pic) pic85(h, b);

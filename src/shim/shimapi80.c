@@ -57,7 +57,7 @@
 #include "../common/rexlegacy.h"
 
 #define TH80 128                      /* bytes per thunk */
-#define AT80 50                       /* where the procedure's address is in it */
+#define AT80 55                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -117,9 +117,19 @@ void rexsh_quiet_pos(HWND h, int on)
     if (i < 8) g_quiet80[i] = on ? h : NULL;
     LeaveCriticalSection(&g_cs80);
 }
+/* The closed field of a combo box its owner draws: since Windows 95 the DC lets nothing out of the item's rectangle, NT 3.x
+ * gives one for the whole control - CrystalDiskMark copies a picture as large as the control, and frame and arrow were gone.
+ * (The items of the open list begin at 0.) */
+static void field80(const DRAWITEMSTRUCT *d)
+{
+    char c[16];
+    if (d && d->CtlType == ODT_COMBOBOX && d->rcItem.left > 0 && d->hDC && GetClassNameA(d->hwndItem, c, sizeof c) && !lstrcmpiA(c, "ComboBox"))
+        IntersectClipRect(d->hDC, d->rcItem.left, d->rcItem.top, d->rcItem.right, d->rcItem.bottom);
+}
 static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - hwnd, msg, wParam, lParam at f + 2 */
 {
     int i; DWORD t;
+    if (f[3] == WM_DRAWITEM) { field80((const DRAWITEMSTRUCT *)f[5]); return; }
     if (f[3] == 0x0046 /* WM_WINDOWPOSCHANGING */) { for (i = 0; i < 8; i++) if (g_quiet80[i] == (HWND)f[2]) { f[3] = WM_NULL; break; } return; }
     if (f[3] != WM_PAINT) {                          /* the colours of a control Windows 95 asks for with WM_CTLCOLORSTATIC (shimapi145.c) */
         if (rexsh_app40() && ((f[3] == WM_CTLCOLORBTN && rexsh_btn_static((HWND)f[5])) || (f[3] == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)f[5])))) f[3] = WM_CTLCOLORSTATIC;
@@ -266,12 +276,14 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
     t[i++] = 0x53; t[i++] = 0x56; t[i++] = 0x57;     /* push ebx, esi, edi: kept around every procedure since Windows 2000; NT 3.1's USER32 lives on them (src/test/regtest.c) */
-    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(37 - (i + 2)); i = 37; goto args; }       /* jmp to the arguments: nothing to change in the messages */
+    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(42 - (i + 2)); i = 42; goto args; }       /* jmp to the arguments: nothing to change in the messages */
     t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
-    t[i++] = 0x74; t[i++] = 0x0E;                    /* je +14            */
+    t[i++] = 0x74; t[i++] = 0x13;                    /* je +19            */
     t[i++] = 0x0C; t[i++] = 0x06;                    /* or al, 6          */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = 0x46;     /* cmp eax, 46h: WM_WINDOWPOSCHANGING (and 40h, 42h, 44h) */
+    t[i++] = 0x74; t[i++] = 0x0C;                    /* je +12            */
+    t[i++] = 0x83; t[i++] = 0xF8; t[i++] = 0x2F;     /* cmp eax, 2Fh: WM_DRAWITEM 2Bh (and 29h, 2Dh, 2Fh) */
     t[i++] = 0x74; t[i++] = 0x07;                    /* je +7             */
     t[i++] = 0x3D; *(DWORD *)(t + i) = 0x137; i += 4;      /* cmp eax, 137h: WM_CTLCOLOREDIT 133h, WM_CTLCOLORBTN 135h (and 131h, 137h) */
     t[i++] = 0x75; t[i++] = 0x09;                    /* jne +9            */
@@ -279,7 +291,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
     t[i++] = 0x59;                                   /* pop ecx           */
-args:                                                /* (offset 37)       */
+args:                                                /* (offset 42)       */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
