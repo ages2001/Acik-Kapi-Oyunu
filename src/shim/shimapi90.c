@@ -470,16 +470,14 @@ void rexsh_lfn_dirs(const WCHAR *p)
  * failed because it could not make it.) */
 int rexsh_lfn_emptied(const WCHAR *dir)
 {
-    WCHAR f[DIR90 + 16], full[DIR90], *fp; WIN32_FIND_DATAW fd; HANDLE h; int only = 1, map = 0; DWORD n;
+    WCHAR f[DIR90 + 16], full[DIR90], *fp; WIN32_FIND_DATAW fd; REXDIR h; int only = 1, map = 0; DWORD n;
     if (!dir || !nt31_90() || (n = GetFullPathNameW(dir, DIR90, full, &fp)) == 0 || n >= DIR90 || full[1] != ':' || !short_drive90(full[0])) return 0;
-    in90(full, L"*.*", f);
-    h = FindFirstFileW(f, &fd);
-    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!rexsh_dir_first(full, &fd, &h)) return 0;
     do {
         if (!lstrcmpW(fd.cFileName, L".") || !lstrcmpW(fd.cFileName, L"..")) continue;
         if (!lstrcmpiW(fd.cFileName, MAPNAME)) map = 1; else only = 0;
-    } while (only && FindNextFileW(h, &fd));
-    FindClose(h);
+    } while (only && rexsh_dir_next(&h, &fd));
+    rexsh_dir_close(&h);
     if (!only || !map) return 0;
     in90(full, MAPNAME, f);
     SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL);
@@ -626,7 +624,8 @@ const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
 {
     WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r; DWORD v = GetVersion();
-    if (!in || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return in;
+    if (!in || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 4) return in;
+    if (LOBYTE(LOWORD(v)) == 4) { char j[MAX_PATH * 2]; return rexsh_junc_a(in, j, MAX_PATH * 2, 0) && lstrlenA(j) < cap ? lstrcpyA(out, j) : in; }      /* below a junction (shimjunc.c), nothing else */
     {   char j[MAX_PATH * 2]; if (rexsh_junc_a(in, j, MAX_PATH * 2, 0) && lstrlenA(j) < cap) in = lstrcpyA(out, j); }
     if (!nt31_90() && (in[1] != ':' || (in[0] && !in[2]))) return in;
     if (!MultiByteToWideChar(CP_ACP, 0, in, -1, w, MAX_PATH * 2)) return in;
@@ -868,9 +867,34 @@ static LPCWSTR sys16n(LPCWSTR f, WCHAR *b)
     for (k = 0; k < 3; k++) if (!lstrcmpiW(p, n16[k])) { lstrcpyW(b, s); lstrcatW(b, L"\\"); lstrcatW(b, n32[k]); return b; }
     return NULL;
 }
+/* The version of a C runtime that RetroExtender itself hands to programs (REXAPPS\\REX\\VCRT: UCRTBASE,
+ * VCRUNTIME140, MSVCP140 ...) and the system has not, asked for by its name alone or in the system folder.
+ * (Measured: Python 3.15's set-up asks for "ucrtbase.dll", wants 10.0.10137 or later, and otherwise
+ * fetches ucrt.msi from the internet.) */
+static LPCWSTR vcrt90(LPCWSTR f, WCHAR *b)
+{
+    WCHAR sd[MAX_PATH]; char a[MAX_PATH]; LPCWSTR p = f; int k, n; DWORD e = GetLastError();
+    if (!f) return NULL;
+    for (k = 0; f[k]; k++) if (f[k] == '\\' || f[k] == '/' || f[k] == ':') p = f + k + 1;
+    if (p != f) {
+        n = (int)GetSystemDirectoryW(sd, MAX_PATH);
+        if (n <= 0 || p - f != n + 1) return NULL;
+        for (k = 0; k < n; k++) if (CharUpperW((LPWSTR)(ULONG_PTR)f[k]) != CharUpperW((LPWSTR)(ULONG_PTR)sd[k])) return NULL;
+    }
+    n = lstrlenW(p); if (n < 5 || n > 24 || lstrcmpiW(p + n - 4, L".dll")) return NULL;
+    k = (int)GetEnvironmentVariableA("REX_LDR", a, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH - 40) return NULL;
+    while (k > 0 && a[k - 1] != '\\') k--;
+    lstrcpyA(a + k, "VCRT\\"); k += 5;
+    if (!WideCharToMultiByte(CP_ACP, 0, p, -1, a + k, MAX_PATH - k, NULL, NULL) || GetFileAttributesA(a) == 0xFFFFFFFFUL || !MultiByteToWideChar(CP_ACP, 0, a, -1, b, MAX_PATH)) b = NULL;
+    else rexsh_trace("version of a runtime DLL", a, 0, 0);
+    SetLastError(e);
+    return b;
+}
 static LPCWSTR sys16w(LPCWSTR f, WCHAR *b)
 {
     if (!nt31_90() && vsys90(f, b, MAX_PATH)) return b;        /* (NT 3.1: rexsh_lfn has done it) */
+    if (vcrt90(f, b)) return b;
     if ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) != 3) return NULL;
     return sys16n(f, b);
 }

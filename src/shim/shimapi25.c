@@ -39,6 +39,7 @@
 #include "shimhost.h"
 #include "../uni/uniface.h"
 #include "rexexst.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define REXAPI
 
@@ -208,6 +209,7 @@ void rexsh_dlgcombos(HWND dlg);
 int rexsh_cdwant(void);
 int rexsh_alignwant(void);
 void rexsh_alignedits(HWND dlg);                               /* shimapi338.c: centred and right-aligned fields of one line */
+void rexsh_vbuttons(HWND dlg);                                 /* shimapi441.c: command links, split buttons */
 void rexsh_cdbuttons(HWND dlg);                                /* shimapi337.c: buttons that ask how to be painted */
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
@@ -238,13 +240,13 @@ static LRESULT CALLBACK fontwp25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_SETFONT) d->given = (HFONT)w;
     if (d->own && d->early && m != WM_DESTROY && m != WM_NCDESTROY) return IsWindowUnicode(h) ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);     /* (REXSHIM's layout) */
     if (d->own && m == WM_NCDESTROY) {                          /* no dialog procedure to clean up */
-        WNDPROC p = d->oldwp; LRESULT r = IsWindowUnicode(h) ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
+        WNDPROC p = d->oldwp; LRESULT r = IsWindowUnicode(h) ? rex_CallWindowProcW(p, h, m, w, l) : rex_CallWindowProcA(p, h, m, w, l);
         RemovePropA(h, g_prop);
         if (d->font) DeleteObject(d->font);
         free25(d);
         return r;
     }
-    return IsWindowUnicode(h) ? CallWindowProcW(d->oldwp, h, m, w, l) : CallWindowProcA(d->oldwp, h, m, w, l);
+    return IsWindowUnicode(h) ? rex_CallWindowProcW(d->oldwp, h, m, w, l) : rex_CallWindowProcA(d->oldwp, h, m, w, l);
 }
 static void mkfont25(HWND h, RX_DLG *d)
 {
@@ -296,7 +298,7 @@ static void init25(HWND h, RX_DLG *d)
     d->place = NULL;
     rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
     if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
-    rexsh_cdbuttons(h); rexsh_alignedits(h);
+    rexsh_vbuttons(h); rexsh_cdbuttons(h); rexsh_alignedits(h);
     d->early = 0;
 }
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
@@ -646,7 +648,7 @@ static int ml25(const void *tmpl)
         t = st & 0x0F;
         if (*(const WORD *)c == 0xFFFF && *(const WORD *)(c + 2) == 0x0080) {
             int check = t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 9;
-            if (check ? (st & 0x10C0) || (((st & 0x2000) || (st & 0xC00) == 0x400 || (st & 0xC00) == 0x800 /* BS_TOP, BS_BOTTOM */) && !(st & 0x20)) : t <= 1 && (st & 0xC0)) return 1;
+            if (check ? (st & 0x10C0) || (((st & 0x2000) || (st & 0xC00) == 0x400 || (st & 0xC00) == 0x800 /* BS_TOP, BS_BOTTOM */) && !(st & 0x20)) : t <= 1 && (st & 0x20C0)) return 1;
         }
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;

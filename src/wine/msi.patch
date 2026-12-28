@@ -11,6 +11,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * media.c: every opening of a cabinet inside a package has its own position (the CABINET.DLL of Windows opens
   it twice; Wine's once), a path that is not NULL and no complaint about fdintENUMERATE.
 * custom.c: a custom action server that cannot be started is an error, not a wait for ever.
+* action.c, files.c: the space on each drive is looked at before files are copied (error 1601 with the numbers, Retry).
 
 --- a/action.c
 +++ b/action.c
@@ -99,7 +100,93 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else delete_value( comp, hkey_root, deformated_key, deformated_name );
      free( deformated_key );
  
-@@ -5349,12 +5388,31 @@
+@@ -3059,6 +3098,76 @@
+ }
+ 
+ 
++/* REX: "Out of disk space" (error 1601) with the drive and the numbers, which the user may answer with Retry */
++INT msi_disk_space_error( MSIPACKAGE *package, const WCHAR *volume, ULONGLONG need, ULONGLONG have )
++{
++    MSIRECORD *record = MSI_CreateRecord( 4 );
++    WCHAR *text = msi_get_error_message( package->db, 1601 ), buf[24];
++    INT r;
++
++    if (!record) { free( text ); return IDCANCEL; }
++    MSI_RecordSetStringW( record, 0, text ? text :
++        L"Out of disk space -- Volume: '[2]'; required space: [3] KB; available space: [4] KB.  Free some disk space and retry." );
++    MSI_RecordSetInteger( record, 1, 1601 );
++    MSI_RecordSetStringW( record, 2, volume );
++    swprintf( buf, ARRAY_SIZE(buf), L"%lu", (DWORD)(need / 1024) );
++    MSI_RecordSetStringW( record, 3, buf );
++    swprintf( buf, ARRAY_SIZE(buf), L"%lu", (DWORD)(have / 1024) );
++    MSI_RecordSetStringW( record, 4, buf );
++    r = MSI_ProcessMessage( package, INSTALLMESSAGE_ERROR | MB_RETRYCANCEL, record );
++    msiobj_release( &record->hdr );
++    free( text );
++    return r;
++}
++
++/* REX: is there room for the files on each drive?  Counted in clusters: on a FAT drive of 2 GB a file of a few bytes
++ * takes 32 KB (Python 3.15's test suite ran out of space in the middle, and the set-up said "Unspecified error") */
++static UINT check_disk_space( MSIPACKAGE *package )
++{
++    WCHAR drive;
++
++    for (drive = 'A'; drive <= 'Z'; drive++)
++    {
++        WCHAR root[4] = { drive, ':', '\\', 0 };
++        ULONGLONG need = 0;
++        ULARGE_INTEGER have;
++        DWORD spc, bps, fc, tc, cluster = 0;
++        MSIFILE *file;
++
++        LIST_FOR_EACH_ENTRY( file, &package->files, MSIFILE, entry )
++        {
++            MSICOMPONENT *comp = file->Component;
++            ULONGLONG size;
++            DWORD old;
++
++            if (!comp->Enabled || comp->Action != INSTALLSTATE_LOCAL || !file->TargetPath) continue;
++            if (towupper( file->TargetPath[0] ) != drive || file->TargetPath[1] != ':') continue;
++            if (!cluster)
++            {
++                cluster = GetDiskFreeSpaceW( root, &spc, &bps, &fc, &tc ) ? spc * bps : 0;
++                if (!cluster) cluster = 512;
++            }
++            size = ((ULONGLONG)file->FileSize + cluster - 1) / cluster * cluster;
++            if (msi_get_file_attributes( package, file->TargetPath ) != INVALID_FILE_ATTRIBUTES)
++            {
++                old = msi_get_disk_file_size( package, file->TargetPath );
++                old = (old + cluster - 1) / cluster * cluster;
++                size = size > old ? size - old : 0;
++            }
++            need += size;
++        }
++        if (!need) continue;
++        while (GetDiskFreeSpaceExW( root, &have, NULL, NULL ) && have.QuadPart < need)
++        {
++            root[2] = 0;
++            ERR( "%s: %lu KB needed, %lu KB free\n", debugstr_w(root), (DWORD)(need / 1024), (DWORD)(have.QuadPart / 1024) );
++            if (msi_disk_space_error( package, root, need, have.QuadPart ) != IDRETRY) return ERROR_INSTALL_FAILURE;
++            root[2] = '\\';
++        }
++    }
++    return ERROR_SUCCESS;
++}
++
+ static UINT ACTION_InstallValidate(MSIPACKAGE *package)
+ {
+     MSICOMPONENT *comp;
+@@ -3093,7 +3202,7 @@
+               debugstr_w(feature->Feature), feature->Installed,
+               feature->ActionRequest, feature->Action);
+     }
+-    return ERROR_SUCCESS;
++    return check_disk_space( package );
+ }
+ 
+ static UINT ITERATE_LaunchConditions(MSIRECORD *row, LPVOID param)
+@@ -5349,12 +5458,31 @@
      return rc;
  }
  
@@ -131,7 +218,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5449,7 +5507,7 @@
+@@ -5449,7 +5577,7 @@
          rc = ACTION_ProcessExecSequence(package, exec_sequence);
  
          /* Send return value and INSTALLEND. */
@@ -140,7 +227,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          uirow = MSI_CreateRecord(3);
          if (!uirow)
          {
-@@ -5830,7 +5888,8 @@
+@@ -5830,7 +5958,8 @@
  
      if (!service)
      {
@@ -150,7 +237,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6288,12 @@
+@@ -6229,6 +6358,12 @@
          free( name );
          return ERROR_SUCCESS;
      }
@@ -163,7 +250,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7792,7 +7857,7 @@
+@@ -7792,7 +7927,7 @@
              {
                  ui_actioninfo( package, action, TRUE, 0 );
                  rc = StandardActions[i].handler( package );
@@ -172,7 +259,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
                  if (StandardActions[i].action_rollback && !package->need_rollback)
                  {
-@@ -7974,7 +8039,10 @@
+@@ -7974,7 +8109,10 @@
      if (rc == ERROR_SUCCESS)
          ACTION_PerformEndAction(package, action, -1);
      else if (rc == ERROR_INSTALL_USEREXIT)
@@ -183,7 +270,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8061,16 @@
+@@ -7993,12 +8131,16 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -269,7 +356,27 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (token) CloseHandle(token);
  
      CloseHandle(pi.hThread);
-@@ -819,7 +841,11 @@
+@@ -791,7 +813,9 @@
+         swprintf(endpoint, ARRAY_SIZE(endpoint), L"msi%x", GetCurrentProcessId());
+         status = RpcServerUseProtseqEpW((WCHAR *)L"ncalrpc", RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
+             endpoint, NULL);
+-        if (status != RPC_S_OK)
++        /* RetroExtender: the second package of one process (a removal, then an installation) finds the
++         * endpoint of the first one; Windows' own RPC says so, Wine's does not */
++        if (status != RPC_S_OK && status != RPC_S_DUPLICATE_ENDPOINT)
+         {
+             ERR("RpcServerUseProtseqEp failed: %#lx\n", status);
+             return NULL;
+@@ -799,7 +823,7 @@
+ 
+         status = RpcServerRegisterIfEx(s_IWineMsiRemote_v0_0_s_ifspec, NULL, NULL,
+             RPC_IF_AUTOLISTEN, RPC_C_LISTEN_MAX_CALLS_DEFAULT, NULL);
+-        if (status != RPC_S_OK)
++        if (status != RPC_S_OK && status != RPC_S_TYPE_ALREADY_REGISTERED && status != RPC_S_ALREADY_REGISTERED)
+         {
+             ERR("RpcServerRegisterIfEx failed: %#lx\n", status);
+             return NULL;
+@@ -819,7 +843,11 @@
          return NULL;
      }
  
@@ -284,15 +391,19 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (!info->handle)
 --- a/database.c
 +++ b/database.c
-@@ -180,6 +180,11 @@
+@@ -180,6 +180,15 @@
      {
          r = StgOpenStorage( szDBPath, NULL,
                STGM_DIRECT|STGM_READ|STGM_SHARE_DENY_WRITE, NULL, 0, &stg);
 +        /* RetroExtender: the cached package of an installation that is running is open for writing (MSI_OpenPackageW, a
 +         * transaction): its helper programs read it beside that (Java 8's INSTALLER.EXE ended when it could not) */
 +        if (r == STG_E_SHAREVIOLATION || r == STG_E_LOCKVIOLATION)
++        {   /* as one reader beside the one writer; the shared transaction asked for next copies the whole package first */
 +            r = StgOpenStorage( szDBPath, NULL,
++                  STGM_DIRECT_SWMR|STGM_READ|STGM_SHARE_DENY_NONE, NULL, 0, &stg);
++            if (FAILED(r)) r = StgOpenStorage( szDBPath, NULL,
 +                  STGM_TRANSACTED|STGM_READ|STGM_SHARE_DENY_NONE, NULL, 0, &stg);
++        }
      }
      else if( mode == MSI_OPEN_CREATE )
      {
@@ -380,7 +491,24 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT create_folder( MSIPACKAGE *package, const WCHAR *dir )
  {
      MSIFOLDER *folder;
-@@ -585,6 +639,7 @@
+@@ -497,7 +551,15 @@
+     folder = msi_get_loaded_folder( package, dir );
+     if (folder->State == FOLDER_STATE_UNINITIALIZED)
+     {
+-        msi_create_full_path( package, install_path );
++        while (!msi_create_full_path( package, install_path ) &&              /* REX: a full disk is said, not only the file's error 3 after it */
++               GetLastError() == ERROR_DISK_FULL)
++        {
++            WCHAR root[4] = { install_path[0], ':', '\\', 0 };
++            DWORD spc = 1, bps = 1024, fc = 0, tc;
++            GetDiskFreeSpaceW( root, &spc, &bps, &fc, &tc );
++            root[2] = 0;
++            if (msi_disk_space_error( package, root, spc * bps, (ULONGLONG)fc * spc * bps ) != IDRETRY) return ERROR_DISK_FULL;
++        }
+         folder->State = FOLDER_STATE_CREATED;
+     }
+     return ERROR_SUCCESS;
+@@ -585,6 +647,7 @@
  
      if (package->script == SCRIPT_NONE)
          return msi_schedule_action(package, SCRIPT_INSTALL, L"InstallFiles");
@@ -388,7 +516,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      schedule_install_files(package);
      mi = calloc(1, sizeof(MSIMEDIAINFO));
-@@ -644,7 +699,8 @@
+@@ -644,7 +707,8 @@
              {
                  create_folder(package, file->Component->Directory);
              }
@@ -398,7 +526,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
              if (rc != ERROR_SUCCESS)
              {
                  ERR("Failed to copy %s to %s (%u)\n", debugstr_w(source), debugstr_w(file->TargetPath), rc);
-@@ -723,6 +779,7 @@
+@@ -723,6 +787,7 @@
      if (!tmpfile) return ERROR_INSTALL_FAILURE;
      if (apply_filepatch( package, patch->path, patch->File->TargetPath, tmpfile ))
      {
@@ -406,7 +534,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          msi_delete_file( package, patch->File->TargetPath );
          msi_move_file( package, tmpfile, patch->File->TargetPath, 0 );
      }
-@@ -765,6 +822,7 @@
+@@ -765,6 +830,7 @@
  
          if ((path = msi_get_assembly_path( displayname )))
          {
@@ -414,7 +542,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
              if (!msi_copy_file( package, path, patch->File->TargetPath, FALSE ))
              {
                  ERR( "failed to copy file %s -> %s (%lu)\n", debugstr_w(path),
-@@ -888,6 +946,8 @@
+@@ -888,6 +954,8 @@
      if (options == msidbMoveFileOptionsMove)
      {
          TRACE("moving %s -> %s\n", debugstr_w(source), debugstr_w(dest));
@@ -423,7 +551,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          ret = msi_move_file( package, source, dest, MOVEFILE_REPLACE_EXISTING );
          if (!ret)
          {
-@@ -898,6 +958,7 @@
+@@ -898,6 +966,7 @@
      else
      {
          TRACE("copying %s -> %s\n", debugstr_w(source), debugstr_w(dest));
@@ -431,7 +559,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          ret = msi_copy_file( package, source, dest, FALSE );
          if (!ret)
          {
-@@ -1386,6 +1447,7 @@
+@@ -1386,6 +1455,7 @@
      }
  
      TRACE("Removing duplicate %s of %s\n", debugstr_w(dest), debugstr_w(file->TargetPath));
@@ -439,7 +567,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (!msi_delete_file( package, dest ))
      {
          WARN( "failed to delete duplicate file %s (%lu)\n", debugstr_w(dest), GetLastError() );
-@@ -1504,6 +1566,7 @@
+@@ -1504,6 +1574,7 @@
          lstrcatW(path, filename);
  
          TRACE("Deleting misc file: %s\n", debugstr_w(path));
@@ -447,7 +575,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          msi_delete_file( package, path );
      }
      else
-@@ -1549,7 +1612,8 @@
+@@ -1549,7 +1620,8 @@
      if (package->script == SCRIPT_NONE)
          return msi_schedule_action(package, SCRIPT_INSTALL, L"RemoveFiles");
  
@@ -457,7 +585,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (r == ERROR_SUCCESS)
      {
          r = MSI_IterateRecords(view, NULL, ITERATE_RemoveFiles, package);
-@@ -1579,6 +1643,12 @@
+@@ -1579,6 +1651,12 @@
              continue;
          }
  
@@ -470,7 +598,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          if (file->Version)
          {
              ver = msi_get_disk_file_version( package, file->TargetPath );
-@@ -1596,6 +1666,7 @@
+@@ -1596,6 +1674,7 @@
  
          TRACE("removing %s\n", debugstr_w(file->File) );
  
@@ -671,7 +799,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  extern HINSTANCE msi_hInstance;
  
  /* action related functions */
-@@ -1106,6 +1108,15 @@
+@@ -1106,9 +1108,19 @@
  extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
  extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
  extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
@@ -687,6 +815,10 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  extern BYTE *msi_get_file_version_info( MSIPACKAGE *, const WCHAR * );
  extern BOOL msi_create_full_path( MSIPACKAGE *, const WCHAR * );
  extern DWORD msi_get_disk_file_size( MSIPACKAGE *, const WCHAR * );
++extern INT msi_disk_space_error( MSIPACKAGE *, const WCHAR *, ULONGLONG, ULONGLONG );
+ extern VS_FIXEDFILEINFO *msi_get_disk_file_version( MSIPACKAGE *, const WCHAR * );
+ extern UINT msi_get_filehash( MSIPACKAGE *, const WCHAR *, MSIFILEHASHINFO * );
+ extern WCHAR *msi_get_font_file_version( MSIPACKAGE *,
 --- a/package.c
 +++ b/package.c
 @@ -1513,6 +1513,7 @@

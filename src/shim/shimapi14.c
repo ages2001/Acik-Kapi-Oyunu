@@ -217,7 +217,7 @@ static BOOL cur_mode14(DWORD i, void *dmv)
     HDC dc;
     WORD sz;
     if (!dm || (i != (DWORD)-1 && i != (DWORD)-2 && i != 0)) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
-    sz = dm->dmSize >= sizeof *dm ? dm->dmSize : (WORD)sizeof *dm;
+    sz = dm->dmSize >= sizeof *dm && dm->dmSize <= 220 ? dm->dmSize : (WORD)sizeof *dm;
     dc = GetDC(NULL);
     if (!dc) return FALSE;
     memset(dm, 0, sizeof *dm);
@@ -233,11 +233,14 @@ static BOOL cur_mode14(DWORD i, void *dmv)
     ReleaseDC(NULL, dc);
     return TRUE;
 }
+/* Windows NT 3.51 lists the modes and does not know ENUM_CURRENT_SETTINGS yet (VMware 1.0: "Couldn't get current display mode") */
+static void deep14(DWORD *bpp) { if (*bpp < 15 && rexsh_deep_view()) *bpp = 32; }              /* the display's modes in the true-colour view (shimapi261.c) */
+static int nt351_14(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 REXAPI BOOL WINAPI rex_EnumDisplaySettingsW(LPCWSTR dev, DWORD i, void *dm)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, DWORD, void *);
     P h = (P)U14("EnumDisplaySettingsW");
-    if (h) return h(dev, i, dm);
+    if (h) { BOOL r = h(dev, i, dm); if (r) deep14(&((RX14_DEVMODEW *)dm)->dmBitsPerPel); if (r || (i && i < (DWORD)-2) || !nt351_14()) return r; }
     return cur_mode14(i, dm);
 }
 REXAPI BOOL WINAPI rex_EnumDisplaySettingsExW(LPCWSTR dev, DWORD i, void *dm, DWORD fl)
@@ -247,7 +250,7 @@ REXAPI BOOL WINAPI rex_EnumDisplaySettingsExW(LPCWSTR dev, DWORD i, void *dm, DW
     P h = (P)U14("EnumDisplaySettingsExW");
     P2 h2 = (P2)U14("EnumDisplaySettingsW");
     if (h) return h(dev, i, dm, fl);
-    if (h2) return h2(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
+    if (h2) return rex_EnumDisplaySettingsW(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
     return cur_mode14(i, dm);
 }
 
@@ -268,7 +271,7 @@ static BOOL cur_mode14a(DWORD i, void *dmv)
     if (!dm) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     w.dmSize = sizeof w;
     if (!cur_mode14(i, &w)) return FALSE;
-    sz = dm->dmSize >= sizeof *dm ? dm->dmSize : (WORD)sizeof *dm;
+    sz = dm->dmSize >= sizeof *dm && dm->dmSize <= 220 ? dm->dmSize : (WORD)sizeof *dm;
     memset(dm, 0, sizeof *dm);
     dm->dmSize = sz; dm->dmSpecVersion = w.dmSpecVersion;
     lstrcpyA(dm->dmDeviceName, "DISPLAY");
@@ -283,7 +286,7 @@ REXAPI BOOL WINAPI rex_EnumDisplaySettingsA(LPCSTR dev, DWORD i, void *dm)
 {
     typedef BOOL (WINAPI *P)(LPCSTR, DWORD, void *);
     P h = (P)U14("EnumDisplaySettingsA");
-    if (h) return h(dev, i, dm);
+    if (h) { BOOL r = h(dev, i, dm); if (r) deep14(&((RX14_DEVMODEA *)dm)->dmBitsPerPel); if (r || (i && i < (DWORD)-2) || !nt351_14()) return r; }
     return cur_mode14a(i, dm);
 }
 REXAPI BOOL WINAPI rex_EnumDisplaySettingsExA(LPCSTR dev, DWORD i, void *dm, DWORD fl)
@@ -293,7 +296,7 @@ REXAPI BOOL WINAPI rex_EnumDisplaySettingsExA(LPCSTR dev, DWORD i, void *dm, DWO
     P h = (P)U14("EnumDisplaySettingsExA");
     P2 h2 = (P2)U14("EnumDisplaySettingsA");
     if (h) return h(dev, i, dm, fl);
-    if (h2) return h2(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
+    if (h2) return rex_EnumDisplaySettingsA(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
     return cur_mode14a(i, dm);
 }
 /* ChangeDisplaySettings where the host cannot switch modes at run time
@@ -316,7 +319,7 @@ REXAPI LONG WINAPI rex_ChangeDisplaySettingsA(void *dmv, DWORD fl)
     typedef LONG (WINAPI *P)(void *, DWORD);
     P h = (P)U14("ChangeDisplaySettingsA");
     RX14_DEVMODEA *dm = (RX14_DEVMODEA *)dmv;
-    if (h) return h(dmv, fl);
+    if (h && !(dm && rexsh_deep_view() && !chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1))) return h(dmv, fl);     /* (the mode it is shown is there already) */
     return dm ? chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1) : chg14(0, 0, 0, 0, 0);
 }
 REXAPI LONG WINAPI rex_ChangeDisplaySettingsW(void *dmv, DWORD fl)
@@ -324,7 +327,7 @@ REXAPI LONG WINAPI rex_ChangeDisplaySettingsW(void *dmv, DWORD fl)
     typedef LONG (WINAPI *P)(void *, DWORD);
     P h = (P)U14("ChangeDisplaySettingsW");
     RX14_DEVMODEW *dm = (RX14_DEVMODEW *)dmv;
-    if (h) return h(dmv, fl);
+    if (h && !(dm && rexsh_deep_view() && !chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1))) return h(dmv, fl);     /* (the mode it is shown is there already) */
     return dm ? chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1) : chg14(0, 0, 0, 0, 0);
 }
 REXAPI LONG WINAPI rex_ChangeDisplaySettingsExA(LPCSTR dev, void *dmv, HWND w, DWORD fl, LPVOID p)
@@ -455,13 +458,39 @@ REXAPI HANDLE WINAPI rex_OpenInputDesktop(DWORD f, BOOL inh, DWORD a)
 /* DISPLAY_DEVICEW: one display, the primary one */
 typedef struct { DWORD cb; WCHAR DeviceName[32]; WCHAR DeviceString[128]; DWORD StateFlags;
                  WCHAR DeviceID[128]; WCHAR DeviceKey[128]; } RX14_DDW;
+/* Windows NT 4.0's (measured: SP1) takes three arguments, no flags, and "ret 12": called with four it left the stack four bytes
+ * off, and the caller returned into nothing (Gecko's screen list: Java 8's set-up on NT 4.0).  It knows the structure up to
+ * StateFlags only and copies as many bytes as cb says out of that: asked with that size, the rest is empty.
+ * -1: not that form, else its answer */
+#if !defined(_WIN64)
+#include "rexfix.h"
+static int three14(FARPROC h, LPCWSTR dev, DWORD i, RX14_DDW *dd)
+{
+    typedef BOOL (WINAPI *P3)(LPCWSTR, DWORD, void *); RX14_DDW t; DWORD cb, k, n;
+    if (rexfix_takes((const unsigned char *)h) != 12) return -1;
+    if (!dd || dd->cb < 328) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if (dev) return 0;
+    /* its numbers have gaps (0 was none, 1 the display), and programs stop at the first that is none: counted without them */
+    for (k = 0, n = 0; k < 16; k++) {
+        memset(&t, 0, sizeof t); t.cb = 328;
+        if (((P3)h)(NULL, k, &t) && n++ == i) break;
+    }
+    if (k == 16) return 0;
+    if (t.StateFlags & 4) t.StateFlags |= 1;                     /* the primary one is a part of the desktop; NT 4.0 has no flag for that */
+    if (!t.DeviceString[0]) memcpy(t.DeviceString, L"Display adapter", sizeof L"Display adapter");
+    cb = dd->cb < sizeof t ? dd->cb : sizeof t; t.cb = dd->cb; memcpy(dd, &t, cb);
+    return 1;
+}
+#else
+#define three14(h, dev, i, dd) (-1)
+#endif
 REXAPI BOOL WINAPI rex_EnumDisplayDevicesW(LPCWSTR dev, DWORD i, RX14_DDW *dd, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, DWORD, RX14_DDW *, DWORD);
     P h = (P)U14("EnumDisplayDevicesW");
     static const WCHAR nm[] = L"\\\\.\\DISPLAY1", ds[] = L"Display adapter";
     /* NT 3.x's export of this name is an older, callback-based call */
-    if (h && is_nt14() && (GetVersion() & 0xFF) >= 4) return h(dev, i, dd, fl);
+    if (h && is_nt14() && (GetVersion() & 0xFF) >= 4) { int r = three14((FARPROC)h, dev, i, dd); return r >= 0 ? r : h(dev, i, dd, fl); }
     if (!dd || dd->cb < 4 + 32 * 2 + 128 * 2 + 4) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (dev || i != 0) return FALSE;                    /* no monitors below the adapter */
     memset(dd->DeviceName, 0, dd->cb - 4 > sizeof *dd - 4 ? sizeof *dd - 4 : dd->cb - 4);
@@ -478,7 +507,11 @@ REXAPI BOOL WINAPI rex_EnumDisplayDevicesA(LPCSTR dev, DWORD i, RX14_DDA *dd, DW
     typedef BOOL (WINAPI *P)(LPCSTR, DWORD, RX14_DDA *, DWORD);
     P h = (P)U14("EnumDisplayDevicesA");
     RX14_DDW w;
-    if (h && (GetVersion() & 0xFF) >= 4) return h(dev, i, dd, fl);   /* not NT 3.x's */
+#if !defined(_WIN64)
+    if (h && (GetVersion() & 0xFF) >= 4 && (!is_nt14() || rexfix_takes((const unsigned char *)h) != 12)) return h(dev, i, dd, fl);   /* not NT 3.x's, nor NT 4.0's (above) */
+#else
+    if (h) return h(dev, i, dd, fl);
+#endif
     if (!dd || dd->cb < 4 + 32 + 128 + 4) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     w.cb = sizeof w;
     if (!rex_EnumDisplayDevicesW(dev ? L"?" : NULL, i, &w, fl)) return FALSE;
@@ -578,14 +611,13 @@ FARPROC rexsh_glpf(const char *name);
  * given them by a display driver (WINVBE 1.3) and forwards them to "OPENGL32",
  * which is the one beside the program when there is one - no program with
  * RetroExtender's OPENGL32.DLL started any more (rexfix.h has the imports).
- * Windows NT 3.5 and 3.51 have the five for their own OPENGL32.DLL; a program
- * there gets RetroExtender's (rexl_soft_gl), which knows nothing of a format
+ * Later systems have the five for their own OPENGL32.DLL; a program
+ * there, without a display driver that has OpenGL, gets RetroExtender's (rexl_soft_gl), which knows nothing of a format
  * chosen in GDI32: no context, "no OpenGL 3.1 or newer context could be made"
  * (measured: Falcon 1.4.5 on NT 3.51).  Where that DLL is, it is asked. */
 FARPROC rexsh_gdipf(const char *name)
 {
-    DWORD v = GetVersion();
-    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && (HIBYTE(LOWORD(v)) < 50 || (rexl_soft_gl("OPENGL32.DLL") && rexsh_glpf(name)))) return NULL;
+    if (rexl_nt31_gl() || (rexl_soft_gl("OPENGL32.DLL") && rexsh_glpf(name))) return NULL;
     return host14("GDI32.DLL", name);
 }
 FARPROC rexsh_glpf(const char *name)
@@ -594,7 +626,7 @@ FARPROC rexsh_glpf(const char *name)
     char w[40]; FARPROC f;
     if (!tried) {
         tried = 1; gl = GetModuleHandleA("OPENGL32.DLL");
-        if (rexl_soft_gl("OPENGL32.DLL") && HIBYTE(LOWORD(GetVersion())) >= 50) gl = GetModuleHandleA("RXOPENGL.DLL");       /* (the system has one of the name: REXLDR's alias; the other may be loaded as well) */
+        if (rexl_soft_gl("OPENGL32.DLL") && !rexl_nt31_gl()) gl = GetModuleHandleA("RXOPENGL.DLL");       /* (the system has one of the name: REXLDR's alias; the other may be loaded as well) */
         /* (nobody has it yet: GDI32 of later systems loads it here.  Java 1.3 asks for a pixel format before its first window, and
          * ended without one.  On Windows NT 3.x it is RetroExtender's, as for a program that imports it: rexlegacy.h) */
         if (!gl && rexl_soft_gl("OPENGL32.DLL")) {
@@ -602,7 +634,7 @@ FARPROC rexsh_glpf(const char *name)
             if (nd) gl = nd("OPENGL32.DLL");
         }
         if (!gl) gl = LoadLibraryA("OPENGL32.DLL");
-        if (gl && rexl_soft_gl("OPENGL32.DLL") && HIBYTE(LOWORD(GetVersion())) >= 50 && gl == GetModuleHandleA("OPENGL32.DLL")) gl = NULL;      /* (the system's own: GDI32 knows the way) */
+        if (gl && rexl_soft_gl("OPENGL32.DLL") && !rexl_nt31_gl() && gl == GetModuleHandleA("OPENGL32.DLL") && GetProcAddress(GetModuleHandleA("GDI32.DLL"), name)) gl = NULL;      /* (the system's own: GDI32 knows the way) */
     }
     if (!gl) return NULL;
     f = GetProcAddress(gl, name);

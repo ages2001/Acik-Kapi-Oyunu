@@ -898,6 +898,7 @@ ChangeDisplaySettingsExA                 rex_ChangeDisplaySettingsExA
 ChangeDisplaySettingsExW                 rex_ChangeDisplaySettingsExW
 RexCoCreateInstance                      rex_RexCoCreateInstance
 RexGetClassObject                        rex_RexGetClassObject
+RexCpuValue                              rex_RexCpuValue
 SelectObject                             rex_SelectObject
 DeleteObject                             rex_DeleteObject
 DeleteDC                                 rex_DeleteDC
@@ -4044,6 +4045,7 @@ JetMove                                  rex_JetMove
 JetRetrieveColumn                        rex_JetRetrieveColumn
 # shimapi192.c: default programs (for REXCORE's ShellExecute)
 RexOpenCommand                           rex_RexOpenCommand
+RexClassCommand                          rex_RexClassCommand
 # shimapi191.c: this computer's part in a domain
 DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
 DsRoleFreeMemory                         rex_DsRoleFreeMemory
@@ -5591,6 +5593,13 @@ VDMEnumTaskWOWEx                         rex_VDMEnumTaskWOWEx
 VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
 RunFileDlg                               rex_RunFileDlg
 _chkstk                                  rex_ntchkstk
+_alloca_probe                            rex_ntchkstk
+RaiseException                           rex_RaiseException
+_allshl                                  rex_ntshl
+_allshr                                  rex_ntshr
+_aullshr                                 rex_ntushr
+_alldvrm                                 rex_ntdvrm
+_aulldvrm                                rex_ntudvrm
 # shimapi335.c: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL
 SHRegGetValueA                           rex_SHRegGetValueA
 SHRegGetValueW                           rex_SHRegGetValueW
@@ -5685,6 +5694,16 @@ StgOpenStorageOnILockBytes               rex_StgOpenStorageOnILockBytes
 LoadRegTypeLib                           rexd_LoadRegTypeLib
 # shimapi389.c: FDICopy without a path, for the CABINET.DLL of older systems
 FDICopy                                  rexd_FDICopy
+# shimapi390.c: resources that are too large for the image
+LoadResource                             rex_LoadResource
+RexDataModule                            RexDataModule
+# shimapi391.c: GetRandomRgn counted from the corner of the screen on 9x
+GetRandomRgn                             rex_GetRandomRgn
+# shimapi391.c: a module's memory is MEM_IMAGE on 9x too
+VirtualQuery                             rex_VirtualQuery
+VirtualQueryEx                           rex_VirtualQueryEx
+# shimapi98.c: INF installation
+RexInfReady                              rex_RexInfReady
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9926,3 +9945,4 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
+IsWindowVisible                          rex_IsWindowVisible

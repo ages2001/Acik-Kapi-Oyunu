@@ -17,6 +17,7 @@ typedef struct rex_ini rex_ini;
 
 /* Load an INI file fully into memory. Returns NULL on failure. */
 rex_ini    *rex_ini_load(const char *path);
+int         rex_ini_count(const rex_ini *ini);                 /* how many entries; 0 without one */
 
 /* Parse an INI image already in memory (NUL-terminated). Takes ownership of
  * a private copy; caller keeps its own buffer. */

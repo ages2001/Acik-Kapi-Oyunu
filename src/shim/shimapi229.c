@@ -129,7 +129,7 @@ static int traced229(void) { static int on; char v[4]; if (!on) on = GetEnvironm
 static int mod229(DWORD a, char *o, DWORD *off)                                       /* "AWT.DLL" and the place in it */
 {
     MEMORY_BASIC_INFORMATION m; char f[MAX_PATH]; const char *q; const BYTE *b = (const BYTE *)(ULONG_PTR)a;
-    if (a < 0x10000 || !VirtualQuery((LPCVOID)(ULONG_PTR)a, &m, sizeof m) || m.State != MEM_COMMIT || !m.AllocationBase || IsBadReadPtr(b - 7, 8)) return 0;
+    if (a < 0x10000 || !VirtualQuery((LPCVOID)(ULONG_PTR)a, &m, sizeof m) || m.State != MEM_COMMIT || !m.AllocationBase || a - (DWORD)(ULONG_PTR)m.BaseAddress < 7 || (m.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return 0;
     if (b[-5] != 0xE8 && !(b[-2] == 0xFF && (b[-1] & 0x38) == 0x10) && !(b[-3] == 0xFF && (b[-2] & 0x38) == 0x10) && !(b[-6] == 0xFF && (b[-5] & 0x38) == 0x10)) return 0;      /* (no call before it) */
     if (!GetModuleFileNameA((HMODULE)m.AllocationBase, f, sizeof f)) return 0;
     for (q = f + lstrlenA(f); q > f && q[-1] != '\\'; q--) ;
@@ -141,15 +141,16 @@ static int mod229(DWORD a, char *o, DWORD *off)                                 
 static void cxx229(const EXCEPTION_RECORD *r, const CONTEXT *c)
 {
     char b[500], m[60]; const DWORD *t, *a, *s; const char *nm = "?"; DWORD off; int k = 0, i;
-    if (!traced229() || r->ExceptionCode != 0xE06D7363UL || r->NumberParameters < 3) return;
-    t = (const DWORD *)(ULONG_PTR)r->ExceptionInformation[2];
+    int cxx = r->ExceptionCode == 0xE06D7363UL && r->NumberParameters >= 3;
+    if (!traced229() || (!cxx && (r->ExceptionCode != 0xC0000005UL || r->NumberParameters < 2 || r->ExceptionInformation[1] >= 0x10000UL))) return;
+    t = cxx ? (const DWORD *)(ULONG_PTR)r->ExceptionInformation[2] : NULL;           /* (and of a null pointer: who called) */
     if (t && !IsBadReadPtr(t, 16) && (a = (const DWORD *)(ULONG_PTR)t[3]) != NULL && !IsBadReadPtr(a, 8) && !IsBadReadPtr((LPCVOID)(ULONG_PTR)a[1], 8)) {
         const char *d = (const char *)(ULONG_PTR)((const DWORD *)(ULONG_PTR)a[1])[1];
         if (d && !IsBadReadPtr(d, 12) && !IsBadStringPtrA(d + 8, 120)) nm = d + 8;
     }
-    wsprintfA(b, "C++ exception %.90s, from", nm);
+    if (cxx) wsprintfA(b, "C++ exception %.90s, from", nm); else lstrcpyA(b, "null pointer, called from");
     s = (const DWORD *)(ULONG_PTR)c->Esp;
-    for (i = 0; i < 700 && k < 9 && !IsBadReadPtr(s + i, 4); i++) if (mod229(s[i], m, &off) && lstrlenA(b) < 250) { wsprintfA(b + lstrlenA(b), " %s+%lx", m, off); k++; }
+    for (i = 0; i < 700 && k < 14 && !IsBadReadPtr(s + i, 4); i++) if (mod229(s[i], m, &off) && lstrlenA(b) < 250) { wsprintfA(b + lstrlenA(b), " %s+%lx", m, off); k++; }
     rexsh_trace(b, NULL, 0, 0);
 }
 #else
@@ -159,7 +160,7 @@ static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
     EXCEPTION_POINTERS p; BYTE ok; static LONG n;
     if (n < 200) { char t[64]; n++; wsprintfA(t, "at %08lx, info %lx %lx", (DWORD)(ULONG_PTR)r->ExceptionAddress, r->NumberParameters ? (DWORD)r->ExceptionInformation[0] : 0, r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0); rexsh_trace("exception", t, r->ExceptionCode, c->Esp); }
-    if (n < 200) cxx229(r, c);
+    if (n < 200) { static LONG in; if (InterlockedIncrement(&in) == 1) cxx229(r, c); InterlockedDecrement(&in); }      /* (a fault in the look round is not looked round for) */
     p.ExceptionRecord = r; p.ContextRecord = c;
     ok = (BYTE)(ask229(0, &p) || g_dp229(r, c));
     if (ok) ask229(1, &p);

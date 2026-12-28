@@ -17,6 +17,10 @@
  *
  * Margins cannot be set there (EM_SETMARGINS is ignored and says nothing);
  * EM_GETMARGINS answers 0, which is what they are.
+ *
+ * EM_SETRECT and EM_SETRECTNP with no rectangle: the text fills the field
+ * again (Inno Setup 6.5 does it for each of its memos).  NT 3.x and 4.0 read
+ * from address 0 there (seen on NT 3.51), so the field gets the rectangle.
  */
 #include <windows.h>
 #include "rex.h"
@@ -145,6 +149,16 @@ static LRESULT chr404(HWND h, LPARAM l)
     close404(h, &e);
     return MAKELONG((WORD)(li + i), (WORD)ln);
 }
+void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys)       /* sys: USER32's own procedure gets it (a "TRichEditViewer" can be one) */
+{
+    static int old = -1; DWORD v;
+    if (old < 0) { v = GetVersion(); old = LOBYTE(LOWORD(v)) < 5; }
+    if (*l || !old || (m != EM_SETRECT && m != EM_SETRECTNP) || !(GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) || (!sys && !edit404(h)) || !GetClientRect(h, r)) return;
+    if (GetWindowLongA(h, GWL_STYLE) & WS_BORDER) InflateRect(r, -GetSystemMetrics(SM_CXBORDER), -GetSystemMetrics(SM_CYBORDER));
+    if (r->right <= r->left) r->right = r->left + 1;
+    if (r->bottom <= r->top) r->bottom = r->top + 1;
+    *l = (LPARAM)r;
+}
 /* called for every message a program sends (shimapi22.c, Windows below 4.0); 1: answered */
 int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
@@ -194,4 +208,27 @@ void rexsh_edit_new(HWND h)                                     /* RexCtlFix (sh
     RECT c;
     if ((GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) || !GetClientRect(h, &c) || c.right >= 12) return;
     rex_SetWindowSubclass(h, grow404, 404, 0);
+}
+
+/* EM_SETRECT, EM_SETRECTNP: NT 3.x takes four pixels off every side of the
+ * rectangle, and when less than one line of the font is left there is no line
+ * at all - the field has a text and shows nothing (measured on NT 3.1: a field
+ * 23 pixels high, Arial 19; Longboard's address field stayed empty).  Later
+ * systems show the line.  The rectangle is given again as much higher as one
+ * line needs, above and below. */
+void rexsh_editlow(HWND h, UINT m, LPARAM l)
+{
+    DWORD v = GetVersion(); RECT r, q; HDC d; HFONT f; HGDIOBJ o; TEXTMETRICA t; int g;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || !l || IsBadReadPtr((void *)l, sizeof r) || !edit404(h)) return;
+    r = *(RECT *)l; SetRectEmpty(&q);
+    SendMessageA(h, EM_GETRECT, 0, (LPARAM)&q);
+    if (q.bottom > q.top || r.bottom <= r.top || !(d = GetDC(h))) return;
+    f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); o = f ? SelectObject(d, f) : NULL;
+    t.tmHeight = 0; GetTextMetricsA(d, &t);
+    if (o) SelectObject(d, o);
+    ReleaseDC(h, d);
+    g = (int)t.tmHeight + 8 - (int)(r.bottom - r.top);
+    if (g <= 0 || g > 64) return;
+    r.top -= g / 2; r.bottom += g - g / 2;
+    SendMessageA(h, m, 0, (LPARAM)&r);
 }

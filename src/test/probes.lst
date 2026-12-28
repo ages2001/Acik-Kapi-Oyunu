@@ -178,3 +178,11 @@ starvtst
 dwfall
 msgwfind user32.lib
 usedir
+uncover user32.lib gdi32.lib
+profrace
+urlopen shell32.lib advapi32.lib
+shltst
+erasedc user32.lib gdi32.lib
+gobtst
+sttrans user32.lib gdi32.lib
+farres

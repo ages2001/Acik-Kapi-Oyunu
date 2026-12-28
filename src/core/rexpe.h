@@ -100,6 +100,9 @@ int  rexpe_can_again(const char *path, const char *orig, unsigned long base);
 /* ... and leave its relocation table out when the image is larger than this
  * (the largest one the system's kernel takes; 0: no limit) */
 void rexpe_set_maximage(unsigned long n);
+/* a program whose image would be larger than max because of its resources: a copy without the large ones (rexpe.c).  1: written */
+#define REXPE_FAR 0x40000000UL          /* in OffsetToData: this resource is in the original file, at the RVA without this bit */
+int rexpe_thin(const char *infile, const char *outfile, unsigned long max);
 /* called while a big file is copied (bytes done, bytes in all); NULL: nobody */
 void rexpe_set_progress(void (*fn)(long done, long total));
 /* told about what will make the image's load fail (an import by a number that

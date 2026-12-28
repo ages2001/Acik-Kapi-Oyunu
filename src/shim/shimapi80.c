@@ -101,6 +101,7 @@ static int system80(ULONG_PTR a)
     f[n] = 0;
     return !lstrcmpiA(f, s);
 }
+int rexsh_sysproc(ULONG_PTR a) { return system80(a); }              /* shimapi22.c */
 
 /* WM_PAINT's DC on its way through CallWindowProc, one per thread that paints */
 static struct { HWND h; HDC dc; DWORD tid; } g_pdc80[8];
@@ -138,11 +139,26 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
 static struct { HWND h; DWORD t; int n, wait; } g_hol80[16];     /* n: how often since t - one that asks for the colours twice while it paints would go on for ever */
 extern int rexsh_eb331; void rexsh_ask331(HWND h, UINT m, HWND ctl);  /* shimapi331.c */
 int rexsh_ml85(HWND h);                                             /* shimapi85.c: it paints such a button whole each time */
+/* The text field of common controls 6 lets its window paint what is behind it before each text, when that window answers
+ * with the hollow brush.  NT 3.x's writes on: the new text stood on the old one (the updater of Google Chrome,
+ * "Connecting to the Internet..." on "Initializing..."; src/test/sttrans.c). */
+LONG WINAPI rex_DrawThemeParentBackground(HWND h, HDC dc, const RECT *r);   /* shimapi5.c */
+int rexsh_cc6(void);                                                       /* shimapi74.c */
+static void static80(HWND h, HDC dc)
+{
+    static LONG volatile in; char c[16]; LONG st; DWORD e = GetLastError();
+    if (!dc || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Static") || !rexsh_cc6()) return;
+    st = GetWindowLongA(h, GWL_STYLE) & 0x1F;
+    if (st > SS_RIGHT && st != SS_SIMPLE && st != SS_LEFTNOWORDWRAP) return;
+    if (rexl_cas(&in, 1, 0) == 0) { rex_DrawThemeParentBackground(h, dc, NULL); in = 0; }
+    SetLastError(e);
+}
 static LRESULT __cdecl post80(ULONG_PTR *f, LRESULT r)
 {
     HWND h = (HWND)f[5]; char c[16]; int i, k = -1, go = 0; RECT u; DWORD now;
     if (rexsh_eb331) rexsh_ask331((HWND)f[2], (UINT)f[3], h);
     if (f[3] != WM_CTLCOLORSTATIC) return r;
+    if (r && (HGDIOBJ)r == GetStockObject(NULL_BRUSH)) static80(h, (HDC)f[4]);
     now = GetTickCount();
     if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h) || rexsh_ml85(h)) return r;
     lock80();
@@ -195,10 +211,14 @@ static void *dibmsg80(UINT m, WPARAM w)
 {
     return w && (m == WM_ERASEBKGND || m == WM_PAINT || m == 0x0317 || m == 0x0318 || m == WM_ICONERASEBKGND) ? rexsh_dib_pre((HDC)w) : NULL;
 }
+int rexsh_dlgerase(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi22.c: a dialog paints into the DC that was sent */
+void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);                 /* shimapi404.c: no rectangle is the whole field */
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
-    LRESULT r; int i = 8;
+    LRESULT r; int i = 8; RECT er;
     p = again80(p);
+    if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, (ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p));
+    if ((m == WM_ERASEBKGND || m == WM_ICONERASEBKGND) && w && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && rexsh_dlgerase(h, m, w, l, &r)) return r;
     if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {
         lock80();
         for (i = 0; i < 8 && g_pdc80[i].h; i++) ;

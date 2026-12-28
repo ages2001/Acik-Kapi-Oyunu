@@ -149,7 +149,7 @@ const char *rexsh_sysfile_a(const char *in, char *out);
 /* a file REX prepared in place: read and copied as it was before (shimapi167.c) */
 const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out);
 const char *rexsh_orig_a(const char *p, char *out);
-void rexsh_orig_deleted(const WCHAR *p);
+void rexsh_orig_deleted(const WCHAR *p); int rexsh_own_deleted(const WCHAR *p);
 void rexsh_orig_moved(const WCHAR *from, const WCHAR *to);
 int rexsh_orig_emptied(const WCHAR *dir);
 /* a Control Panel item in the system folder of NT 3.x (shimapi159.c) */
@@ -503,6 +503,7 @@ REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
     BOOL r; PW(b, f);
     rexsh_sys_before(b_);
     r = DeleteFileW(b_);
+    if (!r && old26() && rexsh_own_deleted(b_)) r = TRUE;
     if (r && old26()) rexsh_orig_deleted(b_);
     if (r) rexsh_lfn_gone(b_, 0);
     if (f) { DWORD e = GetLastError(); rexsh_link_deleted_w(f); SetLastError(e); }
@@ -513,6 +514,7 @@ REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f)
     BOOL r; PA(b, f);
     rexsh_sys_before_a(b_);
     r = DeleteFileA(b_);
+    if (!r && old26() && b_) { DWORD e = GetLastError(); WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) { SetLastError(e); if (rexsh_own_deleted(w)) r = TRUE; } SetLastError(e); }
     if (r && old26() && b_) { WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) rexsh_orig_deleted(w); }
     if (r) gone26a(b_, 0);
     if (f) {
@@ -753,6 +755,11 @@ REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 {
     WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
     if (WIDE26(ws, s) && (!d || WIDE26(wd, d))) return rex_MoveFileExW(ws, d ? wd : NULL, fl);
+    /* Windows 9x has a stub under this name ("not implemented", 120: Java 8's set-up); the wide one is REXUNI's there and does it */
+    if (is9x_26()) {
+        if (!s || !MultiByteToWideChar(CP_ACP, 0, s, -1, ws, MAX_PATH * 2) || (d && !MultiByteToWideChar(CP_ACP, 0, d, -1, wd, MAX_PATH * 2))) { SetLastError(ERROR_PATH_NOT_FOUND); return FALSE; }
+        return MoveFileExW(ws, d ? wd : NULL, fl);
+    }
     { char k[MAX_PATH]; PA(a, s); NA(b, d); return MoveFileExA(a_, (fl & 5) == 1 && keep26a(b_, k, MAX_PATH) ? k : b_, fl); }
 }
 REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
@@ -1061,17 +1068,21 @@ void rexsh_mask_closed(HANDLE h);
 void rexsh_afd_close(HANDLE h);
 void rexsh_usb_closed(HANDLE h);
 int rexsh_kept(HANDLE h);
-void rexsh_delmark_close(HANDLE h);                      /* shimapi207.c */
+WCHAR *rexsh_delmark_close(HANDLE h);                    /* shimapi207.c */
 REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
-    BOOL r;
+    BOOL r; WCHAR *dm;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends - while the port it reports to is still known (VS Code waited for that for ever when it was closed) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
-    ap26_drop(h); rexsh_delmark_close(h);
+    ap26_drop(h);
+    if ((dm = rexsh_delmark_close(h)) != NULL) {        /* (NT 3.x) a file that was marked for deletion: with it goes what REX kept of it */
+        rexsh_usb_closed(h); rexsh_mask_closed(h); r = (CloseHandle)(h);
+        rexsh_orig_deleted(dm); rexsh_lfn_gone(dm, 1); HeapFree(GetProcessHeap(), 0, dm); return r;
+    }
     rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {

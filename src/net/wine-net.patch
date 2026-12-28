@@ -2009,6 +2009,138 @@
      if (!(wire_req = build_wire_request( request, &len )))
      {
          ret = ERROR_OUTOFMEMORY;
+@@ -2619,12 +2717,13 @@
+     return ERROR_SUCCESS;
+ }
+ 
+-#define MAX_REPLY_LEN   1460
++/* RetroExtender: a header line of any length up to Windows' own limit for all of them.  Google signs its answers with
++ * ML-DSA-44 now, 4926 characters in one line; cut at 1460 the signature was wrong and its updater trusted nothing */
++#define MAX_REPLY_LEN   65536
+ #define INITIAL_HEADER_BUFFER_LEN  512
+ 
+-static DWORD read_reply( struct request *request )
++static DWORD read_reply_lines( struct request *request, char *buffer )
+ {
+-    char buffer[MAX_REPLY_LEN];
+     DWORD ret, buflen, len, offset, crlf_len = 2; /* lstrlenW(crlf) */
+     const char *status_text, *ptr;
+     WCHAR *versionW, *status_textW, *raw_headers;
+@@ -2740,6 +2839,15 @@
+     return ret;
+ }
+ 
++static DWORD read_reply( struct request *request )
++{
++    char *buffer = malloc( MAX_REPLY_LEN ); DWORD ret;
++    if (!buffer) return ERROR_OUTOFMEMORY;
++    ret = read_reply_lines( request, buffer );
++    free( buffer );
++    return ret;
++}
++
+ static void record_cookies( struct request *request )
+ {
+     unsigned int i;
+--- a/winhttp/session.c
++++ b/winhttp/session.c
+@@ -297,6 +297,29 @@
+ /***********************************************************************
+  *          WinHttpOpen (winhttp.@)
+  */
++/* RetroExtender: WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, "the system finds the proxy of the user by itself" (Windows 8.1): what
++ * is entered in the Internet settings.  It was taken for "no proxy" (Google's updater: name not resolved).  "host:port", or
++ * a list "http=host:port;https=host:port"; an address of a script is not followed here, the program goes out directly then */
++static WCHAR *entered_proxy( const WCHAR *list )
++{
++    static const WCHAR *const kind[] = { L"https=", L"http=" }; const WCHAR *p = list, *e; WCHAR *ret; unsigned int i;
++    if (wcschr( list, '=' ))
++    {
++        for (i = 0, p = NULL; i < ARRAY_SIZE(kind) && !p; i++)
++            for (e = list; e && *e && !p; e = wcschr( e, ';' ))
++            {
++                while (*e == ';' || *e == ' ') e++;
++                if (!wcsnicmp( e, kind[i], wcslen( kind[i] ) )) p = e + wcslen( kind[i] );
++            }
++        if (!p) return NULL;
++    }
++    if (!wcsnicmp( p, L"http://", 7 )) p += 7;
++    for (e = p; *e && *e != ';' && *e != ' ' && *e != '/'; e++) ;
++    if (e == p || !(ret = malloc( (e - p + 1) * sizeof(WCHAR) ))) return NULL;
++    memcpy( ret, p, (e - p) * sizeof(WCHAR) ); ret[e - p] = 0;
++    return ret;
++}
++
+ HINTERNET WINAPI WinHttpOpen( LPCWSTR agent, DWORD access, LPCWSTR proxy, LPCWSTR bypass, DWORD flags )
+ {
+     struct session *session;
+@@ -348,6 +371,21 @@
+         if (proxy && !(session->proxy_server = wcsdup( proxy ))) goto end;
+         if (bypass && !(session->proxy_bypass = wcsdup( bypass ))) goto end;
+     }
++    else if (access == 4 /* WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY */)
++    {
++        WINHTTP_CURRENT_USER_IE_PROXY_CONFIG ie;
++
++        session->access = WINHTTP_ACCESS_TYPE_NO_PROXY;
++        if (WinHttpGetIEProxyConfigForCurrentUser( &ie ))
++        {
++            if (ie.lpszProxy && (session->proxy_server = entered_proxy( ie.lpszProxy )))
++            {
++                session->access = WINHTTP_ACCESS_TYPE_NAMED_PROXY;
++                if (ie.lpszProxyBypass) session->proxy_bypass = wcsdup( ie.lpszProxyBypass );
++            }
++            GlobalFree( ie.lpszProxy ); GlobalFree( ie.lpszProxyBypass ); GlobalFree( ie.lpszAutoConfigUrl );
++        }
++    }
+ 
+     handle = alloc_handle( &session->hdr );
+ 
+@@ -1886,6 +1924,28 @@
+ /***********************************************************************
+  *          WinHttpGetIEProxyConfigForCurrentUser (winhttp.@)
+  */
++/* RetroExtender: the settings as Internet Explorer 3 and 4 keep them, and whoever writes them by hand: values of
++ * their own (ProxyEnable, ProxyServer, ProxyOverride, AutoConfigURL), used where the newer form is missing */
++static WCHAR *ie3_string( HKEY key, const WCHAR *name )
++{
++    WCHAR *ret; DWORD type, size = 0;
++    if (RegQueryValueExW( key, name, NULL, &type, NULL, &size ) || type != REG_SZ || size <= sizeof(WCHAR)) return NULL;
++    if (!(ret = GlobalAlloc( GMEM_ZEROINIT, size + sizeof(WCHAR) ))) return NULL;
++    if (RegQueryValueExW( key, name, NULL, &type, (BYTE *)ret, &size ) || !ret[0]) { GlobalFree( ret ); return NULL; }
++    return ret;
++}
++static void ie3_settings( WINHTTP_CURRENT_USER_IE_PROXY_CONFIG *config )
++{
++    DWORD type, on = 0, size = sizeof(on); HKEY key;
++    if (RegOpenKeyExW( HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", 0, KEY_READ, &key )) return;
++    if (!RegQueryValueExW( key, L"ProxyEnable", NULL, &type, (BYTE *)&on, &size ) && size == sizeof(on) && on
++        && (config->lpszProxy = ie3_string( key, L"ProxyServer" )))
++        config->lpszProxyBypass = ie3_string( key, L"ProxyOverride" );
++    config->lpszAutoConfigUrl = ie3_string( key, L"AutoConfigURL" );
++    if (config->lpszProxy || config->lpszAutoConfigUrl) config->fAutoDetect = FALSE;
++    RegCloseKey( key );
++}
++
+ BOOL WINAPI WinHttpGetIEProxyConfigForCurrentUser( WINHTTP_CURRENT_USER_IE_PROXY_CONFIG *config )
+ {
+     HKEY hkey = NULL;
+@@ -1907,6 +1967,7 @@
+         RegQueryValueExW( hkey, L"DefaultConnectionSettings", NULL, &type, NULL, &size ) ||
+         type != REG_BINARY || size < sizeof(struct connection_settings_header))
+     {
++        ie3_settings( config );
+         ret = TRUE;
+         goto done;
+     }
+@@ -1914,6 +1975,7 @@
+     if (RegQueryValueExW( hkey, L"DefaultConnectionSettings", NULL, &type, (BYTE *)hdr, &size ) ||
+         hdr->magic != WININET_SETTINGS_MAGIC)
+     {
++        ie3_settings( config );
+         ret = TRUE;
+         goto done;
+     }
 --- a/winhttp/winhttp_private.h
 +++ b/winhttp/winhttp_private.h
 @@ -63,6 +63,8 @@
@@ -2189,6 +2321,78 @@
      INTERNET_SendCallback(&request->hdr, request->hdr.dwContext,
                    INTERNET_STATUS_RECEIVING_RESPONSE, NULL, 0);
  
+@@ -5986,6 +6049,8 @@
+     LeaveCriticalSection( &request->headers_section );
+ }
+ 
++/* RetroExtender: as in WINHTTP - signatures of today are thousands of characters in one line */
++#define HEADER_LINE_LEN 65536
+ /***********************************************************************
+  *           HTTP_GetResponseHeaders (internal)
+  *
+@@ -5999,15 +6064,16 @@
+ static DWORD HTTP_GetResponseHeaders(http_request_t *request, INT *len)
+ {
+     INT cbreaks = 0;
+-    WCHAR buffer[MAX_REPLY_LEN];
+-    DWORD buflen = MAX_REPLY_LEN;
++    WCHAR *buffer = malloc( HEADER_LINE_LEN * sizeof(WCHAR) );
++    DWORD buflen = HEADER_LINE_LEN;
+     INT  rc = 0;
+-    char bufferA[MAX_REPLY_LEN];
++    char *bufferA = malloc( HEADER_LINE_LEN );
+     LPWSTR status_code = NULL, status_text = NULL;
+     DWORD res = ERROR_HTTP_INVALID_SERVER_RESPONSE;
+     BOOL codeHundred = FALSE;
+ 
+     TRACE("-->\n");
++    if (!buffer || !bufferA) { res = ERROR_OUTOFMEMORY; goto lend; }
+ 
+     if(!is_valid_netconn(request->netconn))
+         goto lend;
+@@ -6020,14 +6086,14 @@
+         /*
+          * We should first receive 'HTTP/1.x nnn OK' where nnn is the status code.
+          */
+-        buflen = MAX_REPLY_LEN;
++        buflen = HEADER_LINE_LEN;
+         if ((res = read_line(request, bufferA, &buflen)))
+             goto lend;
+ 
+         if (!buflen) goto lend;
+ 
+         rc += buflen;
+-        MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, MAX_REPLY_LEN );
++        MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, HEADER_LINE_LEN );
+         /* check is this a status code line? */
+         if (!wcsncmp(buffer, L"HTTP/1.0", 4))
+         {
+@@ -6082,7 +6148,7 @@
+     /* Parse each response line */
+     do
+     {
+-        buflen = MAX_REPLY_LEN;
++        buflen = HEADER_LINE_LEN;
+         if (!read_line(request, bufferA, &buflen) && buflen)
+         {
+             LPWSTR * pFieldAndValue;
+@@ -6090,7 +6156,7 @@
+             TRACE("got line %s, now interpreting\n", debugstr_a(bufferA));
+ 
+             if (!bufferA[0]) break;
+-            MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, MAX_REPLY_LEN );
++            MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, HEADER_LINE_LEN );
+ 
+             pFieldAndValue = HTTP_InterpretHttpHeader(buffer);
+             if (pFieldAndValue)
+@@ -6112,6 +6178,7 @@
+ 
+ lend:
+ 
++    free( buffer ); free( bufferA );
+     *len = rc;
+     TRACE("<--\n");
+     return res;
 --- a/wininet/internet.c
 +++ b/wininet/internet.c
 @@ -55,6 +55,12 @@

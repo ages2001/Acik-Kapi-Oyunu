@@ -78,6 +78,7 @@ REXAPI LONG WINAPI rex_DrawThemeEdge(HTH t, HDC dc, int p, int s, const RECT *r,
 }
 REXAPI LONG WINAPI rex_DrawThemeIcon(HTH t, HDC dc, int p, int s, const RECT *r, HANDLE il, int i)
 { (void)t;(void)dc;(void)p;(void)s;(void)r;(void)il;(void)i; return T_HANDLE; }
+LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l);      /* shimapi22.c: a DC goes with it on NT 3.x */
 REXAPI LONG WINAPI rex_DrawThemeParentBackground(HWND h, HDC dc, const RECT *r)
 {
     /* ask the parent to erase into our DC, as UxTheme does */
@@ -87,7 +88,7 @@ REXAPI LONG WINAPI rex_DrawThemeParentBackground(HWND h, HDC dc, const RECT *r)
     if (!par || !dc) return T_HANDLE;
     MapWindowPoints(h, par, &o, 1);
     OffsetViewportOrgEx(dc, -o.x, -o.y, &o);
-    SendMessageA(par, WM_ERASEBKGND, (WPARAM)dc, 0);
+    rex_SendMessageA(par, WM_ERASEBKGND, (WPARAM)dc, 0);
     SetViewportOrgEx(dc, o.x, o.y, NULL);
     return T_OK;
 }

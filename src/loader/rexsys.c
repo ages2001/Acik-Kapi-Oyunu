@@ -463,11 +463,60 @@ typedef SC_HANDLE (WINAPI *OSVC)(SC_HANDLE, LPCSTR, DWORD);
 typedef SC_HANDLE (WINAPI *CSVC)(SC_HANDLE, LPCSTR, LPCSTR, DWORD, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR);
 typedef BOOL (WINAPI *SSVC)(SC_HANDLE, DWORD, LPCSTR *);
 typedef BOOL (WINAPI *CLSV)(SC_HANDLE);
+/* Is a REXK.SYS in memory - as a service or as the import of a driver?  From the kernel's list of loaded modules
+ * (NtQuerySystemInformation, class 11); its entries differ between the versions, the file name is looked for as it is. */
+static int rexk_loaded(void)
+{
+    typedef LONG (NTAPI *Q)(ULONG, PVOID, ULONG, PULONG); static const char w[] = "REXK.SYS";
+    Q q = (Q)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQuerySystemInformation"); DWORD n = 65536, i, got; int k, r = 0; char *b; LONG st = -1;
+    if (!q) return 0;
+    for (b = NULL; n <= 1048576UL; n *= 2) {
+        b = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n); if (!b) return 0;
+        got = 0; st = q(11, b, n, &got);
+        if (st >= 0) break;
+        HeapFree(GetProcessHeap(), 0, b); b = NULL;
+        if (st != (LONG)0xC0000004L) break;                          /* STATUS_INFO_LENGTH_MISMATCH: a larger one */
+    }
+    if (!b) { rexsys_trace("PREPSYS: the list of loaded drivers was not read", "", (DWORD)st, 0); return 0; }
+    for (i = 0; !r && i + sizeof w <= n; i++) {
+        for (k = 0; w[k] && (b[i + k] >= 'a' && b[i + k] <= 'z' ? b[i + k] - 32 : b[i + k]) == w[k]; k++) ;
+        r = !w[k] && !b[i + k];
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+    return r;
+}
+/* A newer REXK.SYS is taken at the next start of Windows and never loaded beside the one that runs.  The file under the
+ * running one cannot be written but can be renamed; so the new file has its name at once.  (MoveFileEx "at the next start" is
+ * too late: that is done after the system-start drivers are loaded.  Measured on NT 3.1: the old one in memory, the file
+ * replaced, the service started - a second REXK, and STOP 0A.)  1: the new file is in its place */
+static int rexk_swap(const char *src, const char *dst)
+{
+    typedef BOOL (WINAPI *MFX)(LPCSTR, LPCSTR, DWORD); MFX mfx = (MFX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
+    char nw[MAX_PATH], old[MAX_PATH]; int i, n = lstrlenA(dst) - 3;
+    lstrcpyA(nw, dst); lstrcpyA(nw + n, "NEW"); SetFileAttributesA(nw, FILE_ATTRIBUTE_NORMAL);
+    if (!CopyFileA(src, nw, FALSE)) { rexsys_trace("REXK.SYS in use and not replaced", nw, GetLastError(), 0); return 0; }
+    for (i = 0; i < 10; i++) {                                       /* (several updates between two starts) */
+        lstrcpyA(old, dst); wsprintfA(old + n, "OL%d", i);
+        SetFileAttributesA(old, FILE_ATTRIBUTE_NORMAL); DeleteFileA(old);
+        if (GetFileAttributesA(old) == 0xFFFFFFFFUL) break;
+    }
+    if (i < 10 && MoveFileA(dst, old)) {
+        if (MoveFileA(nw, dst)) {
+            if (mfx) mfx(old, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+            rexsys_trace("REXK.SYS in use: renamed, the new one runs from the next start of Windows", old, 0, 0);
+            return 1;
+        }
+        MoveFileA(old, dst);
+    }
+    rexsys_trace("REXK.SYS in use and not renamed", dst, GetLastError(), 0);
+    if (mfx && mfx(nw, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT)) rexsys_trace("REXK.SYS: the new one replaces it when Windows starts again", nw, 0, 0);
+    return 0;
+}
 static int rexk_running(const char *instdir)
 {
     char src[MAX_PATH], dst[MAX_PATH]; HMODULE a = LoadLibraryA("ADVAPI32.DLL");
     OSCM oscm; OSVC osvc; CSVC csvc; SSVC ssvc; CLSV clsv; SC_HANDLE m, s; int ok = 0;
-    WIN32_FIND_DATAA fs, fd; HANDLE h1, h2;
+    WIN32_FIND_DATAA fs, fd; HANDLE h1, h2; int loaded = rexk_loaded();
     if (!a) return 0;
     oscm = (OSCM)GetProcAddress(a, "OpenSCManagerA"); osvc = (OSVC)GetProcAddress(a, "OpenServiceA");
     csvc = (CSVC)GetProcAddress(a, "CreateServiceA"); ssvc = (SSVC)GetProcAddress(a, "StartServiceA");
@@ -482,21 +531,10 @@ static int rexk_running(const char *instdir)
     if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
     if (h2 == INVALID_HANDLE_VALUE || fd.nFileSizeLow != fs.nFileSizeLow ||
         CompareFileTime(&fd.ftLastWriteTime, &fs.ftLastWriteTime) < 0) {
-        /* (a running REXK keeps its file open: the copy waits for the next start of Windows) */
-        if (!CopyFileA(src, dst, FALSE)) {
+        if (h2 != INVALID_HANDLE_VALUE && loaded) rexk_swap(src, dst);
+        else if (!CopyFileA(src, dst, FALSE)) {
             if (h2 == INVALID_HANDLE_VALUE) { rexsys_trace("REXK.SYS copy failed", dst, GetLastError(), 0); return 0; }
-            /* the REXK running since the system started keeps its file: the new
-             * one waits beside it and takes its place when Windows next starts
-             * (MoveFileEx, before any driver loads) */
-            {
-                typedef BOOL (WINAPI *MFX)(LPCSTR, LPCSTR, DWORD);
-                MFX mfx = (MFX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
-                char nw[MAX_PATH];
-                lstrcpyA(nw, dst); lstrcpyA(nw + lstrlenA(nw) - 3, "NEW");
-                if (mfx && CopyFileA(src, nw, FALSE) && mfx(nw, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT))
-                    rexsys_trace("REXK.SYS in use: the new one replaces it when Windows starts again", nw, 0, 0);
-                else rexsys_trace("REXK.SYS in use and not replaced", dst, GetLastError(), 0);
-            }
+            rexk_swap(src, dst);
         }
     }
     {   /* the device class key drivers built with the WDK's IoCreateDeviceSecure
@@ -522,10 +560,22 @@ static int rexk_running(const char *instdir)
     } else s = csvc(m, "RexK", "RetroExtender kernel layer", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER,
                     SERVICE_SYSTEM_START, SERVICE_ERROR_IGNORE, "\\SystemRoot\\System32\\drivers\\REXK.SYS",
                     NULL, NULL, NULL, NULL, NULL);
+    {   /* the first of the groups: a system-start driver bound to REXK (UsbHid of Inside Out Networks, group "Keyboard Port") else
+         * brings it in as its import, the service itself fails (exit 31) and there is no \\.\RexK to calibrate it by (measured on
+         * NT 3.1: running from the next start on with the group, not without).  Written into the key: ChangeServiceConfig ends
+         * NT 3.1's controller. */
+        HKEY gk; static const char grp[] = "SCSI miniport"; char have[40]; DWORD gt, gn = sizeof have;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\RexK", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &gk) == ERROR_SUCCESS) {
+            have[0] = 0; if (RegQueryValueExA(gk, "Group", NULL, &gt, (BYTE *)have, &gn) != ERROR_SUCCESS) have[0] = 0;
+            if (lstrcmpiA(have, grp)) RegSetValueExA(gk, "Group", 0, REG_SZ, (const BYTE *)grp, sizeof grp);
+            RegCloseKey(gk);
+        }
+    }
     if (s) {
         /* a REXK the kernel already loaded as a driver's import refuses to
          * start as a service - it runs all the same: not an error */
-        if (ssvc(s, 0, NULL) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) ok = 1;
+        if (loaded) ok = 1;                              /* (never a second one beside it: the file may be a newer one by now) */
+        else if (ssvc(s, 0, NULL) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) ok = 1;
         else { rexsys_trace("RexK did not start as a service (in use as an import, or an error)", "", GetLastError(), 0); ok = 1; }
         clsv(s);
     } else rexsys_trace("RexK service not made", "", GetLastError(), 0);
@@ -543,12 +593,34 @@ static int rexk_running(const char *instdir)
     return ok;
 }
 
+/* What stands in the place of a driver that waits for another one: a driver without imports that says STATUS_DLL_NOT_FOUND.  Nothing at
+ * all does not do - a set-up that has just written the file sets its date and attributes (InstallShield 6, the drivers of Inside Out
+ * Networks: "An error occurred during the move data process: -2147024894"). */
+static int write_stub(const char *path)
+{
+    static const BYTE code[] = { 0xB8, 0x35, 0x01, 0x00, 0xC0, 0xC2, 0x08, 0x00 };      /* mov eax, C0000135h; ret 8 */
+    BYTE b[1024]; IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(b + 0x80); IMAGE_SECTION_HEADER *s; HANDLE f; DWORD w = 0;
+    memset(b, 0, sizeof b); b[0] = 'M'; b[1] = 'Z'; *(LONG *)(b + 0x3C) = 0x80;
+    nt->Signature = IMAGE_NT_SIGNATURE; nt->FileHeader.Machine = IMAGE_FILE_MACHINE_I386; nt->FileHeader.NumberOfSections = 1; nt->FileHeader.SizeOfOptionalHeader = 0xE0;
+    nt->FileHeader.Characteristics = 0x010E; nt->FileHeader.TimeDateStamp = 0x52455853UL;
+    nt->OptionalHeader.Magic = 0x10B; nt->OptionalHeader.SizeOfCode = 0x200; nt->OptionalHeader.AddressOfEntryPoint = 0x1000; nt->OptionalHeader.BaseOfCode = 0x1000; nt->OptionalHeader.ImageBase = 0x10000;
+    nt->OptionalHeader.SectionAlignment = 0x1000; nt->OptionalHeader.FileAlignment = 0x200; nt->OptionalHeader.MajorOperatingSystemVersion = nt->OptionalHeader.MajorSubsystemVersion = 3;
+    nt->OptionalHeader.MinorOperatingSystemVersion = nt->OptionalHeader.MinorSubsystemVersion = 10; nt->OptionalHeader.SizeOfImage = 0x2000; nt->OptionalHeader.SizeOfHeaders = 0x200;
+    nt->OptionalHeader.Subsystem = IMAGE_SUBSYSTEM_NATIVE; nt->OptionalHeader.NumberOfRvaAndSizes = 16;
+    nt->OptionalHeader.DataDirectory[5].VirtualAddress = 0x1010; nt->OptionalHeader.DataDirectory[5].Size = 12;           /* an empty list: the file can lie anywhere */
+    s = (IMAGE_SECTION_HEADER *)((BYTE *)nt + 24 + 0xE0); memcpy(s->Name, ".text", 5); s->Misc.VirtualSize = 0x1000; s->VirtualAddress = 0x1000; s->SizeOfRawData = 0x200; s->PointerToRawData = 0x200; s->Characteristics = 0x68000020UL;
+    memcpy(b + 0x200, code, sizeof code); *(DWORD *)(b + 0x210) = 0x1000; *(DWORD *)(b + 0x214) = 12;
+    nt->OptionalHeader.CheckSum = pe_checksum(b, sizeof b, (DWORD)((BYTE *)&nt->OptionalHeader.CheckSum - b));
+    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); if (f == INVALID_HANDLE_VALUE) return 0;
+    if (!WriteFile(f, b, sizeof b, &w, NULL)) w = 0;
+    CloseHandle(f); return w == sizeof b;
+}
 static int prep_one(const char *instdir, const char *path); static int prep_two(const char *instdir, const char *path);
 /* A driver can import another one's functions, and where that file is not there, the kernel of Windows NT 3.x stops the computer:
  * "STOP: c0000034 Object Name not found", at every start from then on.  Measured: VMware 1.0's set-up puts Windows NT 4.0's
  * CDAUDIO.SYS over the system's own on NT 3.51; it wants CLASS2.SYS, which came with NT 4.0.  1: such a driver; in the system's
- * folder Windows' own is put back, if one was there (_REX\\<name>.WIN, shimapi159.c), and otherwise, on NT 3.x, the new one is
- * taken away.  The set-up's file stays in _REX. */
+ * folder Windows' own is put back, if one was there (_REX\\<name>.WIN, shimapi159.c), and otherwise, on NT 3.x, a stand-in takes
+ * the place of the new one.  The set-up's file stays in _REX. */
 static int no_library(SYSPE *p, const char *path)
 {
     IMAGE_IMPORT_DESCRIPTOR *d; char sys[MAX_PATH], f[MAX_PATH], dirp[MAX_PATH], bak[MAX_PATH], own[MAX_PATH], *fp = NULL; int n, m;
@@ -577,8 +649,8 @@ static int no_library(SYSPE *p, const char *path)
         CopyFileA(path, bak, FALSE);
         if (CopyFileA(own, path, FALSE)) rexsys_trace("PREPSYS: Windows' own driver is back", path, 0, 0);
         else rexsys_trace("PREPSYS: Windows' own driver could not be put back", path, GetLastError(), 0);
-    } else if ((GetVersion() & 0xFF) == 3 && CopyFileA(path, bak, FALSE) && DeleteFileA(path))
-        rexsys_trace("PREPSYS: taken away, the kernel would stop at it", path, 0, 0);
+    } else if ((GetVersion() & 0xFF) == 3 && CopyFileA(path, bak, FALSE) && (write_stub(path) || DeleteFileA(path)))
+        rexsys_trace("PREPSYS: set aside, the kernel would stop at it - a stand-in until the other one is there", path, 0, 0);
     return 1;
 }
 /* A driver is there: is it the one that others wait for?  (A set-up copies its files in any order.) */

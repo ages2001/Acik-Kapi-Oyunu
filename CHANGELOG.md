@@ -3,7 +3,7 @@
 All notable changes to RetroExtender are recorded here.
 Format loosely follows Keep a Changelog; versions follow SemVer.
 
-## [1.0-prerelease2] - 2026-12-28
+## [1.0] - not released yet
 
 Reports of the first testers. The project now belongs to the Retro Driver
 Consortium; its initial development was done by ages2001.
@@ -38,14 +38,164 @@ Consortium; its initial development was done by ages2001.
 - NT 3.51: the threads of programs written in Rust (Firefox 115 and later) ended the program (0x80000003).
 - **Error 193 for a program that was just copied or prepared**, until Windows was restarted (NT 3.1 with FATNT or FATWIN):
   files are read back past the cache before they are started, and a refused one is replaced by a fresh copy.
+- **NT 3.51: STOP c0000034 after a set-up** (VMware 1.0): it had put Windows NT 4.0's CDAUDIO.SYS over the system's own, and
+  that one needs a driver NT 3.51 does not have. Windows' own drivers are kept (DRIVERS\_REX\*.WIN) and come back in such a
+  case; a new driver waits in DRIVERS\_REX until what it needs is there.
+- **NT 3.51: a set-up stopped at "Copying help files", 100 %** (HHCTRL.OCX 4.73, VMware 1.0): a class that is not registered is
+  no longer asked of the COM service.
+- **NT 3.x: buttons of wizards and other controls were missing** (Back and Next), and Java's windows were never shown: what a
+  program - the common controls themselves - keeps with a window under a name is found under the name's global atom.
+- NT 3.51: the current display mode (EnumDisplaySettings).
+- InstallShield programs of the time before 2001 are told the truth about Windows (Windows NT 4.0 on NT 3.x), not Windows 7.
+- InstallShield 5 set-ups with a 16-bit SETUP.EXE start on NT 3.1 and 3.5, and 16-bit programs whose name is quoted on NT 3.1.
+- NT 3.1: programs ended with 0xC0000005 in NTDLL when an import of theirs leads to another DLL.
+- Windows 2000, XP: programs that start others as a user without a token (Windows Installer 5 waited for ever).
+- NT 3.x: new windows show their own colour and not what was on the screen before.
+- NT 4.0 to XP: a program that reads its own files or a folder gets them as they were before RetroExtender prepared them.
+- Java 8's set-up has no more errors on NT 3.51 (seen: installed to the end, Java Control Panel, Swing windows).
 - Windows 95, 98: Firefox 4 and later had no text (SetGraphicsMode), and other faults of Firefox 13.
 - Setup says what is missing when REXSETUP.EXE was copied alone, and finds the SETUP folder from bin\x86.
 - REXLDR says "not enough free space" instead of "write failed".
 - Program Manager showed the MS-DOS icon for "RetroExtender Compatibility" on displays with
   many colours.
 
+- **NT 3.51: set-ups made with Inno Setup 6.7 crashed, or came up without texts and buttons** (FurMark 1.39.4): the system
+  answered "with masks" for every picture of 16 and 32 bits (Delphi drew the same place for ever), its edit field cannot be
+  told "the whole field" (EM_SETRECT), its NTDLL has no 64-bit shifts, and its older RichEdit was taken for the newer one.
+- NT 3.x: push buttons with a text of several lines (BS_MULTILINE).
+- NT 3.5 to 4.0 on 16 colours: photographs a program loads are mixed from the colours there are.
+- NT 4.0: the list of displays (EnumDisplayDevices) and folder links. Java 8u513's own set-up, Swing and the Java Control Panel.
+- Windows 95, 98, ME: MoveFileEx, by name and without losing the target when the move fails.
+- NT 3.1: programs larger than 256 MB; InstallShield 6's uninstaller; links in programs open with the registered browser.
+- A drive that is too full to prepare a program is named in a message.
+
+- **Windows NT 3.51: Python 3.15.3's own set-up** (a WiX 5/6 bundle), and behind it, for every program:
+  - NT 3.x: text can be changed to capital or small letters in its own place (LCMapString; Burn compares the names of its
+    dependencies with it: 0x80070057).
+  - Before Windows 2000: SetNamedSecurityInfo gives a file, folder or registry key what its parent hands down
+    (UNPROTECTED_DACL_SECURITY_INFORMATION: 0x80070538).
+  - Buttons of Windows Vista (command links with a note, split buttons) and links in texts (SysLink) where the system has none.
+  - The version of a C runtime that RetroExtender supplies is told to programs that ask for it by name: the set-up no longer
+    fetches another one from the internet.
+  - Lists of files and folders under edit fields (SHAutoComplete) where the system has none.
+  - Classes registered for the user alone are found when a program opens them below HKEY_CLASSES_ROOT.
+  - A runtime DLL that a running program holds is no longer deleted when another program is prepared.
+  - WiX bundles made for Windows 10 are told that system.
+- Before Windows 2000: a program that catches its exceptions without the processor's SSE state being switched on is no longer ended.
+- Windows 95, 98, ME: a listening pipe no longer holds up the thread (NtFsControlFile with an
+  event). COM's calls between threads and processes never became ready on Windows 95; Firefox 13
+  stood still at its start.
+- Windows 95, 98, NT 4.0: SHGetSpecialFolderLocation knows the folders of later systems
+  (Application Data on Windows 95; Firefox said that its profile is missing).
+- Windows 95: masks made from pictures of many colours (toolbars of Notepad++, icons of programs
+  with common controls 6) are right; 32-bit bitmaps on a display of 16 colours.
+- **GoldWave 5.70** installs and runs on NT 3.1, NT 4.0 and 2000 (a tester's report: its installer ended with 0xC0000005).
+  Behind it were faults that other programs can meet as well:
+  - Windows NT: programs whose import table has no data directory of its own (Borland's linker) failed to initialize.
+  - Windows NT 3.1: an event made with TRUE as -1 was not set, a mutex not owned (Delphi and C++Builder programs stood still).
+  - Windows NT 3.x: multimedia timers that set an event ended the program.
+  - Windows NT 4.0, 95, 98: the Open and Save dialogs did not come for programs that take themselves for running on Windows 2000
+    or later.
+  - Window classes with a shadow (CS_DROPSHADOW) are registered before Windows XP.
+  - DirectSound's GetDeviceID and DirectSoundFullDuplexCreate.
+  - Shortcuts whose path stands in quotation marks: Program Manager's group stayed empty.
+  - On displays of 16 colours, programs made with C++Builder from 2006 on are shown a true-colour one, and pictures of 32 bits are no
+    longer black on Windows NT 3.5 to XP either.
+- Windows before 2000: drop shadows that a program draws around its windows itself (JUCE: Pianoteq and others) left black strips,
+  dark corners and pieces of the old background. Those systems have no blending of windows: such pure shadows are left away there now.
+- **Internet functions**: programs of today get WININET, WINHTTP, CRYPT32 and SChannel from REXNET.DLL (TLS 1.2 and 1.3, today's
+  certificates) on 98, NT 4.0, 2000 and XP too, as one group; programs of the system's own time keep the system's. `Network=` in a
+  profile and "Internet and TLS functions" on the Compatibility page decide it by hand (docs/NETWORK.md).
+- **Certificates before Windows Vista**: what the old CRYPT32 cannot check (elliptic curves, roots of today) is checked a second time.
+- **Steam's client on XP** connects, loads and installs its update and starts (its login page is not there yet). Behind it, for every program:
+  - Flags of Windows 7 that XP refuses: sockets that are not inherited, faster folder searches.
+  - A program that checks its own files sees them as they were before RetroExtender prepared them (NT 4.0, 2000, XP).
+  - Access lists with an integrity level (2000, XP); completion ports without the ways of Windows Vista.
+  - 64-bit programs beside a 32-bit one are left alone.
+  - Two programs with similar names (GLDRIV~1, GLDRIV~2) could get each other's original.
+- Setup that was cut off and repeated: programs that were started in between are prepared again.
+- Java 8 (8u513): Oracle's installer runs to the end on Windows 2000, Java's windows work, and Add/Remove Programs removes it again.
+- Programs of today get RetroExtender's Windows Installer (5.0) where the system's is older than 3.0; what it installed can be removed in the Control Panel of Windows 2000 / XP.
+- Programs of today get RetroExtender's web browser control where the system's Internet Explorer is older than 6 (needs SSE2 and the Gecko folder).
+- Windows Installer: cabinets inside a package work with the CABINET.DLL of Windows; a full disk is an error message, not a crash.
+- Programs with Chromium built in (CEF: Steam and others) get the same treatment as Chrome; named pipes with an empty audit list; no question to CRYPT32 before it has started.
+- Windows NT 4.0: Oracle's Java 8 set-up, Java's windows and the Java Control Panel; junctions; the list of screens (EnumDisplayDevices) works there.
+- Windows 95 / 98 / ME: programs whose DLLs catch exceptions the old way (Pale Moon: "exception 406D1388H in module MOZJS.DLL") no longer end at the first one.
+- Windows 95 / 98 / ME: stat() of the Universal C Runtime works for files; web pages in windows repaint what another window had covered; the list of processes no longer ends in a stack fault.
+- Windows Installer: removal and installation in one go; helper programs no longer copy the whole package first.
+- REXLDR says which program could not be started and why, with Windows' own words and the error number.
+- OpenGL on Windows NT 3.5 and 3.51: the pixel format functions of GDI32 (ChoosePixelFormat, SetPixelFormat, SwapBuffers ...) went to the system's own while the program had RetroExtender's OPENGL32.DLL, and no context could be made. They go to the same DLL now (Falcon 1.4.5: OpenGL 3.3 on NT 3.51).
+- A program on a disk that two Windows versions share: runtime DLLs the other system needed are taken away when the program is prepared for this one ("CoInitializeEx could not be located in ole32.dll" on NT 3.51 after NT 3.1).
+- SHADOW copies follow the product's file, also while the earlier copy runs; the DLLs beside them too.
+- CreateProcess on NT 3.1 keeps a first argument that is no program (InstallShield 6 uninstaller).
+- REXLDR fetches messages while it waits (DDE broadcasts hung on NT 4.0); 16-bit programs are not prepared; files held for deletion get a prepared copy.
+- OLEAUT32: arrays made by NT 4.0's own OLEAUT32 are freed right (CPU-Z's first start).
+- GetMenuItemInfo without a buffer on NT 4.0; FORMAT /Y on NT 4.0; batch files in a prepared CMD.EXE; drivers from the system's own INF installation made ready.
+- Edit fields too low for a line (NT 3.x); long names through CRTDLL.DLL (NT 3.1).
+- REXK loads with the first load order group (NT 3.1: no \\.\RexK when UsbHid brought it in first).
+- Google Chrome's own set-up (ChromeStandaloneSetup.exe, offline, 159) on Windows NT 3.1: the updater, its services
+  and setup.exe run. For it, and for every other program:
+  - Files: a file marked for deletion can still be used by whoever has it open; unbuffered transfers of 16 MB and more;
+    files opened for appending only are written at their end.
+  - COM: classes in services with long names and start parameters; administrators may talk to them; strings (LPWSTR,
+    LPSTR) in interfaces that only a type library describes; classes registered by the file's name alone in programs
+    that call SetDefaultDllDirectories.
+  - A program that needs a newer Windows than the program that starts it is told of the newer one.
+  - More memory than the computer has set aside: REXCORE adds a paging file while Windows runs (\REXPAGE1.SYS, removed at
+    the next start; REX_PAGEFILE=0 turns it off). Chrome's installer needs one block of 512 MB.
+  - DLLs in a program's private side-by-side assemblies (chrome_elf.dll in the folder of Chrome's version).
+  - Program Manager icons: no more waiting for good when another window of the computer does not answer.
+  - Services that do their work at start-up and end are no longer reported by NT 3.x as failed.
+  - A deadlock between the random number generator and starting threads.
+  - Google Chrome's offline set-up (ChromeStandaloneSetup.exe) runs to "Installation complete" on Windows NT 3.1, with
+    Chrome's icon in Program Manager.
+  - A second start of Chrome, or a link opened by another program, reaches the Chrome that is running: FindWindowEx finds
+    message-only windows on Windows NT 3.1 to 4.0, 95, 98 and ME.
+  - Signs and scripts that a font does not have (arrows, check marks, Cyrillic, Hebrew, Arabic, Chinese, Japanese, Korean)
+    are taken from another installed font by DirectWrite programs instead of being shown as empty boxes.
+  - New windows show their own colour at once, not the windows behind them (NT 3.x).
+  - Round buttons and layered windows: no black corners, no remains at the edges (NT 3.x).
+  - Shared mutexes and memory between programs with explicit rights; IsOS answers for the Windows a program is told of
+    (Chrome no longer says that the computer is managed by an organization); texts of Winsock errors.
+  - Threads that hold a lock are no longer starved by busy ones of higher priority; SwitchToThread gives way to threads of
+    lower priority too (NT 3.x).
+  - Faster: system DLLs that are not there are looked for once, not at every call; the refresh rate is kept.
+  - Batch files and their tools: CMD, FINDSTR, REG, TASKLIST, TASKKILL, TIMEOUT and WHERE of today (REX's own, from Wine) run
+    the command files of modern programs on NT 3.1 and 3.51.
+  - Uninstalling: a folder goes although a program in it still runs or RetroExtender keeps files there, also when a program
+    removes it by its handle (NT 3.x).
+  - Dialogs, round buttons, progress bars and transparent texts of the later common controls keep the right background (NT 3.x).
+  - Network: the automatic proxy setting takes the one of Internet Explorer 3 and 4; answers with very long header lines are read.
+  - Programs of more than 256 MB start (NT 3.1 refuses them): large resources stay in the original file.
+  - Links in programs open in the installed browser on Windows NT 3.1 (web and mail addresses); programs that name the class
+    of what they open are followed.
+  - Folders asked for by today's names: Saved Games, Common Files, the user's program files, public pictures, music and videos,
+    Quick Launch; Public Downloads was a wrong folder.
+- On Windows NT 3.x and 4.0 without WINSIMD, on a processor with SSE, the first exception ended a program, also one that is handled (seen on
+  NT 3.51, exit code 80h). The test for the XMM registers caught the exception it was handing on, again and again.
+- REX64.SYS: an NMI while the registers of Windows were put back could stop a machine with several processors (seen with WINSIMD on NT 3.1).
+- x64 programs on XP: bold dialog text, icons stored as PNG, Windows' own cursors.
+- GetSystemMetricsForDpi on NT 3.1 gave the system's 800000h for SM_CYEDGE and others: it asks REXSHIM's GetSystemMetrics.
+- REXUNINS removes RetroExtender's own folders RT, RUND and ROSRT\_REX.
+
 ### Added
 
+- **OpenGL 4.5** (Mesa 24.3.3, llvmpipe) on every system before Vista whose display driver has none of its own, for programs
+  that ask for an old version, too, when the processor has SSE2. docs/RUNTIME-PACKS.md. For x64 programs as well.
+- **Drivers of x64 programs** run in a host of their own on 32-bit Windows (HWMonitor x64 with its driver, Windows XP);
+  docs/REX64.md says what cannot work that way.
+- REX64: `REX64.EXE /L program` lists the functions an x64 program needs and which are missing. The idea, the lists of functions and
+  several tests come from a contributor's REX64-M3 package; its driver was not taken.
+- **x64 programs on 32-bit Windows (REX64)**: directly on the processor when it has x64, by an interpreter when it has not. No HAL
+  or kernel is changed. docs/REX64.md says what was seen on which system, HAL and number of processors, and what is missing.
+- **RetroExtender's Windows Installer on Windows 2000 and XP** for packages newer than the system's own can open.
+- **A command interpreter for scripts of today** on NT 3.x, 95, 98 and ME, with WHERE, FINDSTR, TASKLIST, TASKKILL, REG and
+  TIMEOUT (from Wine).
+- **REXNET.DLL**: today's Internet functions (TLS 1.2 and 1.3) for programs that need them; Compatibility says who gets which.
+- Drivers on Windows NT 3.1 (REXK.SYS): PCI cards, Plug and Play and power requests, a SCSI port for USB disks. Drivers on NT 3.x:
+  NdisFreePacket and NdisFreePacketPool.
+- The values of the processor in the registry that a system does not write (~MHz, ProcessorNameString, VendorIdentifier).
+- A description for VMware 1.0.
 - **HTML pages in programs** (the browser control of Internet Explorer: set-ups, help, Delphi's TWebBrowser) on systems without
   Internet Explorer: Wine 11's MSHTML, JScript and VBScript with Wine Gecko 2.47.4.
 - **Setup and the uninstaller have pages**: welcome, licence, folder (with free space), summary, progress, end. /Q installs
@@ -54,6 +204,7 @@ Consortium; its initial development was done by ages2001.
   RetroExtender. Java 8's graphical set-up needs them.
 - **Windows NT 3.1 on FAT drives: Setup offers FATWIN 1.4** (long file names) when neither FATNT nor FATWIN is there.
 - Version information in every file; releases can be signed (tools/signrel.sh).
+- tools/drvscan.py and catalog/KERNEXP.TXT: which functions of the kernel a driver needs and a system lacks.
 - Icons that RetroExtender makes in Program Manager show the program's own picture.
 
 ### Removed

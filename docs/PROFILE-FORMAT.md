@@ -16,6 +16,7 @@ All keys live in the `[RetroExtender]` section.
 | `ForceCore` | bool | `1` | Bind the program to REXCORE.DLL (compatibility mode, dynamic `GetProcAddress` redirection). Applied at install time. |
 | `UniRedirect` | `0`/`1`/auto | auto | Redirect the app's `*W` (wide) imports to REXUNI.DLL. Unset = automatic: on only when the host is Win9x (where the `*W` exports are non-functional stubs); force with `1`, disable with `0`. |
 | `CompatMode` | key | `default` | The Windows version reported to the program: a key of the table below, `default` (the system-wide mode) or `none` (the real version). Needs `ForceCore=1`. |
+| `Format` | number | — | Written by REXLDR into the profiles it makes (2). `CompatMode=none` in a profile without `Format` and without `Flags` was a fault of older builds; REXLDR sets the right mode once. |
 | `SpoofVersion` | `maj.min[.build]` | — | Older form of the same, read when `CompatMode` is absent (e.g. `5.1.2600` = XP). |
 | `SpoofPlatform` | int | `2` | With `SpoofVersion`: `VER_PLATFORM_*` id, `2`=NT (default), `1`=Win9x. |
 | `Flags` | hex | `0x0` | Bitmask below. |

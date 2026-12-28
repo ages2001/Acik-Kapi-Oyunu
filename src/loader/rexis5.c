@@ -23,7 +23,7 @@
 #include "rex.h"
 #include "rexstr.h"
 
-void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b);          /* rexldr.c */
+void rexldr_wait(HANDLE h); void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b);          /* rexldr.c */
 
 typedef struct { WORD cnt[16], sym[64]; } HUF;
 typedef struct { const BYTE *d; DWORD pos, end; int bad; } BITS;          /* pos, end: in bits */
@@ -140,7 +140,7 @@ int rexis5_run(const char *self, const char *setup, const char *args, DWORD *rc)
         rexsys_trace("32-bit engine of a 16-bit InstallShield set-up", cmd, 0, 0);
         memset(&si, 0, sizeof si); si.cb = sizeof si;
         ok = CreateProcessA(self, cmd, NULL, NULL, FALSE, 0, NULL, src, &si, &pi);       /* (the program by name: NT 3.1 does not take a quoted one from the line) */
-        if (ok) { WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+        if (ok) { rexldr_wait(pi.hProcess); GetExitCodeProcess(pi.hProcess, rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     } else { ok = 0; rexsys_trace("the engine of a 16-bit InstallShield set-up was not unpacked", f, 0, 0); }
     {   /* what we made and REXLDR put beside it goes again */
         WIN32_FIND_DATAA d; HANDLE h; char g[MAX_PATH]; int pass;

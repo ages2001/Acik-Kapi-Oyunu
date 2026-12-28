@@ -164,6 +164,17 @@ REXAPI int WINAPI rex_LCMapStringA(LCID lc, DWORD f, LPCSTR s, int ns, LPSTR d, 
     PA ha = (PA)K32("LCMapStringA"); PW hw = (PW)K32("LCMapStringW");
     LPWSTR ws, wd; int ls, r;
     lc = rexsh_lcid_map(lc); if (rexsh_noinv()) f &= ~0x01000000UL;      /* shimapi83.c */
+    if (ha && s && s == d && nd > 0 && !(f & 0x00000400UL)) {   /* written over the source: shimapi83.c */
+        int n = ns < 0 ? al12(s) + 1 : ns; LPSTR t = n ? (LPSTR)HeapAlloc(GetProcessHeap(), 0, n) : NULL;
+        if (t) {
+            DWORD e;
+            for (r = 0; r < n; r++) t[r] = s[r];
+            r = ha(lc, f, t, n, d, nd); e = GetLastError();
+            HeapFree(GetProcessHeap(), 0, t);
+            if (!r) SetLastError(e);
+            return r;
+        }
+    }
     if (ha) return ha(lc, f, s, ns, d, nd);
     if (!hw || !s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     ws = a2w12(s, ns < 0 ? al12(s) + 1 : ns, &ls);
@@ -447,6 +458,15 @@ REXAPI LONG WINAPI rex_RtlDeleteCriticalSection(LPCRITICAL_SECTION c) { rex_Dele
 REXAPI LONG WINAPI rex_RtlEnterCriticalSection(LPCRITICAL_SECTION c) { rex_EnterCriticalSection(c); return 0; }
 REXAPI LONG WINAPI rex_RtlLeaveCriticalSection(LPCRITICAL_SECTION c) { LeaveCriticalSection(c); return 0; }
 REXAPI void WINAPI rex_RtlAssert(PVOID a, PVOID f, ULONG l, PCHAR m) { (void)a; (void)f; (void)l; (void)m; }
+/* A thread's name for Visual C++'s debugger: the program raises 406D1388h and catches it itself.  On Windows 98 Pale Moon's
+ * MOZJS.DLL did not get it back (a user's report: "PALEMOON caused an exception 406d1388H").  Without a debugger nobody wants
+ * the name; the exception is as good as handled. */
+REXAPI void WINAPI rex_RaiseException(DWORD code, DWORD fl, DWORD n, const ULONG_PTR *a)
+{
+    typedef BOOL (WINAPI *P)(void); P f;
+    if (code == 0x406D1388UL && !(fl & EXCEPTION_NONCONTINUABLE)) { f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "IsDebuggerPresent"); if (!f || !f()) return; }
+    RaiseException(code, fl, n, (void *)a);
+}
 REXAPI void WINAPI rex_RtlRaiseException(EXCEPTION_RECORD *r)
 {
     if (r) RaiseException(r->ExceptionCode, r->ExceptionFlags, r->NumberParameters, r->ExceptionInformation);

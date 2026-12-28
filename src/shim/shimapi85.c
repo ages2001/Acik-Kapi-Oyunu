@@ -40,6 +40,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define RX_BS_MULTILINE 0x2000L
 #define RX_BS_PUSHLIKE  0x1000L
@@ -211,6 +212,28 @@ static void pic85(HWND h, BX85 *b)                              /* over the text
     }
     ReleaseDC(h, dc);
 }
+/* a push button with BS_MULTILINE whose text has more lines than one, or is wider than the button (FurMark's "Preset:2160 (4K/UHD)") */
+static void push85(HWND h)
+{
+    RECT rc, at, r; HDC dc; HFONT f, of = NULL; HBRUSH br; char buf[1024]; DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE); UINT fmt = DT_WORDBREAK; int t = (int)(st & 0x0F), n = GetWindowTextA(h, buf, sizeof buf), i, d = 3 + t, down, tall;
+    if (n <= 0 || (dc = GetDC(h)) == NULL) return;
+    GetClientRect(h, &rc); f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); if (f) of = (HFONT)SelectObject(dc, f);
+    for (i = 0; i < n && buf[i] != '\n'; i++) ;
+    SetRect(&at, 0, 0, 0, 0); DrawTextA(dc, buf, n, &at, DT_SINGLELINE | DT_CALCRECT);
+    if (i < n || at.right > rc.right - 2 * d) {
+        down = (int)(SendMessageA(h, BM_GETSTATE, 0, 0) & 4) != 0; br = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
+        r = rc; InflateRect(&r, -1 - t, -1 - t); FillRect(dc, &r, br); DeleteObject(br); edge85(dc, rc, t, down);
+        InflateRect(&rc, -d, -d); if (down) OffsetRect(&rc, 1, 1);
+        IntersectClipRect(dc, rc.left, rc.top, rc.right, rc.bottom);
+        if ((st & 0x300) == 0 || (st & 0x300) == 0x300) fmt |= DT_CENTER; else if (st & 0x200) fmt |= DT_RIGHT;
+        at = rc; DrawTextA(dc, buf, n, &at, fmt | DT_CALCRECT); tall = at.bottom - at.top; r = rc;
+        if ((st & 0xC00) == 0x800) r.top = rc.bottom - tall; else if ((st & 0xC00) != 0x400 && tall < rc.bottom - rc.top) r.top += (rc.bottom - rc.top - tall) / 2;
+        SetBkMode(dc, TRANSPARENT); SetTextColor(dc, GetSysColor(IsWindowEnabled(h) ? COLOR_BTNTEXT : COLOR_GRAYTEXT)); DrawTextA(dc, buf, n, &r, fmt);
+        if (GetFocus() == h) { SetBkMode(dc, OPAQUE); SetBkColor(dc, GetSysColor(COLOR_BTNFACE)); SetTextColor(dc, 0); InflateRect(&rc, -1, -1); DrawFocusRect(dc, &rc); }
+    }
+    if (of) SelectObject(dc, of);
+    ReleaseDC(h, dc);
+}
 static void like85(HWND h, BX85 *b, HDC dc)                     /* BS_PUSHLIKE */
 {
     RECT rc, r, at; int st = (int)SendMessageA(h, BM_GETSTATE, 0, 0), on = (st & 3) != 0, down = (st & 4) != 0, dis = !IsWindowEnabled(h), n, k; char buf[1024];
@@ -252,12 +275,13 @@ static void take85(HWND h, BX85 *b)
 }
 static void again85(HWND h, BX85 *b)
 {
-    if (!b) text85(h);
+    if (!b) { if ((GetWindowLongA(h, GWL_STYLE) & 0x0F) <= 1) push85(h); else text85(h); }
     else if (b->like) { HDC dc = GetDC(h); if (dc) { like85(h, b, dc); ReleaseDC(h, dc); } }
     else if (b->on && b->pic) pic85(h, b);
     else if (GetWindowLongA(h, GWL_STYLE) & (RX_BS_MULTILINE | 0xC00) && (GetWindowLongA(h, GWL_STYLE) & 0x0F) > 1) text85(h);
 }
 
+BOOL WINAPI rex_IsWindowVisible(HWND h);                         /* shimapi441.c: also while the window is being destroyed */
 static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     WNDPROC old = (WNDPROC)GetPropA(h, g_old85); BX85 *b = (BX85 *)GetPropA(h, g_x85);
@@ -280,17 +304,17 @@ static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
         RemovePropA(h, g_old85);
         if (b) { RemovePropA(h, g_x85); HeapFree(GetProcessHeap(), 0, b); }
         SETPROC85(h, old);
-        return CallWindowProcA(old, h, m, w, l);
+        return rex_CallWindowProcA(old, h, m, w, l);
     }
-    r = CallWindowProcA(old, h, m, w, l);
+    r = rex_CallWindowProcA(old, h, m, w, l);
     switch (m) {
     case WM_PAINT:
         again85(h, b);
         break;
-    case BM_SETCHECK: case BM_SETSTATE: case WM_ENABLE: case WM_SETFOCUS: case WM_KILLFOCUS:
+    case BM_SETCHECK: case BM_SETSTATE: case BM_SETSTYLE: case WM_ENABLE: case WM_SETFOCUS: case WM_KILLFOCUS:
     case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK: case WM_MOUSEMOVE:
     case WM_KEYDOWN: case WM_KEYUP: case WM_SETTEXT: case WM_SETFONT: case WM_CAPTURECHANGED:
-        if (IsWindowVisible(h)) again85(h, b);
+        if (rex_IsWindowVisible(h)) again85(h, b);
         break;
     }
     return r;
@@ -315,7 +339,8 @@ static BOOL sub85(HWND h, int pic)
     if (!check && t > 1) return FALSE;
     if (st & RX_BS_PIC) pic = 1;
     like = check && (st & RX_BS_PUSHLIKE);
-    if (!pic && !like && (!check || !(st & (RX_BS_MULTILINE | 0xC00)) || (st & 0xC00) == 0xC00 && !(st & RX_BS_MULTILINE) || (st & BS_LEFTTEXT))) return FALSE;
+    if (!check && (st & RX_BS_MULTILINE)) ;                          /* (a push button) */
+    else if (!pic && !like && (!check || !(st & (RX_BS_MULTILINE | 0xC00)) || (st & 0xC00) == 0xC00 && !(st & RX_BS_MULTILINE) || (st & BS_LEFTTEXT))) return FALSE;
     if (pic || like) {
         BX85 *b = (BX85 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *b);
         if (!b) return FALSE;
@@ -326,7 +351,7 @@ static BOOL sub85(HWND h, int pic)
     old = GETPROC85(h);
     if (!old || !SetPropA(h, g_old85, (HANDLE)old)) return FALSE;
     SETPROC85(h, ml85);
-    if (IsWindowVisible(h)) InvalidateRect(h, NULL, TRUE);
+    if (rex_IsWindowVisible(h)) InvalidateRect(h, NULL, TRUE);
     return TRUE;
 }
 

@@ -60,6 +60,8 @@ static unsigned long long rdtsc35(void);
 static int cpuid_ok35(void);   /* EFLAGS.ID can be toggled: CPUID exists */
 #pragma aux cpuid_ok35 = "pushfd" "pop eax" "mov ecx, eax" "xor eax, 200000h" "push eax" "popfd" \
     "pushfd" "pop eax" "push ecx" "popfd" "xor eax, ecx" "shr eax, 21" "and eax, 1" value [eax] modify [ecx];
+static void cpuid35(unsigned long f, unsigned long *r);         /* eax, ebx, ecx, edx */
+#pragma aux cpuid35 = "push ebx" "push edi" 0x0f 0xa2 "pop edi" "mov [edi], eax" "mov [edi+4], ebx" "mov [edi+8], ecx" "mov [edi+12], edx" "pop ebx" parm [eax] [edi] modify [eax ecx edx];
 static unsigned long cpuid1_edx35(void);
 #pragma aux cpuid1_edx35 = "push ebx" "mov eax, 1" 0x0f 0xa2 "pop ebx" value [edx] modify [eax ecx];   /* cpuid */
 #else
@@ -70,6 +72,10 @@ static int cpuid_ok35(void)
     __asm__ __volatile__("pushfl; popl %0; movl %0, %1; xorl $0x200000, %0; pushl %0; popfl; pushfl; popl %0; pushl %1; popfl"
                          : "=&r"(a), "=&r"(b));
     return ((a ^ b) >> 21) & 1;
+}
+static void cpuid35(unsigned long f, unsigned long *r)
+{
+    __asm__ __volatile__("pushl %%ebx\n\tcpuid\n\tmovl %%ebx, %%esi\n\tpopl %%ebx" : "=a"(r[0]), "=S"(r[1]), "=c"(r[2]), "=d"(r[3]) : "0"(f), "2"(0));
 }
 static unsigned long cpuid1_edx35(void)
 {
@@ -104,6 +110,29 @@ static DWORD mhz35(void)
     }
 #endif
     return mhz;
+}
+
+/* What a program looks for in HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0 and the system does not write there: "~MHz" (NT 4.0
+ * was the first, VMware 1.0 ends without it), "ProcessorNameString" (Windows XP), "VendorIdentifier" (NT 4.0).  REXCORE asks (cpu_value).
+ * 0: not known, 1: text in s (64 characters), 2: number in v */
+REXAPI int WINAPI rex_RexCpuValue(const char *n, char *s, DWORD *v)
+{
+#if !defined(_WIN64)
+    static int busy; unsigned long r[5]; int i;
+    if (busy) return 0;
+    if (!lstrcmpiA(n, "~MHz")) { busy = 1; *v = mhz35(); busy = 0; return *v ? 2 : 0; }
+    if (!cpuid_ok35()) return 0;
+    memset(s, 0, 64);
+    if (!lstrcmpiA(n, "VendorIdentifier")) { cpuid35(0, r); memcpy(s, &r[1], 4); memcpy(s + 4, &r[3], 4); memcpy(s + 8, &r[2], 4); return 1; }
+    if (lstrcmpiA(n, "ProcessorNameString")) return 0;
+    cpuid35(0x80000000UL, r); if (r[0] < 0x80000004UL || r[0] > 0x8000FFFFUL) return 0;
+    for (i = 0; i < 3; i++) { cpuid35(0x80000002UL + (DWORD)i, r); memcpy(s + 16 * i, r, 16); }
+    for (i = 0; s[i] == ' '; i++) ;
+    if (i) memmove(s, s + i, (size_t)(64 - i));
+    return s[0] != 0;
+#else
+    (void)n; (void)s; (void)v; return 0;
+#endif
 }
 
 #define STATUS_SUCCESS_            0x00000000L

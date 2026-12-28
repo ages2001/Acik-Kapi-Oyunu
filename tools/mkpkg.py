@@ -94,7 +94,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("oleacc.dll", ""), ("xmllite.dll", ""), ("mlang.dll", ""),
              ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", "glBindTexture"), ("glu32.dll", ""),
              # OpenGL 3.x for OPENGL32.DLL (tools/mkgl3.sh, not in the repository)
-             ("rexgl3.dll", ""), ("rexgal3.dll", ""), ("rexpthr.dll", ""), ("rexgh.dll", ""),
+             ("rexgl3.dll", ""), ("rexgal3.dll", ""), ("rexgla.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
@@ -123,7 +123,7 @@ ROSRT_OWN = ["rexnls.dll"]
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "riched32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
                 "windowscodecs.dll", "prntvpt.dll", "dbghelp.dll", "imagehlp.dll", "oleacc.dll", "xmllite.dll", "mlang.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
-                "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
+                "rexgl3.dll", "rexgal3.dll", "rexgla.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
@@ -382,6 +382,17 @@ def main(argv):
             md = os.path.join(out, "MSI")
             os.makedirs(md, exist_ok=True)
             shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(md, "MSIEXEC.EXE"))
+        # the command interpreter for systems whose CMD.EXE knows no script of today, and what scripts call
+        # (REXCORE starts CMD\RXCMD.EXE there, shell_line; tools/mkwine.sh prog_cmd ...)
+        cm = os.path.join(rosrt, "..", "cmd")
+        if base.upper() == "REX":
+            if not os.path.exists(os.path.join(cm, "x86", "rxcmd.exe")):
+                sys.exit("mkpkg: runtime/cmd/x86/rxcmd.exe is missing")
+            md = os.path.join(out, "CMD")
+            os.makedirs(md, exist_ok=True)
+            for f in os.listdir(os.path.join(cm, "x86")):
+                shutil.copy(os.path.join(cm, "x86", f), os.path.join(md, f.upper()))
+            shutil.copy(os.path.join(cm, "SOURCES.TXT"), os.path.join(md, "SOURCES.TXT"))
         for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
                 shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, ROSRT_83.get(dll, dll).upper()))

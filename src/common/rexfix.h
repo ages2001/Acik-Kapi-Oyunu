@@ -24,6 +24,7 @@
 #define FX_9X    (FX_W95 | FX_W98)
 #define FX_PRE2K (FX_OLDNT | FX_9X)
 #define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
+#define FX_FEW   (FX_9X | FX_NT35 | FX_NT351 | FX_NT4)
 #define FX_AES   (FX_NT4 | FX_W98 | FX_W2K)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
@@ -32,6 +33,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ReadFile", FX_NT4 | FX_W2K | FX_XP },
     /* adds into *hash without a look at the pointer: Firefox 115 passes none and ended in its first LoadLibrary (measured: NT 3.51, NTDLL+17F25; shimapi4.c) */
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
+    { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
     { "WaitForMultipleObjects", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
@@ -48,10 +50,17 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* pictures of 24 and 32 bits onto a display of 16 colours (shimapi333.c) */
     { "Shell_NotifyIconA", FX_9X | FX_NT4 }, { "Shell_NotifyIconW", FX_9X | FX_NT4 },          /* hidden icons (shimapi46.c) */
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
-    { "SetDIBits", FX_9X }, { "StretchDIBits", FX_9X }, { "SetDIBitsToDevice", FX_9X }, { "CreateDIBitmap", FX_9X }, { "LoadBitmapA", FX_9X }, { "LoadBitmapW", FX_9X },      /* their colours at 16 (shimapi333.c) */
+    { "SetDIBits", FX_FEW }, { "StretchDIBits", FX_FEW }, { "SetDIBitsToDevice", FX_FEW }, { "CreateDIBitmap", FX_FEW }, { "LoadBitmapA", FX_FEW }, { "LoadBitmapW", FX_FEW },      /* their colours at 16 (shimapi333.c) */
     { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
     { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
+    { "EnumDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "EnumDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },
+    { "ChangeDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "ChangeDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },                      /* the current mode (shimapi14.c) */
+    { "GetObjectA", FX_NT35 | FX_NT351 | FX_NT4 }, { "GetObjectW", FX_NT35 | FX_NT351 | FX_NT4 },          /* a section of 16 or 32 bits without masks (shimapi17.c) */
+    { "SetNamedSecurityInfoW", FX_NT4 }, { "SetNamedSecurityInfoA", FX_NT4 },                     /* UNPROTECTED_DACL_SECURITY_INFORMATION (shimapi24.c) */
+    { "IsWindowVisible", FX_NT3 },                                                                /* a window that lost its parent (shimapi441.c) */
+    { "RaiseException", FX_9X },                                                                  /* a thread's name (shimapi12.c) */
+    { "SHAutoComplete", FX_NT3 | FX_NT4 | FX_9X },                                                /* without BROWSEUI (shimapi79.c) */
     { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
     { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
@@ -101,6 +110,12 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
     { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_W2K | FX_XP },
     /* access lists with an integrity level (shimapi38.c) */
+    /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
+    { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
+    { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
+    { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
+    { "VirtualQuery", FX_9X }, { "VirtualQueryEx", FX_9X },                /* a module's memory is MEM_IMAGE (shimapi391.c) */
+    { "GetRandomRgn", FX_9X },                                             /* the paint region counted from the corner of the DC (shimapi391.c) */
     { "FDICopy", 0xFF },                                                  /* no path (NULL): the older CABINET.DLL faults (shimapi389.c) */
     { "ConvertStringSidToSidW", FX_W2K | FX_XP }, { "ConvertStringSidToSidA", FX_W2K | FX_XP },     /* names of SIDs the system does not know (shimapi38.c) */
     { "ConvertStringSecurityDescriptorToSecurityDescriptorW", FX_W2K | FX_XP }, { "ConvertStringSecurityDescriptorToSecurityDescriptorA", FX_W2K | FX_XP },
@@ -199,7 +214,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
-    { "ChoosePixelFormat", FX_NT3 }, { "DescribePixelFormat", FX_NT3 }, { "GetPixelFormat", FX_NT3 }, { "SetPixelFormat", FX_NT3 }, { "SwapBuffers", FX_NT3 },
+    { "ChoosePixelFormat", FX_ALLNT | FX_9X }, { "DescribePixelFormat", FX_ALLNT | FX_9X }, { "GetPixelFormat", FX_ALLNT | FX_9X }, { "SetPixelFormat", FX_ALLNT | FX_9X }, { "SwapBuffers", FX_ALLNT | FX_9X },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
@@ -297,6 +312,20 @@ static int rexfix_devlists(const char *fn)
     for (i = 0; i < (int)(sizeof nd / sizeof nd[0]); i++) if (!rexl_ncmp(fn, nd[i])) return 1;
     return 0;
 }
+/* Is this text in the DLL?  Looked for and not asked with one of its functions: a program's DLL may call GetProcAddress
+ * while the loader has not started CRYPT32 yet (Steam's steamwebhelper on XP: CryptFindOIDInfo, critical section without content) */
+static int rexfix_intext(HMODULE m, const char *t)
+{
+    const BYTE *b = (const BYTE *)m, *p, *e; const IMAGE_NT_HEADERS *h; const IMAGE_SECTION_HEADER *s; int i, k, n = lstrlenA(t) + 1;
+    if (!m || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
+    h = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew); s = (const IMAGE_SECTION_HEADER *)((const BYTE *)&h->OptionalHeader + h->FileHeader.SizeOfOptionalHeader);
+    for (i = 0; i < h->FileHeader.NumberOfSections; i++) {
+        DWORD z = s[i].Misc.VirtualSize && s[i].Misc.VirtualSize < s[i].SizeOfRawData ? s[i].Misc.VirtualSize : s[i].SizeOfRawData;
+        if (z < (DWORD)n || !(s[i].Characteristics & IMAGE_SCN_MEM_READ) || IsBadReadPtr(b + s[i].VirtualAddress, z)) continue;
+        for (p = b + s[i].VirtualAddress, e = p + z - n; p <= e; p++) if (*p == (BYTE)t[0]) { for (k = 1; k < n && p[k] == (BYTE)t[k]; k++) ; if (k == n) return 1; }
+    }
+    return 0;
+}
 /* CRYPT32.DLL and WINTRUST.DLL from before Internet Explorer 5 (Windows 98, NT 4.0) have no CryptQueryObject and no
  * CertGetNameString.  Those are REXSHIM's then, with messages and stores of REXSHIM's own, which the system's other
  * functions do not know (Rufus on 98: "not produced by its official developer").  So all of them are REXSHIM's there. */
@@ -314,8 +343,7 @@ static int rexfix_oldcrypt(const char *fn)
             else if (c32) {
                 /* Windows 2000, XP before SP3: no SHA-256.  2000's CryptQueryObject says "bad message" of every program signed today
                  * (measured: Rufus 4.16 asked whether it was unofficial), and WinVerifyTrust trusts none */
-                typedef const void *(WINAPI *OI)(DWORD, void *, DWORD); OI oi = (OI)GetProcAddress(c32, "CryptFindOIDInfo");
-                old = !oi || !oi(1 /* CRYPT_OID_INFO_OID_KEY */, (void *)"2.16.840.1.101.3.4.2.1", 0);
+                old = !rexfix_intext(c32, "2.16.840.1.101.3.4.2.1");
             }
             if (old) { lstrcpyA(d + n, "\\WINTRUST.DLL"); wtr = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL; }
         }

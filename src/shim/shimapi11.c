@@ -749,11 +749,14 @@ REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURI
 }
 #define CreateFileW rex_CreateFileW
 #define CreateFileA rex_CreateFileA
+int rexsh_junc_w(const WCHAR *in, WCHAR *out, int cap, int self); int rexsh_junc_is(const WCHAR *in);
 REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 {
     typedef BOOL (WINAPI *PX)(LPCWSTR, int, LPVOID); PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "GetFileAttributesExW") : NULL;
     if (x) {
-        WIN32_FIND_DATAW o; WIN32_FILE_ATTRIBUTE_DATA *a = (WIN32_FILE_ATTRIBUTE_DATA *)info; BOOL r = x(f, lvl, info);
+        WIN32_FIND_DATAW o; WIN32_FILE_ATTRIBUTE_DATA *a = (WIN32_FILE_ATTRIBUTE_DATA *)info; WCHAR j11[MAX_PATH * 2]; int link = rexsh_junc_is(f); BOOL r;
+        if (rexsh_junc_w(f, j11, MAX_PATH * 2, 0)) f = j11;                                  /* NT 4.0: below a junction (shimjunc.c) */
+        r = x(f, lvl, info); if (r && !lvl && link) a->dwFileAttributes |= 0x400;
         if (r && !lvl && rexsh_was(f, &o)) { a->nFileSizeHigh = o.nFileSizeHigh; a->nFileSizeLow = o.nFileSizeLow; a->ftLastWriteTime = o.ftLastWriteTime; }
         return r;
     }

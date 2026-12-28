@@ -341,6 +341,84 @@ static void pe_slim(PEV *v)
     v->dd[5].VirtualAddress = v->dd[5].Size = 0;
     v->fh->Characteristics |= 0x0001;                          /* IMAGE_FILE_RELOCS_STRIPPED */
 }
+/* A program that carries its files as resources (the set-up that Google Chrome's updater downloads: 443 MB, one resource
+ * of 437) is an image of that size, and no kernel before Windows XP takes one above 256 MB.  Its large resources need no
+ * place in the image: outfile gets everything else, their entries keep their address with REXPE_FAR in it, and
+ * REXSHIM's LoadResource maps them from the original, which lies in _REX (shimapi390.c).  Only where the resource section
+ * comes last or has the relocation table alone behind it. */
+#define THIN_BIG 0x100000UL
+#define THIN_TREE 0x200000UL
+typedef struct { FILE *in; u8 *t; u32 n, rva, raw, rs, end, at, cap; u8 *d; int bad, nfar; } THIN;
+static int thin_put(THIN *t, u32 rva, u32 len)            /* a small one: behind what is there */
+{
+    u32 o = alignup(t->at, 16);
+    if (rva < t->rva || rva - t->rva > t->rs || len > t->rs - (rva - t->rva)) return 0;
+    if (o + len + 16 > t->cap) { u32 c = (o + len + 16) * 2; u8 *b = (u8 *)realloc(t->d, c); if (!b) return 0; memset(b + t->cap, 0, c - t->cap); t->d = b; t->cap = c; }
+    if (fseek(t->in, (long)(t->raw + (rva - t->rva)), SEEK_SET) || fread(t->d + o, 1, len, t->in) != len) return 0;
+    t->at = o + len;
+    return (int)(t->rva + o);
+}
+static void thin_walk(THIN *t, u32 dir, int level, int put)  /* put 0: how far the tree goes; 1: the data */
+{
+    u32 k, n;
+    if (level > 3 || dir + 16 > t->n) { t->bad = 1; return; }
+    n = (u32)*(u16 *)(t->t + dir + 12) + *(u16 *)(t->t + dir + 14);
+    if (n > (t->n - dir - 16) / 8) { t->bad = 1; return; }
+    if (dir + 16 + 8 * n > t->end) t->end = dir + 16 + 8 * n;
+    for (k = 0; k < n && !t->bad; k++) {
+        u32 nm = *(u32 *)(t->t + dir + 16 + 8 * k), to = *(u32 *)(t->t + dir + 20 + 8 * k);
+        if (nm & 0x80000000UL) { nm &= 0x7FFFFFFFUL; if (nm + 2 > t->n || nm + 2 + 2 * (u32)*(u16 *)(t->t + nm) > t->n) { t->bad = 1; return; } if (nm + 2 + 2 * (u32)*(u16 *)(t->t + nm) > t->end) t->end = nm + 2 + 2 * (u32)*(u16 *)(t->t + nm); }
+        if (to & 0x80000000UL) { thin_walk(t, to & 0x7FFFFFFFUL, level + 1, put); continue; }
+        if (to + 16 > t->n) { t->bad = 1; return; }
+        if (to + 16 > t->end) t->end = to + 16;
+        if (put) {
+            u32 *e = (u32 *)(t->d + to); int r;
+            if (e[0] >= REXPE_FAR) { t->bad = 1; return; }
+            if (e[1] >= THIN_BIG) { e[0] |= REXPE_FAR; t->nfar++; }
+            else if (e[1]) { r = thin_put(t, e[0], e[1]); if (!r) { t->bad = 1; return; } ((u32 *)(t->d + to))[0] = (u32)r; }
+        }
+    }
+}
+int rexpe_thin(const char *infile, const char *outfile, unsigned long max)
+{
+    PEV v; THIN t; SECH *r, *l = NULL; FILE *of = NULL; u8 *cb = NULL; u32 k, n, raw, va; int ok = 0, i, ri;
+    if (!max || pe_open2(infile, &v, NULL, 0, 1) != REXPE_OK) return 0;
+    memset(&t, 0, sizeof t);
+    ri = v.nsec - 1;
+    if (v.is64 || !v.lf || *(u32 *)(v.opt + v.sizeofimage_off) <= (u32)max || v.nrva <= 5 || v.nsec < 2) goto done;
+    if (v.dd[5].VirtualAddress && v.sec[ri].VirtualAddress == v.dd[5].VirtualAddress) l = &v.sec[ri--];
+    r = &v.sec[ri];
+    if (r->VirtualAddress != v.dd[2].VirtualAddress || !r->SizeOfRawData || r->PointerToRawData + r->SizeOfRawData > (u32)v.size) goto done;
+    for (i = 0; i < ri; i++) if (v.sec[i].VirtualAddress > r->VirtualAddress || (v.sec[i].SizeOfRawData && v.sec[i].PointerToRawData + v.sec[i].SizeOfRawData > r->PointerToRawData)) goto done;
+    t.in = v.lf; t.rva = r->VirtualAddress; t.raw = r->PointerToRawData; t.rs = r->SizeOfRawData; t.n = t.rs < THIN_TREE ? t.rs : THIN_TREE;
+    t.t = (u8 *)malloc(t.n); cb = (u8 *)malloc(0x10000);
+    if (!t.t || !cb || fseek(v.lf, (long)t.raw, SEEK_SET) || fread(t.t, 1, t.n, v.lf) != t.n) goto done;
+    thin_walk(&t, 0, 1, 0);
+    if (t.bad) goto done;
+    t.cap = t.end + 0x10000; t.d = (u8 *)calloc(1, t.cap); if (!t.d) goto done;
+    memcpy(t.d, t.t, t.end); t.at = t.end;
+    thin_walk(&t, 0, 1, 1);
+    if (t.bad || !t.nfar) goto done;
+    /* the headers: this section shorter, the relocations behind it */
+    raw = alignup(t.at, v.filealign); va = r->VirtualAddress + alignup(t.at, v.secalign); k = l ? l->PointerToRawData : 0;
+    r->VirtualSize = t.at; r->SizeOfRawData = raw; v.dd[2].Size = t.at;
+    if (l) { l->PointerToRawData = r->PointerToRawData + raw; l->VirtualAddress = v.dd[5].VirtualAddress = va; va += alignup(l->VirtualSize > l->SizeOfRawData ? l->VirtualSize : l->SizeOfRawData, v.secalign); }
+    if (va > (u32)max) goto done;
+    *(u32 *)(v.opt + v.sizeofimage_off) = va; *(u32 *)(v.opt + 64) = 0; v.dd[4].VirtualAddress = v.dd[4].Size = 0;      /* (check sum, signature: the original's) */
+    of = fopen(outfile, "wb"); if (!of) goto done;
+    n = v.sizeofheaders < (u32)v.size ? v.sizeofheaders : (u32)v.size;
+    ok = fwrite(v.base, 1, n, of) == n && !fseek(v.lf, (long)n, SEEK_SET);
+    for (; ok && n < t.raw; n += i) { i = (int)(t.raw - n > 0x10000 ? 0x10000 : t.raw - n); ok = fread(cb, 1, (size_t)i, v.lf) == (size_t)i && fwrite(cb, 1, (size_t)i, of) == (size_t)i; }
+    ok = ok && fwrite(t.d, 1, t.at, of) == t.at && put_zero(of, raw - t.at);
+    if (ok && l) {
+        ok = !fseek(v.lf, (long)k, SEEK_SET);
+        for (n = 0; ok && n < l->SizeOfRawData; n += i) { i = (int)(l->SizeOfRawData - n > 0x10000 ? 0x10000 : l->SizeOfRawData - n); ok = fread(cb, 1, (size_t)i, v.lf) == (size_t)i && fwrite(cb, 1, (size_t)i, of) == (size_t)i; }
+    }
+done:
+    if (of && fclose(of)) ok = 0;
+    free(t.t); free(t.d); free(cb); pe_close(&v);
+    return ok;
+}
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 static void (*g_note)(const char *, const char *);
@@ -744,7 +822,8 @@ static u32 emit_entry(BLOB *bl, u32 secVA, u32 copy, u32 target)
 
 /* Newer compilers put the security cookie into .rdata: Windows 8 and later set it
  * while the image is made, older systems leave it to the program's own start code,
- * which writes to it like to any other variable.  Its section becomes writable. */
+ * which writes to it like to any other variable.  Its page becomes writable. */
+static void split_writable(PEV *v, int q, u32 lo, u32 hi);
 static void cookie_open(PEV *v)
 {
     u32 off = v->is64 ? 88 : 60, sz = v->is64 ? 8 : 4, rva; long o; int i; u8 *b;
@@ -752,7 +831,7 @@ static void cookie_open(PEV *v)
     b = v->base + o; if (*(u32 *)b < off + sz) return;
     if (v->is64) { u32 lo = *(u32 *)(b + off), hi = *(u32 *)(b + off + 4), bl = *(u32 *)(v->opt + 24), bh = *(u32 *)(v->opt + 28); if (!lo && !hi) return; rva = lo - bl; if (hi - bh - (lo < bl)) return; }
     else { if (!*(u32 *)(b + off)) return; rva = *(u32 *)(b + off) - *(u32 *)(v->opt + 28); }
-    for (i = 0; i < v->nsec; i++) if (rva >= v->sec[i].VirtualAddress && rva - v->sec[i].VirtualAddress < (v->sec[i].VirtualSize ? v->sec[i].VirtualSize : v->sec[i].SizeOfRawData)) { v->sec[i].Characteristics |= SCN_WRITE; return; }
+    for (i = 0; i < v->nsec; i++) if (rva >= v->sec[i].VirtualAddress && rva - v->sec[i].VirtualAddress < (v->sec[i].VirtualSize ? v->sec[i].VirtualSize : v->sec[i].SizeOfRawData)) { split_writable(v, i, rva, rva + sz); return; }
 }
 /* The common language runtime refuses an image with a section marked as code
  * and writable at once (PEDecoder::CheckNTHeaders; System.Data.dll of .NET
@@ -1640,6 +1719,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     }
 
 place:
+    cookie_open(&v);
     /* place the new section */
     secRaw = alignup((u32)v.size, v.filealign ? v.filealign : 0x200);
     {
@@ -1658,7 +1738,6 @@ place:
             memcpy((u8 *)(v.sec + v.nsec), &ns2, sizeof ns2);
         }
         v.fh->NumberOfSections = (u16)(v.nsec + 1);
-        cookie_open(&v);
         cor_sections(&v, v.nsec + 1);
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;
@@ -1996,7 +2075,7 @@ int rexpe_low_resids(const char *path, int *changed)
     return REXPE_OK;
 }
 
-/* Windows 9x: the sections holding import address tables become writable.
+/* Windows 9x: the pages holding import address tables become writable.
  * The 9x loader binds the IAT in place, but a page of a section without
  * IMAGE_SCN_MEM_WRITE is paged back in from the image file when it is
  * needed again, bound slots and all lost: Electron's electron.exe (IAT in
@@ -2007,25 +2086,37 @@ int rexpe_low_resids(const char *path, int *changed)
  * go to the swap file instead.  *changed = sections changed */
 int rexpe_iat_writable(const char *path, int nodir, int *changed)
 {
-    PEV v; int rc, n = 0, i; u32 lo = 0, hi = 0, k;
+    PEV v; int rc, n = 0, i; u32 lo, hi, k;
     if (changed) *changed = 0;
     rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     if (v.is64) { pe_close(&v); return REXPE_OK; }
     if (nodir && v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { pe_close(&v); return REXPE_OK; }
-    if (v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { lo = v.dd[12].VirtualAddress; hi = lo + v.dd[12].Size; }
-    for (i = 0; i < v.nsec; i++) {
+    for (i = v.nsec - 1; i >= 0; i--) {
         u32 va = v.sec[i].VirtualAddress, sz = v.sec[i].VirtualSize ? v.sec[i].VirtualSize : v.sec[i].SizeOfRawData;
-        int hit = lo < hi && lo < va + sz && hi > va;
-        if (!hit && v.nrva > 1 && v.dd[1].VirtualAddress) {          /* every descriptor's FirstThunk */
-            long io = rva2off(&v, v.dd[1].VirtualAddress);
-            for (k = 0; io >= 0 && !hit && io + (long)(k + 1) * 20 <= v.size; k++) {
-                IMPD *d = (IMPD *)(v.base + io + (long)k * 20);
+        lo = 0xFFFFFFFFu; hi = 0;
+        if (v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size && v.dd[12].VirtualAddress < va + sz && v.dd[12].VirtualAddress + v.dd[12].Size > va) {
+            lo = v.dd[12].VirtualAddress < va ? va : v.dd[12].VirtualAddress;
+            hi = v.dd[12].VirtualAddress + v.dd[12].Size > va + sz ? va + sz : v.dd[12].VirtualAddress + v.dd[12].Size;
+        }
+        if (v.nrva > 1 && v.dd[1].VirtualAddress) {          /* every descriptor's FirstThunk, to its last address */
+            for (k = 0; ; k++) {
+                long io = rva2off(&v, v.dd[1].VirtualAddress + k * 20), to; IMPD *d; u32 e;
+                if (io < 0 || io + 20 > v.size) break;
+                d = (IMPD *)(v.base + io);
                 if (!d->Name && !d->FirstThunk) break;
-                if (d->FirstThunk >= va && d->FirstThunk < va + sz) hit = 1;
+                if (d->FirstThunk < va || d->FirstThunk >= va + sz) continue;
+                for (e = 0; d->FirstThunk + (e + 1) * 4 < va + sz; e++) {
+                    if ((to = rva2off(&v, (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk) + e * 4)) < 0 || to + 4 > v.size || !*(u32 *)(v.base + to)) break;
+                    d = (IMPD *)(v.base + io);
+                }
+                if (d->FirstThunk < lo) lo = d->FirstThunk;
+                if (d->FirstThunk + (e + 1) * 4 > hi) hi = d->FirstThunk + (e + 1) * 4;
             }
         }
-        if (hit && !(v.sec[i].Characteristics & SCN_WRITE)) { v.sec[i].Characteristics |= SCN_WRITE; n++; }
+        /* only these pages: _except_handler3 of Visual C++ 2005 and later calls no handler whose table lies in a
+         * section that can be written to (Pale Moon's MOZJS.DLL on 98: "caused an exception 406D1388H") */
+        if (lo < hi && !(v.sec[i].Characteristics & SCN_WRITE)) { split_writable(&v, i, lo, hi); n++; }
     }
     if (n) {
         cor_sections(&v, v.nsec);

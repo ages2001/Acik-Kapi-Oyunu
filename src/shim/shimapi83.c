@@ -55,10 +55,25 @@ DWORD rexsh_cmpflags_map(DWORD f)
     return f;
 }
 
+/* Upper and lower case may be written over the source (the documentation allows it and
+ * Burn, the WiX set-up engine, does it); NT 3.x answers ERROR_INVALID_PARAMETER for that
+ * (measured on NT 3.51 with LCM.EXE).  The source is copied first there. */
 REXAPI int WINAPI rex_LCMapStringW(LCID lc, DWORD f, LPCWSTR s, int ns, LPWSTR d, int nd)
 {
     lc = rexsh_lcid_map(lc);
     if (rexsh_noinv()) f &= ~0x01000000UL;                     /* LCMAP_LINGUISTIC_CASING */
+    if (s && s == d && nd > 0 && !(f & 0x00000400UL) && !(GetVersion() & 0x80000000UL)) {
+        int n = ns, r; LPWSTR t; DWORD e;
+        if (n < 0) { for (n = 0; s[n]; n++) ; n++; }
+        t = n ? (LPWSTR)HeapAlloc(GetProcessHeap(), 0, n * sizeof(WCHAR)) : NULL;
+        if (t) {
+            for (r = 0; r < n; r++) t[r] = s[r];
+            r = LCMapStringW(lc, f, t, n, d, nd); e = GetLastError();
+            HeapFree(GetProcessHeap(), 0, t);
+            if (!r) SetLastError(e);
+            return r;
+        }
+    }
     return LCMapStringW(lc, f, s, ns, d, nd);
 }
 

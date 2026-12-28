@@ -1177,7 +1177,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 26: the folder for temporary files */
     "GetTempPathW",
     /* batch 334: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk */
-    "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk",
+    "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk", "_alloca_probe", "RaiseException", "IsWindowVisible", "_allshl", "_allshr", "_aullshr", "_alldvrm", "_aulldvrm",
     /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
     "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
     /* batch 380: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME */
@@ -1225,6 +1225,14 @@ static const char *const REX_SHIM_APIS[] = {
     "LoadRegTypeLib",
     /* batch 389: FDICopy without a path, for the CABINET.DLL of older systems */
     "FDICopy",
+    /* batch 390: resources that are too large for the image */
+    "LoadResource",
+    /* batch 391: GetRandomRgn counted from the corner of the screen on 9x */
+    "GetRandomRgn",
+    /* batch 391: a module's memory is MEM_IMAGE on 9x too */
+    "VirtualQuery", "VirtualQueryEx",
+    /* batch 98: INF installation */
+    "RexInfReady",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
