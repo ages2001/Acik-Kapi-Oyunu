@@ -26,8 +26,19 @@ void rex_cpuid(unsigned long leaf, unsigned long *r);
     "push ebx" "push edi" "mov edi, esi" "cpuid" \
     "mov [edi], eax" "mov [edi+4], ebx" "mov [edi+8], ecx" "mov [edi+12], edx" \
     "pop edi" "pop ebx" parm [eax] [esi] modify [eax ecx edx];
+void rex_cpuid7(unsigned long *r);
+#pragma aux rex_cpuid7 = \
+    "push ebx" "push edi" "mov edi, esi" "mov eax, 7" "xor ecx, ecx" "cpuid" \
+    "mov [edi], eax" "mov [edi+4], ebx" "mov [edi+8], ecx" "mov [edi+12], edx" \
+    "pop edi" "pop ebx" parm [esi] modify [eax ecx edx];
 #elif defined(__GNUC__)
 #include <cpuid.h>
+static void rex_cpuid7(unsigned long *r)
+{
+    unsigned int a, b, c, d;
+    __cpuid_count(7, 0, a, b, c, d);
+    r[0] = a; r[1] = b; r[2] = c; r[3] = d;
+}
 static void rex_cpuid(unsigned long leaf, unsigned long *r)
 {
     unsigned int a, b, c, d;
@@ -81,15 +92,30 @@ static int os_saves_xmm(void)
     return 0;
 }
 
+/* XCR0: which registers the system lets programs use with AVX (only where CPUID says OSXSAVE) */
+#if defined(__WATCOMC__)
+unsigned long rex_xcr0(void);
+#pragma aux rex_xcr0 = "xor ecx, ecx" 0x0F 0x01 0xD0 value [eax] modify [ecx edx];
+#elif defined(__GNUC__)
+static unsigned long rex_xcr0(void) { unsigned int a, d; __asm__ volatile (".byte 0x0F, 0x01, 0xD0" : "=a"(a), "=d"(d) : "c"(0)); return a; }
+#endif
+/* The system's own is asked first; what it denies is looked up here, because it only knows the features of its time:
+ * Windows NT 4.0 answers FALSE for SSE2 on every processor, also with WINSIMD (a tester's report: Firefox 115's set-up
+ * "requires a processor with SSE2 support"); 98 and 2000 know nothing after SSE2, XP nothing after SSE3. */
 REXAPI BOOL WINAPI rex_IsProcessorFeaturePresent(DWORD f)
 {
-    unsigned long r[4] = {0, 0, 0, 0}, e[4] = {0, 0, 0, 0}, max;
+    typedef BOOL (WINAPI *PF)(DWORD);
+    unsigned long r[4] = {0, 0, 0, 0}, e[4] = {0, 0, 0, 0}, x[4] = {0, 0, 0, 0}, max, xcr = 0;
+    PF own = (PF)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "IsProcessorFeaturePresent");
+    if (own && own(f)) return TRUE;
     if (!has_cpuid()) return FALSE;
     rex_cpuid(0, r); max = r[0];
     if (max < 1) return FALSE;
     rex_cpuid(1, r);
     rex_cpuid(0x80000000UL, e);
     if (e[0] >= 0x80000001UL) rex_cpuid(0x80000001UL, e); else e[0] = e[1] = e[2] = e[3] = 0;
+    if (f >= 39 && f <= 41 && max >= 7) rex_cpuid7(x);
+    if ((r[2] >> 27) & 1) xcr = rex_xcr0();
     switch (f) {
     case 0:  return FALSE;                               /* FP precision errata  */
     case 1:  return FALSE;                               /* FP emulated          */
@@ -102,6 +128,15 @@ REXAPI BOOL WINAPI rex_IsProcessorFeaturePresent(DWORD f)
     case 6:  return ((r[3] >> 25) & 1) && os_saves_xmm();            /* SSE    */
     case 10: return ((r[3] >> 26) & 1) && os_saves_xmm();            /* SSE2   */
     case 13: return (r[2] & 1) && os_saves_xmm();                     /* SSE3   */
+    case 17: return ((r[2] >> 27) & 1);                               /* XSAVE, switched on by the system (WINSIMD) */
+    case 28: return (r[2] >> 30) & 1;                                 /* RDRAND */
+    case 32: return (e[3] >> 27) & 1;                                 /* RDTSCP */
+    case 36: return ((r[2] >> 9) & 1) && os_saves_xmm();              /* SSSE3  */
+    case 37: return ((r[2] >> 19) & 1) && os_saves_xmm();             /* SSE4.1 */
+    case 38: return ((r[2] >> 20) & 1) && os_saves_xmm();             /* SSE4.2 */
+    case 39: return ((r[2] >> 28) & 1) && (xcr & 6) == 6;             /* AVX    */
+    case 40: return ((x[1] >> 5) & 1) && (xcr & 6) == 6;              /* AVX2   */
+    case 41: return ((x[1] >> 16) & 1) && (xcr & 0xE6) == 0xE6;       /* AVX512F */
     default: return FALSE;
     }
 }
