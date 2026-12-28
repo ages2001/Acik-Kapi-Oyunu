@@ -5738,6 +5738,11 @@ getprotobyname                           rex_getprotobyname
 getprotobynumber                         rex_getprotobynumber
 # shimapi441.c: windows in destruction (NT 3.x)
 IsWindowVisible                          rex_IsWindowVisible
+# shimapi511.c: anycast addresses
+GetAnycastIpAddressTable                 rex_GetAnycastIpAddressTable
+# shimapi511.c: network masks
+ConvertLengthToIpv4Mask                  rex_ConvertLengthToIpv4Mask
+ConvertIpv4MaskToLength                  rex_ConvertIpv4MaskToLength
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -7037,8 +7042,6 @@ ConvertInterfaceAliasToLuid                      rexb_ConvertInterfaceAliasToLui
 ConvertInterfaceGuidToLuid                       rexb_ConvertInterfaceGuidToLuid
 ConvertInterfaceLuidToAlias                      rexb_ConvertInterfaceLuidToAlias
 ConvertInterfaceLuidToGuid                       rexb_ConvertInterfaceLuidToGuid
-ConvertIpv4MaskToLength                          rexb_ConvertIpv4MaskToLength
-ConvertLengthToIpv4Mask                          rexb_ConvertLengthToIpv4Mask
 CreateAnycastIpAddressEntry                      rexb_CreateAnycastIpAddressEntry
 CreateIpForwardEntry                             rexb_CreateIpForwardEntry
 CreateIpForwardEntry2                            rexb_CreateIpForwardEntry2
@@ -7066,7 +7069,6 @@ FlushIpNetTable2                                 rexb_FlushIpNetTable2
 FlushIpPathTable                                 rexb_FlushIpPathTable
 GetAdapterOrderMap                               rexb_GetAdapterOrderMap
 GetAnycastIpAddressEntry                         rexb_GetAnycastIpAddressEntry
-GetAnycastIpAddressTable                         rexb_GetAnycastIpAddressTable
 GetExtendedTcpTable                              rexb_GetExtendedTcpTable
 GetExtendedUdpTable                              rexb_GetExtendedUdpTable
 GetFriendlyIfIndex                               rexb_GetFriendlyIfIndex

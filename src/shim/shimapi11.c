@@ -1197,10 +1197,11 @@ REXAPI void WINAPI rex_OleUninitialize(void)
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */
 int rexsh_com_here(const GUID *c); int rexsh_com_none(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out, HRESULT *hr);
+void rexsh_ole_whose(void);                                              /* shimlook.c */
 REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
-    P h = (P)host11("OLE32.DLL", "CoCreateInstance");
+    P h = (rexsh_ole_whose(), (P)host11("OLE32.DLL", "CoCreateInstance"));
     /* no OLE32 (NT 3.1): registered in-process servers through shimapi49.c */
     HRESULT hr;
     if (h && pv && (x & 1) && rexsh_com_here((const GUID *)c)) {                                             /* Windows NT 3.5x: made in this thread (shimapi49.c, own49) */

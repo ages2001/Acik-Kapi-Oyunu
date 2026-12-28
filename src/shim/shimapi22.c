@@ -605,6 +605,7 @@ static void preerase22(LPARAM l)
 int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);  /* shimapi404.c: an edit field's limit and places */
 void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);          /* the same: no rectangle is the whole field */
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
+int rexsh_listpoint(HWND h, LPARAM l, LRESULT *r);                /* shimapi512.c: a list box's line under a point */
 void rexsh_editlow(HWND h, UINT m, LPARAM l);                    /* shimapi404.c: a field too low for a line */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
@@ -614,6 +615,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 0, &r)) return r;
     if ((m == EM_LIMITTEXT || m == CB_LIMITTEXT || (m >= 0x00D5 && m <= 0x00D7)) && rexsh_editmsg(h, m, w, l, &r)) return r;
+    if (m == 0x01A9 && rexsh_listpoint(h, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
@@ -690,6 +692,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 1, &r)) return r;
     if ((m == EM_LIMITTEXT || m == CB_LIMITTEXT || (m >= 0x00D5 && m <= 0x00D7)) && rexsh_editmsg(h, m, w, l, &r)) return r;
+    if (m == 0x01A9 && rexsh_listpoint(h, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
     if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;

@@ -14,7 +14,13 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * action.c, files.c: the space on each drive is looked at before files are copied (error 1601 with the numbers, Retry).
 * dialog.c: the texts beside the tree of features (description, size with the UIText table, place) from the
   first moment on and after a change in its menu; SelectionSize and SelectionPathOn, "Visible".
+* dialog.c: the lists of drives have the kinds the package asks for (A: and the CD stood there, too), each with what goes to it;
+  a drive with too little space is highlighted.
 * msi.c: a package that cannot be opened or copied is told to the user (disk full: it ended without a word).
+* automation.c: the value of a property a script sets is asked for by its name (DISPID_PROPERTYPUT), not as number 1.
+* dialog.c, action.c, msipriv.h: "Remove All" and the like in any case ("All" is what WiX writes: the maintenance page's
+  Remove did nothing and said "Completed"); a component's state is worked out anew at the second costing; what is removed there is handed on as the property REMOVE; a button does not
+  set Preselected any more (the set-up went on with its page for resumed installations).
 * install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
@@ -41,7 +47,31 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      if (arc == ERROR_FUNCTION_NOT_CALLED && needs_ui_sequence(package))
      {
-@@ -2683,6 +2689,32 @@
+@@ -1645,7 +1651,7 @@
+ 
+     level = msi_get_property_int(package->db, L"INSTALLLEVEL", 1);
+ 
+-    if (msi_get_property_int( package->db, L"Preselected", 0 ))
++    if (package->selected_in_dialog || msi_get_property_int( package->db, L"Preselected", 0 ))
+     {
+         LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry )
+         {
+@@ -1754,6 +1760,14 @@
+         follow_parent( feature );
+     }
+ 
++    /* RetroExtender: the states are worked out twice, for the dialogs and for the execution; what the first time
++     * found must not stay (components of features the user removes in a dialog were kept as installed) */
++    LIST_FOR_EACH_ENTRY( component, &package->components, MSICOMPONENT, entry )
++    {
++        component->anyAbsent = component->hasAdvertisedFeature = component->hasLocalFeature = component->hasSourceFeature = 0;
++        component->Action = component->ActionRequest = INSTALLSTATE_UNKNOWN;
++    }
++
+     /* now we want to set component state based based on feature state */
+     LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry )
+     {
+@@ -2683,6 +2697,32 @@
      return ret;
  }
  
@@ -74,7 +104,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT ITERATE_WriteRegistryValues(MSIRECORD *row, LPVOID param)
  {
      MSIPACKAGE *package = param;
-@@ -2764,6 +2796,7 @@
+@@ -2764,6 +2804,7 @@
              free( new_value );
              new_value = new;
          }
@@ -82,7 +112,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          if (!check_first)
          {
              TRACE( "setting value %s of %s type %lu\n", debugstr_w(deformated), debugstr_w(uikey), type );
-@@ -2809,6 +2842,10 @@
+@@ -2809,6 +2850,10 @@
      if (rc != ERROR_SUCCESS)
          return ERROR_SUCCESS;
  
@@ -93,7 +123,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      rc = MSI_IterateRecords(view, NULL, ITERATE_WriteRegistryValues, package);
      msiobj_release(&view->hdr);
      return rc;
-@@ -2948,7 +2985,9 @@
+@@ -2948,7 +2993,9 @@
  
      deformat_string( package, name, &deformated_name );
  
@@ -104,7 +134,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else delete_value( comp, hkey_root, deformated_key, deformated_name );
      free( deformated_key );
  
-@@ -3059,6 +3098,76 @@
+@@ -3059,6 +3106,76 @@
  }
  
  
@@ -181,7 +211,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT ACTION_InstallValidate(MSIPACKAGE *package)
  {
      MSICOMPONENT *comp;
-@@ -3093,7 +3202,7 @@
+@@ -3093,7 +3210,7 @@
                debugstr_w(feature->Feature), feature->Installed,
                feature->ActionRequest, feature->Action);
      }
@@ -190,7 +220,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  }
  
  static UINT ITERATE_LaunchConditions(MSIRECORD *row, LPVOID param)
-@@ -5349,12 +5458,31 @@
+@@ -5349,12 +5466,31 @@
      return rc;
  }
  
@@ -222,7 +252,54 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5449,7 +5577,7 @@
+@@ -5362,6 +5498,37 @@
+     return ERROR_SUCCESS;
+ }
+ 
++/* RetroExtender: what the user chose to remove in the dialogs is known to the execute sequence as the
++ * property REMOVE, as on Windows ("REMOVE=\"ALL\"" is the condition packages put on their steps for removing). */
++static void hand_on_removal( MSIPACKAGE *package )
++{
++    MSIFEATURE *feature;
++    WCHAR *list;
++    BOOL full = TRUE;
++    int len = 1;
++
++    if ((list = msi_dup_property( package->db, L"REMOVE" ))) { free( list ); return; }
++
++    LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry ) len += lstrlenW( feature->Feature ) + 1;
++    if (!(list = malloc( len * sizeof(WCHAR) ))) return;
++    list[0] = 0;
++    LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry )
++    {
++        BOOL there = feature->Installed == INSTALLSTATE_LOCAL || feature->Installed == INSTALLSTATE_SOURCE ||
++                     feature->Installed == INSTALLSTATE_ADVERTISED || feature->Installed == INSTALLSTATE_DEFAULT;
++
++        if (there && feature->ActionRequest == INSTALLSTATE_ABSENT)
++        {
++            if (list[0]) lstrcatW( list, L"," );
++            lstrcatW( list, feature->Feature );
++        }
++        else if (there || (feature->ActionRequest != INSTALLSTATE_ABSENT && feature->ActionRequest != INSTALLSTATE_UNKNOWN))
++            full = FALSE;
++    }
++    if (list[0]) msi_set_property( package->db, L"REMOVE", full ? L"ALL" : list, -1 );
++    free( list );
++}
++
+ static UINT ACTION_ExecuteAction(MSIPACKAGE *package)
+ {
+     WCHAR *productname, *action, *info_template;
+@@ -5429,6 +5596,8 @@
+     /* Perform the action. Top-level actions trigger a sequence. */
+     if (!wcscmp(action, L"INSTALL") || !wcscmp(action, L"ADMIN"))
+     {
++        if (!wcscmp( action, L"INSTALL" )) hand_on_removal( package );
++
+         /* Send ACTIONSTART/INFO and INSTALLSTART. */
+         ui_actionstart(package, action, NULL, NULL);
+         ui_actioninfo(package, action, TRUE, 0);
+@@ -5449,7 +5618,7 @@
          rc = ACTION_ProcessExecSequence(package, exec_sequence);
  
          /* Send return value and INSTALLEND. */
@@ -231,7 +308,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          uirow = MSI_CreateRecord(3);
          if (!uirow)
          {
-@@ -5830,7 +5958,8 @@
+@@ -5830,7 +5999,8 @@
  
      if (!service)
      {
@@ -241,7 +318,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6358,12 @@
+@@ -6229,6 +6399,12 @@
          free( name );
          return ERROR_SUCCESS;
      }
@@ -254,7 +331,16 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7792,7 +7927,7 @@
+@@ -7561,7 +7737,7 @@
+         TRACE("product is installed, skipping action\n");
+         return ERROR_SUCCESS;
+     }
+-    if (msi_get_property_int( package->db, L"Preselected", 0 ))
++    if (package->selected_in_dialog || msi_get_property_int( package->db, L"Preselected", 0 ))
+     {
+         TRACE("Preselected property is set, not migrating feature states\n");
+         return ERROR_SUCCESS;
+@@ -7792,7 +7968,7 @@
              {
                  ui_actioninfo( package, action, TRUE, 0 );
                  rc = StandardActions[i].handler( package );
@@ -263,7 +349,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
                  if (StandardActions[i].action_rollback && !package->need_rollback)
                  {
-@@ -7974,7 +8109,10 @@
+@@ -7974,7 +8150,10 @@
      if (rc == ERROR_SUCCESS)
          ACTION_PerformEndAction(package, action, -1);
      else if (rc == ERROR_INSTALL_USEREXIT)
@@ -274,7 +360,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8131,16 @@
+@@ -7993,12 +8172,16 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -291,6 +377,68 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      return rc;
  }
+--- a/automation.c
++++ b/automation.c
+@@ -752,6 +752,14 @@
+                         &pdispparams->rgvarg[pos]);
+ }
+ 
++/* REX: the value of a property that is set is the named argument DISPID_PROPERTYPUT.  Wine's DispGetParam gives it as number 1,
++ * too, the one of Windows does not (OLEAUT32 2.40 on NT 3.51: a script's "Session.Property(...) = value" was an error) */
++static HRESULT get_put_value( DISPPARAMS *params, VARTYPE vt, VARIANT *value, UINT *arg_err )
++{
++    HRESULT hr = DispGetParam( params, DISPID_PROPERTYPUT, vt, value, arg_err );
++    return hr == DISP_E_PARAMNOTFOUND ? DispGetParam( params, 1, vt, value, arg_err ) : hr;
++}
++
+ static HRESULT summaryinfo_invoke(
+         struct automation_object *This,
+         DISPID dispIdMember,
+@@ -953,7 +961,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_I4, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_BSTR, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_BSTR, &varg1, puArgErr);
+                 if (FAILED(hr)) return hr;
+                 if ((ret = MsiRecordSetStringW(This->msiHandle, V_I4(&varg0), V_BSTR(&varg1))) != ERROR_SUCCESS)
+                 {
+@@ -974,7 +982,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_I4, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_I4, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_I4, &varg1, puArgErr);
+                 if (FAILED(hr)) return hr;
+                 if ((ret = MsiRecordSetInteger(This->msiHandle, V_I4(&varg0), V_I4(&varg1))) != ERROR_SUCCESS)
+                 {
+@@ -1395,7 +1403,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_BSTR, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_BSTR, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_BSTR, &varg1, puArgErr);
+                 if (FAILED(hr)) {
+                     VariantClear(&varg0);
+                     return hr;
+@@ -1429,7 +1437,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_I4, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_BOOL, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_BOOL, &varg1, puArgErr);
+                 if (FAILED(hr)) return hr;
+                 if ((ret = MsiSetMode(This->msiHandle, V_I4(&varg0), V_BOOL(&varg1))) != ERROR_SUCCESS)
+                 {
+@@ -1570,7 +1578,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_BSTR, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_I4, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_I4, &varg1, puArgErr);
+                 if (FAILED(hr)) {
+                     VariantClear(&varg0);
+                     return hr;
 --- a/custom.c
 +++ b/custom.c
 @@ -320,11 +320,24 @@
@@ -489,7 +637,8 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 +        subfeatures( child, all, selected, cost );
 +    }
 +}
-+
+ 
+-    if (!(tv->itemNew.mask & TVIF_TEXT))
 +static WCHAR *size_text( msi_dialog *dialog, MSIFEATURE *feature )
 +{
 +    INT own = 0, all = 0, selected = 0, cost = 0;
@@ -501,8 +650,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 +    if (feature->ActionRequest == INSTALLSTATE_LOCAL || feature->ActionRequest == INSTALLSTATE_SOURCE)
 +        LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) own += cl->component->cost;
 +    subfeatures( feature, &all, &selected, &cost );
- 
--    if (!(tv->itemNew.mask & TVIF_TEXT))
++
 +    if (!(text = dialog_get_uitext( dialog, all ? L"SelParentCostPosPos" : L"SelChildCostPos" ))) return NULL;
 +    if ((rec = MSI_CreateRecord( 4 )))
      {
@@ -606,7 +754,153 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  }
  
  static UINT dialog_selection_tree( msi_dialog *dialog, MSIRECORD *rec )
-@@ -3655,6 +3725,7 @@
+@@ -3096,29 +3166,44 @@
+     }
+ }
+ 
+-static LONGLONG vcl_get_cost( msi_dialog *dialog )
++/* RetroExtender: a drive is listed when the control's attributes ask for its kind (msidbControlAttributes...Volume) */
++static BOOL volume_wanted( const WCHAR *root, DWORD attributes )
+ {
+-    MSIFEATURE *feature;
+-    INT each_cost;
++    DWORD kind;
++
++    if (!(attributes & 0x3f0000)) return TRUE;
++    switch (GetDriveTypeW( root ))
++    {
++    case DRIVE_REMOVABLE: kind = towupper( root[0] ) < 'C' ? 0x200000 : 0x10000; break; /* floppy : removable */
++    case DRIVE_FIXED:     kind = 0x20000; break;
++    case DRIVE_REMOTE:    kind = 0x40000; break;
++    case DRIVE_CDROM:     kind = 0x80000; break;
++    case DRIVE_RAMDISK:   kind = 0x100000; break;
++    default:              return FALSE;
++    }
++    return (attributes & kind) != 0;
++}
++
++/* RetroExtender: what goes to this drive, not the sum of everything for each of them */
++static LONGLONG vcl_get_cost( msi_dialog *dialog, const WCHAR *root )
++{
++    MSICOMPONENT *comp;
+     LONGLONG total_cost = 0;
+ 
+-    LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
++    LIST_FOR_EACH_ENTRY( comp, &dialog->package->components, MSICOMPONENT, entry )
+     {
+-        if (ERROR_SUCCESS == (MSI_GetFeatureCost(dialog->package, feature,
+-                MSICOSTTREE_SELFONLY, INSTALLSTATE_LOCAL, &each_cost)))
+-        {
+-            total_cost += each_cost;
+-        }
+-        if (ERROR_SUCCESS == (MSI_GetFeatureCost(dialog->package, feature,
+-                MSICOSTTREE_SELFONLY, INSTALLSTATE_ABSENT, &each_cost)))
+-        {
+-            total_cost -= each_cost;
+-        }
++        const WCHAR *folder;
++
++        if (!comp->Enabled) continue;
++        if (!(folder = msi_get_target_folder( dialog->package, comp->Directory ))) continue;
++        if (towupper( folder[0] ) != towupper( root[0] )) continue;
++        if (comp->ActionRequest == INSTALLSTATE_LOCAL) total_cost += comp->cost; /* in units of 512 */
++        else if (comp->ActionRequest == INSTALLSTATE_ABSENT) total_cost -= comp->cost;
+     }
+-    return total_cost;
++    return total_cost * 512;
+ }
+ 
+-static void dialog_vcl_add_drives( msi_dialog *dialog, struct control *control )
++static void dialog_vcl_add_drives( msi_dialog *dialog, struct control *control, DWORD attributes )
+ {
+     ULARGE_INTEGER total, unused;
+     LONGLONG difference, cost;
+@@ -3129,9 +3214,6 @@
+     DWORD size, flags;
+     int i = 0;
+ 
+-    cost = vcl_get_cost(dialog) * 512;
+-    StrFormatByteSizeW(cost, cost_text, MAX_PATH);
+-
+     size = GetLogicalDriveStringsW( 0, NULL );
+     if ( !size ) return;
+ 
+@@ -3143,12 +3225,15 @@
+     ptr = drives;
+     while (*ptr)
+     {
+-        if (GetVolumeInformationW(ptr, NULL, 0, NULL, 0, &flags, NULL, 0) &&
+-            flags & FILE_READ_ONLY_VOLUME)
++        if (!volume_wanted( ptr, attributes ) ||
++            (GetVolumeInformationW(ptr, NULL, 0, NULL, 0, &flags, NULL, 0) && flags & FILE_READ_ONLY_VOLUME) ||
++            !GetDiskFreeSpaceExW(ptr, &unused, &total, NULL))
+         {
+             ptr += lstrlenW(ptr) + 1;
+             continue;
+         }
++        cost = vcl_get_cost( dialog, ptr );
++        StrFormatByteSizeW(cost, cost_text, MAX_PATH);
+ 
+         lvitem.mask = LVIF_TEXT;
+         lvitem.iItem = i;
+@@ -3157,7 +3242,6 @@
+         lvitem.cchTextMax = lstrlenW(ptr) + 1;
+         SendMessageW( control->hwnd, LVM_INSERTITEMW, 0, (LPARAM)&lvitem );
+ 
+-        GetDiskFreeSpaceExW(ptr, &unused, &total, NULL);
+         difference = unused.QuadPart - cost;
+ 
+         StrFormatByteSizeW(total.QuadPart, size_text, MAX_PATH);
+@@ -3183,6 +3267,12 @@
+         lvitem.cchTextMax = lstrlenW(size_text) + 1;
+         SendMessageW( control->hwnd, LVM_SETITEMW, 0, (LPARAM)&lvitem );
+ 
++        if (difference < 0) /* RetroExtender: "Highlighted volumes do not have enough disk space" */
++        {
++            lvitem.state = lvitem.stateMask = LVIS_DROPHILITED;
++            SendMessageW( control->hwnd, LVM_SETITEMSTATE, i, (LPARAM)&lvitem );
++        }
++
+         ptr += lstrlenW(ptr) + 1;
+         i++;
+     }
+@@ -3203,7 +3293,7 @@
+         return ERROR_FUNCTION_FAILED;
+ 
+     dialog_vcl_add_columns( dialog, control, rec );
+-    dialog_vcl_add_drives( dialog, control );
++    dialog_vcl_add_drives( dialog, control, MSI_RecordGetInteger( rec, 8 ) );
+ 
+     return ERROR_SUCCESS;
+ }
+@@ -3238,7 +3328,7 @@
+     return ERROR_SUCCESS;
+ }
+ 
+-static void dialog_vsc_add_drives( msi_dialog *dialog, struct control *control )
++static void dialog_vsc_add_drives( msi_dialog *dialog, struct control *control, DWORD attributes )
+ {
+     LPWSTR drives, ptr;
+     DWORD size;
+@@ -3254,7 +3344,7 @@
+     ptr = drives;
+     while (*ptr)
+     {
+-        SendMessageW( control->hwnd, CB_ADDSTRING, 0, (LPARAM)ptr );
++        if (volume_wanted( ptr, attributes )) SendMessageW( control->hwnd, CB_ADDSTRING, 0, (LPARAM)ptr );
+         ptr += lstrlenW(ptr) + 1;
+     }
+ 
+@@ -3280,7 +3370,7 @@
+     prop = MSI_RecordGetString( rec, 9 );
+     control->property = dialog_dup_property( dialog, prop, FALSE );
+ 
+-    dialog_vsc_add_drives( dialog, control );
++    dialog_vsc_add_drives( dialog, control, control->attributes );
+ 
+     return ERROR_SUCCESS;
+ }
+@@ -3655,6 +3745,7 @@
  
  static LRESULT dialog_oncreate( HWND hwnd, CREATESTRUCTW *cs )
  {
@@ -614,7 +908,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      msi_dialog *dialog = cs->lpCreateParams;
      MSIRECORD *rec = NULL;
      LPWSTR title = NULL;
-@@ -3699,6 +3770,8 @@
+@@ -3699,6 +3790,8 @@
  
      dialog_build_font_list( dialog );
      dialog_fill_controls( dialog );
@@ -623,6 +917,45 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      dialog_evaluate_control_conditions( dialog );
      dialog_set_tab_order( dialog, MSI_RecordGetString( rec, 8 ) );
      msiobj_release( &rec->hdr );
+@@ -4355,10 +4448,10 @@
+ 
+     LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
+     {
+-        if (!wcscmp( argument, feature->Feature ) || !wcscmp( argument, L"ALL" ))
++        if (!wcscmp( argument, feature->Feature ) || !wcsicmp( argument, L"ALL" ))
+         {
+             if (feature->ActionRequest != INSTALLSTATE_LOCAL)
+-                msi_set_property( dialog->package->db, L"Preselected", L"1", -1 );
++                dialog->package->selected_in_dialog = 1;
+             MSI_SetFeatureStateW( dialog->package, feature->Feature, INSTALLSTATE_LOCAL );
+         }
+     }
+@@ -4371,10 +4464,10 @@
+ 
+     LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
+     {
+-        if (!wcscmp( argument, feature->Feature ) || !wcscmp( argument, L"ALL" ))
++        if (!wcscmp( argument, feature->Feature ) || !wcsicmp( argument, L"ALL" ))
+         {
+             if (feature->ActionRequest != INSTALLSTATE_ABSENT)
+-                msi_set_property( dialog->package->db, L"Preselected", L"1", -1 );
++                dialog->package->selected_in_dialog = 1;
+             MSI_SetFeatureStateW( dialog->package, feature->Feature, INSTALLSTATE_ABSENT );
+         }
+     }
+@@ -4387,10 +4480,10 @@
+ 
+     LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
+     {
+-        if (!wcscmp( argument, feature->Feature ) || !wcscmp( argument, L"ALL" ))
++        if (!wcscmp( argument, feature->Feature ) || !wcsicmp( argument, L"ALL" ))
+         {
+             if (feature->ActionRequest != INSTALLSTATE_SOURCE)
+-                msi_set_property( dialog->package->db, L"Preselected", L"1", -1 );
++                dialog->package->selected_in_dialog = 1;
+             MSI_SetFeatureStateW( dialog->package, feature->Feature, INSTALLSTATE_SOURCE );
+         }
+     }
 --- a/files.c
 +++ b/files.c
 @@ -148,6 +148,33 @@
@@ -1047,7 +1380,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  WCHAR sysdir[MAX_PATH];
 --- a/msipriv.h
 +++ b/msipriv.h
-@@ -469,6 +469,7 @@
+@@ -469,12 +469,14 @@
      struct list sourcelist_info;
      struct list sourcelist_media;
  
@@ -1055,7 +1388,14 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      unsigned char scheduled_action_running : 1;
      unsigned char commit_action_running : 1;
      unsigned char rollback_action_running : 1;
-@@ -1009,6 +1010,7 @@
+     unsigned char need_reboot_at_end : 1;
+     unsigned char need_reboot_now : 1;
+     unsigned char need_rollback : 1;
++    unsigned char selected_in_dialog : 1;   /* RetroExtender: features chosen by a button (AddLocal, Remove, AddSource) */
+     unsigned char rpc_server_started : 1;
+ } MSIPACKAGE;
+ 
+@@ -1009,6 +1011,7 @@
  extern LPVOID gUIContext;
  extern LPVOID gUIContextRecord;
  extern WCHAR *gszLogFile;
@@ -1063,7 +1403,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  extern HINSTANCE msi_hInstance;
  
  /* action related functions */
-@@ -1106,9 +1108,19 @@
+@@ -1106,9 +1109,19 @@
  extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
  extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
  extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
@@ -1122,6 +1462,17 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 -    }
      free( msg );
      free( message );
+ 
+--- a/script.c
++++ b/script.c
+@@ -329,7 +329,7 @@
+     }
+     hr = CoCreateInstance(&clsid, NULL, CLSCTX_INPROC_SERVER, &IID_IActiveScript, (void **)&pActiveScript);
+     if (FAILED(hr)) {
+-        ERR("Could not instantiate class for Windows Script\n");
++        ERR("Could not instantiate class for Windows Script (%#lx)\n", hr);
+         goto done;
+     }
  
 --- a/table.c
 +++ b/table.c
