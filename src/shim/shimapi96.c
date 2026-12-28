@@ -77,12 +77,14 @@ LPCSTR rexsh_objname_a(LPCSTR n)
     return n + (rexsh_objname_w(w) - w);
 }
 
-REXAPI HANDLE WINAPI rex_CreateMutexA(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCSTR n) { return CreateMutexA(sa, own, rexsh_objname_a(n)); }
-REXAPI HANDLE WINAPI rex_CreateMutexW(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCWSTR n) { return CreateMutexW(sa, own, rexsh_objname_w(n)); }
+/* TRUE is what is not 0: Windows NT 3.1 takes 1 only for the first state of an event and the first owner of a mutex (measured: with
+ * 2, 100h and -1 the event is not set).  Delphi and C++Builder give -1; GoldWave 5.70 waited for ever for a thread to be ready */
+REXAPI HANDLE WINAPI rex_CreateMutexA(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCSTR n) { return CreateMutexA(sa, own != 0, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_CreateMutexW(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCWSTR n) { return CreateMutexW(sa, own != 0, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_OpenMutexA(DWORD acc, BOOL inh, LPCSTR n) { return OpenMutexA(acc, inh, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_OpenMutexW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenMutexW(acc, inh, rexsh_objname_w(n)); }
-REXAPI HANDLE WINAPI rex_CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCSTR n) { return CreateEventA(sa, man, init, rexsh_objname_a(n)); }
-REXAPI HANDLE WINAPI rex_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCWSTR n) { return CreateEventW(sa, man, init, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCSTR n) { return CreateEventA(sa, man != 0, init != 0, rexsh_objname_a(n)); }
+REXAPI HANDLE WINAPI rex_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCWSTR n) { return CreateEventW(sa, man != 0, init != 0, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_OpenEventA(DWORD acc, BOOL inh, LPCSTR n) { return OpenEventA(acc, inh, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_OpenEventW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenEventW(acc, inh, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_CreateSemaphoreA(LPSECURITY_ATTRIBUTES sa, LONG init, LONG max, LPCSTR n) { return CreateSemaphoreA(sa, init, max, rexsh_objname_a(n)); }
