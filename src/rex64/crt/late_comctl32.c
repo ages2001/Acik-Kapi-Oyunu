@@ -11,3 +11,14 @@
 #include <commctrl.h>
 #include <commoncontrols.h>
 int WINAPI StrCmpIW(const WCHAR *a, const WCHAR *b) { return lstrcmpiW(a, b); }
+/* Wine's USER32 asks for each class when a window of it is wanted; here all of them are made at the start */
+BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r);
+BOOL WINAPI RegisterClassNameW(LPCWSTR name);
+BOOL WINAPI RexEntry(HINSTANCE h, DWORD why, LPVOID r)
+{
+    static const WCHAR *const n[] = { L"SysAnimate32", L"ComboBoxEx32", L"SysDateTimePick32", L"flatsb_class32", L"SysHeader32", L"msctls_hotkey32", L"SysIPAddress32", L"SysListView32", L"SysMonthCal32", L"NativeFontCtl", L"SysPager", L"msctls_progress32",
+        L"ReBarWindow32", L"msctls_statusbar32", L"SysTabControl32", L"ToolbarWindow32", L"tooltips_class32", L"msctls_trackbar32", L"SysTreeView32", L"msctls_updown32" }; int i;
+    if (!DllMain(h, why, r)) return FALSE;
+    if (why == DLL_PROCESS_ATTACH) for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) RegisterClassNameW(n[i]);
+    return TRUE;
+}

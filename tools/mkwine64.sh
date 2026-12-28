@@ -20,6 +20,7 @@ for M in "$@"; do
     "$T-gcc" -c -O2 -w -o "$D/dbg.o" "$HERE/src/rex64/crt/dbg.c"; "$T-gcc" -c -o "$D/alias.o" "$HERE/src/rex64/crt/alias.c"; "$T-gcc" -c $FL -o "$D/exc.o" "$W/dlls/winecrt0/exception.c"
     python3 -I "$HERE/tools/spec2def.py" "$P/$M.spec" "$(echo "$M" | tr a-z A-Z | cut -c1-8).DLL" "$T-nm" "$D/x.def" $(echo $OBJ | tr ' ' '\n' | grep -v '\.res\.o$') > "$D/def.txt" || { tail -5 "$D/def.txt"; exit 1; }
     F="$(echo "$M" | tr a-z A-Z | cut -c1-8).DLL"
-    "$T-gcc" -shared -nostdlib -s -o "$OUT/$F" $OBJ "$D/dbg.o" "$D/alias.o" "$D/exc.o" "$D/x.def" -Wl,-e,DllMain -Wl,--exclude-all-symbols -Wl,--gc-sections -Wl,--image-base,0x$(printf '%x' $((0x11600000 + 0x$(printf %s "$M" | md5sum | cut -c1-2) * 0x100000))) -Wl,--start-group "$O/libMSVCRT.a" "$O/libOLE32.a" "$O/libOLEAUT32.a" "$O/libSHELL32.a" "$O/libUSER32.a" "$O/libGDI32.a" "$O/libADVAPI32.a" "$O/libIMM32.a" "$O/libKERNEL32.a" "$O/libNTDLL.a" -Wl,--end-group -luuid -lgcc
+    E=DllMain; ! grep -q "WINAPI RexEntry" "$HERE/src/rex64/crt/late_$M.c" 2>/dev/null || E=RexEntry
+    "$T-gcc" -shared -nostdlib -s -o "$OUT/$F" $OBJ "$D/dbg.o" "$D/alias.o" "$D/exc.o" "$D/x.def" -Wl,-e,$E -Wl,--exclude-all-symbols -Wl,--gc-sections -Wl,--image-base,0x$(printf '%x' $((0x11600000 + 0x$(printf %s "$M" | md5sum | cut -c1-2) * 0x100000))) -Wl,--start-group "$O/libMSVCRT.a" "$O/libOLE32.a" "$O/libOLEAUT32.a" "$O/libSHELL32.a" "$O/libUSER32.a" "$O/libGDI32.a" "$O/libADVAPI32.a" "$O/libIMM32.a" "$O/libKERNEL32.a" "$O/libNTDLL.a" -Wl,--end-group -luuid -lgcc
     ls -l "$OUT/$F"
 done

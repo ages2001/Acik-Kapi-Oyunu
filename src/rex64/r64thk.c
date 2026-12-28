@@ -105,6 +105,9 @@ int api_there(API *a)
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
     h = GetModuleHandleA(f); if (!h) h = LoadLibraryA(f);
     if (h) a->proc = a->name[0] == '#' ? 0 : (void*)GetProcAddress(h, a->name);
+    if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
+        char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_dir); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
+        if (!a->proc && (n = LoadLibraryA("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
     return 1;
