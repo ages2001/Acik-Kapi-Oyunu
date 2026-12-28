@@ -21,6 +21,8 @@ Consortium; its initial development was done by ages2001.
   own "Help" and by a double click on the file. A system that has HTML Help keeps its own.
 - Standard toolbar pictures are Microsoft's where the machine has a COMCTL32.DLL of Microsoft's with them, or one is put into
   RetroExtender's folder ORIG (see the manual); Wine's otherwise.
+- MSVCRT.DLL for systems without one is Wine 11's now, no longer ReactOS's: text files in UTF-8 and UTF-16 were written and read
+  wrongly, %g gave 1.00000e+005 for 100000, and numbers lost their last digits (compared question by question, probe CRTTST).
 - WINSIMD 1.4: an SSE exception in a program can no longer stop NT 3.1 (found by reading its
   code; not reproduced).
 - **Programs did nothing after Setup until Windows was restarted** (0xC000001D): WINSIMD is

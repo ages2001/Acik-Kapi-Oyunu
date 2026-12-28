@@ -175,7 +175,6 @@ C. KNOWN FAULTS
     HWiNFO64.
   * Visual C# 2008 on NT 3.1: template groups missing and two black buttons in
     "New Project"; the edge of the editor's area.
-  * REX's MSVCRT.DLL writes text files opened with ccs=UTF-8 wrongly.
   * 86Box 7.0 (our build) sometimes ends with a damaged heap.
   * Windows XP's Internet Games do not start.
   * With 640 MB in a slow virtual machine ChromeStandaloneSetup passes the
