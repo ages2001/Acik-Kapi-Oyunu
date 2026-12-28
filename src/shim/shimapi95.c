@@ -124,7 +124,7 @@ static int runldr95(const char *verb, const char *file, DWORD *code)
     wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, file);
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 120000UL);
+        WaitForSingleObject(pi.hProcess, 600000UL);                    /* (two minutes were too few for 8 MB on a slow machine: the service was made and started while its program was still being prepared, 1053) */
         GetExitCodeProcess(pi.hProcess, code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }

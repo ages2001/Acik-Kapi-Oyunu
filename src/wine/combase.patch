@@ -34,7 +34,15 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      default:
 --- a/combase.c
 +++ b/combase.c
-@@ -174,131 +174,11 @@
+@@ -27,6 +27,7 @@
+ #include "dde.h"
+ #include "winternl.h"
+ 
++#include "rpcproxy.h"
+ #include "combase_private.h"
+ 
+ #include "wine/debug.h"
+@@ -174,131 +175,11 @@
      return NULL;
  }
  
@@ -169,7 +177,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  HRESULT open_key_for_clsid(REFCLSID clsid, const WCHAR *keyname, REGSAM access, HKEY *subkey)
-@@ -422,8 +302,6 @@
+@@ -422,8 +303,6 @@
          free(cursor);
      }
  
@@ -178,7 +186,45 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      free(tlsdata);
      NtCurrentTeb()->ReservedForOle = NULL;
-@@ -2163,6 +2041,19 @@
+@@ -571,6 +450,23 @@
+ 
+ static IClassFactory global_options_factory = { &global_options_factory_vtbl };
+ 
++/* (RetroExtender) the proxies and stubs in this very DLL (dlls/ole32, made by widl) */
++static const CLSID own_psfactory = {0x00000320, 0, 0, {0xc0, 0, 0, 0, 0, 0, 0, 0x46}};
++void RPC_ENTRY GetProxyDllInfo(const ProxyFileInfo ***info, const CLSID **clsid);
++HRESULT WINAPI OLE32_DllGetClassObject(REFCLSID clsid, REFIID iid, void **obj);
++
++static BOOL own_proxy(REFIID riid)
++{
++    const ProxyFileInfo **list;
++    const CLSID *clsid;
++    unsigned int i;
++
++    for (GetProxyDllInfo(&list, &clsid); *list; list++)
++        for (i = 0; i < (*list)->TableSize; i++)
++            if ((*list)->pStubVtblList[i] && IsEqualIID((*list)->pStubVtblList[i]->header.piid, riid)) return TRUE;
++    return FALSE;
++}
++
+ static HRESULT get_builtin_class_factory(REFCLSID rclsid, REFIID riid, void **obj)
+ {
+     if (IsEqualCLSID(rclsid, &CLSID_GlobalOptions))
+@@ -1779,10 +1675,13 @@
+         if (IsEqualCLSID(rclsid, &CLSID_InProcFreeMarshaler) ||
+                 IsEqualCLSID(rclsid, &CLSID_GlobalOptions) ||
+                 (!(clscontext & CLSCTX_APPCONTAINER) && IsEqualCLSID(rclsid, &CLSID_ManualResetEvent)) ||
++                IsEqualCLSID(rclsid, &own_psfactory) ||     /* (RetroExtender) never the other OLE32's */
+                 IsEqualCLSID(rclsid, &CLSID_StdGlobalInterfaceTable))
+         {
+             apartment_release(apt);
+ 
++            if (IsEqualCLSID(rclsid, &own_psfactory))
++                return OLE32_DllGetClassObject(rclsid, riid, obj);
+             if (IsEqualCLSID(rclsid, &CLSID_GlobalOptions))
+                 return get_builtin_class_factory(rclsid, riid, obj);
+             else
+@@ -2163,6 +2062,19 @@
                  check_apc = FALSE;
              }
  
@@ -198,7 +244,23 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
              if (res == WAIT_TIMEOUT)
                  res = MsgWaitForMultipleObjectsEx(handle_count, handles,
                          timeout == INFINITE ? INFINITE : start_time + timeout - now,
-@@ -2443,8 +2334,36 @@
+@@ -2377,6 +2289,15 @@
+         return S_OK;
+     }
+ 
++    /* (RetroExtender) what this DLL has the proxies of itself: on Windows NT 3.5x the registry belongs to the system's own OLE32, which
++     * knows the interfaces of 1995 - no IRemUnknown: every object of another program was refused with REGDB_E_IIDNOTREG
++     * (Chrome's updater and its service on NT 3.51) */
++    if (own_proxy(riid))
++    {
++        *pclsid = own_psfactory;
++        return S_OK;
++    }
++
+     /* Interface\\{string form of riid}\\ProxyStubClsid32 */
+     lstrcpyW(path, interfaceW);
+     StringFromGUID2(riid, path + ARRAY_SIZE(interfaceW) - 1, CHARS_IN_GUID);
+@@ -2443,8 +2364,36 @@
      IContextCallback IContextCallback_iface;
      IObjContext IObjContext_iface;
      LONG refcount;
@@ -235,7 +297,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  static inline struct thread_context *impl_from_IComThreadingInfo(IComThreadingInfo *iface)
  {
      return CONTAINING_RECORD(iface, struct thread_context, IComThreadingInfo_iface);
-@@ -2500,15 +2419,25 @@
+@@ -2500,15 +2449,25 @@
  {
      struct thread_context *context = impl_from_IComThreadingInfo(iface);
  
@@ -253,15 +315,15 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
 +    refcount = context->refcount ? InterlockedDecrement(&context->refcount) : 0;
 +    if (!refcount && context->dead) free(context);
 +    LeaveCriticalSection(&context_cs);
- 
--    return InterlockedDecrement(&context->refcount);
++
 +    return refcount;
 +}
 +
 +void context_apartment_gone(IObjContext *iface)
 +{
 +    struct thread_context *context = CONTAINING_RECORD(iface, struct thread_context, IObjContext_iface);
-+
+ 
+-    return InterlockedDecrement(&context->refcount);
 +    EnterCriticalSection(&context_cs);
 +    context->dead = TRUE;
 +    if (!context->refcount) free(context);
@@ -269,7 +331,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  static HRESULT WINAPI thread_context_info_GetCurrentApartmentType(IComThreadingInfo *iface, APTTYPE *apttype)
-@@ -2591,9 +2520,47 @@
+@@ -2591,9 +2550,47 @@
  static HRESULT WINAPI thread_context_callback_ContextCallback(IContextCallback *iface,
          PFNCONTEXTCALL callback, ComCallData *param, REFIID riid, int method, IUnknown *punk)
  {
@@ -319,7 +381,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  static const IContextCallbackVtbl thread_context_callback_vtbl =
-@@ -2709,6 +2676,7 @@
+@@ -2709,6 +2706,7 @@
  HRESULT WINAPI CoGetContextToken(ULONG_PTR *token)
  {
      struct tlsdata *tlsdata;
@@ -327,7 +389,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      HRESULT hr;
  
      TRACE("%p\n", token);
-@@ -2725,13 +2693,22 @@
+@@ -2725,13 +2723,22 @@
      if (!token)
          return E_POINTER;
  
@@ -351,7 +413,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
          context->IComThreadingInfo_iface.lpVtbl = &thread_context_info_vtbl;
          context->IContextCallback_iface.lpVtbl = &thread_context_callback_vtbl;
-@@ -2739,9 +2716,13 @@
+@@ -2739,9 +2746,13 @@
          /* Context token does not take a reference, it's always zero until the
             interface is explicitly requested with CoGetObjectContext(). */
          context->refcount = 0;
@@ -366,7 +428,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      *token = (ULONG_PTR)tlsdata->context_token;
      TRACE("context_token %p\n", tlsdata->context_token);
-@@ -3363,8 +3344,17 @@
+@@ -3363,8 +3374,17 @@
   */
  HRESULT WINAPI CoGetCallerTID(DWORD *tid)
  {
