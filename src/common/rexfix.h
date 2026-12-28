@@ -95,6 +95,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    /* access lists with an integrity level (shimapi38.c) */
+    { "ConvertStringSecurityDescriptorToSecurityDescriptorW", FX_W2K | FX_XP }, { "ConvertStringSecurityDescriptorToSecurityDescriptorA", FX_W2K | FX_XP },
     /* flags of Windows 7 for looking through a folder (shimapi11.c, shimapi12.c) */
     { "CreateFileW", FX_W2K | FX_XP }, { "CreateFileA", FX_W2K | FX_XP },
     { "GetFileAttributesExW", FX_NT4 | FX_W2K | FX_XP } /* (a prepared file's own size, shimapi11.c) */,
