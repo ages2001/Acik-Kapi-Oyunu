@@ -186,3 +186,4 @@ erasedc user32.lib gdi32.lib
 gobtst
 sttrans user32.lib gdi32.lib
 farres
+stdinh
