@@ -149,7 +149,7 @@ void rexpk_file(const char *n) { rexg_file(n); }
 void rexpk_pos(long d, long t) { if (d < 0) rexg_step(0); else rexg_pos(d, t); }
 void rexpk_end(void) { rexg_end(); }
 void rexpk_die(const char *msg) { die(msg); }
-int rexpkg_install(const char *self, const char *instdir, const char *path, int quiet, char *exe); int rexpkg_folder(const char *self, const char *instdir, const char *xml, char *exe); int rexpkg_remove(const char *self, const char *dir);
+int rexpkg_install(const char *self, const char *instdir, const char *path, int quiet, char *exe); int rexpkg_folder(const char *self, const char *instdir, const char *xml, char *exe); int rexpkg_remove(const char *self, const char *dir); int rexis5_run(const char *self, const char *setup, const char *args, DWORD *rc);
 
 /* Is 'a' present and at least as new as 'b'?  A missing 'a' is never newer
  * (so the caller rebuilds it); a present 'a' with a missing 'b' counts as up
@@ -2004,7 +2004,12 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             prep_sysdll(instdir, dir, q, NULL, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
-        if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dir, instdir) && sys_gone(dir, q, dep)) continue;
+        if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dir, instdir) && sys_gone(dir, q, dep)) {
+            /* the runtime may bring one: when it was put here the copy still stood in its place (a folder used by NT 3.51 with a MSVCRT.DLL
+             * of its own, then by NT 3.1 without one: "msvcrt.dll could not be found") */
+            deploy_rosrt(instdir, dir, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0, self); deploy_vcrt(instdir, dir, self, 0);
+            continue;
+        }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
@@ -2771,7 +2776,11 @@ static int shadow_file(const char *instdir, const char *arg)
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h);
             if (CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) <= 0 &&
-                GetFileAttributesA(copy) != 0xFFFFFFFFUL) return 0;          /* up to date */
+                GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
+                if (!older_than_shim(copy, instdir)) return 0;           /* up to date */
+                r = prep_inplace(instdir, copy); ldr_trace("REXLDR /SHADOW: renewed for this REX", copy, (DWORD)r, 0);
+                return r <= 1 ? 0 : r;
+            }
             SetFileAttributesA(bk, FILE_ATTRIBUTE_NORMAL);
             DeleteFileA(bk);
         }
@@ -2781,6 +2790,23 @@ static int shadow_file(const char *instdir, const char *arg)
     r = prep_inplace(instdir, copy);
     ldr_trace("REXLDR /SHADOW", copy, (DWORD)r, 0);
     return r <= 1 ? 0 : r;
+}
+
+/* After an update of RetroExtender: the copies it keeps of programs of the
+ * Windows folder.  Services among them are started by Windows, not by REXLDR,
+ * and would go on with the REXSHIM.DLL of the day they were made. */
+static void shadow_renew(const char *instdir)
+{
+    char sd[MAX_PATH], bd[MAX_PATH], f[MAX_PATH], pat[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int n;
+    rex_path_join(instdir, "SHADOW", sd, MAX_PATH); rex_path_join(sd, "_REX", bd, MAX_PATH); rex_path_join(bd, "*.*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        n = lstrlenA(fd.cFileName);
+        if (n < 5 || (rex_stricmp(fd.cFileName + n - 4, ".exe") && rex_stricmp(fd.cFileName + n - 4, ".dll"))) continue;
+        rex_path_join(sd, fd.cFileName, f, MAX_PATH);
+        if (GetFileAttributesA(f) != 0xFFFFFFFFUL && older_than_shim(f, instdir)) ldr_trace("REXLDR: copy of a Windows folder program renewed", f, (DWORD)prep_inplace(instdir, f), 0);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
 }
 
 /* Does the program's folder hold DLLs of its own?  Such a program is
@@ -3650,7 +3676,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
         if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); rex64_driver(instdir, "/UNSETUP"); ExitProcess(0); }
-        if (rexl_strnicmp(p, "/SETUP", 6) == 0) ExitProcess((UINT)prep_shared(instdir));
+        if (rexl_strnicmp(p, "/SETUP", 6) == 0) { int r = prep_shared(instdir); shadow_renew(instdir); ExitProcess((UINT)r); }
     }
 
     /* --- split the command line into <target> and the remaining args --- */
@@ -3750,6 +3776,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             if (!(pk == 1 ? rexpkg_install(self, instdir, target, 0, x) : rexpkg_folder(self, instdir, target, x))) return 0;
             rex_strlcpy(target, x, MAX_PATH);
         }
+    }
+    {   /* a 16-bit starter with a 32-bit engine this system refuses (rexis5.c) */
+        DWORD rc = 0; if (rexis5_run(self, target, args, &rc)) return (int)rc;
     }
     {   /* a program of the Windows folder that RetroExtender keeps a prepared
          * copy of (REXLDR /SHADOW): the copy runs */
