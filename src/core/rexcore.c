@@ -2443,7 +2443,14 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
     } else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
     tok[n] = 0;
     if (!n) return 0;
-    if (!lfn_a(tok, sh)) {
+    n = lfn_a(tok, sh);
+    if (n && GetFileAttributesA(sh) == 0xFFFFFFFFUL && lstrlenA(sh) + 5 < (int)sizeof sh) {
+        /* no program: the line's first argument, the program is given apart (measured: InstallShield 6 starts its copy
+         * with -clone_of"C:\Program Files\...\" -uninst; that became C:\users\default\-CLONE~1\Program Files\..., and
+         * the uninstaller said "The InstallShield Engine (iKernel.exe) could not be installed") */
+        char x[MAX_PATH * 2]; lstrcpyA(x, sh); lstrcatA(x, ".exe"); if (GetFileAttributesA(x) == 0xFFFFFFFFUL) n = 0;
+    }
+    if (!n) {
         n = (int)(rest - cmd);
         if (n + 1 >= cap || !lfn_args_a(tok, rest, out + n, cap - n)) return 0;
         memcpy(out, cmd, (size_t)n);
@@ -4231,6 +4238,20 @@ static int foreign_sys(const char *full)
     if (n < 96) { lstrcpyA(seen[n], b); is[n] = (signed char)r; n++; }
     return r;
 }
+/* The file of the Windows folder is another one now than the one SHADOW's copy
+ * was made from (SHADOW\_REX\ keeps that): an update of the product (measured:
+ * Edgeport 3.60 over the USB stack 4.06 went on with IONUSB.EXE of 4.06). */
+static int other_orig(const char *full, const char *sd)
+{
+    char bk[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h;
+    if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 7 >= MAX_PATH) return 0;
+    wsprintfA(bk, "%s\\_REX\\%s", sd, rex_basename(full));
+    h = FindFirstFileA(bk, &b); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    h = FindFirstFileA(full, &a); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return !rexl_same_file(&a, &b);
+}
 /* A file of the Windows folder that RetroExtender has a prepared copy of in
  * its SHADOW folder (REXLDR /SHADOW - files of the Windows folder are never
  * prepared in place): that copy is the one loaded or started.  The files an
@@ -4259,12 +4280,33 @@ static const char *winshadow2_a(const char *name, char *out, int force)
     if (!have) return name;
     if (has_dir_a(name)) { if (!GetFullPathNameA(name, MAX_PATH, full, &fp)) return name; }
     else if (!SearchPathA(NULL, name, ".dll", MAX_PATH, full, &fp)) { SetLastError(e); return name; }
+    n = lstrlenA(sd);
+    if (!rexl_strnicmp(full, sd, n) && full[n] == '\\' && !strchr(full + n + 1, '\\')) {
+        /* a program that runs from SHADOW finds the copy itself: still made from the file the Windows folder has now?
+         * (USBTRAY.EXE of Edgeport 3.60 got the USBSHARE.DLL of 4.06) */
+        char b[MAX_PATH]; int k;
+        lstrcpyA(b, full + n + 1);
+        for (k = 0; k < 2; k++) {
+            int l = (int)(k ? GetWindowsDirectoryA(win, MAX_PATH) : GetSystemDirectoryA(win, MAX_PATH));
+            if (l <= 0 || l + lstrlenA(b) + 2 >= MAX_PATH) continue;
+            if (win[l - 1] != '\\') lstrcatA(win, "\\");
+            lstrcatA(win, b);
+            if (GetFileAttributesA(win) != 0xFFFFFFFFUL) break;
+        }
+        if (k == 2 || GetModuleHandleA(b) || !other_orig(win, sd)) { SetLastError(e); return name; }
+        lstrcpyA(full, win);
+    }
     if (!rexl_windows_file(full)) return name;            /* a program's: prepared in place */
     if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
     lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
     miss = GetFileAttributesA(out) == 0xFFFFFFFFUL;
-    if (miss || older_rex(out)) {
-        static char tried[8][16]; static int nt; int i; const char *b = rex_basename(full);
+    if (miss || older_rex(out) || (!cpl_standin(full) && other_orig(full, sd))) {
+        static char tried[8][16], again[8][16]; static int nt, na; int i; const char *b = rex_basename(full);
+        if (!miss) {                                          /* (once in a process: REXLDR may not get it done) */
+            for (i = 0; i < na && i < 8; i++) if (!lstrcmpiA(again[i], b)) break;
+            if (i < na && i < 8) goto have_it;
+            if (lstrlenA(b) < 16) lstrcpyA(again[na++ & 7], b);
+        }
         if (miss) {
             if (!force && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3)) { SetLastError(e); return name; }
             if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || (!foreign_sys(full) && !cpl_standin(full))) { SetLastError(e); return name; }
@@ -4276,6 +4318,7 @@ static const char *winshadow2_a(const char *name, char *out, int force)
         rexc_trace("REXLDR /SHADOW", full, (DWORD)n, 0);
         if (GetFileAttributesA(out) == 0xFFFFFFFFUL) { SetLastError(e); return name; }
     }
+have_it:
     alt_path(out);
     rexc_trace("the prepared copy of a Windows folder file", out, 0, 0);
     SetLastError(e);
