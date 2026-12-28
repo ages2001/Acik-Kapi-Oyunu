@@ -1211,6 +1211,8 @@ static const char *const REX_SHIM_APIS[] = {
     "CreateBitmap", "CreateBitmapIndirect",
     /* batch 27: GM_ADVANCED on Windows 95 / 98 / ME */
     "SetGraphicsMode", "GetGraphicsMode",
+    /* batch 428: names of packages */
+    "ParseApplicationUserModelId", "FormatApplicationUserModelId", "VerifyApplicationUserModelId", "VerifyPackageFamilyName", "PackageNameAndPublisherIdFromFamilyName", "PackageFullNameFromId", "PackageFamilyNameFromId",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

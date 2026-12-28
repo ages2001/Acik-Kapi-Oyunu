@@ -5657,6 +5657,14 @@ CreateBitmapIndirect                     rex_CreateBitmapIndirect
 # shimapi27.c: GM_ADVANCED on Windows 95 / 98 / ME
 SetGraphicsMode                          rex_SetGraphicsMode
 GetGraphicsMode                          rex_GetGraphicsMode
+# shimapi428.c: names of packages
+ParseApplicationUserModelId              rex_ParseApplicationUserModelId
+FormatApplicationUserModelId             rex_FormatApplicationUserModelId
+VerifyApplicationUserModelId             rex_VerifyApplicationUserModelId
+VerifyPackageFamilyName                  rex_VerifyPackageFamilyName
+PackageNameAndPublisherIdFromFamilyName  rex_PackageNameAndPublisherIdFromFamilyName
+PackageFullNameFromId                    rex_PackageFullNameFromId
+PackageFamilyNameFromId                  rex_PackageFamilyNameFromId
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
