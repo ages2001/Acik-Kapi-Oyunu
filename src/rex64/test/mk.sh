@@ -5,3 +5,4 @@ x86_64-w64-mingw32-gcc -O1 -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,st
 clang --target=x86_64-w64-mingw32 -O1 -fms-extensions -Wno-everything -fno-builtin -c test64.c -o $O/test64.o && x86_64-w64-mingw32-gcc -nostdlib -Wl,-e,start -Wl,--subsystem,console -o $O/TEST64.EXE $O/test64.o -lkernel32 -lntdll -lgcc && rm $O/test64.o
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start -Wl,--subsystem,windows -o $O/WIN64.EXE win64.c -luser32 -lgdi32 -lkernel32 -lgcc
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start -Wl,--subsystem,console -o $O/PERF64.EXE perf64.c -lkernel32 -lgcc
+i686-w64-mingw32-gcc -O1 -w -fno-omit-frame-pointer -fno-builtin -s -march=i586 -nostdlib -mno-stack-arg-probe -Wl,-e,_start,--subsystem,console:3.10 -o $O/STATE32.EXE state32.c -lkernel32 -luser32 -lgcc
