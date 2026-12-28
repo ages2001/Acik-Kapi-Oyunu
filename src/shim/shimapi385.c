@@ -187,8 +187,9 @@ REXAPI LONG WINAPI rexd_QuerySecurityPackageInfoW(void *name, void *out) { retur
 /* memory of either side: REXNET's is from the process' heap; the system's may be pages of its own, which only it can free */
 REXAPI LONG WINAPI rexd_FreeContextBuffer(void *p)
 {
-    typedef LONG (WINAPI *P)(void *); FARPROC sys = rexsh_net_host(7, "FreeContextBuffer"); P f;
-    f = (P)(sys && !(rexsh_net_own() && p && HeapValidate(GetProcessHeap(), 0, p)) ? sys : net385("FreeContextBuffer"));
+    typedef LONG (WINAPI *P)(void *); typedef BOOL (WINAPI *HV)(HANDLE, DWORD, LPCVOID); FARPROC sys = rexsh_net_host(7, "FreeContextBuffer"); P f;
+    HV hv = (HV)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "HeapValidate");      /* (not on NT 3.1, which has no SSPI either) */
+    f = (P)(sys && !(rexsh_net_own() && p && hv && hv(GetProcessHeap(), 0, p)) ? sys : net385("FreeContextBuffer"));
     if (!f) f = (P)sys;
     return f ? f(p) : NOFN;
 }
@@ -214,3 +215,35 @@ BOTH(InternetSetCookieExA, (A a, A b, A c, A d, A e5), (a, b, c, d, e5), 1)
 BOTH(InternetSetCookieExW, (A a, A b, A c, A d, A e5), (a, b, c, d, e5), 1)
 BOTH(InternetSetOptionA, (A a, A b, A c, A d), (a, b, c, d), !a)
 BOTH(InternetSetOptionW, (A a, A b, A c, A d), (a, b, c, d), !a)
+
+/* ---- WINHTTP: the user's settings for connections ------------------------------------------
+ * They are the system's, and no handle goes with them: its own function is asked, if it has one.  REXNET's knows the form
+ * Internet Explorer 5 and later keep (Connections\DefaultConnectionSettings); without that the older one counts,
+ * ProxyEnable and ProxyServer (measured on XP: "no proxy, find one yourself" with a proxy entered there). */
+typedef struct { BOOL detect; LPWSTR url, proxy, bypass; } IEPROXY;
+static LPWSTR wide385(HKEY k, const char *n)
+{
+    char a[1024]; DWORD cb = sizeof a - 1, ty = 0; int c; LPWSTR w;
+    if (RegQueryValueExA(k, n, NULL, &ty, (BYTE *)a, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ) || cb >= sizeof a) return NULL;
+    a[cb] = 0; if (!a[0]) return NULL;
+    c = MultiByteToWideChar(CP_ACP, 0, a, -1, NULL, 0); w = (LPWSTR)GlobalAlloc(GMEM_FIXED, (SIZE_T)c * 2); if (w) MultiByteToWideChar(CP_ACP, 0, a, -1, w, c);
+    return w;
+}
+A WINAPI rexn_WinHttpGetIEProxyConfigForCurrentUser(A);
+REXAPI BOOL WINAPI rexd_WinHttpGetIEProxyConfigForCurrentUser(IEPROXY *c)
+{
+    typedef BOOL (WINAPI *P)(IEPROXY *); P f = (P)rexsh_net_host(1, "WinHttpGetIEProxyConfigForCurrentUser"); BOOL r; HKEY k, s; DWORD on = 0, cb = sizeof on, ty = 0; LONG has = 1;
+    if (f) return f(c);
+    r = (BOOL)rexn_WinHttpGetIEProxyConfigForCurrentUser((A)c);
+    if (!r || !c || c->proxy || c->url) return r;
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", 0, KEY_READ, &k) != ERROR_SUCCESS) return r;
+    if (RegOpenKeyExA(k, "Connections", 0, KEY_READ, &s) == ERROR_SUCCESS) { has = RegQueryValueExA(s, "DefaultConnectionSettings", NULL, NULL, NULL, NULL); RegCloseKey(s); }
+    if (has != ERROR_SUCCESS) {
+        if (RegQueryValueExA(k, "ProxyEnable", NULL, &ty, (BYTE *)&on, &cb) == ERROR_SUCCESS && cb >= 1 && on) {
+            c->proxy = wide385(k, "ProxyServer"); if (c->proxy) { c->bypass = wide385(k, "ProxyOverride"); c->detect = FALSE; }
+        }
+        if (!c->proxy) c->url = wide385(k, "AutoConfigURL");
+    }
+    RegCloseKey(k);
+    return r;
+}

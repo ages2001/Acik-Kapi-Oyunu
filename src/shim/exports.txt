@@ -3103,7 +3103,7 @@ WinHttpFreeProxyResult                   rexn_WinHttpFreeProxyResult
 WinHttpFreeProxyResultEx                 rexn_WinHttpFreeProxyResultEx
 WinHttpFreeProxySettings                 rexn_WinHttpFreeProxySettings
 WinHttpGetDefaultProxyConfiguration      rexn_WinHttpGetDefaultProxyConfiguration
-WinHttpGetIEProxyConfigForCurrentUser    rexn_WinHttpGetIEProxyConfigForCurrentUser
+WinHttpGetIEProxyConfigForCurrentUser    rexd_WinHttpGetIEProxyConfigForCurrentUser
 WinHttpGetProxyForUrl                    rexn_WinHttpGetProxyForUrl
 WinHttpGetProxyForUrlEx                  rexn_WinHttpGetProxyForUrlEx
 WinHttpGetProxyForUrlEx2                 rexn_WinHttpGetProxyForUrlEx2
