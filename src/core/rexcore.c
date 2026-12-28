@@ -2869,6 +2869,7 @@ static DWORD run_ldr(const char *verb, const char *arg)
         static int said; int k;
         if (!said) {
             said = 1; k = (int)GetModuleFileNameA(NULL, cmd, MAX_PATH);
+            if (k > 0 && k < MAX_PATH) SetEnvironmentVariableA("REX_EXE", cmd);      /* (its manifest counts for the DLLs, too: REXLDR wants6) */
             while (k > 0 && cmd[k - 1] != '\\') k--;
             if (k > 3) k--;                                    /* (a drive's root keeps its backslash) */
             cmd[k > 0 ? k : 0] = 0;
@@ -6713,6 +6714,26 @@ static int zones_made(const void *sub, int wide)
     rexc_trace("time zones added to the registry", NULL, (DWORD)j, 0);
     return j > 0;
 }
+/* "{...}" in the computer's CLSID, Interface, TypeLib or AppID that only the user has: Windows 2000 shows it there, too */
+static struct { HKEY k; char n; } g_cf[32]; static int g_cfn;
+static LONG class_folder(LONG r, HKEY k, const void *sub, int wide, REGSAM sam, PHKEY out)
+{
+    static const char *const f[] = { "CLSID", "Interface", "TypeLib", "AppID" }; char a[400]; int i;
+    if (!sub || !out || !rexl_pre2k()) return r;
+    if (k == HKEY_CLASSES_ROOT) {
+        if (r != ERROR_SUCCESS) return r;
+        if (wide) { for (i = 0; i < 12 && ((const WCHAR *)sub)[i]; i++) a[i] = (char)((const WCHAR *)sub)[i]; a[i] = 0; } else { lstrcpynA(a, (const char *)sub, 13); }
+        i = rexl_class_folder(a);
+        if (i) { int j; for (j = 0; j < g_cfn && g_cf[j].k != *out; j++) ; if (j == g_cfn) { j = g_cfn < 32 ? g_cfn++ : (int)(GetTickCount() & 31); } g_cf[j].k = *out; g_cf[j].n = (char)(i - 1); }
+        return r;
+    }
+    if (r != ERROR_FILE_NOT_FOUND || (wide ? ((const WCHAR *)sub)[0] : (WCHAR)((const char *)sub)[0]) != '{') return r;
+    for (i = 0; i < g_cfn && g_cf[i].k != k; i++) ;
+    if (i == g_cfn) return r;
+    lstrcpyA(a, "Software\\Classes\\"); lstrcatA(a, f[(int)g_cf[i].n]); lstrcatA(a, "\\"); i = lstrlenA(a);
+    if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a + i, (int)sizeof a - i, NULL, NULL)) return r; } else { if (lstrlenA((const char *)sub) + i >= (int)sizeof a) return r; lstrcpyA(a + i, (const char *)sub); }
+    return RegOpenKeyExA(HKEY_CURRENT_USER, a, 0, sam & ~RX_WOW64_KEYS, out) == ERROR_SUCCESS ? ERROR_SUCCESS : r;
+}
 static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt, REGSAM sam, PHKEY out)
 {
     WCHAR nb[512]; LONG r; const void *name; REGSAM mask;
@@ -6720,7 +6741,7 @@ static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt,
     name = nt9_name(k, sub, wide, nb, 512); mask = pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam;
     r = real(k, name, opt, mask, out);
     if (r == ERROR_FILE_NOT_FOUND && zones_made(name, wide)) r = real(k, name, opt, mask, out);
-    return user_class(r, k, sub, wide, sam, out);
+    return class_folder(user_class(r, k, sub, wide, sam, out), k, sub, wide, sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }

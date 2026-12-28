@@ -1182,12 +1182,45 @@ static void store_put(const char *d, const char *cf)     /* not when the drive i
     if (g_store_move && MoveFileA(d, cf)) return;
     if (!CopyFileA(d, t, FALSE) || !MoveFileA(t, cf)) DeleteFileA(t);      /* (another REXLDR may have been quicker) */
 }
+/* Common controls 6 before Windows XP.  A system with a COMCTL32 5.80 or 5.81 (Internet Explorer 5's, or a set-up's on NT 3.51:
+ * VMware 1.0) keeps it for a program that asks for 6 in its manifest, as REXSHIM makes up for much of the difference; but on NT 3.x,
+ * and for a file that makes a control only 6 has (SysLink: the set-ups of WiX 3.14, Python 3.15's), the runtime's is taken. */
+static int file_names(const char *path, int what)                  /* 0: controls 6 in a manifest, 1: L"SysLink" */
+{
+    static const char A[] = "Microsoft.Windows.Common-Controls"; static const char S[] = "S\0y\0s\0L\0i\0n\0k"; const char *k = what ? S : A; int kn = what ? 13 : (int)sizeof A - 1, r = 0;
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL), m; const char *b, *p, *e; DWORD n; char mf[MAX_PATH + 12];
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL); m = n && n < 0x8000000UL ? CreateFileMappingA(h, NULL, PAGE_READONLY, 0, 0, NULL) : NULL; b = m ? (const char *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : NULL;
+    if (b) for (p = b, e = b + n - (n > 500 ? 500 : n); p < e && !r; p++) {
+        if (*p != *k || memcmp(p, k, (size_t)kn)) continue;
+        if (what) r = 1;
+        else { const char *q; for (q = p; q < p + 400 && *q != '>' && !r; q++) if (q[0] == '"' && q[1] == '6' && q[2] == '.') r = 1; for (q = p; q > b && p - q < 400 && *q != '<' && !r; q--) if (q[0] == '"' && q[1] == '6' && q[2] == '.') r = 1; }
+    }
+    if (b) UnmapViewOfFile((LPVOID)b);
+    if (m) CloseHandle(m);
+    CloseHandle(h);
+    if (!r && !what && lstrlenA(path) + 10 < (int)sizeof mf && lstrcmpiA(path + lstrlenA(path) - 9, ".manifest")) { lstrcpyA(mf, path); lstrcatA(mf, ".manifest"); if (GetFileAttributesA(mf) != 0xFFFFFFFF) r = file_names(mf, 0); }
+    return r;
+}
+static int g_six;                        /* (of the file that is being prepared) */
+static int wants6(const char *file)
+{
+    static char last[MAX_PATH]; static int lr; char x[MAX_PATH]; DWORD v = GetVersion(), n;
+    if (!file || LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)))) return 0;
+    if (!rex_stricmp(last, file)) return lr;
+    rex_strlcpy(last, file, MAX_PATH); lr = 0;
+    if (rexpe_is_dll(file) == 1) { n = GetEnvironmentVariableA("REX_EXE", x, MAX_PATH); if (!n || n >= MAX_PATH) return 0; } else rex_strlcpy(x, file, MAX_PATH);
+    lr = file_names(x, 0) && ((!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3) || file_names(file, 1));
+    if (lr) ldr_trace("REXLDR: common controls 6 asked for", file, 0, 0);
+    return lr;
+}
 /* What the system has of the n-th DLL of ROSRT.INI's list: asked once for all
  * files of a run.  1: the runtime's is to be used; *old: the system has one,
  * too old */
 static int rosrt_use(int n, const char *k, const char *rini, int *old)
 {
     static struct { char asked, use, old; } q[192]; char need[128]; HMODULE m; int use;
+    if (g_six && !rex_stricmp(k, "COMCTL32.DLL")) { *old = GetModuleHandleA(k) != NULL || rexh_has_dll(k); return 1; }
     if (n < 192 && q[n].asked) { *old = q[n].old; return q[n].use; }
     ini_str("copy", k, "", need, sizeof need, rini);
     m = GetModuleHandleA(k);
@@ -1236,6 +1269,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
     char err[200];
     static char done[32][MAX_PATH]; static int ndone;
     if (!file && once(done, 32, &ndone, dir)) return;        /* (only renewed: that was done) */
+    g_six = wants6(file);
     {
         static char keys[4096]; char rdir[MAX_PATH], rini[MAX_PATH], *k, set[32][40], as[160][16]; int nset = -1; long nk, ik;
         /* for a DLL only what it imports: the program's own folder has the rest
@@ -1919,6 +1953,12 @@ static int replace_file(const char *tmp, const char *path)
     MFE mfe = (GetVersion() & 0x80000000UL) ? NULL : (MFE)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
     if (mfe && mfe(tmp, keep_name(path, kn, MAX_PATH) ? kn : path, 1 /* MOVEFILE_REPLACE_EXISTING */)) return 1;   /* (rexkeep.h) */
     SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    {   /* somebody has it open and allows its deletion (WiX's bundles hold the copy of themselves they start so: Python 3.15's
+         * set-up): deleted it would be gone, and nothing could take its place before that one closes it */
+        HANDLE h = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION) return 0;
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    }
     if (!DeleteFileA(path)) return 0;
     return MoveFileA(tmp, path);
 }
@@ -2347,7 +2387,7 @@ static int copy_image(const char *from, const char *to)
     static BYTE b[16384]; HANDLE f, t; DWORD n = 0, w, end = 0, pe, all, k; FILETIME ft; int ok = 0;
     SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL);
     if (rexpe_is_dll(from) == 1) { ok = CopyFileA(from, to, FALSE); SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL); return ok; }
-    f = CreateFileA(from, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    f = CreateFileA(from, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return 0;
     all = GetFileSize(f, NULL);
     if (ReadFile(f, b, 4096, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 24 < n && !memcmp(b + pe, "PE\0\0", 4)) {
