@@ -1609,6 +1609,7 @@ static void ldr_from_registry(void)
  * process it started), and so is Windows 9x, where this was not tried. */
 static int older_rex(const char *f);
 static DWORD run_ldr(const char *verb, const char *arg);
+static int home_path(const char *f, char *out);
 static int own_msi(void);
 static int service_exe(const char *base)
 {
@@ -3045,6 +3046,9 @@ static DWORD run_ldr(const char *verb, const char *arg)
         static int said; int k;
         if (!said) {
             said = 1; k = (int)GetModuleFileNameA(NULL, cmd, MAX_PATH);
+            /* running as a prepared copy (a CD, or a file that was in use): the folder of the product itself. In the copy's folder lie
+             * runtime files that only the copy finds; a DLL prepared on their strength fails in every later process */
+            { char o[MAX_PATH]; if (k > 0 && k < MAX_PATH && home_path(cmd, o)) { lstrcpyA(cmd, o); k = lstrlenA(cmd); } }
             if (k > 0 && k < MAX_PATH) SetEnvironmentVariableA("REX_EXE", cmd);      /* (its manifest counts for the DLLs, too: REXLDR wants6) */
             while (k > 0 && cmd[k - 1] != '\\') k--;
             if (k > 3) k--;                                    /* (a drive's root keeps its backslash) */

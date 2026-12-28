@@ -200,6 +200,7 @@ gptabt user32.lib gdi32.lib
 pgradt user32.lib gdi32.lib
 trsib
 waitall
+sectext user32.lib gdi32.lib
 recommit
 scrtst ole32.lib uuid.lib
 regsec advapi32.lib
