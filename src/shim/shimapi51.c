@@ -747,6 +747,27 @@ void rexsh_link_deleted_w(const WCHAR *file)
         back51(fg);
     }
 }
+/* ... and the folder deleted: its group goes when nothing is left in it (the uninstaller of Inside Out Networks' drivers on NT 3.51 left
+ * an empty "Inside Out Networks Utilities").  Items of the user's own keep it. */
+void rexsh_group_deleted_w(const WCHAR *dir)
+{
+    static const int dirs[] = { 0x02, 0x17 };
+    WCHAR d[MAX_PATH], group[MAX_PATH]; const WCHAR *sub = NULL; char g[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH + 32]; int k; PMDDE dd; HWND fg;
+    if (!dir || is9x51() || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;
+    for (k = 0; k < 2 && !sub; k++) if (rex_SHGetFolderPathW(NULL, dirs[k], NULL, 0, d) == S_OK) sub = below51(dir, d);
+    if (!sub || !sub[0]) return;
+    wcpy51(group, sub, MAX_PATH);
+    for (k = 0; group[k]; k++) if (group[k] == '\\') { if (group[k + 1]) return; group[k] = 0; break; }
+    w2a51(group, tmp, sizeof tmp); arg51(g, sizeof g, tmp);
+    fg = front51();
+    if (pmdde_open(&dd)) {
+        k = pmdde_items(&dd, tmp);
+        if (!k) { wsprintfA(c2, "[DeleteGroup(%s)]", g); k = pmdde_exec(&dd, c2) ? 0 : -2; }
+        rexsh_trace("shell link: folder of a Program Manager group deleted (items left; 0: the group too)", g, (DWORD)k, 0);
+        pmdde_close(&dd);
+        back51(fg);
+    }
+}
 #define REXICON_ONLY2
 #include "../setup/rexicon.h"
 int rexsh_foreign_win(const char *f);                    /* shimapi95.c */

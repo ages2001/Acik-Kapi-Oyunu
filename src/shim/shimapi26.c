@@ -457,11 +457,29 @@ static BOOL rmdir26(const WCHAR *p)
     if (r) { rexsh_lfn_gone(p, 0); rexsh_lfn_dirs(NULL); }
     return r;
 }
-REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { PW(b, d); return rmdir26(b_); }
+void rexsh_group_deleted_w(const WCHAR *dir);                              /* shimapi51.c */
+REXAPI DWORD WINAPI rex_GetLongPathNameW(LPCWSTR s, LPWSTR l, DWORD n);
+/* a folder's whole name, asked before it goes: a relative or an 8.3 one says nothing about whose it was */
+static void whole26(const WCHAR *d, WCHAR *w)
+{
+    WCHAR f[MAX_PATH], *x; DWORD n;
+    w[0] = 0; if (!d || !d[0] || !old26()) return;
+    n = GetFullPathNameW(d, MAX_PATH, f, &x); if (!n || n >= MAX_PATH) return;
+    n = rex_GetLongPathNameW(f, w, MAX_PATH); if (!n || n >= MAX_PATH) lstrcpyW(w, f);
+}
+REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d)
+{
+    BOOL r; WCHAR o[MAX_PATH]; PW(b, d); whole26(b_, o); r = rmdir26(b_);
+    if (r && o[0]) { DWORD e = GetLastError(); rexsh_group_deleted_w(o); SetLastError(e); }
+    return r;
+}
 REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d)
 {
-    WCHAR w[MAX_PATH * 2]; PA(b, d);
-    return rexsh_lfn_active() && b_ && MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2) ? rmdir26(w) : RemoveDirectoryA(b_);
+    BOOL r; WCHAR w[MAX_PATH * 2], o[MAX_PATH]; PA(b, d);
+    o[0] = 0; if (b_ && MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) whole26(w, o);
+    r = rexsh_lfn_active() && b_ && MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2) ? rmdir26(w) : RemoveDirectoryA(b_);
+    if (r && o[0]) { DWORD e = GetLastError(); rexsh_group_deleted_w(o); SetLastError(e); }
+    return r;
 }
 void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
 REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
