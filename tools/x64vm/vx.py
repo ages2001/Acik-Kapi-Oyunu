@@ -8,7 +8,7 @@ by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
        -D DIR=C:\\DEST  a folder      -K "keys"  qmp.py arguments before the picture
     vx.py more NAME [opts] CMD         the same in the machine left on with -k
     vx.py q NAME ...                   qmp.py arguments ; vx.py kill NAME
-Systems: see T.  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
+Systems: see T.  VX_TB=224: room for the code of large programs (LLVM in SYSTEM64's OpenGL does not fit in 64 MB).  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
 """
 import os, sys, subprocess, time, struct, shutil
 VM = os.environ.get('VM', '/home/claude/vm/x64'); SR = '/home/claude/sr'; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = '/tmp/x64'; B = os.path.abspath(HERE + '/../../bin/x86')
@@ -41,7 +41,7 @@ def start(n, cdisk, extra=()):
     c = cfg(n); D = d(n)
     if os.path.exists(D + '/q.sock'): os.unlink(D + '/q.sock')
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
-    cmd = [os.environ.get('VX_QEMU', '/home/claude/vm/x64/qemu/run64.sh' if os.path.exists('/home/claude/vm/x64/qemu/run64.sh') else '/opt/qemu-fpu/run64.sh'), '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=64' % os.environ.get('VX_THREAD', 'multi') if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
+    cmd = [os.environ.get('VX_QEMU', '/home/claude/vm/x64/qemu/run64.sh' if os.path.exists('/home/claude/vm/x64/qemu/run64.sh') else '/opt/qemu-fpu/run64.sh'), '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=%s' % (os.environ.get('VX_THREAD', 'multi'), os.environ.get('VX_TB', '64')) if os.environ.get('VX_SMP') else 'tcg,tb-size=' + os.environ.get('VX_TB', '64'), '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
            '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
            '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
     if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)

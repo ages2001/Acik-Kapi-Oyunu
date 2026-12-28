@@ -267,7 +267,7 @@ SYS(GetTokenInformation)
     typedef BOOL (WINAPI *P)(HANDLE, u32, void*, DWORD, DWORD*); P f = (P)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetTokenInformation"); u32 cl = (u32)ARG(c, 1), have = (u32)ARG(c, 3), n = 0, h32_, h64, k = 0, i, stp = 0; u8 *b, *o = PA(u8, 2); DWORD x; BOOL r;
     if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     if (cl != 1 && cl != 2 && cl != 4 && cl != 5 && cl != 6 && cl != 11) { SetLastError(0); r = f((HANDLE)A32(0), cl, o, have, PA(DWORD, 4)); LE(GetLastError()); RET(r); return; }
-    f((HANDLE)A32(0), cl, 0, 0, &n); if (!n) { LE(GetLastError()); RET(0); return; } b = xalloc(n + 16); if (!f((HANDLE)A32(0), cl, b, n, &x)) { LE(GetLastError()); xfree(b); RET(0); return; }
+    f((HANDLE)A32(0), cl, 0, 0, (DWORD*)&n); if (!n) { LE(GetLastError()); RET(0); return; } b = xalloc(n + 16); if (!f((HANDLE)A32(0), cl, b, n, &x)) { LE(GetLastError()); xfree(b); RET(0); return; }
     if (cl == 2 || cl == 11) { k = *(u32*)b; stp = 4; h32_ = 4 + 8 * k; h64 = 8 + 16 * k; } else if (cl == 1) { k = 1; h32_ = 8; h64 = 16; } else { h32_ = 4; h64 = 8; }
     if (h32_ > n) h32_ = n; if (PA(DWORD, 4)) *PA(DWORD, 4) = h64 + n - h32_; if (have < h64 + n - h32_) { xfree(b); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
     xset(o, 0, h64); xcpy(o + h64, b + h32_, n - h32_);
@@ -296,3 +296,13 @@ static void mod_info(CPU *c)
 }
 SYS(K32GetModuleInformation) { mod_info(c); }
 SYS(GetModuleInformation) { mod_info(c); }
+#define VT_BSTR 8
+/* OLEAUT32's conversions for the variants of x64 programs (dll/oleaut32.c): numbers, dates, strings */
+SYS(RexVarChange)
+{
+    typedef HRESULT (WINAPI *CH)(void*, void*, u32, u16, u16); typedef u16 *(WINAPI *AL)(const void*, u32); typedef u32 (WINAPI *LN)(void*); typedef void (WINAPI *FR)(void*); static HMODULE l; CH ch; AL al; LN ln; FR fr;
+    u32 in[4], out[4], how = (u32)ARG(c, 2), lc = (u32)(ARG(c, 2) >> 32), *st = PA(u32, 3), n; u8 *s = PA(u8, 1), *d = PA(u8, 0); u16 t = (u16)how, v = *(u16*)s; HRESULT r;
+    if (!l) { UINT m = SetErrorMode(1); l = LoadLibraryA("OLEAUT32.DLL"); SetErrorMode(m); } ch = (CH)GetProcAddress(l, "VariantChangeTypeEx"); al = (AL)GetProcAddress(l, "SysAllocStringByteLen"); ln = (LN)GetProcAddress(l, "SysStringByteLen"); fr = (FR)GetProcAddress(l, "SysFreeString");
+    if (!l || !ch || !al || !ln || !fr) { RETS(0x80020005); return; } xcpy(in, s, 16); if (v == VT_BSTR) in[2] = (u32)al((void*)st[2], st[0]); xset(out, 0, 16); r = ch(out, in, lc, (u16)(how >> 16), t); if (v == VT_BSTR) fr((void*)in[2]);
+    xset(d, 0, 24); if (r >= 0) { if (t == VT_BSTR) { n = out[2] ? ln((void*)out[2]) : 0; if (n > 2000) r = 0x8002000A; else { st[1] = n; xcpy(st + 4, (void*)out[2], n); } fr((void*)out[2]); } else xcpy(d, out, 16); } RETS(r);
+}
