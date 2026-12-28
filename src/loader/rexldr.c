@@ -4094,6 +4094,19 @@ shell_ready:
             ldr_trace("REXLDR package -> Windows Installer", margs, 0, 0);
         }
     }
+    {   /* a compiled HTML help file: the system's HH.EXE, else RetroExtender's */
+        static char hargs[1024]; int n = lstrlenA(target); char sys[MAX_PATH], *fp;
+        if (n > 4 && n < 800 && !lstrcmpiA(target + n - 4, ".chm")) {
+            wsprintfA(hargs, "\"%s\"", target);
+            if (SearchPathA(NULL, "hh.exe", NULL, MAX_PATH, sys, &fp) && rexl_windows_file(sys)) {
+                wsprintfA(cmd, "\"%s\" %s", sys, hargs);
+                ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+                if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return 0; }
+            }
+            rex_path_join(instdir, "HH\\HH.EXE", target, MAX_PATH); args = hargs;
+            if (GetFileAttributesA(target) == 0xFFFFFFFFUL) die("RetroExtender's help program (HH\\HH.EXE) is missing.");
+        }
+    }
     {   /* a package of today's Windows (rexpkg.c), or its manifest in a folder that is unpacked already */
         static const char *const px[] = { ".appx", ".msix", ".appxbundle", ".msixbundle", ".eappx", ".emsix", ".eappxbundle", ".emsixbundle", ".app", ".msb" }; const char *b = rex_basename(target), *e = strrchr(b, '.'); int i, pk = 0;
         for (i = 0; e && i < 10; i++) if (!lstrcmpiA(e, px[i])) pk = 1;

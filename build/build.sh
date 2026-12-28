@@ -404,6 +404,12 @@ build_setup() {
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
             file {"$OBJ/nt31-rexnone.obj" "$OBJ/nt31-rexpty.obj"} library user32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
         [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
+        # HH.EXE: compiled HTML help files (src/loader/rexhh.c)
+        wc_cc "src/loader/rexhh.c" >/dev/null
+        cp "$(ver_res HH EXE "RetroExtender: HTML Help" rexhh.rc)" "$OBJ/nt31-HH.res" || fail "nt31 wrc HH"
+        wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-HH.res" name "$BIN/x86/HH.exe" \
+            file {"$OBJ/nt31-rexhh.obj"} library user32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 HH link issue"
+        [ -f "$BIN/x86/HH.exe" ] && say x86 exe "HH.exe"
     fi
 }
 

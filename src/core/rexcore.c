@@ -2205,6 +2205,7 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     /* what scripts call (runtime/cmd: Wine's); CMD itself: shell_line */
     { L"findstr", "CMD\\FINDSTR.EXE", 0 }, { L"taskkill", "CMD\\TASKKILL.EXE", 0 }, { L"tasklist", "CMD\\TASKLIST.EXE", 0 },
     { L"timeout", "CMD\\TIMEOUT.EXE", 0 }, { L"where", "CMD\\WHERE.EXE", 0 }, { L"reg", "CMD\\REG.EXE", 0 },
+    { L"hh", "HH\\HH.EXE", 0 },                                      /* compiled HTML help files (7-Zip's F1) */
     { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
 /* do the arguments of RUNDLL32 / REGSVR32 name a DLL of a program, not of Windows? */

@@ -1,0 +1,171 @@
+hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/hhctrl.ocx, LGPL 2.1 or later
+* hhctrl.rc: a comma less, for binutils' resource compiler.
+* The toolbar and the tree have their pictures from one place (tools/mkhhbmp.py) and with a mask: old common controls know neither
+  an alpha channel nor all of the standard sets.
+* The window has the name "HTML Help" where the file gives none, the ground of dialog boxes, and is no larger than the desktop.
+
+--- a/help.c
++++ b/help.c
+@@ -501,7 +501,7 @@
+     wcex.hInstance      = hhctrl_hinstance;
+     wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
+     wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_SIZEWE);
+-    wcex.hbrBackground  = (HBRUSH)(COLOR_MENU + 1);
++    wcex.hbrBackground  = (HBRUSH)(COLOR_BTNFACE + 1);
+     wcex.lpszMenuName   = NULL;
+     wcex.lpszClassName  = L"HH SizeBar";
+     wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
+@@ -1080,21 +1080,18 @@
+ 
+ static void TB_AddButtonsFromFlags(HHInfo *pHHInfo, TBBUTTON *pButtons, DWORD dwButtonFlags, LPDWORD pdwNumButtons)
+ {
+-    int nHistBitmaps = 0, nStdBitmaps = 0, nHHBitmaps = 0;
++    static HIMAGELIST images; /* RetroExtender: all pictures, with their alpha, on a display of any depth */
+     HWND hToolbar = pHHInfo->WinType.hwndToolBar;
+-    TBADDBITMAP tbAB;
+     DWORD unsupported;
+ 
+-    /* Common bitmaps */
+-    tbAB.hInst = HINST_COMMCTRL;
+-    tbAB.nID = IDB_HIST_LARGE_COLOR;
+-    nHistBitmaps = SendMessageW(hToolbar, TB_ADDBITMAP, 0, (LPARAM)&tbAB);
+-    tbAB.nID = IDB_STD_LARGE_COLOR;
+-    nStdBitmaps = SendMessageW(hToolbar, TB_ADDBITMAP, 0, (LPARAM)&tbAB);
+-    /* hhctrl.ocx bitmaps */
+-    tbAB.hInst = hhctrl_hinstance;
+-    tbAB.nID = IDB_HHTOOLBAR;
+-    nHHBitmaps = SendMessageW(hToolbar, TB_ADDBITMAP, HHTB_NUMBITMAPS, (LPARAM)&tbAB);
++    if (!images)
++    {
++        HBITMAP bmp = LoadImageW(hhctrl_hinstance, MAKEINTRESOURCEW(IDB_HHTOOLBAR), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
++        images = ImageList_Create(24, 24, ILC_COLOR32 | ILC_MASK, HHTB_PRINT + 1, 1);
++        ImageList_AddMasked(images, bmp, RGB(255, 0, 255));
++        DeleteObject(bmp);
++    }
++    SendMessageW(hToolbar, TB_SETIMAGELIST, 0, (LPARAM)images);
+ 
+     *pdwNumButtons = 0;
+ 
+@@ -1108,8 +1105,8 @@
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_EXPAND)
+     {
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_EXPAND, nHHBitmaps + HHTB_EXPAND);
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_CONTRACT, nHHBitmaps + HHTB_CONTRACT);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_EXPAND, HHTB_EXPAND);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_CONTRACT, HHTB_CONTRACT);
+ 
+         if (pHHInfo->WinType.fNotExpanded)
+             pButtons[1].fsState |= TBSTATE_HIDDEN;
+@@ -1118,28 +1115,28 @@
+     }
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_BACK)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_BACK, nHistBitmaps + HIST_BACK);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_BACK, HHTB_BACK);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_FORWARD)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_FORWARD, nHistBitmaps + HIST_FORWARD);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_FORWARD, HHTB_FORWARD);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_STOP)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_STOP, nHHBitmaps + HHTB_STOP);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_STOP, HHTB_STOP);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_REFRESH)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_REFRESH, nHHBitmaps + HHTB_REFRESH);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_REFRESH, HHTB_REFRESH);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_HOME)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_HOME, nHHBitmaps + HHTB_HOME);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_HOME, HHTB_HOME);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_SYNC)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_SYNC, nHHBitmaps + HHTB_SYNC);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_SYNC, HHTB_SYNC);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_OPTIONS)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_OPTIONS, nStdBitmaps + STD_PROPERTIES);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_OPTIONS, HHTB_OPTIONS);
+ 
+     if (dwButtonFlags & HHWIN_BUTTON_PRINT)
+-        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_PRINT, nStdBitmaps + STD_PRINT);
++        TB_AddButton(pButtons, (*pdwNumButtons)++, IDTB_PRINT, HHTB_PRINT);
+ }
+ 
+ static BOOL HH_AddToolbar(HHInfo *pHHInfo)
+@@ -1349,9 +1346,9 @@
+         return FALSE;
+     }
+ 
+-    hImageList = ImageList_Create(16, 16, ILC_COLOR32, 0, HHTV_NUMBITMAPS);
+-    hBitmap = LoadBitmapW(hhctrl_hinstance, MAKEINTRESOURCEW(IDB_HHTREEVIEW));
+-    ImageList_Add(hImageList, hBitmap, NULL);
++    hImageList = ImageList_Create(16, 16, ILC_COLOR32 | ILC_MASK, 0, HHTV_NUMBITMAPS);
++    hBitmap = LoadImageW(hhctrl_hinstance, MAKEINTRESOURCEW(IDB_HHTREEVIEW), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
++    ImageList_AddMasked(hImageList, hBitmap, RGB(255, 0, 255));
+     SendMessageW(hWnd, TVM_SETIMAGELIST, TVSIL_NORMAL, (LPARAM)hImageList);
+ 
+     info->contents.hImageList = hImageList;
+@@ -1584,7 +1581,7 @@
+     wcex.hInstance      = hhctrl_hinstance;
+     wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
+     wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+-    wcex.hbrBackground  = (HBRUSH)(COLOR_MENU + 1);
++    wcex.hbrBackground  = (HBRUSH)(COLOR_BTNFACE + 1);
+     wcex.lpszMenuName   = NULL;
+     wcex.lpszClassName  = L"HH Popup";
+     wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
+@@ -1780,7 +1777,7 @@
+     wcex.hInstance      = hhctrl_hinstance;
+     wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
+     wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
+-    wcex.hbrBackground  = (HBRUSH)(COLOR_MENU + 1);
++    wcex.hbrBackground  = (HBRUSH)(COLOR_BTNFACE + 1);
+     wcex.lpszMenuName   = NULL;
+     wcex.lpszClassName  = L"HH Parent";
+     wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
+@@ -1834,6 +1831,18 @@
+ 
+     caption = info->WinType.pszCaption;
+     if (!*caption) caption = info->pCHMInfo->defTitle;
++    if (!caption || !*caption) caption = L"HTML Help"; /* as Windows names it */
++
++    if (!(dwStyles & WS_CHILD)) /* no larger than the desktop, and on it: 640 x 480 */
++    {
++        RECT wa;
++        if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0))
++            SetRect(&wa, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
++        if ((INT)width > wa.right - wa.left) width = wa.right - wa.left;
++        if ((INT)height > wa.bottom - wa.top) height = wa.bottom - wa.top;
++        if ((INT)x + (INT)width > wa.right) x = wa.right - width;
++        if ((INT)y + (INT)height > wa.bottom) y = wa.bottom - height;
++    }
+ 
+     hWnd = CreateWindowExW(dwExStyles, L"HH Parent", caption, dwStyles, x, y, width, height,
+                            info->WinType.hwndCaller, NULL, hhctrl_hinstance, NULL);
+--- a/hhctrl.rc
++++ b/hhctrl.rc
+@@ -56,7 +56,7 @@
+ {
+     POPUP "" /* Options */
+     {
+-        MENUITEM "", IDTB_EXPAND,
++        MENUITEM "", IDTB_EXPAND
+         MENUITEM "S&ync", IDTB_SYNC
+         MENUITEM "&Back", IDTB_BACK
+         MENUITEM "&Forward", IDTB_FORWARD
+--- a/resource.h
++++ b/resource.h
+@@ -42,6 +42,11 @@
+ #define HHTB_SYNC       3
+ #define HHTB_EXPAND     4
+ #define HHTB_CONTRACT   5
++/* RetroExtender: the pictures of the common controls that the toolbar needs stand behind the own ones (tools/mkwine.sh) */
++#define HHTB_BACK       6
++#define HHTB_FORWARD    7
++#define HHTB_OPTIONS    8
++#define HHTB_PRINT      9
+ #define HHTB_NUMBITMAPS HHTB_CONTRACT
+ 
+ #define MIID_SELECTALL  10

@@ -1001,6 +1001,10 @@ static void post17(RX17_DIB *d)
     }
     unlock17();
 }
+/* is the DC's bitmap (or bm) one of these sections?  GDI's own GetObject says of it what stands behind it, a bitmap of the display's
+ * format: a picture given to a 32-bit section was brought to 16 colours there and went past the section (NT 3.1: every
+ * toolbar with the standard pictures of the common controls was empty; probe ALFTST) */
+int rexsh_is_section(HDC dc, HBITMAP bm) { int r; if (!g_n) return 0; lock17(); r = dc ? by_dc(dc) != NULL : by_bm(bm) != NULL; unlock17(); return r; }
 /* for REXSHIM's own drawing shims (DrawEdge, DrawFrameControl, ...) */
 void *rexsh_dib_pre(HDC dc) { return pre17(dc, NULL); }
 void rexsh_dib_post(void *d) { post17((RX17_DIB *)d); }
