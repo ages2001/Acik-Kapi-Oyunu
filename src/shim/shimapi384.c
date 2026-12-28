@@ -34,7 +34,7 @@ typedef ULONG_PTR A;
 A WINAPI rexn_CertGetCertificateChain(A, A, A, A, A, A, A, A);        /* shimapi180.c: the system's, else REXNET's */
 A WINAPI rexn_CertFreeCertificateChain(A);
 A WINAPI rexn_CertDuplicateCertificateChain(A);
-HMODULE rexsh_net_module(void); int rexsh_oldcrypt(const char *fn); void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+HMODULE rexsh_net_module(void); int rexsh_net_own(void) /* shimapi385.c */; int rexsh_oldcrypt(const char *fn); void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
 typedef struct { DWORD enc; BYTE *data; DWORD n; void *info; HANDLE store; } CERT;       /* CERT_CONTEXT */
 typedef struct { DWORD err, info; } TRUST;
@@ -144,7 +144,7 @@ static OWN *second384(const LIB *sys, const CERT *leaf, LPFILETIME when, HANDLE 
 REXAPI BOOL WINAPI rexd_CertGetCertificateChain(HANDLE engine, const CERT *leaf, LPFILETIME when, HANDLE more, void *para, DWORD flags, void *res, const CHAIN **out)
 {
     BOOL r = (BOOL)rexn_CertGetCertificateChain((A)engine, (A)leaf, (A)when, (A)more, (A)para, flags, (A)res, (A)out); LIB sys; OWN *o; DWORD e, st;
-    if (!r || !out || !*out || !leaf || (A)engine > 1 /* HCCE_LOCAL_MACHINE */ || !host384()) return r;
+    if (!r || !out || !*out || !leaf || (A)engine > 1 /* HCCE_LOCAL_MACHINE */ || !host384() || rexsh_net_own() /* (it was REXNET's) */) return r;
     st = (*out)->t.err;
     if (!(st & ASKS) || (st & (REVOKED | DISTRUSTED))) return r;
     e = GetLastError();

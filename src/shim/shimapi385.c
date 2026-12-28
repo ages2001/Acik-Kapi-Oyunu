@@ -17,6 +17,11 @@
  *     - a program whose file asks for a newer Windows than this one, and
  *     - a program linked with Visual C++ 2015 or later (LLVM's linker says
  *       the same) or in 2016 or later.
+ *     - every program on a system whose web browser control is
+ *       RetroExtender's (COM\IEFRAME.DLL, MSHTML.DLL): it has no Internet
+ *       Explorer or one before 4.0, whose URLMON and WININET cannot serve that
+ *       control (measured on NT 3.51 with Internet Explorer 3: no
+ *       CoInternetCreateSecurityManager, the page stayed white).
  *   Windows Vista and later keep their own always.
  *
  * What does not follow the rest, because it belongs to the system:
@@ -25,7 +30,8 @@
  *   - URLMON: the functions that download are REXNET's; monikers, zones,
  *     protocols of its own and the user agent are Internet Explorer's, which a
  *     program can have as a control in its window (MSHTML).  What the
- *     system's URLMON lacks comes from REXNET.
+ *     system's URLMON lacks comes from REXNET.  Where the control is
+ *     RetroExtender's, all of URLMON is REXNET's.
  *   - cookies and settings for all connections are set on both sides: that
  *     control sees them too.
  *   - ADVAPI32's CryptoAPI: containers of keys stay the system's, a provider
@@ -68,6 +74,21 @@ static int young385(void)
     t = n->FileHeader.TimeDateStamp;
     return t >= 0x5685C180UL /* 1 January 2016 */ && t < 0x80000000UL;
 }
+/* is the web browser control registered here RetroExtender's own? (REXLDR, com_servers: only where the system has none) */
+int rexsh_net_control(void)
+{
+    static int r = -1; HKEY k; char p[MAX_PATH]; DWORD n = sizeof p - 1, ty = 0, e; int i;
+    static const char tail[] = "\\COM\\IEFRAME.DLL";
+    if (r >= 0) return r;
+    if (LOBYTE(LOWORD(GetVersion())) >= 6) return r = 0;
+    e = GetLastError(); p[0] = 0;
+    if (RegOpenKeyExA(HKEY_CLASSES_ROOT, "CLSID\\{8856F961-340A-11D0-A96B-00C04FD705A2}\\InprocServer32", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        if (RegQueryValueExA(k, NULL, NULL, &ty, (BYTE *)p, &n) != ERROR_SUCCESS) n = 0;
+        p[n < sizeof p ? n : sizeof p - 1] = 0; RegCloseKey(k);
+    }
+    i = lstrlenA(p) - (int)(sizeof tail - 1); SetLastError(e);
+    return r = i > 0 && !lstrcmpiA(p + i, tail);
+}
 int rexsh_net_own(void)
 {
     static int own = -1; char p[MAX_PATH], v[32]; DWORD e, n;
@@ -77,7 +98,7 @@ int rexsh_net_own(void)
     /* (the program's own profile first; REXCORE has put its path into the environment, or left there the one of the program before) */
     n = GetEnvironmentVariableA("REX_PROFILE", p, MAX_PATH);
     if (n && n < MAX_PATH) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", v, sizeof v, p);
-    n = !lstrcmpiA(v, "rex") ? 1 : !lstrcmpiA(v, "system") ? 0 : (DWORD)young385();
+    n = !lstrcmpiA(v, "rex") ? 1 : !lstrcmpiA(v, "system") ? 0 : (DWORD)(rexsh_net_control() || young385());
     if (n && !rexsh_net_module()) n = 0;                                    /* (a package without REXNET.DLL) */
     rexsh_trace(n ? "network functions: REXNET.DLL's" : "network functions: the system's", v, n, 0);
     SetLastError(e);

@@ -96,6 +96,7 @@ static HMODULE host182(int dll)
 
 /* the system's own function, or DLL (name NULL) */
 FARPROC rexsh_net_host(int dll, const char *name) { HMODULE h = host182(dll); return !h ? NULL : name ? GetProcAddress(h, name) : (FARPROC)h; }
+int rexsh_net_control(void);            /* the same: RetroExtender's own web browser control */
 int rexsh_net_own(void);                /* shimapi385.c: a program that gets the whole group from REXNET.DLL */
 /* URLMON's functions that download; the others are Internet Explorer's (shimapi385.c) */
 static int loads182(const char *n) { return !strncmp(n, "URLDownloadTo", 13) || !strncmp(n, "URLOpen", 7); }
@@ -106,7 +107,7 @@ FARPROC rexsh_net(int i, const char *name, int dll)
     if (i >= 0 && i < NF && g_f182[i]) return g_f182[i] == NONE182 ? NULL : g_f182[i];
     e = GetLastError();
     if ((dll < D_SECUR32 || (dll == D_SECUR32 && !host182(dll))) && rexsh_net_own()) {
-        f = dll == D_URLMON && !loads182(name) ? rexsh_net_host(dll, name) : NULL;
+        f = dll == D_URLMON && !loads182(name) && !rexsh_net_control() ? rexsh_net_host(dll, name) : NULL;
         if (!f) f = GetProcAddress(net182(), name);
         if (i >= 0 && i < NF) g_f182[i] = f ? f : NONE182;
         SetLastError(e);
@@ -180,7 +181,7 @@ HRESULT rexsh_net_class(REFCLSID c, REFIID i, void **o)
                                    0x7B8A2D94UL, 0x7B8A2D95UL, 0x8F6B0360UL };      /* the protocols, the URL moniker, zone and security manager, gzip filter */
     P f; HMODULE m; int k;
     for (k = 0; k < (int)(sizeof first / sizeof first[0]) && c->Data1 != first[k]; k++) ;
-    if (k == (int)(sizeof first / sizeof first[0]) || host182(2)) return (HRESULT)0x80040154L;   /* REGDB_E_CLASSNOTREG */
+    if (k == (int)(sizeof first / sizeof first[0]) || (host182(2) && !(rexsh_net_own() && rexsh_net_control()))) return (HRESULT)0x80040154L;   /* REGDB_E_CLASSNOTREG */
     m = net182();
     f = m ? (P)GetProcAddress(m, "RexNetGetClassObject") : NULL;
     return f ? f(c, i, o) : (HRESULT)0x80040154L;
