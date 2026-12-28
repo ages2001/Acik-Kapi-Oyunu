@@ -216,7 +216,7 @@ void rexsh_edit_new(HWND h)                                     /* RexCtlFix (sh
  * 23 pixels high, Arial 19; Longboard's address field stayed empty).  Later
  * systems show the line.  The rectangle is given again as much higher as one
  * line needs, above and below. */
-void rexsh_editrect(HWND h, UINT m, LPARAM l)
+void rexsh_editlow(HWND h, UINT m, LPARAM l)
 {
     DWORD v = GetVersion(); RECT r, q; HDC d; HFONT f; HGDIOBJ o; TEXTMETRICA t; int g;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || !l || IsBadReadPtr((void *)l, sizeof r) || !edit404(h)) return;
