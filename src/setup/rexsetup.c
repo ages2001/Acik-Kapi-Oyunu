@@ -457,6 +457,17 @@ static int fat_drive(void)
     }
     return 0;
 }
+/* SETUP.RUN in RetroExtender's folder: its files are being copied.  When Setup is cut off - the power, a restart - it stays,
+ * and REXLDR knows that what it prepared in between has to be prepared again (unfinished(), rexldr.c) */
+static void setup_mark(const char *instdir, int on)
+{
+    char p[MAX_PATH]; HANDLE h; DWORD n;
+    rex_path_join(instdir, "SETUP.RUN", p, MAX_PATH);
+    if (!on) { SetFileAttributesA(p, FILE_ATTRIBUTE_NORMAL); DeleteFileA(p); return; }
+    h = CreateFileA(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    WriteFile(h, "RetroExtender's Setup did not come to its end. Please start it again.\r\n", 71, &n, NULL); FlushFileBuffers(h); CloseHandle(h);
+}
 static int fatwin_step(const char *srcdir, const char *name, int consent)
 {
     char dir[MAX_PATH], exe[MAX_PATH], sys[MAX_PATH], cmd[MAX_PATH + 8], q[1400];
@@ -1425,6 +1436,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     logline("APPID", appId);
     logline("DIR", instdir);     /* first: the reversed walk removes it last */
 
+    if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) setup_mark(instdir, 1);      /* (until all files are there) */
+
     /* copy the package payload (app files + REX runtime shipped in srcdir) */
     {
         char fs[MAX_PATH], fi[MAX_PATH]; LPSTR fp;
@@ -1660,6 +1673,7 @@ bind:
      * is prepared for this system now, not when the first program starts */
     if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) {
         char ldr[MAX_PATH];
+        setup_mark(instdir, 0);
         rex_path_join(instdir, "REXLDR.EXE", ldr, MAX_PATH);
         if (GetFileAttributesA(ldr) != 0xFFFFFFFFUL) {
             rexg_end();                          /* (it has a window of its own) */

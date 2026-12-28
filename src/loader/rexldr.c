@@ -662,6 +662,16 @@ static void prep_ref(const char *instdir, char *out)
  * Windows 95 in QEMU after 22 o'clock, which reads the hour wrongly - kept everything an older REX had prepared: WinRAR
  * went on with the old copy of OLE32.)  1: written / read */
 #define WAY_AT 0x2C
+/* Setup is copying RetroExtender's files, or was cut off while it did (REXSETUP writes SETUP.RUN first and deletes it when
+ * all files are there).  A program prepared in that time gets the number 0: some of the runtime may have been missing
+ * ("The procedure entry point ImageList_GetImageCount could not be located", and it stayed so after Setup had been
+ * repeated).  It is prepared once more as soon as Setup has come to its end. */
+static int unfinished(void)
+{
+    static int r = -1; char p[MAX_PATH], d[MAX_PATH];
+    if (r < 0) { p[0] = 0; GetModuleFileNameA(NULL, p, MAX_PATH); rex_dirname(p, d, MAX_PATH); rex_path_join(d, "SETUP.RUN", p, MAX_PATH); r = GetFileAttributesA(p) != 0xFFFFFFFFUL; }
+    return r;
+}
 static DWORD way_no(void) { const char *c = REX_PREPNO; DWORD v = 0; for (; *c; c++) v = (v << 4) | (DWORD)(*c <= '9' ? *c - '0' : *c - 'A' + 10); return v; }
 static int way_header(const char *file, DWORD access, DWORD *w, int put)
 {
@@ -670,7 +680,7 @@ static int way_header(const char *file, DWORD access, DWORD *w, int put)
     if (ReadFile(h, b, sizeof b, &n, NULL) && n == sizeof b && b[0] == 'M' && b[1] == 'Z' && *(DWORD *)(b + 0x3C) >= WAY_AT + 8) {
         w[0] = *(DWORD *)(b + WAY_AT); w[1] = *(DWORD *)(b + WAY_AT + 4); ok = 1;
         if (put && (w[0] == 0x4E584552UL || (!w[0] && !w[1]))) {
-            w[0] = 0x4E584552UL /* "REXN" */; w[1] = way_no();
+            w[0] = 0x4E584552UL /* "REXN" */; w[1] = unfinished() ? 0 : way_no();
             ok = SetFilePointer(h, WAY_AT, NULL, FILE_BEGIN) == WAY_AT && WriteFile(h, w, 8, &n, NULL) && n == 8;
         }
     }
@@ -683,7 +693,7 @@ static int older_than_shim(const char *file, const char *instdir)
 {
     char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0; DWORD w[2];
     prep_ref(instdir, sh);
-    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] != way_no();
+    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] ? w[1] != way_no() : !unfinished();
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
