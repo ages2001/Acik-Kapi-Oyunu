@@ -23,6 +23,8 @@
 #define IDC_GMODE      1013
 #define IDC_GNOTE      1014
 #define IDC_NETWORK    1015
+#define IDC_DRIVER     1016       /* REXCFG only: the program's own device driver, Windows NT 3.1 (rexdrvr.h) */
+#define IDC_DRVNOTE    1017
 #define IDI_APP        1
 
 #ifndef RC_INVOKED

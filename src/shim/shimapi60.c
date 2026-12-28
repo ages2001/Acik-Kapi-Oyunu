@@ -70,9 +70,10 @@ REXAPI BOOL WINAPI rex_OpenThreadToken(HANDLE thr, DWORD acc, BOOL self, PHANDLE
     SetLastError(ERROR_NO_TOKEN);
     return FALSE;
 }
+BOOL rexsh_adjust490(HANDLE tok, BOOL all, PTOKEN_PRIVILEGES ns, DWORD len, PTOKEN_PRIVILEGES prev, PDWORD ret);
 REXAPI BOOL WINAPI rex_AdjustTokenPrivileges(HANDLE tok, BOOL all, PTOKEN_PRIVILEGES ns, DWORD len, PTOKEN_PRIVILEGES prev, PDWORD ret)
 {
-    if (!is9x60()) return AdjustTokenPrivileges(tok, all, ns, len, prev, ret);
+    if (!is9x60()) return rexsh_adjust490(tok, all, ns, len, prev, ret);       /* shimapi490.c */
     if (prev) {
         if (len < sizeof(DWORD)) { if (ret) *ret = sizeof(DWORD); SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
         prev->PrivilegeCount = 0;

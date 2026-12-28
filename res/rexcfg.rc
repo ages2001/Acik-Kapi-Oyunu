@@ -5,4 +5,5 @@
 
 IDI_APP ICON "REXAPP.ICO"
 
+#define REXCFG_DRIVER 1
 #include "rexdlg.rc"
