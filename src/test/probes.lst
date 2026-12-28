@@ -198,3 +198,4 @@ stdinh
 rmfind
 recommit
 regsec advapi32.lib
+alphacut user32.lib gdi32.lib

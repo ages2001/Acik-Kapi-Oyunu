@@ -1480,11 +1480,33 @@ static int src_alpha12(HDC src, int sx, int sy, int sw, int sh, int w, int h, DW
     all = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)bm.bmWidth * (e - t) * 4);
     if (!all) return 0;
     if (!GetDIBits(src, b, (UINT)(H - e), (UINT)(e - t), all, &bi, DIB_RGB_COLORS)) { free12(all); return 0; }     /* the bottom row first */
+    if (w == sw && h == sh && sx >= 0 && sx + sw <= bm.bmWidth) {        /* as large as it is: whole rows (no two divisions for each point) */
+        for (y = 0; y < h; y++) if (sy + y >= t && sy + y < e) memcpy(out + (SIZE_T)y * w, all + (SIZE_T)(e - 1 - (sy + y)) * bm.bmWidth + sx, (size_t)w * 4); else memset(out + (SIZE_T)y * w, 0, (size_t)w * 4);
+        free12(all);
+        return 1;
+    }
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
         int ix = sx + x * sw / w, iy = sy + y * sh / h;
         out[y * w + x] = (ix >= 0 && iy >= t && ix < bm.bmWidth && iy < e) ? all[(e - 1 - iy) * bm.bmWidth + ix] : 0;
     }
     free12(all);
+    return 1;
+}
+/* Only what can be seen is worked on.  Chrome's updater paints the background of its whole window, 650 x 354 points with an
+ * opacity of 30 %, into the bitmap of a bar of 560 x 30, twice for each step the bar moves: all of the source was read and mixed
+ * first, and on NT 3.51 the bar took 95 % of the processor - the updater's own service did not answer within NT's minute.
+ * Not scaled, both in pixels: the rectangle is cut to the target's clip box before the source is asked for.  0: nothing is to be seen */
+static int cut12(HDC d, int *dx, int *dy, int *dw, int *dh, HDC s, int *sx, int *sy, int *sw, int *sh)
+{
+    RECT c, b; BYTE *bits; int bw, bh, bpp, td, x = *sx, y = *sy, w = *sw, h = *sh; DWORD st;
+    if (*dw != *sw || *dh != *sh || GetMapMode(d) != MM_TEXT || GetMapMode(s) != MM_TEXT || GetClipBox(d, &c) < NULLREGION) return 1;
+    if (rexsh_dib_bits(s, &bits, &bw, &bh, &bpp, &st, &td)) {      /* (a source that is not all there is an error, seen or not) */
+        rexsh_dib_lp(s, &x, &y, &w, &h);
+        if (x < 0 || y < 0 || x + w > bw || y + h > bh) return 1;
+    }
+    SetRect(&b, *dx, *dy, *dx + *dw, *dy + *dh);
+    if (!IntersectRect(&c, &c, &b)) return 0;
+    *sx += c.left - *dx; *sy += c.top - *dy; *dx = c.left; *dy = c.top; *dw = *sw = c.right - c.left; *dh = *sh = c.bottom - c.top;
     return 1;
 }
 /* MSIMG32's function where the system has MSIMG32 (Windows 98): never a
@@ -1577,6 +1599,7 @@ static BOOL WINAPI impl12_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, H
     if (n && !rexsh_dib_emul()) return n(d, dx, dy, dw, dh, s, sx, sy, sw, sh, bf);
     if (dw <= 0 || dh <= 0) return FALSE;
     if (!sca) return TRUE;                               /* nothing to see of it */
+    if (!cut12(d, &dx, &dy, &dw, &dh, s, &sx, &sy, &sw, &sh)) return TRUE;
     /* the source's pixels */
     sp = (DWORD *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)dw * dh * 4);
     if (!sp) return FALSE;
