@@ -16,12 +16,28 @@
 #include "sys/r64sys.h"
 
 /* ---- privileged work for the driver host ---- */
+static HANDLE pdrv; extern int r64_host;
 SYS(RexPriv)
 {
-    static HANDLE h; R64PRIV *q = PA(R64PRIV, 0), t; DWORD n, e = 0;
-    if (!h) { int i; for (i = 0; i < 2; i++) { HANDLE x = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0); if (x != INVALID_HANDLE_VALUE) { h = x; break; } if (i || !drv_service(0)) { trace("no driver REX64.SYS for privileged work (error %d)", GetLastError()); RET(0xC0000034u); return; } } }
+    HANDLE h = pdrv; R64PRIV *q = PA(R64PRIV, 0), t; DWORD n, e = 0;
+    if (!h) { int i; for (i = 0; i < 2; i++) { HANDLE x = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0); if (x != INVALID_HANDLE_VALUE) { h = pdrv = x; r64_host = 1; break; } if (i || !drv_service(0)) { trace("no driver REX64.SYS for privileged work (error %d)", GetLastError()); RET(0xC0000034u); return; } } }
     xcpy(&t, q, sizeof t); if (!DeviceIoControl(h, R64_PRIV, &t, sizeof t, 0, 0, &n, 0)) e = GetLastError(); else xcpy(q, &t, sizeof t);
     RET(!e ? 0 : e == ERROR_PRIVILEGE_NOT_HELD ? 0xC0000061u : e == ERROR_INVALID_FUNCTION ? 0xC0000010u : 0xC000000Du);
+}
+
+/* The usual privileged instructions of a driver (in, out by DX; rdmsr, wrmsr) without the way through its exception handlers: a scan of the PCI
+ * bus is ten thousands of them.  What is refused, and all else, goes that way (drv/host.c). */
+int r64_host; static u32 cf8;
+static u32 priv(R64PRIV *q) { DWORD n; return DeviceIoControl(pdrv, R64_PRIV, q, sizeof *q, 0, 0, &n, 0) ? q->st : 0xC0000001u; }
+int priv_fast(CPU *c)                                           /* 1: done, the instruction is behind us */
+{
+    u8 *p = (u8*)h32(c->rip); u32 n = 0, sz = 4, op, port; R64PRIV q; if ((c->rip >> 32) || !pdrv) return 0; xset(&q, 0, sizeof q); if (*p == 0x66) { sz = 2; n = 1; } op = p[n++];
+    if (op == 0x0F && n == 1 && (p[1] == 0x32 || p[1] == 0x30)) { q.op = p[1] == 0x32 ? PV_RDMSR : PV_WRMSR; q.a = (u32)c->r[RCX]; q.v = (u32)c->r[RAX] | c->r[RDX] << 32; if (priv(&q)) return 0; if (p[1] == 0x32) { c->r[RAX] = (u32)q.v; c->r[RDX] = (u32)(q.v >> 32); } c->rip += 2; return 1; }
+    if (op < 0xEC || op > 0xEF) return 0; if (!(op & 1)) sz = 1; port = (u16)c->r[RDX]; q.size = sz; q.a = port; q.v = sz == 1 ? (u8)c->r[RAX] : sz == 2 ? (u16)c->r[RAX] : (u32)c->r[RAX];
+    /* CF8h is kept and goes out together with the access to CFCh: Windows' own use of the two does not get between */
+    if (port == 0xCF8 && sz == 4) { if (op & 2) cf8 = (u32)c->r[RAX]; else c->r[RAX] = cf8; c->rip += n; return 1; }
+    if (port >= 0xCFC && port + sz <= 0xD00 && (cf8 & 0x80000000u)) { q.op = op & 2 ? PV_PCIW : PV_PCIR; q.a = (cf8 & ~3u) | (port - 0xCFC); } else q.op = op & 2 ? PV_OUT : PV_IN;
+    if (priv(&q)) return 0; if (!(op & 2)) { if (sz == 1) *(u8*)&c->r[RAX] = (u8)q.v; else if (sz == 2) *(u16*)&c->r[RAX] = (u16)q.v; else c->r[RAX] = (u32)q.v; } c->rip += n; return 1;
 }
 
 /* ---- open devices ---- */

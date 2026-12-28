@@ -199,8 +199,9 @@ static void run(THR *t, u64 *ret)
             break;
         case EV_FAULT:
             if (fault(t, c)) break;
-            trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
-            if (r64_trace) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); }
+            if (r64_host && (c->code == 0xC0000096u || (c->code == 0xC0000005u && c->info[1] == ~0ull)) && priv_fast(c)) break;
+            if (!r64_host || c->code != 0xC0000005u || r64_trace > 1) trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
+            if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); }
             raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
             break;
         }
