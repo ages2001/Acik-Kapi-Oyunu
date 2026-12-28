@@ -48,9 +48,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "Shell_NotifyIconA", FX_9X | FX_NT4 }, { "Shell_NotifyIconW", FX_9X | FX_NT4 },          /* hidden icons (shimapi46.c) */
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
     { "SetDIBits", FX_9X }, { "StretchDIBits", FX_9X }, { "SetDIBitsToDevice", FX_9X }, { "CreateDIBitmap", FX_9X }, { "LoadBitmapA", FX_9X }, { "LoadBitmapW", FX_9X },      /* their colours at 16 (shimapi333.c) */
-    { "CreateBitmap", FX_9X }, { "CreateBitmapIndirect", FX_9X },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
+    { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
     { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
+    { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
     { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
     /* where the pattern of an edit field begins (shimapi331.c) */
@@ -94,6 +95,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    /* flags of Windows 7 for looking through a folder (shimapi11.c, shimapi12.c) */
+    { "FindFirstFileExW", FX_NT4 | FX_W2K | FX_XP }, { "FindFirstFileExA", FX_NT4 | FX_W98 | FX_W2K | FX_XP },
+    /* a flag of Windows 7 for new sockets (shimapi183.c) */
+    { "WSASocketA", FX_NT4 | FX_9X | FX_W2K | FX_XP }, { "WSASocketW", FX_NT4 | FX_9X | FX_W2K | FX_XP },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
     { "CryptAcquireContextA", FX_AES }, { "CryptAcquireContextW", FX_AES }, { "CryptContextAddRef", FX_AES }, { "CryptCreateHash", FX_AES }, { "CryptDecrypt", FX_AES },
     { "CryptDeriveKey", FX_AES }, { "CryptDestroyHash", FX_AES }, { "CryptDestroyKey", FX_AES }, { "CryptDuplicateHash", FX_AES }, { "CryptDuplicateKey", FX_AES },

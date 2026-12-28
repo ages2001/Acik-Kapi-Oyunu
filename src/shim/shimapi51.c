@@ -175,9 +175,12 @@ static HRESULT getpath51(L51 *o, WIN32_FIND_DATAW *fdw, WIN32_FIND_DATAA *fda)
 }
 static void setpath51(L51 *o, const WCHAR *p)
 {
-    WCHAR full[MAX_PATH];
+    WCHAR full[MAX_PATH], q[MAX_PATH];
     o->dirty = 1;
     if (!p || !p[0]) { o->path[0] = 0; return; }
+    /* a quoted path loses its quotes, as the shell's SetPath does - before it is made a full one (GoldWave 5.70's set-up:
+     * "C:\users\default\"C:\Program Files\...""; Program Manager's group stayed empty) */
+    if (p[0] == '"') { int n; wcpy51(q, p + 1, MAX_PATH); n = wlen51(q); if (n > 0 && q[n - 1] == '"') q[n - 1] = 0; p = q; }
     full[0] = 0;
     if (is9x51()) {
         char a[MAX_PATH], b[MAX_PATH], *f;
@@ -187,9 +190,7 @@ static void setpath51(L51 *o, const WCHAR *p)
         WCHAR *f;
         if (!GetFullPathNameW(p, MAX_PATH, full, &f)) full[0] = 0;
     }
-    /* a quoted path loses its quotes, as the shell's SetPath does */
     if (!full[0]) wcpy51(full, p, MAX_PATH);
-    if (full[0] == '"') { int n = wlen51(full); memmove(full, full + 1, n * sizeof(WCHAR)); n--; if (n > 0 && full[n - 1] == '"') full[n - 1] = 0; }
     wcpy51(o->path, full, MAX_PATH);
 }
 

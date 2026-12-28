@@ -158,13 +158,13 @@ int rexsh_mono95(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DW
 }
 
 /* CreateBitmap(w, h, 1, 32, ...): what a program asks for that takes the screen for one of 32 bits (shimapi261.c) - a toolbar's own
- * image list does.  Windows 95 / 98 make it, but a bitmap of another format than the display's can neither be drawn into nor shown
+ * image list does (NT 4.0: GoldWave 5.70).  Windows makes it, but a bitmap of another format than the display's can neither be drawn into nor shown
  * there: all toolbar pictures were black.  A section of 32 bits is what the rest of that view consists of. */
 int rexsh_deep_view(void); HBITMAP rexsh_ros_bitmap(int w, int h);
 REXAPI HBITMAP WINAPI rex_CreateBitmap(int w, int h, UINT planes, UINT bpp, const void *bits)
 {
     HBITMAP b; HDC s; BITMAPINFO bi;
-    if (!(GetVersion() & 0x80000000UL) || planes * bpp != 32 || w <= 0 || h <= 0 || w > 8192 || h > 8192 || !rexsh_deep_view() || !(b = rexsh_ros_bitmap(w, h))) return CreateBitmap(w, h, planes, bpp, bits);
+    if (planes * bpp != 32 || w <= 0 || h <= 0 || w > 8192 || h > 8192 || !rexsh_deep_view() || !(b = rexsh_ros_bitmap(w, h))) return CreateBitmap(w, h, planes, bpp, bits);
     if (bits) {
         memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
         s = GetDC(NULL); SetDIBits(s, b, 0, (UINT)h, bits, &bi, DIB_RGB_COLORS); ReleaseDC(NULL, s);
@@ -173,6 +173,6 @@ REXAPI HBITMAP WINAPI rex_CreateBitmap(int w, int h, UINT planes, UINT bpp, cons
 }
 REXAPI HBITMAP WINAPI rex_CreateBitmapIndirect(const BITMAP *b)
 {
-    if (!(GetVersion() & 0x80000000UL) || !b || b->bmPlanes * b->bmBitsPixel != 32) return CreateBitmapIndirect(b);
+    if (!b || b->bmPlanes * b->bmBitsPixel != 32) return CreateBitmapIndirect(b);
     return rex_CreateBitmap(b->bmWidth, b->bmHeight, b->bmPlanes, b->bmBitsPixel, b->bmBits);
 }

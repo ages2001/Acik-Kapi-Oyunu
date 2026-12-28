@@ -655,6 +655,12 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
      * EntryPointNotFoundException without it. */
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0 &&
         (!rexl_strnicmp(name, "FindActCtxSection", 17) || !rexl_strnicmp(name, "QueryActCtx", 11))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    /* SetFileCompletionNotificationModes (Windows Vista): on a system with completion ports of its own, before Vista,
+     * REXSHIM's can only say no (shimapi11.c), and who looks for it asks whether it is there, not what it says.  Steam's
+     * client goes over to the ways of Windows Vista when it finds it, and then its connections never came about (measured
+     * on XP: not one packet left the machine, "Could not connect to the Steam network").  So it is missing there, as it is. */
+    if (r == NULL && ((ULONG_PTR)name >> 16) != 0 && name[0] == 'S' && name[3] == 'F' && !rexl_ncmp(name, "SetFileCompletionNotificationModes") &&
+        !(GetVersion() & 0x80000000UL) && p_GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtSetIoCompletion")) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0) {   /* by name, not ordinal */
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) {

@@ -255,12 +255,12 @@ REXAPI DWORD WINAPI rex_GetCompressedFileSizeW(LPCWSTR path, LPDWORD hi)
     CloseHandle(f);
     return lo;
 }
+void rexsh_find_flags(int *lvl, DWORD *fl);                   /* shimapi11.c */
 REXAPI HANDLE WINAPI rex_FindFirstFileExA(LPCSTR name, int lvl, LPVOID data, int op, LPVOID filt, DWORD fl)
 {
     typedef HANDLE (WINAPI *P)(LPCSTR, int, LPVOID, int, LPVOID, DWORD);
     P h = (P)K32("FindFirstFileExA");
-    (void)lvl; (void)op; (void)filt; (void)fl;
-    if (h) return h(name, lvl, data, op, filt, fl);
+    if (h) { rexsh_find_flags(&lvl, &fl); return h(name, lvl, data, op, filt, fl); }
     return FindFirstFileA(name, (LPWIN32_FIND_DATAA)data);
 }
 REXAPI BOOL WINAPI rex_GetPhysicallyInstalledSystemMemory(ULONGLONG *kb)

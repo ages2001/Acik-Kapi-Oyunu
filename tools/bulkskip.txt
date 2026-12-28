@@ -1043,7 +1043,6 @@ dnsapi.dll     Update_ReplaceAddressRecordsW                no prototype in the 
 dnsapi.dll     Util_IsIp6Running                            no prototype in the headers
 dnsapi.dll     Util_IsRunningOnXboxOne                      no prototype in the headers
 dnsapi.dll     WriteDnsNrptRulesToRegistry                  no prototype in the headers
-dsound.dll     DirectSoundFullDuplexCreate                  no prototype in the headers
 dsound.dll     GetDeviceID                                  no prototype in the headers
 dwmapi.dll     DwmTetherTextContact                         no prototype in the headers
 dwmapi.dll     DwmpAllocateSecurityDescriptor               no prototype in the headers
