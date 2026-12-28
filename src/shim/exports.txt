@@ -5685,6 +5685,8 @@ StgOpenStorageOnILockBytes               rex_StgOpenStorageOnILockBytes
 LoadRegTypeLib                           rexd_LoadRegTypeLib
 # shimapi389.c: FDICopy without a path, for the CABINET.DLL of older systems
 FDICopy                                  rexd_FDICopy
+# shimapi390.c: resources that are too large for the image
+LoadResource                             rex_LoadResource
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

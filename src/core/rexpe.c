@@ -341,6 +341,84 @@ static void pe_slim(PEV *v)
     v->dd[5].VirtualAddress = v->dd[5].Size = 0;
     v->fh->Characteristics |= 0x0001;                          /* IMAGE_FILE_RELOCS_STRIPPED */
 }
+/* A program that carries its files as resources (the set-up that Google Chrome's updater downloads: 443 MB, one resource
+ * of 437) is an image of that size, and no kernel before Windows XP takes one above 256 MB.  Its large resources need no
+ * place in the image: outfile gets everything else, their entries keep their address with REXPE_FAR in it, and
+ * REXSHIM's LoadResource maps them from the original, which lies in _REX (shimapi390.c).  Only where the resource section
+ * comes last or has the relocation table alone behind it. */
+#define THIN_BIG 0x100000UL
+#define THIN_TREE 0x200000UL
+typedef struct { FILE *in; u8 *t; u32 n, rva, raw, rs, end, at, cap; u8 *d; int bad, nfar; } THIN;
+static int thin_put(THIN *t, u32 rva, u32 len)            /* a small one: behind what is there */
+{
+    u32 o = alignup(t->at, 16);
+    if (rva < t->rva || rva - t->rva > t->rs || len > t->rs - (rva - t->rva)) return 0;
+    if (o + len + 16 > t->cap) { u32 c = (o + len + 16) * 2; u8 *b = (u8 *)realloc(t->d, c); if (!b) return 0; memset(b + t->cap, 0, c - t->cap); t->d = b; t->cap = c; }
+    if (fseek(t->in, (long)(t->raw + (rva - t->rva)), SEEK_SET) || fread(t->d + o, 1, len, t->in) != len) return 0;
+    t->at = o + len;
+    return (int)(t->rva + o);
+}
+static void thin_walk(THIN *t, u32 dir, int level, int put)  /* put 0: how far the tree goes; 1: the data */
+{
+    u32 k, n;
+    if (level > 3 || dir + 16 > t->n) { t->bad = 1; return; }
+    n = (u32)*(u16 *)(t->t + dir + 12) + *(u16 *)(t->t + dir + 14);
+    if (n > (t->n - dir - 16) / 8) { t->bad = 1; return; }
+    if (dir + 16 + 8 * n > t->end) t->end = dir + 16 + 8 * n;
+    for (k = 0; k < n && !t->bad; k++) {
+        u32 nm = *(u32 *)(t->t + dir + 16 + 8 * k), to = *(u32 *)(t->t + dir + 20 + 8 * k);
+        if (nm & 0x80000000UL) { nm &= 0x7FFFFFFFUL; if (nm + 2 > t->n || nm + 2 + 2 * (u32)*(u16 *)(t->t + nm) > t->n) { t->bad = 1; return; } if (nm + 2 + 2 * (u32)*(u16 *)(t->t + nm) > t->end) t->end = nm + 2 + 2 * (u32)*(u16 *)(t->t + nm); }
+        if (to & 0x80000000UL) { thin_walk(t, to & 0x7FFFFFFFUL, level + 1, put); continue; }
+        if (to + 16 > t->n) { t->bad = 1; return; }
+        if (to + 16 > t->end) t->end = to + 16;
+        if (put) {
+            u32 *e = (u32 *)(t->d + to); int r;
+            if (e[0] >= REXPE_FAR) { t->bad = 1; return; }
+            if (e[1] >= THIN_BIG) { e[0] |= REXPE_FAR; t->nfar++; }
+            else if (e[1]) { r = thin_put(t, e[0], e[1]); if (!r) { t->bad = 1; return; } ((u32 *)(t->d + to))[0] = (u32)r; }
+        }
+    }
+}
+int rexpe_thin(const char *infile, const char *outfile, unsigned long max)
+{
+    PEV v; THIN t; SECH *r, *l = NULL; FILE *of = NULL; u8 *cb = NULL; u32 k, n, raw, va; int ok = 0, i, ri;
+    if (!max || pe_open2(infile, &v, NULL, 0, 1) != REXPE_OK) return 0;
+    memset(&t, 0, sizeof t);
+    ri = v.nsec - 1;
+    if (v.is64 || !v.lf || *(u32 *)(v.opt + v.sizeofimage_off) <= (u32)max || v.nrva <= 5 || v.nsec < 2) goto done;
+    if (v.dd[5].VirtualAddress && v.sec[ri].VirtualAddress == v.dd[5].VirtualAddress) l = &v.sec[ri--];
+    r = &v.sec[ri];
+    if (r->VirtualAddress != v.dd[2].VirtualAddress || !r->SizeOfRawData || r->PointerToRawData + r->SizeOfRawData > (u32)v.size) goto done;
+    for (i = 0; i < ri; i++) if (v.sec[i].VirtualAddress > r->VirtualAddress || (v.sec[i].SizeOfRawData && v.sec[i].PointerToRawData + v.sec[i].SizeOfRawData > r->PointerToRawData)) goto done;
+    t.in = v.lf; t.rva = r->VirtualAddress; t.raw = r->PointerToRawData; t.rs = r->SizeOfRawData; t.n = t.rs < THIN_TREE ? t.rs : THIN_TREE;
+    t.t = (u8 *)malloc(t.n); cb = (u8 *)malloc(0x10000);
+    if (!t.t || !cb || fseek(v.lf, (long)t.raw, SEEK_SET) || fread(t.t, 1, t.n, v.lf) != t.n) goto done;
+    thin_walk(&t, 0, 1, 0);
+    if (t.bad) goto done;
+    t.cap = t.end + 0x10000; t.d = (u8 *)calloc(1, t.cap); if (!t.d) goto done;
+    memcpy(t.d, t.t, t.end); t.at = t.end;
+    thin_walk(&t, 0, 1, 1);
+    if (t.bad || !t.nfar) goto done;
+    /* the headers: this section shorter, the relocations behind it */
+    raw = alignup(t.at, v.filealign); va = r->VirtualAddress + alignup(t.at, v.secalign); k = l ? l->PointerToRawData : 0;
+    r->VirtualSize = t.at; r->SizeOfRawData = raw; v.dd[2].Size = t.at;
+    if (l) { l->PointerToRawData = r->PointerToRawData + raw; l->VirtualAddress = v.dd[5].VirtualAddress = va; va += alignup(l->VirtualSize > l->SizeOfRawData ? l->VirtualSize : l->SizeOfRawData, v.secalign); }
+    if (va > (u32)max) goto done;
+    *(u32 *)(v.opt + v.sizeofimage_off) = va; *(u32 *)(v.opt + 64) = 0; v.dd[4].VirtualAddress = v.dd[4].Size = 0;      /* (check sum, signature: the original's) */
+    of = fopen(outfile, "wb"); if (!of) goto done;
+    n = v.sizeofheaders < (u32)v.size ? v.sizeofheaders : (u32)v.size;
+    ok = fwrite(v.base, 1, n, of) == n && !fseek(v.lf, (long)n, SEEK_SET);
+    for (; ok && n < t.raw; n += i) { i = (int)(t.raw - n > 0x10000 ? 0x10000 : t.raw - n); ok = fread(cb, 1, (size_t)i, v.lf) == (size_t)i && fwrite(cb, 1, (size_t)i, of) == (size_t)i; }
+    ok = ok && fwrite(t.d, 1, t.at, of) == t.at && put_zero(of, raw - t.at);
+    if (ok && l) {
+        ok = !fseek(v.lf, (long)k, SEEK_SET);
+        for (n = 0; ok && n < l->SizeOfRawData; n += i) { i = (int)(l->SizeOfRawData - n > 0x10000 ? 0x10000 : l->SizeOfRawData - n); ok = fread(cb, 1, (size_t)i, v.lf) == (size_t)i && fwrite(cb, 1, (size_t)i, of) == (size_t)i; }
+    }
+done:
+    if (of && fclose(of)) ok = 0;
+    free(t.t); free(t.d); free(cb); pe_close(&v);
+    return ok;
+}
 static void (*g_progress)(long, long);
 void rexpe_set_progress(void (*fn)(long done, long total)) { g_progress = fn; }
 static void (*g_note)(const char *, const char *);

@@ -32,6 +32,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ReadFile", FX_NT4 | FX_W2K | FX_XP },
     /* adds into *hash without a look at the pointer: Firefox 115 passes none and ended in its first LoadLibrary (measured: NT 3.51, NTDLL+17F25; shimapi4.c) */
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
+    { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
     { "WaitForMultipleObjects", FX_NT31 }, { "MsgWaitForMultipleObjects", FX_NT31 },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has

@@ -2374,7 +2374,7 @@ static void long_name(char *path, char *alt)
 }
 static int prep_locked(const char *instdir, const char *arg)
 {
-    char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH];
+    char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH], thin[MAX_PATH];
     char prof[MAX_PATH], app[MAX_PATH], err[200], busy[MAX_PATH], alt[14], *fp;
     rex_tier_t tier = rex_detect_tier();
     int rc, is9x = (GetVersion() & 0x80000000UL) != 0, renew = 0, again = 0, bare = 0;
@@ -2498,7 +2498,18 @@ again:
         /* the largest image of the kernels before Windows XP (rexpe.c pe_slim; read in NT 3.1's) */
         { DWORD v = GetVersion(); rexpe_set_maximage(!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) ? 0x10000000UL : 0); }
     }
-    rc = patch_one(renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    /* a program too large for this kernel because of its resources: without the large ones, which stay in the original (rexpe_thin) */
+    thin[0] = 0;
+    if (!is9x && !rexpe_is_dll(path)) {
+        DWORD v = GetVersion(); char b2[MAX_PATH];
+        rex_path_join(bdir, base, b2, MAX_PATH); rexl_mark83(b2, "TH", thin, MAX_PATH);
+        if (thin[0] && (LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) && rexpe_thin(renew ? backup : path, thin, 0x10000000UL)) {
+            ldr_trace("REXLDR: larger than this Windows takes - the large resources stay in the original", path, 0, 0);
+            rexpe_set_keeptail(0); rexpe_set_again(0);
+        } else { if (thin[0]) DeleteFileA(thin); thin[0] = 0; }
+    }
+    rc = patch_one(thin[0] ? thin : renew ? backup : path, tmp, g_prep_ini, instdir, dir, g_prep_force, g_prep_auto, g_prep_set ? g_prep_uni : is9x, tier, err, sizeof err);
+    if (thin[0]) DeleteFileA(thin);
     g_nopeb = 0;
     rexpe_set_keeptail(0); rexpe_set_again(0); rexpe_set_base(0); rexpe_set_maximage(0);
     if (renew && rc != REXPE_OK) {                            /* the long way */
