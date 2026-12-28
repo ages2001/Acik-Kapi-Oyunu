@@ -1624,12 +1624,43 @@ static int table9_17(HDC dc, HBITMAP bm, BITMAPINFO *bi)
     }
     return b.bmHeight;
 }
+/* The same question for 16 and 32 bits: the first call (biBitCount 0) answers "BI_BITFIELDS" as Windows NT does, but the second,
+ * which has to give the masks, answers 0 and writes rubbish into them (PICDIB, measured on 98).  StretchDIBits then draws
+ * nothing: Mozilla's set-ups, which draw a section's memory with that header, showed what the new bitmap's memory held. */
+static int okmasks17(const DWORD *m, int bpp)
+{
+    DWORD a = m[0] | m[1] | m[2]; int i;
+    if (!m[0] || !m[1] || !m[2] || (m[0] & m[1]) || (m[1] & m[2]) || (m[0] & m[2]) || (bpp == 16 && (a >> 16))) return 0;
+    for (i = 0; i < 3; i++) { DWORD v = m[i]; while (!(v & 1)) v >>= 1; if (v & (v + 1)) return 0; }      /* (one run of bits each) */
+    return 1;
+}
+static int masks9_17(HDC dc, HBITMAP bm, BITMAPINFO *bi)
+{
+    DIBSECTION ds; DWORD *q = (DWORD *)((BYTE *)bi + sizeof(BITMAPINFOHEADER)), m[3]; int bpp = bi->bmiHeader.biBitCount, got, sec; BF17 b; void *t; LONG w = bi->bmiHeader.biWidth > 0 ? bi->bmiHeader.biWidth : 1, h;
+    memset(&ds, 0, sizeof ds); got = GetObjectA(bm, sizeof ds, &ds);
+    if (!got && !GetObjectA(bm, sizeof ds.dsBm, &ds.dsBm)) return 0;
+    sec = got == (int)sizeof ds && ds.dsBm.bmBits;
+    if (bpp == 32) { m[0] = 0xFF0000UL; m[1] = 0x00FF00UL; m[2] = 0x0000FFUL; } else { m[0] = 0x7C00; m[1] = 0x03E0; m[2] = 0x001F; }
+    if (bi->bmiHeader.biCompression == BI_BITFIELDS) {
+        if (sec && ds.dsBm.bmBitsPixel == bpp) { if (okmasks17(ds.dsBitfields, bpp)) memcpy(m, ds.dsBitfields, sizeof m); }
+        else if (!sec && (t = HeapAlloc(GetProcessHeap(), 0, ((DWORD)w * bpp + 31) / 32 * 4 + 64)) != NULL) {
+            memset(&b, 0, sizeof b); b.bi.bmiHeader = bi->bmiHeader; b.bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); b.bi.bmiHeader.biHeight = ds.dsBm.bmHeight; b.bi.bmiHeader.biClrUsed = 0;
+            if (r_GetDIBits(dc, bm, 0, 1, t, &b.bi, DIB_RGB_COLORS) > 0 && okmasks17((DWORD *)b.bi.bmiColors, bpp)) memcpy(m, b.bi.bmiColors, sizeof m);
+            HeapFree(GetProcessHeap(), 0, t);
+        }
+        memcpy(q, m, sizeof m);
+    }
+    h = bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight; bi->bmiHeader.biSizeImage = ((DWORD)w * bpp + 31) / 32 * 4 * (DWORD)h;
+    return ds.dsBm.bmHeight;
+}
 REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use)
 {
     RX17_DIB *d = NULL; int r, H, td = 0, sel = 0; BF17 b;
     real17();
     if (bi && !bits && r_GetDIBits && (GetVersion() & 0x80000000UL) && use == DIB_RGB_COLORS && bi->bmiHeader.biSize == sizeof(BITMAPINFOHEADER) &&
         (bi->bmiHeader.biBitCount == 1 || bi->bmiHeader.biBitCount == 4 || bi->bmiHeader.biBitCount == 8)) return table9_17(dc, bm, bi);
+    if (bi && !bits && r_GetDIBits && (GetVersion() & 0x80000000UL) && use == DIB_RGB_COLORS && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) &&
+        (bi->bmiHeader.biBitCount == 16 || bi->bmiHeader.biBitCount == 32) && (bi->bmiHeader.biCompression == BI_RGB || bi->bmiHeader.biCompression == BI_BITFIELDS)) return masks9_17(dc, bm, bi);
     /* Windows 95 gives a top-down DIB of 8 bits and less the colour table of whatever call came before, and fits the pixels
      * to that; bottom-up ones are right (ALPTEST, measured on 95 RTM with the VGA driver).  The image lists of COMCTL32
      * read an icon's mask top-down: it came out inverted or empty, WinRAR's toolbar and file list had stripes for pictures.
