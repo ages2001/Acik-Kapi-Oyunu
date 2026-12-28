@@ -288,6 +288,12 @@ SYS(GetCommandLineA)
     RET((u32)a);
 }
 
+/* REX64_WATCH=1: every 10 seconds the trace says what each thread is doing (for programs that hang) */
+static DWORD WINAPI watch(void *p)
+{
+    THR *t; (void)p;
+    for (;;) { Sleep(10000); EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) { u32 *sp = (u32*)(u32)t->c->r[RSP], i, n = 0; char b[400]; int k = 0; b[0] = 0; for (i = 0; i < 1500 && n < 14 && (u32)(sp + i) < t->stktop; i += 2) { MOD *m = sp[i + 1] ? 0 : mod_byaddr(sp[i]); if (m && sp[i] - (u32)m->base > 0x1000 && sp[i] > 0x10000) { k += fmt(b + k, sizeof b - k, " %s+%x", m->name, sp[i] - (u32)m->base); n++; } } trace("WATCH thread %x: %d calls, in %s(%I, %I, %I), depth %d:%s", t->tid, t->calls, t->api ? t->api->name : "-", t->c->r[RCX], t->c->r[RDX], t->c->r[R8], t->depth, b); } LeaveCriticalSection(&r64_cs); }
+}
 /* ---- command line: REX64 [/T] [/I] PROGRAM.EXE arguments... ---- */
 void __cdecl r64_start(void)
 {
@@ -327,6 +333,7 @@ void __cdecl r64_start(void)
     peb_modules();
     trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
+    { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }
     mod_thread(DLL_PROCESS_ATTACH);
     r = gcall(r64_main->entry, r64_peb, 0, 0, 0);
     c_exit: { CPU *c = t->c; c->r[RCX] = r; sys_ExitProcess(c); goto c_exit; }

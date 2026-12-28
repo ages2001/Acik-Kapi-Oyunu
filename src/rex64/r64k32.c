@@ -10,18 +10,19 @@
 #define LE(e) lasterr(e)
 void *k32(const char *n) { HMODULE h = GetModuleHandleA("KERNEL32.DLL"); return (void*)GetProcAddress(h, n); }
 
-/* ---- heap: blocks of an x64 program begin at a multiple of 16, those of 32-bit Windows at one of 8 ----
+/* (KERNEL32.DLL's own 64-bit code gives out the small blocks and calls these for the others: dll/heap.c)
+   ---- heap: blocks of an x64 program begin at a multiple of 16, those of 32-bit Windows at one of 8 ----
    block = Windows' block + 8 or + 16; the 8 bytes before it: a mark and the distance */
 #define MARK 0x34365852u
 static void *hmake(u8 *p) { u8 *q; if (!p) return 0; q = (u8*)(((u32)p + 16) & ~15u); ((u32*)q)[-2] = MARK; ((u32*)q)[-1] = q - p; return q; }
 static u32 hdist(u32 q) { return (q & 15) == 0 && ((u32*)q)[-2] == MARK ? ((u32*)q)[-1] : 0; }
 static u32 hflags(u32 f) { return f & (HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY | HEAP_REALLOC_IN_PLACE_ONLY); }         /* (failure is reported by 0, not by an exception) */
-SYS(HeapAlloc)
+SYS(RexHeapAlloc)
 {
     u64 n = ARG(c, 2); void *p = n > 0x7ffe0000u ? 0 : HeapAlloc((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (u32)n + 16);
     if (!p) LE(ERROR_NOT_ENOUGH_MEMORY); RET((u32)hmake(p));
 }
-SYS(HeapReAlloc)
+SYS(RexHeapReAlloc)
 {
     u64 n = ARG(c, 3); u32 q = A32(2), d = q ? hdist(q) : 0, f = hflags((u32)ARG(c, 1)), old; HANDLE h = (HANDLE)A32(0); u8 *p, *r;
     if (!q || n > 0x7ffe0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
@@ -33,15 +34,16 @@ SYS(HeapReAlloc)
     if ((f & HEAP_ZERO_MEMORY) && (u32)n > old) xset(r + old, 0, (u32)n - old);
     ((u32*)r)[-2] = MARK; ((u32*)r)[-1] = r - p; RET((u32)r);
 }
-SYS(HeapFree)
+SYS(RexHeapFree)
 {
     u32 q = A32(2), d; if (!q) { RET(1); return; } d = hdist(q); if (d) ((u32*)q)[-2] = 0;
     if (HeapFree((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (void*)(q - d))) RET(1); else { LE(GetLastError()); RET(0); }
 }
-SYS(HeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 16 bytes more are ours */ RET(d ? n - 16 : n); } }
+SYS(RexHeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 16 bytes more are ours */ RET(d ? n - 16 : n); } }
 /* (NT 3.1 has none of the next three) */
-SYS(HeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; BOOL (WINAPI *p)(HANDLE, DWORD, const void*) = k32("HeapValidate"); RET(p ? p((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0) : 1); }
-SYS(HeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
+SYS(RexHeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; BOOL (WINAPI *p)(HANDLE, DWORD, const void*) = k32("HeapValidate"); RET(p ? p((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0) : 1); }
+SYS(RexHeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
+SYS(RexHeapDestroy) { BOOL r = HeapDestroy((HANDLE)A32(0)); if (!r) LE(GetLastError()); RET(r); }
 SYS(HeapSetInformation) { RET(1); }                             /* a hint: low fragmentation, end at corruption */
 SYS(HeapQueryInformation) { u32 *p = PA(u32, 2); if (ARG(c, 3) >= 4 && p) { *p = 0; if (ARG(c, 4)) *PA(u64, 4) = 4; RET(1); } else { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); } }
 static void hlock(CPU *c, const char *n) { BOOL (WINAPI *p)(HANDLE) = k32(n); if (p) { RET(p((HANDLE)A32(0))); } else { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); } }
@@ -255,3 +257,5 @@ SYS(NtQueryInformationFile)
     LONG (WINAPI *p)(HANDLE, void*, void*, u32, u32) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationFile"); u32 io[2] = { 0, 0 }; u64 *o = PA(u64, 1); LONG r;
     r = p((HANDLE)A32(0), io, PA(void, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (o) { *(u32*)o = io[0]; o[1] = io[1]; } RETS(r);
 }
+SYS(RexMultiByteToWideChar) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), PA(char, 2), (int)ARG(c, 3), PA(WCHAR, 4), (int)ARG(c, 5)); LE(GetLastError()); RETS(r); }
+SYS(RexWideCharToMultiByte) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), PA(WCHAR, 2), (int)ARG(c, 3), PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); RETS(r); }

@@ -8,4 +8,4 @@
 #include <windows.h>
 #include "rexuniapis.h"
 #include "rexhost.h"
-int r64_lacks(const char *dll, const char *fn) { return rexh_lacks(dll, fn, 0); }
+int r64_lacks(const char *dll, const char *fn) { static int no = -1; char b[4]; if (no < 0) no = GetEnvironmentVariableA("REX64_NOLACK", b, 4) != 0; return no ? 0 : rexh_lacks(dll, fn, 0); }

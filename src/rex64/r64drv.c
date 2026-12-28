@@ -93,7 +93,7 @@ static u32 want(R64RUN *q, u64 at, u32 err)
     q->write = p == PAGE_READWRITE || p == PAGE_EXECUTE_READWRITE || p == PAGE_WRITECOPY || p == PAGE_EXECUTE_WRITECOPY;
     if ((err & 2) && !q->write) return 0xC0000005u;
     lo = h & ~0xffffu; hi = lo + 0x10000; if (lo < (u32)m.BaseAddress) lo = (u32)m.BaseAddress; if (hi > (u32)m.BaseAddress + m.RegionSize) hi = (u32)m.BaseAddress + m.RegionSize;
-    q->host = lo; q->guest = at - (h - lo); q->npages = (hi - lo) >> 12; bits[lo >> 21] |= 1u << (lo >> 16 & 31); return 0;
+    q->host = lo; q->guest = at - (h - lo); q->npages = (hi - lo) >> 12; __sync_fetch_and_or(&bits[lo >> 21], 1u << (lo >> 16 & 31)); return 0;
 }
 int drv_run(CPU *c)
 {
