@@ -749,6 +749,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
 }
 #define REXICON_ONLY2
 #include "../setup/rexicon.h"
+int rexsh_foreign_win(const char *f);                    /* shimapi95.c */
 int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
 static void progman51(L51 *o, const WCHAR *file)
 {
@@ -780,6 +781,10 @@ static void progman51(L51 *o, const WCHAR *file)
     w2a51(o->path, v->tmp, MAX_PATH);
     if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     if (strchr(v->tmp, ' ')) wsprintfA(v->tgt, "\"%s\"", v->tmp); else strcpy(v->tgt, v->tmp);
+    /* a product's program in the Windows folder is not prepared there: through REXLDR, which runs its own copy (UsbTray.exe of
+     * Inside Out Networks in SYSTEM32: Windows NT 3.51 runs it as it is, but has no place for its only surface, the tray icon) */
+    if (rexsh_foreign_win(v->tmp) && GetEnvironmentVariableA("REX_LDR", v->ar, MAX_PATH) && rex_GetShortPathNameA(v->ar, v->cmdraw, MAX_PATH) && v->cmdraw[0]
+        && !strchr(v->cmdraw, ' ') && lstrlenA(v->cmdraw) + lstrlenA(v->tgt) + 2 < MAX_PATH) { lstrcatA(v->cmdraw, " "); lstrcatA(v->cmdraw, v->tgt); lstrcpyA(v->tgt, v->cmdraw); }
     w2a51(o->args, v->ar, sizeof v->ar);
     if (v->ar[0]) wsprintfA(v->cmdraw, "%s %s", v->tgt, v->ar); else strcpy(v->cmdraw, v->tgt);
     arg51(v->cmd, sizeof v->cmd, v->cmdraw);

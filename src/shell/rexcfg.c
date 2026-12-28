@@ -20,6 +20,7 @@
  * registry I/O live in rexcompat.c and are shared with REXPROP.
  */
 #include <windows.h>
+#include "rexlegacy.h"
 #include <string.h>
 #include "rex.h"
 #include "rexstr.h"
@@ -59,7 +60,7 @@ static int pick_program(char *out)
         LPARAM lCustData; void *lpfnHook; LPCSTR lpTemplateName;
     } OFN;
     typedef BOOL (WINAPI *P)(OFN *);
-    HMODULE m = LoadLibraryA("COMDLG32.DLL");
+    HMODULE m = rexl_syslib("COMDLG32.DLL");
     P get = m ? (P)GetProcAddress(m, "GetOpenFileNameA") : NULL;
     OFN o;
     out[0] = 0;

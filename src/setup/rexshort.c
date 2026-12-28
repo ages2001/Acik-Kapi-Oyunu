@@ -3,6 +3,7 @@
  * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <windows.h>
+#include "rexlegacy.h"
 #include <ddeml.h>
 #include "rexshort.h"
 
@@ -80,7 +81,7 @@ static int shell_dir(int csidl, const char *reg, char *out)
     typedef HRESULT (WINAPI *PFN_SGSFL)(HWND, int, LPITEMIDLIST *);
     typedef BOOL    (WINAPI *PFN_SGPFI)(LPCITEMIDLIST, LPSTR);
     typedef HRESULT (WINAPI *PFN_SGM)(LPMALLOC *);
-    HMODULE sh = LoadLibraryA("SHELL32.DLL");
+    HMODULE sh = rexl_syslib("SHELL32.DLL");
     char tmp[MAX_PATH];
     int ok = 0;
     if (sh) {

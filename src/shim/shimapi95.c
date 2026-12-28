@@ -169,6 +169,12 @@ static int foreign95(const char *f)
     CloseHandle(h);
     return r;
 }
+/* f lies in the Windows folder and is made for a later Windows: a product's program among the system's (links to it: shimapi51.c) */
+int rexsh_foreign_win(const char *f)
+{
+    char win[MAX_PATH]; int wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    return nt3x95() && wl > 0 && wl < MAX_PATH && lstrlenA(f) > wl && f[wl] == '\\' && !nicmpa95(f, win, wl) && foreign95(f);
+}
 static int shadow95(const char *f, char *out)                    /* out: MAX_PATH */
 {
     char ldr[MAX_PATH]; const char *b; char *q; DWORD code;

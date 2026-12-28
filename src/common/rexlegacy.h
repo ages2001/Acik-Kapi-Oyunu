@@ -170,6 +170,25 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     return r;
 }
 
+/* A library of the system for RetroExtender's own programs.  They stand in the
+ * folder that holds the runtime for other programs (COMCTL32.DLL, SHLWAPI.DLL,
+ * MSVCRT.DLL: made for later systems, prepared only when REXLDR puts them
+ * beside a program), and Windows looks for the imports of its own libraries
+ * there first.  Seen on NT 3.51: REXCFG, COMDLG32 -> that COMCTL32 ->
+ * "vDbgPrintExWithPrefix could not be located in ntdll.dll".  The system's own
+ * are loaded first, by their full names. */
+static HMODULE rexl_syslib(const char *name)
+{
+    static const char *first[] = { "\\MSVCRT.DLL", "\\SHLWAPI.DLL", "\\COMCTL32.DLL" }; char b[MAX_PATH + 16]; int i; UINT n;
+    for (i = 0; i < 3; i++) {
+        n = GetSystemDirectoryA(b, MAX_PATH);
+        if (!n || n >= MAX_PATH) break;
+        lstrcpyA(b + n, first[i]);
+        if (GetFileAttributesA(b) != 0xFFFFFFFFUL) LoadLibraryA(b);
+    }
+    return LoadLibraryA(name);
+}
+
 /* An export of Windows 95 / 98 / ME that only says "not implemented".  KERNEL32, USER32, GDI32 and ADVAPI32: xor eax,eax / mov cl,n /
  * jmp to a common end.  SHELL32, WINMM and the CryptoAPI: push 120 / call [SetLastError] / 0 or an error number / ret. */
 static int rexl_say120(const void *p)
