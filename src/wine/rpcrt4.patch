@@ -175,3 +175,63 @@ buffer and in memory); what a failed call leaves in its [out] parameters.
  void WINAPI NdrRpcSmSetClientToOsf(PMIDL_STUB_MESSAGE pMessage)
  {
  #if 0 /* these functions are not defined yet */
+--- a/rpc_transport.c
++++ b/rpc_transport.c
+@@ -89,6 +89,47 @@
+         CloseHandle(event);
+ }
+ 
++/* RetroExtender: who may talk to a server on this computer.  Without a security descriptor the pipe gets the one of the
++ * server's account: a service's (LocalSystem) can be written to by the system alone then, administrators may only read -
++ * and a program that asks a COM class of a service for an object heard "the RPC server is unavailable" (Windows NT 3.1,
++ * Google's set-up and its update service).  Administrators, the system and the server's own account get all rights; what
++ * Windows leaves to the server, other users as well, there is no way to know here.  (Windows 9x: no rights at all.) */
++static SECURITY_ATTRIBUTES *local_pipe_security(void)
++{
++    static const BYTE sid_system[] = { 1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0 };
++    static const BYTE sid_admins[] = { 1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 0x20, 2, 0, 0 };
++    static SECURITY_DESCRIPTOR sd;
++    static SECURITY_ATTRIBUTES sa;
++    static DWORD acl[128];
++    static LONG state;                   /* 0: not made, 1: being made, 2: there, 3: none */
++    HANDLE token;
++
++    while (state < 2)
++    {
++        BYTE user[256];
++        DWORD len;
++        BOOL ok;
++
++        if (InterlockedExchange(&state, 1) == 1) { Sleep(1); continue; }
++        ok = InitializeAcl((ACL *)acl, sizeof(acl), ACL_REVISION) &&
++             AddAccessAllowedAce((ACL *)acl, ACL_REVISION, GENERIC_ALL, (void *)sid_system) &&
++             AddAccessAllowedAce((ACL *)acl, ACL_REVISION, GENERIC_ALL, (void *)sid_admins);
++        if (ok && OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
++        {
++            if (GetTokenInformation(token, TokenUser, user, sizeof(user), &len))
++                ok = AddAccessAllowedAce((ACL *)acl, ACL_REVISION, GENERIC_ALL, ((TOKEN_USER *)user)->User.Sid);
++            CloseHandle(token);
++        }
++        else ok = FALSE;
++        ok = ok && InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) && SetSecurityDescriptorDacl(&sd, TRUE, (ACL *)acl, FALSE);
++        sa.nLength = sizeof(sa);
++        sa.lpSecurityDescriptor = &sd;
++        sa.bInheritHandle = FALSE;
++        InterlockedExchange(&state, ok ? 2 : 3);
++    }
++    return state == 2 ? &sa : NULL;
++}
++
+ static RPC_STATUS rpcrt4_conn_create_pipe(RpcConnection *conn)
+ {
+     RpcConnection_np *connection = (RpcConnection_np *) conn;
+@@ -98,7 +139,8 @@
+     connection->pipe = CreateNamedPipeA(connection->listen_pipe, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                                         PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE,
+                                         PIPE_UNLIMITED_INSTANCES,
+-                                        RPC_MAX_PACKET_SIZE, RPC_MAX_PACKET_SIZE, 5000, NULL);
++                                        RPC_MAX_PACKET_SIZE, RPC_MAX_PACKET_SIZE, 5000,
++                                        strstr(connection->listen_pipe, "\\pipe\\lrpc\\") ? local_pipe_security() : NULL);
+     if (connection->pipe == INVALID_HANDLE_VALUE)
+     {
+         WARN("CreateNamedPipe failed with error %ld\n", GetLastError());
