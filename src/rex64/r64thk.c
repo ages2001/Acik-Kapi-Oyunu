@@ -159,6 +159,10 @@ void generic(CPU *c, API *a)
     while (*s && *s != '>') s++;
     SetLastError(TEB64(t, 0x68, u32));
     r = call32(a->proc, v, n);
+    if ((u32)r == 0xffffffffu && a->name[0] == 'C' && !xcmp(a->name, "CreateFile", 11 - 1) && (a->name[10] == 'A' || a->name[10] == 'W') && !a->name[11] && v[0] && ((u8*)v[0])[0] == '\\') {      /* a device of an x64 driver? (r64dev.c) */
+        u32 e = GetLastError(); WCHAR wn[300]; const WCHAR *w = (WCHAR*)v[0]; HANDLE h; if (a->name[10] == 'A') { wn[0] = 0; MultiByteToWideChar(CP_ACP, 0, (char*)v[0], -1, wn, 300); w = wn; }
+        h = dev_open(w, v[1], v[2], v[5], &e); if (h) r = (u32)h; SetLastError(e); }
+    if (a->name[0] == 'D' && r && !xcmp(a->name, "DuplicateHandle", 16)) dev_dup((HANDLE)v[1], (HANDLE)tmp[0], v[6]);
     if (!(u32)r && a->name[0] == 'L' && (!xcmp(a->name, "LoadImage", 9) || !xcmp(a->name, "LoadIcon", 8)) && shim()) {      /* Windows before Vista knows no icon that is a PNG picture (seen on XP: Notepad++ ended with "501") */
         void *p = (void*)GetProcAddress(shim(), a->name); if (p && p != a->proc) { r = call32(p, v, n); if ((u32)r) trace("%s(%x, %x): by RetroExtender", a->name, v[0], v[1]); } }
     if (*s == '>') {
