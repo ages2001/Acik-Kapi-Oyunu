@@ -179,6 +179,56 @@ build_component() {
 }
 
 # --------------------------------------------------------------------------
+# ver_rc NAME EXT "Description" [file.rc] : a resource script with the version
+# information of NAME.EXT (and what file.rc holds); prints its path.
+# --------------------------------------------------------------------------
+ver_rc() {
+    local f="$OBJ/ver-$1.rc" v t=0x1L; v="$(sed -n 's/^#define REX_VER_STR *"\(.*\)".*/\1/p' include/rex.h)"
+    [ "$2" = DLL ] && t=0x2L
+    { echo "#include <winver.h>"; [ -n "${4:-}" ] && echo "#include \"$4\""
+      cat <<EOF
+1 VERSIONINFO
+FILEVERSION ${v//./,},0,0
+PRODUCTVERSION ${v//./,},0,0
+FILEOS 0x4L
+FILETYPE $t
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName",      "Retro Driver Consortium"
+      VALUE "FileDescription",  "$3"
+      VALUE "FileVersion",      "$v"
+      VALUE "InternalName",     "$1"
+      VALUE "OriginalFilename", "$1.$2"
+      VALUE "ProductName",      "RetroExtender"
+      VALUE "ProductVersion",   "$v"
+      VALUE "LegalCopyright",   "Copyright (C) 2026 Retro Driver Consortium; initial development by ages2001"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+EOF
+    } > "$f"; echo "$f"
+}
+# ver_res NAME EXT "Description" [file.rc] : the same as a .res for wlink / a .o for mingw (REXV=32 or 64)
+ver_res() {
+    local f; f="$(ver_rc "$@")"
+    if [ -n "${REXV:-}" ]; then
+        local w="${REX_MINGW32}-windres"; [ "$REXV" = 64 ] && w="${REX_MINGW64}-windres"
+        "$w" -I res -I src/shell -I src/winrt "$f" -O coff -o "$OBJ/ver$REXV-$1.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres $1"; }
+        echo "$OBJ/ver$REXV-$1.o"
+    else
+        wrc -q -r -bt=nt -i=res -i=src/shell -i=src/winrt -i="$OBJ" -i="$WATCOM/h/nt" -i="$WATCOM/h" "$f" -fo="$OBJ/ver-$1.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err" >&2; fail "wrc $1"; }
+        echo "$OBJ/ver-$1.res"
+    fi
+}
+
+# --------------------------------------------------------------------------
 # REXSHIM is special: its exports are generated into a .def from the compiled
 # object so the DLL exports the exact Win32 names applications import.
 # --------------------------------------------------------------------------
@@ -189,19 +239,19 @@ build_shim() {
     echo "[*] REXSHIM  (dll)"
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         local o; o="$(MGFL="-DREXSHIM_SRC" mg_cc x86 "${REX_MINGW32}-gcc" $srcs)" || exit 1
-        "${REX_MINGW32}-windres" -I res res/rexshim.rc -O coff -o "$OBJ/x86-REXSHIM.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXSHIM x86"; }
+        local rr; rr="$(REXV=32 ver_res REXSHIM DLL "RetroExtender: functions of later Windows versions" rexshim.rc)" || exit 1
         "$HERE/build/mkdef.sh" "${REX_MINGW32}-nm" "$dir/exports.txt" REXSHIM.DLL "$OBJ/REXSHIM32.def" $o
         "${REX_MINGW32}-gcc" -shared $o "$OBJ/REXSHIM32.def" $MG_OSVER \
-            "$OBJ/x86-REXSHIM.res.o" -o "$MGX86/REXSHIM.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
+            "$rr" -o "$MGX86/REXSHIM.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXSHIM x86"; }
         say mgx86 dll "REXSHIM.dll"
     fi
     if [ "$REX_HAVE_MINGW64" = 1 ]; then
         local o; o="$(MGFL="-DREXSHIM_SRC" mg_cc x64 "${REX_MINGW64}-gcc" $srcs)" || exit 1
-        "${REX_MINGW64}-windres" -I res res/rexshim.rc -O coff -o "$OBJ/x64-REXSHIM.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXSHIM x64"; }
+        local rr; rr="$(REXV=64 ver_res REXSHIM DLL "RetroExtender: functions of later Windows versions" rexshim.rc)" || exit 1
         "$HERE/build/mkdef.sh" "${REX_MINGW64}-nm" "$dir/exports.txt" REXSHIM.DLL "$OBJ/REXSHIM64.def" $o
         "${REX_MINGW64}-gcc" -shared $o "$OBJ/REXSHIM64.def" \
-            "$OBJ/x64-REXSHIM.res.o" -o "$BIN/x64/REXSHIM.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
+            "$rr" -o "$BIN/x64/REXSHIM.dll" -lkernel32 -luser32 -ladvapi32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXSHIM x64"; }
         say x64 dll "REXSHIM.dll"
     fi
@@ -209,9 +259,9 @@ build_shim() {
     if [ "$REX_HAVE_WATCOM" = 1 ]; then
         local w; w="$(WCFL="-bt=nt -q -s -sg -dREXSHIM_SRC" wc_cc $srcs)" || exit 1
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexshim_nt.exp" $w 2>/dev/null
-        wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexshim.rc -fo="$OBJ/nt31-REXSHIM.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXSHIM"; }
+        local rr; rr="$(ver_res REXSHIM DLL "RetroExtender: functions of later Windows versions" rexshim.rc)" || exit 1
         rm -f "$BIN/x86/REXSHIM.dll"
-        wlink SYS nt_dll $DLE op quiet op offset=0x3C000000 op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-REXSHIM.res" name "$BIN/x86/REXSHIM.dll" \
+        wlink SYS nt_dll $DLE op quiet op offset=0x3C000000 op map="$OBJ/REXSHIM.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$rr" name "$BIN/x86/REXSHIM.dll" \
             file {$w} @"$OBJ/rexshim_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXSHIM link issue"; }
         [ -f "$BIN/x86/REXSHIM.dll" ] && say x86 dll "REXSHIM.dll"
@@ -227,12 +277,12 @@ build_core() {
     echo "[*] REXPATCH (exe) + REXCORE (dll)"
     # ---- REXPATCH.EXE : mingw x86/x64 ----
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
-        "${REX_MINGW32}-gcc" -O2 -std=gnu89 $INC "$dir/rexpe.c" "$dir/rexpatch.c" \
+        "${REX_MINGW32}-gcc" -O2 -std=gnu89 $INC "$dir/rexpe.c" "$dir/rexpatch.c" "$(REXV=32 ver_res REXPATCH EXE "RetroExtender: import patcher")" \
             -o "$MGX86/REXPATCH.exe" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPATCH x86"; }
         say mgx86 exe "REXPATCH.exe"
     fi
     if [ "$REX_HAVE_MINGW64" = 1 ]; then
-        "${REX_MINGW64}-gcc" -O2 -std=gnu89 $INC "$dir/rexpe.c" "$dir/rexpatch.c" \
+        "${REX_MINGW64}-gcc" -O2 -std=gnu89 $INC "$dir/rexpe.c" "$dir/rexpatch.c" "$(REXV=64 ver_res REXPATCH EXE "RetroExtender: import patcher")" \
             -o "$BIN/x64/REXPATCH.exe" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPATCH x64"; }
         say x64 exe "REXPATCH.exe"
     fi
@@ -240,7 +290,7 @@ build_core() {
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         local co; co=$(common_objs x86)
         mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexcore.c" >/dev/null
-        "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexcore.o" $co $MG_OSVER \
+        "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexcore.o" $co "$(REXV=32 ver_res REXCORE DLL "RetroExtender: run-time layer")" $MG_OSVER \
             -o "$MGX86/REXCORE.dll" -lkernel32 -luser32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x86"; }
         say mgx86 dll "REXCORE.dll"
@@ -248,7 +298,7 @@ build_core() {
     if [ "$REX_HAVE_MINGW64" = 1 ]; then
         local co; co=$(common_objs x64)
         mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexcore.c" >/dev/null
-        "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexcore.o" $co \
+        "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexcore.o" $co "$(REXV=64 ver_res REXCORE DLL "RetroExtender: run-time layer")" \
             -o "$BIN/x64/REXCORE.dll" -lkernel32 -luser32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x64"; }
         say x64 dll "REXCORE.dll"
@@ -257,14 +307,14 @@ build_core() {
     if [ "$REX_HAVE_WATCOM" = 1 ]; then
         local co; co=$(common_objs nt31)
         wc_cc "$dir/rexpe.c" "$dir/rexpatch.c" >/dev/null
-        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 name "$BIN/x86/REXPATCH.exe" \
+        wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$(ver_res REXPATCH EXE "RetroExtender: import patcher")" name "$BIN/x86/REXPATCH.exe" \
             file {"$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexpatch.obj"} \
             2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXPATCH link issue"
         [ -f "$BIN/x86/REXPATCH.exe" ] && say x86 exe "REXPATCH.exe"
         # REXCORE for NT 3.1: exact exports via the wdis-derived EXPORT list.
         wc_cc "$dir/rexcore.c" >/dev/null
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexcore_nt.exp" "$OBJ/nt31-rexcore.obj" 2>/dev/null
-        wlink SYS nt_dll $DLE op quiet op offset=0x3C400000 op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXCORE.dll" \
+        wlink SYS nt_dll $DLE op quiet op offset=0x3C400000 op map="$OBJ/REXCORE.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$(ver_res REXCORE DLL "RetroExtender: run-time layer")" name "$BIN/x86/REXCORE.dll" \
             file {"$OBJ/nt31-rexcore.obj" $co} @"$OBJ/rexcore_nt.exp" \
             2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXCORE link issue"
         [ -f "$BIN/x86/REXCORE.dll" ] && say x86 dll "REXCORE.dll"
@@ -341,7 +391,7 @@ build_setup() {
             "export CPlApplet='_CPlApplet@16'" "export RexCplStandIn='_RexCplStandIn@0'" > "$OBJ/rexcpl.lnk"
         wlink @"$OBJ/rexcpl.lnk" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 REXCPL link issue"; }
         python3 -I tools/cplsect.py "$OBJ/REXCPL.DLL" || fail "REXCPL sections"
-        wrc -q -r -bt=nt -i="$OBJ" -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexrund.rc -fo="$OBJ/nt31-REXRUND.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXRUND"; }
+        cp "$(ver_res REXRUND EXE "RetroExtender: RUNDLL32 for Windows NT 3.x" rexrund.rc)" "$OBJ/nt31-REXRUND.res" || fail "nt31 wrc REXRUND"
         wlink SYS nt_win op quiet op osversion=3.10 runtime windows=3.10 op resource="$OBJ/nt31-REXRUND.res" name "$BIN/x86/REXRUND.exe" \
             file {"$OBJ/nt31-rexrund.obj"} 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXRUND link issue"
         python3 -I tools/mark40.py "$BIN/x86/REXRUND.exe" || fail "REXRUND mark"
@@ -365,8 +415,8 @@ build_shell() {
     if [ "$REX_HAVE_MINGW32" = 1 ]; then
         local co; co=$(common_objs x86)
         mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexcompat.c" "$dir/rexcfg.c" "$dir/rexprop.c" >/dev/null
-        "${REX_MINGW32}-windres" -I res res/rexcfg.rc  -O coff -o "$OBJ/x86-REXCFG.res.o"  2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXCFG x86"; }
-        "${REX_MINGW32}-windres" -I res res/rexprop.rc -O coff -o "$OBJ/x86-REXPROP.res.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "windres REXPROP x86"; }
+        cp "$(REXV=32 ver_res REXCFG EXE "RetroExtender: Compatibility" rexcfg.rc)" "$OBJ/x86-REXCFG.res.o" || fail "windres REXCFG x86"
+        cp "$(REXV=32 ver_res REXPROP DLL "RetroExtender: Compatibility page of a file's properties" rexprop.rc)" "$OBJ/x86-REXPROP.res.o" || fail "windres REXPROP x86"
         "${REX_MINGW32}-gcc" -mwindows "$OBJ/x86-rexcfg.o" "$OBJ/x86-rexcompat.o" $co "$OBJ/x86-REXCFG.res.o" $MG_OSVER -o "$MGX86/REXCFG.exe" -luser32 -lkernel32 -lgdi32 -lcomctl32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCFG x86"; }
         say mgx86 exe "REXCFG.exe"
         "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexprop.o" "$OBJ/x86-rexcompat.o" $co "$OBJ/x86-REXPROP.res.o" $MG_OSVER -o "$MGX86/REXPROP.dll" -lole32 -luuid -lshell32 -lcomctl32 -luser32 -lgdi32 -ladvapi32 -lkernel32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPROP x86"; }
@@ -375,8 +425,8 @@ build_shell() {
     if [ "$REX_HAVE_MINGW64" = 1 ]; then
         local co; co=$(common_objs x64)
         mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexcompat.c" "$dir/rexcfg.c" "$dir/rexprop.c" >/dev/null
-        "${REX_MINGW64}-windres" -I res res/rexcfg.rc  -O coff -o "$OBJ/x64-REXCFG.res.o"  2>/dev/null
-        "${REX_MINGW64}-windres" -I res res/rexprop.rc -O coff -o "$OBJ/x64-REXPROP.res.o" 2>/dev/null
+        cp "$(REXV=64 ver_res REXCFG EXE "RetroExtender: Compatibility" rexcfg.rc)" "$OBJ/x64-REXCFG.res.o" || fail "windres REXCFG x64"
+        cp "$(REXV=64 ver_res REXPROP DLL "RetroExtender: Compatibility page of a file's properties" rexprop.rc)" "$OBJ/x64-REXPROP.res.o" || fail "windres REXPROP x64"
         "${REX_MINGW64}-gcc" -mwindows "$OBJ/x64-rexcfg.o" "$OBJ/x64-rexcompat.o" $co "$OBJ/x64-REXCFG.res.o" -o "$BIN/x64/REXCFG.exe" -luser32 -lkernel32 -lgdi32 -lcomctl32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCFG x64"; }
         say x64 exe "REXCFG.exe"
         "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexprop.o" "$OBJ/x64-rexcompat.o" $co "$OBJ/x64-REXPROP.res.o" -o "$BIN/x64/REXPROP.dll" -lole32 -luuid -lshell32 -lcomctl32 -luser32 -lgdi32 -ladvapi32 -lkernel32 2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXPROP x64"; }
@@ -386,10 +436,8 @@ build_shell() {
     if [ "$REX_HAVE_WATCOM" = 1 ]; then
         local co; co=$(common_objs nt31)
         wc_cc "$dir/rexcompat.c" "$dir/rexcfg.c" "$dir/rexprop.c" >/dev/null
-        wrc -q -r -bt=nt -i=res -i=src/shell -i="$WATCOM/h/nt" -i="$WATCOM/h" \
-            res/rexcfg.rc  -fo="$OBJ/nt31-REXCFG.res"  >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXCFG issue"; }
-        wrc -q -r -bt=nt -i=res -i=src/shell -i="$WATCOM/h/nt" -i="$WATCOM/h" \
-            res/rexprop.rc -fo="$OBJ/nt31-REXPROP.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXPROP issue"; }
+        cp "$(ver_res REXCFG EXE "RetroExtender: Compatibility" rexcfg.rc)" "$OBJ/nt31-REXCFG.res" || fail "nt31 wrc REXCFG"
+        cp "$(ver_res REXPROP DLL "RetroExtender: Compatibility page of a file's properties" rexprop.rc)" "$OBJ/nt31-REXPROP.res" || fail "nt31 wrc REXPROP"
         wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 \
             op resource="$OBJ/nt31-REXCFG.res" name "$BIN/x86/REXCFG.exe" \
             file {"$OBJ/nt31-rexcfg.obj" "$OBJ/nt31-rexcompat.obj" $co} \
@@ -432,7 +480,7 @@ build_uni() {
             w+=("$OBJ/nt31-$s.obj")
         done
         bash "$HERE/build/mkexp_wc.sh" "$dir/exports.txt" "$OBJ/rexuni_nt.exp" "${w[@]}" 2>/dev/null
-        wlink SYS nt_dll $DLE op quiet op offset=0x3C500000 op map="$OBJ/REXUNI.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
+        wlink SYS nt_dll $DLE op quiet op offset=0x3C500000 op map="$OBJ/REXUNI.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$(ver_res REXUNI DLL "RetroExtender: Unicode functions for Windows 95, 98 and ME")" name "$BIN/x86/REXUNI.dll" file {${w[@]}} @"$OBJ/rexuni_nt.exp" 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXUNI link issue"
         [ -f "$BIN/x86/REXUNI.dll" ] && say x86 dll "REXUNI.dll"
     fi
 }
@@ -457,7 +505,7 @@ build_dx() {
     fi
     bash "$HERE/build/mkexp_wc.sh" src/dx/exports.txt "$OBJ/rexdx_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXDX.dll"
-    wlink SYS nt_dll $DLE op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 name "$BIN/x86/REXDX.dll" file {$w "$OBJ/smsse.obj" "$OBJ/smx87.obj"} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
+    wlink SYS nt_dll $DLE op quiet op offset=0x3C600000 op map="$OBJ/REXDX.map" op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$(ver_res REXDX DLL "RetroExtender: DirectX for systems without it")" name "$BIN/x86/REXDX.dll" file {$w "$OBJ/smsse.obj" "$OBJ/smx87.obj"} @"$OBJ/rexdx_nt.exp" library $WATCOM/lib386/nt/directx/dxguid.lib,uuid.lib,winmm.lib \
         2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "REXDX link issue"; }
     [ -f "$BIN/x86/REXDX.dll" ] && say x86 dll "REXDX.dll"
 }
@@ -470,7 +518,7 @@ build_winrt() {
     [ "$REX_HAVE_WATCOM" = 1 ] || return 0
     echo "[*] REXWRT  (dll)"
     local w; w="$(WCFL="-bt=nt -q -s -sg -w3 -wcd=202 -wcd=303 -zp8 -4s -fpi87 -otexan" wc_cc $(ls src/winrt/*.c | tr '\n' ' '))" || exit 1
-    wrc -q -r -bt=nt -i=src/winrt src/winrt/rexwrt.rc -fo="$OBJ/nt31-REXWRT.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXWRT"; }
+    cp "$(ver_res REXWRT DLL "RetroExtender: Windows Runtime classes" rexwrt.rc)" "$OBJ/nt31-REXWRT.res" || fail "nt31 wrc REXWRT"
     bash "$HERE/build/mkexp_wc.sh" src/winrt/exports.txt "$OBJ/rexwrt_nt.exp" $w 2>/dev/null
     rm -f "$BIN/x86/REXWRT.dll"
     wlink SYS nt_dll $DLE op quiet op offset=0x3C800000 op map="$OBJ/REXWRT.map" op statics op osversion=3.10 op resource="$OBJ/nt31-REXWRT.res" file "$GRO" runtime windows=3.10 name "$BIN/x86/REXWRT.dll" file {$w} @"$OBJ/rexwrt_nt.exp" library winmm.lib \
