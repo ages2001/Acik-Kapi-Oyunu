@@ -223,6 +223,21 @@ static void gob(CPU *c, int wide)
 }
 SYS(GetObjectW) { gob(c, 1); }
 SYS(GetObjectA) { gob(c, 0); }
+/* SystemParametersInfo: Windows' own answer; what it refuses because it is newer (larger NONCLIENTMETRICS, animations, ClearType ...) RetroExtender's
+ * function answers.  Measured on XP: with the size of Vista's NONCLIENTMETRICS it says 0, and Firefox drew its dialogs in Times. */
+static void spi(CPU *c, int wide)
+{
+    static BOOL (WINAPI *own[2])(UINT, UINT, void*, UINT), (WINAPI *rex[2])(UINT, UINT, void*, UINT); const char *n = wide ? "SystemParametersInfoW" : "SystemParametersInfoA";
+    UINT a = A32(0), p = A32(1), f = A32(3); void *v = (void*)A32(2); struct { u32 z, fl; void *s; } hc; u8 *d = v; BOOL r;
+    if (!rex[wide]) { own[wide] = own_proc(us(), n); rex[wide] = u32f(n); if (!own[wide]) own[wide] = rex[wide]; }
+    if (a == 0x3E || a == 0x3F) { trace("%s(%x): serial keys are not handed on", n, a); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }      /* (seven pointers in it) */
+    if ((a == 0x42 || a == 0x43) && d) { hc.z = 12; hc.fl = a == 0x43 ? *(u32*)(d + 4) : 0; hc.s = a == 0x43 ? (void*)h32(*(u64*)(d + 8)) : 0; v = &hc; if (p) p = 12; }
+    SetLastError(0); r = own[wide](a, p, v, f); if (!r && rex[wide] != own[wide]) r = rex[wide](a, p, v, f);
+    if (r && a == 0x42 && d) { *(u32*)(d + 4) = hc.fl; *(u64*)(d + 8) = g64s((u32)hc.s); }
+    if (!r) LE(GetLastError()); RET(r);
+}
+SYS(SystemParametersInfoW) { spi(c, 1); }
+SYS(SystemParametersInfoA) { spi(c, 0); }
 /* pictures whose bits are memory of the program: the kernel gives it and takes it back, NTDLL is not asked (r64drv.c) */
 static void gdi(CPU *c, API *a) { if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "GDI32.DLL")) break; a->dll = i; } generic(c, a); }
 static void bits_gone(HANDLE h) { DIBSECTION d; if (r64_direct && h && GetObjectType(h) == OBJ_BITMAP && GetObjectA(h, sizeof d, &d) == sizeof d) drv_gone((u32)d.dsBm.bmBits); }
