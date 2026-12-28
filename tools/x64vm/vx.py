@@ -122,7 +122,9 @@ def base(n):
         time.sleep(20); settle(n, 12, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 15 if os.environ.get('VX_SMP') else 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     for k in range(3):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
-        if r[0] == 0: break
+        if r[0] == 0:
+            if os.environ.get('VX_FIRST'): x = os.environ['VX_FIRST']; print(result(n, post(n, 'C:\\J\\' + os.path.basename(x).upper(), [x], wait=60), 90)[1].decode('latin1'))      # a program on the freshly started system
+            break
         qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r'] if c['kind'] == 'xp' else ['key', 'ctrl-esc', 'wait', 3, 'key', 'r']), 'wait', 15 if os.environ.get('VX_SMP') else 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else: qmp(n, 'shot', D + '/boot.png'); kill(n); sys.exit('the agent does not answer: %s/boot.png' % D)
     qmp(n, 'shot', D + '/boot.png')
