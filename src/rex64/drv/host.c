@@ -325,7 +325,7 @@ void start(void)
     proc_heap = GetProcessHeap(); InitializeCriticalSection(hcs); tls = TlsAlloc();
     p = word(p, w, 300); p = word(p, svc, 128); p = word(p, path, 300); word(p, ev, 64); if (!svc[0] || !path[0]) { say("usage: REX64DRV SERVICE DRIVER.SYS (REX64.EXE starts it)"); ExitProcess(1); }
     { W32(void, GetSystemInfo, void*); GetSystemInfo(sys); ncpus = sys[8]; if (!ncpus || ncpus > 32) ncpus = 1; }
-    if (OpenProcessToken(GetCurrentProcess(), 0x28, &tok)) { struct { u32 n; LUID l; u32 a; } tp; static const WCHAR *const pr[] = { L"SeLoadDriverPrivilege", L"SeDebugPrivilege" }; for (i = 0; i < 2; i++) { tp.n = 1; tp.a = 2; if (LookupPrivilegeValueW(0, pr[i], &tp.l)) AdjustTokenPrivileges(tok, 0, &tp, 0, 0, 0); } CloseHandle(tok); }
+    if (OpenProcessToken(GetCurrentProcess(), 0x28, &tok)) { struct { u32 n; LUID l; u32 a; } tp; static const WCHAR *const pr[] = { L"SeLoadDriverPrivilege", L"SeDebugPrivilege" }; for (i = 0; i < 2; i++) { tp.n = 1; tp.a = 2; SetLastError(0); if (!LookupPrivilegeValueW(0, pr[i], &tp.l) || !AdjustTokenPrivileges(tok, 0, &tp, 0, 0, 0) || GetLastError()) say("DRIVER %S: %S is not to be had (error %d, number %d)", svc, pr[i], GetLastError(), tp.l.LowPart); } CloseHandle(tok); } else say("DRIVER %S: its own token is not to be had (error %d)", svc, GetLastError());
     { R64PRIV q; memset(&q, 0, sizeof q); q.op = PV_RAM; st = pv(&q); if (st) { say("DRIVER %S: REX64.SYS does no privileged work for this user or is not there (%x)", svc, st); ExitProcess(st); } }
     if (ev[0]) { over = CreateEventW(0, 1, 0, ev); }
     { extern void kern_init(void); kern_init(); }

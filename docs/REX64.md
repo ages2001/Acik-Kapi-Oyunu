@@ -79,7 +79,8 @@ REX64 runs it outside the kernel: in the *driver host*, a process of its own.
   REX64.SYS on the processor the driver chose; CPUID and RDTSC run as they are. Device memory (MmMapIoSpace) is not mapped:
   each access faults and is done as one read or write of 1, 2, 4 or 8 bytes. Memory that is RAM (SMBIOS, ACPI) is a copy.
 * **Rights.** REX64.SYS does privileged work only for a caller who holds the privilege to load drivers
-  (SeLoadDriverPrivilege, switched on), as an administrator does. The device is open to the user who started the driver, administrators and
+  (SeLoadDriverPrivilege, switched on), as an administrator does.
+  Administrators of NT 3.1 have no such privilege; SeDebugPrivilege counts too (its holder can enter every process of the system anyway). The device is open to the user who started the driver, administrators and
   the system - stricter than Windows, where the driver decides.
 * **Checks.** Refused, and reported to the driver as a fault: MSRs the running Windows lives on (SYSENTER, EFER, STAR/LSTAR,
   FS/GS base, APIC base), writes to CR0/CR3/CR4, writes to physical memory that is RAM, writes to the ports of the interrupt

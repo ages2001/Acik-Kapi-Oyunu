@@ -294,7 +294,8 @@ static u32 msr_ok(u32 m)                                        /* may a driver 
 }
 static u32 priv(R64PRIV *q)
 {
-    LUID l; u32 n = q->size, st; l.LowPart = 10; l.HighPart = 0; if (!x_SeSinglePrivilegeCheck(l, UserMode)) return 0xC0000061u;
+    LUID l; u32 n = q->size, st; l.LowPart = 10; l.HighPart = 0;      /* SeLoadDriverPrivilege.  Administrators of NT 3.1 do not have it (seen; the service manager loads drivers there), but SeDebugPrivilege (20): who has that one can enter every process of the system already */
+    if (!x_SeSinglePrivilegeCheck(l, UserMode)) { l.LowPart = 20; if (!x_SeSinglePrivilegeCheck(l, UserMode)) return 0xC0000061u; }
     if (q->op >= PV_IN && q->op <= PV_MEMW && n != 1 && n != 2 && n != 4 && !(q->op >= PV_MEMR && n == 8) && !(q->op == PV_MEMR && q->buf)) return 0xC000000Du;
     q->st = 0;
     switch (q->op) {
