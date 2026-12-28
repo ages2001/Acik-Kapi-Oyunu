@@ -6411,6 +6411,9 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
         *out = NULL;
     }
     hr = g_cci ? g_cci(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
+    /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
+     * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
+    if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
         if (!outer) h2 = g_cciown(clsid, iid, out);
@@ -6432,6 +6435,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     HRESULT hr;
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
+    if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;

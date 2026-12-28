@@ -379,7 +379,10 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
     typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *);
     P h = (P)host49("OLE32.DLL", "CoGetClassObject");
     GUID real; int k; void *o = NULL; HRESULT hr;
-    if (h) return h(c, ctx, info, iid, out);
+    if (h) {
+        hr = h(c, ctx, info, iid, out);
+        return hr == E_INVALIDARG && !info && (ctx & ~0xFUL) && (ctx & 0xFUL) ? h(c, ctx & 0xFUL, NULL, iid, out) : hr;      /* (OLE32 before DCOM, as in shimapi11.c) */
+    }
     if (!c || !iid || !out) return E_INVALIDARG;
     *out = NULL;
     lock49();

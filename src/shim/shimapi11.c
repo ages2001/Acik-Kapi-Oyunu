@@ -1093,6 +1093,7 @@ REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REF
     P h = (P)host11("OLE32.DLL", "CoCreateInstance");
     /* no OLE32 (NT 3.1): registered in-process servers through shimapi49.c */
     HRESULT hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
+    if (hr == (HRESULT)0x80070057L && h && (x & ~0xFUL) && (x & 0xFUL)) hr = h(c, o, x & 0xFUL, i, pv);      /* OLE32 before DCOM: no CLSCTX_REMOTE_SERVER (rexcore.c, rexc_CoCreateInstance) */
     /* classes of newer Windows versions REXSHIM implements itself (shimapi16.c) */
     if (hr < 0 && !o && pv) {
         HRESULT h2 = rex_RexCoCreateInstance((const GUID *)c, (const GUID *)i, pv);
