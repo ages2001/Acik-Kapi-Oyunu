@@ -172,3 +172,4 @@ tlstr ole32.lib oleaut32.lib uuid.lib
 bigmem
 rgnbtn user32.lib gdi32.lib
 yieldtst
+starvtst

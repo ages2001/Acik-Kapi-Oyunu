@@ -14,7 +14,7 @@
  * second at what the system tells about all threads and does two things:
  *
  *   - threads that could run for a second and a half and did not once are lifted
- *     to 15 for a moment, eight at a time, as the "balance set manager" of later
+ *     to 12 for a moment, eight at a time, as the "balance set manager" of later
  *     systems does it (there: after about four seconds).  However many others
  *     fill the processor, every thread gets on.  (Chrome 159: two threads of the
  *     background had two switches in 16 seconds, measured with thrtop.c.)
@@ -66,6 +66,18 @@ static HANDLE thread365(DWORD pid, DWORD tid)               /* NT 3.x has no Ope
     memset(&oa, 0, sizeof oa); oa.len = sizeof oa; cid[0] = pid; cid[1] = tid;
     return f && f(&h, 0x60 /* THREAD_SET_INFORMATION | THREAD_QUERY_INFORMATION */, &oa, cid) >= 0 ? h : NULL;
 }
+/* Up for a moment: the priority the thread has now, not the one it is given (KeSetPriorityThread): the system takes it down
+ * again by one with every slice of time, as after an event.  The first version gave THREAD_PRIORITY_TIME_CRITICAL and
+ * took it back 60 ms later - if it came to that: NT 3.1 puts all threads of a program two lower when another window
+ * comes to the front, this one too.  So it was at 13, the lifted one at 15 and waiting in a loop: nobody else had the
+ * processor any more, for good (Chrome's new tab page, measured).  UP365 is below what is left to this thread then. */
+#define UP365 12
+static int up365(HANDLE h)
+{
+    typedef LONG (WINAPI *P)(HANDLE, ULONG, void *, ULONG); static P f; LONG pri = UP365;
+    if (!f) f = (P)rexl_proc("NTDLL.DLL", "NtSetInformationThread");
+    return f && f(h, 2 /* ThreadPriority */, &pri, sizeof pri) >= 0;
+}
 static DWORD WINAPI watch365(LPVOID x)
 {
     typedef LONG (WINAPI *Q)(ULONG, void *, ULONG, ULONG *); Q q = (Q)rexl_proc("NTDLL.DLL", "NtQuerySystemInformation");
@@ -80,6 +92,7 @@ static DWORD WINAPI watch365(LPVOID x)
     for (;;) {
         ULONG need = 0; LONG st; DWORD span, hogcpu = 0, hogpid = 0, hogtid = 0; int hogbase = 0, hungry = -100;
         Sleep(500);
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);               /* (see up365) */
         if (!buf && (buf = (BYTE *)VirtualAlloc(NULL, size, MEM_COMMIT, PAGE_READWRITE)) == NULL) return 0;
         st = q(5, buf, size, &need);
         if (st == (LONG)0xC0000004UL && size < 0x400000UL) { VirtualFree(buf, 0, MEM_RELEASE); buf = NULL; size *= 2; continue; }
@@ -125,20 +138,19 @@ static DWORD WINAPI watch365(LPVOID x)
             if (h) CloseHandle(h);
         }
         {   /* who has waited for three looks: up for a moment */
-            HANDLE up[LIFT365]; int pr[LIFT365], n = 0;
+            int n = 0;
             for (k = 0; k < nb && n < LIFT365; k++) {
-                if (b[(k + turn) % nb].wait < 3 || !b[(k + turn) % nb].base || b[(k + turn) % nb].base >= 15) continue;       /* (0: the thread that clears pages) */
+                HANDLE h;
                 i = (DWORD)((k + turn) % nb);
-                if ((up[n] = thread365(b[i].pid, b[i].tid)) == NULL) continue;
-                pr[n] = GetThreadPriority(up[n]); b[i].wait = 0;
-                if (pr[n] < -2 || pr[n] > 2 || !SetThreadPriority(up[n], THREAD_PRIORITY_TIME_CRITICAL)) { if (pr[n] != -15 || !SetThreadPriority(up[n], THREAD_PRIORITY_TIME_CRITICAL)) { CloseHandle(up[n]); continue; } }
-                n++;
+                if (b[i].wait < 3 || !b[i].base || b[i].base >= UP365) continue;                /* (0: the thread that clears pages) */
+                if ((h = thread365(b[i].pid, b[i].tid)) == NULL) continue;
+                b[i].wait = 0; if (up365(h)) n++;
+                CloseHandle(h);
             }
             turn = nb ? (turn + k) % nb : 0;
             if (n) {
                 static int told; if (told < 20) { told++; rexsh_trace("starving threads get a turn", NULL, (DWORD)n, 0); }
                 Sleep(60);
-                for (k = 0; k < n; k++) { if (GetThreadPriority(up[k]) == THREAD_PRIORITY_TIME_CRITICAL) SetThreadPriority(up[k], pr[k]); CloseHandle(up[k]); }
             }
         }
         s = a; a = b; b = s; na = nb;
