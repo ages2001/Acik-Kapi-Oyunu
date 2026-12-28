@@ -56,6 +56,43 @@ IRETQ to ring 3. Back the same way at every interrupt, fault or `INT 2Eh`.
   With several processors the driver waits until the others have left the program's tables.
 * PAE or not is read from CR4 of the running system.
 
+## Drivers of x64 programs
+**Design; what of it works is said under "Seen: drivers" only.** A 32-bit kernel cannot load an x64 .SYS.
+REX64 runs it outside the kernel: in the *driver host*, a process of its own.
+
+| Part | What it does |
+|---|---|
+| SYSTEM64\\REX64DRV.EXE | the host (an x64 program): maps the .SYS, calls DriverEntry, takes requests, calls DriverUnload |
+| SYSTEM64\\NTOSKRNL.EXE, HAL.DLL | what the driver imports, own 64-bit code: memory pools, strings, events, locks, DPCs, timers, threads, devices, IRPs, registry |
+| REX64.EXE | in the program: CreateFile, DeviceIoControl, StartService, ControlService, NtLoadDriver for x64 drivers |
+| REX64.SYS | the privileged work, one small request at a time, after checks |
+
+* **Service.** CreateService makes the ordinary entry of the service manager. StartService looks at the file: an
+  x64 driver gets a host, everything else goes to Windows. A service that Windows would load when it starts
+  (boot, system, automatic) is entered as "on demand": the kernel could only refuse the file.
+* **Device.** Each symbolic link of the driver becomes a named pipe `\\.\pipe\REX64-NAME`. CreateFile("\\.\NAME") goes to
+  Windows first, then there. The handle is a real one: CloseHandle, DuplicateHandle and the end of the program
+  work as for a device, and any number of processes can use one driver.
+* **IRP.** METHOD_BUFFERED, IN_DIRECT, OUT_DIRECT and NEITHER with the program's data copied into the host and back.
+  A pointer *inside* such a buffer points into another process: the driver gets an access violation, not wrong data.
+* **Privileged instructions** (rdmsr, wrmsr, in, out, mov cr, cli, wbinvd ...) fault in the host, are decoded and done by
+  REX64.SYS on the processor the driver chose; CPUID and RDTSC run as they are. Device memory (MmMapIoSpace) is not mapped:
+  each access faults and is done as one read or write of 1, 2, 4 or 8 bytes. Memory that is RAM (SMBIOS, ACPI) is a copy.
+* **Rights.** REX64.SYS does privileged work only for a caller who holds the privilege to load drivers
+  (SeLoadDriverPrivilege, switched on), as an administrator does. The device is open to the user who started the driver, administrators and
+  the system - stricter than Windows, where the driver decides.
+* **Checks.** Refused, and reported to the driver as a fault: MSRs the running Windows lives on (SYSENTER, EFER, STAR/LSTAR,
+  FS/GS base, APIC base), writes to CR0/CR3/CR4, writes to physical memory that is RAM, writes to the ports of the interrupt
+  controllers and the system timer. PCI configuration space (CF8h/CFCh) is done address and data in one step.
+* **Faults.** An exception the driver does not handle, KeBugCheck or a wrong pointer ends the host with a message in
+  the trace; the program sees its device disappear. Windows is not touched.
+* **The x86 driver instead.** A program that brings an x86 .SYS too is better served by its x86 version with that driver
+  (REXK.SYS where Windows lacks functions). The trace says which one runs.
+
+**Cannot work:** drivers that hook or read the x64 Windows kernel (its structures do not exist here), anti-cheat and
+anti-tamper drivers (not touched), file system filters and minifilters, network and storage stacks, Plug and Play function
+drivers of real hardware (interrupts, DMA), drivers that hand out kernel addresses, hypervisors.
+
 ## Seen (QEMU 8.2.2, TCG; no real machine yet)
 Only what was seen on a virtual machine. *Direct*: REX64.SYS runs the code on the processor (`-cpu core2duo`).
 *Interpreter*: `-cpu coreduo`, no long mode. TEST64: exceptions, 8 threads, locks, TLS. STATE32: a 32-bit
@@ -98,7 +135,8 @@ with other HALs, 95 / 98 / ME, a real machine.
 4. The patch compiles for both targets (NT, 2KXP32). It has not been run, and REX64.SYS does not ask yet.
 
 ## Known limits
-* No COM servers for x64 programs (CoCreateInstance: "not registered"), no drag and drop, no visual styles.
+* No COM servers for x64 programs (CoCreateInstance: "not registered"), no drag and drop.
+* Visual styles on XP: the controls of USER32 (buttons, fields, boxes); the common controls are drawn in the classic way.
 * Hooks and templates of common dialogs are left out; global hooks are refused.
 * GetThreadContext, debugging, thread pools, fibers, ReadDirectoryChanges ... are refused (`!`).
 * Exceptions of SSE arithmetic are not reported by the interpreter; denormal results may be off by one unit in the last place.

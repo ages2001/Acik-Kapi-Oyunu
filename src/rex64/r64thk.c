@@ -159,6 +159,8 @@ void generic(CPU *c, API *a)
     while (*s && *s != '>') s++;
     SetLastError(TEB64(t, 0x68, u32));
     r = call32(a->proc, v, n);
+    if (!(u32)r && a->name[0] == 'L' && (!xcmp(a->name, "LoadImage", 9) || !xcmp(a->name, "LoadIcon", 8)) && shim()) {      /* Windows before Vista knows no icon that is a PNG picture (seen on XP: Notepad++ ended with "501") */
+        void *p = (void*)GetProcAddress(shim(), a->name); if (p && p != a->proc) { r = call32(p, v, n); if ((u32)r) trace("%s(%x, %x): by RetroExtender", a->name, v[0], v[1]); } }
     if (*s == '>') {
         if (s[1] == 'f') { __asm__ __volatile__("fstps %0" : "=m"(ff) : : "st"); c->x[0].f[0] = ff; c->x[0].d[1] = 0; c->x[0].q[1] = 0; }
         else if (s[1] == 'd') { __asm__ __volatile__("fstpl %0" : "=m"(fd) : : "st"); c->x[0].g[0] = fd; c->x[0].q[1] = 0; }
