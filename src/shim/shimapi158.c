@@ -239,17 +239,32 @@ void rexsh_front_new(HWND h);                                                   
  * NT 4.0 / 95 the window gets WM_SIZE for it.  NT 3.x knows no such edges and sends nothing.  MFC takes WS_EX_CLIENTEDGE off every frame
  * it makes, before the frame is shown: WordPad notes its place at that WM_SIZE and puts its window there (seen on NT 3.1: as
  * small as a window can be). */
+/* A child still in its WM_NCCREATE: NT 3.x has it among the parent's children already, NT 4.0 not until the message is answered (measured
+ * with src/test/nccre.c on NT 3.51 and NT 4.0).  Its client area has no place yet: 0,0 of the screen, outside its window.
+ * The WM_SIZE below must not come then: a parent would lay out a window that is not ready (UsbTray.exe of Inside Out Networks, on NT 3.51:
+ * a splitter window takes the edge off its frame there and was given a size before it had rows and columns - access violation). */
+static int unborn158(HWND h)
+{
+    HWND c; RECT w, r; POINT o;
+    for (c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        o.x = o.y = 0;
+        if (GetWindowRect(c, &w) && GetClientRect(c, &r) && !r.right && !r.bottom && ClientToScreen(c, &o) && !o.x && !o.y && (w.left || w.top)) return 1;
+    }
+    return 0;
+}
 static void edge158(HWND h)
 {
-    RECT r; if (!RemovePropA(h, "RexEdgeSet") || IsIconic(h) || GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId()) return;
+    RECT r; if (!RemovePropA(h, "RexEdgeSet") || IsIconic(h) || GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId() || unborn158(h)) return;
     GetClientRect(h, &r); SendMessageA(h, WM_SIZE, IsZoomed(h) ? SIZE_MAXIMIZED : SIZE_RESTORED, MAKELPARAM(r.right, r.bottom));
 }
-void rexsh_firstbase(HWND h);                                                   /* shimapi368.c */
+void rexsh_firstbase(HWND h), rexsh_prebase(HWND h);                                                   /* shimapi368.c */
 REXAPI BOOL WINAPI rex_SetWindowPos(HWND h, HWND a, int x, int y, int cx, int cy, UINT f)
 {
-    BOOL r = swp158(h, a, x, y, cx, cy, f, ((void *const *)&h)[-1]);
+    BOOL r;
+    if (f & SWP_SHOWWINDOW) rexsh_prebase(h);
+    r = swp158(h, a, x, y, cx, cy, f, ((void *const *)&h)[-1]);
     if (r && (f & (SWP_FRAMECHANGED | SWP_NOSIZE)) == (SWP_FRAMECHANGED | SWP_NOSIZE) && nt3x158() && GetPropA(h, "RexEdgeSet")) { DWORD e = GetLastError(); edge158(h); SetLastError(e); }
-    if (r && (f & (SWP_SHOWWINDOW | SWP_FRAMECHANGED))) rexsh_firstbase(h);
+    if ((f & SWP_SHOWWINDOW) || (r && (f & SWP_FRAMECHANGED))) rexsh_firstbase(h);
     if (r && (f & (SWP_SHOWWINDOW | SWP_NOACTIVATE)) == SWP_SHOWWINDOW) { DWORD e = GetLastError(); rexsh_front_new(h); SetLastError(e); }
     return r;
 }

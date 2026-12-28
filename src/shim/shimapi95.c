@@ -131,7 +131,9 @@ static int runldr95(const char *verb, const char *file, DWORD *code)
     return 1;
 }
 static void prepsys95(const WCHAR *img);
-void rexsh_prepsys(const WCHAR *file) { prepsys95(file); }                      /* shimapi159.c: a program wrote a driver into the system folder */
+static DWORD g_rc95;
+void rexsh_prepsys(const WCHAR *file) { prepsys95(file); }
+DWORD rexsh_prepsys_rc(const WCHAR *file) { g_rc95 = 0; prepsys95(file); return g_rc95; }                      /* shimapi159.c: a program wrote a driver into the system folder */
 static void prepsys95(const WCHAR *img)
 {
     char f[MAX_PATH]; DWORD code, e = GetLastError();
@@ -141,7 +143,7 @@ static void prepsys95(const WCHAR *img)
         if (sp != f) lstrcpyA(f, sp);
     }
     if (!runldr95("/PREPSYS", f, &code)) { rexsh_trace("kernel driver not prepared (no REXLDR)", f, 0, 0); return; }
-    rexsh_trace("kernel driver: REXLDR /PREPSYS", f, code, 0);
+    rexsh_trace("kernel driver: REXLDR /PREPSYS", f, code, 0); g_rc95 = code;
     if (code == 0) {                                  /* a second process id for REXK's calibration */
         HANDLE d = CreateFileA("\\\\.\\RexK", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (d != INVALID_HANDLE_VALUE) {
@@ -168,6 +170,12 @@ static int foreign95(const char *f)
     }
     CloseHandle(h);
     return r;
+}
+/* f lies in the Windows folder and is made for a later Windows: a product's program among the system's (links to it: shimapi51.c) */
+int rexsh_foreign_win(const char *f)
+{
+    char win[MAX_PATH]; int wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    return nt3x95() && wl > 0 && wl < MAX_PATH && lstrlenA(f) > wl && f[wl] == '\\' && !nicmpa95(f, win, wl) && foreign95(f);
 }
 static int shadow95(const char *f, char *out)                    /* out: MAX_PATH */
 {
@@ -279,9 +287,10 @@ static int drvcopy95(const WCHAR *img, WCHAR *nb);
  * its old driver, which then read no chipset).  The image the program now
  * installs, prepared now, becomes the service's; the earlier copy goes. */
 static int nicmpa95(const char *a, const char *b, int n);
+static void kimg95(const WCHAR *img, WCHAR *nb);
 static void exists95(const WCHAR *n, const WCHAR *img, int copied)
 {
-    HKEY k; WCHAR key[300], old[MAX_PATH + 16]; DWORD t, sz = sizeof old - sizeof(WCHAR), one = 0, osz = sizeof one; char fo[MAX_PATH], fn[MAX_PATH];
+    HKEY k; WCHAR key[300], old[MAX_PATH + 16], kn[MAX_PATH + 16]; DWORD t, sz = sizeof old - sizeof(WCHAR), one = 0, osz = sizeof one; char fo[MAX_PATH], fn[MAX_PATH];
     DWORD e = GetLastError();
     if (!nt3x95() || !n || !img || lstrlenW(n) >= 200) return;
     lstrcpyW(key, L"SYSTEM\\CurrentControlSet\\Services\\"); lstrcatW(key, n);
@@ -290,6 +299,9 @@ static void exists95(const WCHAR *n, const WCHAR *img, int copied)
     if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)old, &sz) == ERROR_SUCCESS) old[sz / sizeof(WCHAR)] = 0;
     else old[0] = 0;
     RegQueryValueExW(k, L"RexCopy", NULL, &t, (BYTE *)&one, &osz);
+    /* written past the service controller, the path must be the kernel's: CreateService makes one of "C:\\X.SYS", the start of a service
+     * reads what stands in the registry (NT 3.51, Edgeport 3.60 over 4.06: USBD.SYS did not start any more, error 123) */
+    kimg95(img, kn); if (kn[0]) img = kn;
     if (lstrcmpiW(old, img)) {
         RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)img, (DWORD)(lstrlenW(img) + 1) * sizeof(WCHAR));
         one = copied ? 1 : 0;
@@ -365,6 +377,9 @@ static LPCWSTR acct95(LPCWSTR user)
     for (i = 0; i < 4; i++) if (!lstrcmpiW(user + k, none[i])) { rexsh_trace("service account of Windows XP: LocalSystem", NULL, (DWORD)i, 0); return NULL; }
     return user;
 }
+/* SERVICE_INTERACTIVE_PROCESS came with Windows NT 3.5; NT 3.1 calls the type an invalid parameter and gives every service of the system
+ * account the desktop (IONUSB.EXE of Inside Out Networks makes itself a service of type 110h) */
+static DWORD type95(DWORD t) { return nt3x95() && HIBYTE(LOWORD(GetVersion())) < 50 && t != SERVICE_NO_CHANGE ? t & ~0x100UL : t; }
 REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, DWORD acc, DWORD type, DWORD start,
                                            DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep,
                                            LPCWSTR user, LPCWSTR pw)
@@ -376,7 +391,8 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, D
         if (drvcopy95(img, nb)) { img = nb; copied = 1; } else img = img95(img, nb);
     } else if (svccmd95(img, cl)) { MultiByteToWideChar(CP_ACP, 0, cl, -1, nb, 2 * MAX_PATH); img = nb; }
     if (user && !acct95(user)) user = pw = NULL;
-    h = CreateServiceW(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
+    h = CreateServiceW(m, n, dn, acc, type95(type), start, err, img, grp, tag, dep, user, pw);
+    if (!h) { DWORD e = GetLastError(); rexsh_trace("CreateService", "", type, e); SetLastError(e); }
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)))
         exists95(n, img, copied);
     if (h && copied && n && lstrlenW(n) < 200) {
@@ -405,7 +421,8 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
         if (r == nb) { WideCharToMultiByte(CP_ACP, 0, nb, -1, ab, sizeof ab, NULL, NULL); img = ab; }
     }
     if (user) { WCHAR u[260]; if (MultiByteToWideChar(CP_ACP, 0, user, -1, u, 260) && !acct95(u)) user = pw = NULL; }
-    h = CreateServiceA(m, n, dn, acc, type, start, err, img, grp, tag, dep, user, pw);
+    h = CreateServiceA(m, n, dn, acc, type95(type), start, err, img, grp, tag, dep, user, pw);
+    if (!h) { DWORD e = GetLastError(); rexsh_trace("CreateService", n, type, e); SetLastError(e); }
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && img && n && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) {
         WCHAR wn[260], wi[MAX_PATH + 16]; DWORD e = GetLastError();
         if (MultiByteToWideChar(CP_ACP, 0, n, -1, wn, 260) && MultiByteToWideChar(CP_ACP, 0, img, -1, wi, MAX_PATH + 16)) exists95(wn, wi, copied);
@@ -575,6 +592,7 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start
     if (img && !(type != SERVICE_NO_CHANGE && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) && svccmd95(img, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH)) img = w;
     if (user && !acct95(user)) { user = L"LocalSystem"; pw = v31_95() ? NULL : L""; }
     if (!v31_95()) return ChangeServiceConfigW(s, type, start, err, img, grp, tag, dep, user, pw, dn);
+    type = type95(type);
     if (pw && *pw) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }        /* (the account's password is the controller's secret) */
     if (tag) *tag = 0;
     return chgcfg95(s, type, start, err, img, grp, dep, user, dn);

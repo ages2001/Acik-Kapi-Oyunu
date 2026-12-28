@@ -347,6 +347,47 @@ HRESULT rexsh_link_create(const GUID *clsid, const GUID *iid, void **out);   /* 
 HRESULT rexsh_netcfg_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi168.c */
 HRESULT rexsh_dx_create(const GUID *clsid, const GUID *iid, void **out);     /* shimapi120.c */
 HRESULT rexsh_dshow_create(const GUID *clsid, const GUID *iid, void **out);  /* shimapi280.c */
+/* CLSID_DragDropHelper (Windows 2000): draws the picture a data object brings while it is dragged.  Without the class Java's AWT
+ * registers no window as a drop target (every JFrame has one; measured on NT 3.51 with Java 8u513).  No drag source of these
+ * systems puts such a picture into its data object, and without one there is nothing to draw: the target's side says S_OK as the
+ * real one does then.  The source's side cannot store one: E_NOTIMPL, and programs drag with the plain cursor. */
+static const GUID RX_CLSID_DragDrop = { 0x4657278A, 0x411B, 0x11D2, { 0x83,0x9A,0x00,0xC0,0x4F,0xD9,0x18,0xD0 } };
+static const GUID RX_IID_DropHelper = { 0x4657278B, 0x411B, 0x11D2, { 0x83,0x9A,0x00,0xC0,0x4F,0xD9,0x18,0xD0 } };
+static const GUID RX_IID_DragHelper = { 0xDE5BF786, 0x477A, 0x11D2, { 0x83,0x9D,0x00,0xC0,0x4F,0xD9,0x18,0xD0 } };
+typedef struct rx_ddh { const void *v, *vs; LONG ref; } rx_ddh;
+#define DDH_S(p) ((rx_ddh *)((char *)(p) - sizeof(void *)))
+static HRESULT WINAPI ddh_QI(rx_ddh *t, const GUID *iid, void **out)
+{
+    if (!out) return RX_POINTER;
+    *out = NULL;
+    if (iid && (guid_eq(iid, &RX_IID_IUnknown) || guid_eq(iid, &RX_IID_DropHelper))) *out = t;
+    else if (iid && guid_eq(iid, &RX_IID_DragHelper)) *out = &t->vs;
+    else return RX_NOIFACE;
+    InterlockedIncrement(&t->ref);
+    return S_OK;
+}
+static ULONG WINAPI ddh_AddRef(rx_ddh *t) { return (ULONG)InterlockedIncrement(&t->ref); }
+static ULONG WINAPI ddh_Release(rx_ddh *t) { LONG r = InterlockedDecrement(&t->ref); if (!r) HeapFree(GetProcessHeap(), 0, t); return (ULONG)r; }
+static HRESULT WINAPI ddh_Enter(rx_ddh *t, HWND w, void *data, POINT *pt, DWORD eff) { (void)t; (void)w; (void)data; (void)pt; (void)eff; return S_OK; }
+static HRESULT WINAPI ddh_Leave(rx_ddh *t) { (void)t; return S_OK; }
+static HRESULT WINAPI ddh_Over(rx_ddh *t, POINT *pt, DWORD eff) { (void)t; (void)pt; (void)eff; return S_OK; }
+static HRESULT WINAPI ddh_Drop(rx_ddh *t, void *data, POINT *pt, DWORD eff) { (void)t; (void)data; (void)pt; (void)eff; return S_OK; }
+static HRESULT WINAPI ddh_Show(rx_ddh *t, BOOL on) { (void)t; (void)on; return S_OK; }
+static HRESULT WINAPI dds_QI(void *t, const GUID *iid, void **out) { return ddh_QI(DDH_S(t), iid, out); }
+static ULONG WINAPI dds_AddRef(void *t) { return ddh_AddRef(DDH_S(t)); }
+static ULONG WINAPI dds_Release(void *t) { return ddh_Release(DDH_S(t)); }
+static HRESULT WINAPI dds_Bitmap(void *t, void *img, void *data) { (void)t; (void)img; (void)data; return E_NOTIMPL; }
+static HRESULT WINAPI dds_Window(void *t, HWND w, POINT *pt, void *data) { (void)t; (void)w; (void)pt; (void)data; return E_NOTIMPL; }
+static const void *const g_ddh_vtbl[] = { (void *)ddh_QI, (void *)ddh_AddRef, (void *)ddh_Release, (void *)ddh_Enter, (void *)ddh_Leave, (void *)ddh_Over, (void *)ddh_Drop, (void *)ddh_Show };
+static const void *const g_dds_vtbl[] = { (void *)dds_QI, (void *)dds_AddRef, (void *)dds_Release, (void *)dds_Bitmap, (void *)dds_Window };
+static HRESULT make_ddh(const GUID *iid, void **out)
+{
+    rx_ddh *t = (rx_ddh *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *t); HRESULT hr;
+    if (!t) return RX_OOM;
+    t->v = g_ddh_vtbl; t->vs = g_dds_vtbl; t->ref = 1;
+    hr = ddh_QI(t, iid, out); ddh_Release(t);
+    return hr;
+}
 HRESULT rexsh_taskbar_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi405.c */
 HRESULT rexsh_class_object(const GUID *clsid, const GUID *iid, void **out);
 REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out)
@@ -357,6 +398,7 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     if (!clsid || !iid) return RX_INVALID;
     if (guid_eq(clsid, &RX_CLSID_AppAssoc)) return make_aar(iid, out);
     if (guid_eq(clsid, &RX_CLSID_TaskSched)) return make_ts(iid, out);
+    if (guid_eq(clsid, &RX_CLSID_DragDrop)) return make_ddh(iid, out);
     hr = rexsh_filedlg_create(clsid, iid, out);                 /* CLSID_FileOpenDialog, CLSID_FileSaveDialog (shimapi243.c) */
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_audio_create(clsid, iid, out);                    /* CLSID_MMDeviceEnumerator */

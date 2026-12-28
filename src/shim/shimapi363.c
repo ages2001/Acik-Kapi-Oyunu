@@ -20,6 +20,7 @@
 #define P_SHOWN363 "RexShown"
 int rexsh_front_left(HWND h); void rexsh_front_gone(void), rexsh_front_shown(HWND h, int act);      /* shimapi345.c: the next window comes to the front */
 void rexsh_firstbase(HWND h);                                                            /* shimapi368.c: nothing of the old screen in it */
+void rexsh_prebase(HWND h);
 
 REXAPI BOOL WINAPI rex_ShowWindow(HWND h, int cmd)
 {
@@ -29,6 +30,7 @@ REXAPI BOOL WINAPI rex_ShowWindow(HWND h, int cmd)
         if (cmd == SW_SHOWMAXIMIZED && IsZoomed(h)) owed = 1 + SIZE_MAXIMIZED;
         else if ((cmd == SW_SHOWMINIMIZED || cmd == SW_MINIMIZE || cmd == SW_SHOWMINNOACTIVE) && IsIconic(h)) owed = 1 + SIZE_MINIMIZED;
     }
+    if (cmd != SW_HIDE) rexsh_prebase(h);
     was = ShowWindow(h, cmd);
     if (cmd != SW_HIDE) rexsh_firstbase(h);
     if (left) rexsh_front_gone(); else if (cmd != SW_HIDE) rexsh_front_shown(h, cmd != SW_SHOWNOACTIVATE && cmd != SW_SHOWNA && cmd != SW_SHOWMINNOACTIVE && cmd != SW_MINIMIZE && cmd != SW_SHOWMINIMIZED);

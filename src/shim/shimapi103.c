@@ -96,9 +96,36 @@ static const struct { WORD id; const char *t; } NET103[] = {
     { 12170, "The certificate is revoked." }, { 12171, "The operation failed because of a security check." }, { 12172, "The Internet functions are not initialized." },
     { 12174, "The login failed; the server's page says why." }
 };
+/* Windows Sockets: in the system's messages since Windows 2000 (Chrome takes them for granted: its log of the network ended
+ * the process at a name that was not found) */
+static const struct { WORD id; const char *t; } WSA103[] = {
+    { 10004, "The operation was interrupted." }, { 10009, "The file handle is not valid." }, { 10013, "Access to the socket is not allowed in this way." },
+    { 10014, "The address of the data is not valid." }, { 10022, "An argument is not valid." }, { 10024, "Too many sockets are open." },
+    { 10035, "The operation cannot be completed at once." }, { 10036, "Another socket operation is still under way." }, { 10037, "The operation is under way on this socket already." },
+    { 10038, "The operation was tried on something that is not a socket." }, { 10039, "An address is missing." },
+    { 10040, "The message is larger than the buffer or a limit of the network." }, { 10041, "The protocol does not fit the type of the socket." },
+    { 10042, "The option or level is not known to the protocol." }, { 10043, "The protocol is not set up here, or does not exist." },
+    { 10044, "This type of socket is not supported in this address family." }, { 10045, "The operation is not supported by this kind of object." },
+    { 10046, "The protocol family is not set up here, or does not exist." }, { 10047, "The address does not fit the protocol." },
+    { 10048, "The address (protocol, network address, port) is in use already." }, { 10049, "The address is not valid here." }, { 10050, "The network is down." },
+    { 10051, "The network cannot be reached." }, { 10052, "The network dropped the connection." }, { 10053, "The connection was broken off by the software of this computer." },
+    { 10054, "The connection was closed by the other computer." }, { 10055, "There is not enough buffer space for the operation." }, { 10056, "The socket is connected already." },
+    { 10057, "The socket is not connected." }, { 10058, "The socket was shut down already." }, { 10059, "Too many references to a kernel object." },
+    { 10060, "The other computer did not answer in time." }, { 10061, "The other computer refused the connection." }, { 10062, "The name cannot be translated." },
+    { 10063, "The name is too long." }, { 10064, "The other computer is down." }, { 10065, "There is no route to the other computer." }, { 10066, "The folder is not empty." },
+    { 10067, "Too many processes use Windows Sockets." }, { 10068, "The quota is used up." }, { 10069, "The disk quota is used up." }, { 10070, "The file is no longer there." },
+    { 10071, "The item is not on this computer." }, { 10091, "The network subsystem is not ready." }, { 10092, "This version of Windows Sockets is not supported." },
+    { 10093, "WSAStartup was not called, or it failed." }, { 10101, "The other side is shutting down." }, { 10102, "There are no more results." }, { 10103, "The call was cancelled." },
+    { 10104, "The table of procedures is not valid." }, { 10105, "The service provider is not valid." }, { 10106, "The service provider could not be started." },
+    { 10107, "A system call failed." }, { 10108, "The service is not known." }, { 10109, "The class was not found." }, { 10110, "There are no more results." },
+    { 10111, "The call was cancelled." }, { 10112, "The query was refused." }, { 11001, "The host is not known." },
+    { 11002, "The name could not be found out now; the server for names did not answer." }, { 11003, "An error that cannot be put right came up while the name was looked up." },
+    { 11004, "The name is valid, but there is no data of the wanted kind for it." }
+};
 static const char *text103(DWORD fl, DWORD id)
 {
     int i;
+    if (id >= 10000 && id < 11100 && (fl & FORMAT_MESSAGE_FROM_SYSTEM) && !(fl & FORMAT_MESSAGE_FROM_STRING)) for (i = 0; i < (int)(sizeof WSA103 / sizeof WSA103[0]); i++) if (WSA103[i].id == id) return WSA103[i].t;
     if ((fl & FORMAT_MESSAGE_FROM_HMODULE) && !(fl & FORMAT_MESSAGE_FROM_STRING)) for (i = 0; i < (int)(sizeof NET103 / sizeof NET103[0]); i++) if (NET103[i].id == id) return NET103[i].t;
     if (!(id & 0x80000000UL) || !(fl & FORMAT_MESSAGE_FROM_SYSTEM) || (fl & FORMAT_MESSAGE_FROM_STRING)) return NULL;
     for (i = 0; i < (int)(sizeof TEXT103 / sizeof TEXT103[0]); i++) if (TEXT103[i].id == id) return TEXT103[i].t;

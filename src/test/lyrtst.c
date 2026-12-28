@@ -32,5 +32,8 @@ int main(void)
       ShowWindow(k, SW_SHOWNOACTIVATE); g_c = RGB(255, 0, 0); UpdateWindow(k); g_c = g; at0.x = 180; f(b, NULL, &at0, &s, sd, &z, 0, bf, 2); pump(600);
       g_c = RGB(255, 255, 0); InvalidateRect(a, NULL, FALSE); UpdateWindow(a); q = GetDC(k); GetClientRect(k, &r); br = CreateSolidBrush(RGB(0, 255, 255)); FillRect(q, &r, br); DeleteObject(br); ReleaseDC(k, q); pump(1200);
       at("beyond the edge", 262, 140, RGB(0, 255, 255)); at("last pixels before the edge", 256, 140, RGB(255, 255, 0)); at("... in the lower corner", 258, 178, RGB(255, 255, 0)); }
+    /* painted behind and moved by a few pixels before anybody looked at the edge again */
+    at0.x = 118; f(b, NULL, &at0, &s, sd, &z, 0, bf, 2); pump(600); g_c = RGB(255, 0, 255); InvalidateRect(a, NULL, FALSE); UpdateWindow(a); at0.x = 120; f(b, NULL, &at0, &s, sd, &z, 0, bf, 2); pump(1200);
+    at("moved at once: left edge", 125, 140, RGB(255, 0, 255)); at("moved at once: right edge", 194, 140, RGB(255, 0, 255)); at("moved at once: lower edge", 160, 176, RGB(255, 0, 255));
     printf("%d wrong\n", bad); return bad;
 }

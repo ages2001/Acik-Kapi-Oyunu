@@ -64,7 +64,6 @@ HRESULT WINAPI rexg_ObjectFromLresult(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { 
 /* ---- oleaut32.dll ---- */
 HRESULT WINAPI rexg_CreateStdDispatch(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L; }
 HRESULT WINAPI rexg_DispGetIDsOfNames(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L; }
-HRESULT WINAPI rexg_LoadRegTypeLib(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L; }
 
 /* ---- psapi.dll ---- */
 

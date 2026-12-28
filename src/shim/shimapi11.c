@@ -49,7 +49,7 @@ void rexsh_fls_thread(void);                             /* shimapi208.c */
 static FARPROC p11(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 static FARPROC host11(const char *dll, const char *fn)
@@ -707,8 +707,57 @@ static const WCHAR *orig11(const WCHAR *f, WCHAR *b, WCHAR *o)
     p = rexsh_devpath(f, b, MAX_PATH * 2); q = rexsh_orig_w(p, o);
     return q != p ? q : f;
 }
+/* NT 4.0, 2000, XP: a program that looks after its own files - Steam's client at each start - is told the size and the
+ * time a program or DLL had before REX prepared it, as NT 3.x's functions have done all along: "steam.exe is 4722688 bytes,
+ * expected 4718744", and it loaded its update again (measured on XP). */
+static const WCHAR *exe11(LPCWSTR f, WCHAR *b)                 /* the original of a prepared program, or f; b: MAX_PATH * 2 */
+{
+    int n = f ? lstrlenW(f) : 0, i, k; DWORD v = GetVersion();
+    static const WCHAR X[][4] = { { 'e','x','e',0 }, { 'd','l','l',0 }, { 'o','c','x',0 }, { 'c','p','l',0 } };
+    if (n > 6 && f[0] == '\\' && f[1] == '\\' && f[2] == '?' && f[3] == '\\' && f[5] == ':') { const WCHAR *q = exe11(f + 4, b); return q == f + 4 ? f : q; }      /* "\\?\C:\..." */
+    if (n < 5 || n >= MAX_PATH || f[n - 4] != '.' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4 || LOBYTE(LOWORD(v)) > 5) return f;
+    for (i = 0; i < 4; i++) { for (k = 0; k < 3 && (f[n - 3 + k] | 32) == X[i][k]; k++) ; if (k == 3) return rexsh_orig_w(f, b); }
+    return f;
+}
+int rexsh_was(LPCWSTR f, WIN32_FIND_DATAW *o)                    /* 1: its original's entry (shimapi386.c asks too) */
+{
+    WCHAR b[MAX_PATH * 2]; const WCHAR *q = exe11(f, b); HANDLE h; DWORD e;
+    if (q == f) return 0;
+    e = GetLastError(); h = FindFirstFileW(q, o); SetLastError(e);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h); return 1;
+}
+/* The same for a file that is only read: Steam compares the checksums of its programs, others their signature, and stat() of
+ * Microsoft's C runtime opens the file from Visual C++ 2015 on.  On 2000 and XP nothing else of REXSHIM's CreateFile
+ * (shimapi26.c) is wanted. */
+HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE); HANDLE WINAPI rex_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+#define ASKS11(acc, disp, fl) (!((acc) & ~(GENERIC_READ | FILE_READ_DATA | FILE_READ_ATTRIBUTES | FILE_READ_EA | READ_CONTROL | SYNCHRONIZE)) && (disp) == OPEN_EXISTING && !((fl) & FILE_FLAG_DELETE_ON_CLOSE))
+static int nt5_11(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5; }
+#undef CreateFileW       /* (the system's own here, not rex_CreateFileW: shimhost.h) */
+#undef CreateFileA
+REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
+{
+    WCHAR b[MAX_PATH * 2];
+    if (ASKS11(acc, disp, fl)) f = exe11(f, b);
+    return nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t);
+}
+REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
+{
+    WCHAR w[MAX_PATH], b[MAX_PATH * 2]; const WCHAR *q;
+    if (ASKS11(acc, disp, fl) && is_nt11() && f && MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH) && (q = exe11(w, b)) != w) return CreateFileW(q, acc, share, sa, disp, fl, t);
+    return nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t);
+}
+#define CreateFileW rex_CreateFileW
+#define CreateFileA rex_CreateFileA
 REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 {
+    typedef BOOL (WINAPI *PX)(LPCWSTR, int, LPVOID); PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "GetFileAttributesExW") : NULL;
+    if (x) {
+        WIN32_FIND_DATAW o; WIN32_FILE_ATTRIBUTE_DATA *a = (WIN32_FILE_ATTRIBUTE_DATA *)info; BOOL r = x(f, lvl, info);
+        if (r && !lvl && rexsh_was(f, &o)) { a->nFileSizeHigh = o.nFileSizeHigh; a->nFileSizeLow = o.nFileSizeLow; a->ftLastWriteTime = o.ftLastWriteTime; }
+        return r;
+    }
+    {
     WCHAR b11[MAX_PATH * 2], o11[MAX_PATH * 2]; WIN32_FIND_DATAW fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
     DWORD at; char a[MAX_PATH * 2];
     if (!is_nt11()) return rex_GetFileAttributesExA(pa11(f, a, sizeof a), lvl, info);
@@ -725,11 +774,13 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
         d->nFileSizeHigh = fd.nFileSizeHigh; d->nFileSizeLow = fd.nFileSizeLow;
     }
     return TRUE;
+    }
 }
 
 /* FindExInfoBasic (no short names) and FIND_FIRST_EX_LARGE_FETCH are of Windows 7: the systems from NT 4.0 on that have the
  * function refuse them (ERROR_INVALID_PARAMETER), and the folder looks empty.  Both only save time: without them the same
  * is found.  (Measured on XP: Steam unpacked its update, "installed" no file of it, and loaded it again, for ever.) */
+void rexsh_find_begun_w(HANDLE h, LPCWSTR f, WIN32_FIND_DATAW *d);          /* shimapi386.c: the list shows prepared programs as they were */
 void rexsh_find_flags(int *lvl, DWORD *fl)
 {
     DWORD v = GetVersion();
@@ -741,7 +792,11 @@ REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op,
 {
     typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW); typedef HANDLE (WINAPI *PX)(LPCWSTR, int, LPVOID, int, LPVOID, DWORD);
     P u; PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "FindFirstFileExW") : NULL;
-    if (x) { rexsh_find_flags(&lvl, &fl); return x(p, lvl, fd, op, filt, fl); }
+    if (x) {
+        HANDLE h;
+        rexsh_find_flags(&lvl, &fl); h = x(p, lvl, fd, op, filt, fl); rexsh_find_begun_w(h, p, (WIN32_FIND_DATAW *)fd);
+        return h;
+    }
     (void)lvl; (void)op; (void)filt; (void)fl;
     if (is_nt11()) return FindFirstFileW(p, (LPWIN32_FIND_DATAW)fd);
     u = (P)p11("REXUNI.DLL", "FindFirstFileW");
@@ -1098,7 +1153,7 @@ REXAPI void WINAPI rex_OleUninitialize(void)
 }
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */
-int rexsh_com_here(const GUID *c);
+int rexsh_com_here(const GUID *c); int rexsh_com_none(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out, HRESULT *hr);
 REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
@@ -1109,6 +1164,7 @@ REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REF
         hr = rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
         if (hr >= 0) return hr;
     }
+    if (!h || !pv || !rexsh_com_none((const GUID *)c, o, x, (const GUID *)i, pv, &hr))                       /* (3.5x: a class that is not there, none49) */
     hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
     if (hr == (HRESULT)0x80070057L && h && (x & ~0xFUL) && (x & 0xFUL)) hr = h(c, o, x & 0xFUL, i, pv);      /* OLE32 before DCOM: no CLSCTX_REMOTE_SERVER (rexcore.c, rexc_CoCreateInstance) */
     /* classes of newer Windows versions REXSHIM implements itself (shimapi16.c) */
@@ -1474,12 +1530,17 @@ REXAPI HBRUSH WINAPI rex_GetSysColorBrush(int i)
 }
 int rexsh_sysbrush_is(HGDIOBJ o) { int i; for (i = 0; i < 31; i++) if (o == (HGDIOBJ)g_sb11[i].b) return o != NULL; return 0; }      /* (shimapi81.c) */
 /* LoadImageW: shimapi41.c */
+int rexsh_no_msgonly(void); HWND rexsh_find_msgwnd(HWND after, LPCSTR cls, LPCSTR title, LPCWSTR clsw, LPCWSTR titlew, int wide);     /* shimapi142.c */
+HWND WINAPI rex_FindWindowExA(HWND, HWND, LPCSTR, LPCSTR);
 REXAPI HWND WINAPI rex_FindWindowExW(HWND p, HWND after, LPCWSTR cls, LPCWSTR title)
 {
     /* NT 3.1: top-level search only (child windows by enumeration) */
-    char c[256], t[512]; HWND h;
+    char c[256], t[512]; HWND h; typedef HWND (WINAPI *P)(HWND, HWND, LPCWSTR, LPCWSTR); P f;
     LPCSTR cn = ((ULONG_PTR)cls >> 16) ? wa11(cls, c, sizeof c) : (LPCSTR)cls;
     LPCSTR tn = title ? wa11(title, t, sizeof t) : NULL;
+    if (GetVersion() & 0x80000000UL) return rex_FindWindowExA(p, after, cn, tn);
+    if (p == (HWND)(LONG_PTR)-3 && rexsh_no_msgonly()) return rexsh_find_msgwnd(after, NULL, NULL, cls, title, 1);
+    if ((f = (P)rexl_proc("USER32.DLL", "FindWindowExW")) != NULL) return f(p, after, cls, title);
     if (!p && !after) return FindWindowA(cn, tn);
     h = after ? GetWindow(after, GW_HWNDNEXT) : GetWindow(p ? p : GetDesktopWindow(), GW_CHILD);
     for (; h; h = GetWindow(h, GW_HWNDNEXT)) {

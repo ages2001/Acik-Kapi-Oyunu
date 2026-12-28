@@ -145,7 +145,8 @@ REXAPI BOOL WINAPI rex_ConvertStringSidToSidW(LPCWSTR s, PSID *out)
     typedef BOOL (WINAPI *P)(LPCWSTR, PSID *);
     P h = (P)host38("ConvertStringSidToSidW");
     BYTE b[8 + 60]; const WCHAR *p = s; int r; BYTE *m;
-    if (h) return h(s, out);
+    /* (2000's knows "S-1-..." only, XP's not the names that came later: "BA" of Java 8's installer was no valid SID on 2000) */
+    if (h) { if (h(s, out)) return TRUE; if (GetLastError() != ERROR_INVALID_SID) return FALSE; }
     if (!s || !out) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     *out = NULL;
     r = sidparse38(&p, b);
@@ -161,7 +162,7 @@ REXAPI BOOL WINAPI rex_ConvertStringSidToSidA(LPCSTR s, PSID *out)
     typedef BOOL (WINAPI *P)(LPCSTR, PSID *);
     P h = (P)host38("ConvertStringSidToSidA");
     WCHAR *w; BOOL r;
-    if (h) return h(s, out);
+    if (h) { if (h(s, out)) return TRUE; if (GetLastError() != ERROR_INVALID_SID) return FALSE; }
     if (!s || !out) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     w = a2w38(s);
     if (!w) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
@@ -323,13 +324,21 @@ static int acl38(const WCHAR **pp, RX_BUF *acl, WORD *ctl, int sacl)
     *pp = p;
     return label && !cnt ? 3 : 1;
 }
+static int label38(const WCHAR *s)                             /* "(ML;" in it, on a system before Vista */
+{
+    DWORD e = GetLastError(); int r = 0;
+    if (s && LOBYTE(LOWORD(GetVersion())) < 6) for (; *s && !r; s++) r = s[0] == '(' && s[1] == 'M' && s[2] == 'L' && (s[3] == ';' || s[3] == ' ');
+    SetLastError(e); return r;
+}
 REXAPI BOOL WINAPI rex_ConvertStringSecurityDescriptorToSecurityDescriptorW(LPCWSTR s, DWORD rev, PVOID *sd, PULONG n)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, DWORD, PVOID *, PULONG);
     P h = (P)host38("ConvertStringSecurityDescriptorToSecurityDescriptorW");
     const WCHAR *p = s; BYTE owner[68], group[68]; int haveo = 0, haveg = 0;
     RX_BUF dacl, sacl, out; WORD ctl = 0x8000; int hd = 0, hs = 0; DWORD off;
-    if (h) return h(s, rev, sd, n);
+    /* (Windows 2000 and XP know no mandatory labels and refuse a list that has one: it is read here, without the label.
+     * Steam makes its pipes with one, and had none on XP) */
+    if (h) { if (h(s, rev, sd, n)) return TRUE; if (!label38(s)) return FALSE; }
     if (!s || !sd) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     *sd = NULL; if (n) *n = 0;
     if (rev != 1) { SetLastError(ERROR_UNKNOWN_REVISION); return FALSE; }
@@ -385,8 +394,9 @@ REXAPI BOOL WINAPI rex_ConvertStringSecurityDescriptorToSecurityDescriptorA(LPCS
     typedef BOOL (WINAPI *P)(LPCSTR, DWORD, PVOID *, PULONG);
     P h = (P)host38("ConvertStringSecurityDescriptorToSecurityDescriptorA");
     WCHAR *w; BOOL r;
-    if (h) return h(s, rev, sd, n);
+    if (h && h(s, rev, sd, n)) return TRUE;
     if (!s || !sd) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (h && !strstr(s, "(ML")) return FALSE;
     w = a2w38(s);
     if (!w) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
     r = rex_ConvertStringSecurityDescriptorToSecurityDescriptorW(w, rev, sd, n);

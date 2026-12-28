@@ -17,7 +17,7 @@
 #define PMDDE_SET(w, p) SetWindowLongA(w, 0, (LONG)(p))
 #define PMDDE_GET(w)    ((PMDDE *)GetWindowLongA(w, 0))
 #endif
-typedef struct { HWND me, srv; int answer; } PMDDE;                 /* answer: 1 yes, 2 no, 3 the other end is gone */
+typedef struct { HWND me, srv; int answer, items; } PMDDE;          /* answer: 1 yes, 2 no, 3 the other end is gone */
 static LRESULT CALLBACK pmdde_proc(HWND w, UINT m, WPARAM a, LPARAM l)
 {
     PMDDE *d = PMDDE_GET(w);
@@ -25,6 +25,19 @@ static LRESULT CALLBACK pmdde_proc(HWND w, UINT m, WPARAM a, LPARAM l)
         if (!d->srv) { if (LOWORD(l)) GlobalDeleteAtom(LOWORD(l)); if (HIWORD(l)) GlobalDeleteAtom(HIWORD(l)); d->srv = (HWND)a; }     /* sent: the answer to WM_DDE_INITIATE */
         else { UINT_PTR lo = 0, hi = 0; if (UnpackDDElParam(m, l, &lo, &hi)) FreeDDElParam(m, l); d->answer = lo & 0x8000 ? 1 : 2; if (hi) GlobalFree((HGLOBAL)hi); }
         return 0;
+    }
+    if (m == WM_DDE_DATA && d) {                      /* the answer to WM_DDE_REQUEST; a group: "name","file",number of items,... */
+        UINT_PTR lo = 0, hi = 0; int q = 0, c = 0; const DDEDATA *t; const char *s, *e;
+        if (UnpackDDElParam(m, l, &lo, &hi)) FreeDDElParam(m, l);
+        if (hi) GlobalDeleteAtom((ATOM)hi);
+        if (lo && (t = (const DDEDATA *)GlobalLock((HGLOBAL)lo)) != NULL) {
+            int rel = t->fRelease;
+            s = (const char *)t->Value; e = (const char *)t + GlobalSize((HGLOBAL)lo);
+            for (; s < e && *s && c < 2; s++) { if (*s == '"') q = !q; else if (*s == ',' && !q) c++; }
+            if (c == 2 && s < e && *s >= '0' && *s <= '9') for (d->items = 0; s < e && *s >= '0' && *s <= '9'; s++) d->items = d->items * 10 + *s - '0';
+            GlobalUnlock((HGLOBAL)lo); if (rel) GlobalFree((HGLOBAL)lo);
+        }
+        d->answer = 1; return 0;
     }
     if (m == WM_DDE_TERMINATE && d) { d->answer = 3; return 0; }
     return DefWindowProcA(w, m, a, l);
@@ -56,6 +69,14 @@ static int pmdde_exec(PMDDE *d, const char *cmd)
     lstrcpyA(p, cmd); GlobalUnlock(g); d->answer = 0;
     if (!PostMessageA(d->srv, WM_DDE_EXECUTE, (WPARAM)d->me, (LPARAM)g)) { GlobalFree(g); return 0; }
     pmdde_wait(d, 10000); return d->answer == 1;
+}
+/* the number of items in a group (its name without quotation marks); -1: no such group, or not to be learnt */
+static int pmdde_items(PMDDE *d, const char *group)
+{
+    ATOM a; if (!d->srv || d->answer == 3 || (a = GlobalAddAtomA(group)) == 0) return -1;
+    d->answer = 0; d->items = -1;
+    if (!PostMessageA(d->srv, WM_DDE_REQUEST, (WPARAM)d->me, MAKELPARAM(CF_TEXT, a))) { GlobalDeleteAtom(a); return -1; }
+    pmdde_wait(d, 5000); return d->answer == 1 ? d->items : -1;
 }
 static void pmdde_close(PMDDE *d)
 {

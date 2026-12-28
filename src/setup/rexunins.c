@@ -81,7 +81,7 @@ static void undo_iniext(char *rec)
 static void notify_assoc(void)
 {
     typedef void (WINAPI *PFN)(LONG, UINT, LPCVOID, LPCVOID);
-    HMODULE sh = LoadLibraryA("SHELL32.DLL");
+    HMODULE sh = rexl_syslib("SHELL32.DLL");
     if (sh) {
         PFN f = (PFN)GetProcAddress(sh, "SHChangeNotify");
         if (f) f(0x08000000L /* SHCNE_ASSOCCHANGED */, 0, NULL, NULL);
