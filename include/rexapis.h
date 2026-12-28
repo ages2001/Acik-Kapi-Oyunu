@@ -1219,6 +1219,8 @@ static const char *const REX_SHIM_APIS[] = {
     "timeSetEvent",
     /* batch 440: compound files newer than the system's OLE32 */
     "StgOpenStorage", "StgOpenStorageOnILockBytes",
+    /* batch 388: the web browser control of programs of today */
+    "LoadRegTypeLib",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
