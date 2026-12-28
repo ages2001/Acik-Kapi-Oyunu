@@ -582,6 +582,14 @@ static int hasapc183(void)
     return rexsh_apc_own() || GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "QueueUserAPC") != NULL ||
            GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueueApcThread") != NULL;
 }
+int rexsh_sock_is(HANDLE h, int *ours)                      /* a socket of a Winsock 1.1 system; ours: not one of the system's (shimapi510.c) */
+{
+    int r;
+    if (up183 != 1) return 0;
+    lock(); r = find((SOCK)h) != NULL; unlock();
+    *ours = rexsh_lo_on(NULL);
+    return r;
+}
 int rexsh_sock_cancel(HANDLE h, LPOVERLAPPED ov)            /* CancelIo, CancelIoEx: 1 = it is a socket and had something */
 {
     SK *k; int hit = 0;

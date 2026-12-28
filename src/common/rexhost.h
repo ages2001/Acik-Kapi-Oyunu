@@ -288,10 +288,13 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     return rexl_stub9xn(fn, p);
 }
 /* I/O completion ports do not exist on 9x (CreateIoCompletionPort is a stub),
- * so the three functions go to REXSHIM's user-mode ports together. */
+ * so the three functions go to REXSHIM's user-mode ports together.  On
+ * Windows NT 3.5x the packets of REXSHIM's overlapped sockets go into the
+ * system's port: it has to know which port a socket belongs to. */
 static int rexh_9x_ports(const char *fn)
 {
-    if (!(GetVersion() & 0x80000000UL)) return 0;
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL)) return LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) >= 50 && !rexl_ncmp(fn, "CreateIoCompletionPort");
     return !rexl_ncmp(fn, "CreateIoCompletionPort") || !rexl_ncmp(fn, "GetQueuedCompletionStatus") ||
            !rexl_ncmp(fn, "PostQueuedCompletionStatus");
 }
