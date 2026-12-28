@@ -709,19 +709,46 @@ static const WCHAR *orig11(const WCHAR *f, WCHAR *b, WCHAR *o)
 }
 /* NT 4.0, 2000, XP: a program that looks after its own files - Steam's client at each start - is told the size and the
  * time a program or DLL had before REX prepared it, as NT 3.x's functions have done all along: "steam.exe is 4722688 bytes,
- * expected 4718744", and it loaded its update again (measured on XP).  What it reads in the file is REX's, as before. */
+ * expected 4718744", and it loaded its update again (measured on XP). */
+static const WCHAR *exe11(LPCWSTR f, WCHAR *b)                 /* the original of a prepared program, or f; b: MAX_PATH * 2 */
+{
+    int n = f ? lstrlenW(f) : 0, i, k; DWORD v = GetVersion();
+    static const WCHAR X[][4] = { { 'e','x','e',0 }, { 'd','l','l',0 }, { 'o','c','x',0 }, { 'c','p','l',0 } };
+    if (n > 6 && f[0] == '\\' && f[1] == '\\' && f[2] == '?' && f[3] == '\\' && f[5] == ':') { const WCHAR *q = exe11(f + 4, b); return q == f + 4 ? f : q; }      /* "\\?\C:\..." */
+    if (n < 5 || n >= MAX_PATH || f[n - 4] != '.' || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4 || LOBYTE(LOWORD(v)) > 5) return f;
+    for (i = 0; i < 4; i++) { for (k = 0; k < 3 && (f[n - 3 + k] | 32) == X[i][k]; k++) ; if (k == 3) return rexsh_orig_w(f, b); }
+    return f;
+}
 static int was11(LPCWSTR f, WIN32_FIND_DATAW *o)
 {
-    WCHAR b[MAX_PATH * 2]; const WCHAR *q; HANDLE h; int n = f ? lstrlenW(f) : 0; DWORD v = GetVersion(), e;
-    static const WCHAR X[][4] = { { 'e','x','e',0 }, { 'd','l','l',0 }, { 'o','c','x',0 }, { 'c','p','l',0 } }; int i, k;
-    if (n < 5 || n >= MAX_PATH || f[n - 4] != '.' || LOBYTE(LOWORD(v)) < 4 || LOBYTE(LOWORD(v)) > 5) return 0;
-    for (i = 0; i < 4; i++) { for (k = 0; k < 3 && (f[n - 3 + k] | 32) == X[i][k]; k++) ; if (k == 3) break; }
-    if (i == 4) return 0;
-    q = rexsh_orig_w(f, b); if (q == f) return 0;
+    WCHAR b[MAX_PATH * 2]; const WCHAR *q = exe11(f, b); HANDLE h; DWORD e;
+    if (q == f) return 0;
     e = GetLastError(); h = FindFirstFileW(q, o); SetLastError(e);
     if (h == INVALID_HANDLE_VALUE) return 0;
     FindClose(h); return 1;
 }
+/* The same for a file that is only read: Steam compares the checksums of its programs, others their signature, and stat() of
+ * Microsoft's C runtime opens the file from Visual C++ 2015 on.  On 2000 and XP nothing else of REXSHIM's CreateFile
+ * (shimapi26.c) is wanted. */
+HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE); HANDLE WINAPI rex_CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+#define ASKS11(acc, disp, fl) (!((acc) & ~(GENERIC_READ | FILE_READ_DATA | FILE_READ_ATTRIBUTES | FILE_READ_EA | READ_CONTROL | SYNCHRONIZE)) && (disp) == OPEN_EXISTING && !((fl) & FILE_FLAG_DELETE_ON_CLOSE))
+static int nt5_11(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5; }
+#undef CreateFileW       /* (the system's own here, not rex_CreateFileW: shimhost.h) */
+#undef CreateFileA
+REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
+{
+    WCHAR b[MAX_PATH * 2];
+    if (ASKS11(acc, disp, fl)) f = exe11(f, b);
+    return nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t);
+}
+REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
+{
+    WCHAR w[MAX_PATH], b[MAX_PATH * 2]; const WCHAR *q;
+    if (ASKS11(acc, disp, fl) && is_nt11() && f && MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH) && (q = exe11(w, b)) != w) return CreateFileW(q, acc, share, sa, disp, fl, t);
+    return nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t);
+}
+#define CreateFileW rex_CreateFileW
+#define CreateFileA rex_CreateFileA
 REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 {
     typedef BOOL (WINAPI *PX)(LPCWSTR, int, LPVOID); PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "GetFileAttributesExW") : NULL;

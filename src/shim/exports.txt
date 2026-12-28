@@ -1161,8 +1161,8 @@ GetCharWidth32A                          rex_GetCharWidth32A
 GetDiskFreeSpaceExA                      rex_GetDiskFreeSpaceExA
 SHGetDiskFreeSpaceExA                    rex_SHGetDiskFreeSpaceExA
 SHGetDiskFreeSpaceExW                    rex_SHGetDiskFreeSpaceExW
-CreateFileW                              rex_CreateFileW
-CreateFileA                              rex_CreateFileA
+CreateFileW                              rexd_CreateFileW
+CreateFileA                              rexd_CreateFileA
 CreateDirectoryW                         rex_CreateDirectoryW
 CreateDirectoryA                         rex_CreateDirectoryA
 CreateDirectoryExW                       rex_CreateDirectoryExW
