@@ -88,12 +88,13 @@ def main():
             if n in have or n in df: continue
             if FWD.get(n) == n and d != 'NTDLL': continue
             if n in FWD and d != 'NTDLL': s.append('.globl "%s"\n"%s": jmp *__imp_%s(%%rip)' % (n, n, FWD[n])); have.add(n); continue
+            if d not in ('NTDLL', 'KERNEL32') and n in comp['KERNEL32'][2]: continue        # 64-bit code of KERNEL32: by its import library
             if n in sysf or n in where:
                 w = where.get(n, (i, '-')); thunk(n, number(w[0], n, w[1])); used.add(n)
         s.append('.data'); s += ['.p2align 3\n.globl "__imp_%s"\n"__imp_%s": .quad "%s"' % (n, n, n) for n in imps if n in have or n in df]
         open('%s/%s_t.s' % (OUT, d), 'w').write('\n'.join(s) + '\n'); open('%s/%s.def' % (OUT, d), 'w').write('\n'.join(de) + '\n')
         subprocess.run([CC, '-c', '%s/%s_t.s' % (OUT, d), '-o', '%s/%s_t.o' % (OUT, d)], check=True)
-        lib = [] if d == 'NTDLL' else [OUT + '/libNTDLL.a']
+        lib = [] if d == 'NTDLL' else [OUT + '/libNTDLL.a'] if d == 'KERNEL32' else [OUT + '/libKERNEL32.a', OUT + '/libNTDLL.a']
         subprocess.run([CC, '-shared', '-nostdlib', '-s', '-Wl,--image-base,0x%x' % b, '-Wl,-e,DllMain', '-Wl,--disable-auto-import', '-Wl,--kill-at', '-o', '%s/%s' % (OUT, f), '%s/%s.o' % (OUT, d), '%s/%s_t.o' % (OUT, d), '%s/%s.def' % (OUT, d)] + lib, check=True)
         subprocess.run(['x86_64-w64-mingw32-dlltool', '-d', '%s/%s.def' % (OUT, d), '-l', '%s/lib%s.a' % (OUT, d)], check=True)
     # the tables of the EXE

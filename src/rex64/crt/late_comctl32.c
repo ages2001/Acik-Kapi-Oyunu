@@ -9,6 +9,7 @@
 #include <wingdi.h>
 #include <winuser.h>
 #include <commctrl.h>
+#include <shlwapi.h>
 #include <commoncontrols.h>
 int WINAPI StrCmpIW(const WCHAR *a, const WCHAR *b) { return lstrcmpiW(a, b); }
 /* Wine's USER32 asks for each class when a window of it is wanted; here all of them are made at the start */
@@ -21,4 +22,9 @@ BOOL WINAPI RexEntry(HINSTANCE h, DWORD why, LPVOID r)
     if (!DllMain(h, why, r)) return FALSE;
     if (why == DLL_PROCESS_ATTACH) for (i = 0; i < (int)(sizeof n / sizeof n[0]); i++) RegisterClassNameW(n[i]);
     return TRUE;
+}
+HRESULT WINAPI DllGetVersion(DLLVERSIONINFO *v)
+{
+    if (v->cbSize < sizeof *v) return E_INVALIDARG;
+    v->dwMajorVersion = 5; v->dwMinorVersion = 81; v->dwBuildNumber = 4704; v->dwPlatformID = 1; return S_OK;
 }

@@ -37,3 +37,10 @@ static void fop(CPU *c, const char *fn)
 }
 SYS(SHFileOperationW) { fop(c, "SHFileOperationW"); }
 SYS(SHFileOperationA) { fop(c, "SHFileOperationA"); }
+SYS(RexFileInfo)
+{
+    int wide = (int)ARG(c, 5); DWORD (WINAPI *p)(const void*, DWORD, void*, UINT, UINT) = (void*)GetProcAddress(LoadLibraryA("SHELL32.DLL"), wide ? "SHGetFileInfoW" : "SHGetFileInfoA"); const char *f = wide ? "pddB520;B160;" : "pddB260;B80;"; u32 b[180], z64, z32, r; u8 *s = PA(u8, 2);
+    if (!p) { lasterr(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    str_size(f, &z64, &z32); xset(b, 0, sizeof b); if (s) str_to32(f, s, (u8*)b);
+    r = p(PA(void, 0), (u32)ARG(c, 1), s ? b : 0, s ? z32 : 0, (u32)ARG(c, 4)); if (s && r) str_to64(f, (u8*)b, s); RET(r);
+}
