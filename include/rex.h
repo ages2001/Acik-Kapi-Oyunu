@@ -17,11 +17,11 @@
 /* ------------------------------------------------------------------------- */
 /* Version                                                                   */
 /* ------------------------------------------------------------------------- */
-#define REX_VER_MAJOR   0
-#define REX_VER_MINOR   4
+#define REX_VER_MAJOR   1
+#define REX_VER_MINOR   0
 #define REX_VER_PATCH   0
-#define REX_VER_STR     "0.4.0"
-#define REX_VER_NUM     0x000400L   /* 0x00MMmmpp */
+#define REX_VER_STR     "1.0"
+#define REX_VER_NUM     0x010000L   /* 0x00MMmmpp */
 
 #define REX_NAME        "RetroExtender"
 #define REX_SHORTNAME   "REX"
