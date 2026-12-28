@@ -297,6 +297,20 @@ static int rexfix_devlists(const char *fn)
     for (i = 0; i < (int)(sizeof nd / sizeof nd[0]); i++) if (!rexl_ncmp(fn, nd[i])) return 1;
     return 0;
 }
+/* Is this text in the DLL?  Looked for and not asked with one of its functions: a program's DLL may call GetProcAddress
+ * while the loader has not started CRYPT32 yet (Steam's steamwebhelper on XP: CryptFindOIDInfo, critical section without content) */
+static int rexfix_intext(HMODULE m, const char *t)
+{
+    const BYTE *b = (const BYTE *)m, *p, *e; const IMAGE_NT_HEADERS *h; const IMAGE_SECTION_HEADER *s; int i, k, n = lstrlenA(t) + 1;
+    if (!m || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
+    h = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew); s = (const IMAGE_SECTION_HEADER *)((const BYTE *)&h->OptionalHeader + h->FileHeader.SizeOfOptionalHeader);
+    for (i = 0; i < h->FileHeader.NumberOfSections; i++) {
+        DWORD z = s[i].Misc.VirtualSize && s[i].Misc.VirtualSize < s[i].SizeOfRawData ? s[i].Misc.VirtualSize : s[i].SizeOfRawData;
+        if (z < (DWORD)n || !(s[i].Characteristics & IMAGE_SCN_MEM_READ) || IsBadReadPtr(b + s[i].VirtualAddress, z)) continue;
+        for (p = b + s[i].VirtualAddress, e = p + z - n; p <= e; p++) if (*p == (BYTE)t[0]) { for (k = 1; k < n && p[k] == (BYTE)t[k]; k++) ; if (k == n) return 1; }
+    }
+    return 0;
+}
 /* CRYPT32.DLL and WINTRUST.DLL from before Internet Explorer 5 (Windows 98, NT 4.0) have no CryptQueryObject and no
  * CertGetNameString.  Those are REXSHIM's then, with messages and stores of REXSHIM's own, which the system's other
  * functions do not know (Rufus on 98: "not produced by its official developer").  So all of them are REXSHIM's there. */
@@ -314,8 +328,7 @@ static int rexfix_oldcrypt(const char *fn)
             else if (c32) {
                 /* Windows 2000, XP before SP3: no SHA-256.  2000's CryptQueryObject says "bad message" of every program signed today
                  * (measured: Rufus 4.16 asked whether it was unofficial), and WinVerifyTrust trusts none */
-                typedef const void *(WINAPI *OI)(DWORD, void *, DWORD); OI oi = (OI)GetProcAddress(c32, "CryptFindOIDInfo");
-                old = !oi || !oi(1 /* CRYPT_OID_INFO_OID_KEY */, (void *)"2.16.840.1.101.3.4.2.1", 0);
+                old = !rexfix_intext(c32, "2.16.840.1.101.3.4.2.1");
             }
             if (old) { lstrcpyA(d + n, "\\WINTRUST.DLL"); wtr = GetFileAttributesA(d) != 0xFFFFFFFFUL ? (LoadLibraryA)(d) : NULL; }
         }
