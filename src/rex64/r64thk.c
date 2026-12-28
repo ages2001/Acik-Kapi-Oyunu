@@ -96,6 +96,16 @@ u64 cb_orig(u32 p) { CB *b; for (b = cbs; b; b = b->next) if ((u32)b == p) retur
 
 /* ---- where the 32-bit function is ---- */
 static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
+/* The system DLL's own function, from its export table: REXCORE answers our GetProcAddress with RetroExtender's version of many (dialogs,
+   fonts, bitmaps, windows: what 32-bit programs of today need).  From Windows 2000 on x64 programs do better with Windows' own - seen on
+   XP: PuTTY with the system font and white fields, 7-Zip's File Manager fell. */
+static void *own_proc(HMODULE h, const char *n)
+{
+    u8 *b = (u8*)h; u32 pe = *(u32*)(b + 0x3C), d = *(u32*)(b + pe + 0x78), z = *(u32*)(b + pe + 0x7C), lo = 0, hi; u32 *e, *names, *fn; u16 *ord;
+    if (!d) return 0; e = (u32*)(b + d); fn = (u32*)(b + e[7]); names = (u32*)(b + e[8]); ord = (u16*)(b + e[9]); hi = e[6];
+    while (lo < hi) { u32 m = (lo + hi) / 2; const char *x = (char*)b + names[m], *y = n; while (*x && *x == *y) { x++; y++; } if (*(u8*)x == *(u8*)y) { u32 r = fn[ord[m]]; return r >= d && r < d + z ? 0 : b + r; } if (*(u8*)x < *(u8*)y) lo = m + 1; else hi = m; }
+    return 0;                                                    /* (not there, or in another DLL: GetProcAddress) */
+}
 int api_there(API *a)
 {
     char f[32]; HMODULE h; u32 n;
@@ -104,7 +114,8 @@ int api_there(API *a)
     if (*a->sig == '!') { a->proc = (void*)1; return 0; }
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
-    if (r64_lacks(f, a->name) && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (h && !a->proc && (GetVersion() & 0xff) >= 5) a->proc = own_proc(h, a->name);
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
         char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_rex); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
@@ -112,6 +123,7 @@ int api_there(API *a)
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
     if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
+    if (r64_trace) { MEMORY_BASIC_INFORMATION m; char p[MAX_PATH]; u32 k; if (VirtualQuery(a->proc, &m, sizeof m) && GetModuleFileNameA(m.AllocationBase, p, MAX_PATH)) { for (k = xlen(p); k && p[k - 1] != '\\'; k--) ; if ((p[k] | 32) == 'r') trace("%s!%s is %s's", f, a->name, p + k); } }
     return 1;
 }
 void generic(CPU *c, API *a)

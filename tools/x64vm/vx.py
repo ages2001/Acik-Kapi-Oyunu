@@ -79,6 +79,11 @@ def result(n, s, mx):
         if not pids(n): return None, b'(the machine is off)'
         time.sleep(0.3)
     return None, b'(no answer)'
+def mark(n, f):                                                           # what REXLDR does at set-up (rex64_mark): the program's version is that of the Windows it is on
+    v = {'nt4': (4, 0), 'w2k': (5, 0), 'xp': (5, 1)}.get(cfg(n)['kind'])
+    if not v: return f
+    b = bytearray(open(f, 'rb').read()); pe = struct.unpack_from('<I', b, 60)[0]; struct.pack_into('<HH', b, pe + 64, *v); struct.pack_into('<HH', b, pe + 72, *v)
+    o = '%s/%s' % (rd(n), os.path.basename(f)); open(o, 'wb').write(b); return o
 def over(new, old, fmt):
     if os.path.exists(new): os.unlink(new)
     subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', '-F', fmt, '-b', old, new], check=True)
@@ -142,7 +147,7 @@ def run(n, a, more=False):
         if o == '-f': files.append(a.pop(0))
         elif o == '-R':                                                  # into the folder of the RetroExtender the disk has
             r = 'C:\\REXAPPS\\REX\\'; M = '/home/claude/RetroExtender/bin/x86'
-            files += ['%s/%s=%sREX64\\%s' % (B, x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sREX64\\SYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))]
+            files += ['%s=%sREX64\\%s' % (mark(n, B + '/' + x) if x[-3:] == 'EXE' else B + '/' + x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sREX64\\SYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))]
             files += ['%s/%s=%s%s' % (B if os.path.exists(B + '/' + x) else M, x, r, x.upper()) for x in ('REXSHIM.dll', 'REXCORE.dll', 'REXLDR.exe', 'REXLDR.com')]
         elif o == '-D':                                                  # a whole folder: DIR=C:\\DEST
             p, _, q = a.pop(0).partition('='); trees += [(os.path.join(w, x), q + os.path.join(w, x)[len(p):].replace('/', '\\')) for w, _, fs in sorted(os.walk(p)) for x in sorted(fs)]

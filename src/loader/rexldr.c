@@ -3397,6 +3397,7 @@ static BOOL std_handles(STARTUPINFOA *si)
 
 /* An x64 program on a 32-bit Windows NT: REX64\ runs it (src/rex64, docs/REX64.md) - its code on the processor itself where that has
  * long mode and REX64.SYS could be started, else in an interpreter.  Nothing is written beside the program.  Returns its exit code. */
+static void rex64_mark(const char *file);
 static DWORD rex64_run(const char *self, const char *instdir, const char *target, const char *targdir, const char *args, int nested)
 {
     char x[MAX_PATH], d[MAX_PATH], cur[MAX_PATH], own[MAX_PATH], m[MAX_PATH + 300], *cmd; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0; int con = console_exe(target), inh = 0, k;
@@ -3410,6 +3411,7 @@ static DWORD rex64_run(const char *self, const char *instdir, const char *target
         wsprintfA(m, "%s is a 64-bit program (x64).\n\nRetroExtender's part for such programs, the folder REX64, is not there. Install RetroExtender again.", rex_basename(target));
         die(m);
     }
+    rex64_mark(d);
     k = lstrlenA(d) + lstrlenA(target) + (args ? lstrlenA(args) : 0) + 16;
     cmd = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)k); if (!cmd) die("Not enough memory.");
     lstrcpyA(cmd, "\""); lstrcatA(cmd, d); lstrcatA(cmd, "\" \""); lstrcatA(cmd, target); lstrcatA(cmd, "\""); if (args && *args) { lstrcatA(cmd, " "); lstrcatA(cmd, args); }
@@ -3429,6 +3431,28 @@ static DWORD rex64_run(const char *self, const char *instdir, const char *target
     CloseHandle(pi.hProcess);
     return code;
 }
+/* REX64.EXE and REX64W.EXE are made for Windows NT 3.10, which starts nothing newer.  Windows 4.0 and later draw the dialogs of a program
+ * marked so as Windows 3.1 did - bold letters, white fields (seen on XP: PuTTY) - and an x64 program expects the opposite: the
+ * installed files are marked with the version of this Windows. */
+static void rex64_mark(const char *file)
+{
+    DWORD v = GetVersion(), n, pe, a; WORD w[6]; HANDLE h; BYTE b[0x40];
+    if (v & 0x80000000UL) return;
+    h = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    if (!ReadFile(h, b, 0x40, &n, NULL) || n != 0x40 || *(WORD *)b != 0x5A4D) { CloseHandle(h); return; }
+    pe = *(DWORD *)(b + 0x3C); SetFilePointer(h, (LONG)(pe + 24 + 40), NULL, FILE_BEGIN);          /* OS, image, subsystem version: two words each */
+    if (!ReadFile(h, w, 12, &n, NULL) || n != 12) n = 0;
+    CloseHandle(h);
+    if (n != 12 || (w[4] == 3) == (LOBYTE(LOWORD(v)) < 4)) return;     /* right already (a folder can be shared by an NT 3.x and a newer Windows: then back to 3.10) */
+    if (LOBYTE(LOWORD(v)) < 4) v = MAKELONG(MAKEWORD(3, 10), 0);
+    w[0] = w[4] = LOBYTE(LOWORD(v)); w[1] = w[5] = HIBYTE(LOWORD(v));
+    a = GetFileAttributesA(file); if (a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_READONLY)) SetFileAttributesA(file, a & ~FILE_ATTRIBUTE_READONLY);
+    h = CreateFileA(file, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { ldr_trace("REXLDR: not marked with this Windows' version (in use, or no right to)", file, GetLastError(), 0); return; }
+    SetFilePointer(h, (LONG)(pe + 24 + 40), NULL, FILE_BEGIN); WriteFile(h, w, 12, &n, NULL); CloseHandle(h);
+    ldr_trace("REXLDR: marked with this Windows' version", file, w[4], w[5]);
+}
 /* REX64.SYS put in place (Setup) or taken away (Uninstall): REX64W /SETUP, /UNSETUP */
 static void rex64_driver(const char *instdir, const char *verb)
 {
@@ -3436,6 +3460,7 @@ static void rex64_driver(const char *instdir, const char *verb)
     if (GetVersion() & 0x80000000UL) return;
     rex_path_join(instdir, "REX64\\REX64W.EXE", x, MAX_PATH);
     if (GetFileAttributesA(x) == 0xFFFFFFFFUL) return;
+    if (!lstrcmpA(verb, "/SETUP")) { rex64_mark(x); rex_path_join(instdir, "REX64\\REX64.EXE", c, MAX_PATH); rex64_mark(c); }
     wsprintfA(c, "\"%s\" %s", x, verb); ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (!CreateProcessA(x, c, NULL, NULL, FALSE, 0, NULL, instdir, &si, &pi)) return;
     if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
