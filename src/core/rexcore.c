@@ -5803,6 +5803,38 @@ static int action_server(void)
     for (c = GetCommandLineA(), n = lstrlenA("-Embedding"); *c; c++) if (!rexl_strnicmp(c, "-Embedding", n)) { r = 1; break; }
     return r;
 }
+/* Windows NT 3.1 - 4.0 leave SSE off.  Without WINSIMD a program of today ends at its
+ * first such instruction, many without a word (measured: the set-up of Firefox 115 on
+ * NT 4.0, its own start code ends the process).  Then the user is told why. */
+static int no_simd(void)
+{
+    HKEY k; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\winsimd\\Runtime", 0, KEY_READ, &k) != ERROR_SUCCESS) return 1;
+    RegCloseKey(k); return 0;
+}
+static int sse_at(const BYTE *p)                                /* an instruction with XMM registers or MXCSR */
+{
+    int i; BYTE b, pre = 0;
+    for (i = 0; i < 4 && !IsBadReadPtr(p + i, 4) && (p[i] == 0x66 || p[i] == 0xF2 || p[i] == 0xF3 || p[i] == 0x64 || p[i] == 0x2E || p[i] == 0x3E); i++) if (p[i] == 0x66 || p[i] >= 0xF2) pre = p[i];
+    if (IsBadReadPtr(p + i, 3) || p[i] != 0x0F) return 0;
+    b = p[i + 1];
+    return (b >= 0x10 && b <= 0x17) || (b >= 0x28 && b <= 0x2F) || (b >= 0x50 && b <= 0x5F) || b == 0xC2 || b == 0xC6 || (b == 0xAE && (p[i + 2] & 0x38) >= 0x10 && (p[i + 2] & 0x38) <= 0x18) ||
+           (pre && ((b >= 0x60 && b <= 0x7F) || (b >= 0xC4 && b <= 0xC5) || b >= 0xD0 || b == 0x38 || b == 0x3A));
+}
+static void sse_word(const EXCEPTION_RECORD *er)
+{
+    typedef HWINSTA (WINAPI *P_WS)(void); typedef BOOL (WINAPI *P_UI)(HANDLE, int, PVOID, DWORD, LPDWORD); typedef int (WINAPI *P_MB)(HWND, LPCSTR, LPCSTR, UINT);
+    char f[MAX_PATH], t[MAX_PATH + 400]; const char *b; HMODULE u; P_WS ws; P_UI ui; P_MB mb; DWORD fl[3], n;
+    if (er->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION || !no_simd() || !sse_at((const BYTE *)er->ExceptionAddress) || (u = LoadLibraryA("USER32.DLL")) == NULL) return;
+    ws = (P_WS)p_GetProcAddress(u, "GetProcessWindowStation"); ui = (P_UI)p_GetProcAddress(u, "GetUserObjectInformationA"); mb = (P_MB)p_GetProcAddress(u, "MessageBoxA");
+    fl[2] = 1; if (ws && ui && ui(ws(), 1 /* UOI_FLAGS */, fl, sizeof fl, &n) && !(fl[2] & 1)) return;       /* a service: nobody would see it */
+    if (!mb || !GetModuleFileNameA(NULL, f, MAX_PATH)) return;
+    for (b = f + lstrlenA(f); b > f && b[-1] != '\\'; b--) ;
+    wsprintfA(t, "%s uses SSE instructions of the processor, and this Windows has them switched off.\n\n"
+        "Install WINSIMD (RetroExtender's Setup offers it) and start the program again. A processor without SSE2 cannot run most programs of today.", b);
+    mb(NULL, t, "RetroExtender", MB_ICONSTOP | MB_OK | MB_SETFOREGROUND);
+}
 static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {
     static LONG once; char line[300], mod[64]; DWORD off, *sp, *sp0, *end, n = 0; MEMORY_BASIC_INFORMATION mi;
@@ -5832,6 +5864,7 @@ static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
                 }
         }
     }
+    if (!action_server()) { static LONG told; if (rexl_cas((long volatile *)&told, 1, 0) == 0) sse_word(er); }
     if (action_server() && GetCurrentThreadId() != g_firsttid) {
         static DWORD ending; DWORD me = GetCurrentThreadId();
         if (ending != me) {
@@ -5915,7 +5948,7 @@ static void crash_init(void)
 {
     char v[8]; int tr = GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0;
     g_firsttid = GetCurrentThreadId();
-    if (tr || action_server()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
+    if (tr || action_server() || no_simd()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
     if (tr) fcx_init();
 }
 /* ---- hang report (REX_HANGDUMP=seconds, with REX_TRACE=file) --------------
