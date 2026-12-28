@@ -926,7 +926,19 @@ static DWORD sec_set(HANDLE h, const WCHAR *name, int type, DWORD si, PSID o, PS
     }
     SetLastError(0);
     if (type == SE_FILE && name)         { SFS f = (SFS)adv24("SetFileSecurityW"); ok = f && f(name, si, &sd); }
-    else if (type == SE_REGKEY)          { RSS f = (RSS)adv24("RegSetKeySecurity"); LONG r = f ? f((HKEY)h, si, &sd) : ERROR_CALL_NOT_IMPLEMENTED; ok = r == 0; if (!ok) SetLastError((DWORD)r); }
+    else if (type == SE_REGKEY)          {
+        RSS f = (RSS)adv24("RegSetKeySecurity"); LONG r = f ? f((HKEY)h, si, &sd) : ERROR_CALL_NOT_IMPLEMENTED; HKEY k2 = NULL;
+        /* A handle without the right to change rights: SetSecurityInfo opens the key anew.  Chrome's updater makes its key with
+         * KEY_WRITE and changes its list through that handle on every Windows of today; RegSetKeySecurity says "access denied"
+         * (NT 3.51: its service ended, "Startup error: 0x124fb"). */
+        if (r == ERROR_ACCESS_DENIED && !name) {
+            r = RegOpenKeyExW((HKEY)h, L"", 0, ((si & 4) ? WRITE_DAC : 0) | ((si & 3) ? WRITE_OWNER : 0) | ((si & 8) ? ACCESS_SYSTEM_SECURITY : 0), &k2);
+            if (r == ERROR_SUCCESS) { if (k2 == (HKEY)h) r = ERROR_ACCESS_DENIED; else { r = f(k2, si, &sd); RegCloseKey(k2); } }
+            else r = ERROR_ACCESS_DENIED;
+            rexsh_trace("SetSecurityInfo: the key opened anew", NULL, (DWORD)r, si);
+        }
+        ok = r == 0; if (!ok) SetLastError((DWORD)r);
+    }
     else if (type == SE_WINDOW && !name) { SUS f = (SUS)usr24("SetUserObjectSecurity"); ok = f && f(h, &si, &sd); }
     else if ((type == SE_KERNEL || type == SE_FILE) && !name) { SKS f = (SKS)adv24("SetKernelObjectSecurity"); ok = f && f(h, si, &sd); }
     else if (type == SE_SERVICE && !name){ SKS f = (SKS)adv24("SetServiceObjectSecurity"); ok = f && f(h, si, &sd); }

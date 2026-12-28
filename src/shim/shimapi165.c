@@ -353,18 +353,20 @@ REXAPI int WINAPI rex_MenuItemFromPoint(HWND h, HMENU m, POINT pt)
 
 /* ---- shell32 ------------------------------------------------------------------ */
 DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR p, DWORD attr, void *fi, UINT cb, UINT fl);
+HANDLE rexsh_sys_list(int k);                                                         /* shimapi50.c */
+HRESULT WINAPI rex_HIMAGELIST_QueryInterface(void *il, const GUID *iid, void **out);     /* shimapi347.c */
 REXAPI HRESULT WINAPI rex_SHGetImageList(int which, const GUID *iid, void **out)
 {
-    typedef HRESULT (WINAPI *P)(int, const GUID *, void **); typedef HRESULT (WINAPI *Q)(HANDLE, const GUID *, void **); P f = (P)sys165("SHELL32.DLL", "SHGetImageList"); Q q; HANDLE il; static const char *const lib[] = { "RXCOMCTL.DLL", "COMCTL32.DLL" }; int i;
-    struct { HICON icon; int ix; DWORD attr; WCHAR name[MAX_PATH], type[80]; } fi;
+    typedef HRESULT (WINAPI *P)(int, const GUID *, void **); P f = (P)sys165("SHELL32.DLL", "SHGetImageList"); HANDLE il;
+    struct { HICON icon; int ix; DWORD attr; WCHAR name[MAX_PATH], type[80]; } fi; static const int k[5] = { 0, 1, 2, 1, 3 };
     if (f) return f(which, iid, out);
     if (!out) return E_INVALIDARG;
     *out = NULL;
-    if (which != 0 && which != 1 && which != 3) return E_INVALIDARG;            /* 32, 16, the caption's size; 48 and 256: Windows XP and Vista */
-    il = (HANDLE)rex_SHGetFileInfoW(L"x.txt", FILE_ATTRIBUTE_NORMAL, &fi, sizeof fi, 0x4000 | 0x10 | (which ? 1 : 0));     /* SYSICONINDEX | USEFILEATTRIBUTES | SMALLICON */
-    if (!il) return E_FAIL;
-    for (i = 0; i < 2; i++) { HMODULE m = GetModuleHandleA(lib[i]); if (m && (q = (Q)GetProcAddress(m, "HIMAGELIST_QueryInterface")) != NULL) return q(il, iid, out); }
-    return E_NOINTERFACE;
+    if (which < 0 || which > 4) return E_INVALIDARG;                                        /* 32, 16, 48 pixels, the caption's size, 256 */
+    if (!sys165("SHELL32.DLL", "SHGetFileInfoW")) il = rexsh_sys_list(k[which]);
+    else if (which == 2 || which == 4) return E_INVALIDARG;                                 /* the numbers are this system's shell's, which has no such list */
+    else il = (HANDLE)rex_SHGetFileInfoW(L"x.txt", FILE_ATTRIBUTE_NORMAL, &fi, sizeof fi, 0x4000 | 0x10 | (which ? 1 : 0));     /* SYSICONINDEX | USEFILEATTRIBUTES | SMALLICON */
+    return il ? rex_HIMAGELIST_QueryInterface(il, iid, out) : E_FAIL;
 }
 
 /* ---- kernel32 ----------------------------------------------------------------- */

@@ -105,6 +105,8 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "shell32.dll",   66, "IsNetDrive" },
     { "shell32.dll",   67, "Shell_MergeMenus" },
     { "shell32.dll",   71, "Shell_GetImageLists" },
+    { "shell32.dll",   72, "Shell_GetCachedImageIndex" },
+    { "shell32.dll",  660, "FileIconInit" },
     { "shell32.dll",   75, "PathYetAnotherMakeUniqueName" },
     { "shell32.dll",   83, "CIDLData_CreateFromIDArray" },
     { "shell32.dll",   88, "SHDoDragDrop" },

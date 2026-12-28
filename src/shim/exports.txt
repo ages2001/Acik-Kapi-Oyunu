@@ -971,7 +971,7 @@ CreateIconFromResourceEx                 rex_CreateIconFromResourceEx
 SetWindowSubclass                        rex_SetWindowSubclass
 GetWindowSubclass                        rex_GetWindowSubclass
 RemoveWindowSubclass                     rex_RemoveWindowSubclass
-DefSubclassProc                          rex_DefSubclassProc
+DefSubclassProc                          rexp_DefSubclassProc
 EnumFontFamiliesExA                      rex_EnumFontFamiliesExA
 GetTextCharset                           rex_GetTextCharset
 CoFileTimeNow                            rex_CoFileTimeNow
@@ -2162,7 +2162,7 @@ GetMenuInfo                              rex_GetMenuInfo
 GetMenuItemInfoA                         rex_GetMenuItemInfoA
 GetPhysicalCursorPos                     rex_GetPhysicalCursorPos
 GetProcessDefaultLayout                  rex_GetProcessDefaultLayout
-GetShellWindow                           rex_GetShellWindow
+GetShellWindow                           rexp_GetShellWindow
 GetSystemDpiForProcess                   rex_GetSystemDpiForProcess
 GetSystemMetricsForDpi                   rex_GetSystemMetricsForDpi
 GetThreadDpiAwarenessContext             rex_GetThreadDpiAwarenessContext
@@ -5139,6 +5139,30 @@ EnableTrace                              rex_EnableTrace
 EnableTraceEx                            rex_EnableTraceEx
 EnableTraceEx2                           rex_EnableTraceEx2
 EncryptFileA                             rex_EncryptFileA
+SHFreeNameMappings                       rex_SHFreeNameMappings
+FileIconInit                             rex_FileIconInit
+Shell_GetImageLists                      rex_Shell_GetImageLists
+Shell_GetCachedImageIndex                rex_Shell_GetCachedImageIndex
+Shell_GetCachedImageIndexA               rex_Shell_GetCachedImageIndexA
+Shell_GetCachedImageIndexW               rex_Shell_GetCachedImageIndexW
+SetShellWindowEx                         rex_SetShellWindowEx
+SetShellWindow                           rex_SetShellWindow
+SetProgmanWindow                         rex_SetProgmanWindow
+GetProgmanWindow                         rex_GetProgmanWindow
+SetTaskmanWindow                         rex_SetTaskmanWindow
+GetTaskmanWindow                         rex_GetTaskmanWindow
+DrawCaptionTempA                         rex_DrawCaptionTempA
+DrawCaptionTempW                         rex_DrawCaptionTempW
+PrivateExtractIconExA                    rex_PrivateExtractIconExA
+PrivateExtractIconExW                    rex_PrivateExtractIconExW
+WNetUseConnectionA                       rex_WNetUseConnectionA
+WNetUseConnectionW                       rex_WNetUseConnectionW
+NtRaiseHardError                         rex_NtRaiseHardError
+OpenEncryptedFileRawA                    rex_OpenEncryptedFileRawA
+OpenEncryptedFileRawW                    rex_OpenEncryptedFileRawW
+ReadEncryptedFileRaw                     rex_ReadEncryptedFileRaw
+WriteEncryptedFileRaw                    rex_WriteEncryptedFileRaw
+CloseEncryptedFileRaw                    rex_CloseEncryptedFileRaw
 EncryptFileW                             rex_EncryptFileW
 EnumerateTraceGuids                      rex_EnumerateTraceGuids
 EnumerateTraceGuidsEx                    rex_EnumerateTraceGuidsEx
@@ -5714,6 +5738,11 @@ getprotobyname                           rex_getprotobyname
 getprotobynumber                         rex_getprotobynumber
 # shimapi441.c: windows in destruction (NT 3.x)
 IsWindowVisible                          rex_IsWindowVisible
+# shimapi511.c: anycast addresses
+GetAnycastIpAddressTable                 rex_GetAnycastIpAddressTable
+# shimapi511.c: network masks
+ConvertLengthToIpv4Mask                  rex_ConvertLengthToIpv4Mask
+ConvertIpv4MaskToLength                  rex_ConvertIpv4MaskToLength
 # shimapi27.c: GetMapMode beside a world transform on 9x
 GetMapMode                               rex_GetMapMode
 # shimapi450.c: VerifyConsoleIoHandle (Windows 95 has none)
@@ -7017,8 +7046,6 @@ ConvertInterfaceAliasToLuid                      rexb_ConvertInterfaceAliasToLui
 ConvertInterfaceGuidToLuid                       rexb_ConvertInterfaceGuidToLuid
 ConvertInterfaceLuidToAlias                      rexb_ConvertInterfaceLuidToAlias
 ConvertInterfaceLuidToGuid                       rexb_ConvertInterfaceLuidToGuid
-ConvertIpv4MaskToLength                          rexb_ConvertIpv4MaskToLength
-ConvertLengthToIpv4Mask                          rexb_ConvertLengthToIpv4Mask
 CreateAnycastIpAddressEntry                      rexb_CreateAnycastIpAddressEntry
 CreateIpForwardEntry                             rexb_CreateIpForwardEntry
 CreateIpForwardEntry2                            rexb_CreateIpForwardEntry2
@@ -7046,7 +7073,6 @@ FlushIpNetTable2                                 rexb_FlushIpNetTable2
 FlushIpPathTable                                 rexb_FlushIpPathTable
 GetAdapterOrderMap                               rexb_GetAdapterOrderMap
 GetAnycastIpAddressEntry                         rexb_GetAnycastIpAddressEntry
-GetAnycastIpAddressTable                         rexb_GetAnycastIpAddressTable
 GetExtendedTcpTable                              rexb_GetExtendedTcpTable
 GetExtendedUdpTable                              rexb_GetExtendedUdpTable
 GetFriendlyIfIndex                               rexb_GetFriendlyIfIndex
@@ -7516,8 +7542,6 @@ WNetGetResourceInformationA                      rexb_WNetGetResourceInformation
 WNetGetResourceInformationW                      rexb_WNetGetResourceInformationW
 WNetGetResourceParentA                           rexb_WNetGetResourceParentA
 WNetGetResourceParentW                           rexb_WNetGetResourceParentW
-WNetUseConnectionA                               rexb_WNetUseConnectionA
-WNetUseConnectionW                               rexb_WNetUseConnectionW
 MprAdminBufferFree                               rexb_MprAdminBufferFree
 MprAdminConnectionClearStats                     rexb_MprAdminConnectionClearStats
 MprAdminConnectionEnum                           rexb_MprAdminConnectionEnum
@@ -9527,7 +9551,6 @@ SHSetUnreadMailCountW                            rexb_SHSetUnreadMailCountW
 SHShowManageLibraryUI                            rexb_SHShowManageLibraryUI
 SHStartNetConnectionDialogW                      rexb_SHStartNetConnectionDialogW
 SHValidateUNC                                    rexb_SHValidateUNC
-Shell_GetImageLists                              rexb_Shell_GetImageLists
 SignalFileOpen                                   rexb_SignalFileOpen
 StgMakeUniqueName                                rexb_StgMakeUniqueName
 WriteCabinetState                                rexb_WriteCabinetState

@@ -131,7 +131,7 @@ void thr_free(THR *t)                                           /* its own stack
     EnterCriticalSection(&r64_cs); for (p = &r64_thrs; *p; p = &(*p)->next) if (*p == t) { *p = t->next; break; } LeaveCriticalSection(&r64_cs);
     if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { for (i = 0; i < 128; i++) if (a[256 + i]) xfree((void*)a[256 + i]); xfree(a); }
     if (TEB64(t, 0x1780, u32)) xfree((void*)TEB64(t, 0x1780, u32));
-    TlsSetValue(tls_thr, 0); CloseHandle(t->event); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
+    TlsSetValue(tls_thr, 0); CloseHandle(t->event); if (t->stk0 && t->stk0 != t->stk) VirtualFree((void*)t->stk0, 0, MEM_RELEASE); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
 }
 /* a thread Windows has made calls the program (timers, console control ...) */
 static THR *thr_need(void)
@@ -161,6 +161,11 @@ void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1)
     xcpy(x + 0x1A0, c->x, 256);
     x += 0x4D0; *(u32*)x = code; *(u32*)(x + 4) = flags; *(u64*)(x + 16) = c->rip; *(u32*)(x + 24) = n; *(u64*)(x + 32) = i0; *(u64*)(x + 40) = i1;
     c->r[RSP] = sp - 0x20; c->rip = disp_fn; c->rflags = 0x202;
+}
+/* a fibre: the stack this thread stands on from now on (dll/fiber.c); its own one is given back when it ends */
+SYS(RexStack)
+{
+    THR *t = thr_cur(); if (!t->stk0) t->stk0 = t->stk; t->stk = A32(0); t->stklim = A32(1); t->stktop = A32(2); TEB64(t, 0x08, u64) = t->stktop; TEB64(t, 0x10, u64) = t->stklim; TEB64(t, 0x1478, u64) = t->stk; RET(1);
 }
 /* a CONTEXT of the program becomes the processor's state (RtlRestoreContext, NtContinue) */
 SYS(RexContinue)

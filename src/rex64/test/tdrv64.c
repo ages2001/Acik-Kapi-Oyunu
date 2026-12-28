@@ -13,6 +13,16 @@ static __attribute__((noinline)) void poke(volatile UCHAR *p) { p[16] = 1; }
 static void try_ram(volatile UCHAR *p, u64 *r) { __try { poke(p); *r = 1; } __except (EXCEPTION_EXECUTE_HANDLER) { *r = (u32)GetExceptionCode(); } }
 static __attribute__((noinline)) void dpc_body(u64 *c) { *c = 0x1000 + KeGetCurrentIrql(); KeSetEvent(&ev, 0, FALSE); }
 static VOID NTAPI on_dpc(PKDPC d, PVOID c, PVOID a, PVOID b) { dpc_body(c); }
+static __attribute__((noinline)) void o43(u32 v) { __asm__ __volatile__("outb %b0,%w1" : : "a"(v), "d"(0x43)); }
+static void try_43(u32 v, u64 *r) { __try { o43(v); *r = 1; } __except (EXCEPTION_EXECUTE_HANDLER) { *r = (u32)GetExceptionCode(); } }
+/* addresses of the program that stand inside a request: a block, single accesses, an MDL */
+static u64 inside(u64 *b)
+{
+    UCHAR *p = (UCHAR*)b[0], *q = (UCHAR*)b[1]; u32 n = (u32)b[2], k; u64 r = 0; __try {
+        ProbeForRead(p, n, 1); ProbeForWrite(q, n, 1); RtlCopyMemory(q, p, n); for (k = 0; k < 64; k++) q[k] ^= 0x33; *(u32*)(q + 64) += 5; r = MmIsAddressValid(p);
+        { PMDL m = IoAllocateMdl(q + 100, 16, FALSE, FALSE, 0); u32 *a; MmProbeAndLockPages(m, UserMode, IoModifyAccess); a = MmGetSystemAddressForMdlSafe(m, NormalPagePriority); a[0] = 0x11223344; r |= (u64)a[1] << 32; MmUnlockPages(m); IoFreeMdl(m); }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { r = (u32)GetExceptionCode(); } return r;
+}
 static VOID NTAPI on_timer(PKDPC d, PVOID c, PVOID a, PVOID b) { PIRP i = InterlockedExchangePointer((void**)&waiting, 0); if (i) { *(u64*)i->AssociatedIrp.SystemBuffer = 0x7E57; i->IoStatus.Status = 0; i->IoStatus.Information = 8; IoCompleteRequest(i, 0); } }
 static NTSTATUS NTAPI open(PDEVICE_OBJECT d, PIRP i) { PIO_STACK_LOCATION s = IoGetCurrentIrpStackLocation(i); if (s->MajorFunction == IRP_MJ_CREATE) InterlockedIncrement(&opens); else if (s->MajorFunction == IRP_MJ_CLOSE) InterlockedDecrement(&opens); i->IoStatus.Status = 0; i->IoStatus.Information = 0; IoCompleteRequest(i, 0); return 0; }
 static NTSTATUS neither(PIO_STACK_LOCATION s, PIRP i, u32 in, u32 out)
@@ -42,6 +52,8 @@ static NTSTATUS NTAPI ioctl(PDEVICE_OBJECT d, PIRP i)
     case IOC(14, METHOD_BUFFERED): r = opens; break;
     case IOC(15, METHOD_BUFFERED): r = __readcr8(); r |= (u64)(__readcr0() & 1) << 8; break;
     case IOC(16, METHOD_BUFFERED): *(volatile u32*)0x10 = 1; break;                     /* the fault nobody catches */
+    case IOC(17, METHOD_BUFFERED): if (in < 24) { st = STATUS_INVALID_PARAMETER; break; } r = inside(b); break;
+    case IOC(18, METHOD_BUFFERED): { u64 a, c; try_43(0xB0, &a); try_43(0x34, &c); r = a | c << 32; break; }
     default: st = STATUS_INVALID_DEVICE_REQUEST; i->IoStatus.Information = 0; goto end;
     }
     if (st >= 0 && out >= 8) { *b = r; i->IoStatus.Information = 8; } else i->IoStatus.Information = 0;

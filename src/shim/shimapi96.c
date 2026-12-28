@@ -83,8 +83,20 @@ REXAPI HANDLE WINAPI rex_CreateMutexA(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCSTR
 REXAPI HANDLE WINAPI rex_CreateMutexW(LPSECURITY_ATTRIBUTES sa, BOOL own, LPCWSTR n) { return CreateMutexW(sa, own != 0, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_OpenMutexA(DWORD acc, BOOL inh, LPCSTR n) { return OpenMutexA(acc, inh, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_OpenMutexW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenMutexW(acc, inh, rexsh_objname_w(n)); }
+/* "ScmCreatedEvent": the service RpcSs of Windows NT 3.5 and later sets it when it can be asked for objects of other programs, and
+ * Windows NT 4.0's SHELL32 waits up to a minute for it.  Where there is no such service (NT 3.1; 3.5x without a network) the
+ * runtime's OLE32 starts its own when it needs one: nothing is to be waited for */
+static int noscm96(LPCWSTR n)
+{
+    static const char want[] = "ScmCreatedEvent"; static int no = -1; int i; DWORD v = GetVersion(); HKEY k;
+    if (!n) return 0;
+    for (i = 0; want[i]; i++) if (n[i] != (WCHAR)want[i]) return 0;
+    if (n[i] || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if (no < 0) { no = RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\RpcSs", 0, KEY_READ, &k) != ERROR_SUCCESS; if (!no) RegCloseKey(k); }
+    return no;
+}
 REXAPI HANDLE WINAPI rex_CreateEventA(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCSTR n) { return CreateEventA(sa, man != 0, init != 0, rexsh_objname_a(n)); }
-REXAPI HANDLE WINAPI rex_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCWSTR n) { return CreateEventW(sa, man != 0, init != 0, rexsh_objname_w(n)); }
+REXAPI HANDLE WINAPI rex_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL man, BOOL init, LPCWSTR n) { return CreateEventW(sa, man != 0, init != 0 || noscm96(n), rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_OpenEventA(DWORD acc, BOOL inh, LPCSTR n) { return OpenEventA(acc, inh, rexsh_objname_a(n)); }
 REXAPI HANDLE WINAPI rex_OpenEventW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenEventW(acc, inh, rexsh_objname_w(n)); }
 REXAPI HANDLE WINAPI rex_CreateSemaphoreA(LPSECURITY_ATTRIBUTES sa, LONG init, LONG max, LPCSTR n) { return CreateSemaphoreA(sa, init, max, rexsh_objname_a(n)); }
