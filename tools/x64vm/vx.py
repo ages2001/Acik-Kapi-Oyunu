@@ -17,7 +17,7 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt31c': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='coreduo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'xp': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='core2duo', kind='xp'),
  'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
- 'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS (VX_SMP=2: nt351_2)
+ 'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS, the loader pair of NTCPUPAE (its MP table; without it one processor)
  'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
  'w2k': dict(disk='/home/claude/vm/nt/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
@@ -40,7 +40,7 @@ def start(n, cdisk, extra=()):
     c = cfg(n); D = d(n)
     if os.path.exists(D + '/q.sock'): os.unlink(D + '/q.sock')
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
-    cmd = ['/opt/qemu-fpu/run64.sh', '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=64' % os.environ.get('VX_THREAD', 'multi') if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
+    cmd = [os.environ.get('VX_QEMU', '/home/claude/vm/x64/qemu/run64.sh' if os.path.exists('/home/claude/vm/x64/qemu/run64.sh') else '/opt/qemu-fpu/run64.sh'), '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=64' % os.environ.get('VX_THREAD', 'multi') if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
            '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
            '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
     if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
@@ -159,8 +159,12 @@ def run(n, a, more=False):
         over(r, D + '/base.qcow2', 'qcow2')
         if cfg(n).get('d'): over(rd(n) + '/rund.qcow2', D + '/based.qcow2', 'qcow2')
         start(n, r, ['-incoming', 'exec:gzip -dc %s/state.gz' % D]); t = time.time()
-        while time.time() - t < 60 and 'running' not in qmp(n, 'hmp', 'info status'): time.sleep(0.3)
-        if 'running' not in qmp(n, 'hmp', 'info status'): qmp(n, 'hmp', 'cont')
+        while time.time() - t < 240:                                        # the state was saved from a stopped machine: it has to be started when it is all there
+            st = qmp(n, 'hmp', 'info status')
+            if 'running' in st: break
+            if 'status' in st and 'inmigrate' not in st: qmp(n, 'hmp', 'cont')
+            time.sleep(0.3)
+        else: sys.exit('the machine does not run: %s' % st)
     while trees:                                                         # in portions of at most 100 files or 28 MB
         k = z = 0
         while k < len(trees) and k < 100 and (not k or z + os.path.getsize(trees[k][0]) < 28 << 20): z += os.path.getsize(trees[k][0]) + 511; k += 1
@@ -171,7 +175,9 @@ def run(n, a, more=False):
         while time.time() - t < at: time.sleep(0.2)
         if keys: qmp(n, *keys.split()); keys = None
         qmp(n, 'shot', p)
-    c, o = result(n, s, tmo + 25); sys.stdout.write(o.decode('latin1').replace('\r\n', '\n')); print('[exit code %s, %.1f s]' % ('%x' % c if c is not None else None, time.time() - t))
+    c, o = result(n, s, tmo + 25)
+    if c is None: print('machine:', qmp(n, 'hmp', 'info status').strip())
+    sys.stdout.write(o.decode('latin1').replace('\r\n', '\n')); print('[exit code %s, %.1f s]' % ('%x' % c if c is not None else None, time.time() - t))
     for at, p in pics:
         if at is None: qmp(n, 'shot', p)
     if not keep: kill(n)
