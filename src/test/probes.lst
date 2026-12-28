@@ -178,6 +178,7 @@ starvtst
 dwfall
 msgwfind user32.lib
 usedir
+profrace
 urlopen shell32.lib advapi32.lib
 shltst
 erasedc user32.lib gdi32.lib

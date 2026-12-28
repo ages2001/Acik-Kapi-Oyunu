@@ -779,6 +779,24 @@ static void global_mode(void)
     if (key[0]) parse_mode(key);
 }
 
+/* No profile at all.  Chrome's setup.exe, unpacked and started by its updater's service, saw Windows NT 3.10 twice in five
+ * runs and refused; the profile REXLDR had written was not found or not read, why is not known.  No Windows starts a
+ * program that asks for a newer one, so it is told of the one its file asks for (the original in _REX\, the prepared
+ * file asks for this Windows). */
+static void asked_self(const char *exe)
+{
+    char o[MAX_PATH]; BYTE b[1024]; DWORD n = 0, pe; int k = lstrlenA(exe), v = 0; HANDLE h;
+    while (k > 0 && exe[k - 1] != '\\') k--;
+    if (lstrlenA(exe) + 6 >= MAX_PATH) return;
+    memcpy(o, exe, (size_t)k); lstrcpyA(o + k, "_REX\\"); lstrcatA(o, exe + k);
+    h = CreateFileA(o, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) < n && pe + 76 < n && *(DWORD *)(b + pe) == 0x4550) v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);
+        CloseHandle(h);
+    }
+    if (v >= 600) parse_mode(v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7");
+    rexc_trace("no profile for this program; the Windows its file asks for", exe, (DWORD)v, (DWORD)g_spoof_on);
+}
 static int g_exptab;          /* profile ExportTables=1: augment_exports() */
 static void load_profile(HINSTANCE self)
 {
@@ -820,7 +838,12 @@ static void load_profile(HINSTANCE self)
     else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
-    if (!ini) { global_mode(); return; }
+    {   /* it is there but cannot be read, or says nothing yet: somebody has it open at this moment - looked at again, 3 seconds at most */
+        int i; DWORD at = GetFileAttributesA(prof);
+        for (i = 0; at != 0xFFFFFFFFUL && i < 60 && (!ini || !rex_ini_count(ini)); i++) { if (ini) rex_ini_free(ini); Sleep(50); ini = rex_ini_load(prof); }
+        if (i) rexc_trace(rex_ini_count(ini) ? "the program's profile could be read later" : "the program's profile cannot be read", prof, (DWORD)i, at);
+    }
+    if (!ini || !rex_ini_count(ini)) { if (ini) rex_ini_free(ini); global_mode(); if (!g_spoof_on) asked_self(exe); return; }
 
     /* compatibility mode: profile CompatMode, else the older SpoofVersion,
      * else the system-wide default */
