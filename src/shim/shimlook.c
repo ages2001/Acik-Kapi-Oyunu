@@ -131,7 +131,8 @@ DWORD rexsh_gmfa(HMODULE m, LPSTR f, DWORD cb)
  * which had not been told of the thread and does not know CLSID_GlobalOptions - the updater ended itself. */
 /* Not when it was only brought along: a server of REX's COM\ folder (VBSCRIPT.DLL, JSCRIPT.DLL ...) has its RXOLE32.DLL from there, while
  * the program works with the system's, on which it called CoInitialize.  Measured on NT 3.51 (src/test/scrtst.c): the first script
- * engine worked, every class after it was refused with CO_E_NOTINITIALIZED - Windows Installer's script actions, Java 21's set-up.
+ * engine worked, every class after it was refused with CO_E_NOTINITIALIZED - Windows Installer's script actions, Java 21's set-up
+ * (there REXNET.DLL had brought it, from REX's own folder).
  * sys: the system's DLL; where that is not in the process (Windows NT 3.1 has none) the copy is the one there is */
 static int brought(HMODULE m, const char *sys)
 {
@@ -141,7 +142,8 @@ static int brought(HMODULE m, const char *sys)
     e = GetLastError(); k = 0; n = (int)GetModuleFileNameA(m, p, MAX_PATH - 12);
     if (n > 0 && n < MAX_PATH - 12) {
         while (n > 0 && p[n - 1] != '\\') n--;
-        if (n > 5 && p[n - 5] == '\\' && (p[n - 4] | 32) == 'c' && (p[n - 3] | 32) == 'o' && (p[n - 2] | 32) == 'm') { lstrcpyA(p + n - 4, "REXLDR.EXE"); k = GetFileAttributesA(p) != 0xFFFFFFFFUL; }
+        if (n > 5 && p[n - 5] == '\\' && (p[n - 4] | 32) == 'c' && (p[n - 3] | 32) == 'o' && (p[n - 2] | 32) == 'm') n -= 4;
+        lstrcpyA(p + n, "REXLDR.EXE"); k = GetFileAttributesA(p) != 0xFFFFFFFFUL;           /* COM\, or REX's folder itself (REXNET.DLL's); those of RT\ are given to the program */
     }
     i = at; at = (at + 1) & 3; last[i] = NULL; is[i] = (char)k; last[i] = m;
     SetLastError(e);
