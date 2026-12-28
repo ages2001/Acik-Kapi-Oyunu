@@ -10,7 +10,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-typedef struct API { const char *name, *sig; void (*sys)(CPU *c); void *proc; int dll; } API;
+typedef struct API { const char *name, *sig; void (*sys)(CPU *c); void *proc; int dll; char ret; } API;
 extern API r64_api[]; extern const int r64_napi; extern const char *const r64_dlls[]; extern const u32 r64_build;
 
 /* one thread of the program */

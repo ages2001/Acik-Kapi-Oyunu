@@ -3,7 +3,7 @@ BCryptOpenAlgorithmProvider Hppl
 BCryptCloseAlgorithmProvider pl
 BCryptGenRandom ppll
 BCryptGetProperty ppplpl
-BCryptSetProperty ppppll
+BCryptSetProperty pppll
 BCryptCreateHash pHplpll
 BCryptDuplicateHash pHpll
 BCryptHashData ppll

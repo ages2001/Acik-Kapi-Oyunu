@@ -26,4 +26,6 @@ EXP BOOL WINAPI UnionRect(LPRECT d, const RECT *a, const RECT *b)
     RECT r; if (!d || !a || !b) return 0; if (EMPTY(a)) { if (EMPTY(b)) { SetRectEmpty(d); return 0; } *d = *b; return 1; } if (EMPTY(b)) { *d = *a; return 1; }
     r.left = a->left < b->left ? a->left : b->left; r.top = a->top < b->top ? a->top : b->top; r.right = a->right > b->right ? a->right : b->right; r.bottom = a->bottom > b->bottom ? a->bottom : b->bottom; *d = r; return 1;
 }
+EXP int WINAPI GetMouseMovePointsEx(UINT z, LPMOUSEMOVEPOINT a, LPMOUSEMOVEPOINT b, int n, DWORD r) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return -1; }
+EXP UINT WINAPI GetRegisteredRawInputDevices(PRAWINPUTDEVICE d, PUINT n, UINT z) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return ~0u; }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)why; (void)r; return 1; }

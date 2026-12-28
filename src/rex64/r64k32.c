@@ -360,3 +360,46 @@ SYS(RexVarChange)
     if (!l || !ch || !al || !ln || !fr) { RETS(0x80020005); return; } xcpy(in, s, 16); if (v == VT_BSTR) in[2] = (u32)al((void*)st[2], st[0]); xset(out, 0, 16); r = ch(out, in, lc, (u16)(how >> 16), t); if (v == VT_BSTR) fr((void*)in[2]);
     xset(d, 0, 24); if (r >= 0) { if (t == VT_BSTR) { n = out[2] ? ln((void*)out[2]) : 0; if (n > 2000) r = 0x8002000A; else { st[1] = n; xcpy(st + 4, (void*)out[2], n); } fr((void*)out[2]); } else xcpy(d, out, 16); } RETS(r);
 }
+
+/* sizes of memory: { cb, faults, 8 sizes [, private] } */
+static void pmem(CPU *c)
+{
+    u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    xset(b, 0, sizeof b); b[0] = 8 + 4 * k; r = f((HANDLE)A32(0), b, b[0]); if (!r && k == 9) { b[0] = 40; r = f((HANDLE)A32(0), b, 40); b[10] = b[8]; } if (!r) { LE(GetLastError()); RET(0); return; }        /* (2000 has no private size: what it has of the pagefile) */
+    *(u32*)o = 8 + 8 * k; *(u32*)(o + 4) = b[1]; for (i = 0; i < k; i++) *(u64*)(o + 8 + 8 * i) = b[2 + i]; RET(1);
+}
+SYS(K32GetProcessMemoryInfo) { pmem(c); }
+SYS(GetProcessMemoryInfo) { pmem(c); }
+SYS(WaitCommEvent) { u64 ovarg = ARG(c, 2); IO(WaitCommEvent((HANDLE)A32(0), PA(DWORD, 1), ov)); }
+SYS(CancelIoEx)
+{
+    BOOL (WINAPI *f)(HANDLE, void*) = k32("CancelIoEx"); void *o = 0; BOOL r; if (ARG(c, 1) && !(o = ov_find(ARG(c, 1)))) { LE(ERROR_NOT_FOUND); RET(0); return; }
+    if (!f) { BOOL (WINAPI *g)(HANDLE) = k32("CancelIo"); if (!g) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } r = g((HANDLE)A32(0)); } else r = f((HANDLE)A32(0), o); if (!r) LE(GetLastError()); RET(r);       /* (CancelIo: what this thread has begun) */
+}
+/* entries of an access list: { rights, mode, inheritance, { next, multiple, form, type, name } } */
+static void aclset(CPU *c, int w)
+{
+    u32 n = (u32)ARG(c, 0), i, r; u8 *s = PA(u8, 1), *b; void *out = 0; DWORD (WINAPI *f)(u32, void*, void*, void**) = (void*)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), w ? "SetEntriesInAclW" : "SetEntriesInAclA"); if (!f) { RET(ERROR_CALL_NOT_IMPLEMENTED); return; }
+    if (n > 4096 || !(b = xalloc(32 * n + 32))) { RET(ERROR_NOT_ENOUGH_MEMORY); return; } for (i = 0; i < n; i++) { if (*(u32*)(s + 48 * i + 28) > 2) { trace("SetEntriesInAcl: names of objects are refused"); xfree(b); RET(ERROR_NOT_SUPPORTED); return; } str_to32("dddpdddp", s + 48 * i, b + 32 * i); }
+    r = f(n, n ? b : 0, PA(void, 2), &out); if (!r && ARG(c, 3)) *PA(u64, 3) = (u32)out; xfree(b); RET(r);
+}
+SYS(SetEntriesInAclA) { aclset(c, 0); }
+SYS(SetEntriesInAclW) { aclset(c, 1); }
+/* { type, start, error, program, group, tag, dependencies, account, name } and the texts behind it */
+static void svcconf(CPU *c, int w)
+{
+    u32 n = (u32)ARG(c, 2), need = 0, i, end = 64; u8 *b = xalloc(8192), *o = PA(u8, 1); BOOL r = b ? (w ? QueryServiceConfigW((SC_HANDLE)A32(0), (void*)b, 8192, &need) : QueryServiceConfigA((SC_HANDLE)A32(0), (void*)b, 8192, &need)) : 0; static const u8 at[6][2] = { { 12, 16 }, { 16, 24 }, { 24, 40 }, { 28, 48 }, { 32, 56 }, { 0, 0 } }; if (!r) { LE(GetLastError()); if (b) xfree(b); RET(0); return; }
+    for (i = 0; i < 5; i++) { u32 p = *(u32*)(b + at[i][0]), l = 0; if (p) { if (i == 2) while (w ? *(WCHAR*)(p + l) || *(WCHAR*)(p + l + 2) : *(char*)(p + l) || *(char*)(p + l + 1)) l += w ? 2 : 1; else l = w ? 2 * wlen((WCHAR*)p) : xlen((char*)p); l += w ? (i == 2 ? 4 : 2) : i == 2 ? 2 : 1; } end += (l + 1) & ~1u; }
+    if (PA(u32, 3)) *PA(u32, 3) = end; if (n < end || !o) { xfree(b); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; } xset(o, 0, 64); *(u32*)o = *(u32*)b; *(u32*)(o + 4) = *(u32*)(b + 4); *(u32*)(o + 8) = *(u32*)(b + 8); *(u32*)(o + 32) = *(u32*)(b + 20); end = 64;
+    for (i = 0; i < 5; i++) { u32 p = *(u32*)(b + at[i][0]), l; if (!p) continue; if (i == 2) { l = 0; while (w ? *(WCHAR*)(p + l) || *(WCHAR*)(p + l + 2) : *(char*)(p + l) || *(char*)(p + l + 1)) l += w ? 2 : 1; l += w ? 4 : 2; } else l = w ? 2 * wlen((WCHAR*)p) + 2 : xlen((char*)p) + 1; xcpy(o + end, (void*)p, l); *(u64*)(o + at[i][1]) = ARG(c, 1) + end; end += (l + 1) & ~1u; }
+    xfree(b); RET(1);
+}
+SYS(QueryServiceConfigA) { svcconf(c, 0); }
+SYS(QueryServiceConfigW) { svcconf(c, 1); }
+SYS(GetKeyboardLayoutList) { HKL h[64]; int n = (int)ARG(c, 0), r, i; u64 *o = PA(u64, 1); if (n > 64) n = 64; r = GetKeyboardLayoutList(o ? n : 0, h); if (o && n) for (i = 0; i < r; i++) o[i] = g64s((u32)h[i]); RET(r); }
+SYS(timeSetEvent)                                               /* (delay, exactness, function or event, its number, kind) */
+{
+    static u32 (WINAPI *f)(u32, u32, u32, u32, u32); u32 k = (u32)ARG(c, 4); if (!f) f = (void*)GetProcAddress(LoadLibraryA("WINMM.DLL"), "timeSetEvent"); if (!f) { RET(0); return; }
+    RET(f((u32)ARG(c, 0), (u32)ARG(c, 1), k & 0x30 ? A32(2) : cb_make(ARG(c, 2), 5), A32(3), k));
+}

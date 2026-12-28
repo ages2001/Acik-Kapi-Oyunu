@@ -110,6 +110,35 @@ EXP BOOL WINAPI UpdateProcThreadAttribute(LPPROC_THREAD_ATTRIBUTE_LIST l, DWORD 
     if (!v || !z || (z & 7)) { SetLastError(ERROR_BAD_LENGTH); return 0; } if (p->n == p->max) { SetLastError(ERROR_GEN_FAILURE); return 0; } p->a[p->n].attr = a; p->a[p->n].size = z; p->a[p->n++].p = v; return 1;
 }
 EXP void WINAPI DeleteProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST l) { if (l) ((PTL*)l)->mark = 0; }
+/* ==== functions whose structures or arrays differ ==== */
+typedef struct { DWORD dwSize, dwFileAttributes, dwFileFlags, dwSecurityQosFlags; LPSECURITY_ATTRIBUTES sa; HANDLE tmpl; } CF2;
+HANDLE WINAPI CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE); HANDLE WINAPI CreateFileMappingW(HANDLE, LPSECURITY_ATTRIBUTES, DWORD, DWORD, DWORD, LPCWSTR);
+EXP HANDLE WINAPI CreateFile2(LPCWSTR n, DWORD a, DWORD sh, DWORD d, LPCREATEFILE2_EXTENDED_PARAMETERS x) { CF2 *p = (void*)x; if (p && p->dwSize < sizeof *p) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE; } return CreateFileW(n, a, sh, p ? p->sa : 0, d, p ? (p->dwFileAttributes | p->dwFileFlags | p->dwSecurityQosFlags) : 0, p ? p->tmpl : 0); }
+EXP HANDLE WINAPI CreateFileMappingFromApp(HANDLE f, PSECURITY_ATTRIBUTES s, ULONG pr, ULONG64 z, PCWSTR n) { return CreateFileMappingW(f, s, pr, (DWORD)(z >> 32), (DWORD)z, n); }
+EXP HANDLE WINAPI PowerCreateRequest(PREASON_CONTEXT c) { SetLastError(ERROR_NOT_SUPPORTED); return INVALID_HANDLE_VALUE; }
+BOOL WINAPI GetOverlappedResult(HANDLE, LPOVERLAPPED, LPDWORD, BOOL); DWORD WINAPI WaitForSingleObjectEx(HANDLE, DWORD, BOOL); BOOL WINAPI GetQueuedCompletionStatus(HANDLE, LPDWORD, PULONG_PTR, LPOVERLAPPED*, DWORD);
+EXP BOOL WINAPI GetOverlappedResultEx(HANDLE h, LPOVERLAPPED o, LPDWORD n, DWORD ms, BOOL al)
+{
+    DWORD r; if (GetOverlappedResult(h, o, n, 0)) return 1; if (GetLastError() != ERROR_IO_INCOMPLETE || !ms) return 0;
+    r = WaitForSingleObjectEx(o->hEvent ? o->hEvent : h, ms, al); if (r == WAIT_OBJECT_0) return GetOverlappedResult(h, o, n, 0); if (r != WAIT_FAILED) SetLastError(r); return 0;
+}
+EXP BOOL WINAPI GetQueuedCompletionStatusEx(HANDLE p, LPOVERLAPPED_ENTRY out, ULONG max, PULONG got, DWORD ms, BOOL al)
+{
+    struct { u64 key; OVERLAPPED *o; u64 st; DWORD n, x; } *e = (void*)out; ULONG k = 0; if (!out || !max || !got) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } *got = 0;
+    if (al && SleepEx(0, 1) == WAIT_IO_COMPLETION) { SetLastError(WAIT_IO_COMPLETION); return 0; }
+    while (k < max) { DWORD n = 0; ULONG_PTR key = 0; OVERLAPPED *o = 0; BOOL r = GetQueuedCompletionStatus(p, &n, &key, &o, k ? 0 : ms); if (!r && !o) break; e[k].key = key; e[k].o = o; e[k].st = o ? o->Internal : 0; e[k].n = n; e[k].x = 0; k++; }
+    *got = k; return k != 0;
+}
+LONG WINAPI NtQueryVirtualMemory(HANDLE, const void*, ULONG, void*, SIZE_T, SIZE_T*); ULONG WINAPI RtlNtStatusToDosError(LONG);
+EXP SIZE_T WINAPI VirtualQueryEx(HANDLE h, LPCVOID a, PMEMORY_BASIC_INFORMATION b, SIZE_T n) { SIZE_T k = 0; LONG r = NtQueryVirtualMemory(h, a, 0, b, n, &k); if (r < 0) { SetLastError(RtlNtStatusToDosError(r)); return 0; } return k; }
+static WCHAR *a2w(LPCSTR s) { WCHAR *w; int n; if (!s) return 0; n = MultiByteToWideChar(CP_ACP, 0, s, -1, 0, 0); w = HeapAlloc(GetProcessHeap(), 0, 2 * n + 2); if (w) MultiByteToWideChar(CP_ACP, 0, s, -1, w, n); return w; }
+BOOL WINAPI CreateProcessW(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
+EXP BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES a, LPSECURITY_ATTRIBUTES b, BOOL inh, DWORD f, LPVOID env, LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
+{
+    STARTUPINFOEXW x; WCHAR *t[5]; BOOL r; DWORD e; int i; RtlMoveMemory(&x, si, (f & EXTENDED_STARTUPINFO_PRESENT) && si->cb == sizeof x ? sizeof x : sizeof *si);
+    t[0] = a2w(app); t[1] = a2w(cmd); t[2] = a2w(dir); t[3] = a2w(si->lpDesktop); t[4] = a2w(si->lpTitle); x.StartupInfo.lpDesktop = t[3]; x.StartupInfo.lpTitle = t[4]; x.StartupInfo.lpReserved = 0; r = CreateProcessW(t[0], t[1], a, b, inh, f, env, t[2], &x.StartupInfo, pi); e = GetLastError();
+    for (i = 0; i < 5; i++) if (t[i]) HeapFree(GetProcessHeap(), 0, t[i]); SetLastError(e); return r;
+}
 #include "heap.c"
 #include "strings.c"
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) { InitializeCriticalSectionAndSpinCount(&tcs, 0); InitializeCriticalSectionAndSpinCount(&hcs, 0); } if (why == 3) fls_end(); return 1; }

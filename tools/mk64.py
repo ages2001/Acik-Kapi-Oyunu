@@ -111,7 +111,12 @@ def main():
         subprocess.run(['x86_64-w64-mingw32-dlltool', '-d', '%s/%s.def' % (OUT, d), '-l', '%s/lib%s.a' % (OUT, d)], check=True)
     # the tables of the EXE
     t = ['/* made by tools/mk64.py */', '#include "r64.h"', 'const u32 r64_build = %du;' % build, 'const char *const r64_dlls[] = { %s, 0 };' % ', '.join('"%s"' % f for d, f, b in DLLS), 'API r64_api[] = {']
-    for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d },' % (n, sig, 'sys_' + n if n in sysf else '0', dn))
+    ret = {}; cur = None                                        # how a function says no: api/ret.txt (tools/x64vm/mkret.py)
+    for l in open(S + '/api/ret.txt'):
+        l = l.split(';')[0].split()
+        if l and l[0][0] == '[': cur = l[0][1:-1]
+        elif l: ret[cur, l[0]] = l[1]
+    for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d, %s },' % (n, sig, 'sys_' + n if n in sysf else '0', dn, "'%s'" % ret[DLLS[dn][0], n] if (DLLS[dn][0], n) in ret else '0'))
     t += ['};', 'const int r64_napi = %d;' % len(tab)]; open(OUT + '/r64tab.c', 'w').write('\n'.join(t) + '\n')
     open(OUT + '/r64str.h', 'w').write('static const struct { const char *n, *f; } r64_str[] = {\n%s  { 0, 0 } };\n' % ''.join('  { "%s", "%s" },\n' % x for x in sorted(strs.items())))
     open(OUT + '/r64sysd.h', 'w').write(''.join('void sys_%s(CPU *c);\n' % n for n in sorted(sysf)) + ''.join('#define N_%s %d\n' % (n, idx[n]) for n in sorted(sysf) if n in idx and n.startswith('Rex')))
