@@ -149,7 +149,7 @@ const char *rexsh_sysfile_a(const char *in, char *out);
 /* a file REX prepared in place: read and copied as it was before (shimapi167.c) */
 const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out);
 const char *rexsh_orig_a(const char *p, char *out);
-void rexsh_orig_deleted(const WCHAR *p);
+void rexsh_orig_deleted(const WCHAR *p); int rexsh_own_deleted(const WCHAR *p);
 void rexsh_orig_moved(const WCHAR *from, const WCHAR *to);
 int rexsh_orig_emptied(const WCHAR *dir);
 /* a Control Panel item in the system folder of NT 3.x (shimapi159.c) */
@@ -503,6 +503,7 @@ REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
     BOOL r; PW(b, f);
     rexsh_sys_before(b_);
     r = DeleteFileW(b_);
+    if (!r && old26() && rexsh_own_deleted(b_)) r = TRUE;
     if (r && old26()) rexsh_orig_deleted(b_);
     if (r) rexsh_lfn_gone(b_, 0);
     if (f) { DWORD e = GetLastError(); rexsh_link_deleted_w(f); SetLastError(e); }
@@ -513,6 +514,7 @@ REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f)
     BOOL r; PA(b, f);
     rexsh_sys_before_a(b_);
     r = DeleteFileA(b_);
+    if (!r && old26() && b_) { DWORD e = GetLastError(); WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) { SetLastError(e); if (rexsh_own_deleted(w)) r = TRUE; } SetLastError(e); }
     if (r && old26() && b_) { WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) rexsh_orig_deleted(w); }
     if (r) gone26a(b_, 0);
     if (f) {

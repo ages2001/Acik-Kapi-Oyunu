@@ -115,10 +115,20 @@ static int scheme192(const char *s)
     for (i = 1; (s[i] >= '0' && s[i] <= '9') || ((s[i] | 32) >= 'a' && (s[i] | 32) <= 'z') || s[i] == '+' || s[i] == '-' || s[i] == '.'; i++) ;
     return s[i] == ':' && i > 1 && i < 40 ? i : 0;
 }
+static int fill192(LPCSTR what, int url, const char *c, LPSTR cmd, int cap);
+/* the command of a class that the caller names (SEE_MASK_CLASSNAME: "https" for Chrome's page after it was uninstalled) */
+REXAPI int WINAPI rex_RexClassCommand(LPCSTR cls, LPCSTR what, LPSTR cmd, int cap)
+{
+    char pid[300], c[1024];
+    if (!cls || !cls[0] || lstrlenA(cls) >= 300 || !what || !what[0] || !cmd || cap < 16) return 0;
+    if (!(cls[0] != '.' && choice192(cls, 1, pid, sizeof pid) && command192(pid, c, sizeof c)) && !command192(cls, c, sizeof c) &&
+        !(cls[0] == '.' && current192(cls, T_EXT, 1, pid, sizeof pid) && command192(pid, c, sizeof c))) return 0;
+    return fill192(what, scheme192(what) > 0, c, cmd, cap);
+}
 /* 1: cmd is the command line that opens it; 0: no program is registered for it */
 REXAPI int WINAPI rex_RexOpenCommand(LPCSTR what, LPSTR cmd, int cap)
 {
-    char name[128], pid[300], c[1024], *d = cmd, *end = cmd + cap - 1; const char *s, *q; int n, url, used = 0;
+    char name[128], pid[300], c[1024]; const char *s, *q; int n, url;
     if (!what || !what[0] || !cmd || cap < 16) return 0;
     n = scheme192(what); url = n > 0;
     if (url) { memcpy(name, what, (size_t)n); name[n] = 0; }
@@ -131,6 +141,12 @@ REXAPI int WINAPI rex_RexOpenCommand(LPCSTR what, LPSTR cmd, int cap)
     if (!current192(name, url ? T_URL : T_EXT, 1, pid, sizeof pid) || !command192(pid, c, sizeof c)) {
         if (url || !command192(name, c, sizeof c)) return 0;    /* an extension may have the command itself */
     }
+    return fill192(what, url, c, cmd, cap);
+}
+/* the command with the address or file put in */
+static int fill192(LPCSTR what, int url, const char *c, LPSTR cmd, int cap)
+{
+    char *d = cmd, *end = cmd + cap - 1; const char *s, *q; int used = 0;
     for (s = c; *s && d < end; s++) {
         if (s[0] == '%' && (s[1] == '1' || (s[1] | 32) == 'l' || (s[1] | 32) == 'v')) {
             for (q = what; *q && d < end; q++) {

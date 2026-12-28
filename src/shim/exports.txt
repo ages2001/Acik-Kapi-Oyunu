@@ -4044,6 +4044,7 @@ JetMove                                  rex_JetMove
 JetRetrieveColumn                        rex_JetRetrieveColumn
 # shimapi192.c: default programs (for REXCORE's ShellExecute)
 RexOpenCommand                           rex_RexOpenCommand
+RexClassCommand                          rex_RexClassCommand
 # shimapi191.c: this computer's part in a domain
 DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
 DsRoleFreeMemory                         rex_DsRoleFreeMemory

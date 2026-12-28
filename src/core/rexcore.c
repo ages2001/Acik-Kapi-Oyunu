@@ -3376,13 +3376,23 @@ static LPWSTR shell_line(LPCWSTR app, LPCWSTR cmd)
     return r;
 }
 static int verb_runs_a(LPCSTR v) { return !v || !v[0] || !lstrcmpiA(v, "open") || !lstrcmpiA(v, "runas"); }
+static int verb_runs_w(LPCWSTR v) { return !v || !v[0] || !lstrcmpiW(v, L"open") || !lstrcmpiW(v, L"runas"); }
 static char g_sh64[MAX_PATH], g_sh64x[MAX_PATH];         /* the x64 program that ShellExecute is to start, and what runs it */
 static char g_shcd[MAX_PATH];                             /* the copy of the program on a CD that ShellExecute is to start (shl_a, shl_w) */
+/* an address ("https://...", "mailto:..."), no file: a scheme of more than one letter.  (On NT 3.1's FAT it was made a
+ * short file name, and no program was found for that.) */
+static int address_a(LPCSTR s)
+{
+    int i;
+    if (!s || !((s[0] | 32) >= 'a' && (s[0] | 32) <= 'z')) return 0;
+    for (i = 1; (s[i] >= '0' && s[i] <= '9') || ((s[i] | 32) >= 'a' && (s[i] | 32) <= 'z') || s[i] == '+' || s[i] == '-' || s[i] == '.'; i++) ;
+    return s[i] == ':' && i > 1 && i < 40;
+}
 static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
 {
     char full[MAX_PATH], f[MAX_PATH]; int n;
     g_shcd[0] = g_sh64[0] = 0;
-    if (!follow_on() || !file || !file[0] || !verb_runs_a(verb)) return;
+    if (!follow_on() || !file || !file[0] || !verb_runs_a(verb) || address_a(file)) return;
     if (dir && dir[0] && !has_dir_a(file) && (n = lstrlenA(dir)) + lstrlenA(file) + 2 < MAX_PATH) {
         lstrcpyA(full, dir);
         if (full[n - 1] != '\\') lstrcatA(full, "\\");
@@ -3453,7 +3463,7 @@ static void shl_a(SHL_A *b, LPCSTR *file, LPCSTR *dir, LPCSTR *params)
     }
     if (g_shcd[0]) { lstrcpyA(b->f, g_shcd); *file = b->f; g_shcd[0] = 0; if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p; return; }
     if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p;
-    if (*file && lfn_a(*file, b->f)) *file = b->f;
+    if (*file && !address_a(*file) && lfn_a(*file, b->f)) *file = b->f;
     if (*dir && lfn_a(*dir, b->d)) *dir = b->d;
 }
 static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
@@ -3478,14 +3488,15 @@ static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
  * NT 3.x's knows no addresses, and nothing of the user's own classes and
  * default programs.  REXSHIM names the command (shimapi192.c); it is started
  * here, so the program is prepared like every other. */
-static int open_class(LPCSTR verb, LPCSTR file, LPCSTR dir, INT show, HANDLE *proc)
+/* cls: the class that the caller names (SEE_MASK_CLASSNAME), or NULL */
+static int open_class(LPCSTR cls, LPCSTR verb, LPCSTR file, LPCSTR dir, INT show, HANDLE *proc)
 {
-    typedef int (WINAPI *P)(LPCSTR, LPSTR, int);
-    static P cmdof; char *c; STARTUPINFOA si; PROCESS_INFORMATION pi; int r = 0;
+    typedef int (WINAPI *P)(LPCSTR, LPSTR, int); typedef int (WINAPI *PC)(LPCSTR, LPCSTR, LPSTR, int);
+    static P cmdof; static PC clsof; char *c; STARTUPINFOA si; PROCESS_INFORMATION pi; int r = 0;
     if (!file || !file[0] || !verb_runs_a(verb) || !rexl_pre2k()) return 0;
-    if (!cmdof) { if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); if (g_shim) cmdof = (P)p_GetProcAddress(g_shim, "RexOpenCommand"); }
+    if (!cmdof) { if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL"); if (g_shim) { cmdof = (P)p_GetProcAddress(g_shim, "RexOpenCommand"); clsof = (PC)p_GetProcAddress(g_shim, "RexClassCommand"); } }
     if (!cmdof || !(c = (char *)HeapAlloc(GetProcessHeap(), 0, 4096))) return 0;
-    if (cmdof(file, c, 4096)) {
+    if (cls ? clsof && clsof(cls, file, c, 4096) : cmdof(file, c, 4096)) {
         memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = (WORD)show;
         if (rexc_CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, dir && dir[0] ? dir : NULL, &si, &pi)) {
             r = 1; CloseHandle(pi.hThread);
@@ -3495,27 +3506,30 @@ static int open_class(LPCSTR verb, LPCSTR file, LPCSTR dir, INT show, HANDLE *pr
     HeapFree(GetProcessHeap(), 0, c);
     return r;
 }
-static int open_class_w(LPCWSTR verb, LPCWSTR file, LPCWSTR dir, INT show, HANDLE *proc)
+static int open_class_w(LPCWSTR cls, LPCWSTR verb, LPCWSTR file, LPCWSTR dir, INT show, HANDLE *proc)
 {
-    char v[32], d[MAX_PATH], *f; int r = 0;
+    char v[32], d[MAX_PATH], n[300], *f; int r = 0;
     if (!file || !file[0]) return 0;
     v[0] = d[0] = 0;
     if (verb) { WideCharToMultiByte(CP_ACP, 0, verb, -1, v, sizeof v, NULL, NULL); v[sizeof v - 1] = 0; }
     if (dir) { WideCharToMultiByte(CP_ACP, 0, dir, -1, d, sizeof d, NULL, NULL); d[sizeof d - 1] = 0; }
     f = (char *)HeapAlloc(GetProcessHeap(), 0, 2600);
-    if (f && WideCharToMultiByte(CP_ACP, 0, file, -1, f, 2600, NULL, NULL)) r = open_class(v, f, d, show, proc);
+    if (cls && !WideCharToMultiByte(CP_ACP, 0, cls, -1, n, sizeof n, NULL, NULL)) n[0] = 0;
+    if (f && WideCharToMultiByte(CP_ACP, 0, file, -1, f, 2600, NULL, NULL)) r = open_class(cls ? n : NULL, v, f, d, show, proc);
     if (f) HeapFree(GetProcessHeap(), 0, f);
     return r;
 }
 /* ShellExecuteEx failed: the same for its structure */
-static BOOL open_ex(DWORD mask, INT show, HINSTANCE *inst, HANDLE *proc, LPCSTR va, LPCSTR fa, LPCSTR da, LPCWSTR vw, LPCWSTR fw, LPCWSTR dw)
+static BOOL open_ex(LPCSTR ca, LPCWSTR cw, DWORD mask, INT show, HINSTANCE *inst, HANDLE *proc, LPCSTR va, LPCSTR fa, LPCSTR da, LPCWSTR vw, LPCWSTR fw, LPCWSTR dw)
 {
     DWORD le = GetLastError(); HANDLE p = NULL;
-    if (!(fw ? open_class_w(vw, fw, dw, show, mask & 0x40 ? &p : NULL) : open_class(va, fa, da, show, mask & 0x40 ? &p : NULL))) { SetLastError(le); return FALSE; }
+    if (!(fw ? open_class_w(cw, vw, fw, dw, show, mask & 0x40 ? &p : NULL) : open_class(ca, va, fa, da, show, mask & 0x40 ? &p : NULL))) { SetLastError(le); return FALSE; }
     *inst = (HINSTANCE)(ULONG_PTR)42;
     if (mask & 0x40) *proc = p;
     return TRUE;
 }
+/* SEE_MASK_CLASSNAME: NT 3.x has no ShellExecuteEx, and REXSHIM's asks ShellExecute, which takes no class */
+#define NAMED(m, x) (((m) & 3) == 1 && (x)->cls && (x)->cls[0])
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
@@ -3528,8 +3542,10 @@ BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
         if (b) {
             LPCWSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_w(b, &e->file, &e->dir, &e->params);
-            r = real(e);
-            if (!r && e->cb >= sizeof(REX_SEIWX)) { REX_SEIWX *x = (REX_SEIWX *)e; r = open_ex(e->mask, x->show, &x->inst, &x->proc, NULL, NULL, NULL, e->verb, e->file, e->dir); }
+            {   REX_SEIWX *x = e->cb >= sizeof(REX_SEIWX) ? (REX_SEIWX *)e : NULL; int named = x && NAMED(e->mask, x);
+                if (named && nt3x() && verb_runs_w(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
+                if (!r && x) r = open_ex(NULL, named ? x->cls : NULL, e->mask, x->show, &x->inst, &x->proc, NULL, NULL, NULL, e->verb, e->file, e->dir);
+            }
             e->file = f; e->dir = d; e->params = p;
             { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
             return r;
@@ -3549,8 +3565,10 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
         if (b) {
             LPCSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_a(b, &e->file, &e->dir, &e->params);
-            r = real(e);
-            if (!r && e->cb >= sizeof(REX_SEIAX)) { REX_SEIAX *x = (REX_SEIAX *)e; r = open_ex(e->mask, x->show, &x->inst, &x->proc, e->verb, e->file, e->dir, NULL, NULL, NULL); }
+            {   REX_SEIAX *x = e->cb >= sizeof(REX_SEIAX) ? (REX_SEIAX *)e : NULL; int named = x && NAMED(e->mask, x);
+                if (named && nt3x() && verb_runs_a(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
+                if (!r && x) r = open_ex(named ? x->cls : NULL, NULL, e->mask, x->show, &x->inst, &x->proc, e->verb, e->file, e->dir, NULL, NULL, NULL);
+            }
             e->file = f; e->dir = d; e->params = p;
             { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
             return r;
@@ -3569,7 +3587,7 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
         SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); LPCWSTR f0 = file; HINSTANCE r;
         if (b) shl_w(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
-        if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class_w(verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
+        if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class_w(NULL, verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
         file = f0;
         if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
         if ((INT_PTR)r <= 32) {
@@ -3591,7 +3609,7 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
         SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); HINSTANCE r;
         if (b) shl_a(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
-        if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class(verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
+        if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class(NULL, verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
         if (b) { DWORD le = GetLastError(); HeapFree(GetProcessHeap(), 0, b); SetLastError(le); }
         return r;
     }

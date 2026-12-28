@@ -148,6 +148,13 @@ void rexsh_orig_moved(const WCHAR *from, const WCHAR *to)
  * the next start of Windows.  Chrome's uninstaller is one: it runs from the folder it removes - it moves its own .EXE
  * away before, but it does not know of the DLLs beside it. */
 int rexsh_home(char *out);                                              /* shimapi140.c: RetroExtender's folder, with the backslash */
+/* a file in RetroExtender's own folder (or below) */
+static int home167(const WCHAR *f)
+{
+    char h[MAX_PATH]; WCHAR w[MAX_PATH]; int n;
+    if (!rexsh_home(h) || !MultiByteToWideChar(CP_ACP, 0, h, -1, w, MAX_PATH)) return 0;
+    n = lstrlenW(w); return n && lstrlenW(f) >= n && same167(f, w, n);
+}
 static int aside167(const WCHAR *f)
 {
     static LONG n; char h[MAX_PATH]; WCHAR d[MAX_PATH], t[MAX_PATH]; WIN32_FIND_DATAW fd; HANDLE s; int k;
@@ -205,6 +212,26 @@ int rexsh_dir_first(const WCHAR *dir, WIN32_FIND_DATAW *fd, REXDIR *l)
 int rexsh_dir_next(REXDIR *l, WIN32_FIND_DATAW *fd) { return l->raw ? rawnext167(l->raw, fd) : FindNextFileW(l->find, fd) != 0; }
 void rexsh_dir_close(REXDIR *l) { if (l->raw) CloseHandle(l->raw); else if (l->find != INVALID_HANDLE_VALUE) FindClose(l->find); l->raw = NULL; l->find = INVALID_HANDLE_VALUE; }
 
+/* Is this file one that REX put there: a profile, the map of long names, a runtime DLL? */
+static int own167(const WCHAR *f)
+{
+    static const WCHAR *const own[] = { L"_REXLFN.TXT", L"REXSHIM.DLL", L"REXCORE.DLL", L"REXUNI.DLL", L"REXNET.DLL", L"REXDX.DLL", L"REXWRT.DLL" }; int i, l; WCHAR o[CAP167]; const WCHAR *n = f + base167(f);
+    for (i = 0; i < 7 && lstrcmpiW(n, own[i]); i++) ;
+    l = lstrlenW(n); if (i < 7 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) return 1;
+    /* a runtime DLL: REX's section, and no original (the program's own files have one) */
+    return !(kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) && has167(f) == 1;
+}
+/* DeleteFile failed.  A runtime DLL of REX's that is loaded: the program that clears its folder file by file did not put
+ * it there and cannot know that it runs with it itself (Chrome's uninstaller ended with "failed").  Out of the folder. */
+int rexsh_own_deleted(const WCHAR *p)
+{
+    DWORD e = GetLastError(), a; WCHAR w[CAP167], *part; int r = 0;
+    if ((GetVersion() & 0x80000000UL) || !p || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) return 0;
+    a = GetFileAttributesW(p);
+    if (a != 0xFFFFFFFFUL && !(a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) && (a = GetFullPathNameW(p, CAP167, w, &part)) != 0 && a < CAP167 && !home167(w) && own167(w)) r = aside167(w);
+    SetLastError(e);
+    return r;
+}
 /* Is all that is left in a folder REX's?  Then it goes (1), so that the folder can be removed. */
 static int drop167(const WCHAR *dir, int any)            /* any: every file in it, and the folder; else only look */
 {
@@ -222,11 +249,7 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
             continue;
         }
         if (!any) {
-            static const WCHAR *const own[] = { L"_REXLFN.TXT", L"REXSHIM.DLL", L"REXCORE.DLL", L"REXUNI.DLL", L"REXNET.DLL", L"REXDX.DLL", L"REXWRT.DLL" }; int i; WCHAR o[CAP167];
-            for (i = 0; i < 7 && lstrcmpiW(n, own[i]); i++) ;
-            if (i < 7 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) continue;
-            /* a runtime DLL: REX's section, and no original (the program's own files have one) */
-            if ((kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) || has167(f) != 1) { ok = 0; break; }
+            if (!own167(f)) { ok = 0; break; }
         } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f) && !aside167(f)) ok = 0; }
     } while (rexsh_dir_next(&h, &fd));
     rexsh_dir_close(&h);

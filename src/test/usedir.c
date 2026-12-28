@@ -27,5 +27,11 @@ int main(void)
         h = CreateFileA("C:\\UDIR", DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0x02000000 /* FILE_FLAG_BACKUP_SEMANTICS */, NULL); is("the folder is opened", h != INVALID_HANDLE_VALUE);
         is("removed by its handle", f && f(h, 4, &yes, 1)); CloseHandle(h); is("... and is not there any more", GetFileAttributesA("C:\\UDIR") == 0xFFFFFFFFUL);
     }
+    {   /* one file: REX's DLL while it is loaded; a DLL of the program's own stays, as Windows does it */
+        HMODULE d; CreateDirectoryA("C:\\UDIR", NULL); CopyFileA(s, "C:\\UDIR\\REXWRT.DLL", FALSE); CopyFileA(s, "C:\\UDIR\\MINE.DLL", FALSE);
+        d = LoadLibraryA("C:\\UDIR\\REXWRT.DLL"); m = LoadLibraryA("C:\\UDIR\\MINE.DLL"); is("two DLLs, loaded", d && m);
+        is("REX's is deleted all the same", DeleteFileW(L"C:\\UDIR\\REXWRT.DLL")); is("... and is not there any more", GetFileAttributesA("C:\\UDIR\\REXWRT.DLL") == 0xFFFFFFFFUL);
+        is("the program's own is not", !DeleteFileW(L"C:\\UDIR\\MINE.DLL") && GetLastError() == ERROR_ACCESS_DENIED); if (m) FreeLibrary(m); is("... only when it is free", DeleteFileA("C:\\UDIR\\MINE.DLL")); RemoveDirectoryA("C:\\UDIR");
+    }
     printf("%d wrong\n", bad); return bad;
 }
