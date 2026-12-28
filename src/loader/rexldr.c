@@ -2320,6 +2320,32 @@ static int ro_folder(const char *dir, const char *instdir)
     e = GetLastError();
     return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL || e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
 }
+/* A file somebody keeps open to have it deleted when he closes it (FILE_FLAG_DELETE_ON_CLOSE): it can be read with
+ * FILE_SHARE_DELETE only, and neither written nor renamed.  InstallShield 6's starter makes its copy <TEMP>\Set?.tmp that way
+ * and starts it (measured on NT 4.0: "cannot open input", and the uninstaller ended without a word). */
+static int held(const char *path)
+{
+    HANDLE h; DWORD e;
+    if (GetVersion() & 0x80000000UL) return 0;
+    h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); return 0; }
+    e = GetLastError(); if (e != ERROR_SHARING_VIOLATION) return 0;
+    h = CreateFileA(path, GENERIC_READ, 7 /* FILE_SHARE_DELETE too */, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(h); return 1;
+}
+/* the prepared copies of such files that are gone meanwhile */
+static void held_old(const char *dir, const char *cd)
+{
+    char pat[MAX_PATH], f[MAX_PATH], b[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h;
+    rex_path_join(cd, "*.tmp", pat, MAX_PATH); h = FindFirstFileA(pat, &fd); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        rex_path_join(dir, fd.cFileName, f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        rex_path_join(cd, fd.cFileName, f, MAX_PATH); if (!DeleteFileA(f)) continue;             /* (it runs) */
+        rex_path_join(cd, "_REX", b, MAX_PATH); rex_path_join(b, fd.cFileName, f, MAX_PATH); DeleteFileA(f);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
 /* a program's image without the data behind it (a setup program's archive, up
  * to a whole CD of it): that is read from the original (REXCORE).  1: copied */
 static int copy_image(const char *from, const char *to)
@@ -2328,6 +2354,7 @@ static int copy_image(const char *from, const char *to)
     SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL);
     if (rexpe_is_dll(from) == 1) { ok = CopyFileA(from, to, FALSE); SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL); return ok; }
     f = CreateFileA(from, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE && held(from)) f = CreateFileA(from, GENERIC_READ, 7, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return 0;
     all = GetFileSize(f, NULL);
     if (ReadFile(f, b, 4096, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 24 < n && !memcmp(b + pe, "PE\0\0", 4)) {
@@ -2380,6 +2407,7 @@ static int prep_cd(const char *instdir, const char *path, const char *dir)
         if (h == INVALID_HANDLE_VALUE) { ldr_trace("REXLDR: no folder for the copy", cd, GetLastError(), 0); return 2; }
         WriteFile(h, h2, n, &n, NULL); CloseHandle(h);
     }
+    if (held(path)) held_old(dir, cd);
     if (!cd_copy(path, cd, 0)) return 2;
     rex_path_join(cd, rex_basename(path), f, MAX_PATH);
     r = prep_locked(instdir, f);
@@ -2457,7 +2485,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
-    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir, instdir)) return prep_cd(instdir, path, dir);
+    if (!under_dir(dir, instdir) && !rex_runtime(path) && (ro_folder(dir, instdir) || held(path))) return prep_cd(instdir, path, dir);
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
