@@ -1,0 +1,61 @@
+; DWMAPI.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+DwmAttachMilContent l
+DwmDefWindowProc llllp
+DwmDetachMilContent l
+DwmEnableBlurBehindWindow pp
+#102 DwmEnableComposition l
+DwmEnableMMCSS l
+DwmExtendFrameIntoClientArea lp
+DwmFlush -
+DwmGetColorizationColor pp
+DwmGetCompositionTimingInfo lp
+DwmGetGraphicsStreamClient lp
+DwmGetGraphicsStreamTransformHint lp
+DwmGetTransportAttributes ppp
+DwmGetWindowAttribute plpl
+DwmInvalidateIconicBitmaps p
+DwmIsCompositionEnabled p
+DwmModifyPreviousDxFrameDuration ?
+DwmQueryThumbnailSourceSize ?
+DwmRegisterThumbnail llp
+DwmSetDxFrameDuration ?
+DwmSetIconicLivePreviewBitmap llpl
+DwmSetIconicThumbnail lll
+DwmSetPresentParameters pp
+DwmSetWindowAttribute llpl
+#156 DwmTetherTextContact ?
+DwmUnregisterThumbnail l
+DwmUpdateThumbnailProperties pp
+#113 DwmpActivateLivePreview ?
+#136 DwmpAllocateSecurityDescriptor ?
+#110 DwmpCloseGraphicsStream ?
+#125 DwmpDxBindSwapChain ?
+#100 DwmpDxGetWindowSharedSurface ?
+#134 DwmpDxSetContentHostingInformation ?
+#126 DwmpDxUnbindSwapChain ?
+#133 DwmpDxUpdateWindowRedirectionBltSurface ?
+#101 DwmpDxUpdateWindowSharedSurface ?
+#129 DwmpDxgiDisableRedirection ?
+#130 DwmpDxgiEnableRedirection ?
+#128 DwmpDxgiIsThreadDesktopComposited ?
+#143 DwmpEnableDDASupport ?
+#108 DwmpEnableRedirection ?
+#137 DwmpFreeSecurityDescriptor ?
+#118 DwmpGetAssessment ?
+#119 DwmpGetAssessmentUsage ?
+#127 DwmpGetColorizationParameters p
+#132 DwmpGetCompositionTimingInfoEx ?
+#107 DwmpGetGlobalState ?
+#106 DwmpIsCompositionCapable ?
+#121 DwmpIsSessionDWM ?
+#109 DwmpOpenGraphicsStream ?
+#114 DwmpQueryThumbnailType ?
+#124 DwmpRegisterThumbnail ?
+#135 DwmpRenderFlick ?
+#103 DwmpRestartComposition ?
+#120 DwmpSetAssessmentUsage ?
+#104 DwmpSetColorizationColor ?
+#131 DwmpSetColorizationParameters ?
+#112 DwmpSetGraphicsStreamTransformHint ?
+#105 DwmpStartOrStopFlip3D ?
+#115 DwmpStartupViaUserInit ?

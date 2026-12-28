@@ -1,0 +1,83 @@
+/*
+ * RetroExtender - REX64.EXE: runs x64 programs on 32-bit Windows.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ */
+#ifndef R64_H
+#define R64_H
+#include "r64cpu.h"
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+typedef struct API { const char *name, *sig; void (*sys)(CPU *c); void *proc; int dll; } API;
+extern API r64_api[]; extern const int r64_napi; extern const char *const r64_dlls[]; extern const u32 r64_build;
+
+/* one thread of the program */
+typedef struct THR {
+    CPU *c; struct THR *next; u32 tid; HANDLE event;            /* event: WaitOnAddress */
+    u32 teb;                                                    /* the 64-bit thread block (below 4 GB) */
+    u32 stk, stklim, stktop;                                    /* reserved from, committed from, end */
+    u32 depth;                                                  /* calls from Windows back into the program */
+    struct FRAME *frame;
+    u64 start, param; u32 tlsn; int foreign; u32 calls;
+    u32 ctx;                                                    /* RUNCTX of the driver */
+    struct HF *hooks;
+    const API *api;                                             /* the call being done (trace, faults) */
+} THR;
+typedef struct FRAME { struct FRAME *up; u64 rsp; void *jb[5]; } FRAME;
+
+/* one module */
+typedef struct MOD {
+    struct MOD *next; WCHAR path[MAX_PATH]; char name[64];      /* name: upper case, with .DLL */
+    u64 base; u32 host, size; u64 entry; int refs, own, inited, tlsidx, nothread; u32 res32, tlsdir; u32 ldr;
+} MOD;
+extern MOD *r64_mods, *r64_main;
+extern THR *r64_thrs; extern CRITICAL_SECTION r64_cs;
+extern int r64_trace; extern char r64_dir[]; extern u32 r64_peb; extern u32 r64_retstub;
+
+THR *thr_cur(void);
+u64  guest_call(u64 fn, int n, const u64 *a);                   /* the program's function, from Windows' side */
+u64  gcall(u64 fn, u64 a, u64 b, u64 c, u64 d);
+u64  call32(void *fn, const u32 *a, u32 n);
+void generic(CPU *c, API *a);
+u32  h32(u64 v);                                                /* program's pointer or number -> 32 bits */
+u64  g64(u32 p);                                                /* our pointer -> what the program knows it as */
+void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1);
+void trace(const char *f, ...);
+void die(const char *f, ...);
+int  add_window(u64 lo, u32 size, u32 host);
+
+MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err);
+MOD *mod_find(const char *name);
+MOD *mod_byaddr(u64 a);
+u64  mod_proc(MOD *m, const char *name, u32 ord, int depth);
+void mod_thread(int reason);
+void mod_tls(THR *t, MOD *m);
+u32  mod_h32(u64 h);                                            /* module handle the 32-bit functions understand */
+u64  mod_h64(u32 h);
+void peb_modules(void);
+
+void *xalloc(u32 n); void xfree(void *p);
+void xcpy(void *d, const void *s, u32 n); void xset(void *d, int v, u32 n); int xcmp(const void *a, const void *b, u32 n);
+u32 xlen(const char *s); int xicmp(const char *a, const char *b); u32 wlen(const WCHAR *s); void wcat(WCHAR *d, const WCHAR *s); void w2a(char *d, const WCHAR *s, u32 n);
+int xfmt(char *d, u32 n, const char *f, __builtin_va_list v); int fmt(char *d, u32 n, const char *f, ...);
+
+u64 g64s(u32 v); u32 cb_make(u64 fn, int n); u64 cb_orig(u32 p); u32 wnd_call(u64 fn, u32 *a); int api_there(API *a); u32 hook_call(u64 fn, int id, u32 *a); u32 proc32(u64 fn); u64 proc64(u32 p);
+void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f, const u8 *s, u8 *d); void str_to64(const char *f, const u8 *s, u8 *d);
+extern int r64_direct; int drv_start(void); int drv_run(CPU *c); void drv_stats(void);
+int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
+
+/* the arguments of a call of the 64-bit DLLs */
+static inline u64 ARG(CPU *c, int i)
+{
+    switch (i) { case 0: return c->r[RCX]; case 1: return c->r[RDX]; case 2: return c->r[R8]; case 3: return c->r[R9]; default: return *(u64*)((u32)c->r[RSP] + 8 + 8 * i); }
+}
+#define A32(i) h32(ARG(c, i))
+#define PA(t, i) ((t*)h32(ARG(c, i)))
+#define RET(v) (c->r[RAX] = (u64)(v))
+#define RETS(v) (c->r[RAX] = (u64)(s64)(s32)(v))
+#define SYS(n) void sys_##n(CPU *c)
+#define TEB64(t, off, type) (*(type*)((t)->teb + (off)))
+#include "r64sysd.h"                                            /* all SYS functions: made by tools/mk64.py */
+#endif

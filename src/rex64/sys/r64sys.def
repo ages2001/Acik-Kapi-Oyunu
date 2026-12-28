@@ -1,0 +1,22 @@
+; REX64.SYS: imports of NTOSKRNL.EXE, all of them in Windows NT 3.1 (looked up in its export table)
+LIBRARY ntoskrnl.exe
+EXPORTS
+ExAllocatePool@8
+ExFreePool@4
+IoCompleteRequest@8
+IoCreateDevice@28
+IoCreateSymbolicLink@8
+IoDeleteDevice@4
+IoGetCurrentProcess@0
+KeDelayExecutionThread@12
+KeInitializeEvent@12
+KeNumberProcessors DATA
+KeSetEvent@12
+KeWaitForSingleObject@20
+MmAllocateContiguousMemory@12
+MmFreeContiguousMemory@4
+MmGetPhysicalAddress@4
+MmProbeAndLockPages@12
+MmUnlockPages@4
+RtlInitUnicodeString@8
+RtlUnwind@16

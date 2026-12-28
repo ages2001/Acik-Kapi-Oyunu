@@ -1,0 +1,473 @@
+; SHELL32.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+#203 AddCommasW ?
+#184 ArrangeWindows llplp
+#701 CDefFolderMenu_Create2 pplppplpp
+#83 CIDLData_CreateFromIDArray plpp
+#166 CallCPLEntry16 lpllll
+CheckEscapesA pl
+CheckEscapesW pl
+CommandLineToArgvW pp
+Control_FillCache_RunDLL llll
+Control_FillCache_RunDLLA llll
+Control_FillCache_RunDLLW llll
+Control_RunDLL pppl
+Control_RunDLLA pppl
+Control_RunDLLAsUserW ?
+Control_RunDLLW pppl
+#129 DAD_AutoScroll lpp
+#130 DAD_DragEnter l
+#131 DAD_DragEnterEx lq
+#132 DAD_DragLeave -
+#134 DAD_DragMove q
+#136 DAD_SetDragImage lp
+#177 DAD_SetDragImageFromListView ?
+#137 DAD_ShowDragImage l
+#139 Desktop_UpdateBriefcaseOnEvent ?
+DllCanUnloadNow -
+DllGetClassObject ppp
+DllGetVersion p
+DllInstall lp
+DllRegisterServer -
+DllUnregisterServer -
+#53 DoEnvironmentSubst pl
+DoEnvironmentSubstA pl
+DoEnvironmentSubstW pl
+DragAcceptFiles ll
+DragFinish l
+DragQueryFile llpl
+DragQueryFileA llpl
+DragQueryFileAorW ?
+DragQueryFileW llpl
+#76 DragQueryInfo ?
+DragQueryPoint lp
+#64 DriveType l
+DuplicateIcon ll
+#60 ExitWindowsDialog l
+ExtractAssociatedIconA lpp
+ExtractAssociatedIconExA lppp
+ExtractAssociatedIconExW lppp
+ExtractAssociatedIconW lpp
+ExtractIconA lpl
+ExtractIconEx plppl
+ExtractIconExA plppl
+ExtractIconExW plppl
+ExtractIconResInfoA ?
+ExtractIconResInfoW ?
+ExtractIconW lpl
+ExtractVersionResource16W pl
+#1217 FOOBAR1217 ?
+#660 FileIconInit l
+#120 FileMenu_AbortInitMenu -
+#125 FileMenu_AddFilesForPidl lllpllp
+#124 FileMenu_AppendFilesForPidl lpl
+#115 FileMenu_AppendItem lpllll
+#114 FileMenu_Create lllll
+#104 FileMenu_DeleteAllItems l
+#117 FileMenu_DeleteItemByCmd ll
+#141 FileMenu_DeleteItemByFirstID ll
+#140 FileMenu_DeleteItemByIndex ll
+#142 FileMenu_DeleteSeparator l
+#118 FileMenu_Destroy l
+#105 FileMenu_DrawItem lp
+#143 FileMenu_EnableItemByCmd lll
+#106 FileMenu_FindSubMenuByPidl lp
+#144 FileMenu_GetItemExtent ll
+#107 FileMenu_GetLastSelectedItemPidls lpp
+#108 FileMenu_HandleMenuChar ll
+#109 FileMenu_InitMenuPopup l
+#110 FileMenu_InsertUsingPidl llpllp
+#111 FileMenu_Invalidate l
+#112 FileMenu_MeasureItem lp
+#113 FileMenu_ReplaceUsingPidl llplp
+#116 FileMenu_TrackPopupMenuEx llllll
+FindExeDlgProc ?
+FindExecutableA ppp
+FindExecutableW ppp
+FixupOptionalComponents ?
+FreeIconList l
+#704 GUIDFromStringW pp
+GetCurrentProcessExplicitAppUserModelID p
+#63 GetFileNameFromBrowse lplpppp
+#154 ILAppendID ppl
+#18 ILClone p
+#19 ILCloneFirst p
+#25 ILCombine pp
+#157 ILCreateFromPath p
+#189 ILCreateFromPathA p
+#190 ILCreateFromPathW p
+#24 ILFindChild pp
+#16 ILFindLastID p
+#155 ILFree p
+#15 ILGetDisplayName pp
+#186 ILGetDisplayNameEx pppl
+#153 ILGetNext p
+#187 ILGetPseudoNameW ?
+#152 ILGetSize p
+#20 ILGlobalClone p
+#156 ILGlobalFree p
+#21 ILIsEqual pp
+#23 ILIsParent ppl
+#26 ILLoadFromStream pp
+#17 ILRemoveLastID p
+#27 ILSaveToStream pp
+InitNetworkAddressControl -
+#209 Int64ToString ?
+InternalExtractIconListA ?
+InternalExtractIconListW ?
+#65 InvalidateDriveType l
+#119 IsLFNDrive p
+#41 IsLFNDriveA p
+#42 IsLFNDriveW p
+#66 IsNetDrive l
+#680 IsUserAnAdmin -
+#210 LargeIntegerToString ?
+#258 LinkWindow_RegisterClass -
+#259 LinkWindow_UnregisterClass -
+#206 Link_AddExtraDataSection ?
+#207 Link_ReadExtraDataSection ?
+#208 Link_RemoveExtraDataSection ?
+#54 LogoffWindowsDialog ?
+#641 NTSHChangeNotifyDeregister l
+#640 NTSHChangeNotifyRegister lllllp
+OCInstall ?
+#78 OleStrToStrN plpl
+OpenAs_RunDLL llpl
+OpenAs_RunDLLA llpl
+OpenAs_RunDLLW llpl
+#85 OpenRegStream lppl
+#58 ParseField plpl
+#32 PathAddBackslash p
+#36 PathAppend pp
+#30 PathBuildRoot pl
+#171 PathCleanupSpec pp
+#37 PathCombine ppp
+#45 PathFileExists p
+#31 PathFindExtension p
+#34 PathFindFileName p
+#145 PathFindOnPath pp
+#52 PathGetArgs p
+#57 PathGetDriveNumber p
+#158 PathGetExtension pll
+#92 PathGetShortPath p
+#159 PathIsDirectory p
+#43 PathIsExe p
+#40 PathIsRelative p
+#29 PathIsRoot p
+#650 PathIsSameRoot pp
+#714 PathIsTemporaryW p
+#39 PathIsUNC p
+#47 PathMakeUniqueName plppp
+#46 PathMatchSpec pp
+#249 PathParseIconLocation p
+#653 PathProcessCommand llll
+#49 PathQualify p
+#55 PathQuoteSpaces p
+#251 PathRemoveArgs p
+#33 PathRemoveBlanks p
+#250 PathRemoveExtension p
+#35 PathRemoveFileSpec p
+#51 PathResolve pll
+#48 PathSetDlgItemPath llp
+#38 PathStripPath p
+#50 PathStripToRoot p
+#56 PathUnquoteSpaces p
+#75 PathYetAnotherMakeUniqueName pppp
+#62 PickIconDlg lplp
+#13 PifMgr_CloseProperties ?
+#10 PifMgr_GetProperties ?
+#9 PifMgr_OpenProperties ?
+#11 PifMgr_SetProperties ?
+#205 Printer_LoadIconsW ppp
+PrintersGetCommand_RunDLL ?
+PrintersGetCommand_RunDLLA ?
+PrintersGetCommand_RunDLLW ?
+#212 Printers_AddPrinterPropPages ?
+#211 Printers_GetPidl ?
+#213 Printers_RegisterWindowW plpp
+#214 Printers_UnregisterWindow ll
+#146 RLBuildListOfPaths -
+#654 ReadCabinetState pl
+#524 RealDriveType ll
+#525 RealDriveTypeFlags ?
+RealShellExecuteA ?
+RealShellExecuteExA ?
+RealShellExecuteExW ?
+RealShellExecuteW ?
+#647 ReceiveAddToRecentDocs ?
+RegenerateUserEnvironment pl
+#181 RegisterShellHook ll
+#59 RestartDialog lpl
+#730 RestartDialogEx lpll
+#122 RunDLL_CallEntry16 llppl
+#61 RunFileDlg llpppl
+#198 SHAbortInvokeCommand -
+#167 SHAddFromPropSheetExtArray lpl
+SHAddToRecentDocs lp
+#196 SHAlloc l
+#520 SHAllocShared pll
+SHAppBarMessage lp
+SHAssocEnumHandlers plp
+SHAssocEnumHandlersForProtocolByApplication ppp
+SHBindToFolderIDListParent ppppp
+SHBindToObject ppppp
+SHBindToParent pppp
+SHBrowseForFolder p
+SHBrowseForFolderA p
+SHBrowseForFolderW p
+#147 SHCLSIDFromString pp
+#644 SHChangeNotification_Lock llpp
+#645 SHChangeNotification_Unlock l
+SHChangeNotify llpp
+#4 SHChangeNotifyDeregister l
+#643 SHChangeNotifyReceive ?
+#2 SHChangeNotifyRegister lllllp
+SHChangeNotifySuspendResume ?
+#5 SHChangeNotifyUpdateEntryList llll
+#646 SHChangeRegistrationReceive ?
+#89 SHCloneSpecialIDList lll
+#102 SHCoCreateInstance ppppp
+SHCreateAssociationRegistration pp
+SHCreateDataObject plpppp
+#70 SHCreateDefClassObject pplpp
+SHCreateDefaultContextMenu ppp
+#165 SHCreateDirectory lp
+SHCreateDirectoryExA lpp
+SHCreateDirectoryExW lpp
+#743 SHCreateFileExtractIconW plpp
+SHCreateItemFromIDList ppp
+SHCreateItemFromParsingName pppp
+SHCreateItemFromRelativeName ppppp
+SHCreateItemInKnownFolder plppp
+SHCreateItemWithParent ppppp
+#172 SHCreateLinks lpplp
+SHCreateProcessAsUserW ?
+#168 SHCreatePropSheetExtArray lpl
+#194 SHCreatePropSheetExtArrayEx lplp
+SHCreateQueryCancelAutoPlayMoniker p
+#723 SHCreateSessionKey lp
+#256 SHCreateShellFolderView pp
+#174 SHCreateShellFolderViewEx pp
+SHCreateShellItem pppp
+SHCreateShellItemArray pplpp
+SHCreateShellItemArrayFromDataObject ppp
+SHCreateShellItemArrayFromIDLists lpp
+SHCreateShellItemArrayFromShellItem ppp
+#74 SHCreateStdEnumFmtEtc lpp
+#3 SHDefExtractIconA pllppl
+#6 SHDefExtractIconW pllppl
+#169 SHDestroyPropSheetExtArray l
+#128 SHDllGetClassObject ppp
+#88 SHDoDragDrop lpplp
+SHEmptyRecycleBinA lpl
+SHEmptyRecycleBinW lpl
+SHEnumerateUnreadMailAccountsW plpl
+SHExtractIconsW plllppll
+SHFileOperation p
+SHFileOperationA p
+SHFileOperationW p
+#91 SHFindComputer ?
+#90 SHFindFiles pp
+#149 SHFind_InitMenuPopup llll
+#121 SHFlushClipboard -
+#526 SHFlushSFCache -
+SHFormatDrive llll
+#195 SHFree p
+SHFreeNameMappings p
+#523 SHFreeShared ll
+#123 SHFreeUnusedLibraries -
+SHGetDataFromIDListA pplpl
+SHGetDataFromIDListW pplpl
+SHGetDesktopFolder p
+SHGetDiskFreeSpaceA pppp
+SHGetDiskFreeSpaceExA pppp
+SHGetDiskFreeSpaceExW pppp
+#199 SHGetFileIcon ?
+SHGetFileInfo plpll
+SHGetFileInfoA plpll
+SHGetFileInfoW plpll
+SHGetFolderLocation llllp
+SHGetFolderPathA llllp
+SHGetFolderPathAndSubDirA llllpp
+SHGetFolderPathAndSubDirW llllpp
+SHGetFolderPathEx plppl
+SHGetFolderPathW llllp
+SHGetFreeDiskSpace ?
+SHGetIDListFromObject pp
+SHGetIconOverlayIndexA pl
+SHGetIconOverlayIndexW pl
+#727 SHGetImageList lpp
+SHGetInstanceExplorer p
+SHGetItemFromDataObject plpp
+SHGetItemFromObject ppp
+SHGetKnownFolderIDList plpp
+SHGetKnownFolderItem pllpp
+SHGetKnownFolderPath plpp
+SHGetLocalizedName pplp
+SHGetMalloc p
+SHGetNameFromIDList plp
+#69 SHGetNetResource ?
+SHGetNewLinkInfo ppppl
+#179 SHGetNewLinkInfoA ppppl
+#180 SHGetNewLinkInfoW ppppl
+SHGetPathFromIDList pp
+SHGetPathFromIDListA pp
+SHGetPathFromIDListEx ppll
+SHGetPathFromIDListW pp
+SHGetPropertyStoreForWindow lpp
+SHGetPropertyStoreFromParsingName pplpp
+#98 SHGetRealIDL ppp
+#709 SHGetSetFolderCustomSettings ppl
+#68 SHGetSetSettings pll
+SHGetSettings pl
+SHGetSpecialFolderLocation llp
+#175 SHGetSpecialFolderPath llll
+SHGetSpecialFolderPathA lpll
+SHGetSpecialFolderPathW lpll
+SHGetStockIconInfo llp
+#197 SHGlobalDefect ?
+#185 SHHandleDiskFull ?
+#193 SHHandleUpdateImage p
+SHHelpShortcuts_RunDLL llll
+SHHelpShortcuts_RunDLLA llll
+SHHelpShortcuts_RunDLLW llll
+#28 SHILCreateFromPath ppp
+#244 SHInitRestricted pp
+SHInvokePrinterCommandA ?
+SHInvokePrinterCommandW ?
+#84 SHIsBadInterfacePtr ?
+SHIsFileAvailableOffline pp
+#747 SHLimitInputEdit pp
+SHLoadInProc p
+SHLoadNonloadedIconOverlayIdentifiers -
+#151 SHLoadOLE l
+#200 SHLocalAlloc ?
+#201 SHLocalFree ?
+#202 SHLocalReAlloc ?
+#521 SHLockShared ll
+#95 SHLogILFromFSIL p
+#148 SHMapIDListToImageListIndexAsync ppplppppp
+#77 SHMapPIDLToSystemImageListIndex ppp
+#716 SHMultiFileProperties pl
+#160 SHNetConnectionDialog ?
+#178 SHObjectProperties llpp
+SHOpenFolderAndSelectItems plpl
+SHOpenWithDialog lp
+#126 SHOutOfMemoryMessageBox lpl
+SHParseDisplayName ppplp
+SHPathPrepareForWriteA lppl
+SHPathPrepareForWriteW lppl
+#685 SHPropStgCreate ppplllpp
+#688 SHPropStgReadMultiple pllpp
+#689 SHPropStgWriteMultiple pplppl
+SHQueryRecycleBinA pp
+SHQueryRecycleBinW pp
+SHQueryUserNotificationState p
+#505 SHRegCloseKey l
+#512 SHRegDeleteKeyW lp
+#506 SHRegOpenKeyA lpl
+#507 SHRegOpenKeyW lpl
+#508 SHRegQueryValueA lppp
+#509 SHRegQueryValueExA lppppp
+#511 SHRegQueryValueExW lppppp
+#510 SHRegQueryValueW llll
+#86 SHRegisterDragDrop lp
+SHRemoveLocalizedName p
+#170 SHReplaceFromPropSheetExtArray llpl
+#100 SHRestricted l
+#87 SHRevokeDragDrop l
+#161 SHRunControlPanel pl
+#176 SHSetInstanceExplorer p
+SHSetLocalizedName ppl
+SHSetTemporaryPropertyForItem ppp
+SHSetUnreadMailCountW plp
+#73 SHShellFolderView_Message lll
+#162 SHSimpleIDListFromPath p
+#215 SHStartNetConnectionDialog lpl
+#522 SHUnlockShared p
+#191 SHUpdateImageA plll
+#192 SHUpdateImageW plll
+SHUpdateRecycleBinIcon -
+#173 SHValidateUNC lpl
+#97 SHWaitForFileToOpen pll
+#648 SHWaitOp_Operate ?
+#127 SHWinHelp llll
+#99 SetAppStartingCursor ll
+SetCurrentProcessExplicitAppUserModelID p
+SheChangeDirA p
+SheChangeDirExA ?
+SheChangeDirExW ?
+SheChangeDirW p
+SheConvertPathW ?
+SheFullPathA ?
+SheFullPathW ?
+SheGetCurDrive ?
+SheGetDirA ll
+SheGetDirExW ?
+SheGetDirW ll
+SheGetPathOffsetW ?
+SheRemoveQuotesA ?
+SheRemoveQuotesW ?
+SheSetCurDrive ?
+SheShortenPathA ?
+SheShortenPathW ?
+ShellAboutA lppl
+ShellAboutW lppl
+#188 ShellDDEInit l
+ShellExec_RunDLL llpl
+ShellExec_RunDLLA llpl
+ShellExec_RunDLLW llpl
+ShellExecuteA lppppl
+ShellExecuteEx l
+ShellExecuteExA l
+ShellExecuteExW l
+ShellExecuteW lppppl
+ShellHookProc lll
+#183 ShellMessageBoxA llppl~
+#182 ShellMessageBoxW llppl~
+#72 Shell_GetCachedImageIndex pll
+Shell_GetCachedImageIndexA pll
+Shell_GetCachedImageIndexW pll
+#71 Shell_GetImageLists pp
+#67 Shell_MergeMenus llllll
+Shell_NotifyIcon lp
+Shell_NotifyIconA lp
+Shell_NotifyIconGetRect pp
+Shell_NotifyIconW lp
+#204 ShortSizeFormatW ?
+#103 SignalFileOpen p
+StrChrA pl
+StrChrIA pl
+StrChrIW pl
+StrChrW pl
+StrCmpNA ppl
+StrCmpNIA ppl
+StrCmpNIW ppl
+StrCmpNW ppl
+StrCpyNA ppl
+StrCpyNW ppl
+StrNCmpA ppl
+StrNCmpIA ppl
+StrNCmpIW ppl
+StrNCmpW ppl
+StrNCpyA ppl
+StrNCpyW ppl
+StrRChrA ppl
+StrRChrIA ppl
+StrRChrIW ppl
+StrRChrW ppl
+StrRStrA ?
+StrRStrIA ppp
+StrRStrIW ppp
+StrRStrW ?
+#96 StrRetToStrN plpp
+StrStrA pp
+StrStrIA pp
+StrStrIW pp
+StrStrW pp
+#163 StrToOleStr pp
+#79 StrToOleStrN plpl
+WOWShellExecute lpppplp
+#93 Win32CreateDirectory pp
+#164 Win32DeleteFile p
+#94 Win32RemoveDirectory p
+#652 WriteCabinetState p
