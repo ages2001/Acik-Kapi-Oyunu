@@ -28,6 +28,7 @@ typedef struct SRB {
 } SRB;
 #define F_EXECUTE 0
 #define F_CLAIM 1
+#define F_IO_CONTROL 2
 #define F_RELEASE_QUEUE 4
 #define F_RELEASE 6
 #define F_SHUTDOWN 7
@@ -58,7 +59,7 @@ typedef struct PORT {
     ULONG magic; PDEVICE_OBJECT dev; MP_START start; MP_RESET reset; MP_TIMER timer; ULONG srbext; UCHAR map, sense, targets, buses, ready, pumping, again;
     KSPIN_LOCK lock; LIST_ENTRY wait; REQ *cur; LONG left;                         /* left: seconds of the request at work */
     KDPC dpc; KTIMER tm; KDPC tmdpc; PVOID ext; LUNIT lu[MAXT][MAXL];
-    REQ sreq, *orig; SRB ssrb;                                                 /* REQUEST SENSE for the request orig */
+    ULONG caps[6]; REQ sreq, *orig; SRB ssrb;                                                 /* REQUEST SENSE for the request orig */
 } PORT;
 typedef struct { ULONG magic; PORT *p; ULONG pad[2]; } EXTHEAD;                /* before the miniport's own extension */
 #define MAGIC 0x50534B52UL
@@ -195,13 +196,13 @@ static void queue(PORT *p, REQ *r)
     f_KeRaiseIrql(DISPATCH_LEVEL, &o); run(p); f_KeLowerIrql(o);
 }
 /* one of our own requests, waited for (PASSIVE_LEVEL).  buf: nonpaged */
-static UCHAR ask(PORT *p, int path, int t, int lun, const UCHAR *cdb, int ncdb, PVOID buf, ULONG len, ULONG secs)
+static UCHAR ask(PORT *p, UCHAR fn, int t, int lun, const UCHAR *cdb, int ncdb, PVOID buf, ULONG len, ULONG secs)
 {
     struct { REQ r; SRB s; KEVENT e; } *q = f_ExAllocatePool(NonPagedPool, sizeof *q); UCHAR st;
     if (!q) return S_ERROR;
     zero(q, sizeof *q); f_KeInitializeEvent(&q->e, NotificationEvent, FALSE);
-    q->r.srb = &q->s; q->r.ev = &q->e; q->s.Length = sizeof(SRB); q->s.PathId = (UCHAR)path; q->s.TargetId = (UCHAR)t; q->s.Lun = (UCHAR)lun; q->s.CdbLength = (UCHAR)ncdb;
-    copy(q->s.Cdb, cdb, (ULONG)ncdb); q->s.Cdb[1] |= (UCHAR)(lun << 5); q->s.SrbFlags = FL_IN | 8 /* no disconnect */; q->s.DataTransferLength = len; q->s.DataBuffer = buf; q->s.TimeOutValue = secs;
+    q->r.srb = &q->s; q->r.ev = &q->e; q->s.Length = sizeof(SRB); q->s.Function = fn; q->s.TargetId = (UCHAR)t; q->s.Lun = (UCHAR)lun; q->s.CdbLength = (UCHAR)ncdb;
+    if (ncdb) { copy(q->s.Cdb, cdb, (ULONG)ncdb); q->s.Cdb[1] |= (UCHAR)(lun << 5); } q->s.SrbFlags = FL_IN | 8 /* no disconnect */; q->s.DataTransferLength = len; q->s.DataBuffer = buf; q->s.TimeOutValue = secs;
     queue(p, &q->r);
     f_KeWaitForSingleObject(&q->e, Executive, KernelMode, FALSE, NULL);
     st = q->s.SrbStatus; if ((st & 0x3F) == S_ERROR && q->s.ScsiStatus == 0) st = S_ERROR;
@@ -214,7 +215,7 @@ static void scan(PORT *p)
     if (!b) return;
     for (t = 0; t < p->targets; t++) for (l = 0; l < MAXL; l++) {
         UCHAR st = 0; int there;
-        for (i = 0; i < 2; i++) { zero(b, 64); st = ask(p, 0, t, l, inq, 6, b, 36, 4) & 0x3F; if (st != S_BUSY && st != S_RESET) break; }
+        for (i = 0; i < 2; i++) { zero(b, 64); st = ask(p, F_EXECUTE, t, l, inq, 6, b, 36, 4) & 0x3F; if (st != S_BUSY && st != S_RESET) break; }
         there = (st == S_SUCCESS || st == S_OVERRUN) && !(b[0] >> 5);
         if (there) { copy(p->lu[t][l].inq, b, 36); p->lu[t][l].there = 1; }
         else { if (!p->lu[t][l].claimed) p->lu[t][l].there = 0; break; }
@@ -266,9 +267,18 @@ static NTSTATUS NTAPI d_control(PDEVICE_OBJECT dev, PIRP irp)
             }
             return end(irp, STATUS_SUCCESS, at);
         case 0x41010:                                                                 /* IOCTL_SCSI_GET_CAPABILITIES */
+            /* (up to NT 4.0 the class drivers have room for a pointer to the structure, since 2000 for the structure) */
+            p->caps[0] = 24; p->caps[1] = 0x10000; p->caps[2] = 17;
+            if (b && room >= 4 && room < 24) { *(PULONG *)b = p->caps; return end(irp, STATUS_SUCCESS, 4); }
             if (!b || room < 24) return end(irp, STATUS_BUFFER_TOO_SMALL, 0);
-            zero(b, 24); *(PULONG)b = 24; *(PULONG)(b + 4) = 0x10000; *(PULONG)(b + 8) = 17;
+            copy(b, p->caps, 24);
             return end(irp, STATUS_SUCCESS, 24);
+        case 0x4D008:                                                                 /* IOCTL_SCSI_MINIPORT: SRB_IO_CONTROL (header length first, data length at 18h) */
+            if (!b || sl[2] < 0x1C || *(PULONG)b != 0x1C || *(PULONG)(b + 0x18) > 0x100000 || (at = 0x1C + *(PULONG)(b + 0x18)) > (sl[2] > room ? sl[2] : room)) return end(irp, STATUS_INVALID_PARAMETER, 0);
+            {
+                ULONG secs = *(PULONG)(b + 0x0C); UCHAR st = ask(p, F_IO_CONTROL, 0, 0, NULL, 0, b, at, secs && secs < 600 ? secs : 10);
+                return end(irp, status_of(st), (st & 0x3F) == S_SUCCESS ? (at < room ? at : room) : 0);
+            }
         default: return end(irp, STATUS_INVALID_DEVICE_REQUEST, 0);
     }
 }

@@ -1328,7 +1328,7 @@ PVOID rkx_seexports(void)
  * Drivers read DriverObject->DriverExtension (ServiceKeyName, AddDevice);
  * NT 3.x leaves that field empty.  REXK fills it before the driver's own
  * DriverEntry runs (RexKDriverEntry in rexka.S calls this). */
-typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; PVOID more[8]; ULONG magic; } RX_DRVEXT;      /* more: the functions 16h to 1Bh */
+typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; PVOID more[8]; ULONG magic; volatile LONG entering; PVOID was[8]; } RX_DRVEXT;      /* more: the functions 16h to 1Bh */
 #define RX_MORE 0x65726F4DUL
 static PVOID rx_more(PVOID drv, int major)
 {
@@ -1336,6 +1336,26 @@ static PVOID rx_more(PVOID drv, int major)
     return x && (ULONG_PTR)x >= 0x80000000UL && x->magic == RX_MORE && x->drv == drv && major >= 0x16 && major < 0x1E ? x->more[major - 0x16] : NULL;
 }
 typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
+/* The words behind the driver object are a pool block of somebody else: whoever gets that block while DriverEntry runs writes over the
+ * driver's functions (USBHUB.SYS lost its Plug and Play function that way at every second start).  They are taken away at the driver's
+ * next call that could use the pool, and the words put back. */
+static PDRIVER_OBJECT s_enter;
+static void rx_grab(void)
+{
+    PDRIVER_OBJECT drv = s_enter; RX_DRVEXT *x; PUCHAR *t, a; int i;
+    if (!drv || (x = *(RX_DRVEXT **)((PUCHAR)drv + 0x18)) == NULL || !x->entering) return;
+    t = (PUCHAR *)((PUCHAR)drv + 0x38); a = (PUCHAR)drv->DriverStart;
+    for (i = RX_ENTRIES(drv); i < 0x1C; i++) if (t[i] != x->was[i - 0x16] && t[i] >= a && t[i] < a + drv->DriverSize) { x->more[i - 0x16] = t[i]; t[i] = x->was[i - 0x16]; }
+}
+#define GRAB(ret, name, args, call) typedef ret (NTAPI *tg_##name) args; static ret NTAPI rg_##name args { static tg_##name f; if (!f) f = (tg_##name)s_host(#name); rx_grab(); return f call; }
+GRAB(PVOID, ExAllocatePool, (POOL_TYPE t, SIZE_T n), (t, n))
+GRAB(NTSTATUS, IoCreateDevice, (PDRIVER_OBJECT d, ULONG n, PUNICODE_STRING u, DEVICE_TYPE t, ULONG c, BOOLEAN e, PDEVICE_OBJECT *o), (d, n, u, t, c, e, o))
+GRAB(NTSTATUS, PsCreateSystemThread, (PHANDLE h, ULONG m, PVOID o, HANDLE p, PVOID c, PKSTART_ROUTINE r, PVOID x), (h, m, o, p, c, r, x))
+GRAB(NTSTATUS, RtlAnsiStringToUnicodeString, (PUNICODE_STRING d, PVOID s, BOOLEAN a), (d, s, a))
+GRAB(VOID, RtlInitUnicodeString, (PUNICODE_STRING d, PCWSTR s), (d, s))
+GRAB(VOID, KeInitializeSpinLock, (PKSPIN_LOCK l), (l))
+GRAB(VOID, KeInitializeEvent, (PRKEVENT e, EVENT_TYPE t, BOOLEAN s), (e, t, s))
+static PVOID NTAPI rg_ExAllocatePoolWithTag(POOL_TYPE t, SIZE_T n, ULONG tag) { (void)tag; return rg_ExAllocatePool(t, n); }
 /* Since NT 3.5 a driver's DriverEntry runs in the System process, whoever
  * asked for the driver; on NT 3.1 in the caller's - the service controller -
  * and the handles it opens and closes are that program's.  (Measured with
@@ -1456,13 +1476,13 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
         }
     }
     {   /* what the driver writes behind the object belongs to somebody else: kept, and put back as it was */
-        PVOID *t = (PVOID *)((PUCHAR)drv + 0x38), was[8]; int n = RX_ENTRIES(drv), i; NTSTATUS st; PUCHAR a = (PUCHAR)drv->DriverStart;
+        PVOID *t = (PVOID *)((PUCHAR)drv + 0x38); int n = RX_ENTRIES(drv), i; NTSTATUS st; PDRIVER_OBJECT before = s_enter;
         if (n < 0x16 || n >= 0x1C || !*slot) return in_system(entry, drv, reg);
-        for (i = n; i < 0x1C; i++) was[i - n] = t[i];
+        for (i = n; i < 0x1C; i++) (*slot)->was[i - 0x16] = t[i];
         sp_imports(drv);
+        (*slot)->entering = 1; s_enter = drv;
         st = in_system(entry, drv, reg);
-        for (i = n; i < 0x1C; i++)
-            if (t[i] != was[i - n] && (PUCHAR)t[i] >= a && (PUCHAR)t[i] < a + drv->DriverSize) { (*slot)->more[i - 0x16] = t[i]; t[i] = was[i - n]; }
+        rx_grab(); (*slot)->entering = 0; s_enter = before;
         return st;
     }
 }
@@ -1644,9 +1664,12 @@ const struct { const char *n; PVOID f; } rkx_over[] = {
     { "KeQueryPerformanceCounter", (PVOID)rk_impl_KeQueryPerformanceCounter },
     { "HalGetBusData", (PVOID)rk_impl_HalGetBusData }, { "HalTranslateBusAddress", (PVOID)rk_impl_HalTranslateBusAddress },
     { "HalGetInterruptVector", (PVOID)rk_impl_HalGetInterruptVector }, { "HalGetAdapter", (PVOID)rk_impl_HalGetAdapter },
+    { "ExAllocatePool", (PVOID)rg_ExAllocatePool }, { "ExAllocatePoolWithTag", (PVOID)rg_ExAllocatePoolWithTag }, { "IoCreateDevice", (PVOID)rg_IoCreateDevice },
+    { "PsCreateSystemThread", (PVOID)rg_PsCreateSystemThread }, { "RtlAnsiStringToUnicodeString", (PVOID)rg_RtlAnsiStringToUnicodeString }, { "RtlInitUnicodeString", (PVOID)rg_RtlInitUnicodeString },
+    { "KeInitializeSpinLock", (PVOID)rg_KeInitializeSpinLock }, { "KeInitializeEvent", (PVOID)rg_KeInitializeEvent },
     { NULL, NULL }
 };
-int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : n[0] == 'H' ? IS_NT31() : 0; }
+int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : IS_NT31(); }
 
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
