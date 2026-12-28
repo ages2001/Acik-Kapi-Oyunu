@@ -1082,7 +1082,7 @@ extern DWORD teb11(void);
 static void apt_flags11(DWORD m)
 {
     DWORD *t, *ap, v = GetVersion();
-    if ((v & 0x80000000UL) || LOWORD(v) != 0x0A03) return;            /* NT 3.1: nobody but this OLE32 writes there */
+    if ((v & 0x80000000UL) || (LOWORD(v) != 0x0A03 && (LOBYTE(LOWORD(v)) != 3 || !GetModuleHandleA("RXOLE32.DLL")))) return;            /* NT 3.1, or REX's OLE32 on 3.5x: nobody but this OLE32 writes there */
     if ((t = *(DWORD **)(teb11() + 0xF80)) == NULL) return;
     ap = (DWORD *)t[0];
     t[3] = (t[3] & ~0x1C0UL) | (!ap ? 0 : ap[3] ? 0x140 /* multithreaded; no OLE 1 */ : 0x80 | ((m & 4) ? 0x40 : t[3] & 0x40) /* COINIT_DISABLE_OLE1DDE */);

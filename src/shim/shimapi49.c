@@ -386,6 +386,7 @@ static HRESULT inproc49(const GUID *c, const GUID *iid, void **out)
 int rexsh_html_class(const GUID *c, const GUID *iid, void **out, HRESULT *hr);      /* shimapi388.c: the web browser control */
 int rexsh_html_own(void);
 
+static int rx49(void) { return GetModuleHandleA("RXOLE32.DLL") != NULL; }          /* RetroExtender's OLE32 beside the program: it knows both itself */
 /* The OLE32 of Windows NT 3.5 and 3.51 (its file does not even have the word) knows no "ThreadingModel": every object of a DLL
  * is made in the first apartment, and other threads get a proxy to it - or RPC_E_CANTCALLOUT_ININPUTSYNCCALL (measured: the
  * browser window of Java 8's set-up, a second thread; HTMLTEST -t).  A server that says how it can be used is made in the
@@ -395,7 +396,7 @@ static int own49(const GUID *c)
     static int old = -1; static const GUID none = { 0 }; char key[96], v[32]; HKEY k; DWORD n = sizeof v, ty = 0; LONG r; void *u = NULL;
     typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *); P h;
     if (old < 0) { DWORD w = GetVersion(); old = !(w & 0x80000000UL) && LOBYTE(LOWORD(w)) == 3 && HIBYTE(LOWORD(w)) >= 50; }
-    if (!old) return 0;
+    if (!old || rx49()) return 0;
     clsid49(c, key + 6); memcpy(key, "CLSID\\", 6); strcat(key, "\\InprocServer32");
     if (rexl_class_key(key, KEY_READ, &k) != ERROR_SUCCESS) return 0;
     r = RegQueryValueExA(k, "ThreadingModel", NULL, &ty, (LPBYTE)v, &n); RegCloseKey(k);
@@ -413,7 +414,7 @@ static int none49(const GUID *c, DWORD ctx, const GUID *iid, void **out, HRESULT
     static const GUID cats = { 0x0002E005UL, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
     static const char *const sub[] = { "\\InprocServer32", "\\InprocHandler32", "\\InprocServer", "\\TreatAs" };
     DWORD w = GetVersion(); char key[96]; HKEY k; int i;
-    if ((w & 0x80000000UL) || LOBYTE(LOWORD(w)) != 3 || HIBYTE(LOWORD(w)) < 50) return 0;
+    if ((w & 0x80000000UL) || LOBYTE(LOWORD(w)) != 3 || HIBYTE(LOWORD(w)) < 50 || rx49()) return 0;
     if (!(ctx & (C49_INPROC | C49_HANDLER)) || (ctx & 0x1F & ~(DWORD)(C49_INPROC | C49_HANDLER)) || here49) return 0;
     memcpy(key, "CLSID\\", 6);
     for (i = 0; i < 4; i++) {
