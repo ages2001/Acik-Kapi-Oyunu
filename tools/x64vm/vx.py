@@ -7,6 +7,7 @@ by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
        -G        SYSTEM64's OpenGL     -R        REX64.EXE and SYSTEM64      -f FILE   a file for C:\\J (several; FILE=NAME8.3)      -t SECS  -s PNG  picture at the end   -S SECS PNG  picture after SECS   -w  visible window (no output)   -k  leave the machine on
        -D DIR=C:\\DEST  a folder      -K "keys"  qmp.py arguments before the picture
     vx.py more NAME [opts] CMD         the same in the machine left on with -k
+    vx.py keep NAME                    the last part of base, for a machine brought by hand to where A:\\AGENT.EXE runs
     vx.py q NAME ...                   qmp.py arguments ; vx.py kill NAME
 Systems: see T.  VX_TB=224: room for the code of large programs (LLVM in SYSTEM64's OpenGL does not fit in 64 MB).  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
 """
@@ -19,7 +20,7 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
  'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS, the loader pair of NTCPUPAE (its MP table; without it one processor)
  'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
- 'w2k': dict(disk='/home/claude/vm/nt/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw'),
+ 'w2k': dict(disk='/dev/shm/x64/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
 GL = ('OPENGL32.DLL', 'REXGAL3.DLL', 'REXGLA.DLL')
@@ -126,6 +127,9 @@ def base(n):
             if im is not None and im.size[1] >= 480 and g[1] > 100 > g[0] and bl[2] > 180 and bl[0] < 90: break
             time.sleep(3)
         time.sleep(20); settle(n, 12, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 15 if os.environ.get('VX_SMP') else 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+    fin(n, st0, t0)
+def fin(n, st0, t0):                                                    # the agent is on its way: the state is kept (vx.py keep NAME: for a system one has brought to that point by hand)
+    c = cfg(n); D = d(n); b = D + '/base.qcow2'
     for k in range(3):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
         if r[0] == 0:
@@ -201,5 +205,6 @@ def main():
     elif c == 'run': sys.exit(0 if run(a[0], a[1:]) == 0 else 1)
     elif c == 'more': sys.exit(0 if run(a[0], a[1:], True) == 0 else 1)
     elif c == 'q': print(qmp(a[0], *a[1:]))
+    elif c == 'keep': fin(a[0], stamp(a[0]), time.time())
     elif c == 'kill': kill(a[0])
 main()

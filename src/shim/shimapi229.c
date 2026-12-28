@@ -104,12 +104,18 @@ static DWORD cpu229(void) { DWORD a = 1, b, c, d; __asm__ __volatile__ ("cpuid" 
 typedef BYTE (WINAPI *RD229)(void);
 static int g_xmm229;                                                                  /* 1: there are such registers and the system keeps them; -1: not known yet */
 static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c);
+#if defined(__WATCOMC__)
+/* A function of its own, left before the exception is handed on: after a caught exception Open Watcom's runtime keeps a function in its _try
+ * block until it returns.  When this was a part of dispatch229, it caught the exception it was just handing to NTDLL as well, and again, until
+ * the stack was used up: on NT 3.x and 4.0 without WINSIMD every exception, also one that is handled, ended the process (seen on NT 3.51). */
+static int xprobe229(BYTE *p) { int ok = 0; _try { xsave229(p); ok = 1; } _except (EXCEPTION_EXECUTE_HANDLER) { ok = 0; } return ok; }
+#endif
 static BYTE WINAPI dispatch229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
     BYTE x[132], ok; BYTE *p = x;
     if (g_xmm229 < 0) {                                                               /* the first exception: does an instruction of theirs run?  (WINSIMD says so in CR4 on NT 3.x) */
 #if defined(__WATCOMC__)
-        g_xmm229 = 0; _try { xsave229(p); g_xmm229 = 1; } _except (EXCEPTION_EXECUTE_HANDLER) { g_xmm229 = 0; }
+        int (*volatile probe)(BYTE *) = xprobe229; g_xmm229 = 0; g_xmm229 = probe(p);  /* (by a pointer: it must not become part of this function) */
 #else
         g_xmm229 = 0;
 #endif

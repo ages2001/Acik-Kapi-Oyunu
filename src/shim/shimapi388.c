@@ -90,8 +90,10 @@ REXAPI HRESULT WINAPI rexd_LoadRegTypeLib(const GUID *id, WORD maj, WORD mnr, LC
 {
     static const GUID html = { 0x3050F1C5, 0x98B5, 0x11CF, { 0xBB, 0x82, 0x00, 0xAA, 0x00, 0xBD, 0xCE, 0x0B } };
     HMODULE m = GetModuleHandleA("OLEAUT32.DLL"); LRTL f = m ? (LRTL)GetProcAddress(m, "LoadRegTypeLib") : NULL; LTLE x = m ? (LTLE)GetProcAddress(m, "LoadTypeLibEx") : NULL;
+    if (!m) { m = GetModuleHandleA("RXOLEAUT.DLL"); f = m ? (LRTL)GetProcAddress(m, "LoadRegTypeLib") : NULL; x = m ? (LTLE)GetProcAddress(m, "LoadTypeLibEx") : NULL; }
     if (id && x && !memcmp(id, &html, sizeof html) && rexsh_html_own()) {
-        char a[MAX_PATH]; WCHAR w[MAX_PATH]; int k; HRESULT hr;
+        char a[MAX_PATH]; WCHAR w[MAX_PATH]; int k; HRESULT hr; HMODULE rx = GetModuleHandleA("RXOLEAUT.DLL"); LTLE y = rx ? (LTLE)GetProcAddress(rx, "LoadTypeLibEx") : NULL;
+        if (y) x = y;                                                   /* the one the control works with, where the system's is too old */
         lstrcpyA(a, g_com); k = lstrlenA(a) - 4; lstrcpyA(a + k, "ROSRT\\MSHTML.TLB");
         if (GetFileAttributesA(a) != 0xFFFFFFFFUL && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH)) { hr = x(w, 2 /* REGKIND_NONE */, out); if (SUCCEEDED(hr)) return hr; }
     }

@@ -20,6 +20,17 @@
 
 static int rexl_pre2k(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5; }
 
+/* CLSID, Interface, TypeLib, AppID: folders both have.  The computer's is
+ * meant; what is made in it belongs to the computer.  (A set-up had made the
+ * user's CLSID, and WINDOWSCODECS' decoders were registered in there: found by
+ * their whole names, but not from the key CLSID - no PNG picture was read.) */
+static int rexl_class_folder(const char *sub)
+{
+    static const char *const f[] = { "CLSID", "Interface", "TypeLib", "AppID" }; int i;
+    for (i = 0; i < 4; i++) if (!lstrcmpiA(sub, f[i])) return i + 1;
+    return 0;
+}
+
 /* r0 is what opening HKEY_CLASSES_ROOT\sub gave, its key in *out.  Where the
  * user has that key too it is taken instead: always when it is to be written
  * (Windows writes there as well), else when it has a default value - a user's
@@ -30,6 +41,10 @@ static LONG rexl_user_class(LONG r0, const char *sub, REGSAM sam, HKEY *out)
     if (!sub || !out || !rexl_pre2k()) return r0;
     while (*sub == '\\') sub++;
     if (!*sub || lstrlenA(sub) > 380) return r0;
+    if (rexl_class_folder(sub)) {
+        if (r0 == ERROR_SUCCESS) return r0;
+        if (RegOpenKeyExA(HKEY_CLASSES_ROOT, sub, 0, KEY_READ, &h) == ERROR_SUCCESS) { RegCloseKey(h); return r0; }
+    }
     lstrcpyA(b, "Software\\Classes\\"); lstrcatA(b, sub);
     if (RegOpenKeyExA(HKEY_CURRENT_USER, b, 0, sam, &h) != ERROR_SUCCESS) return r0;
     if (r0 == ERROR_SUCCESS) {

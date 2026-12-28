@@ -946,7 +946,7 @@ static int rexh_isos(const char *dll, const char *fn)
 {
     DWORD v = GetVersion();
     if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5) return 0;
-    return (!rexl_ncmp(fn, "#437") || !rexl_ncmp(fn, "IsOS")) && !rexl_strnicmp(dll, "shlwapi", 7);
+    return (!rexl_ncmp(fn, "#437") || !rexl_ncmp(fn, "IsOS") || !rexl_ncmp(fn, "SHAutoComplete") /* without BROWSEUI: shimapi79.c */) && !rexl_strnicmp(dll, "shlwapi", 7);
 }
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {

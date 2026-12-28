@@ -209,6 +209,7 @@ void rexsh_dlgcombos(HWND dlg);
 int rexsh_cdwant(void);
 int rexsh_alignwant(void);
 void rexsh_alignedits(HWND dlg);                               /* shimapi338.c: centred and right-aligned fields of one line */
+void rexsh_vbuttons(HWND dlg);                                 /* shimapi441.c: command links, split buttons */
 void rexsh_cdbuttons(HWND dlg);                                /* shimapi337.c: buttons that ask how to be painted */
 int rexsh_app40(void);                                          /* shimapi145.c */
 int rexsh_edit_static(HWND c);
@@ -297,7 +298,7 @@ static void init25(HWND h, RX_DLG *d)
     d->place = NULL;
     rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
     if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
-    rexsh_cdbuttons(h); rexsh_alignedits(h);
+    rexsh_vbuttons(h); rexsh_cdbuttons(h); rexsh_alignedits(h);
     d->early = 0;
 }
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)

@@ -53,13 +53,14 @@ DWORD rexsh_net_binds;                  /* the thread in which REXNET binds its 
 static HMODULE net182(void)
 {
     static HMODULE m; static int tried;
-    typedef HMODULE (WINAPI *PLL)(LPCSTR);
-    char p[MAX_PATH]; int k, pass; HMODULE core; PLL ll = NULL; DWORD e;
+    typedef HMODULE (WINAPI *PLL)(LPCSTR); typedef HMODULE (WINAPI *PLX)(LPCSTR, HANDLE, DWORD);
+    char p[MAX_PATH]; int k, pass; HMODULE core; PLL ll = NULL; PLX lx = NULL; DWORD e;
     if (m || tried) return m;
     e = GetLastError();
     m = GetModuleHandleA("REXNET.DLL");
     core = GetModuleHandleA("REXCORE.DLL");
     if (core) ll = (PLL)GetProcAddress(core, "LoadLibraryA");
+    if (core) lx = (PLX)GetProcAddress(core, "LoadLibraryExA");
     if (!ll) ll = LoadLibraryA;
     for (pass = 0; !m && pass < 2; pass++) {
         if (pass == 0) k = (int)GetModuleFileNameA(GetModuleHandleA("REXSHIM.DLL"), p, MAX_PATH - 12);
@@ -68,7 +69,10 @@ static HMODULE net182(void)
         while (k > 0 && p[k - 1] != '\\') k--;
         lstrcpyA(p + k, "REXNET.DLL");
         if (GetFileAttributesA(p) == 0xFFFFFFFFUL) continue;
-        m = ll(p);
+        /* what it needs lies beside it (RXOLEAUT.DLL, where the system's is too old), not beside the program: measured on 98,
+         * after a real set-up it did not load ("a library file it needs", 1157) */
+        if (lx) m = lx(p, NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);
+        if (!m) m = ll(p);
         rexsh_trace("REXNET.DLL", p, (DWORD)(ULONG_PTR)m, m ? 0 : GetLastError());
     }
     if (m) {

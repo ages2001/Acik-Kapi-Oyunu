@@ -43,7 +43,7 @@ typedef struct { unsigned int op, a, size, st; unsigned long long v; unsigned in
 #define PV_RDPMC 9
 #define PV_CR    10                     /* a: 0 4;  v */
 #define PV_WBINV 11
-#define PV_RAM   12                     /* v: end of the RAM below 4 GB as Windows sees it, 0: not known (then no writes to memory) */
+#define PV_RAM   12                     /* a: highest page as the kernel tells programs (used where the driver cannot find out);  v: end of the RAM below 4 GB as Windows sees it, 0: not known (then no writes to memory) */
 /* RUNCTX.vec afterwards: the processor's vector; 100h + n: a fault of the switch itself; FFFFFFFF: only an interrupt, call again */
 #define R64_TICK 0xFFFFFFFFu
 #endif

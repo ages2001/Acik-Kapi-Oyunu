@@ -1100,12 +1100,127 @@ REXAPI COLORREF WINAPI rex_ColorAdjustLuma(COLORREF c, int n, BOOL scale)
 
 /* ---- auto-completion --------------------------------------------------------- */
 
-/* The completion object behind it (IAutoComplete, browseui) does not exist
- * on these systems; the edit box works as typed. */
+/* SHLWAPI's asks BROWSEUI (Internet Explorer 4 and later) for the names; where
+ * that is missing it fails, and so does the program - the set-ups of WiX 3.14
+ * (Python 3.15) end without a window when a field for a folder cannot have its
+ * completion.  Here the names of files and folders come from the drives: a list
+ * below the field while something is typed, chosen by arrow keys or the mouse.
+ * The history of addresses is empty on such a system, so nothing comes of it. */
+typedef LRESULT (CALLBACK *SUB79)(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+BOOL WINAPI rex_SetWindowSubclass(HWND h, SUB79 p, UINT_PTR id, DWORD_PTR data); BOOL WINAPI rex_GetWindowSubclass(HWND h, SUB79 p, UINT_PTR id, DWORD_PTR *data);
+BOOL WINAPI rex_RemoveWindowSubclass(HWND h, SUB79 p, UINT_PTR id); LRESULT WINAPI rex_DefSubclassProc(HWND h, UINT m, WPARAM w, LPARAM l);
+typedef struct { HWND edit, list; DWORD fl; RECT at; int own; } AC79;
+#define AC_ID 0x7901
+static void achide79(AC79 *a) { if (a->list && IsWindowVisible(a->list)) { ShowWindow(a->list, SW_HIDE); KillTimer(a->edit, AC_ID); } }
+static int acon79(AC79 *a) { return a->list && IsWindowVisible(a->list); }
+static void actake79(AC79 *a)                                    /* the chosen name into the field */
+{
+    char t[MAX_PATH + 2]; int k = (int)SendMessageA(a->list, LB_GETCURSEL, 0, 0), n;
+    if (k < 0 || SendMessageA(a->list, LB_GETTEXTLEN, (WPARAM)k, 0) >= MAX_PATH) return;
+    SendMessageA(a->list, LB_GETTEXT, (WPARAM)k, (LPARAM)t); n = lstrlenA(t);
+    a->own = 1; SetWindowTextA(a->edit, t); SendMessageA(a->edit, EM_SETSEL, (WPARAM)n, n); a->own = 0;
+}
+static LRESULT CALLBACK aclist79(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR d)
+{
+    AC79 *a = (AC79 *)d; RECT r; int k;
+    switch (m) {
+    case WM_MOUSEACTIVATE: return 3;                              /* MA_NOACTIVATE: the field keeps the keys */
+    case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: case WM_MOUSEMOVE:
+        k = (int)SendMessageA(h, LB_GETTOPINDEX, 0, 0) + (int)(short)HIWORD(l) / max(1, (int)SendMessageA(h, LB_GETITEMHEIGHT, 0, 0));
+        GetClientRect(h, &r);
+        if ((short)HIWORD(l) >= 0 && (short)HIWORD(l) < r.bottom && k < (int)SendMessageA(h, LB_GETCOUNT, 0, 0) && k != (int)SendMessageA(h, LB_GETCURSEL, 0, 0)) SendMessageA(h, LB_SETCURSEL, (WPARAM)k, 0);
+        return 0;
+    case WM_LBUTTONUP: actake79(a); achide79(a); return 0;
+    case WM_NCDESTROY: rex_RemoveWindowSubclass(h, aclist79, id); break;
+    }
+    return rex_DefSubclassProc(h, m, w, l);
+}
+static void acfill79(AC79 *a, int typed)
+{
+    char t[MAX_PATH + 4], dir[MAX_PATH + 4]; int n = GetWindowTextA(a->edit, t, MAX_PATH - 1), i, k, cnt = 0, h1; WIN32_FIND_DATAA d; HANDLE f; RECT r; DWORD s0 = 0, s1 = 0;
+    for (i = k = 0; i < n; i++) { if (IsDBCSLeadByte((BYTE)t[i])) { i++; continue; } if (t[i] == '\\') k = i + 1; if (t[i] == '*' || t[i] == '?' || t[i] == '"') { achide79(a); return; } }
+    if (!k || !((t[1] == ':' && t[2] == '\\') || (t[0] == '\\' && t[1] == '\\' && k > 3)) || !(a->fl & 0x31)) { achide79(a); return; }
+    if (!a->list) {
+        a->list = CreateWindowExA(WS_EX_TOPMOST, "LISTBOX", "", WS_POPUP | WS_BORDER | WS_VSCROLL | LBS_SORT, 0, 0, 10, 10, GetParent(a->edit), NULL, GetModuleHandleA(NULL), NULL);
+        if (!a->list) return;
+        rex_SetWindowSubclass(a->list, aclist79, AC_ID, (DWORD_PTR)a);
+    }
+    SendMessageA(a->list, WM_SETFONT, (WPARAM)SendMessageA(a->edit, WM_GETFONT, 0, 0), 0); SendMessageA(a->list, WM_SETREDRAW, 0, 0); SendMessageA(a->list, LB_RESETCONTENT, 0, 0);
+    memcpy(dir, t, (size_t)k); dir[k] = 0; lstrcpyA(t + n, "*"); f = FindFirstFileA(t, &d); t[n] = 0;
+    if (f != INVALID_HANDLE_VALUE) {
+        do {
+            char x[MAX_PATH * 2]; if ((d.cFileName[0] == '.' && (!d.cFileName[1] || (d.cFileName[1] == '.' && !d.cFileName[2]))) || (d.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))) continue;
+            if ((a->fl & 0x20) && !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+            for (i = 0; d.cFileName[i] && d.cFileName[i] != '?'; i++) ;
+            if (d.cFileName[i] || k + i >= MAX_PATH) continue;      /* (no letters for it in this code page) */
+            lstrcpyA(x, dir); lstrcpyA(x + k, d.cFileName); SendMessageA(a->list, LB_ADDSTRING, 0, (LPARAM)x); cnt++;
+        } while (cnt < 300 && FindNextFileA(f, &d));
+        FindClose(f);
+    }
+    SendMessageA(a->list, WM_SETREDRAW, 1, 0);
+    if (cnt == 1 && SendMessageA(a->list, LB_GETTEXTLEN, 0, 0) == n) cnt = 0;                       /* it is there in full */
+    if (cnt && typed && (a->fl & 0x40000000UL) && k < n) {                                       /* the rest of the first one, selected */
+        char x[MAX_PATH * 2]; SendMessageA(a->edit, EM_GETSEL, (WPARAM)&s0, (LPARAM)&s1);
+        if (SendMessageA(a->list, LB_GETTEXTLEN, 0, 0) < (int)sizeof x) { SendMessageA(a->list, LB_GETTEXT, 0, (LPARAM)x); if (lstrlenA(x) > n) { a->own = 1; SendMessageA(a->edit, EM_SETSEL, (WPARAM)n, n); SendMessageA(a->edit, EM_REPLACESEL, 0, (LPARAM)(x + n)); SendMessageA(a->edit, EM_SETSEL, (WPARAM)n, lstrlenA(x)); a->own = 0; } }
+    }
+    if (!cnt || (a->fl & 0x20000000UL)) { achide79(a); return; }
+    GetWindowRect(a->edit, &r); a->at = r; h1 = (int)SendMessageA(a->list, LB_GETITEMHEIGHT, 0, 0); i = (cnt > 8 ? 8 : cnt) * max(1, h1) + 2;
+    k = r.bottom + i > GetSystemMetrics(SM_CYSCREEN) ? r.top - i : r.bottom;
+    SetWindowPos(a->list, HWND_TOP, r.left, k, r.right - r.left, i, SWP_NOACTIVATE | SWP_SHOWWINDOW); InvalidateRect(a->list, NULL, TRUE); SetTimer(a->edit, AC_ID, 150, NULL);
+}
+static LRESULT CALLBACK acedit79(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR d)
+{
+    AC79 *a = (AC79 *)d; LRESULT r; RECT c; int k, n;
+    switch (m) {
+    case WM_TIMER:
+        if (w != AC_ID) break;
+        GetWindowRect(h, &c); if (!EqualRect(&c, &a->at) || !IsWindowVisible(h)) achide79(a);          /* the window was moved */
+        return 0;
+    case WM_GETDLGCODE:
+        r = rex_DefSubclassProc(h, m, w, l);
+        if (acon79(a) && l && (((MSG *)l)->wParam == VK_ESCAPE)) r |= DLGC_WANTMESSAGE;
+        return r;
+    case WM_KEYDOWN:
+        if (w == VK_DOWN || w == VK_UP || w == VK_NEXT || w == VK_PRIOR) {
+            if (!acon79(a)) { if (w == VK_DOWN) { acfill79(a, 0); if (acon79(a)) return 0; } break; }
+            n = (int)SendMessageA(a->list, LB_GETCOUNT, 0, 0); k = (int)SendMessageA(a->list, LB_GETCURSEL, 0, 0);
+            k += w == VK_DOWN ? 1 : w == VK_UP ? -1 : w == VK_NEXT ? 7 : -7; if (k < 0) k = 0; if (k >= n) k = n - 1;
+            SendMessageA(a->list, LB_SETCURSEL, (WPARAM)k, 0); actake79(a);
+            return 0;
+        }
+        if (w == VK_ESCAPE && acon79(a)) { achide79(a); return 0; }
+        if (w == VK_RETURN || w == VK_TAB) achide79(a);
+        break;
+    case WM_CHAR:
+        if (w == VK_ESCAPE || w == VK_RETURN || w == VK_TAB) break;
+        r = rex_DefSubclassProc(h, m, w, l);
+        if (!a->own && !(GetWindowLongA(h, GWL_STYLE) & ES_READONLY) && (w >= ' ' || w == 8)) acfill79(a, w >= ' ');
+        return r;
+    case WM_KILLFOCUS: if (!a->list || (HWND)w != a->list) achide79(a); break;
+    case WM_NCDESTROY:
+        rex_RemoveWindowSubclass(h, acedit79, id); if (a->list) DestroyWindow(a->list); HeapFree(GetProcessHeap(), 0, a);
+        break;
+    }
+    return rex_DefSubclassProc(h, m, w, l);
+}
 REXAPI HRESULT WINAPI rex_SHAutoComplete(HWND h, DWORD fl)
 {
-    (void)h; (void)fl;
-    return E_NOTIMPL_;
+    typedef HRESULT (WINAPI *P)(HWND, DWORD); static P real; static int asked; AC79 *a; DWORD_PTR old = 0; HKEY k; HMODULE m;
+    if (!asked) {                                                /* BROWSEUI is there: SHLWAPI's own */
+        asked = 1;
+        if (RegOpenKeyExA(HKEY_CLASSES_ROOT, "CLSID\\{00BB2765-6A77-11D0-A535-00C04FD7D062}\\InprocServer32", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            RegCloseKey(k); m = GetModuleHandleA("SHLWAPI.DLL"); if (!m) m = LoadLibraryA("SHLWAPI.DLL"); real = m ? (P)GetProcAddress(m, "SHAutoComplete") : NULL;
+            if (real == rex_SHAutoComplete) real = NULL;
+        }
+    }
+    if (real) return real(h, fl);
+    if (!IsWindow(h)) return E_INVALIDARG_;
+    if (!(fl & 0xFFFF)) fl |= 0x07;                              /* SHACF_DEFAULT */
+    if (rex_GetWindowSubclass(h, acedit79, AC_ID, &old) && old) { ((AC79 *)old)->fl = fl; return S_OK; }
+    a = (AC79 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *a); if (!a) return (HRESULT)0x8007000EL;
+    a->edit = h; a->fl = fl;
+    if (!rex_SetWindowSubclass(h, acedit79, AC_ID, (DWORD_PTR)a)) { HeapFree(GetProcessHeap(), 0, a); return (HRESULT)0x80004005L; }
+    return S_OK;
 }
 
 /* ---- COM ------------------------------------------------------------------- */

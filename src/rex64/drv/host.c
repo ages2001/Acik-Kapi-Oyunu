@@ -302,21 +302,24 @@ static void poke(const WCHAR *pre, const WCHAR *name) { WCHAR w[260]; u32 n = wl
 void links_del(const WCHAR *name, u32 n) { LINK *l; for (l = links; l; l = l->next) if (!l->gone && wl(l->name) == n && wieq(l->name, name, n)) { l->gone = 1; poke(DV_PIPE, l->name); WaitForSingleObject(l->th, 3000); } }
 
 static u32 __stdcall unload(void *x) { (void)x; ht(); drv->DriverUnload(drv); return 0; }
+static u32 refs(void) { DEVICE_OBJECT *d; u32 i = 0; for (d = drv->DeviceObject; d; d = d->NextDevice) i += d->ReferenceCount; return i; }
+static u32 __stdcall ending(void *x)                            /* as Windows does it: the driver goes when the last handle is closed; meanwhile the control pipe answers */
+{
+    HANDLE h; (void)x; while (refs()) Sleep(50);
+    stopping = 1; h = CreateThread(0, 0x40000, unload, 0, 0, 0); if (h) WaitForSingleObject(h, 30000); say("DRIVER %S: unloaded", svc); ExitProcess(0); return 0;
+}
 static void control(void)                                       /* stop and query, from whoever may open the pipe */
 {
-    DVREQ q; DVREP r; HANDLE h; HT *t; u32 i; for (;;) {
-        h = pipe(DV_CTRL, svc); if (h == INVALID) rundown(STATUS_UNSUCCESSFUL, "no control pipe"); if (over) { SetEvent(over); CloseHandle(over); over = 0; }
-        if (!ConnectNamedPipe(h, 0) && GetLastError() != 535) { CloseHandle(h); Sleep(10); continue; }
+    DVREQ q; DVREP r; HANDLE h, next = pipe(DV_CTRL, svc); for (;;) {       /* the next pipe is there before this one goes: a moment without any would look like "the driver does not run" */
+        h = next; if (h == INVALID) rundown(STATUS_UNSUCCESSFUL, "no control pipe"); if (over) { SetEvent(over); CloseHandle(over); over = 0; }
+        if (!ConnectNamedPipe(h, 0) && GetLastError() != 535) { next = pipe(DV_CTRL, svc); CloseHandle(h); Sleep(10); continue; }
+        next = pipe(DV_CTRL, svc);
         if (get(h, &q, sizeof q) && q.magic == DV_MAGIC) {
             memset(&r, 0, sizeof r); r.magic = DV_MAGIC; r.info = drv->DriverUnload ? 1 : 0; r.pad = GetCurrentProcessId();
-            if (q.op == DV_STOP) { if (!drv->DriverUnload) r.status = STATUS_INVALID_DEVICE_REQUEST; else {
-                DEVICE_OBJECT *d; for (d = drv->DeviceObject, i = 0; d; d = d->NextDevice) i += d->ReferenceCount; if (i) r.pad = 0x80000000u | i;       /* (Windows unloads it when the last handle is closed) */
-                put(h, &r, sizeof r); FlushFileBuffers(h); DisconnectNamedPipe(h); CloseHandle(h);
-                for (;;) { for (d = drv->DeviceObject, i = 0; d; d = d->NextDevice) i += d->ReferenceCount; if (!i) break; Sleep(50); }
-                stopping = 1; h = CreateThread(0, 0x40000, unload, 0, 0, 0); if (h) WaitForSingleObject(h, 30000); say("DRIVER %S: unloaded", svc); ExitProcess(0); } }
+            if (q.op == DV_STOP) { static int once; if (!drv->DriverUnload) r.status = STATUS_INVALID_DEVICE_REQUEST; else { u32 i = refs(); if (i) r.pad = 0x80000000u | i; if (!once++) CloseHandle(CreateThread(0, 0x40000, ending, 0, 0, 0)); } }
             put(h, &r, sizeof r); FlushFileBuffers(h);
         }
-        DisconnectNamedPipe(h); CloseHandle(h); for (t = hts; t; t = t->next) ; }
+        DisconnectNamedPipe(h); CloseHandle(h); }
 }
 static WCHAR *word(WCHAR *p, WCHAR *d, u32 max) { u32 n = 0, q = 0; while (*p == ' ') p++; if (*p == '"') { q = 1; p++; } while (*p && (q ? *p != '"' : *p != ' ')) { if (n < max - 1) d[n++] = *p; p++; } d[n] = 0; return *p == '"' ? p + 1 : p; }
 void start(void)

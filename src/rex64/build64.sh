@@ -26,5 +26,5 @@ python3 -I -c "import pefile,sys; f=sys.argv[1]; p=pefile.PE(f); p.OPTIONAL_HEAD
 DDK64="$(dirname "$(echo '#include <ntdef.h>' | "$CC64" -xc -E -M - | tr ' \\' '\n\n' | grep -m1 '/ntdef\.h$')")/ddk"; DO=""
 for f in host kern; do "$CC64" -c -O2 -w -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-strict-aliasing -fno-tree-loop-distribute-patterns -I"$DDK64" "$S/drv/$f.c" -o "$O/drv_$f.o"; DO="$DO $O/drv_$f.o"; done
 "$CC64" -nostdlib -s -Wl,-e,start -Wl,--subsystem,windows -Wl,--dynamicbase -o "$B/SYSTEM64/REX64DRV.EXE" $DO "$O/libKERNEL32.a" "$O/libADVAPI32.a" "$O/libNTDLL.a"
-for f in "$O"/*.DLL "$R"/runtime/rex64/*.DLL "$R"/runtime/gl64/*.DLL; do [ ! -f "$f" ] || cp "$f" "$B/SYSTEM64/"; done      # (the second: from Wine, tools/mkrex64.sh; the third: Mesa, tools/mkgl64.sh)
+for f in "$O"/*.DLL "$O"/*.OCX "$R"/runtime/rex64/*.DLL "$R"/runtime/gl64/*.DLL; do [ ! -f "$f" ] || cp "$f" "$B/SYSTEM64/"; done      # (the second: from Wine, tools/mkrex64.sh; the third: Mesa, tools/mkgl64.sh)
 ls -l "$B"/REX64* | awk '{print $5, $9}'

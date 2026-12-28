@@ -2202,6 +2202,43 @@ static int own_msi(void)
     if (!m) m = GetModuleHandleA("MSI.DLL");
     return m && GetModuleFileNameA(m, f, MAX_PATH) && !rexl_windows_file(f);
 }
+/* MSIEXEC on Windows 9x.  Neither 95 nor 98 has one, and where a set-up brought it, it goes with the system's MSI.DLL: a program
+ * with RetroExtender's Windows Installer gets RetroExtender's, for custom actions ("-Embedding <pid>": started directly, whoever
+ * starts it works with its process) and for packages.  (Measured on 98: Java 8's set-up, "failed to start the custom action
+ * server: 2".)  1: out has the command line.  The Unicode functions of KERNEL32 do nothing here: none is used. */
+static int msi9(const char *app, const char *cmd, char *out, int cap)
+{
+    char ldr[MAX_PATH], dir[MAX_PATH], *f; const char *p = cmd, *b, *e, *q; int n, k;
+    if (!(GetVersion() & 0x80000000UL) || !cmd) return 0;
+    while (*p == ' ' || *p == '\t') p++;
+    b = p;
+    if (*p == '"') { b = ++p; while (*p && *p != '"') p++; e = p; if (*p) p++; }
+    else { while (*p && *p != ' ' && *p != '\t') p++; e = p; }
+    if (app && app[0]) { b = app; e = app + lstrlenA(app); }
+    for (q = b; q < e; q++) if (*q == '\\' || *q == '/') b = q + 1;
+    n = (int)(e - b);
+    if ((n != 7 && n != 11) || rexl_strnicmp(b, "msiexec.exe", n)) return 0;
+    if (!own_msi() && SearchPathA(NULL, "msiexec.exe", NULL, MAX_PATH, dir, &f)) return 0;
+    k = (int)GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH); if (k <= 0 || k >= MAX_PATH - 20) return 0;
+    lstrcpyA(dir, ldr); while (k > 0 && dir[k - 1] != '\\') k--;
+    lstrcpyA(dir + k, "MSI\\MSIEXEC.EXE"); if (GetFileAttributesA(dir) == 0xFFFFFFFFUL) return 0;
+    while (*p == ' ' || *p == '\t') p++;
+    if (lstrlenA(ldr) + lstrlenA(dir) + lstrlenA(p) + 12 > cap) return 0;
+    if ((*p == '-' || *p == '/') && !rexl_strnicmp(p + 1, "embedding", 9)) wsprintfA(out, "\"%s\" ", dir); else wsprintfA(out, "\"%s\" \"%s\" ", ldr, dir);
+    lstrcatA(out, p);
+    rexc_trace("CreateProcess: Windows Installer -> RetroExtender's", dir, 0, 0);
+    return 1;
+}
+static int msi9_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
+{
+    char a[MAX_PATH], *c; int n, r = 0;
+    if (!(GetVersion() & 0x80000000UL) || !cmd) return 0;
+    a[0] = 0; if (app && !WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL)) return 0;
+    n = WideCharToMultiByte(CP_ACP, 0, cmd, -1, NULL, 0, NULL, NULL); if (n <= 0 || (c = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n + 2048)) == NULL) return 0;
+    if (WideCharToMultiByte(CP_ACP, 0, cmd, -1, c, n, NULL, NULL) && msi9(app ? a : NULL, c, c + n, 2048)) r = MultiByteToWideChar(CP_ACP, 0, c + n, -1, out, cap) > 0;
+    HeapFree(GetProcessHeap(), 0, c);
+    return r;
+}
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; WCHAR name[MAX_PATH], base[MAX_PATH]; int n = 0, k; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
@@ -2762,6 +2799,7 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
             if (k == 1 && WideCharToMultiByte(CP_ACP, 0, ex, -1, ea, sizeof ea, NULL, NULL)) { app = NULL; cmd = ea; }
         }
     }
+    if (cmd && (GetVersion() & 0x80000000UL)) { static char m9[2048]; if (msi9(app, cmd, m9, sizeof m9)) { app = NULL; cmd = m9; } }
     if (cmd && !(GetVersion() & 0x80000000UL)) {     /* system tools, as in the W form below */
         static WCHAR ac[2048], ax[2048]; static char at[2048]; WCHAR wa[MAX_PATH];
         wa[0] = 0;
@@ -2891,6 +2929,7 @@ static DWORD run_ldr(const char *verb, const char *arg)
         static int said; int k;
         if (!said) {
             said = 1; k = (int)GetModuleFileNameA(NULL, cmd, MAX_PATH);
+            if (k > 0 && k < MAX_PATH) SetEnvironmentVariableA("REX_EXE", cmd);      /* (its manifest counts for the DLLs, too: REXLDR wants6) */
             while (k > 0 && cmd[k - 1] != '\\') k--;
             if (k > 3) k--;                                    /* (a drive's root keeps its backslash) */
             cmd[k > 0 ? k : 0] = 0;
@@ -3720,7 +3759,7 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
         if (ex == 1) { app = NULL; cmd = expl; }
         else {
             static WCHAR rcmd[2048];
-            if (rundll_w(app, cmd, rcmd, 2048)) { app = NULL; cmd = rcmd; }
+            if (rundll_w(app, cmd, rcmd, 2048) || msi9_w(app, cmd, rcmd, 2048)) { app = NULL; cmd = rcmd; }
         }
         {   /* the prepared copy of a program of the Windows folder */
             char ca[MAX_PATH], cc[1024], ce[MAX_PATH], shb[MAX_PATH]; static WCHAR wsh[MAX_PATH];
@@ -6735,6 +6774,26 @@ static int zones_made(const void *sub, int wide)
     rexc_trace("time zones added to the registry", NULL, (DWORD)j, 0);
     return j > 0;
 }
+/* "{...}" in the computer's CLSID, Interface, TypeLib or AppID that only the user has: Windows 2000 shows it there, too */
+static struct { HKEY k; char n; } g_cf[32]; static int g_cfn;
+static LONG class_folder(LONG r, HKEY k, const void *sub, int wide, REGSAM sam, PHKEY out)
+{
+    static const char *const f[] = { "CLSID", "Interface", "TypeLib", "AppID" }; char a[400]; int i;
+    if (!sub || !out || !rexl_pre2k()) return r;
+    if (k == HKEY_CLASSES_ROOT) {
+        if (r != ERROR_SUCCESS) return r;
+        if (wide) { for (i = 0; i < 12 && ((const WCHAR *)sub)[i]; i++) a[i] = (char)((const WCHAR *)sub)[i]; a[i] = 0; } else { lstrcpynA(a, (const char *)sub, 13); }
+        i = rexl_class_folder(a);
+        if (i) { int j; for (j = 0; j < g_cfn && g_cf[j].k != *out; j++) ; if (j == g_cfn) { j = g_cfn < 32 ? g_cfn++ : (int)(GetTickCount() & 31); } g_cf[j].k = *out; g_cf[j].n = (char)(i - 1); }
+        return r;
+    }
+    if (r != ERROR_FILE_NOT_FOUND || (wide ? ((const WCHAR *)sub)[0] : (WCHAR)((const char *)sub)[0]) != '{') return r;
+    for (i = 0; i < g_cfn && g_cf[i].k != k; i++) ;
+    if (i == g_cfn) return r;
+    lstrcpyA(a, "Software\\Classes\\"); lstrcatA(a, f[(int)g_cf[i].n]); lstrcatA(a, "\\"); i = lstrlenA(a);
+    if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a + i, (int)sizeof a - i, NULL, NULL)) return r; } else { if (lstrlenA((const char *)sub) + i >= (int)sizeof a) return r; lstrcpyA(a + i, (const char *)sub); }
+    return RegOpenKeyExA(HKEY_CURRENT_USER, a, 0, sam & ~RX_WOW64_KEYS, out) == ERROR_SUCCESS ? ERROR_SUCCESS : r;
+}
 static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt, REGSAM sam, PHKEY out)
 {
     WCHAR nb[512]; LONG r; const void *name; REGSAM mask;
@@ -6742,7 +6801,7 @@ static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt,
     name = nt9_name(k, sub, wide, nb, 512); mask = pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam;
     r = real(k, name, opt, mask, out);
     if (r == ERROR_FILE_NOT_FOUND && zones_made(name, wide)) r = real(k, name, opt, mask, out);
-    return user_class(r, k, sub, wide, sam, out);
+    return class_folder(user_class(r, k, sub, wide, sam, out), k, sub, wide, sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
 { static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }

@@ -5594,6 +5594,7 @@ VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
 RunFileDlg                               rex_RunFileDlg
 _chkstk                                  rex_ntchkstk
 _alloca_probe                            rex_ntchkstk
+RaiseException                           rex_RaiseException
 _allshl                                  rex_ntshl
 _allshr                                  rex_ntshr
 _aullshr                                 rex_ntushr

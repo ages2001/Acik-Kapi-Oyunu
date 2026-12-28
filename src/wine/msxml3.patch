@@ -1,0 +1,76 @@
+msxml3.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/msxml3, LGPL 2.1 or later
+
+* the length of loaded data is the stream's, not that of its memory block (Windows 9x rounds blocks up).
+
+--- a/bsc.c
++++ b/bsc.c
+@@ -167,7 +167,7 @@
+         hr = GetHGlobalFromStream(This->memstream, &hglobal);
+         if(SUCCEEDED(hr))
+         {
+-            DWORD len = GlobalSize(hglobal);
++            DWORD len = stream_length(This->memstream, hglobal);
+             char *ptr = GlobalLock(hglobal);
+ 
+             This->hres = This->onDataAvailable(This->obj, ptr, len);
+--- a/domdoc.c
++++ b/domdoc.c
+@@ -817,7 +817,7 @@
+         return hr;
+     }
+ 
+-    len = GlobalSize(hglobal);
++    len = stream_length(hstream, hglobal);
+     ptr = GlobalLock(hglobal);
+     if (len)
+         xmldoc = doparse(doc, ptr, len, XML_CHAR_ENCODING_NONE);
+--- a/httprequest.c
++++ b/httprequest.c
+@@ -1164,7 +1164,7 @@
+     if (hr == S_OK)
+     {
+         const char *ptr = GlobalLock(hglobal);
+-        DWORD size = GlobalSize(hglobal);
++        DWORD size = stream_length(This->bsc->stream, hglobal);
+         unsigned int encoding = RESPONSE_ENCODING_NONE;
+ 
+         /* try to determine data encoding */
+@@ -1243,7 +1243,7 @@
+     if (hr == S_OK)
+     {
+         void *ptr = GlobalLock(hglobal);
+-        DWORD size = GlobalSize(hglobal);
++        DWORD size = stream_length(This->bsc->stream, hglobal);
+ 
+         SAFEARRAYBOUND bound;
+         SAFEARRAY *array;
+--- a/msxml_dispex.h
++++ b/msxml_dispex.h
+@@ -153,4 +153,16 @@
+ HRESULT detach_bsc(bsc_t*);
+ IUri *get_base_uri(IUnknown *site);
+ 
++/* REX: how many bytes a stream in memory holds.  The size of its block says that on Windows NT; Windows 95 and 98 make every block
++ * somewhat larger, and the bytes behind the text were "extra content at the end of the document" (Java 8's set-up on 98: no texts) */
++static inline DWORD stream_length(IStream *stream, HGLOBAL hglobal)
++{
++    STATSTG stat;
++    DWORD len = GlobalSize(hglobal);
++
++    if (stream && SUCCEEDED(IStream_Stat(stream, &stat, STATFLAG_NONAME)) && !stat.cbSize.HighPart && stat.cbSize.LowPart < len)
++        return stat.cbSize.LowPart;
++    return len;
++}
++
+ #endif /* __MSXML_DISPEX__ */
+--- a/stylesheet.c
++++ b/stylesheet.c
+@@ -611,7 +611,7 @@
+ 
+             if (FAILED(hr = GetHGlobalFromStream(src, &hglobal)))
+                 break;
+-            size = GlobalSize(hglobal);
++            size = stream_length(src, hglobal);
+ 
+             bound.lLbound = 0;
+             bound.cElements = size;
