@@ -155,4 +155,9 @@ EXP HRESULT WINAPI CreateStreamOnHGlobal(HGLOBAL g, BOOL del, IStream **o)
     m->refs = 1; m->del = del; m->size = g ? GlobalSize(g) : 0; m->g = g ? g : GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, 16); if (!m->g) { CoTaskMemFree(s); CoTaskMemFree(m); return E_OUTOFMEMORY; } InitializeCriticalSectionAndSpinCount(&m->cs, 0); s->v = &gv; s->refs = 1; s->m = m; s->pos = 0; *o = (IStream*)s; return S_OK;
 }
 EXP HRESULT WINAPI GetHGlobalFromStream(IStream *t, HGLOBAL *g) { if (!t || !g || (const void*)t->lpVtbl != &gv) return E_INVALIDARG; *g = ((GS*)t)->m->g; return S_OK; }
+/* monikers, the table of running objects, embedded documents: not here, and said so */
+EXP HRESULT WINAPI CreateGenericComposite(LPMONIKER a, LPMONIKER b, LPMONIKER *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI GetRunningObjectTable(DWORD r, LPRUNNINGOBJECTTABLE *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI MkParseDisplayName(LPBC bc, LPCOLESTR n, ULONG *k, LPMONIKER *o) { if (k) *k = 0; if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI OleCreateDefaultHandler(REFCLSID c, LPUNKNOWN u, REFIID i, LPVOID *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }

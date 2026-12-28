@@ -264,6 +264,13 @@ static void spi(CPU *c, int wide)
 }
 SYS(SystemParametersInfoW) { spi(c, 1); }
 SYS(SystemParametersInfoA) { spi(c, 0); }
+/* LoadStringW with no room asks for the text in the resource itself: its address goes where the buffer would be, with 8 bytes here */
+SYS(LoadStringW)
+{
+    static API a = { "LoadStringW", "mlpl" }; u32 id = A32(1), k; HMODULE m; HRSRC r; WCHAR *p; u64 *o = PA(u64, 2); if ((int)ARG(c, 3) || !o) { usr(c, &a); return; }
+    *o = 0; m = (HMODULE)mod_h32(ARG(c, 0)); r = FindResourceA(m, (LPCSTR)(((id >> 4) & 0xfff) + 1), (LPCSTR)6); p = r ? (WCHAR*)LockResource(LoadResource(m, r)) : 0; if (!p) { LE(ERROR_RESOURCE_NAME_NOT_FOUND); RET(0); return; }
+    for (k = id & 15; k; k--) p += *p + 1; if (*p) *o = g64((u32)(p + 1)); RET(*p);
+}
 /* pictures whose bits are memory of the program: the kernel gives it and takes it back, NTDLL is not asked (r64drv.c) */
 static void gdi(CPU *c, API *a) { if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "GDI32.DLL")) break; a->dll = i; } generic(c, a); }
 static void bits_gone(HANDLE h) { DIBSECTION d; if (r64_direct && h && GetObjectType(h) == OBJ_BITMAP && GetObjectA(h, sizeof d, &d) == sizeof d) drv_gone((u32)d.dsBm.bmBits); }
