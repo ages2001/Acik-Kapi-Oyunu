@@ -663,6 +663,16 @@ static void prep_ref(const char *instdir, char *out)
  * Windows 95 in QEMU after 22 o'clock, which reads the hour wrongly - kept everything an older REX had prepared: WinRAR
  * went on with the old copy of OLE32.)  1: written / read */
 #define WAY_AT 0x2C
+/* Setup is copying RetroExtender's files, or was cut off while it did (REXSETUP writes SETUP.RUN first and deletes it when
+ * all files are there).  A program prepared in that time gets the number 0: some of the runtime may have been missing
+ * ("The procedure entry point ImageList_GetImageCount could not be located", and it stayed so after Setup had been
+ * repeated).  It is prepared once more as soon as Setup has come to its end. */
+static int unfinished(void)
+{
+    static int r = -1; char p[MAX_PATH], d[MAX_PATH];
+    if (r < 0) { p[0] = 0; GetModuleFileNameA(NULL, p, MAX_PATH); rex_dirname(p, d, MAX_PATH); rex_path_join(d, "SETUP.RUN", p, MAX_PATH); r = GetFileAttributesA(p) != 0xFFFFFFFFUL; }
+    return r;
+}
 static DWORD way_no(void) { const char *c = REX_PREPNO; DWORD v = 0; for (; *c; c++) v = (v << 4) | (DWORD)(*c <= '9' ? *c - '0' : *c - 'A' + 10); return v; }
 static int way_header(const char *file, DWORD access, DWORD *w, int put)
 {
@@ -671,7 +681,7 @@ static int way_header(const char *file, DWORD access, DWORD *w, int put)
     if (ReadFile(h, b, sizeof b, &n, NULL) && n == sizeof b && b[0] == 'M' && b[1] == 'Z' && *(DWORD *)(b + 0x3C) >= WAY_AT + 8) {
         w[0] = *(DWORD *)(b + WAY_AT); w[1] = *(DWORD *)(b + WAY_AT + 4); ok = 1;
         if (put && (w[0] == 0x4E584552UL || (!w[0] && !w[1]))) {
-            w[0] = 0x4E584552UL /* "REXN" */; w[1] = way_no();
+            w[0] = 0x4E584552UL /* "REXN" */; w[1] = unfinished() ? 0 : way_no();
             ok = SetFilePointer(h, WAY_AT, NULL, FILE_BEGIN) == WAY_AT && WriteFile(h, w, 8, &n, NULL) && n == 8;
         }
     }
@@ -684,7 +694,7 @@ static int older_than_shim(const char *file, const char *instdir)
 {
     char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0; DWORD w[2];
     prep_ref(instdir, sh);
-    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] != way_no();
+    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] ? w[1] != way_no() : !unfinished();
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
@@ -1827,6 +1837,11 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
+    {   /* whose Internet functions: rex, system, or nothing (by the program's age, shimapi385.c); a description says, else the starting program's profile */
+        char nw[16]; known_get(app, "Network", nw, sizeof nw);
+        if (!nw[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", nw, sizeof nw, par);
+        if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Network", nw, prof);
+    }
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
     if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
         char ip[MAX_PATH], aa[1024];
@@ -2195,6 +2210,7 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
 }
 /* ---- a folder that cannot be written (rexcd.h) ---- */
 static int prep_locked(const char *instdir, const char *arg);
+static const char *other_machine(const char *f);         /* "x64" ...: not for this Windows */
 /* what is free on a file's drive, in megabytes (-1: not known) */
 static long room_mb(const char *path)
 {
@@ -2325,6 +2341,12 @@ static int prep_locked(const char *instdir, const char *arg)
         rex_dirname(dir, up, MAX_PATH); rex_path_join(up, rex_basename(path), q, MAX_PATH);
         if (GetFileAttributesA(q) != 0xFFFFFFFF) return 1;
     }
+    if (other_machine(path)) {                       /* a program or DLL this Windows cannot run at all, 64-bit ones on a 32-bit system: */
+        char o[MAX_PATH];                            /* never touched - and put right where an older RetroExtender did prepare it (Steam found its */
+        rex_path_join(dir, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(path), backup, MAX_PATH);       /* gldriverquery64.exe changed and loaded everything again) */
+        if (has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && !has_rex_section(backup) && other_machine(backup) && CopyFileA(backup, path, FALSE)) { DeleteFileA(backup); ldr_trace("REXLDR: not for this machine, as it was again", path, 0, 0); }
+        return 1;
+    }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
     if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir, instdir)) return prep_cd(instdir, path, dir);
@@ -2347,8 +2369,12 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
     if (alt[0] && GetFileAttributesA(backup) == 0xFFFFFFFFUL) {                     /* prepared under its short name once */
+        /* (really named so: "GLDRIV~1.EXE" in _REX can be the short name the system gave to the original of another program,
+         * gldriverquery64.exe - that one became gldriverquery.exe's, and both were wrong: Steam on XP) */
+        WIN32_FIND_DATAA sd; HANDLE sh;
         rex_path_join(bdir, alt, busy, MAX_PATH);
-        if (GetFileAttributesA(busy) != 0xFFFFFFFFUL && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
+        sh = FindFirstFileA(busy, &sd); if (sh != INVALID_HANDLE_VALUE) FindClose(sh);
+        if (sh != INVALID_HANDLE_VALUE && !rex_stricmp(sd.cFileName, alt) && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
     }
     rexl_mark83(backup, "UP", busy, MAX_PATH);
     if (busy[0] && GetFileAttributesA(busy) != 0xFFFFFFFFUL && GetFileAttributesA(backup) != 0xFFFFFFFFUL) {
@@ -2921,6 +2947,12 @@ static int other_source(const char *src, const char *cdir, const char *fn)
     d = (LONG)((x.dwLowDateTime >> 8) - (y.dwLowDateTime >> 8)) + (d << 24);
     return d > 30000000L >> 8 || d < -(30000000L >> 8);
 }
+static int old_browser(void)
+{
+    static int r = -1; char p[MAX_PATH], f[MAX_PATH]; UINT n; int v;
+    if (r < 0) { n = GetSystemDirectoryA(p, MAX_PATH - 16); r = 0; if (n && n < MAX_PATH - 16) { rex_path_join(p, "MSHTML.DLL", f, MAX_PATH); v = file_major(f); r = v > 0 && v < 6; } }
+    return r;
+}
 static void com_servers(const char *instdir)
 {
     char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
@@ -2930,7 +2962,7 @@ static void com_servers(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
     prep_window("", 1);
     for (k = keys; *k; k += lstrlenA(k) + 1) {
-        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0, spare;
         int byname;
         if (ini_str("com", k, "", cls, sizeof cls, ini) < 38) continue;
         byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
@@ -2944,7 +2976,9 @@ static void com_servers(const char *instdir)
             have = RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)cur, &cb) == ERROR_SUCCESS && cur[0];
             RegCloseKey(h);
         }
-        if (have && rex_stricmp(cur, dst)) {                     /* the system's, or another product's */
+        /* the web browser control where the system's is Internet Explorer 4's or 5's: prepared, not registered (shimapi388.c takes it for programs of today) */
+        spare = have && rex_stricmp(cur, dst) && old_browser() && (!rex_stricmp(k, "IEFRAME.DLL") || !rex_stricmp(k, "MSHTML.DLL") || !rex_stricmp(k, "JSCRIPT.DLL") || !rex_stricmp(k, "VBSCRIPT.DLL"));
+        if (have && !spare && rex_stricmp(cur, dst)) {           /* the system's, or another product's */
             if (byname || ty == REG_EXPAND_SZ || cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL) continue;
             have = 0;
         }
