@@ -125,9 +125,21 @@ DWORD rexsh_gmfa(HMODULE m, LPSTR f, DWORD cb)
 #endif
     return GetModuleFileNameA(m, f, cb);
 }
+/* OLE32, OLEAUT32 and RPCRT4 that REXLDR put beside the program because the system's own are too old for it (RXOLE32.DLL ...) are
+ * the ones the program works with, so "the program's OLE32" is that one for all of REXSHIM (LoadLibraryA in shimhost.h does the
+ * same).  Measured on NT 3.51 with Chrome's updater: CoInitializeEx went to the copy, CoCreateInstance to NT 3.51's OLE32,
+ * which had not been told of the thread and does not know CLSID_GlobalOptions - the updater ended itself. */
+static HMODULE beside(const char *n)
+{
+    static const char *const own[3] = { "OLE32.DLL", "OLEAUT32.DLL", "RPCRT4.DLL" }, *const al[3] = { "RXOLE32.DLL", "RXOLEAUT.DLL", "RXRPCRT4.DLL" }; int i;
+    if (n[0] != 'O' && n[0] != 'o' && n[0] != 'R' && n[0] != 'r') return NULL;
+    for (i = 0; i < 3; i++) if (!lstrcmpiA(n, own[i])) return rexsh_gmh(al[i]);
+    return NULL;
+}
 HMODULE rexsh_gmh(const char *n)
 {
-    int i;
+    int i; HMODULE b;
+    if (n && (b = beside(n)) != NULL) return b;
     if (n) for (i = 0; i < STAY; i++) if (same_dll(n, g_stay[i].n, g_stay[i].len)) return g_stay[i].h ? g_stay[i].h : (g_stay[i].h = GetModuleHandleA(n));
 #if !defined(_WIN64)
     if (n) {

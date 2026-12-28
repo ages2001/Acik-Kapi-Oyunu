@@ -27,9 +27,11 @@ cp "$HERE/bin/x86/REXK.SYS"     "$PAY/REXK.SYS"
 cp "$HERE/bin/x86/REXRUND.exe"  "$PAY/REXRUND.EXE"
 cp "$HERE/bin/x86/REXNONE.exe"  "$PAY/REXNONE.EXE"
 cp "$HERE/bin/x86/REXWRT.dll"   "$PAY/REXWRT.DLL"
+mkdir "$PAY/HH"; cp "$HERE/bin/x86/HH.exe" "$PAY/HH/HH.EXE"      # (compiled HTML help files)
+mkdir -p "$PAY/ORIG"; cp "$HERE/packages/REX/ORIG.TXT" "$PAY/ORIG/READ.ME"
 python3 "$HERE/tools/mkapps.py" "$PAY/APPS" "$HERE/packages"
-# the manual and the licence as text files with DOS line ends (Notepad of every Windows shows them)
-sed 's/\r$//; /^!\[/d; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"   # (without the lines of pictures)
+# the manual and the licence as text files with DOS line ends (Notepad of every Windows shows them; no Markdown marks, no pictures)
+python3 "$HERE/tools/md2txt.py" "$HERE/MANUAL.md" "$PAY/MANUAL.TXT"
 sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
 # the engine for HTML pages (tools/mkgecko.sh)
 [ ! -s "$HERE/runtime/gecko/XUL.DLL" ] || { mkdir "$PAY/GECKO"; cp "$HERE"/runtime/gecko/* "$PAY/GECKO/"; }

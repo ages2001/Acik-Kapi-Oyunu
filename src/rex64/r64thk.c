@@ -140,6 +140,14 @@ static u32 refusal(API *a)
     if (!xicmp(d, "NTDLL.DLL") && (n[0] == 'N' || n[0] == 'Z') && (n[1] == 't' || n[1] == 'w')) return 0xC0000002u; if ((!xicmp(d, "ADVAPI32.DLL") || !xicmp(d, "KERNEL32.DLL")) && !xcmp(n, "Reg", 3) && n[3] >= 'A' && n[3] <= 'Z' && xcmp(n, "RegisterEv", 10) && xcmp(n, "RegisterSe", 10)) return ERROR_CALL_NOT_IMPLEMENTED;
     if (!xicmp(d, "SHELL32.DLL") && (!xcmp(n, "SHCreate", 8) || !xcmp(n, "SHGetProperty", 13) || !xcmp(n, "SHGetItem", 9) || !xcmp(n, "SHGetIDL", 8) || !xcmp(n, "SHGetImageL", 11) || !xcmp(n, "SHGetInst", 9) || !xcmp(n, "SHGetReal", 9) || !xcmp(n, "SHGetData", 9) || !xcmp(n, "SHAssoc", 7) || !xcmp(n, "SHCoCreate", 10) || !xcmp(n, "SHOpen", 6) || !xcmp(n, "SHGetKnown", 10) || !xcmp(n, "SHGetMalloc", 12) || !xcmp(n, "SHGetDesktopFolder", 19) || !xcmp(n, "SHBind", 6) || !xcmp(n, "SHParse", 7) || !xcmp(n, "DllGetClass", 11))) return 0x80004001u; return 0;
 }
+/* The locale of no country (LOCALE_INVARIANT, 7Fh) came with XP: before it the functions fail - measured on 2000: the C runtime's tables of letters
+   stayed empty, every text was equal to every other of its length, and Firefox ended.  American English gives the same letters and formats. */
+static int invariant(const API *a)
+{
+    static const char *const f[] = { "LCMapString", "CompareString", "GetLocaleInfo", "GetStringTypeA", "GetStringTypeExA", "GetStringTypeExW", "GetDateFormat", "GetTimeFormat", "GetNumberFormat", "GetCurrencyFormat", "GetCalendarInfo", "ConvertDefaultLocale", "IsValidLocale" }; static int there; int i;
+    if (!there) there = GetLocaleInfoW(0x7F, 3, 0, 0) ? 1 : 2; if (there == 1) return 0;
+    for (i = 0; i < (int)(sizeof f / sizeof *f); i++) if (!xcmp(a->name, f[i], xlen(f[i]))) return 1; return 0;
+}
 void generic(CPU *c, API *a)
 {
     u32 v[40]; int n = 0, i, k, no = 0; const char *s = a->sig; u64 x, r; THR *t = thr_cur(); u32 buf[400], used = 0, tmp[8];
@@ -172,6 +180,7 @@ void generic(CPU *c, API *a)
         }
     }
     if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); { u32 z = 0; WCHAR *w = (WCHAR*)v[0]; char *q = (char*)w; k = xlen(a->name); if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'W' && !IsBadReadPtr(w, 4)) { while (z < 160 && !IsBadReadPtr(w + z, 2) && w[z] >= 32) z++; if (z > 1 && !w[z]) { trace("%s) \"%S\"", b, w); b[0] = 0; } } else if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'A' && !IsBadReadPtr(q, 2)) { while (z < 160 && !IsBadReadPtr(q + z, 1) && (u8)q[z] >= 32) z++; if (z > 1 && !q[z]) { trace("%s) \"%s\"", b, q); b[0] = 0; } } if (b[0]) trace("%s)", b); } }
+    if (n && v[0] == 0x7F && invariant(a)) v[0] = 0x409;
     while (*s && *s != '>') s++;
     if (a->name[0] == 'H' && !xcmp(a->name, "HtmlHelp", 8)) {      /* commands with structures of their own (window types, keyword and A-link search, text pop-ups, messages) are not done */
         u32 m = v[2]; if (m >= 0x100 || (m > 3 && m != 6 && m != 0xF && m != 0x10 && m != 0x11 && m != 0x12 && m != 0x1C && m != 0x1D)) { trace("%s: command %x is not done for x64 programs", a->name, m); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; RET(0); return; } }

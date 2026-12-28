@@ -264,10 +264,12 @@ for M in "$@"; do
         [ -z "$PS" ] || (cd "$W/dlls/$M/$PS" && find . -maxdepth 1 -type f ! -name Makefile.in ! -name '*.spec' -exec cp {} "$N/" \;)
         cp -r "$W/dlls/$M/." "$N/"
         sed -i '/DebugInfo->Spare\[0\] *=/d' "$N"/*.c
+        for s in "$N"/*.rc; do [ ! -f "$s" ] || sed -i 's/"#msgctxt#[^#"]*#/"/' "$s"; done        # (hints for translators, which Wine's own resource compiler takes out)
         [ ! -f "$G/$M.patch" ] || (cd "$N" && patch -s -p1 < "$G/$M.patch")
+        [ "$M" != hhctrl.ocx ] || python3 -I "$HERE/tools/mkhhbmp.py" "$W/dlls" "$N" || fail "$M pictures"
         update "$N" "$P"; find "$N" -type f -delete; touch "$P/.done"
     fi
-    mkdir -p "$O"; OBJS=""; DLL="$M.dll"
+    mkdir -p "$O"; OBJS=""; case "$M" in *.ocx) DLL="$M";; *) DLL="$M.dll";; esac
     # (DELAYIMPORTS: src/wine/<module>_late.c finds those functions at the first call)
     LIBS="$(sed -n 's/^IMPORTS *= *//p' "$P/Makefile.in" | tr ' ' '\n' | grep -v '^$\|\$' | grep -v "^uuid$\|^ucrtbase\|^msvcrt\|^ntdll$\|^kernelbase$" | sed 's/^/-l/' | tr '\n' ' ')"
     for s in $LIBS; do s="${s#-l}"; [ "$s" = uuid ] || wlib "$s" || true; done

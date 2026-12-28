@@ -470,6 +470,7 @@ REXAPI ULONG WINAPI rex_RtlNtStatusToDosError(LONG s);
  * ports that are REXSHIM's own; a port of the system queues its packets whatever
  * is asked, so there the answer is no. */
 static struct { HANDLE h; BYTE m; } g_modes[RX_ASSOC_MAX]; static volatile LONG g_nmodes;
+int rexsh_sock_is(HANDLE h, int *ours); int rexsh_afd_isdev(HANDLE h);                /* shimapi183.c, shimapi264.c */
 int rexsh_port_mode(HANDLE h)
 {
     int i, m = 0;
@@ -486,7 +487,10 @@ REXAPI BOOL WINAPI rex_SetFileCompletionNotificationModes(HANDLE h, UCHAR m)
     if (m & ~3) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     SetLastError(0); t = GetFileType(h);
     if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
-    if (host11("NTDLL.DLL", "NtSetIoCompletion")) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+    /* 2 alone asks that a finished operation does not signal the file itself.  Nobody who asks for that waits on the file, and there is
+     * nothing else to be seen of it (wepoll in Java's NIO.DLL asks so for its \Device\Afd and has no second way when the answer is no) */
+    if (m == 2 && host11("NTDLL.DLL", "NtSetIoCompletion")) return TRUE;
+    if (host11("NTDLL.DLL", "NtSetIoCompletion") && !rexsh_sock_is(h, &i)) { SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
     plock11();
     for (i = 0; i < RX_ASSOC_MAX; i++) { if (g_modes[i].h == h) { at = i; break; } if (at < 0 && !g_modes[i].h) at = i; }
     if (at >= 0) { if (!g_modes[at].h) { g_modes[at].h = h; g_nmodes++; } g_modes[at].m |= m; }                /* (once set they stay) */
@@ -529,8 +533,44 @@ int rexsh_port_find(HANDLE h, void **port, ULONG_PTR *key)
     punlock11();
     return hit;
 }
+/* Windows NT 3.5 and 3.51 have ports of their own, but their Winsock 1.1 no
+ * overlapped operations: those are shimapi183.c's, and so are their packets.
+ * NtSetIoCompletion puts them into the system's port, with the status that
+ * GetQueuedCompletionStatus makes an error of. */
+static const struct { DWORD w; DWORD st; } PST11[] = { { 995, 0xC0000120UL }, { 64, 0xC000020DUL }, { 1236, 0xC0000241UL }, { 1225, 0xC0000236UL }, { 121, 0xC00000B5UL }, { 1231, 0xC000023CUL },
+    { 1232, 0xC000023DUL }, { 1229, 0xC0000140UL }, { 233, 0xC00000B0UL }, { 234, 0x80000005UL }, { 5, 0xC0000022UL }, { 87, 0xC000000DUL }, { 6, 0xC0000008UL }, { 0, 0xC0000001UL } };
 void rexsh_port_queue(void *port, DWORD bytes, ULONG_PTR key, LPOVERLAPPED ov, DWORD err)
-{ post11((RX_PORT *)port, bytes, key, ov, err); }
+{
+    typedef LONG (WINAPI *P)(HANDLE, ULONG_PTR, PVOID, LONG, ULONG_PTR); static P f; int i;
+    if (port_live11(port) || !is_nt11()) { post11((RX_PORT *)port, bytes, key, ov, err); return; }
+    if (!f) f = (P)host11("NTDLL.DLL", "NtSetIoCompletion");
+    for (i = 0; PST11[i].w && PST11[i].w != err; i++) ;
+    if (f) f((HANDLE)port, key, ov, err ? (LONG)PST11[i].st : 0, bytes);
+}
+static HANDLE sysport11(HANDLE file, HANDLE port, ULONG_PTR key, DWORD conc)          /* the system has ports */
+{
+    typedef HANDLE (WINAPI *P)(HANDLE, HANDLE, ULONG_PTR, DWORD); P f = (P)host11("KERNEL32.DLL", "CreateIoCompletionPort"); int i, ours = 1; HANDLE made = NULL;
+    if (file == INVALID_HANDLE_VALUE || !file || !(rexsh_sock_is(file, &ours) || rexsh_afd_isdev(file))) return f(file, port, key, conc);
+    plock11();
+    for (i = 0; i < RX_ASSOC_MAX && !(g_assoc[i].port && g_assoc[i].h == file); i++) ;
+    punlock11();
+    if (i < RX_ASSOC_MAX) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
+    if (!port && (port = made = f(INVALID_HANDLE_VALUE, NULL, 0, conc)) == NULL) return NULL;
+    if (!ours) f(file, port, key, conc);                                              /* ReadFile and WriteFile on the system's socket report by themselves */
+    plock11();
+    for (i = 0; i < RX_ASSOC_MAX && g_assoc[i].port; i++) ;
+    if (i < RX_ASSOC_MAX) { g_assoc[i].h = file; g_assoc[i].port = (RX_PORT *)port; g_assoc[i].key = key; InterlockedIncrement((LONG *)&g_nassoc); }
+    punlock11();
+    if (i == RX_ASSOC_MAX) { if (made) CloseHandle(made); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return NULL; }
+    SetLastError(0);
+    return port;
+}
+int rexsh_port35_override(const char *name)
+{
+    static int is = -1;
+    if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) >= 50; }
+    return is && !rexl_ncmp(name, "CreateIoCompletionPort");
+}
 int rexsh_p9_is(HANDLE h);
 int rexsh_p9_known(HANDLE h);
 int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread);
@@ -539,7 +579,7 @@ int rexsh_port_close(HANDLE h);
 REXAPI HANDLE WINAPI rex_CreateIoCompletionPort(HANDLE file, HANDLE port, ULONG_PTR key, DWORD conc)
 {
     RX_PORT *p; int i;
-    (void)conc;
+    if (is_nt11() && host11("KERNEL32.DLL", "CreateIoCompletionPort")) return sysport11(file, port, key, conc);
     if (port && !port_live11(port)) { SetLastError(ERROR_INVALID_HANDLE); return NULL; }
     if (port && file == INVALID_HANDLE_VALUE) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (file != INVALID_HANDLE_VALUE && is_nt11()) {
@@ -1082,7 +1122,7 @@ extern DWORD teb11(void);
 static void apt_flags11(DWORD m)
 {
     DWORD *t, *ap, v = GetVersion();
-    if ((v & 0x80000000UL) || LOWORD(v) != 0x0A03) return;            /* NT 3.1: nobody but this OLE32 writes there */
+    if ((v & 0x80000000UL) || (LOWORD(v) != 0x0A03 && (LOBYTE(LOWORD(v)) != 3 || !GetModuleHandleA("RXOLE32.DLL")))) return;            /* NT 3.1, or REX's OLE32 on 3.5x: nobody but this OLE32 writes there */
     if ((t = *(DWORD **)(teb11() + 0xF80)) == NULL) return;
     ap = (DWORD *)t[0];
     t[3] = (t[3] & ~0x1C0UL) | (!ap ? 0 : ap[3] ? 0x140 /* multithreaded; no OLE 1 */ : 0x80 | ((m & 4) ? 0x40 : t[3] & 0x40) /* COINIT_DISABLE_OLE1DDE */);

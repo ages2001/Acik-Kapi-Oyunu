@@ -9,7 +9,7 @@ by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
     vx.py more NAME [opts] CMD         the same in the machine left on with -k
     vx.py keep NAME                    the last part of base, for a machine brought by hand to where A:\\AGENT.EXE runs
     vx.py q NAME ...                   qmp.py arguments ; vx.py kill NAME
-Systems: see T.  VX_TB=224: room for the code of large programs (LLVM in SYSTEM64's OpenGL does not fit in 64 MB).  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
+Systems: see T.  VX_VGA=cirrus: a card Windows 2000 and NT 4.0 have a driver for (1024x768).  VX_NIC=user,model=rtl8139,restrict=on,guestfwd=...: a network card (needs its own base).  VX_TB=224: room for the code of large programs (LLVM in SYSTEM64's OpenGL does not fit in 64 MB).  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
 """
 import os, sys, subprocess, time, struct, shutil
 VM = os.environ.get('VM', '/home/claude/vm/x64'); SR = '/home/claude/sr'; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = '/tmp/x64'; B = os.path.abspath(HERE + '/../../bin/x86')
@@ -20,7 +20,9 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
  'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS, the loader pair of NTCPUPAE (its MP table; without it one processor)
  'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
- 'w2k': dict(disk='/dev/shm/x64/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
+ 'nt31p': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/dev/shm/x64/n31/n.raw', args='-global apic.vapic=off'),      # to make the next one: NT 3.1 with a partition that becomes NTFS
+ 'nt31f': dict(disk='/dev/shm/x64/n31/c.qcow2', fmt='qcow2', mem=256, cpu='core2duo', kind='nt31', d='/dev/shm/x64/n31/n.qcow2', dfmt='qcow2', args='-global apic.vapic=off'),      # NT 3.1 with programs on an NTFS drive D:, WINVBE
+ 'w2k': dict(disk='/dev/shm/x64/w2k/w2k.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
 GL = ('OPENGL32.DLL', 'REXGAL3.DLL', 'REXGLA.DLL')
@@ -38,11 +40,15 @@ def kill(n):
     while pids(n) and time.time() - t < 8: time.sleep(0.2)
     for p in pids(n): os.kill(int(p), 9)
     drop(n)
+def nic():
+    v = os.environ.get('VX_NIC', 'none')
+    if v != 'none' and 'restrict=on' not in v: sys.exit('VX_NIC without restrict=on')      # the guest's only way out is what guestfwd names
+    return v
 def start(n, cdisk, extra=()):
     c = cfg(n); D = d(n)
     if os.path.exists(D + '/q.sock'): os.unlink(D + '/q.sock')
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
-    cmd = [os.environ.get('VX_QEMU', '/home/claude/vm/x64/qemu/run64.sh' if os.path.exists('/home/claude/vm/x64/qemu/run64.sh') else '/opt/qemu-fpu/run64.sh'), '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=%s' % (os.environ.get('VX_THREAD', 'multi'), os.environ.get('VX_TB', '64')) if os.environ.get('VX_SMP') else 'tcg,tb-size=' + os.environ.get('VX_TB', '64'), '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
+    cmd = [os.environ.get('VX_QEMU', '/home/claude/vm/x64/qemu/run64.sh' if os.path.exists('/home/claude/vm/x64/qemu/run64.sh') else '/opt/qemu-fpu/run64.sh'), '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=%s' % (os.environ.get('VX_THREAD', 'multi'), os.environ.get('VX_TB', '64')) if os.environ.get('VX_SMP') else 'tcg,tb-size=' + os.environ.get('VX_TB', '64'), '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', os.environ.get('VX_VGA', 'std'), '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', nic(),
            '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
            '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
     if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
@@ -95,7 +101,7 @@ def newjob(n):
 def base(n):
     c = cfg(n); D = d(n); kill(n); b = D + '/base.qcow2'; st0 = stamp(n)
     over(b, c['disk'], c['fmt'])
-    if c.get('d'): over(D + '/based.qcow2', c['d'], 'raw')
+    if c.get('d'): over(D + '/based.qcow2', c['d'], c.get('dfmt', 'raw'))
     subprocess.run(['i686-w64-mingw32-gcc', '-O1', '-nostdlib', '-fno-builtin', '-Wl,-e,_start@0', '-Wl,--subsystem,windows:3.10', '-o', TMP + '/AGENT.EXE', HERE + '/agent.c', '-lkernel32'], check=True)
     subprocess.run(['mformat', '-C', '-f', '1440', '-i', D + '/flop.img', '::'], check=True); subprocess.run(['mcopy', '-o', '-i', D + '/flop.img', TMP + '/AGENT.EXE', '::/'], check=True)
     newjob(n); start(n, b); t0 = time.time()
@@ -105,6 +111,7 @@ def base(n):
         r5 = Image.open(SR + '/ref/logon35.png').convert('RGB').crop((187, 126, 453, 224))
         while time.time() - t0 < 400:
             im = grab(n)
+            if im is not None and im.size[0] > 640 and im.size[1] >= 480: a, b_ = (im.size[0] - 640) // 2, (im.size[1] - 480) // 2; im = im.crop((a, b_, a + 640, b_ + 480))      # a larger screen: the box is in its middle
             if im is not None and im.size == (640, 480) and diff(im.crop((187, 126, 453, 224)), r5) < 0.02: break
             if im is not None and im.size == (640, 480) and diff(im.crop((150, 150, 490, 330)), r) < 0.03: break
             if im is not None and im.size == (720, 400) and time.time() - t0 > 25 and im.getpixel((2, 380)) == (0, 0, 168) and b'STOP' in open(D + '/serial.txt', 'rb').read()[-60000:]: qmp(n, 'shot', D + '/boot.png'); sys.exit('STOP screen: %s/boot.png' % D)

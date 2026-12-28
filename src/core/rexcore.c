@@ -533,6 +533,7 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
     static const char *const ord[24] = { 0, "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
         "htonl", "htons", "ioctlsocket", "inet_addr", "inet_ntoa", "listen", "ntohl", "ntohs", "recv", "recvfrom", "select",
         "send", "sendto", "setsockopt", "shutdown", "socket" };
+    static const char *const nam[7] = { "gethostbyaddr", "gethostbyname", "getprotobyname", "getprotobynumber", "getservbyname", "getservbyport", "gethostname" };
     static PW is; static int asked; const char *n = name; unsigned o = 0;
     if (!mod || mod != GetModuleHandleA("WSOCK32.DLL")) return NULL;
     if (!asked) {
@@ -543,7 +544,7 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
     if (!is) return NULL;
     if (((ULONG_PTR)name >> 16) == 0) {
         o = (unsigned)(ULONG_PTR)name;
-        n = o == 101 ? "WSAAsyncSelect" : o == 115 ? "WSAStartup" : o < 24 ? ord[o] : NULL;
+        n = o == 101 ? "WSAAsyncSelect" : o == 115 ? "WSAStartup" : o < 24 ? ord[o] : o >= 51 && o <= 57 ? nam[o - 51] : NULL;
         if (!g_ws2asked && o >= 10 && o <= 12) n = o == 12 ? ord[10] : ord[o + 1];
         if (!n) return NULL;
     }
@@ -1173,12 +1174,8 @@ static void nt31_pin(int all)
  * subsystem version at 4.0 and its SHELL32 imports on SHELL32). */
 static int rex_own_tool(void)
 {
-    static const char *const tools[] = { "REXLDR.EXE", "REXSETUP.EXE", "REXUNINS.EXE", "REXCFG.EXE", "REXPATCH.EXE" };
-    char f[MAX_PATH]; const char *b, *q; int i;
-    if (!GetModuleFileNameA(NULL, f, MAX_PATH)) return 0;
-    for (b = q = f; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
-    for (i = 0; i < (int)(sizeof tools / sizeof tools[0]); i++) if (!lstrcmpiA(b, tools[i])) return 1;
-    return 0;
+    char f[MAX_PATH];
+    return GetModuleFileNameA(NULL, f, MAX_PATH) && rexl_own_exe(f);
 }
 /* A program REX prepared reads its own file: the original's bytes.
  * Installers check or unpack themselves - NSIS computes a CRC over its whole
@@ -2216,6 +2213,7 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     /* what scripts call (runtime/cmd: Wine's); CMD itself: shell_line */
     { L"findstr", "CMD\\FINDSTR.EXE", 0 }, { L"taskkill", "CMD\\TASKKILL.EXE", 0 }, { L"tasklist", "CMD\\TASKLIST.EXE", 0 },
     { L"timeout", "CMD\\TIMEOUT.EXE", 0 }, { L"where", "CMD\\WHERE.EXE", 0 }, { L"reg", "CMD\\REG.EXE", 0 },
+    { L"hh", "HH\\HH.EXE", 0 },                                      /* compiled HTML help files (7-Zip's F1) */
     { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
 /* do the arguments of RUNDLL32 / REGSVR32 name a DLL of a program, not of Windows? */
@@ -2790,6 +2788,45 @@ static int no_window(LPCSTR app, LPCSTR cmd, DWORD *flags)
     *flags |= CREATE_NEW_CONSOLE;
     return 1;
 }
+/* The standard handles of a console program that is started without handing
+ * down handles (bInheritHandles FALSE, no STARTF_USESTDHANDLES): from Windows
+ * NT 4.0 on CreateProcess copies the caller's for it.  NT 3.x only gives it
+ * their numbers, which mean nothing there (src/test/stdinh.c on NT 3.51:
+ * WriteFile fails with error 6) - what Python's subprocess starts wrote
+ * nothing when the output of Python itself went to a file.  The program is
+ * made suspended, gets its copies, and goes on. */
+static int std_wanted(BOOL inh, DWORD flags, DWORD sif)
+{
+    HANDLE o = GetStdHandle(STD_OUTPUT_HANDLE), i = GetStdHandle(STD_INPUT_HANDLE), e = GetStdHandle(STD_ERROR_HANDLE);
+    if (!nt3x() || inh || (sif & STARTF_USESTDHANDLES) || (flags & (CREATE_NEW_CONSOLE | DETACHED_PROCESS | 0x08000000UL /* CREATE_NO_WINDOW */))) return 0;
+#define REAL_STD(h) ((h) && (h) != INVALID_HANDLE_VALUE && !((ULONG_PTR)(h) & 3))        /* (a console's handles end in 3) */
+    return REAL_STD(o) || REAL_STD(i) || REAL_STD(e);
+}
+static void std_child(const PROCESS_INFORMATION *pi)
+{
+#ifndef _WIN64
+    typedef LONG (WINAPI *QIP)(HANDLE, ULONG, PVOID, ULONG, PULONG); QIP q = (QIP)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationProcess");
+    static const DWORD id[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
+    DWORD b[6], peb[5], n, hs[3], x, le = GetLastError(); IMAGE_DOS_HEADER d; IMAGE_NT_HEADERS nt; HANDLE h, c; int i;
+    if (pi && q && q(pi->hProcess, 0, b, sizeof b, &n) >= 0 && b[1] && ReadProcessMemory(pi->hProcess, (LPVOID)b[1], peb, sizeof peb, &n) &&
+        ReadProcessMemory(pi->hProcess, (LPVOID)peb[2], &d, sizeof d, &n) && ReadProcessMemory(pi->hProcess, (LPVOID)(peb[2] + d.e_lfanew), &nt, sizeof nt, &n) &&
+        nt.OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI && ReadProcessMemory(pi->hProcess, (LPVOID)(peb[4] + 0x18), hs, sizeof hs, &n))
+        for (i = 0; i < 3; i++) {
+            h = GetStdHandle(id[i]);
+            if (!REAL_STD(h) || hs[i] != (DWORD)h || !DuplicateHandle(GetCurrentProcess(), h, pi->hProcess, &c, 0, TRUE, DUPLICATE_SAME_ACCESS)) continue;
+            x = (DWORD)c; WriteProcessMemory(pi->hProcess, (LPVOID)(peb[4] + 0x18 + 4 * i), &x, 4, &n);
+        }
+    SetLastError(le);
+#else
+    (void)pi;
+#endif
+}
+static void std_go(int wanted, const PROCESS_INFORMATION *pi, DWORD flags)
+{
+    if (!wanted || !pi) return;
+    std_child(pi);
+    if (!rexpp_tab(1) && !(flags & CREATE_SUSPENDED)) { DWORD le = GetLastError(); ResumeThread(pi->hThread); SetLastError(le); }        /* (NT 3.1: rexpp_go does it) */
+}
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
@@ -2871,7 +2908,7 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
 static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                   LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
-    static REX_CPA real = NULL;
+    static REX_CPA real = NULL; int std = 0;
     char found[MAX_PATH];
     if (!real) real = (REX_CPA)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateProcessA");
     if (!real) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
@@ -2911,14 +2948,14 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     { static char c16[1024]; int k = cmd16(app, cmd, c16, sizeof c16); if (k) cmd = c16; if (k == 2) app = NULL; }
     {
-        STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
+        STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok; std = !pty && std_wanted(inh, flags, si ? si->dwFlags : 0);
         if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
-        ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
-        if (!ok && !pty) { char ce[MAX_PATH]; DWORD e = GetLastError(); int again = e == ERROR_BAD_EXE_FORMAT && child_exe_a(app, cmd, ce); SetLastError(e); if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi); }
+        ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags) | (std ? CREATE_SUSPENDED : 0), ea ? (LPVOID)ea : env, dir, si, pi);
+        if (!ok && !pty) { char ce[MAX_PATH]; DWORD e = GetLastError(); int again = e == ERROR_BAD_EXE_FORMAT && child_exe_a(app, cmd, ce); SetLastError(e); if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags) | (std ? CREATE_SUSPENDED : 0), ea ? (LPVOID)ea : env, dir, si, pi); }
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
-    rexpp_note(pi, GetCurrentProcessId()); child_note(pi); rexpp_go(pi, flags);   /* NT 3.1: rexppid.h */
+    rexpp_note(pi, GetCurrentProcessId()); child_note(pi); std_go(std, pi, flags); rexpp_go(pi, flags);   /* NT 3.1: rexppid.h */
     front_child(pi);
     if (pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);       /* Windows 9x: rexpid.h */
     return TRUE;
@@ -3115,7 +3152,7 @@ static void follow_prep_a(const char *file)
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     {   /* RetroExtender's own files are never prepared (REXLDR: rex_runtime) */
         const char *bn = rex_basename(file);
-        if (!lstrcmpiA(bn, "REX64.EXE") || !lstrcmpiA(bn, "REX64W.EXE") || !lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
+        if (!lstrcmpiA(bn, "REX64.EXE") || !lstrcmpiA(bn, "REX64W.EXE") || rexl_own_exe(bn) || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
     }
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
     fresh_to_disk(file); SetLastError(e);
@@ -3821,7 +3858,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
 static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                   LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    static REX_CPW real = NULL;
+    static REX_CPW real = NULL; int std = 0;
     DWORD v = GetVersion();
     if (!real) {
         if (v & 0x80000000UL) {
@@ -3913,13 +3950,14 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
                 }
                 if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
                 ea = env_nt31(env, &flags);
-                ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                std = !pty && std_wanted(inh, flags, si ? si->dwFlags : 0);
+                ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags) | (std ? CREATE_SUSPENDED : 0), ea ? (LPVOID)ea : env, dir, si, pi);
                 if (!ok && !pty && GetLastError() == ERROR_BAD_EXE_FORMAT) {
                     char ca[MAX_PATH], cc[1024], ce[MAX_PATH]; int again; ca[0] = cc[0] = 0;
                     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
                     if (cmd) cmd_head(cmd, cc, sizeof cc);
                     again = child_exe_a(app ? ca : NULL, cc, ce); SetLastError(ERROR_BAD_EXE_FORMAT);
-                    if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                    if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags) | (std ? CREATE_SUSPENDED : 0), ea ? (LPVOID)ea : env, dir, si, pi);
                 }
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
@@ -3934,7 +3972,7 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
             rexc_trace(ok ? "CreateProcess" : "CreateProcess failed", c, flags, ok && pi ? pi->dwProcessId : 0);
             SetLastError(e);
         }
-        if (ok) { rexpp_note(pi, GetCurrentProcessId()); child_note(pi); rexpp_go(pi, flags); front_child(pi); }         /* NT 3.1: rexppid.h */
+        if (ok) { rexpp_note(pi, GetCurrentProcessId()); child_note(pi); std_go(std, pi, flags); rexpp_go(pi, flags); front_child(pi); }         /* NT 3.1: rexppid.h */
         if (ok && pi) pi->dwProcessId = rexpid_flip(pi->dwProcessId);     /* Windows 9x: rexpid.h */
         return ok;
     }

@@ -26,15 +26,19 @@
 typedef struct { BITMAP bm; BITMAPINFOHEADER bh; DWORD f[3]; HANDLE sec; DWORD off; } DS333;                       /* DIBSECTION */
 void rexsh_few9(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, int ax, int ay, const DWORD **rgb);     /* shimapi17.c */
 
+int rexsh_is_section(HDC dc, HBITMAP bm);                          /* shimapi17.c: one of REXSHIM's own DIB sections (NT 3.1, 95 ...) */
 static int few333(HDC dc)                                         /* a display of 16 colours, or a bitmap in its format */
 {
     static int n9 = -1; DWORD t; BITMAP b;
-    if (n9 < 0) { t = GetVersion(); n9 = (t & 0x80000000UL) != 0 || LOBYTE(LOWORD(t)) < 5; }
+    /* Windows 9x, NT 3.5 - 4.0.  Not NT 3.1: its sections are REXSHIM's own (shimapi17.c), a bitmap of the display to GDI. What a
+     * program put into one of 32 bits went to that bitmap alone, its pixels stayed 0 - every image list of 32 bits was empty (HWiNFO32's
+     * toolbar and tree, ALPTEST); shimapi17.c chooses the colours there itself. */
+    if (n9 < 0) { t = GetVersion(); n9 = (t & 0x80000000UL) != 0 || LOBYTE(LOWORD(t)) == 4 || (LOBYTE(LOWORD(t)) == 3 && HIBYTE(LOWORD(t)) >= 50); }
     if (!n9) return 0;
     if (GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) != 4 || GetDeviceCaps(dc, TECHNOLOGY) != DT_RASDISPLAY) return 0;
     t = GetObjectType(dc);
     if (t == OBJ_DC) return 1;
-    return t == OBJ_MEMDC && GetObjectA(GetCurrentObject(dc, OBJ_BITMAP), sizeof b, &b) && b.bmPlanes * b.bmBitsPixel == 4 && !b.bmBits;
+    return t == OBJ_MEMDC && GetObjectA(GetCurrentObject(dc, OBJ_BITMAP), sizeof b, &b) && b.bmPlanes * b.bmBitsPixel == 4 && !b.bmBits && !rexsh_is_section(dc, NULL);
 }
 /* 1: done; 0: the system's way */
 int rexsh_blit9(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
@@ -77,7 +81,7 @@ const BITMAPINFO *rexsh_few9dib(HDC dc, HBITMAP bm, const BITMAPINFO *bi, const 
     f->mem = NULL;
     if (!bi || !bits || !*bits || use != DIB_RGB_COLORS) return NULL;
     if (!(GetVersion() & 0x80000000UL) && bi->bmiHeader.biBitCount < 24) return NULL;       /* NT 3.5 - 4.0 choose well, but do not mix: a photograph becomes black and grey (FurMark's title) */
-    if (bm) { HDC s; if (!GetObjectA(bm, sizeof ob, &ob) || ob.bmPlanes * ob.bmBitsPixel != 4 || ob.bmBits) return NULL; s = GetDC(NULL); i = few333(s); ReleaseDC(NULL, s); if (!i) return NULL; }
+    if (bm) { HDC s; if (!GetObjectA(bm, sizeof ob, &ob) || ob.bmPlanes * ob.bmBitsPixel != 4 || ob.bmBits || rexsh_is_section(NULL, bm)) return NULL; s = GetDC(NULL); i = few333(s); ReleaseDC(NULL, s); if (!i) return NULL; }
     else if (!few333(dc)) return NULL;
     b = &bi->bmiHeader; if (b->biSize < sizeof *b || b->biCompression != BI_RGB) return NULL;
     w = (int)b->biWidth; bpp = b->biBitCount; n = rows;

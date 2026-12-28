@@ -34,7 +34,9 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 #define E_START366 10093                                  /* WSANOTINITIALISED */
 static FARPROC sock366(const char *n)
 {
-    HMODULE m = GetModuleHandleA("WS2_32.DLL"); FARPROC f = NULL;
+    int rexsh_sock_init(void); FARPROC rexsh_lo_proc(const char *n); HMODULE m; FARPROC f = NULL;
+    if (rexsh_sock_init() == 1 && (f = rexsh_lo_proc(n)) != NULL) return f;       /* no TCP/IP: shimapi510.c */
+    m = GetModuleHandleA("WS2_32.DLL");
     if (!m) m = GetModuleHandleA("WSOCK32.DLL");
     if (!m) m = LoadLibraryA("WS2_32.DLL");
     if (!m) m = LoadLibraryA("WSOCK32.DLL");

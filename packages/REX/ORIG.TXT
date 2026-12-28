@@ -1,0 +1,7 @@
+Pictures of Microsoft's own common controls
+
+RetroExtender shows Wine's toolbar pictures (cut, copy, paste, "parent
+folder", back, forward ...) where Windows has none of its own.  To see
+Microsoft's instead, copy the file COMCTL32.DLL of a Windows 98, 2000 or
+XP of yours into this folder, before or after the installation.  It is
+only read, never run.  RetroExtender cannot bring it: it is Microsoft's.
