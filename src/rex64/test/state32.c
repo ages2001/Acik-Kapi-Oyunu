@@ -2,7 +2,7 @@
    while x64 programs run beside it (REX64.SYS switches the processor to long mode and back in between), and looks whether they stay.
    by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
 
-       STATE32 SECONDS [CHILD...]     each CHILD: a command line that is started again and again and has to end with 0 (or the code in front of it: 85:CMD)
+       STATE32 SECONDS [CHILD...]     each CHILD: a command line that is started again and again and has to end with 0 (or the code in front of it: 85:CMD; ' stands for ")
 
    One thread each for: general registers and flags, x87 (registers, control and status word), MMX, XMM + MXCSR (Windows 2000 and
    later), segment registers, FS: and TLS, descriptor tables, hardware breakpoints (they must hit every time), heap, memory that comes and goes, children. */
@@ -159,7 +159,7 @@ static int run(int ac, char **av)
     nt5 = LOBYTE(LOWORD(v)) >= 5; SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     for (i = 0; i < 8; i++) { T[i].name = nm[i]; h[n++] = CreateThread(0, 0, f[i], 0, 0, &id); }
     ZeroMemory(&c, sizeof c); while (!mytid) Sleep(10); SuspendThread(h[5]); c.ContextFlags = CONTEXT_DEBUG_REGISTERS; c.Dr0 = (DWORD)&watch; c.Dr7 = 0x000D0001; if (!SetThreadContext(h[5], &c)) bad(5, "SetThreadContext: error %d", GetLastError(), 0, 0); mytid = 2; ResumeThread(h[5]);
-    for (i = 0; (int)i < ac - 2 && i < 8; i++) { kids[i] = av[i + 2]; T[8 + i].name = kids[i]; h[n++] = CreateThread(0, 0, t_kid, (void*)i, 0, &id); }
+    for (i = 0; (int)i < ac - 2 && i < 8; i++) { char *q; for (q = av[i + 2]; *q; q++) if (*q == '\'') *q = '"'; kids[i] = av[i + 2]; T[8 + i].name = kids[i]; h[n++] = CreateThread(0, 0, t_kid, (void*)i, 0, &id); }
     Sleep(secs * 1000); stop = 1; for (i = 0; i < n; i++) if (WaitForSingleObject(h[i], 100000)) say("a thread does not end\r\n");
     for (i = 0; i < n; i++) { wsprintfA(b, "%-44s %7ld rounds, %ld wrong  %s\r\n", T[i].name, T[i].n, T[i].bad, T[i].why); say(b); wrong += T[i].bad != 0; }
     wsprintfA(b, "%d processors' tables seen, %d kinds wrong\r\n", nseen, wrong); say(b); return wrong;
