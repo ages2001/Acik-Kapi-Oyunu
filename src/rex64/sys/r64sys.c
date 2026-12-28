@@ -305,7 +305,8 @@ static u32 priv(R64PRIV *q)
     case PV_RDMSR: { u32 o[4]; cpuid(1, o); if (!(o[3] & 32)) { q->st = 0xC0000096u; break; } } /* fall through */
     case PV_RDPMC: q->st = guarded(q->op, q->a, (u32*)&q->v); break;
     case PV_IN: if (q->a > 0xffff) return 0xC000000Du; q->v = pt_in(q->a, n); break;
-    case PV_OUT: if (q->a > 0xffff) return 0xC000000Du; for (st = 0; st < n; st++) { u32 p = q->a + st; if (p == 0x20 || p == 0x21 || p == 0xA0 || p == 0xA1 || p == 0x40 || p == 0x43 || p == 0x4D0 || p == 0x4D1) q->st = 0xC0000022u; } if (!q->st) pt_out(q->a, n, (u32)q->v); break;
+    /* (counter 0 of the timer is Windows' clock; 1 and 2 are free: programs measure the processor's speed with counter 2) */
+    case PV_OUT: if (q->a > 0xffff) return 0xC000000Du; for (st = 0; st < n; st++) { u32 p = q->a + st; if (p == 0x20 || p == 0x21 || p == 0xA0 || p == 0xA1 || p == 0x40 || (p == 0x43 && (n != 1 || !(q->v & 0xC0) || (q->v & 0xC0) == 0xC0)) || p == 0x4D0 || p == 0x4D1) q->st = 0xC0000022u; } if (!q->st) pt_out(q->a, n, (u32)q->v); break;
     case PV_PCIR: case PV_PCIW: if ((q->a & 3) + n > 4) return 0xC000000Du; q->v = pci(q->a, n, (u32)q->v, q->op == PV_PCIW); break;
     case PV_MEMR: case PV_MEMW: {
         int w = q->op == PV_MEMW; u64 at = w ? (u64)q->pad << 32 | q->buf : q->v; PHYSICAL_ADDRESS pa; volatile u8 *m; u32 off = (u32)at & 4095, map = off + n; if (n > PG || off + n > PG) return 0xC000000Du;

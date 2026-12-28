@@ -847,7 +847,10 @@ GetNumberOfInterfaces p
 GetIpAddrTable ppl
 GetIpForwardTable ppl
 GetIpNetTable ppl
-GetNetworkParams !
+GetNetworkParams pp
+GetAdaptersInfo pp
+GetPerAdapterInfo lpp
+GetAdaptersAddresses llppp
 GetIpStatistics p
 GetIcmpStatistics p
 GetTcpStatistics p

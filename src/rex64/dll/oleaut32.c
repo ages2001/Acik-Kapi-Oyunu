@@ -136,4 +136,5 @@ EXP HRESULT WINAPI DispGetParam(DISPPARAMS *p, UINT at, VARTYPE t, VARIANT *o, U
     if (at < p->cArgs - p->cNamedArgs) pos = p->cArgs - at - 1; else { for (i = 0; i < p->cNamedArgs && p->rgdispidNamedArgs[i] != (DISPID)at; i++) ; if (i == p->cNamedArgs) return DISP_E_PARAMNOTFOUND; pos = i; }
     if (bad) *bad = pos; if (!p->rgvarg) return E_INVALIDARG; VariantInit(o); r = VariantChangeType(o, &p->rgvarg[pos], 0, t); if (r >= 0 && bad) *bad = 0; return r;
 }
+EXP HRESULT WINAPI GetActiveObject(REFCLSID c, void *r, IUnknown **u) { if (!u) return E_POINTER; *u = 0; return MK_E_UNAVAILABLE; }      /* (no table of running objects) */
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) etls = TlsAlloc(); return 1; }

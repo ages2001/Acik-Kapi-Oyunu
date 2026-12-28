@@ -73,6 +73,43 @@ static NTSTATUS load(void)
     zfree(b); return STATUS_SUCCESS;
 }
 
+/* ---- the memory of the program that asks ----
+ * In Windows a driver is called in the context of the program: addresses that stand inside a request, and those of METHOD_NEITHER
+ * and of its own MDLs, are the program's.  Here such an address faults (this process keeps the low addresses empty, start()), and
+ * the access is done in the program's memory. */
+int caller(u64 a, void *b, u64 n, int w)                        /* 1: done */
+{
+    HT *t = ht(); u64 k = 0; if (a < 0x10000 || (a + n) >> 32 || !t->pid || t->pid == GetCurrentProcessId()) return 0;
+    if (t->cp != t->pid) { if (t->hclient) CloseHandle(t->hclient); t->hclient = OpenProcess(0x38, 0, t->pid); t->cp = t->pid; if (!t->hclient) say("DRIVER %S: the program %x cannot be opened (error %d)", svc, t->pid, GetLastError()); }
+    if (!t->hclient) return 0; return (w ? WriteProcessMemory(t->hclient, (void*)a, b, n, &k) : ReadProcessMemory(t->hclient, (void*)a, b, n, &k)) && k == n;
+}
+/* Pages of the program at the same address here, for the time the driver works on its request: the first access to a page fetches it,
+ * what the driver has changed goes back when the driver returns or waits.  All pages belong to one program (cpid): while threads of
+ * two programs are in the driver each access goes the slow way, caller(). */
+#define NCP 1024
+static u8 ccs[40]; static u32 cpid; static int ncp; static struct { u8 *va, *was; int fixed; } cpg[NCP];
+static int others(HT *t) { HT *o; int r = 0; EnterCriticalSection(hcs); for (o = hts; o; o = o->next) if (o != t && o->inreq && !o->done) r |= o->pid == t->pid ? 1 : 2; LeaveCriticalSection(hcs); return r; }
+static void pages_sync(int fresh)
+{
+    static u8 now[4096]; int i, k, e; for (i = 0; i < ncp; i++) { u8 *p = cpg[i].va, *w = cpg[i].was;
+        if (!cpg[i].fixed) { memcpy(now, p, 4096); for (k = 0; k < 4096; k = e) { if (!((u64)(w + k) & 7) && *(u64*)(now + k) == *(u64*)(w + k)) { e = k + 8; continue; } if (now[k] == w[k]) { e = k + 1; continue; } for (e = k + 1; e < 4096 && now[e] != w[e]; e++) ; caller((u64)p + k, now + k, e - k, 1); memcpy(w + k, now + k, e - k); } }
+        if (fresh && caller((u64)p, now, 4096, 0)) { u32 o; if (cpg[i].fixed) VirtualProtect(p, 4096, 4, &o); for (k = 0; k < 4096; k++) if (now[k] != w[k]) { if (p[k] == w[k]) p[k] = now[k]; w[k] = now[k]; } if (cpg[i].fixed) VirtualProtect(p, 4096, 2, &o); } }
+}
+static int page_in(u64 a)                                       /* 1: the page is here now */
+{
+    HT *t = ht(); u8 *p = (u8*)(a & ~4095ull), *w; int r = 0, i; u32 o, mi[12]; if (!t->inreq || others(t) & 2) return 0;
+    EnterCriticalSection(ccs); for (i = 0; i < ncp; i++) if (cpg[i].va == p) { r = !cpg[i].fixed; goto end; } if ((ncp && cpid != t->pid) || ncp >= NCP) goto end;
+    w = zalloc(4096); if (!w || !caller((u64)p, w, 4096, 0)) { zfree(w); goto end; }
+    if (!VirtualAlloc(p, 4096, 0x1000, 4)) { if (!VirtualAlloc((void*)(a & ~0xFFFFull), 0x10000, 0x2000, 1) || !VirtualAlloc(p, 4096, 0x1000, 4)) { zfree(w); goto end; } }
+    memcpy(p, w, 4096); memset(mi, 0, sizeof mi); cpg[ncp].fixed = VirtualQueryEx(t->hclient, p, mi, 48) && !(mi[9] & 0xCC); if (cpg[ncp].fixed) VirtualProtect(p, 4096, 2, &o);
+    cpg[ncp].va = p; cpg[ncp++].was = w; cpid = t->pid; r = 1;
+end: LeaveCriticalSection(ccs); return r;
+}
+void call_in(u32 pid) { HT *t = ht(); t->pid = pid; for (;;) { EnterCriticalSection(ccs); if (!ncp || cpid == pid) break; LeaveCriticalSection(ccs); Sleep(1); } if (ncp) pages_sync(1); t->inreq = 1; LeaveCriticalSection(ccs); }
+void call_out(void) { HT *t = ht(); if (!t->inreq) return; EnterCriticalSection(ccs); t->inreq = 0; if (ncp && cpid == t->pid) { pages_sync(0); if (!(others(t) & 1)) while (ncp) { ncp--; VirtualFree(cpg[ncp].va, 4096, 0x4000); zfree(cpg[ncp].was); } } LeaveCriticalSection(ccs); }
+int call_pause(void) { if (!ht()->inreq) return 0; call_out(); return 1; }       /* before a wait; 1: call_in(pid) after it */
+int readable(const void *p, u64 n) { u64 a = (u64)p, e = a + n; u8 b; if (!n || !IsBadReadPtr(p, n)) return 1; for (; a < e; a = (a & ~4095ull) + 4096) if (IsBadReadPtr((void*)a, 1) && !caller(a, &b, 1, 0)) return 0; return 1; }
+
 /* ---- instructions the processor does not do for a program ---- */
 MMW *mm_find(u64 va) { MMW *m; for (m = mmws; m; m = m->next) if (va - m->va < m->size) return m; return 0; }
 static u64 *REG(CONTEXT *c, int n) { return (u64*)((u8*)c + 0x78) + n; }
@@ -109,7 +146,7 @@ static int privop(CONTEXT *c, u8 *p, u32 *used, u32 *st)        /* 1: done */
         /* CF8h is kept here and goes out together with the access to CFCh, so Windows' own use of the two does not get between */
         if (port == 0xCF8 && sz == 4) { u32 cpu = 0; if (w) cf8[cpu] = (u32)*ax; else *ax = cf8[cpu]; return 1; }
         if (port >= 0xCFC && port + sz <= 0xD00 && cf8[0] & 0x80000000u) { q.op = w ? PV_PCIW : PV_PCIR; q.a = (cf8[0] & ~3u) | (port - 0xCFC); } else q.op = w ? PV_OUT : PV_IN;
-        *st = pv(&q); if (!*st) *st = q.st; if (*st) { say("DRIVER %S: port %x, %s: refused (%x)", svc, port, w ? "write" : "read", *st); return 0; }
+        *st = pv(&q); if (!*st) *st = q.st; if (*st) { say("DRIVER %S: port %x, %s %x: refused (%x)", svc, port, w ? "write" : "read", w ? (u32)*ax : 0, *st); return 0; }
         if (!w) { if (sz == 1) *(u8*)ax = (u8)q.v; else if (sz == 2) *(u16*)ax = (u16)q.v; else *ax = (u32)q.v; } return 1;
     }
     if (op >= 0x6C && op <= 0x6F) {
@@ -139,7 +176,8 @@ static int shared(u32 o, u32 n, u64 *v)                         /* the page at F
 static int mem1(u64 a, u32 n, u64 *v, int w, u32 *st)           /* 1: done */
 {
     MMW *m; R64PRIV q; if (a - 0xFFFFF78000000000ull < 0x1000) { if (w) return 0; return shared((u32)(a & 4095), n, v); }
-    if (!(m = mm_find(a))) { if (w) memcpy((void*)a, v, n); else { *v = 0; memcpy(v, (void*)a, n); } return 1; }       /* (the other operand of a string instruction) */
+    if (!(m = mm_find(a)) && IsBadReadPtr((void*)a, n)) { if (!w) *v = 0; return caller(a, v, n, w); }
+    if (!m) { if (w) memcpy((void*)a, v, n); else { *v = 0; memcpy(v, (void*)a, n); } return 1; }       /* (the other operand of a string instruction) */
     if (m->copy) { if (w) { *st = 0xC0000022u; say("DRIVER %S: writing to memory at %I is refused", svc, m->phys + (a - m->va)); return 0; } *v = 0; memcpy(v, (void*)a, n); return 1; }
     memset(&q, 0, sizeof q); q.size = n; q.op = w ? PV_MEMW : PV_MEMR; if (w) { u64 x = m->phys + (a - m->va); q.v = *v; q.buf = (u32)x; q.pad = (u32)(x >> 32); } else q.v = m->phys + (a - m->va);
     if ((*st = pv(&q)) != 0 || (*st = q.st) != 0) { say("DRIVER %S: device memory %I, %s: refused (%x)", svc, m->phys + (a - m->va), w ? "write" : "read", *st); return 0; }
@@ -184,6 +222,12 @@ static int memop(CONTEXT *c, u8 *p, u32 *used, u32 *st)         /* an instructio
     case 0xF6: case 0xF7: { u32 k = op == 0xF6 ? 1 : sz == 2 ? 2 : 4; u64 b; if ((r & 7) > 1) return 0; if (op == 0xF6) sz = 1; a = ea(c, p, rex, &n, k); b = k == 1 ? p[n] : k == 2 ? *(u16*)(p + n) : sx(*(u32*)(p + n), 4); n += k; if (!mem1(a, sz, &v, 0, st)) return 0; alu(c, 8, v, b, sz); break; }
     case 0xA4: case 0xA5: case 0xAA: case 0xAB: case 0xAC: case 0xAD: {
         u64 *si = REG(c, 6), *di = REG(c, 7), *cx = REG(c, 1), k = rep ? *cx : 1; long long d; if (!(op & 1)) sz = 1; d = c->EFlags & 0x400 ? -(long long)sz : (long long)sz;
+        while (rep && op < 0xA6 && d > 0 && k * sz >= 64) {      /* a block to or from the program */
+            u8 b[4096]; u64 z = 4096 - (*si & 4095), y = 4096 - (*di & 4095); int sl, dl; if (z > y) z = y; if (z > k * sz) z = k * sz; z -= z % sz; if (!z) break;
+            sl = !IsBadReadPtr((void*)*si, z); dl = !IsBadReadPtr((void*)*di, z); { MMW *m = mm_find(*si); if (mm_find(*di) || (m && !m->copy)) break; if (m) sl = 1; } if (sl && dl) break;
+            if (sl) memcpy(b, (void*)*si, z); else if (!caller(*si, b, z, 0)) break; if (dl) memcpy((void*)*di, b, z); else if (!caller(*di, b, z, 1)) break;
+            *si += z; *di += z; k -= z / sz; *cx = k;
+        }
         for (; k; k--) {
             if (op < 0xA8 || op >= 0xAC) { if (!mem1(*si, sz, &v, 0, st)) return 0; *si += d; } else v = getreg(c, 0, sz, 1);
             if (op < 0xAC) { if (!mem1(*di, sz, &v, 1, st)) return 0; *di += d; } else putreg(c, 0, sz, v, 1);
@@ -197,15 +241,16 @@ static int memop(CONTEXT *c, u8 *p, u32 *used, u32 *st)         /* an instructio
 }
 LONG NTAPI trap(EXCEPTION_POINTERS *e)
 {
-    EXCEPTION_RECORD *r = e->ExceptionRecord; CONTEXT *c = e->ContextRecord; u32 used = 0, st = 0; u8 *p = (u8*)c->Rip; u64 a = r->ExceptionInformation[1];
+    EXCEPTION_RECORD *r = e->ExceptionRecord; CONTEXT *c = e->ContextRecord; u32 used = 0, st = 0; u8 *p = (u8*)c->Rip, b1; u64 a = r->ExceptionInformation[1];
     if ((u64)p < 0x10000 || (u64)p >> 32) return 0;
     if (r->ExceptionCode == STATUS_PRIVILEGED_INSTRUCTION || (r->ExceptionCode == STATUS_ACCESS_VIOLATION && a == ~0ull)) {
         if (privop(c, p, &used, &st)) { c->Rip += used; return -1; }
         r->ExceptionCode = STATUS_PRIVILEGED_INSTRUCTION; r->NumberParameters = 0; return 0;
     }
-    if (r->ExceptionCode == STATUS_ACCESS_VIOLATION && r->ExceptionInformation[0] < 2 && (a - 0xFFFFF78000000000ull < 0x1000 || mm_find(a))) {
+    if (r->ExceptionCode == STATUS_ACCESS_VIOLATION && r->ExceptionInformation[0] < 2 && a >= 0x10000 && !(a >> 32) && !mm_find(a) && page_in(a)) return -1;
+    if (r->ExceptionCode == STATUS_ACCESS_VIOLATION && r->ExceptionInformation[0] < 2 && (a - 0xFFFFF78000000000ull < 0x1000 || mm_find(a) || caller(a, &b1, 1, 0))) {
         if (memop(c, p, &used, &st)) { c->Rip += used; return -1; }
-        if (!st) say("DRIVER %S: the instruction %x %x %x %x %x at %I touches device memory and is not known here", svc, p[0], p[1], p[2], p[3], p[4], (u64)(p - img));
+        if (!st) say("DRIVER %S: the instruction %x %x %x %x %x at %I touches device memory or the program's and is not known here", svc, p[0], p[1], p[2], p[3], p[4], (u64)(p - img));
     }
     return 0;
 }
@@ -325,7 +370,9 @@ static WCHAR *word(WCHAR *p, WCHAR *d, u32 max) { u32 n = 0, q = 0; while (*p ==
 void start(void)
 {
     WCHAR w[300], ev[64], *p = GetCommandLineW(), *reg; NTSTATUS st; HANDLE tok; u32 pe, sys[12]; static UNICODE_STRING rs; u32 i;
-    proc_heap = GetProcessHeap(); InitializeCriticalSection(hcs); tls = TlsAlloc();
+    /* the addresses programs use most stay empty here, so that one of theirs is seen to be theirs: caller() */
+    { u64 z = 0x4000000; void *b; while (z >= 0x10000) { b = VirtualAlloc(0, z, 0x2000, 1); if (b && (u64)b + z <= 0x50000000) continue; if (b) VirtualFree(b, 0, 0x8000); z >>= 2; } }
+    proc_heap = HeapCreate(0, 0x10000, 0); if (!proc_heap) proc_heap = GetProcessHeap(); InitializeCriticalSection(hcs); InitializeCriticalSection(ccs); tls = TlsAlloc();
     p = word(p, w, 300); p = word(p, svc, 128); p = word(p, path, 300); word(p, ev, 64); if (!svc[0] || !path[0]) { say("usage: REX64DRV SERVICE DRIVER.SYS (REX64.EXE starts it)"); ExitProcess(1); }
     { W32(void, GetSystemInfo, void*); GetSystemInfo(sys); ncpus = sys[8]; if (!ncpus || ncpus > 32) ncpus = 1; }
     if (OpenProcessToken(GetCurrentProcess(), 0x28, &tok)) { struct { u32 n; LUID l; u32 a; } tp; static const WCHAR *const pr[] = { L"SeLoadDriverPrivilege", L"SeDebugPrivilege" }; for (i = 0; i < 2; i++) { tp.n = 1; tp.a = 2; SetLastError(0); if (!LookupPrivilegeValueW(0, pr[i], &tp.l) || !AdjustTokenPrivileges(tok, 0, &tp, 0, 0, 0) || GetLastError()) say("DRIVER %S: %S is not to be had (error %d, number %d)", svc, pr[i], GetLastError(), tp.l.LowPart); } CloseHandle(tok); } else say("DRIVER %S: its own token is not to be had (error %d)", svc, GetLastError());

@@ -1405,3 +1405,18 @@ socket I
 [WSOCK32]
 accept I
 socket I
+[POWRPROF]
+PowerGetActiveScheme E
+PowerSetActiveScheme E
+PowerReadACValue E
+PowerReadDCValue E
+PowerReadACValueIndex E
+PowerReadDCValueIndex E
+PowerReadFriendlyName E
+PowerWriteACValueIndex E
+PowerWriteDCValueIndex E
+PowerEnumerate E
+PowerSettingRegisterNotification E
+PowerSettingUnregisterNotification E
+PowerRegisterSuspendResumeNotification E
+PowerUnregisterSuspendResumeNotification E
