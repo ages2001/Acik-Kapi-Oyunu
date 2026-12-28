@@ -74,7 +74,7 @@ Consortium; its initial development was done by ages2001.
     dependencies with it: 0x80070057).
   - Before Windows 2000: SetNamedSecurityInfo gives a file, folder or registry key what its parent hands down
     (UNPROTECTED_DACL_SECURITY_INFORMATION: 0x80070538).
-  - Buttons of Windows Vista (command links with a note, split buttons) and links in texts (SysLink) on every system.
+  - Buttons of Windows Vista (command links with a note, split buttons) and links in texts (SysLink) where the system has none.
   - The version of a C runtime that RetroExtender supplies is told to programs that ask for it by name: the set-up no longer
     fetches another one from the internet.
   - Lists of files and folders under edit fields (SHAutoComplete) where the system has none.
