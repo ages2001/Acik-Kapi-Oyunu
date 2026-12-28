@@ -29,6 +29,7 @@ $CBI cB16;B16;dppp
 $LOGBRUSH ddp
 $BITMAP ddddwwp
 $DOCINFO cpppd
+$BROWSE pppppdF4pd
 $NIDW cpdddpB256;ddB512;dB128;dB16;p
 $NIDA cpdddpB128;ddB256;dB64;dB16;p
 $SEI cdpppppdhpppdpp
@@ -408,8 +409,12 @@ Shell_NotifyIconA l{<NIDA}
 Shell_NotifyIconW l{<NIDW}
 SHGetFileInfoA pl{=SHFIA}ll
 SHGetFileInfoW pl{=SHFIW}ll
-SHBrowseForFolderA !
-SHBrowseForFolderW !
+SHBrowseForFolderA {=BROWSE}
+SHBrowseForFolderW {=BROWSE}
+SHGetSpecialFolderLocation llH
+SHGetFolderLocation llllH
+ExtractIconExA plHHl
+ExtractIconExW plHHl
 SHFileOperationA !
 SHFileOperationW !
 CommandLineToArgvW !
@@ -418,16 +423,6 @@ SHGetDesktopFolder !
 DllGetClassObject !
 SHAppBarMessage !
 [COMDLG32]
-GetOpenFileNameA !
-GetOpenFileNameW !
-GetSaveFileNameA !
-GetSaveFileNameW !
-ChooseColorA !
-ChooseColorW !
-ChooseFontA !
-ChooseFontW !
-PrintDlgA !
-PrintDlgW !
 PrintDlgExA !
 PrintDlgExW !
 PageSetupDlgA !
@@ -436,3 +431,5 @@ FindTextA !
 FindTextW !
 ReplaceTextA !
 ReplaceTextW !
+PrintDlgA !
+PrintDlgW !

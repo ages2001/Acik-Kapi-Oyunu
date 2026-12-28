@@ -40,6 +40,7 @@ void str_to32(const char *f, const u8 *s, u8 *d)
     case 'b': d[b++] = s[a++]; break;
     case 'q': a = AL(a, 8); b = AL(b, 8); *(u64*)(d + b) = *(u64*)(s + a); a += 8; b += 8; break;
     case 'B': { u32 n = num(&f); xcpy(d + b, s + a, n); a += n; b += n; break; }
+    case 'N': a = AL(a, 8) + 8; b = AL(b, 4); *(u32*)(d + b) = 0; b += 4; break;        /* a function we do not give on */
     case 'F': case 'W': a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = cb_make(*(u64*)(s + a), c == 'W' ? 'W' : *f++ - '0'); a += 8; b += 4; break;
     default: a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = c == 'h' ? mod_h32(*(u64*)(s + a)) : h32(*(u64*)(s + a)); a += 8; b += 4; break;
     }
@@ -54,6 +55,7 @@ void str_to64(const char *f, const u8 *s, u8 *d)
     case 'b': d[a++] = s[b++]; break;
     case 'q': a = AL(a, 8); b = AL(b, 8); *(u64*)(d + a) = *(u64*)(s + b); a += 8; b += 8; break;
     case 'B': { u32 n = num(&f); xcpy(d + a, s + b, n); a += n; b += n; break; }
+    case 'N': a = AL(a, 8) + 8; b = AL(b, 4) + 4; break;
     case 'F': f++; /* fall through */
     case 'W': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = cb_orig(*(u32*)(s + b)); a += 8; b += 4; break;
     case 's': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = *(u32*)(s + b); a += 8; b += 4; break;
