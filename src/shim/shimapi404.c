@@ -195,3 +195,26 @@ void rexsh_edit_new(HWND h)                                     /* RexCtlFix (sh
     if ((GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) || !GetClientRect(h, &c) || c.right >= 12) return;
     rex_SetWindowSubclass(h, grow404, 404, 0);
 }
+
+/* EM_SETRECT, EM_SETRECTNP: NT 3.x takes four pixels off every side of the
+ * rectangle, and when less than one line of the font is left there is no line
+ * at all - the field has a text and shows nothing (measured on NT 3.1: a field
+ * 23 pixels high, Arial 19; Longboard's address field stayed empty).  Later
+ * systems show the line.  The rectangle is given again as much higher as one
+ * line needs, above and below. */
+void rexsh_editrect(HWND h, UINT m, LPARAM l)
+{
+    DWORD v = GetVersion(); RECT r, q; HDC d; HFONT f; HGDIOBJ o; TEXTMETRICA t; int g;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || !l || IsBadReadPtr((void *)l, sizeof r) || !edit404(h)) return;
+    r = *(RECT *)l; SetRectEmpty(&q);
+    SendMessageA(h, EM_GETRECT, 0, (LPARAM)&q);
+    if (q.bottom > q.top || r.bottom <= r.top || !(d = GetDC(h))) return;
+    f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); o = f ? SelectObject(d, f) : NULL;
+    t.tmHeight = 0; GetTextMetricsA(d, &t);
+    if (o) SelectObject(d, o);
+    ReleaseDC(h, d);
+    g = (int)t.tmHeight + 8 - (int)(r.bottom - r.top);
+    if (g <= 0 || g > 64) return;
+    r.top -= g / 2; r.bottom += g - g / 2;
+    SendMessageA(h, m, 0, (LPARAM)&r);
+}
