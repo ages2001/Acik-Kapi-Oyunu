@@ -844,11 +844,11 @@ static int rexh_objns(const char *fn)
     return 0;
 }
 /* CreateProcessAsUserW without a token means CreateProcess since Windows
- * XP; the older function wants one (shimapi11.c) */
+ * Vista; the older function wants one (shimapi62.c): Windows Installer 5 waited for its server for ever on 2000 */
 static int rexh_asuser(const char *fn)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !rexl_ncmp(fn, "CreateProcessAsUserW");
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !rexl_ncmp(fn, "CreateProcessAsUserW");
 }
 /* shimapi183.c: Winsock 2 on a system with Winsock 1.1 only (NT 3.x, Windows 95):
  * the calls WSOCK32 has too go through REXSHIM's layer when the program imports
