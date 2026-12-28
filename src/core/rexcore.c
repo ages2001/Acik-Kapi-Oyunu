@@ -409,6 +409,25 @@ static void perm_modules(void)                         /* called once, when the 
     g_nperm = n;
 }
 #ifndef _WIN64
+/* The files a program opens through the C library of the system (CRTDLL.DLL: fopen, _stat, _findfirst ...) on Windows NT 3.1:
+ * that DLL calls KERNEL32 itself and knows nothing of the long names RetroExtender keeps for the FAT drives there (measured:
+ * Aura, a browser bound to CRTDLL, found none of its fonts - assets\\fonts\\liberation\\AuraSans-Regular.ttf - and showed pages
+ * without a letter).  In this process its imports go where the program's own calls go. */
+static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name);
+static void crt31_files(void)
+{
+    static const char *const F[] = { "CreateFileA", "GetFileAttributesA", "SetFileAttributesA", "DeleteFileA", "MoveFileA", "CreateDirectoryA", "RemoveDirectoryA",
+        "FindFirstFileA", "FindNextFileA", "FindClose", "SetCurrentDirectoryA", "GetCurrentDirectoryA", "GetFullPathNameA", "CreateProcessA", "LoadLibraryA" };
+    DWORD v = GetVersion(); HMODULE k, c; int i, n = 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !(c = GetModuleHandleA("CRTDLL.DLL")) || !(k = GetModuleHandleA("KERNEL32.DLL"))) return;
+    for (i = 0; i < (int)(sizeof F / sizeof F[0]); i++) {
+        FARPROC f = my_GetProcAddress(k, F[i]);
+        if (f && f != p_GetProcAddress(k, F[i]) && patch_iat(c, "kernel32.dll", F[i], (void *)f)) n++;
+    }
+    rexc_trace("CRTDLL: its file functions go through RetroExtender", "", (DWORD)n, 0);
+}
+#endif
+#ifndef _WIN64
 /* Windows NT 3.1: a prepared file gets its imports from its own start code (rexpe.c, build_iatrel).  A system fills all
  * of them before the first start code runs, and programs rely on it: SDL2.DLL (QEMU 7.2) asks libgcc for a function in
  * its start code, without importing it, libgcc calls libwinpthread, and neither has been started: CreateEvent went to
@@ -1853,6 +1872,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         hang_init();
         first_init();
         home_init();
+#ifndef _WIN64
+        crt31_files();
+#endif
         front_self();
         shown_first(inst);
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
