@@ -149,7 +149,7 @@ void rexpk_file(const char *n) { rexg_file(n); }
 void rexpk_pos(long d, long t) { if (d < 0) rexg_step(0); else rexg_pos(d, t); }
 void rexpk_end(void) { rexg_end(); }
 void rexpk_die(const char *msg) { die(msg); }
-int rexpkg_install(const char *self, const char *instdir, const char *path, int quiet, char *exe); int rexpkg_folder(const char *self, const char *instdir, const char *xml, char *exe); int rexpkg_remove(const char *self, const char *dir);
+int rexpkg_install(const char *self, const char *instdir, const char *path, int quiet, char *exe); int rexpkg_folder(const char *self, const char *instdir, const char *xml, char *exe); int rexpkg_remove(const char *self, const char *dir); int rexis5_run(const char *self, const char *setup, const char *args, DWORD *rc);
 
 /* Is 'a' present and at least as new as 'b'?  A missing 'a' is never newer
  * (so the caller rebuilds it); a present 'a' with a missing 'b' counts as up
@@ -3596,6 +3596,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             if (!(pk == 1 ? rexpkg_install(self, instdir, target, 0, x) : rexpkg_folder(self, instdir, target, x))) return 0;
             rex_strlcpy(target, x, MAX_PATH);
         }
+    }
+    {   /* a 16-bit starter with a 32-bit engine this system refuses (rexis5.c) */
+        DWORD rc = 0; if (rexis5_run(self, target, args, &rc)) return (int)rc;
     }
     {   /* a program of the Windows folder that RetroExtender keeps a prepared
          * copy of (REXLDR /SHADOW): the copy runs */

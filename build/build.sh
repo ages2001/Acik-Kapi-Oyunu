@@ -330,12 +330,12 @@ build_core() {
 build_ldrcom() {
     [ "$REX_HAVE_WATCOM" = 1 ] || return 0
     local co m; co=$(common_objs nt31)
-    for m in rexcom rexpkg rexsys rexwatch; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
+    for m in rexcom rexpkg rexsys rexwatch rexis5; do [ -f "$OBJ/nt31-$m.obj" ] || wc_cc "src/loader/$m.c" >/dev/null; done
     wc_cc "src/loader/rexldrc.c" "src/core/rexpe.c" "src/setup/rexshort.c" >/dev/null
     wrc -q -r -bt=nt -i=res -i="$WATCOM/h/nt" -i="$WATCOM/h" res/rexldr.rc -fo="$OBJ/nt31-REXLDRC.res" >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "nt31 wrc REXLDR.COM"; }
     rm -f "$BIN/x86/REXLDR.com"
     wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXLDRC.res" name "$BIN/x86/REXLDR.com" \
-        file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexpkg.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexwatch.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
+        file {"$OBJ/nt31-rexldrc.obj" "$OBJ/nt31-rexcom.obj" "$OBJ/nt31-rexpkg.obj" "$OBJ/nt31-rexsys.obj" "$OBJ/nt31-rexwatch.obj" "$OBJ/nt31-rexis5.obj" "$OBJ/nt31-rexpe.obj" "$OBJ/nt31-rexshort.obj" $co} 2>"$OBJ/err" >>"$OBJ/err" || { cat "$OBJ/err"; fail "nt31 REXLDR.COM link issue"; }
     [ -f "$BIN/x86/REXLDR.com" ] && say x86 exe "REXLDR.com"
 }
 
