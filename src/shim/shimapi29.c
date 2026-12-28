@@ -200,6 +200,28 @@ static int sp_layout_ok(const BYTE *buf, DWORD len)
         off += l;
     }
 }
+/* The number of the process "System" (0: not found).  It is given as the parent
+ * where Windows NT 3.1 does not know one (rexppid.h): a service started by the
+ * system, a program started by one without RetroExtender.  Later systems never
+ * say 0 there, and Google's updater stops itself for it (a CHECK: "The exception
+ * Breakpoint"), so its service did not start. */
+DWORD rexsh_syspid(void)
+{
+    static DWORD pid; static int got; DWORD len = 0, off = 0, e0 = GetLastError(); BYTE *buf;
+    if (got) return pid;
+    buf = sysprocs(&len);
+    if (buf && sp_layout_ok(buf, len)) for (;;) {
+        DWORD l = sp_len(buf, len, off), next; const BYTE *e = buf + off;
+        if (!l) break;
+        if (RD(e, SP_PID)) { pid = RD(e, SP_PID); break; }                     /* the first one after the idle process */
+        next = RD(e, 0); if (!next) break;
+        off += next;
+    }
+    if (buf) HeapFree(GetProcessHeap(), 0, buf);
+    got = 1; SetLastError(e0);
+    return pid;
+}
+
 static int collect_procs(RX29_TAB *procs, RX29_TAB *thr, DWORD flags)
 {
     DWORD len = 0, off = 0; BYTE *buf = sysprocs(&len);
@@ -219,6 +241,7 @@ static int collect_procs(RX29_TAB *procs, RX29_TAB *thr, DWORD flags)
             pe->cntThreads = n;
             pe->th32ParentProcessID = RD(e, SP_PARENT);
             if (!pe->th32ParentProcessID) pe->th32ParentProcessID = rexpp_of(pe->th32ProcessID, RD(e, SP_CREATED), RD(e, SP_CREATED + 4));      /* NT 3.1 */
+            if (!pe->th32ParentProcessID && pe->th32ProcessID && rexsh_syspid() != pe->th32ProcessID) pe->th32ParentProcessID = rexsh_syspid();
             pe->pcPriClassBase = (LONG)RD(e, SP_BASEPRI);
             if (nl && nm >= buf && nm + nl <= buf + len) {          /* the name lies inside the returned buffer */
                 DWORD k = nl / sizeof(WCHAR);

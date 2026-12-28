@@ -213,7 +213,9 @@ static void watch28(LW28 *e) { if (!e->timer) e->timer = SetTimer(e->h, TIMER28,
  * window covers now comes from the backdrop we hold */
 static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
 {
-    BYTE *nb = grab28(x, y, w, h);
+    /* the line around it first: what is drawn between the two looks is seen as a change then (Chrome's window went from
+     * black to white just there, its first bubble kept a black edge) */
+    DWORD *ring = ring28(x, y, w, h); BYTE *nb = grab28(x, y, w, h);
     if (nb && !hidden && e->back) {
         int ix0 = x > e->x ? x : e->x, iy0 = y > e->y ? y : e->y;
         int ix1 = (x + w < e->x + e->w) ? x + w : e->x + e->w;
@@ -228,7 +230,8 @@ static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
     if (e->back) HeapFree(GetProcessHeap(), 0, e->back);
     e->back = nb; e->x = x; e->y = y; e->w = w; e->hgt = h;
     if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
-    e->ring = nb ? ring28(x, y, w, h) : NULL; e->rw = w; e->rh = h;
+    if (!nb && ring) { HeapFree(GetProcessHeap(), 0, ring); ring = NULL; }
+    e->ring = ring; e->rw = w; e->rh = h;
 }
 
 /* blend the kept picture over the backdrop and draw it on the window */

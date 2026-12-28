@@ -768,15 +768,21 @@ static void rng_seed(RXH_CTX *c)
 
 BOOL rexsh_soft_random(BYTE *buf, ULONG n)
 {
-    RXH_CTX c; BYTE d[32];
+    RXH_CTX c; BYTE d[32], in[32]; int seeds;
     if (!buf && n) return FALSE;
+    /* What it is seeded with is collected before the lock is taken: those calls need the loader's lock, and a thread that
+     * starts holds that one while a DLL asks for random numbers (measured on NT 3.1: Chrome's threads stood still). */
+    rxh_init(&c, RXH_SHA256); seeds = !g_rng_seeded;
+    if (seeds) rng_seed(&c);
+    rng_stir(&c);
+    rxh_final(&c, in);
     if (g_rng_cs_ok) EnterCriticalSection(&g_rng_cs);
     rxh_init(&c, RXH_SHA256);
     rxh_update(&c, g_rng_key, sizeof g_rng_key);
-    if (!g_rng_seeded) rng_seed(&c);
-    rng_stir(&c);
+    rxh_update(&c, in, sizeof in);
     rxh_final(&c, g_rng_key);
-    g_rng_seeded = 1;
+    memset(in, 0, sizeof in);
+    if (seeds) g_rng_seeded = 1;
     while (n) {
         ULONG k = n < 32 ? n : 32;
         if (++g_rng_ctr[0] == 0) g_rng_ctr[1]++;

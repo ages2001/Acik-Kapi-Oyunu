@@ -34,6 +34,7 @@
 #include "rexinno.h"
 #include "rexkeep.h"
 #include "rexsimd.h"
+#include "rexshare.h"
 #include "../setup/rexshort.h"
 #include "../setup/rexicon.h"
 #include <string.h>
@@ -944,6 +945,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
     }
     free(im);
 }
+#include "rexsxs.h"
 /* the ROSRT DLLs a file needs: the ones it imports, and the ones those
  * import in turn (ReactOS's msi.dll -> ole32.dll -> rpcrt4.dll) - a
  * program gets only these beside it (each ROSRT DLL is MBs; every program
@@ -1750,6 +1752,13 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     par[0] = 0;
     if (GetEnvironmentVariableA("REX_PROFILE", par, MAX_PATH) <= 0 || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
     if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, sizeof mode, par);
+    /* a program that needs a newer Windows than the one its starter is told of: no Windows starts it there, so it is
+     * told of its own (Chrome's installer is an unpacker for any Windows, and the setup.exe within asks for 10.0) */
+    if (mode[0] && par[0]) {
+        static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = 0, b = -1;
+        for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
+        if (b >= 0 && a > b) lstrcpyA(mode, am);
+    }
     if (!mode[0]) {
         /* Today's programs and their installers refuse a Windows older than
          * Windows 7 by its version number alone (Mozilla's Firefox 115
@@ -2355,7 +2364,7 @@ again:
     if (renew) rex_strlcpy(tmp, path, MAX_PATH);              /* (image and section are written over the old ones) */
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, REXNET.DLL, bound on first use.) */
-    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); }
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); deploy_sxs(dir, renew ? backup : path); }
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
@@ -2480,7 +2489,7 @@ again:
  * the second start, with everything prepared, was fine). */
 static int prep_inplace(const char *instdir, const char *arg)
 {
-    HANDLE m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare"); int r;
+    HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
     r = prep_locked(instdir, arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
@@ -2520,7 +2529,7 @@ static int runtime_dll(const char *instdir, const char *name)
     rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
     rosrt_file(rdir, rini, name, src);
     if (!ini_has("copy", name, rini) || GetFileAttributesA(src) == 0xFFFFFFFF) return 2;
-    m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+    m = rexl_share_mutex("RetroExtenderPrepare");
     if (m) WaitForSingleObject(m, 600000);
     rex_path_join(instdir, "RT", rt, MAX_PATH);
     CreateDirectoryA(rt, NULL);
@@ -2578,7 +2587,7 @@ static void cpl_standins(const char *instdir, const char *self)
         if (nr) RemoveDirectoryA(rx);                            /* (stays when there is something in it) */
     }
     if (!n) return;
-    m = CreateMutexA(NULL, FALSE, "RetroExtenderCpl");
+    m = rexl_share_mutex("RetroExtenderCpl");
     if (m) WaitForSingleObject(m, 600000);
     SetEnvironmentVariableA("REX_CPL", "1");
     outer = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) == 0;
@@ -2991,6 +3000,8 @@ static void type_libs(const char *instdir)
         ldr_trace("REXLDR type library", dst, 0, 0);
     }
 }
+#define PG_LOG ldr_trace
+#include "rexpage.h"
 /* performance counters of products whose DLLs the system's own programs cannot
  * load (rexperf.h): LODCTR sees to that; those that were there before, or whose
  * library was entered later, are looked for here */
@@ -3096,7 +3107,7 @@ static int prep_shared(const char *instdir)
     rex_path_join(instdir, "ROSRT\\_T", t, MAX_PATH);
     rex_path_join(instdir, "REXNONE.EXE", f, MAX_PATH);                 /* (a program that needs nothing by itself) */
     if (GetFileAttributesA(f) != 0xFFFFFFFFUL && CreateDirectoryA(t, NULL)) {
-        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        m = rexl_share_mutex("RetroExtenderPrepare");
         if (m) WaitForSingleObject(m, 600000);
         g_store_move = 1;
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, f);
@@ -3112,7 +3123,7 @@ static int prep_shared(const char *instdir)
     }
     rex_path_join(instdir, "RT", t, MAX_PATH);                          /* after an update: what was asked for at run time (runtime_dll) */
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL) {
-        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        m = rexl_share_mutex("RetroExtenderPrepare");
         if (m) WaitForSingleObject(m, 600000);
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, NULL);
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
@@ -3330,6 +3341,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /PAGE <megabytes>: the service that REXCORE starts for a moment (rexpage.h) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/PAGE ", 6) == 0) ExitProcess((UINT)pg_service((DWORD)atoi(p + 6)));
+    }
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;

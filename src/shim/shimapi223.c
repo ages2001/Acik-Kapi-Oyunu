@@ -33,6 +33,7 @@
  * up touches - fails.
  */
 #include <windows.h>
+#include "rexshare.h"
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
@@ -285,7 +286,7 @@ REXAPI HANDLE WINAPI rex_EnterCriticalPolicySection(BOOL machine)
 {
     typedef HANDLE (WINAPI *P)(BOOL); H223(P, "USERENV.DLL", "EnterCriticalPolicySection"); HANDLE m; DWORD r;
     if (f) return f(machine);
-    m = CreateMutexA(NULL, FALSE, machine ? "RexPolicyMachine" : "RexPolicyUser"); if (!m) return NULL;
+    m = rexl_share_mutex(machine ? "RexPolicyMachine" : "RexPolicyUser"); if (!m) return NULL;
     r = WaitForSingleObject(m, 600000);
     if (r == WAIT_OBJECT_0 || r == WAIT_ABANDONED) return m;
     CloseHandle(m); SetLastError(r == WAIT_TIMEOUT ? WAIT_TIMEOUT : GetLastError());

@@ -3,7 +3,18 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
 
 --- a/apartment.c
 +++ b/apartment.c
-@@ -531,6 +531,7 @@
+@@ -127,7 +127,9 @@
+     if (*ret) return S_OK;
+ 
+     /* Load outside of dlls lock to avoid dependency on the loader lock */
+-    hLibrary = LoadLibraryExW(library_name, 0, LOAD_WITH_ALTERED_SEARCH_PATH);
++    /* REX: a class that is registered by the file's name alone ("oleaut32.dll") has no folder of its own to begin with;
++     * and with folders set by SetDefaultDllDirectories (every Chromium program) the flag asks for just that: refused */
++    hLibrary = LoadLibraryExW(library_name, 0, wcschr(library_name, '\\') || wcschr(library_name, '/') ? LOAD_WITH_ALTERED_SEARCH_PATH : 0);
+     if (!hLibrary)
+     {
+         ERR("couldn't load in-process dll %s\n", debugstr_w(library_name));
+@@ -531,6 +533,7 @@
              free(apartment_loaded_dll);
          }
  
@@ -11,7 +22,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
          DeleteCriticalSection(&apt->cs);
  
          free(apt);
-@@ -1112,6 +1113,9 @@
+@@ -1112,6 +1115,9 @@
      case DM_EXECUTERPC:
          rpc_execute_call((struct dispatch_params *)lParam);
          return 0;
@@ -427,7 +438,135 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  struct message_state
  {
      RPC_BINDING_HANDLE binding_handle;
-@@ -1410,6 +1421,8 @@
+@@ -382,6 +393,23 @@
+     RPCSS_CALL_END
+ }
+ 
++/* RetroExtender: is the service that was started for a class still there? */
++static BOOL local_service_ended(const WCHAR *name)
++{
++    SC_HANDLE handle, hsvc;
++    SERVICE_STATUS st;
++    BOOL ended = FALSE;
++
++    if (!(handle = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT))) return FALSE;
++    if ((hsvc = OpenServiceW(handle, name, SERVICE_QUERY_STATUS)))
++    {
++        ended = QueryServiceStatus(hsvc, &st) && st.dwCurrentState == SERVICE_STOPPED;
++        CloseServiceHandle(hsvc);
++    }
++    CloseServiceHandle(handle);
++    return ended;
++}
++
+ static DWORD start_local_service(const WCHAR *name, DWORD num, LPCWSTR *params)
+ {
+     SC_HANDLE handle, hsvc;
+@@ -421,50 +449,50 @@
+  *
+  * Note:  Local Services are not supported under Windows 9x
+  */
+-static HRESULT create_local_service(REFCLSID rclsid)
++static HRESULT create_local_service(REFCLSID rclsid, WCHAR *buf, DWORD cch)
+ {
+     HRESULT hr;
+-    WCHAR buf[CHARS_IN_GUID];
+     HKEY hkey;
+     LONG r;
+     DWORD type, sz;
+ 
+     TRACE("Attempting to start Local service for %s\n", debugstr_guid(rclsid));
+ 
++    buf[0] = 0;
+     hr = open_appidkey_from_clsid(rclsid, KEY_READ, &hkey);
+     if (FAILED(hr))
+         return hr;
+ 
+     /* read the LocalService and ServiceParameters values from the AppID key */
+-    sz = sizeof buf;
++    sz = (cch - 1) * sizeof(WCHAR);
+     r = RegQueryValueExW(hkey, L"LocalService", NULL, &type, (LPBYTE)buf, &sz);
+     if (r == ERROR_SUCCESS && type == REG_SZ)
+     {
+         DWORD num_args = 0;
+-        LPWSTR args[1] = { NULL };
++        LPWSTR args[16], params = NULL, p;
+ 
+-        /*
+-         * FIXME: I'm not really sure how to deal with the service parameters.
+-         *        I suspect that the string returned from RegQueryValueExW
+-         *        should be split into a number of arguments by spaces.
+-         *        It would make more sense if ServiceParams contained a
+-         *        REG_MULTI_SZ here, but it's a REG_SZ for the services
+-         *        that I'm interested in for the moment.
+-         */
+-        r = RegQueryValueExW(hkey, L"ServiceParams", NULL, &type, NULL, &sz);
+-        if (r == ERROR_SUCCESS && type == REG_SZ && sz)
++        buf[sz / sizeof(WCHAR)] = 0;
++        /* RetroExtender: the value is called ServiceParameters, and its words are the arguments of the start (Google's
++         * updater: "--com-service"; the name of its service has 40 characters, more than a class number's) */
++        if (RegQueryValueExW(hkey, L"ServiceParameters", NULL, &type, NULL, &sz) == ERROR_SUCCESS && type == REG_SZ && sz &&
++            (params = calloc(1, sz + sizeof(WCHAR))))
+         {
+-            args[0] = calloc(1, sz);
+-            num_args++;
+-            RegQueryValueExW(hkey, L"ServiceParams", NULL, &type, (LPBYTE)args[0], &sz);
++            RegQueryValueExW(hkey, L"ServiceParameters", NULL, &type, (LPBYTE)params, &sz);
++            for (p = params; *p && num_args < ARRAY_SIZE(args); )
++            {
++                while (*p == ' ') *p++ = 0;
++                if (*p) args[num_args++] = p;
++                while (*p && *p != ' ') p++;
++            }
+         }
+         r = start_local_service(buf, num_args, (LPCWSTR *)args);
+         if (r != ERROR_SUCCESS)
+             hr = REGDB_E_CLASSNOTREG; /* FIXME: check retval */
+-        free(args[0]);
++        free(params);
+     }
+     else
+     {
++        buf[0] = 0;
+         WARN("No LocalService value\n");
+         hr = REGDB_E_CLASSNOTREG; /* FIXME: check retval */
+     }
+@@ -632,7 +660,8 @@
+     int tries = 0;
+     ULONG length;
+     HRESULT hr;
+-    static const int MAXTRIES = 30; /* 30 seconds */
++    int MAXTRIES = 30; /* 30 seconds */
++    WCHAR service[256];
+ 
+     TRACE("clsid %s, riid %s\n", debugstr_guid(rclsid), debugstr_guid(riid));
+ 
+@@ -646,9 +675,13 @@
+ 
+         if (tries == 1)
+         {
+-            if ((hr = create_local_service(rclsid)) && (hr = create_server(rclsid, &process)) &&
+-                (hr = create_surrogate_server(rclsid, &process)) )
+-                return hr;
++            if ((hr = create_local_service(rclsid, service, ARRAY_SIZE(service))))
++            {
++                service[0] = 0;
++                if ((hr = create_server(rclsid, &process)) && (hr = create_surrogate_server(rclsid, &process)))
++                    return hr;
++            }
++            else MAXTRIES = 120; /* RetroExtender: what Windows gives a server */
+         }
+ 
+         /* Wait for one second, even if messages arrive. */
+@@ -664,6 +697,7 @@
+         } while (GetTickCount() - start_ticks < 1000);
+ 
+         if (process) CloseHandle(process);
++        if (service[0] && tries > 2 && local_service_ended(service)) return CO_E_SERVER_EXEC_FAILURE;
+     }
+ 
+     if (!objref || tries >= MAXTRIES)
+@@ -1410,6 +1444,8 @@
       * from DllMain */
  
      message_state->params.msg = olemsg;
@@ -436,7 +575,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      if (message_state->params.bypass_rpcrt)
      {
          TRACE("Calling apartment thread %#lx...\n", message_state->target_tid);
-@@ -1449,7 +1462,15 @@
+@@ -1449,7 +1485,15 @@
          if (WaitForSingleObject(message_state->params.handle, 0))
          {
              tlsdata->pending_call_count_client++;
@@ -453,7 +592,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
              tlsdata->pending_call_count_client--;
          }
      }
-@@ -1878,11 +1899,15 @@
+@@ -1878,11 +1922,15 @@
      GUID old_causality_id;
      struct tlsdata *tlsdata;
      struct apartment *apt;
@@ -469,7 +608,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      /* handle ORPCTHIS and server extensions */
  
-@@ -1986,6 +2011,7 @@
+@@ -1986,6 +2034,7 @@
      msg->BufferLength += message_state->prefix_data_len;
  
  exit:
@@ -477,7 +616,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      free(message_state);
      if (params->handle) SetEvent(params->handle);
  }
-@@ -2024,6 +2050,8 @@
+@@ -2024,6 +2073,8 @@
      params->hr = S_OK;
      params->handle = NULL;
      params->bypass_rpcrt = FALSE;
@@ -486,7 +625,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      /* Note: this is the important difference between STAs and MTAs - we
       * always execute RPCs to STAs in the thread that originally created the
-@@ -2035,7 +2063,17 @@
+@@ -2035,7 +2086,17 @@
          TRACE("Calling apartment thread %#lx...\n", apt->tid);
  
          if (PostMessageW(apartment_getwindow(apt), DM_EXECUTERPC, 0, (LPARAM)params))
