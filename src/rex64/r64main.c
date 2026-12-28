@@ -300,7 +300,7 @@ static int cpu_id(void) { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xor
 static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
 {
     CONTEXT *c = e->ContextRecord; EXCEPTION_RECORD *r = e->ExceptionRecord; u32 *sp = (u32*)c->Esp, i, k = 0; char nm[MAX_PATH]; MEMORY_BASIC_INFORMATION m; static LONG times;
-    if (r->ExceptionCode < 0x80000000u || InterlockedIncrement(&times) > 6) return EXCEPTION_CONTINUE_SEARCH;
+    if (r->ExceptionCode < 0x80000000u || r->ExceptionCode == 0xC0000139u || r->ExceptionCode == 0xC0000135u || InterlockedIncrement(&times) > 6) return EXCEPTION_CONTINUE_SEARCH;
     trace("32-bit fault %x at %x (%x %x) eax %x ebx %x ecx %x edx %x esi %x edi %x ebp %x esp %x", r->ExceptionCode, c->Eip, (u32)r->ExceptionInformation[0], (u32)r->ExceptionInformation[1], c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
     if (VirtualQuery((void*)c->Eip, &m, sizeof m) && m.AllocationBase && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) trace("  in %s + %x", nm, c->Eip - (u32)m.AllocationBase);
     for (i = 0; i < 1500 && k < 40 && !IsBadReadPtr(sp + i, 4); i++) if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && (m.Protect & 0xF0) && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %s + %x", i * 4, nm, sp[i] - (u32)m.AllocationBase); k++; }

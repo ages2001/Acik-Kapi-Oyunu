@@ -106,28 +106,36 @@ heap and memory before, beside and after x64 programs.
 | NT 3.1 | Standard PC | 1 | interpreter | HELLO64, 7-Zip (unpack, SHA-256), Notepad++ 8.6.9 (typed text drawn; slow) |
 | NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 1 | direct | HELLO64, TEST64 |
 | NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 2 | direct | TEST64, both processors ran x64 code; 7-Zip with 2 threads, 7-Zip File Manager, Notepad++ 8.6.9 (typed); STATE32 (0 wrong in the state, see 1) |
-| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 4 | direct | HELLO64, TEST64, all four processors ran x64 code - only with a key pressed every second (see 3) |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 4 | direct | HELLO64, TEST64, all four processors ran x64 code (see 3) |
 | NT 3.51 | MPS (HALMPS) | 1 (see 2) | direct | TEST64 24 times, STATE32 (0 wrong) |
-| 2000 | as set up in the test image (kind not looked up) | 1 | direct | HELLO64, TEST64, a window |
-| 2000 | as set up in the test image (kind not looked up) | 1 | interpreter (`/I`) | TEST64 |
+| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | HELLO64, TEST64, a window |
+| 2000 | ACPI multiprocessor (halmacpi) | 1 | interpreter (`/I`) | TEST64 |
+| 2000 | ACPI multiprocessor (halmacpi) | 2 | direct | TEST64, x64 drivers (below) |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip, File Manager, Notepad++ 8.6.9 |
-| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256) |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256), 7-Zip File Manager, PuTTY 0.85, Notepad++ 8.6.9, HWMonitor 1.68, HWiNFO64 8.30, CrystalDiskInfo 9.9.5, OpenGL 4.5 (GL3TEST /T: 23 of 23) |
 | XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
-2. NT 3.51's own multiprocessor kernel and HALMPS start one processor only in this QEMU.
-3. NT 3.1 with 4 processors comes to a stand under disk load until an interrupt arrives, also when
-   REX64 has never been started (3 of 3 control runs).
+2. Without the loader pair of NTCPUPAE (it makes the table of processors) NT 3.51 starts one processor in this QEMU. With it
+   "2 System Processors" appear, and the start then stands still: QEMU 8.2.2 does not look for a waiting interrupt after STI; RET,
+   the idle loop of this HAL. A corrected QEMU is being tried.
+3. Seen with a key pressed every second. What was written here before - that the system comes to a stand by itself - was at least
+   mostly a fault of the test tool, and the QEMU fault of 2. applies too. To be repeated.
 
 ### Seen: drivers
 | System | Program | Driver | What was seen |
 |---|---|---|---|
 | XP SP3, PAE, 2 processors, direct | DRV64 (own test) | TDRV64.SYS (own) | 30 of 30 tests: service, device, the four ways to hand over data, MSR, PCI, BIOS and APIC memory, refusals, DPC, timer, processors, shared page, a duplicated handle; a second process at the same time; the driver's fault ends its host only and it starts again |
+| 2000, ACPI multiprocessor HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36 (6 more: stopping while a handle is open), second process, fault |
+| NT 3.1 SP0, MPS HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36, second process, fault |
+| XP SP3, PAE, 2 processors, direct | HWiNFO64 8.30 | HWiNFO_206 (its x64 driver, unchanged) | System Summary: processor, chipset, BIOS, memory modules, drives |
 | XP SP3, PAE, 2 processors, direct | HWMonitor 1.68 x64 | cpuz166 (CPUID's x64 driver, unchanged) | sensors of the virtual machine: memory, SMART of the disks, speeds; About says "Driver version 166" |
 
 A virtual machine has no temperature sensors, fans or voltages of its own: how a driver does on real hardware has not been seen.
 
-Not tried: NT 3.5, NT 4.0, 2000 with other HALs or 2 processors, XP without PAE or
+CrystalDiskInfo has no driver; it asks Windows' own disk drivers (ATA and SCSI pass-through, SMART), whose structures are converted.
+
+Not tried: NT 3.5, NT 4.0, 2000 with other HALs, XP without PAE or
 with other HALs, 95 / 98 / ME, a real machine.
 
 ## PSE36NT (memory above 4 GB as a disk)
@@ -142,6 +150,11 @@ with other HALs, 95 / 98 / ME, a real machine.
    `IOCTL_PSE36_QUERY_FREE` on a handle of `\\.\X:` or `\Device\PSE36Disk0` answers "from - to is free".
    A PSE36NT that does not know the code answers STATUS_INVALID_DEVICE_REQUEST: nothing above 4 GB is used then.
 4. The patch compiles for both targets (NT, 2KXP32). It has not been run, and REX64.SYS does not ask yet.
+
+## OpenGL
+SYSTEM64\OPENGL32.DLL is Mesa 24.3.3 in the 64-bit build of mesa-dist-win (`tools/mkgl64.sh`; not in the repository): llvmpipe
+draws in x64 code on the processors, only the finished picture goes to the 32-bit GDI. ChoosePixelFormat, SetPixelFormat, SwapBuffers ... of
+GDI32.DLL lead there, as on x64 Windows. A graphics card is not used. In QEMU with `-cpu max` leave out AVX (`avx=off,avx2=off`).
 
 ## Known limits
 * No COM servers for x64 programs (CoCreateInstance: "not registered"), no drag and drop.

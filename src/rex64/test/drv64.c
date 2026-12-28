@@ -17,8 +17,8 @@ void start(void)
         GetModuleFileNameA(0, p, MAX_PATH); for (q = p + lstrlenA(p); q[-1] != '\\'; q--) ; lstrcpyA(q, "TDRV64.SYS");
         m = OpenSCManagerA(0, 0, SC_MANAGER_ALL_ACCESS); ck("OpenSCManager", m != 0, (u64)m); if (!m) ExitProcess(2);
         s = CreateServiceA(m, "TDRV64", "Test driver x64", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, p, 0, 0, 0, 0, 0); if (!s && GetLastError() == ERROR_SERVICE_EXISTS) s = OpenServiceA(m, "TDRV64", SERVICE_ALL_ACCESS); ck("CreateService", s != 0, (u64)s);
-        h = dev(); ck("before the start there is no device", h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_NOT_FOUND, (u64)h);
-        i = StartServiceA(s, 0, 0); ck("StartService", i, i); i = QueryServiceStatus(s, &st); ck("QueryServiceStatus: running", i && st.dwCurrentState == SERVICE_RUNNING, st.dwCurrentState); i = StartServiceA(s, 0, 0); ck("StartService again: refused (1056)", !i && GetLastError() == ERROR_SERVICE_ALREADY_RUNNING, i);
+        h = dev(); if (crash && h != INVALID_HANDLE_VALUE) CloseHandle(h); else ck("before the start there is no device", h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_FILE_NOT_FOUND, (u64)h);
+        i = StartServiceA(s, 0, 0); if (!i && crash && GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) i = 1; ck("StartService", i, i); i = QueryServiceStatus(s, &st); ck("QueryServiceStatus: running", i && st.dwCurrentState == SERVICE_RUNNING, st.dwCurrentState); i = StartServiceA(s, 0, 0); ck("StartService again: refused (1056)", !i && GetLastError() == ERROR_SERVICE_ALREADY_RUNNING, i);
     }
     if (s) { for (k = i = 0; i < 200; i++) { QueryServiceStatus(s, &st); k += st.dwCurrentState == SERVICE_RUNNING; } ck("asked 200 times: always running", k == 200, k); }
     h = dev(); ck("CreateFile(\\\\.\\TDrv64)", h != INVALID_HANDLE_VALUE, (u64)h); if (h == INVALID_HANDLE_VALUE) ExitProcess(1);
