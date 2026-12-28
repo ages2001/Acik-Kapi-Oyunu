@@ -15,6 +15,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * dialog.c: the texts beside the tree of features (description, size with the UIText table, place) from the
   first moment on and after a change in its menu; SelectionSize and SelectionPathOn, "Visible".
 * msi.c: a package that cannot be opened or copied is told to the user (disk full: it ended without a word).
+* automation.c: the value of a property a script sets is asked for by its name (DISPID_PROPERTYPUT), not as number 1.
 * install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
@@ -291,6 +292,68 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      return rc;
  }
+--- a/automation.c
++++ b/automation.c
+@@ -752,6 +752,14 @@
+                         &pdispparams->rgvarg[pos]);
+ }
+ 
++/* REX: the value of a property that is set is the named argument DISPID_PROPERTYPUT.  Wine's DispGetParam gives it as number 1,
++ * too, the one of Windows does not (OLEAUT32 2.40 on NT 3.51: a script's "Session.Property(...) = value" was an error) */
++static HRESULT get_put_value( DISPPARAMS *params, VARTYPE vt, VARIANT *value, UINT *arg_err )
++{
++    HRESULT hr = DispGetParam( params, DISPID_PROPERTYPUT, vt, value, arg_err );
++    return hr == DISP_E_PARAMNOTFOUND ? DispGetParam( params, 1, vt, value, arg_err ) : hr;
++}
++
+ static HRESULT summaryinfo_invoke(
+         struct automation_object *This,
+         DISPID dispIdMember,
+@@ -953,7 +961,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_I4, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_BSTR, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_BSTR, &varg1, puArgErr);
+                 if (FAILED(hr)) return hr;
+                 if ((ret = MsiRecordSetStringW(This->msiHandle, V_I4(&varg0), V_BSTR(&varg1))) != ERROR_SUCCESS)
+                 {
+@@ -974,7 +982,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_I4, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_I4, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_I4, &varg1, puArgErr);
+                 if (FAILED(hr)) return hr;
+                 if ((ret = MsiRecordSetInteger(This->msiHandle, V_I4(&varg0), V_I4(&varg1))) != ERROR_SUCCESS)
+                 {
+@@ -1395,7 +1403,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_BSTR, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_BSTR, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_BSTR, &varg1, puArgErr);
+                 if (FAILED(hr)) {
+                     VariantClear(&varg0);
+                     return hr;
+@@ -1429,7 +1437,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_I4, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_BOOL, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_BOOL, &varg1, puArgErr);
+                 if (FAILED(hr)) return hr;
+                 if ((ret = MsiSetMode(This->msiHandle, V_I4(&varg0), V_BOOL(&varg1))) != ERROR_SUCCESS)
+                 {
+@@ -1570,7 +1578,7 @@
+             } else if (wFlags & DISPATCH_PROPERTYPUT) {
+                 hr = DispGetParam(pDispParams, 0, VT_BSTR, &varg0, puArgErr);
+                 if (FAILED(hr)) return hr;
+-                hr = DispGetParam(pDispParams, 1, VT_I4, &varg1, puArgErr);
++                hr = get_put_value(pDispParams, VT_I4, &varg1, puArgErr);
+                 if (FAILED(hr)) {
+                     VariantClear(&varg0);
+                     return hr;
 --- a/custom.c
 +++ b/custom.c
 @@ -320,11 +320,24 @@
@@ -1122,6 +1185,17 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 -    }
      free( msg );
      free( message );
+ 
+--- a/script.c
++++ b/script.c
+@@ -329,7 +329,7 @@
+     }
+     hr = CoCreateInstance(&clsid, NULL, CLSCTX_INPROC_SERVER, &IID_IActiveScript, (void **)&pActiveScript);
+     if (FAILED(hr)) {
+-        ERR("Could not instantiate class for Windows Script\n");
++        ERR("Could not instantiate class for Windows Script (%#lx)\n", hr);
+         goto done;
+     }
  
 --- a/table.c
 +++ b/table.c

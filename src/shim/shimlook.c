@@ -134,9 +134,10 @@ DWORD rexsh_gmfa(HMODULE m, LPSTR f, DWORD cb)
  * engine worked, every class after it was refused with CO_E_NOTINITIALIZED - Windows Installer's script actions, Java 21's set-up
  * (there REXNET.DLL had brought it, from REX's own folder).
  * sys: the system's DLL; where that is not in the process (Windows NT 3.1 has none) the copy is the one there is */
+static HMODULE last[4]; static char is[4]; static int at;
 static int brought(HMODULE m, const char *sys)
 {
-    static HMODULE last[4]; static char is[4]; static int at; char p[MAX_PATH]; DWORD e; int i, n, k;
+    char p[MAX_PATH]; DWORD e; int i, n, k;
     if (!m || !GetModuleHandleA(sys)) return 0;
     for (i = 0; i < 4; i++) if (last[i] == m) return is[i];
     e = GetLastError(); k = 0; n = (int)GetModuleFileNameA(m, p, MAX_PATH - 12);
@@ -146,10 +147,25 @@ static int brought(HMODULE m, const char *sys)
         lstrcpyA(p + n, "REXLDR.EXE"); k = GetFileAttributesA(p) != 0xFFFFFFFFUL;           /* COM\, or REX's folder itself (REXNET.DLL's); those of RT\ are given to the program */
     }
     i = at; at = (at + 1) & 3; last[i] = NULL; is[i] = (char)k; last[i] = m;
+    { char w[MAX_PATH]; void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b); w[0] = 0; GetModuleFileNameA(m, w, MAX_PATH); rexsh_trace(k ? "brought along by one of REX's own DLLs, the program keeps the system's:" : "the program works with REX's:", w, (DWORD)(ULONG_PTR)m, 0); }
     SetLastError(e);
     return k;
 }
 static HMODULE gmh(const char *n);
+/* A copy from RT\ can be either: given to the program, or loaded for a DLL of REX's (Java 21's set-up: for REXNET.DLL).  The system's
+ * OLE32 is asked whether this thread called CoInitialize on it; once it did, that one is the program's.  Before a class is made (shimapi11.c, shimapi49.c) */
+void rexsh_ole_whose(void)
+{
+    typedef HRESULT (WINAPI *P)(const GUID *, DWORD, void *, const GUID *, void **);
+    static const GUID none = { 0 }, fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; static int done; HMODULE m, o; P f; void *u = NULL; int i; DWORD v = GetVersion();
+    if (done || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) < 50 || (m = gmh("RXOLE32.DLL")) == NULL || (o = GetModuleHandleA("OLE32.DLL")) == NULL) return;
+    if (brought(m, "OLE32.DLL")) { done = 1; return; }
+    f = (P)GetProcAddress(o, "CoGetClassObject");
+    if (!f || f(&none, 1 /* CLSCTX_INPROC_SERVER */, NULL, &fac, &u) == (HRESULT)0x800401F0L) return;       /* (not on the system's: nothing changes, asked again next time) */
+    for (i = 0; i < 4; i++) if (last[i] == m) is[i] = 1;
+    done = 1;
+    { void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b); rexsh_trace("CoInitialize was called on the system's OLE32: the program keeps that one", NULL, (DWORD)(ULONG_PTR)m, (DWORD)(ULONG_PTR)o); }
+}
 static HMODULE beside(const char *n)
 {
     static const char *const own[3] = { "OLE32.DLL", "OLEAUT32.DLL", "RPCRT4.DLL" }, *const al[3] = { "RXOLE32.DLL", "RXOLEAUT.DLL", "RXRPCRT4.DLL" }; int i;
