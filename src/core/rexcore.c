@@ -778,7 +778,20 @@ static void load_profile(HINSTANCE self)
      * (a browser's sandbox switches), not the installer's. */
     GetModuleFileNameA(NULL, exe, MAX_PATH);
     rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
-    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0) rex_strlcpy(prof, envp, MAX_PATH); }
+    /* InstallShield's engine (Common Files\InstallShield\Engine\6\Intel 32\
+     * IKERNEL.EXE, Driver\N\IDRIVER.EXE) is one program for all packages: the
+     * profile the first of them left there is not the next one's (measured: a
+     * set-up for Windows NT 4.0 only was refused, its engine saw Windows 7).
+     * The set-up starts it twice: itself, to have it registered, and through
+     * COM, whose service has nothing of the set-up's environment - the first
+     * leaves the set-up's answer in the profile for the second. */
+    for (v = exe; *v && rexl_strnicmp(v, "\\InstallShield\\", 15); v++) ;
+    if (*v && GetFileAttributesA(prof) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && lstrcmpiA(envp, prof) && (ini = rex_ini_load(envp)) != NULL) {
+        const char *m = rex_ini_get(ini, REX_PROFILE_SECTION, "CompatMode", NULL);
+        if (m && *m) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", m, prof);
+        rex_ini_free(ini);
+    }
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL || *v) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && GetFileAttributesA(envp) != 0xFFFFFFFFUL) rex_strlcpy(prof, envp, MAX_PATH); }
     else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);

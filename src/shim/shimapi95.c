@@ -130,6 +130,8 @@ static int runldr95(const char *verb, const char *file, DWORD *code)
     }
     return 1;
 }
+static void prepsys95(const WCHAR *img);
+void rexsh_prepsys(const WCHAR *file) { prepsys95(file); }                      /* shimapi159.c: a program wrote a driver into the system folder */
 static void prepsys95(const WCHAR *img)
 {
     char f[MAX_PATH]; DWORD code, e = GetLastError();

@@ -118,7 +118,7 @@ static const char *const rexk_wrapped[] = {
 static int rexk_data_made(const char *fn)
 {
     static const char *const d[] = { "MmSystemRangeStart", "MmHighestUserAddress", "MmUserProbeAddress",
-                                     "NtBuildNumber", "SeExports", "ExEventObjectType", NULL };
+                                     "NtBuildNumber", "SeExports", "ExEventObjectType", "IoDriverObjectType", NULL };
     int i;
     for (i = 0; d[i]; i++) if (!lstrcmpA(fn, d[i])) return 1;
     return 0;

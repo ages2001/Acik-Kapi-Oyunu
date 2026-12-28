@@ -1735,17 +1735,49 @@ static void known_neuter(const char *app, const char *path, const char *name, re
  * is prepared has a lower number; the original is in _REX\.  An Inno Setup
  * installer keeps what it asks for in its data (rexinno.h: VS Code's is a
  * program for 5.0 that wants 10.0). */
+/* A file that says of itself it is "for Windows NT4" (its version information
+ * names no other Windows): packages of drivers mostly, whose set-up refuses
+ * every other version, a later one too.  Measured: i4usb406.exe, the USB stack
+ * of Inside Out Networks, "USB Peripheral Drivers for Windows NT4." - "This
+ * installation package is for Windows NT 4.0 only!".  The programs it starts
+ * inherit the answer (make_profile). */
+static int for_nt4(HANDLE h)
+{
+    static const char *const nt4[] = { "Windows NT4", "Windows NT 4", "WinNT4", "WinNT 4" }, *const other[] = { "Windows 9", "Windows 2", "Windows XP", "Windows M", "Windows V", "2000", "/XP", "Win9", "Win2", "WinXP", "NT 3", "NT3" };
+    BYTE hd[4096], *b; DWORD n = 0, pe, ns, i, at = 0, sz = 0; int r = 0; char *t;
+    SetFilePointer(h, 0, NULL, FILE_BEGIN);
+    if (!ReadFile(h, hd, sizeof hd, &n, NULL) || n < 0x200 || (pe = *(DWORD *)(hd + 0x3C)) > n - 0x100 || *(DWORD *)(hd + pe) != 0x4550) return 0;
+    ns = *(WORD *)(hd + pe + 6); i = pe + 24 + *(WORD *)(hd + pe + 20);
+    for (; ns && i + 40 <= n; ns--, i += 40) if (!memcmp(hd + i, ".rsrc", 5)) { sz = *(DWORD *)(hd + i + 16); at = *(DWORD *)(hd + i + 20); }
+    if (sz < 64 || sz > 0x400000UL || (b = (BYTE *)malloc(sz)) == NULL) return 0;
+    if (SetFilePointer(h, (LONG)at, NULL, FILE_BEGIN) == at && ReadFile(h, b, sz, &n, NULL)) {
+        for (i = 0; i + 64 < n; i += 2) if (b[i] == 'V' && !b[i + 1] && !memcmp(b + i, L"VS_VERSION_INFO", 30)) break;
+        if (i + 64 < n && (t = (char *)malloc(4097)) != NULL) {
+            DWORD k = 0; int j;                              /* its texts, in ANSI */
+            for (; k < 4096 && i + 1 < n; i += 2) if (b[i] && !b[i + 1]) t[k++] = (char)b[i];
+            t[k] = 0;
+            for (j = 0; j < 4 && !r; j++) r = strstr(t, nt4[j]) != NULL;
+            for (j = 0; j < (int)(sizeof other / sizeof other[0]) && r; j++) if (strstr(t, other[j])) r = 0;
+            free(t);
+        }
+    }
+    free(b);
+    return r;
+}
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
+    int nt4 = 0;
     rex_dirname(exe, d, MAX_PATH); rex_path_join(d, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(exe), d, MAX_PATH);
     h = CreateFileA(GetFileAttributesA(d) != 0xFFFFFFFF ? d : exe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (h != INVALID_HANDLE_VALUE) {
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
         { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
+        if (v < 500) nt4 = for_nt4(h);
         CloseHandle(h);
     }
+    if (nt4) { ldr_trace("REXLDR: made for Windows NT 4.0 only, by its own words", exe, 0, 0); return "NT40"; }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
 }
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
@@ -3530,6 +3562,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
          * setup included. */
         SetEnvironmentVariableA("REX_PROFILE", NULL);
         make_profile(instdir, target, profile, rex_detect_tier());
+    } else {
+        /* one that an older RetroExtender wrote, which gave every program Windows 7 */
+        char md[16]; GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, profile);
+        if (!lstrcmpiA(md, "WIN7") && !lstrcmpA(asked_mode(target), "NT40")) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "NT40", profile);
     }
     system_again(instdir, profile);
     ini = rex_ini_load(profile);
