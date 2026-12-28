@@ -297,6 +297,15 @@ REXAPI BOOL WINAPI rex_FileEncryptionStatusW(LPCWSTR f, LPDWORD st)
 REXAPI BOOL WINAPI rex_DecryptFileA(LPCSTR f, DWORD res) { WCHAR *w = wide231(f); BOOL r = rex_DecryptFileW(w, res); drop231(w); return r; }
 REXAPI BOOL WINAPI rex_EncryptFileA(LPCSTR f) { WCHAR *w = wide231(f); BOOL r = rex_EncryptFileW(w); drop231(w); return r; }
 REXAPI BOOL WINAPI rex_FileEncryptionStatusA(LPCSTR f, LPDWORD st) { WCHAR *w = wide231(f); BOOL r = rex_FileEncryptionStatusW(w, st); drop231(w); return r; }
+/* backup of an encrypted file as it lies on the disk: there is none on a system without EFS, and nothing can be brought back there */
+REXAPI DWORD WINAPI rex_OpenEncryptedFileRawW(LPCWSTR f, ULONG fl, PVOID *ctx)
+{ typedef DWORD (WINAPI *P)(LPCWSTR, ULONG, PVOID *); P h = (P)rexl_proc("ADVAPI32.DLL", "OpenEncryptedFileRawW"); if (h) return h(f, fl, ctx); if (!ctx) return ERROR_INVALID_PARAMETER; *ctx = NULL; if (fl & 1 /* CREATE_FOR_IMPORT */) return 6014; return plain231(f) ? 6007 : GetLastError(); }
+REXAPI DWORD WINAPI rex_OpenEncryptedFileRawA(LPCSTR f, ULONG fl, PVOID *ctx) { WCHAR *w = wide231(f); DWORD r = rex_OpenEncryptedFileRawW(w, fl, ctx); drop231(w); return r; }
+REXAPI DWORD WINAPI rex_ReadEncryptedFileRaw(PVOID fn, PVOID arg, PVOID ctx)
+{ typedef DWORD (WINAPI *P)(PVOID, PVOID, PVOID); P h = (P)rexl_proc("ADVAPI32.DLL", "ReadEncryptedFileRaw"); return h ? h(fn, arg, ctx) : ERROR_INVALID_HANDLE; }
+REXAPI DWORD WINAPI rex_WriteEncryptedFileRaw(PVOID fn, PVOID arg, PVOID ctx)
+{ typedef DWORD (WINAPI *P)(PVOID, PVOID, PVOID); P h = (P)rexl_proc("ADVAPI32.DLL", "WriteEncryptedFileRaw"); return h ? h(fn, arg, ctx) : ERROR_INVALID_HANDLE; }
+REXAPI void WINAPI rex_CloseEncryptedFileRaw(PVOID ctx) { typedef void (WINAPI *P)(PVOID); P h = (P)rexl_proc("ADVAPI32.DLL", "CloseEncryptedFileRaw"); if (h) h(ctx); }
 static DWORD users231(LPCWSTR f, PVOID *o) { if (!o) return ERROR_INVALID_PARAMETER; *o = NULL; return plain231(f) ? 6007 /* ERROR_FILE_NOT_ENCRYPTED */ : GetLastError(); }
 REXAPI DWORD WINAPI rex_QueryUsersOnEncryptedFile(LPCWSTR f, PVOID *o) { return users231(f, o); }
 REXAPI DWORD WINAPI rex_QueryRecoveryAgentsOnEncryptedFile(LPCWSTR f, PVOID *o) { return users231(f, o); }
