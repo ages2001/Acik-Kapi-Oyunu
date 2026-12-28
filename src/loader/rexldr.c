@@ -1888,35 +1888,27 @@ static const char *asked_mode(const char *exe)
 }
 /* 1: a mode for a program of an older time than Windows 7, which its starter's Windows 7 does not take the place of */
 static int before_seven(const char *am) { return !lstrcmpA(am, "NT40") || !lstrcmpA(am, "default"); }
-/* a profile that an older RetroExtender wrote, which gave every program Windows 7 (and WiX bundles of today, too) */
-static void old_mode(const char *exe, const char *prof)
-{
-    char md[16]; const char *am;
-    GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, prof);
-    if (!lstrcmpiA(md, "WIN7") && (before_seven(am = asked_mode(exe)) || !lstrcmpA(am, "WIN10"))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
-}
 /* The profile of the program that started this REXLDR, noted before anything else: a runtime DLL that is loaded to be looked at
  * can bring REXCORE into this process, and that one set REX_PROFILE to REXLDR's own profile, "CompatMode=none" (written by
  * REXSETUP).  The first program prepared after an update of RetroExtender got that, and what it started: Chrome's setup.exe
  * was told Windows NT 3.10 and refused. */
 static char g_starter[MAX_PATH];
 static void note_starter(void) { DWORD n = GetEnvironmentVariableA("REX_PROFILE", g_starter, MAX_PATH); if (!n || n >= MAX_PATH) g_starter[0] = 0; }
-static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
+/* "CompatMode=none" that no person chose.  What a person sets (REXCFG, the program's properties) and what REXSETUP writes has a
+ * line Flags=, a profile REXLDR made has none; since Format=2 a "none" in it was meant: inherited from a person's choice. */
+static int none_by_fault(const char *prof)
 {
-    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40]; int known;
-    rex_dirname(exe, dir, MAX_PATH);
-    known_app(instdir, dir, exe, app);
-    mode[0] = env[0] = ca[0] = 0;
-    known_get(app, "CompatMode", mode, sizeof mode); known = mode[0] != 0;
-    known_get(app, "ChildArgs", ca, sizeof ca);
-    known_get(app, "Env", env, sizeof env);
-    wsprintfA(key, "Env.%s", tier_key(tier));
-    known_get(app, key, te, sizeof te);
-    if (te[0] && lstrlenA(env) + lstrlenA(te) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, te); }
-    par[0] = 0;
-    rex_strlcpy(par, g_starter, MAX_PATH);
-    if (!par[0] || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
-    if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, sizeof mode, par);
+    char md[16], x[16];
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, prof);
+    if (lstrcmpiA(md, "none")) return 0;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "Flags", "", x, sizeof x, prof); if (x[0]) return 0;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "Format", "", x, sizeof x, prof); return !x[0];
+}
+/* the Windows a program is told of.  mode: what its description says (known), or empty; par: the starting program's profile, or empty */
+static void right_mode(const char *exe, const char *par, int known, char *mode, int cap)
+{
+    char gm[40];
+    if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, (DWORD)cap, par);
     /* a program that needs a newer Windows than the one its starter is told of: no Windows starts it there, so it is
      * told of its own (Chrome's installer is an unpacker for any Windows, and the setup.exe within asks for 10.0) */
     if (mode[0] && par[0]) {
@@ -1934,6 +1926,37 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         rexos_global_get(gm, sizeof gm);
         lstrcpyA(mode, gm[0] ? "default" : asked_mode(exe));
     }
+}
+/* a profile that an older RetroExtender wrote: one gave every program Windows 7 (WiX bundles of today, too), one gave the first program after an update "none"
+ * (see g_starter), which is made right here, once */
+static void old_mode(const char *instdir, const char *exe, const char *prof)
+{
+    char md[64], dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH]; const char *am; int known;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, 16, prof);
+    if (!lstrcmpiA(md, "WIN7") && (before_seven(am = asked_mode(exe)) || !lstrcmpA(am, "WIN10"))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
+    if (rex_runtime(exe) || !none_by_fault(prof)) return;
+    rex_dirname(exe, dir, MAX_PATH); known_app(instdir, dir, exe, app); md[0] = 0; known_get(app, "CompatMode", md, sizeof md); known = md[0] != 0;
+    rex_strlcpy(par, g_starter, MAX_PATH); if (par[0] && (GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof) || none_by_fault(par))) par[0] = 0;
+    right_mode(exe, par, known, md, sizeof md);
+    WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", md, prof); WritePrivateProfileStringA(REX_PROFILE_SECTION, "Format", "2", prof);
+    ldr_trace("REXLDR: 'none' in this profile was a fault of an older RetroExtender, made right", prof, 0, 0); ldr_trace("  the Windows it is told of now", md, 0, 0);
+}
+static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
+{
+    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024]; int known;
+    rex_dirname(exe, dir, MAX_PATH);
+    known_app(instdir, dir, exe, app);
+    mode[0] = env[0] = ca[0] = 0;
+    known_get(app, "CompatMode", mode, sizeof mode); known = mode[0] != 0;
+    known_get(app, "ChildArgs", ca, sizeof ca);
+    known_get(app, "Env", env, sizeof env);
+    wsprintfA(key, "Env.%s", tier_key(tier));
+    known_get(app, key, te, sizeof te);
+    if (te[0] && lstrlenA(env) + lstrlenA(te) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, te); }
+    par[0] = 0;
+    rex_strlcpy(par, g_starter, MAX_PATH);
+    if (!par[0] || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof) || none_by_fault(par)) par[0] = 0;
+    right_mode(exe, par, known, mode, sizeof mode);
     /* the data folders: the starting program's, else by the drives (data_env) */
     de[0] = 0;
     if (par[0]) {
@@ -1945,7 +1968,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     if (de[0] && lstrlenA(env) + lstrlenA(de) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, de); }
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
-    WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
+    WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof); WritePrivateProfileStringA(REX_PROFILE_SECTION, "Format", "2", prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
     {   /* whose Internet functions: rex, system, or nothing (by the program's age, shimapi385.c); a description says, else the starting program's profile */
         char nw[16]; known_get(app, "Network", nw, sizeof nw);
@@ -2585,6 +2608,7 @@ static int prep_locked(const char *instdir, const char *arg)
         if (GetFileAttributesA(prof) == 0xFFFFFFFF) make_profile(instdir, path, prof, tier);
         return ch ? 0 : 1;
     }
+    if (!rexpe_is_dll(path)) { rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH); if (GetFileAttributesA(prof) != 0xFFFFFFFF) old_mode(instdir, path, prof); }
     if (rex_runtime(path)) {                         /* only kept up to date */
         if (rex_stricmp(dir, instdir)) deploy(instdir, dir, rex_basename(path));
         return 1;
@@ -4129,7 +4153,7 @@ shell_ready:
         SetEnvironmentVariableA("REX_PROFILE", NULL); g_starter[0] = 0;
         make_profile(instdir, target, profile, rex_detect_tier());
     } else {
-        old_mode(target, profile);
+        old_mode(instdir, target, profile);
     }
     system_again(instdir, profile);
     ini = rex_ini_load(profile);
@@ -4162,7 +4186,7 @@ shell_ready:
                 rex_path_join(cd, base, twin, MAX_PATH);
                 if (GetFileAttributesA(twin) != 0xFFFFFFFFUL) {
                     if (ini) rex_ini_free(ini);
-                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); old_mode(twin, profile); ini = rex_ini_load(profile);
+                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); old_mode(instdir, twin, profile); ini = rex_ini_load(profile);
                     g_prep_ini = ini;                         /* (what is prepared later asks it too) */
                     inplace = 2; goto launch;
                 }

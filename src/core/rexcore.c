@@ -6782,7 +6782,7 @@ static LONG class_folder(LONG r, HKEY k, const void *sub, int wide, REGSAM sam, 
     if (!sub || !out || !rexl_pre2k()) return r;
     if (k == HKEY_CLASSES_ROOT) {
         if (r != ERROR_SUCCESS) return r;
-        if (wide) { for (i = 0; i < 12 && ((const WCHAR *)sub)[i]; i++) a[i] = (char)((const WCHAR *)sub)[i]; a[i] = 0; } else { lstrcpynA(a, (const char *)sub, 13); }
+        if (wide) { for (i = 0; i < 12 && ((const WCHAR *)sub)[i]; i++) a[i] = (char)((const WCHAR *)sub)[i]; a[i] = 0; } else { rex_strlcpy(a, (const char *)sub, 13); }
         i = rexl_class_folder(a);
         if (i) { int j; for (j = 0; j < g_cfn && g_cf[j].k != *out; j++) ; if (j == g_cfn) { j = g_cfn < 32 ? g_cfn++ : (int)(GetTickCount() & 31); } g_cf[j].k = *out; g_cf[j].n = (char)(i - 1); }
         return r;
