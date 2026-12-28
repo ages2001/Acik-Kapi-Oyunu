@@ -822,7 +822,8 @@ static u32 emit_entry(BLOB *bl, u32 secVA, u32 copy, u32 target)
 
 /* Newer compilers put the security cookie into .rdata: Windows 8 and later set it
  * while the image is made, older systems leave it to the program's own start code,
- * which writes to it like to any other variable.  Its section becomes writable. */
+ * which writes to it like to any other variable.  Its page becomes writable. */
+static void split_writable(PEV *v, int q, u32 lo, u32 hi);
 static void cookie_open(PEV *v)
 {
     u32 off = v->is64 ? 88 : 60, sz = v->is64 ? 8 : 4, rva; long o; int i; u8 *b;
@@ -830,7 +831,7 @@ static void cookie_open(PEV *v)
     b = v->base + o; if (*(u32 *)b < off + sz) return;
     if (v->is64) { u32 lo = *(u32 *)(b + off), hi = *(u32 *)(b + off + 4), bl = *(u32 *)(v->opt + 24), bh = *(u32 *)(v->opt + 28); if (!lo && !hi) return; rva = lo - bl; if (hi - bh - (lo < bl)) return; }
     else { if (!*(u32 *)(b + off)) return; rva = *(u32 *)(b + off) - *(u32 *)(v->opt + 28); }
-    for (i = 0; i < v->nsec; i++) if (rva >= v->sec[i].VirtualAddress && rva - v->sec[i].VirtualAddress < (v->sec[i].VirtualSize ? v->sec[i].VirtualSize : v->sec[i].SizeOfRawData)) { v->sec[i].Characteristics |= SCN_WRITE; return; }
+    for (i = 0; i < v->nsec; i++) if (rva >= v->sec[i].VirtualAddress && rva - v->sec[i].VirtualAddress < (v->sec[i].VirtualSize ? v->sec[i].VirtualSize : v->sec[i].SizeOfRawData)) { split_writable(v, i, rva, rva + sz); return; }
 }
 /* The common language runtime refuses an image with a section marked as code
  * and writable at once (PEDecoder::CheckNTHeaders; System.Data.dll of .NET
@@ -1718,6 +1719,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
     }
 
 place:
+    cookie_open(&v);
     /* place the new section */
     secRaw = alignup((u32)v.size, v.filealign ? v.filealign : 0x200);
     {
@@ -1736,7 +1738,6 @@ place:
             memcpy((u8 *)(v.sec + v.nsec), &ns2, sizeof ns2);
         }
         v.fh->NumberOfSections = (u16)(v.nsec + 1);
-        cookie_open(&v);
         cor_sections(&v, v.nsec + 1);
         v.dd[DDIR_IMPORT].VirtualAddress = impdir_rva;
         v.dd[DDIR_IMPORT].Size           = impdir_sz;
@@ -2074,7 +2075,7 @@ int rexpe_low_resids(const char *path, int *changed)
     return REXPE_OK;
 }
 
-/* Windows 9x: the sections holding import address tables become writable.
+/* Windows 9x: the pages holding import address tables become writable.
  * The 9x loader binds the IAT in place, but a page of a section without
  * IMAGE_SCN_MEM_WRITE is paged back in from the image file when it is
  * needed again, bound slots and all lost: Electron's electron.exe (IAT in
@@ -2085,25 +2086,37 @@ int rexpe_low_resids(const char *path, int *changed)
  * go to the swap file instead.  *changed = sections changed */
 int rexpe_iat_writable(const char *path, int nodir, int *changed)
 {
-    PEV v; int rc, n = 0, i; u32 lo = 0, hi = 0, k;
+    PEV v; int rc, n = 0, i; u32 lo, hi, k;
     if (changed) *changed = 0;
     rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     if (v.is64) { pe_close(&v); return REXPE_OK; }
     if (nodir && v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { pe_close(&v); return REXPE_OK; }
-    if (v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { lo = v.dd[12].VirtualAddress; hi = lo + v.dd[12].Size; }
-    for (i = 0; i < v.nsec; i++) {
+    for (i = v.nsec - 1; i >= 0; i--) {
         u32 va = v.sec[i].VirtualAddress, sz = v.sec[i].VirtualSize ? v.sec[i].VirtualSize : v.sec[i].SizeOfRawData;
-        int hit = lo < hi && lo < va + sz && hi > va;
-        if (!hit && v.nrva > 1 && v.dd[1].VirtualAddress) {          /* every descriptor's FirstThunk */
-            long io = rva2off(&v, v.dd[1].VirtualAddress);
-            for (k = 0; io >= 0 && !hit && io + (long)(k + 1) * 20 <= v.size; k++) {
-                IMPD *d = (IMPD *)(v.base + io + (long)k * 20);
+        lo = 0xFFFFFFFFu; hi = 0;
+        if (v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size && v.dd[12].VirtualAddress < va + sz && v.dd[12].VirtualAddress + v.dd[12].Size > va) {
+            lo = v.dd[12].VirtualAddress < va ? va : v.dd[12].VirtualAddress;
+            hi = v.dd[12].VirtualAddress + v.dd[12].Size > va + sz ? va + sz : v.dd[12].VirtualAddress + v.dd[12].Size;
+        }
+        if (v.nrva > 1 && v.dd[1].VirtualAddress) {          /* every descriptor's FirstThunk, to its last address */
+            for (k = 0; ; k++) {
+                long io = rva2off(&v, v.dd[1].VirtualAddress + k * 20), to; IMPD *d; u32 e;
+                if (io < 0 || io + 20 > v.size) break;
+                d = (IMPD *)(v.base + io);
                 if (!d->Name && !d->FirstThunk) break;
-                if (d->FirstThunk >= va && d->FirstThunk < va + sz) hit = 1;
+                if (d->FirstThunk < va || d->FirstThunk >= va + sz) continue;
+                for (e = 0; d->FirstThunk + (e + 1) * 4 < va + sz; e++) {
+                    if ((to = rva2off(&v, (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk) + e * 4)) < 0 || to + 4 > v.size || !*(u32 *)(v.base + to)) break;
+                    d = (IMPD *)(v.base + io);
+                }
+                if (d->FirstThunk < lo) lo = d->FirstThunk;
+                if (d->FirstThunk + (e + 1) * 4 > hi) hi = d->FirstThunk + (e + 1) * 4;
             }
         }
-        if (hit && !(v.sec[i].Characteristics & SCN_WRITE)) { v.sec[i].Characteristics |= SCN_WRITE; n++; }
+        /* only these pages: _except_handler3 of Visual C++ 2005 and later calls no handler whose table lies in a
+         * section that can be written to (Pale Moon's MOZJS.DLL on 98: "caused an exception 406D1388H") */
+        if (lo < hi && !(v.sec[i].Characteristics & SCN_WRITE)) { split_writable(&v, i, lo, hi); n++; }
     }
     if (n) {
         cor_sections(&v, v.nsec);

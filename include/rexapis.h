@@ -1227,6 +1227,10 @@ static const char *const REX_SHIM_APIS[] = {
     "FDICopy",
     /* batch 390: resources that are too large for the image */
     "LoadResource",
+    /* batch 391: GetRandomRgn counted from the corner of the screen on 9x */
+    "GetRandomRgn",
+    /* batch 391: a module's memory is MEM_IMAGE on 9x too */
+    "VirtualQuery", "VirtualQueryEx",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

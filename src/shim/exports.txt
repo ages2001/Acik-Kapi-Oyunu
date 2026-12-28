@@ -5697,6 +5697,11 @@ FDICopy                                  rexd_FDICopy
 # shimapi390.c: resources that are too large for the image
 LoadResource                             rex_LoadResource
 RexDataModule                            RexDataModule
+# shimapi391.c: GetRandomRgn counted from the corner of the screen on 9x
+GetRandomRgn                             rex_GetRandomRgn
+# shimapi391.c: a module's memory is MEM_IMAGE on 9x too
+VirtualQuery                             rex_VirtualQuery
+VirtualQueryEx                           rex_VirtualQueryEx
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

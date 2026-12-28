@@ -269,7 +269,27 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (token) CloseHandle(token);
  
      CloseHandle(pi.hThread);
-@@ -819,7 +841,11 @@
+@@ -791,7 +813,9 @@
+         swprintf(endpoint, ARRAY_SIZE(endpoint), L"msi%x", GetCurrentProcessId());
+         status = RpcServerUseProtseqEpW((WCHAR *)L"ncalrpc", RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
+             endpoint, NULL);
+-        if (status != RPC_S_OK)
++        /* RetroExtender: the second package of one process (a removal, then an installation) finds the
++         * endpoint of the first one; Windows' own RPC says so, Wine's does not */
++        if (status != RPC_S_OK && status != RPC_S_DUPLICATE_ENDPOINT)
+         {
+             ERR("RpcServerUseProtseqEp failed: %#lx\n", status);
+             return NULL;
+@@ -799,7 +823,7 @@
+ 
+         status = RpcServerRegisterIfEx(s_IWineMsiRemote_v0_0_s_ifspec, NULL, NULL,
+             RPC_IF_AUTOLISTEN, RPC_C_LISTEN_MAX_CALLS_DEFAULT, NULL);
+-        if (status != RPC_S_OK)
++        if (status != RPC_S_OK && status != RPC_S_TYPE_ALREADY_REGISTERED && status != RPC_S_ALREADY_REGISTERED)
+         {
+             ERR("RpcServerRegisterIfEx failed: %#lx\n", status);
+             return NULL;
+@@ -819,7 +843,11 @@
          return NULL;
      }
  
@@ -284,15 +304,19 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (!info->handle)
 --- a/database.c
 +++ b/database.c
-@@ -180,6 +180,11 @@
+@@ -180,6 +180,15 @@
      {
          r = StgOpenStorage( szDBPath, NULL,
                STGM_DIRECT|STGM_READ|STGM_SHARE_DENY_WRITE, NULL, 0, &stg);
 +        /* RetroExtender: the cached package of an installation that is running is open for writing (MSI_OpenPackageW, a
 +         * transaction): its helper programs read it beside that (Java 8's INSTALLER.EXE ended when it could not) */
 +        if (r == STG_E_SHAREVIOLATION || r == STG_E_LOCKVIOLATION)
++        {   /* as one reader beside the one writer; the shared transaction asked for next copies the whole package first */
 +            r = StgOpenStorage( szDBPath, NULL,
++                  STGM_DIRECT_SWMR|STGM_READ|STGM_SHARE_DENY_NONE, NULL, 0, &stg);
++            if (FAILED(r)) r = StgOpenStorage( szDBPath, NULL,
 +                  STGM_TRANSACTED|STGM_READ|STGM_SHARE_DENY_NONE, NULL, 0, &stg);
++        }
      }
      else if( mode == MSI_OPEN_CREATE )
      {
