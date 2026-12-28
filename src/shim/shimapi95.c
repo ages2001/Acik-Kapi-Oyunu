@@ -380,18 +380,52 @@ static LPCWSTR acct95(LPCWSTR user)
 /* SERVICE_INTERACTIVE_PROCESS came with Windows NT 3.5; NT 3.1 calls the type an invalid parameter and gives every service of the system
  * account the desktop (IONUSB.EXE of Inside Out Networks makes itself a service of type 110h) */
 static DWORD type95(DWORD t) { return nt3x95() && HIBYTE(LOWORD(GetVersion())) < 50 && t != SERVICE_NO_CHANGE ? t & ~0x100UL : t; }
+/* What a service of today depends on: RpcSs, and with it DcomLaunch (Windows XP SP2) and RpcEptMapper (Windows 7), always there.
+ * NT 3.x has RpcSs only with its networking installed, the other two never: StartService answered 1075, "the dependency service
+ * does not exist or has been marked for deletion" (Chrome's updater on NT 3.51, "Startup error: 0x124fb").  What COM needs of
+ * it is RetroExtender's part there (shimapi360.c), and OLE32 starts it when it is wanted.  So these three are left out where
+ * the system does not have them; every other name stays.  NULL: no list; else the list, in b when it was changed. */
+static LPCWSTR deps95(LPCWSTR dep, WCHAR *b, int cap)
+{
+    static const WCHAR *const base[] = { L"RpcSs", L"DcomLaunch", L"RpcEptMapper" }; const WCHAR *p; int i, n = 0, cut = 0; SC_HANDLE m, s; DWORD v = GetVersion(), e = GetLastError();
+    if (!dep || !*dep || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 5) return dep;
+    m = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT); if (!m) { SetLastError(e); return dep; }
+    for (p = dep; *p; p += lstrlenW(p) + 1) {
+        for (i = 0; i < 3 && lstrcmpiW(p, base[i]); i++) ;
+        if (i < 3) {
+            s = OpenServiceW(m, p, SERVICE_QUERY_STATUS);
+            if (s) CloseServiceHandle(s); else if (GetLastError() == ERROR_SERVICE_DOES_NOT_EXIST) { cut++; continue; }
+        }
+        if (n + lstrlenW(p) + 3 > cap) { n = -1; break; }
+        lstrcpyW(b + n, p); n += lstrlenW(p) + 1;
+    }
+    CloseServiceHandle(m); SetLastError(e);
+    if (n < 0 || !cut) return dep;
+    b[n] = 0; if (!n) b[1] = 0;
+    rexsh_trace("a service's dependency this Windows does not have, left out", NULL, (DWORD)cut, 0);
+    return b;
+}
+static LPCSTR depa95(LPCSTR dep, char *b, int cap)
+{
+    WCHAR w[1024], o[1024]; LPCWSTR r; int n;
+    if (!dep || !*dep) return dep;
+    for (n = 0; dep[n] || dep[n + 1]; n++) if (n > 1000) return dep;
+    if (!MultiByteToWideChar(CP_ACP, 0, dep, n + 2, w, 1024) || (r = deps95(w, o, 1024)) != o) return dep;
+    for (n = 0; o[n] || o[n + 1]; n++) ;
+    return WideCharToMultiByte(CP_ACP, 0, o, n + 2, b, cap, NULL, NULL) ? b : dep;
+}
 REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, DWORD acc, DWORD type, DWORD start,
                                            DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep,
                                            LPCWSTR user, LPCWSTR pw)
 {
-    WCHAR nb[2 * MAX_PATH]; char cl[2 * MAX_PATH];
+    WCHAR nb[2 * MAX_PATH], db[1024]; char cl[2 * MAX_PATH];
     SC_HANDLE h; int copied = 0;
     if (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) {
         prepsys95(img);
         if (drvcopy95(img, nb)) { img = nb; copied = 1; } else img = img95(img, nb);
     } else if (svccmd95(img, cl)) { MultiByteToWideChar(CP_ACP, 0, cl, -1, nb, 2 * MAX_PATH); img = nb; }
     if (user && !acct95(user)) user = pw = NULL;
-    h = CreateServiceW(m, n, dn, acc, type95(type), start, err, img, grp, tag, dep, user, pw);
+    h = CreateServiceW(m, n, dn, acc, type95(type), start, err, img, grp, tag, deps95(dep, db, 1024), user, pw);
     if (!h) { DWORD e = GetLastError(); rexsh_trace("CreateService", "", type, e); SetLastError(e); }
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)))
         exists95(n, img, copied);
@@ -408,7 +442,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
                                            DWORD err, LPCSTR img, LPCSTR grp, LPDWORD tag, LPCSTR dep,
                                            LPCSTR user, LPCSTR pw)
 {
-    char ab[2 * MAX_PATH]; SC_HANDLE h; int copied = 0;
+    char ab[2 * MAX_PATH], db[1100]; SC_HANDLE h; int copied = 0;
     if (!(type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) && img) {
         WCHAR w[2 * MAX_PATH];
         if (MultiByteToWideChar(CP_ACP, 0, img, -1, w, 2 * MAX_PATH) && svccmd95(w, ab)) img = ab;
@@ -421,7 +455,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
         if (r == nb) { WideCharToMultiByte(CP_ACP, 0, nb, -1, ab, sizeof ab, NULL, NULL); img = ab; }
     }
     if (user) { WCHAR u[260]; if (MultiByteToWideChar(CP_ACP, 0, user, -1, u, 260) && !acct95(u)) user = pw = NULL; }
-    h = CreateServiceA(m, n, dn, acc, type95(type), start, err, img, grp, tag, dep, user, pw);
+    h = CreateServiceA(m, n, dn, acc, type95(type), start, err, img, grp, tag, depa95(dep, db, sizeof db), user, pw);
     if (!h) { DWORD e = GetLastError(); rexsh_trace("CreateService", n, type, e); SetLastError(e); }
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && img && n && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) {
         WCHAR wn[260], wi[MAX_PATH + 16]; DWORD e = GetLastError();
@@ -588,7 +622,8 @@ static BOOL chgcfg95(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR im
 }
 REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep, LPCWSTR user, LPCWSTR pw, LPCWSTR dn)
 {
-    char cl[2 * MAX_PATH]; WCHAR w[2 * MAX_PATH];
+    char cl[2 * MAX_PATH]; WCHAR w[2 * MAX_PATH], db[1024];
+    dep = deps95(dep, db, 1024);
     if (img && !(type != SERVICE_NO_CHANGE && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) && svccmd95(img, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH)) img = w;
     if (user && !acct95(user)) { user = L"LocalSystem"; pw = v31_95() ? NULL : L""; }
     if (!v31_95()) return ChangeServiceConfigW(s, type, start, err, img, grp, tag, dep, user, pw, dn);
