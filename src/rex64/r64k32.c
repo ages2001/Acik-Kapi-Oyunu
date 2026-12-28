@@ -415,7 +415,9 @@ static void svcconf(CPU *c, int w)
 }
 SYS(QueryServiceConfigA) { svcconf(c, 0); }
 SYS(QueryServiceConfigW) { svcconf(c, 1); }
-SYS(GetKeyboardLayoutList) { HKL h[64]; int n = (int)ARG(c, 0), r, i; u64 *o = PA(u64, 1); if (n > 64) n = 64; r = GetKeyboardLayoutList(o ? n : 0, h); if (o && n) for (i = 0; i < r; i++) o[i] = g64s((u32)h[i]); RET(r); }
+/* (Windows NT 3.1's USER32 has no such function: REXSHIM's) */
+SYS(GetKeyboardLayoutList) { HKL h[64]; int n = (int)ARG(c, 0), r, i; u64 *o = PA(u64, 1); int (WINAPI *p)(int, HKL*) = (void*)GetProcAddress(GetModuleHandleA("USER32.DLL"), "GetKeyboardLayoutList"); if (!p) p = (void*)GetProcAddress(LoadLibraryA("REXSHIM.DLL"), "GetKeyboardLayoutList"); if (!p) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (n > 64) n = 64; r = p(o ? n : 0, h); if (o && n) for (i = 0; i < r; i++) o[i] = g64s((u32)h[i]); RET(r); }
 SYS(timeSetEvent)                                               /* (delay, exactness, function or event, its number, kind) */
 {
     static u32 (WINAPI *f)(u32, u32, u32, u32, u32); u32 k = (u32)ARG(c, 4); if (!f) f = (void*)GetProcAddress(LoadLibraryA("WINMM.DLL"), "timeSetEvent"); if (!f) { RET(0); return; }
