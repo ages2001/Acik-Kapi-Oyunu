@@ -1,0 +1,242 @@
+RetroExtender (REX) 1.0 - what is done, what is open, what is missing
+by the Retro Driver Consortium (initial development: ages2001)
+State of: 2026-12-28, 20:30.  1.0 is not released yet; this is the state
+of the work.  On top of 1.0-prerelease1 (24 December 2026).
+
+"Seen" below means: run in QEMU on that system and looked at (pictures,
+logs).  It does not mean every function of the program.  Speed in QEMU
+without hardware support is far below a real PC.  Nothing here was tried on
+a real machine by us; testers' reports are named as such.
+
+
+======================================================================
+A. DONE AND SEEN
+======================================================================
+
+New since 1.0-prerelease1
+
+Windows NT 3.1
+  * Google Chrome 159: its own set-ups, ChromeSetup (online) and
+    ChromeStandaloneSetup (offline), to "Installation complete", with the
+    icon in Program Manager; pages over HTTPS; its own uninstaller.
+  * GoldWave 5.70; Falcon 1.4.5 (software and OpenGL, with stand-in
+    pictures); Longboard 0.0.1 and Aura 0.10.0 with a local page.
+  * Inside Out Networks USB 4.06 and 4.10: set-up, USB stick, keyboard and
+    mouse, utility, uninstalling.
+Windows NT 3.51
+  * Python 3.15.3: its own set-up to "Setup was successful"; python.exe with
+    ssl, sqlite3 and tkinter; IDLE's window.
+  * Java 8 (8u513): Oracle's set-up, Swing, the Java Control Panel.
+  * Firefox 115 ESR; Falcon 1.4.5 with OpenGL 3.3; FurMark 1.39.4 with
+    OpenGL 4.5 (software); VMware Workstation 1.0: set-up and window (starting
+    a machine stops at the program's licence question).
+  * Inside Out Networks USB 2.70, 3.10, 4.04, 4.06, 4.10.
+Windows NT 4.0 (SP1)
+  * Java 8 (8u513): set-up, Swing, Control Panel.  An AWT window of Java 8
+    stays open (a tester's report: Java 8u51 ended in AWT after 3 seconds,
+    with prerelease1; see "Reports" below).
+  * HWiNFO32 8.30, ImDisk, UltraISO's virtual drive with their own drivers;
+    files on both drives compared equal.  Inside Out Networks USB 4.06.
+  * GoldWave 5.70.
+Windows 95, 98
+  * Pale Moon 35.1.1: the maker's set-up, window and About box (a tester's
+    report: "exception 406D1388H in module MOZJS.DLL").
+  * Firefox 13 with its texts.
+Windows 2000, XP
+  * Java 8 (8u513) with its set-up on 2000, also its removal.
+  * Steam's client on XP: set-up, update, start; not its login page.
+  * GoldWave 5.70 on 2000.
+x64 programs on 32-bit Windows (REX64; docs/REX64.md has the tables)
+  * Run directly by an x64 processor: 7-Zip and Notepad++ with About boxes on
+    NT 3.1 (one and two processors, also with four: a test program) and XP
+    (also two processors, PAE); PuTTY; HWMonitor 1.68, HWiNFO64 8.30 and
+    CrystalDiskInfo on XP, the first two with their own drivers in a host of
+    our own; Teeworlds' main menu (OpenGL) on XP; Firefox 162.0.2 with a local
+    page and its About box on XP.  Own tests also on NT 3.51 and 2000.
+  * On a processor without x64 an interpreter runs the same programs: seen on
+    NT 3.1 and XP with 7-Zip and Notepad++; much slower.
+Everywhere
+  * Setup and the uninstaller have pages (Welcome, Licence, Folder, Summary,
+    Progress, End); /Q and /S as before.
+  * OpenGL 4.5 (Mesa 24.3.3, in software) where the display driver has none;
+    our test program: 23 of 23 on NT 3.51 (x86) and XP (x64).
+  * HTML pages inside programs without Internet Explorer; Internet functions
+    with TLS 1.2 and 1.3; a command interpreter for scripts of today on
+    NT 3.x, 95, 98 and ME.
+  * Windows Installer says when a drive has too little space, before it
+    copies.
+  * Everything else: CHANGELOG.md, "1.0".
+
+Seen before, up to 1.0-prerelease1 (not all repeated since)
+
+Windows NT 3.1 - programs
+  * Tools: 7-Zip (also files dropped from File Manager), Notepad++, HxD,
+    Process Explorer, Everything, WinRAR and PeaZip (original set-ups),
+    IrfanView, UltraISO, Winamp, ImDisk (RAM disk), CPU-Z, GPU-Z,
+    CrystalDiskInfo (S.M.A.R.T. through the disk's driver), Rufus 4.16,
+    BOOTICE, balenaEtcher's own list of drives, Media Player Classic.
+  * Office 2007 Enterprise: original set-up; Word (typing, save, open),
+    Excel (sheets, charts), PowerPoint (themes, slide show).
+  * Chrome 159 (win32): window, pages over HTTPS.  Slow in QEMU.
+  * Visual Studio Code 1.83.1: original set-up, editor, commands, terminal,
+    search, Git views, settings (page and changing one); extensions from a
+    .vsix file and from the marketplace (Dracula, Python, Pylance, Code
+    Runner); Python 3.8, Node.js 14 - 18 and Git in its terminal.
+  * .NET Framework 2.0 SP1, 3.5 SP1, 4.0 and 4.8 with their original
+    set-ups; C#, Visual Basic and JScript compilers, MSBuild, Windows Forms,
+    WPF with 3D.  Windows Installer (Wine 11) as a program and a service.
+  * Visual C# 2008 Express SP1: original set-up, start page, new project,
+    form designer, code editor, Properties, Solution Explorer; Build
+    ("Build succeeded"), F5, breakpoints, F10 / F11, Call Stack, Locals and
+    stopping the debugger (Shift+F5).
+  * Java 1.3.1: its own set-up, java -version, a Swing window, uninstalling.
+  * Eclipse 4.9 and NetBeans 9.0 (Java 8 / 9): project, editor, run,
+    breakpoint, stepping, variables.
+  * Microsoft Store packages (x86): Hill Climb Racing 1.41.1 plays;
+    Windows 10's Calculator (2016) and Windows 11's Calculator (11.2607:
+    Standard, Programmer, menu) work, with smooth letters on displays of
+    many colours.  Windows 11's Notepad (11.2204) opens, its settings page
+    is right; editing with it was not tried further.
+  * Windows XP's and 2000's own programs and games, among them Calculator,
+    WordPad, Character Map, Task Manager; Solitaire, Spider, FreeCell,
+    Hearts, Pinball, Minesweeper.
+Windows NT 3.1 - games and emulators
+  * Undertale's demo, Mario Forever 6.11, Cave Story, Plants vs. Zombies
+    (trial), GTA 2's demo, Asterix & Obelix XXL 2's demo, Chocolate Doom,
+    Minecraft 1.16.5's demo world (slow in QEMU), MultiMC's window.
+  * Snes9x, BlastEm, ePSXe (free test programs), DOSBox 0.74-3,
+    QEMU 7.2, 86Box 4.3 and our 32-bit build of 86Box 7.0 (FreeDOS started
+    in each of the last four).
+Other systems
+  * Windows 98: Windows XP's Solitaire, Spider, FreeCell, Minesweeper, Hearts
+    and Pinball, its Task Manager; Windows 2000's programs.
+  * Windows 95: the games and programs of XP and 2000 open.
+  * Windows 95, 98, NT 4.0, 2000: Rufus 4.16 wrote an image to a USB stick,
+    every sector compared; disks and sticks are listed right in Rufus and
+    balenaEtcher's list; BOOTICE on 98, NT 4.0 and 2000.
+  * CrystalDiskInfo on 98, NT 4.0 and 2000.
+  * Windows XP / Server 2003: signatures with SHA-256 are recognised.
+
+In the common layer
+  * OLE32, RPCRT4, OLEAUT32, MSXML3, CABINET, RichEdit, GDI+, MSI, DirectShow,
+    XAudio, DirectMusic, riched32 and more from Wine 11 instead of
+    ReactOS 0.4.15.
+  * RexUI, a free font of Segoe UI's widths, and RexSym, 598 signs of
+    Windows 10 / 11's sign fonts, for programs that ask for these.
+  * Direct3D 9 with shaders 2.0 / 3.0, Direct3D 11 at feature level 9_3,
+    OpenGL 3, DirectSound effects, WASAPI; all drawn or mixed by REX itself.
+  * The whole list is in CHANGELOG.md under "1.0-prerelease1".
+
+
+======================================================================
+B. REPORTS OF TESTERS
+======================================================================
+
+Repaired (what was seen after the repair is in A)
+  * NT 3.1: STOP 7F at the start on processors with AVX.
+  * NT 3.51 on NTFS: "\REXAPPS\REX is corrupt and unreadable".
+  * Error 193 for programs that were just copied (NT 3.1, FATNT / FATWIN).
+  * Setup's "Cannot read the package descriptor".
+  * GoldWave's installer (0xC0000005).
+  * Windows 98: Pale Moon, exception 406D1388H.  No old-style exception
+    handler was ever called in such DLLs on 95, 98 and ME.
+Repaired, proof not complete
+  * GitHub issue 1, NT 4.0 SP6 with IE6: Java 8u51 ends in AWT with a call to
+    address 0.  The log shows the structure of EnumDisplayDevices; NT 4.0's
+    own function takes three arguments and prerelease1 gave it four.  With
+    today's build the windows of Java 8 stay open on NT 4.0 SP1.  Not done:
+    the same fault made with prerelease1 here, and a run on SP6a.
+
+
+======================================================================
+C. KNOWN FAULTS
+======================================================================
+
+  * Pale Moon on 95 and 98: coloured dots round the close button of a tab;
+    on 98 no second window in the first run of a new profile.
+  * Java 8's set-up on 98 takes everything back at its end (it needs folder
+    links, which 98 has not); java -version works.
+  * Python 3.15.3 on NT 3.51: the set-up program ended with a fault when its
+    window was closed after the installation; repaired, not looked at again.
+    IDLE needs TCP/IP to be installed.
+  * NT 3.1: HWiNFO32 cannot use its driver (repair written, not tested);
+    Inside Out USB 4.10 over 4.06 asks for a restart; no USB keyboard before
+    the first restart.
+  * NT 3.1: one STOP 0A when an old and a new REXK.SYS were in memory; a new
+    one is taken only at the next start of Windows now.
+  * NT 4.0: CPU-Z's pages Chipset and Graphics are empty; Process Explorer 17
+    stops.
+  * NT 3.51: Program Manager once came in front of Firefox by itself.
+  * Firefox x64 on XP: messages about faults of its helper processes beside
+    the About box; its sandbox is switched off, so it is not for the open
+    internet.
+  * x64 programs: sound (waveOut), fibers, thread pools and the list of
+    services are refused at the moment; white patches behind texts of
+    HWiNFO64.
+  * Visual C# 2008 on NT 3.1: template groups missing and two black buttons in
+    "New Project"; the edge of the editor's area.
+  * REX's MSVCRT.DLL writes text files opened with ccs=UTF-8 wrongly.
+  * 86Box 7.0 (our build) sometimes ends with a damaged heap.
+  * Windows XP's Internet Games do not start.
+  * With 640 MB in a slow virtual machine ChromeStandaloneSetup passes the
+    15 minutes its updater allows; with 1024 MB it was complete.
+
+
+======================================================================
+D. NOT FINISHED
+======================================================================
+
+In work now
+  * Chrome's set-up on NT 3.51; Blox7 / Studio7; Setup's pages once more on
+    every system.
+  * Java 21, Rust 1.99, all versions of Internet Explorer, the IDEs and
+    languages of the list.
+  * Steam's login page, Telegram, Discord and other clients for it, VLC,
+    MPC-HC, MPC-BE, mpv, SMPlayer, PotPlayer, Electron programs, VPN clients,
+    antivirus programs.
+  * r3dfox, New Moon / Serpent (UXP), programs with own drivers on NT 3.51,
+    2000 and XP.
+  * REX64: more systems, HALs and programs; a faster interpreter.
+  * ES40; drawing programs (Paint.NET, GIMP, Krita, Inkscape, MyPaint,
+    FreeCAD, LibreCAD, Blender); electronics and logic (Logisim, Digital,
+    KiCad, LTspice, QUCS, ngspice, Fritzing, Arduino IDE); GNU Octave,
+    Scilab; SolidWorks and MATLAB as far as official trials can be had.
+Not seen working yet
+  * Most of the lists in A on the systems they are not named for.
+  * WhatsApp, Teams, Zoom, AnyDesk, OBS, Epic Games; Opera, MyPal, Supermium.
+  * VirtualBox, Virtual PC 2007, PCem, Bochs, DAEMON Tools, StarWind.
+  * Visual Studio 2010 and later, Code::Blocks, Lazarus, PyCharm, IntelliJ;
+    Visual Studio Code's F5 and tasks.
+  * Unity, Unigine, Unreal, GameMaker, 3DMark, Flash with the wished games,
+    Shockwave; Qt 1 to 6 as programs of their own.
+  * Office 2007 SP3, the last Office with 32-bit set-up; Acrobat, Foxit.
+  * A Store client of our own (REXSTORE); Notepad of Windows 11 beyond its
+    window.
+  * .NET 4.8 on systems other than NT 3.1; lists with groups of the newest
+    common controls.
+  * Vulkan; use of a display driver's own OpenGL (GPUWIN) by today's
+    programs.
+
+
+======================================================================
+E. WHAT CANNOT WORK, AND WHY
+======================================================================
+
+  * Hyper-V: needs a hypervisor below Windows.
+  * Drivers for NDIS 6, WDDM or the filter manager (WireGuard's Wintun, new
+    display drivers, Process Monitor's driver) on systems before them.
+  * Games with a protection or anti-cheat of their own (Roblox itself, GTA V
+    online): their protection is not touched.
+  * Programs that ask for an account stop at the sign-in here; nobody signed
+    in for a test.
+
+
+======================================================================
+F. THIS BUILD
+======================================================================
+
+  * tools/verify_build.py and tools/checkconv.py look at every binary: does
+    it load on each system, are the calling conventions right.  Their result
+    for a release is written into its CHANGELOG entry.
+  * The display driver WINVBE (more colours on NT 3.1) is optional and is not
+    part of this package.
