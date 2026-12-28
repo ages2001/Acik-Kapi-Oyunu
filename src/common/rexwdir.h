@@ -40,6 +40,15 @@ static void rexl_win_sub(const char *file, const char *win, char *out, int cap)
     if (!p[k] || k >= cap) return;
     memcpy(out, p, (size_t)k); out[k] = 0;
 }
+/* The same file, by size and time (two seconds: FAT)?  a: of the Windows folder, b: the original SHADOW\_REX\ keeps */
+static int rexl_same_file(const WIN32_FIND_DATAA *a, const WIN32_FIND_DATAA *b)
+{
+    FILETIME t;
+    if (a->nFileSizeLow != b->nFileSizeLow) return 0;
+    if (CompareFileTime(&a->ftLastWriteTime, &b->ftLastWriteTime) >= 0) { t.dwHighDateTime = a->ftLastWriteTime.dwHighDateTime - b->ftLastWriteTime.dwHighDateTime - (a->ftLastWriteTime.dwLowDateTime < b->ftLastWriteTime.dwLowDateTime); t.dwLowDateTime = a->ftLastWriteTime.dwLowDateTime - b->ftLastWriteTime.dwLowDateTime; }
+    else { t.dwHighDateTime = b->ftLastWriteTime.dwHighDateTime - a->ftLastWriteTime.dwHighDateTime - (b->ftLastWriteTime.dwLowDateTime < a->ftLastWriteTime.dwLowDateTime); t.dwLowDateTime = b->ftLastWriteTime.dwLowDateTime - a->ftLastWriteTime.dwLowDateTime; }
+    return !t.dwHighDateTime && t.dwLowDateTime <= 20000000UL;
+}
 /* 1: file is below the Windows folder and belongs to Windows */
 static int rexl_windows_file(const char *file)
 {

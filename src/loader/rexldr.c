@@ -2749,7 +2749,7 @@ static void cpl_standins(const char *instdir, const char *self)
  * prepared as a copy in RetroExtender's SHADOW folder instead - one folder
  * for all of them, so a program there finds its own DLLs beside it - and
  * REXCORE loads or starts the copy where the original is asked for.
- * The copy is made again when the original is newer.  0: done. */
+ * The copy is made again when the original is another one.  0: done. */
 static int shadow_file(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], sd[MAX_PATH], copy[MAX_PATH], *fp; int r;
@@ -2775,8 +2775,7 @@ static int shadow_file(const char *instdir, const char *arg)
         h = FindFirstFileA(bk, &b);
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h);
-            if (CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) <= 0 &&
-                GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
+            if (rexl_same_file(&a, &b) && GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
                 if (!older_than_shim(copy, instdir)) return 0;           /* up to date */
                 r = prep_inplace(instdir, copy); ldr_trace("REXLDR /SHADOW: renewed for this REX", copy, (DWORD)r, 0);
                 return r <= 1 ? 0 : r;
@@ -2785,7 +2784,11 @@ static int shadow_file(const char *instdir, const char *arg)
             DeleteFileA(bk);
         }
     }
-    SetFileAttributesA(copy, FILE_ATTRIBUTE_NORMAL);
+    {   /* The earlier copy may be running: a service, or the very program that makes its service (measured on NT 3.1 with
+         * Edgeport 3.60 over the USB stack 4.06: IONUSB.EXE -i, error 32 here, then 193 from StartService). */
+        char bd[MAX_PATH];
+        rex_path_join(sd, "_REX", bd, MAX_PATH); free_busy(copy, bd);
+    }
     if (!CopyFileA(path, copy, FALSE)) { ldr_trace("REXLDR /SHADOW: copy failed", copy, GetLastError(), 0); return 2; }
     r = prep_inplace(instdir, copy);
     ldr_trace("REXLDR /SHADOW", copy, (DWORD)r, 0);

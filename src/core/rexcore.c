@@ -4157,6 +4157,20 @@ static int foreign_sys(const char *full)
     if (n < 96) { lstrcpyA(seen[n], b); is[n] = (signed char)r; n++; }
     return r;
 }
+/* The file of the Windows folder is another one now than the one SHADOW's copy
+ * was made from (SHADOW\_REX\ keeps that): an update of the product (measured:
+ * Edgeport 3.60 over the USB stack 4.06 went on with IONUSB.EXE of 4.06). */
+static int other_orig(const char *full, const char *sd)
+{
+    char bk[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h;
+    if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 7 >= MAX_PATH) return 0;
+    wsprintfA(bk, "%s\\_REX\\%s", sd, rex_basename(full));
+    h = FindFirstFileA(bk, &b); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    h = FindFirstFileA(full, &a); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return !rexl_same_file(&a, &b);
+}
 /* A file of the Windows folder that RetroExtender has a prepared copy of in
  * its SHADOW folder (REXLDR /SHADOW - files of the Windows folder are never
  * prepared in place): that copy is the one loaded or started.  The files an
@@ -4189,8 +4203,13 @@ static const char *winshadow2_a(const char *name, char *out, int force)
     if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
     lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
     miss = GetFileAttributesA(out) == 0xFFFFFFFFUL;
-    if (miss || older_rex(out)) {
-        static char tried[8][16]; static int nt; int i; const char *b = rex_basename(full);
+    if (miss || older_rex(out) || (!cpl_standin(full) && other_orig(full, sd))) {
+        static char tried[8][16], again[8][16]; static int nt, na; int i; const char *b = rex_basename(full);
+        if (!miss) {                                          /* (once in a process: REXLDR may not get it done) */
+            for (i = 0; i < na && i < 8; i++) if (!lstrcmpiA(again[i], b)) break;
+            if (i < na && i < 8) goto have_it;
+            if (lstrlenA(b) < 16) lstrcpyA(again[na++ & 7], b);
+        }
         if (miss) {
             if (!force && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3)) { SetLastError(e); return name; }
             if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || (!foreign_sys(full) && !cpl_standin(full))) { SetLastError(e); return name; }
@@ -4202,6 +4221,7 @@ static const char *winshadow2_a(const char *name, char *out, int force)
         rexc_trace("REXLDR /SHADOW", full, (DWORD)n, 0);
         if (GetFileAttributesA(out) == 0xFFFFFFFFUL) { SetLastError(e); return name; }
     }
+have_it:
     alt_path(out);
     rexc_trace("the prepared copy of a Windows folder file", out, 0, 0);
     SetLastError(e);
