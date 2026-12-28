@@ -70,15 +70,18 @@ void die(const char *f, ...)
 }
 
 /* ---- addresses ---- */
+BIG *r64_bigs;
 int add_window(u64 lo, u32 size, u32 host)
 {
-    if (r64_nwin == 64) return 0;
-    r64_win[r64_nwin].lo = lo; r64_win[r64_nwin].hi = lo + size; r64_win[r64_nwin].host = host; r64_nwin++; return 1;
+    int ok = 0; EnterCriticalSection(&r64_cs); if (r64_nwin < R64_MAXWIN) { ok = 1;
+    r64_win[r64_nwin].lo = lo; r64_win[r64_nwin].hi = lo + size; r64_win[r64_nwin].host = host; r64_nwin++; } LeaveCriticalSection(&r64_cs); return ok;
 }
+BIG *big_of(u64 v) { BIG *b; for (b = r64_bigs; b; b = b->next) if (v >= b->lo && v < b->hi) return b; return 0; }
 u32 h32(u64 v)
 {
     int i; if (!(u32)(v >> 32)) return (u32)v;
     for (i = 0; i < r64_nwin; i++) if (v >= r64_win[i].lo && v < r64_win[i].hi) return r64_win[i].host + (u32)(v - r64_win[i].lo);
+    if (big_of(v)) return (u32)v | 0x80000000u;                  /* reserved only: an address where nothing of this process can be */
     return (u32)v;
 }
 u64 g64(u32 p)
@@ -200,6 +203,7 @@ static void run(THR *t, u64 *ret)
         case EV_FAULT:
             if (fault(t, c)) break;
             if (r64_host && (c->code == 0xC0000096u || (c->code == 0xC0000005u && c->info[1] == ~0ull)) && priv_fast(c)) break;
+            if (c->code == 0x80000003u && r64_trace) { const char *q = (const char*)h32(c->r[RAX]); u32 k = 0; if (!IsBadReadPtr(q, 4)) while (k < 200 && !IsBadReadPtr(q + k, 1) && q[k] >= 32 && q[k] < 127) k++; if (k > 7) trace("RAX is a text: %s", q); }     /* (the reason, in programs of Mozilla) */
             if (!r64_host || c->code != 0xC0000005u || r64_trace > 1) trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
             if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); { u32 i, n = 0, sp = h32(c->r[RSP]); for (i = 0; i < 400 && n < 8 && !IsBadReadPtr((void*)(sp + 8 * i), 8); i++) { u64 v = *(u64*)(sp + 8 * i); if ((m = mod_byaddr(v)) != 0 && v - m->base > 0x1000) { trace("  [%x] %s + %x", 8 * i, m->name, (u32)(v - m->base)); n++; } } } }
             raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
@@ -333,7 +337,7 @@ static int opt_list; int look_list(const WCHAR *path);
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
-    InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start();
+    InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start(); big_start();
     GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
     /* RetroExtender's other files: in the folder above (REX64\ is a folder of it), or here */
     { char k[MAX_PATH]; lstrcpyA(r64_rex, r64_dir); fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_dir); if (GetFileAttributesA(k) == 0xffffffff && i > 1) { for (i--; i && r64_rex[i - 1] != '\\'; i--) ; r64_rex[i] = 0; } }

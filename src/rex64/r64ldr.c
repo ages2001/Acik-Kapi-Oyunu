@@ -112,13 +112,17 @@ void ldr_upname(char *d, const WCHAR *p) { upname(d, p); }
 int ldr_locate(const WCHAR *name, const WCHAR *from, WCHAR *out) { char up[64]; upname(up, name); return locate(!xicmp(up, "KERNEL32.DLL") ? L"KERNEL32.DLL" : name, up, from, out); }
 const char *img_check(const u8 *h, u32 size);
 
+static const API *api_of(u64 a);
 static int rd(HANDLE f, u32 at, void *to, u32 n) { DWORD k; return SetFilePointer(f, at, 0, FILE_BEGIN) == at && ReadFile(f, to, n, &k, 0) && k == n; }
 static u64 sym_import(MOD *t, const char *dll, const char *n, u32 ord)
 {
     u64 a = 0; int i, err; WCHAR w[64];
     if (t) return mod_proc(t, n, ord, 0);
-    for (i = 0; apiset[i] && !a; i++) { MOD *m; a2w(w, apiset[i]); m = mod_load(w, 0, &err); if (m && n) a = mod_proc(m, n, 0, 0); }
-    (void)dll; return a;
+    { u64 b = 0; const API *x; char first[16];                                    /* (several have it: the first that this Windows can do) */
+      { char up[64]; a2w(w, dll); upname(up, w); xcpy(first, setdll(up), 13); }
+      for (i = -1; (i < 0 || apiset[i]) && !a; i++) { MOD *m; a2w(w, i < 0 ? first : apiset[i]); m = mod_load(w, 0, &err); if (m && n) a = mod_proc(m, n, 0, 0); if (a && (x = api_of(a)) != 0 && !api_there((API*)x)) { if (!b) b = a; a = 0; } }
+      if (!a) a = b; }
+    return a;
 }
 
 static int bind(MOD *m, int *err)                               /* the imports */
@@ -224,7 +228,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { trace("%S: damaged (sizes in the header)", path); goto bad; }
     h = 0; pref = (u32)base;
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!h && !W32(o + 112 + 40)) {                              /* no relocations: a window at its own address */
+    if (!h && !W32(o + 112 + 40) && (W16(hd + pe + 22) & 1)) {                              /* no relocations: a window at its own address */
         if (!(u32)(base >> 32)) { trace("%S must be at %x, which is taken", path, pref); *err = 487; goto bad; }
         hi = 1; h = VirtualAlloc(0, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     } else if (!h) { if (pref >= 0x10000000 && pref < 0x70000000) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); if (!h) h = VirtualAlloc(0, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); }
@@ -237,11 +241,11 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     m = xalloc(sizeof *m); xcpy(m->path, path, 2 * wlen(path) + 2); xcpy(m->name, up, xlen(up) + 1); m->host = (u32)h; m->size = size; m->refs = 1; m->base = hi ? base : (u32)h; m->tlsidx = -1;
     if (hi) add_window(base, size, (u32)h);
     { char a[MAX_PATH]; u32 l = xlen(r64_dir); w2a(a, path, l + 1); m->own = !xicmp(a, r64_dir) && l; }
-    if (m->base != base) {                                       /* relocations */
+    if (m->base != base && W32(DIR(h, 5))) {                                       /* relocations */
         u64 dl = m->base - base; u8 *r = h + W32(DIR(h, 5)), *e = r + W32(DIR(h, 5) + 4);
         while (r + 8 <= e && W32(r + 4)) { u8 *pg = h + W32(r); u32 c = (W32(r + 4) - 8) / 2; const u16 *x = (u16*)(r + 8); for (; c--; x++) if (*x >> 12 == 10) *(u64*)(pg + (*x & 0xfff)) += dl; else if (*x >> 12 == 3) *(u32*)(pg + (*x & 0xfff)) += (u32)dl; r += W32(r + 4); }
-        *(u64*)(OPT(h) + 24) = m->base;
     }
+    *(u64*)(OPT(h) + 24) = m->base;
     m->entry = W32(OPT(h) + 16) ? m->base + W32(OPT(h) + 16) : 0;
     EnterCriticalSection(&r64_cs); for (q = &r64_mods; *q; q = &(*q)->next) ; *q = m; LeaveCriticalSection(&r64_cs);
     ldr_entry(m); busy++;
@@ -304,12 +308,25 @@ static int unpacker(u64 from)
     const u8 *h, *s; u32 r; MOD *m = mod_byaddr(from); if (!m || m->own) return 0; h = (const u8*)m->host; s = OPT(h) + W16(h + W32(h + 0x3C) + 20); if (xcmp(s, "UPX0", 5) || xcmp(s + 40, "UPX1", 5)) return 0;
     r = (u32)(from - m->base); return r >= W32(OPT(h) + 16) && r < W32(s + 52) + W32(s + 48);
 }
+/* Is it the program's own table of functions to be loaded when needed that asks?  Then a function that this Windows cannot do is given as for the
+ * other imports: it refuses.  Nothing at all would end the program (exception C06D007F). */
+static int late(u64 from, const char *dll, const char *fn)
+{
+    MOD *m = mod_byaddr(from); const u8 *h; u32 r, t; if (!m || m->own) return 0; h = (const u8*)m->host; if (W32(OPT(h) + 108) <= 13 || !(r = W32(DIR(h, 13)))) return 0;
+    for (; r <= m->size - 32 && W32(h + r + 4); r += 32) {
+        WCHAR w[64]; char up[64]; const char *n = (const char*)h + W32(h + r + 4), *sh; u32 i; if (!(W32(h + r) & 1) || W32(h + r + 4) >= m->size) return 0; for (i = 0; n[i] && i < 60; i++) w[i] = (u8)n[i]; w[i] = 0; upname(up, w); sh = up;
+        if (is_apiset(up)) sh = setdll(up); else if (xicmp(up, dll)) { for (i = 0; shortn[i].l; i++) if (!xicmp(shortn[i].l, up)) sh = shortn[i].s; } if (xicmp(sh, dll)) continue;
+        for (t = W32(h + r + 16); t <= m->size - 8 && *(const u64*)(h + t); t += 8) { u64 v = *(const u64*)(h + t); const char *a, *b = fn; if (v >> 31) continue; for (a = (const char*)h + (u32)v + 2; *a && *a == *b; a++, b++) ; if (*a == *b) return 1; }
+    }
+    return 0;
+}
 SYS(GetProcAddress)
 {
     u64 h = ARG(c, 0), n = ARG(c, 1), a, was; MOD *m; const char *s = n >> 16 ? (char*)h32(n) : 0; const API *x;
     if (!h) m = r64_main; else for (m = r64_mods; m && m->base != h; m = m->next) ;
     was = a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0;
     if (a && m->own && (x = api_of(a)) != 0 && !api_there((API*)x)) a = 0;       /* this Windows has it not, and RetroExtender has none of its own */
+    if (!a && was && s && late(*(u64*)(u32)c->r[RSP], m->name, s)) a = was;
     if (!a && m && unpacker(*(u64*)(u32)c->r[RSP])) { char b[16]; fmt(b, 16, "#%d", (u32)n); a = was ? was : missing(m->name, s ? s : b); }
     if (!a) { { char b[16]; fmt(b, 16, "#%d", (u32)n); trace("GetProcAddress(%s, %s): not there", m ? m->name : "?", s ? s : b); }; lasterr(ERROR_PROC_NOT_FOUND); } RET(a);
 }

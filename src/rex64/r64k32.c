@@ -52,11 +52,50 @@ SYS(HeapUnlock) { hlock(c, "HeapUnlock"); }
 SYS(HeapCompact) { RET(0x10000); }
 
 /* ---- memory ---- */
+#define MB 0x100000ull
+static CRITICAL_SECTION big_cs; void big_start(void) { InitializeCriticalSection(&big_cs); }
+static u32 big_piece(BIG *b, u64 a, int make)                   /* where this address is in our memory; 0: nowhere (yet) */
+{
+    u64 lo = b->lo + ((a - b->lo) & ~(MB - 1)); u32 h; int i;
+    for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == lo) return r64_win[i].host + (u32)(a - lo);
+    if (!make) return 0; h = (u32)VirtualAlloc(0, (u32)MB, MEM_RESERVE, PAGE_NOACCESS); if (!h) return 0; if (!add_window(lo, (u32)MB, h)) { VirtualFree((void*)h, 0, MEM_RELEASE); return 0; } return h + (u32)(a - lo);
+}
+static u64 big_new(u64 a, u64 n)
+{
+    static u64 next = 0x7A080000000ull; BIG *b, *o; int i; u64 lo; if (n > 1ull << 42) return 0; n = (n + 0xffff) & ~0xffffull; b = xalloc(sizeof *b); if (!b) return 0; EnterCriticalSection(&r64_cs); lo = a & ~0xffffull; if (!lo) { lo = next; next += (n + 0x1ffffffffull) & ~0xffffffffull; }
+    if (!(u32)(lo >> 32) || lo + n > 0x7fff00000000ull) goto no; for (o = r64_bigs; o; o = o->next) if (lo < o->hi && o->lo < lo + n) goto no; for (i = 0; i < r64_nwin; i++) if (lo < r64_win[i].hi && r64_win[i].lo < lo + n) goto no;
+    b->lo = lo; b->hi = lo + n; b->next = r64_bigs; r64_bigs = b; LeaveCriticalSection(&r64_cs); if (r64_trace) trace("%d MB reserved at %I (above 4 GB, real memory only for what is used)", (u32)(n >> 20), lo); return lo;
+no: LeaveCriticalSection(&r64_cs); xfree(b); return 0;
+}
+/* the same call for every piece of [a, a + n); what: 0 commit, 1 decommit, 2 protect */
+static BOOL big_do(BIG *b, u64 a, u64 n, int what, u32 pr, DWORD *was)
+{
+    u64 e = a + n; int first = 1; a &= ~0xfffull; e = (e + 0xfff) & ~0xfffull; if (!n || e > b->hi) { SetLastError(ERROR_INVALID_ADDRESS); return 0; } EnterCriticalSection(&big_cs);
+    while (a < e) {
+        u64 z = b->lo + ((a - b->lo) & ~(MB - 1)) + MB; u32 h, k; DWORD o = 0; BOOL r; if (z > e) z = e; k = (u32)(z - a); h = big_piece(b, a, what == 0);
+        if (!h) { if (what == 1) { a = z; continue; } SetLastError(what ? ERROR_INVALID_ADDRESS : ERROR_NOT_ENOUGH_MEMORY); LeaveCriticalSection(&big_cs); return 0; }
+        r = what == 0 ? VirtualAlloc((void*)h, k, MEM_COMMIT, pr) != 0 : what == 1 ? VirtualFree((void*)h, k, MEM_DECOMMIT) : VirtualProtect((void*)h, k, pr, &o); if (!r) { LeaveCriticalSection(&big_cs); return 0; }
+        if (first && was) *was = o; first = 0; a = z; }
+    LeaveCriticalSection(&big_cs); return 1;
+}
+static BOOL big_free(BIG *b)
+{
+    BIG **q; int i; EnterCriticalSection(&big_cs); EnterCriticalSection(&r64_cs); for (q = &r64_bigs; *q != b; q = &(*q)->next) ; *q = b->next;
+    for (i = 0; i < r64_nwin; ) if (r64_win[i].lo >= b->lo && r64_win[i].lo < b->hi) { u32 h = r64_win[i].host; VirtualFree((void*)h, 0, MEM_RELEASE); r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; } else i++;
+    LeaveCriticalSection(&r64_cs); LeaveCriticalSection(&big_cs); xfree(b); return 1;
+}
+SYS(VirtualProtect)
+{
+    u64 a = ARG(c, 0), n = ARG(c, 1); DWORD o = 0; BOOL r; BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (n >> 32) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
+    if (!ARG(c, 3)) { LE(ERROR_NOACCESS); RET(0); return; } r = b ? big_do(b, a, n, 2, (u32)ARG(c, 2), &o) : VirtualProtect((void*)h32(a), (u32)n, (u32)ARG(c, 2), &o); if (r) *PA(u32, 3) = o; else LE(GetLastError()); RET(r);
+}
 SYS(VirtualAlloc)
 {
     u64 a = ARG(c, 0), n = ARG(c, 1), lo; u32 ty = (u32)ARG(c, 2) & ~(MEM_TOP_DOWN | 0x20000000u | 0x200000u), pr = (u32)ARG(c, 3); void *p; u32 h = h32(a);
     if ((ty & 0x80000) && !(ty & (MEM_COMMIT | MEM_RESERVE))) { RET(a); return; }                                                  /* MEM_RESET: a hint */
     ty &= MEM_COMMIT | MEM_RESERVE;
+    { BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (b) { if (ty & MEM_RESERVE) { LE(ERROR_INVALID_ADDRESS); RET(0); return; } if (big_do(b, a, n, 0, pr, 0)) RET(a & ~0xfffull); else { LE(GetLastError()); RET(0); } return; } }
+    if (ty == MEM_RESERVE && n >= 0x18000000) { u64 r = big_new(a, n); if (!r) LE(ERROR_NOT_ENOUGH_MEMORY); RET(r); return; }
     if (n > 0x7fff0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
     if ((u32)(a >> 32) && h == (u32)a) {                         /* above 4 GB, asked for by address: a window there */
         lo = a & ~0xffffull; n = ((a + n + 0xfff) & ~0xfffull) - lo;
@@ -68,13 +107,15 @@ SYS(VirtualAlloc)
     if (ty == MEM_COMMIT && !a) ty |= MEM_RESERVE;
     if (a && (s32)h < 0) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
     p = VirtualAlloc((void*)h, (u32)n, ty, pr);
-    if (!p) LE(GetLastError()); 
+    if (!p && ty == MEM_RESERVE && !a && n >= 0x1000000) { u64 r = big_new(0, n); if (r) { RET(r); return; } SetLastError(ERROR_NOT_ENOUGH_MEMORY); }
+    if (!p) LE(GetLastError());
     if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
     RET(g64((u32)p));
 }
 SYS(VirtualAllocEx) { u64 s[4]; int i; if ((u32)ARG(c, 0) != 0xffffffffu) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } for (i = 0; i < 4; i++) s[i] = ARG(c, i + 1); c->r[RCX] = s[0]; c->r[RDX] = s[1]; c->r[R8] = s[2]; c->r[R9] = s[3]; sys_VirtualAlloc(c); }
 SYS(VirtualFree)
 {
+    { u64 at = ARG(c, 0), n = ARG(c, 1); BIG *b = (u32)(at >> 32) ? big_of(at) : 0; if (b) { BOOL r = (u32)ARG(c, 2) == MEM_RELEASE ? at == b->lo && !n && big_free(b) : big_do(b, at, n ? n : b->hi - at, 1, 0, 0); if (!r) LE((u32)ARG(c, 2) == MEM_RELEASE ? ERROR_INVALID_ADDRESS : GetLastError()); RET(r); return; } }
     u64 a = ARG(c, 0); u32 h = h32(a), t = (u32)ARG(c, 2); int i; BOOL r = VirtualFree((void*)h, (u32)ARG(c, 1), t);
     if (!r) LE(GetLastError()); else if (t == MEM_RELEASE && (u32)(a >> 32)) for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == a) { r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; break; }
     RET(r);
@@ -84,6 +125,11 @@ SYS(VirtualQuery)
     MEMORY_BASIC_INFORMATION m; u64 a = ARG(c, 0); u8 *d = PA(u8, 1); u32 h = h32(a);
     if (ARG(c, 2) < 48) { LE(ERROR_BAD_LENGTH); RET(0); return; }
     xset(d, 0, 48);
+    { BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (b) {
+        u32 at = big_piece(b, a, 0); u64 z = b->lo + ((a - b->lo) & ~(MB - 1)) + MB; *(u64*)(d + 8) = b->lo; *(u32*)(d + 16) = PAGE_NOACCESS; *(u64*)d = a & ~0xfffull;
+        if (!at) { while (z < b->hi && !big_piece(b, z, 0)) z += MB; if (z > b->hi) z = b->hi; *(u64*)(d + 24) = z - (a & ~0xfffull); *(u32*)(d + 32) = MEM_RESERVE; *(u32*)(d + 40) = MEM_PRIVATE; }
+        else { VirtualQuery((void*)at, &m, sizeof m); if (z > b->hi) z = b->hi; *(u64*)(d + 24) = m.RegionSize < z - (a & ~0xfffull) ? m.RegionSize : z - (a & ~0xfffull); *(u32*)(d + 32) = m.State; *(u32*)(d + 36) = m.State == MEM_COMMIT ? m.Protect : 0; *(u32*)(d + 40) = MEM_PRIVATE; }
+        RET(48); return; } }
     if (((u32)(a >> 32) && h == (u32)a) || h >= 0x7fff0000u) {   /* nothing there: free up to the next window or the end */
         u64 e = 0x7fffffff0000ull; int i; if (a >= e) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
         a &= ~0xfffull; for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo > a && r64_win[i].lo < e) e = r64_win[i].lo;

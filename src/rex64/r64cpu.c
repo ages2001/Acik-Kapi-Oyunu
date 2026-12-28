@@ -38,7 +38,7 @@ enum { CC_FLAGS, CC_ADD, CC_SUB, CC_RES };      /* RES: ZF SF PF from cc_r, CF O
 #define unlikely(x) __builtin_expect(!!(x), 0)
 #define NOINL __attribute__((noinline))
 
-R64WIN r64_win[64]; int r64_nwin;
+R64WIN r64_win[R64_MAXWIN]; volatile int r64_nwin;
 
 static void NOINL __attribute__((noreturn)) fault(CPU *c, u32 code, u64 i0, u64 i1)
 {

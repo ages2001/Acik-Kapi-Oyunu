@@ -36,6 +36,10 @@ extern MOD *r64_mods, *r64_main;
 extern THR *r64_thrs; extern CRITICAL_SECTION r64_cs;
 extern int r64_trace; extern char r64_dir[]; extern u32 r64_peb; extern u32 r64_retstub;
 
+/* a range above 4 GB that was only reserved, larger than this process can have: every MB of it becomes a window when something in it is committed */
+typedef struct BIG { struct BIG *next; u64 lo, hi; } BIG;
+extern BIG *r64_bigs; BIG *big_of(u64 v);
+
 THR *thr_cur(void);
 u64  guest_call(u64 fn, int n, const u64 *a);                   /* the program's function, from Windows' side */
 u64  gcall(u64 fn, u64 a, u64 b, u64 c, u64 d);
@@ -66,7 +70,7 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v); int fmt(char *d, u
 u64 g64s(u32 v); u32 cb_make(u64 fn, int n); u64 cb_orig(u32 p); u32 wnd_call(u64 fn, u32 *a); int api_there(API *a); u32 hook_call(u64 fn, int id, u32 *a); u32 proc32(u64 fn); u64 proc64(u32 p);
 void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f, const u8 *s, u8 *d); void str_to64(const char *f, const u8 *s, u8 *d);
 extern int r64_direct; int drv_start(void); int drv_service(int what); int long_mode(void); extern char r64_rex[]; int drv_run(CPU *c); void drv_stats(void);
-int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
+int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void big_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
 
 void *own_proc(HMODULE h, const char *n); extern int r64_host; int priv_fast(CPU *c); HANDLE dev_open(const WCHAR *name, u32 acc, u32 share, u32 flags, u32 *err); int dev_ioctl(CPU *c); int pass_ioctl(CPU *c); int dev_rw(CPU *c, int write); void dev_dup(HANDLE from, HANDLE to, u32 opt); int dev_of(HANDLE h);
 

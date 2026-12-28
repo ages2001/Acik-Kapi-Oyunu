@@ -63,7 +63,7 @@ static FM *get(const WCHAR *name, const WCHAR *from, const char **why)
 }
 enum { THERE, SYSTEM_, NOTHERE, REFUSED, MISSING };
 static int proc(FM *m, const char *n, u32 ord, int depth);
-static int any(const char *n, int depth) { int i, r = MISSING; for (i = 0; ldr_apiset(i) && r == MISSING; i++) { WCHAR w[32]; const char *s = ldr_apiset(i), *y; u32 k; FM *m; for (k = 0; s[k]; k++) w[k] = s[k]; w[k] = 0; m = get(w, 0, &y); if (m) r = proc(m, n, 0, depth + 1); } return r; }
+static int any(const char *n, int depth) { int i, r = MISSING, q; for (i = 0; ldr_apiset(i) && r >= NOTHERE; i++) { WCHAR w[32]; const char *s = ldr_apiset(i), *y; u32 k; FM *m; for (k = 0; s[k]; k++) w[k] = s[k]; w[k] = 0; m = get(w, 0, &y); if (m && (q = proc(m, n, 0, depth + 1)) < r) r = q; } return r; }
 static int proc(FM *m, const char *n, u32 ord, int depth)       /* is it there, and who does it */
 {
     const u8 *h = m->h, *o = h + W32(h + 0x3C) + 24, *e, *p; u32 rva = W32(o + 112), sz = W32(o + 116), i, f; if (!rva || depth > 8) return MISSING; e = h + rva;
