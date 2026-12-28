@@ -1,5 +1,6 @@
 OLEAUT32.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
-numbers to text without the CRT's functions with a locale of their own.
+numbers to text without the CRT's functions with a locale of their own;
+the arrays of the system's own OLEAUT32 beside it are freed right.
 
 --- a/vartype.c
 +++ b/vartype.c
@@ -57,3 +58,30 @@ numbers to text without the CRT's functions with a locale of their own.
  
    /* Negative zeroes are disallowed (some applications depend on this).
       If buff starts with a minus, and then nothing follows but zeroes
+--- a/safearray.c
++++ b/safearray.c
+@@ -752,13 +752,23 @@
+  * NOTES
+  * See SafeArray.
+  */
++/* REX: the system's own OLEAUT32 of these Windows versions makes arrays without the hidden space (measured on
++ * Windows NT 4.0 SP1: features 2000h, the array is where its block begins; CPU-Z, REX's DXDIAGN with the
++ * filters' data from DEVENUM), and one process can have both OLEAUT32 */
++static BOOL array_is_block( SAFEARRAY *psa )
++{
++  IMalloc *m;
++  if (psa->fFeatures & (FADF_HAVEVARTYPE | FADF_HAVEIID | FADF_RECORD)) return FALSE;
++  return CoGetMalloc( 1, &m ) == S_OK && IMalloc_DidAlloc( m, psa ) == 1;
++}
++
+ HRESULT WINAPI SafeArrayDestroyDescriptor(SAFEARRAY *psa)
+ {
+   TRACE("(%p)\n", psa);
+     
+   if (psa)
+   {
+-    LPVOID lpv = (char*)psa - SAFEARRAY_HIDDEN_SIZE;
++    LPVOID lpv = array_is_block( psa ) ? (char*)psa : (char*)psa - SAFEARRAY_HIDDEN_SIZE;
+ 
+     if (psa->cLocks)
+       return DISP_E_ARRAYISLOCKED; /* Can't destroy a locked array */
