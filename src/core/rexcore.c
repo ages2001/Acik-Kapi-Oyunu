@@ -147,6 +147,7 @@ static void *patch_iat(HMODULE mod, const char *dllhint,
                 DWORD old;
                 void **slot = (void **)&ft->u1.Function;
                 if (slot_taken(base, imp, slot)) continue;
+                if (ft->u1.Function == oft->u1.Function) continue;      /* the loader has not been here yet and reads it as a name of the file (NT 3.1, see early_open) */
                 if (VirtualProtect(slot, sizeof(void *), PAGE_READWRITE, &old)) {
                     original = *slot;
                     *slot = newfn;
@@ -424,11 +425,21 @@ static int early_pending(HMODULE m)
     if (*(DWORD *)(b + 0x2C) >= nt->OptionalHeader.SizeOfImage || *(DWORD *)(b + 0x30) >= nt->OptionalHeader.SizeOfImage - 3) return 0;
     return !IsBadReadPtr(b + *(DWORD *)(b + 0x30), 4) && !*(DWORD *)(b + *(DWORD *)(b + 0x30));
 }
+/* The loader is still at the imports of m: some of its lists hold what the file has.  An import that is a forwarded export makes NT 3.1's
+ * loader load the other DLL and run every start code there is, in the middle of that work (UsbTray.exe, OLEPRO32 #253 -> OLEAUT32); what
+ * is written into the lists then it takes for names of the file afterwards (c0000005 in NTDLL).  m's own start code does it later. */
+static int early_open(HMODULE m)
+{
+    BYTE *b = (BYTE *)m; DWORD at = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->OptionalHeader.DataDirectory[1].VirtualAddress; IMAGE_IMPORT_DESCRIPTOR *d;
+    if (at) for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + at); d->Name; d++)
+        if (d->OriginalFirstThunk && d->FirstThunk && *(DWORD *)(b + d->OriginalFirstThunk) && *(DWORD *)(b + d->OriginalFirstThunk) == *(DWORD *)(b + d->FirstThunk)) return 1;
+    return 0;
+}
 static void early_one(HMODULE m) { ((void (*)(void))((BYTE *)m + *(DWORD *)((BYTE *)m + 0x2C)))(); }
 static void early_needed(HMODULE m, int deep)
 {
     BYTE *b = (BYTE *)m; IMAGE_IMPORT_DESCRIPTOR *d; DWORD at;
-    if (!early_pending(m)) return;
+    if (!early_pending(m) || early_open(m)) return;
     early_one(m);
     at = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->OptionalHeader.DataDirectory[1].VirtualAddress;
     if (at && deep < 32) for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + at); d->Name; d++) early_needed(GetModuleHandleA((const char *)(b + d->Name)), deep + 1);
@@ -436,7 +447,7 @@ static void early_needed(HMODULE m, int deep)
 static void early_imports(void)
 {
     int i, n = 0;
-    for (i = 0; i < g_nperm; i++) if (early_pending(g_perm[i])) { early_one(g_perm[i]); n++; }
+    for (i = 0; i < g_nperm; i++) if (early_pending(g_perm[i]) && !early_open(g_perm[i])) { early_one(g_perm[i]); n++; }
     if (n) rexc_trace("imports filled in before the first start code", "", (DWORD)n, (DWORD)g_nperm);
 }
 #endif
