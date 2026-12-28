@@ -14,6 +14,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * action.c, files.c: the space on each drive is looked at before files are copied (error 1601 with the numbers, Retry).
 * dialog.c: the texts beside the tree of features (description, size with the UIText table, place) from the
   first moment on and after a change in its menu; SelectionSize and SelectionPathOn, "Visible".
+* msi.c: a package that cannot be opened or copied is told to the user (disk full: it ended without a word).
 * install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
@@ -440,7 +441,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      return 0;
  }
  
-@@ -2500,60 +2507,123 @@
+@@ -2500,60 +2507,124 @@
      SendMessageW( hwnd, TVM_SETIMAGELIST, TVSIL_STATE, (LPARAM)himl );
  }
  
@@ -500,6 +501,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 +    if (feature->ActionRequest == INSTALLSTATE_LOCAL || feature->ActionRequest == INSTALLSTATE_SOURCE)
 +        LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) own += cl->component->cost;
 +    subfeatures( feature, &all, &selected, &cost );
++    { INT n = 0, en = 0; LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) { n++; en += cl->component->Enabled; } ERR( "DEBUG %s request %d action %d components %d enabled %d own %d sub %d\n", debugstr_w(feature->Feature), feature->ActionRequest, feature->Action, n, en, own, cost ); }
  
 -    if (!(tv->itemNew.mask & TVIF_TEXT))
 +    if (!(text = dialog_get_uitext( dialog, all ? L"SelParentCostPosPos" : L"SelChildCostPos" ))) return NULL;
@@ -605,7 +607,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  }
  
  static UINT dialog_selection_tree( msi_dialog *dialog, MSIRECORD *rec )
-@@ -3655,6 +3725,7 @@
+@@ -3655,6 +3726,7 @@
  
  static LRESULT dialog_oncreate( HWND hwnd, CREATESTRUCTW *cs )
  {
@@ -613,7 +615,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      msi_dialog *dialog = cs->lpCreateParams;
      MSIRECORD *rec = NULL;
      LPWSTR title = NULL;
-@@ -3699,6 +3770,8 @@
+@@ -3699,6 +3771,8 @@
  
      dialog_build_font_list( dialog );
      dialog_fill_controls( dialog );
@@ -997,7 +999,36 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  }
 --- a/msi.c
 +++ b/msi.c
-@@ -1901,6 +1901,7 @@
+@@ -225,6 +225,20 @@
+     return r;
+ }
+ 
++/* REX: a package that cannot be opened or copied is told to the user, as Windows Installer does; when the
++ * disk was full the end came without a word */
++static void open_failed( UINT r )
++{
++    WCHAR text[512];
++    INSTALLUILEVEL level = gUILevel & INSTALLUILEVEL_MASK;
++
++    if (level == INSTALLUILEVEL_NONE || (level == INSTALLUILEVEL_BASIC && (gUILevel & INSTALLUILEVEL_PROGRESSONLY))) return;
++    if (r == ERROR_INSTALL_USEREXIT) return;
++    if (!FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, r, 0, text, ARRAY_SIZE(text), NULL ))
++        swprintf( text, ARRAY_SIZE(text), L"The installation package could not be opened (error %u).", r );
++    MessageBoxW( gUIhwnd, text, L"Windows Installer", MB_OK | MB_ICONEXCLAMATION );
++}
++
+ UINT WINAPI MsiInstallProductW(LPCWSTR szPackagePath, LPCWSTR szCommandLine)
+ {
+     MSIPACKAGE *package = NULL;
+@@ -259,6 +273,7 @@
+         r = MSI_InstallPackage( package, szPackagePath, szCommandLine );
+         msiobj_release( &package->hdr );
+     }
++    else open_failed( r );
+ 
+     return r;
+ }
+@@ -1901,6 +1916,7 @@
  {
      TRACE( "%#lx, %s, %#lx\n", dwLogMode, debugstr_w(szLogFile), attributes );
  

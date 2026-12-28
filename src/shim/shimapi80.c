@@ -150,6 +150,8 @@ static void static80(HWND h, HDC dc)
     if (!dc || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Static") || !rexsh_cc6()) return;
     st = GetWindowLongA(h, GWL_STYLE) & 0x1F;
     if (st > SS_RIGHT && st != SS_SIMPLE && st != SS_LEFTNOWORDWRAP) return;
+    if (GetWindowLongA(h, GWL_EXSTYLE) & WS_EX_TRANSPARENT) return;       /* painted after what lies under it, by the system itself: the window's ground would cover the picture
+                                                                           * there (grey blocks on the pages of Windows Installer; src/test/trsib.c) */
     if (rexl_cas(&in, 1, 0) == 0) { rex_DrawThemeParentBackground(h, dc, NULL); in = 0; }
     SetLastError(e);
 }
