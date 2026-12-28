@@ -329,6 +329,7 @@ static void look(void)
     a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
 }
 
+static int opt_list; int look_list(const WCHAR *path);
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
@@ -346,9 +347,10 @@ void __cdecl r64_start(void)
         if ((p[1] | 32) == 'i') opt_flat = 1;                   /* the interpreter, also where the processor has long mode */
         else if ((p[1] | 32) == 's') ExitProcess(cpu_id() && long_mode() ? drv_service(1) ? 0 : 2 : 1);     /* /SETUP: 0 programs run on the processor, 1 it has no long mode, 2 no driver */
         else if ((p[1] | 32) == 'u') ExitProcess(!drv_service(2));                                          /* /UNSETUP */
+        else if ((p[1] | 32) == 'l') opt_list = 1;              /* the list of what it imports (r64look.c) */
         while (*p && *p != ' ') p++;
     }
-    if (!*p) die("usage: REX64 [/I] PROGRAM.EXE [arguments] - runs an x64 program on 32-bit Windows");
+    if (!*p) die("usage: REX64 [/I] PROGRAM.EXE [arguments] - runs an x64 program on 32-bit Windows; REX64 /L PROGRAM.EXE - lists what it imports");
     prog_cmd = p; q = prog_path;
     if (*p == '"') { for (p++; *p && *p != '"' && q < prog_path + MAX_PATH - 5; ) *q++ = *p++; } else while (*p && *p != ' ' && *p != '\t' && q < prog_path + MAX_PATH - 5) *q++ = *p++;
     *q = 0;
@@ -361,6 +363,7 @@ void __cdecl r64_start(void)
        program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXSHIM.DLL (error %d)", GetLastError()); }
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
+    if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
     if (!opt_flat) drv_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }

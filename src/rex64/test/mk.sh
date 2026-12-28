@@ -16,3 +16,5 @@ D="$(dirname "$(echo '#include <ntdef.h>' | x86_64-w64-mingw32-gcc -xc -E -M - |
 clang --target=x86_64-w64-mingw32 -O1 -fms-extensions -Wno-everything -fno-builtin -mno-stack-arg-probe -isystem $D -isystem $D/ddk -c tdrv64.c -o $O/tdrv64.o && x86_64-w64-mingw32-gcc -shared -nostdlib -s -Wl,-e,DriverEntry,--subsystem,native,--image-base,0x10000,--dynamicbase -o $O/TDRV64.SYS $O/tdrv64.o -lntoskrnl -lhal -lgcc && rm $O/tdrv64.o
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/DRV64.EXE drv64.c -lkernel32 -luser32 -ladvapi32 -lgcc
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/VAR64.EXE var64.c -loleaut32 -lole32 -luser32 -lkernel32 -lgcc
+x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/NT64.EXE nt64.c -lole32 -luser32 -lkernel32 -luuid -lgcc
+python3 -I mkbad.py $O/HELLO64.EXE $O/BAD                       # damaged files that have to be refused

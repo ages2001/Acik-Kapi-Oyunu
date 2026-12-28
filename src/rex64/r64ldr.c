@@ -25,6 +25,13 @@ static const struct { const char *l, *s; } shortn[] = {
 /* API sets: where their functions are looked for, one after the other */
 static const char *const apiset[] = { "KERNEL32.DLL", "NTDLL.DLL", "UCRTBASE.DLL", "ADVAPI32.DLL", "USER32.DLL", "GDI32.DLL", "OLE32.DLL", "SHLWAPI.DLL", "SHELL32.DLL", "WINMM.DLL", "VERSION.DLL", "SHCORE.DLL", 0 };
 
+/* the DLL a program gets when it asks for an API set by name: the one with most of that set's functions */
+static const char *setdll(const char *u)
+{
+    static const struct { const char *p, *d; } t[] = { { "API-MS-WIN-CORE-WINRT", "OLE32.DLL" }, { "API-MS-WIN-CORE-COM", "OLE32.DLL" }, { "API-MS-WIN-CRT-", "UCRTBASE.DLL" }, { "API-MS-WIN-SHCORE-", "SHCORE.DLL" }, { "API-MS-WIN-SHELL-", "SHELL32.DLL" }, { "API-MS-WIN-CORE-VERSION-", "VERSION.DLL" },
+        { "API-MS-WIN-SECURITY-", "ADVAPI32.DLL" }, { "API-MS-WIN-EVENTING-", "ADVAPI32.DLL" }, { "API-MS-WIN-CORE-REGISTRY-", "ADVAPI32.DLL" }, { "API-MS-WIN-SERVICE-", "ADVAPI32.DLL" }, { "API-MS-WIN-RTCORE-NTUSER", "USER32.DLL" }, { "EXT-MS-WIN-NTUSER", "USER32.DLL" }, { "EXT-MS-WIN-RTCORE-NTUSER", "USER32.DLL" }, { "EXT-MS-WIN-GDI", "GDI32.DLL" }, { "API-MS-WIN-CORE-SHLWAPI-", "SHLWAPI.DLL" } };
+    u32 i; for (i = 0; i < sizeof t / sizeof *t; i++) if (!xcmp(u, t[i].p, xlen(t[i].p))) return t[i].d; return "KERNEL32.DLL";
+}
 static void upname(char *d, const WCHAR *p)                     /* the file's name, upper case, with .DLL when it has no extension */
 {
     const WCHAR *s = p; int i, dot = 0; for (; *p; p++) if (*p == '\\' || *p == '/') s = p + 1;
@@ -97,6 +104,13 @@ static int locate(const WCHAR *name, const char *up, const WCHAR *from, WCHAR *o
     { WCHAR *fp; DWORD n = SearchPathW(0, w, 0, MAX_PATH, out, &fp); if (n && n < MAX_PATH) { out[n] = 0; return 1; } }
     return 0;
 }
+
+/* for the list of imports (r64look.c) */
+int ldr_is_apiset(const char *u) { return is_apiset(u); }
+const char *ldr_apiset(int i) { return apiset[i]; }
+void ldr_upname(char *d, const WCHAR *p) { upname(d, p); }
+int ldr_locate(const WCHAR *name, const WCHAR *from, WCHAR *out) { char up[64]; upname(up, name); return locate(!xicmp(up, "KERNEL32.DLL") ? L"KERNEL32.DLL" : name, up, from, out); }
+const char *img_check(const u8 *h, u32 size);
 
 static int rd(HANDLE f, u32 at, void *to, u32 n) { DWORD k; return SetFilePointer(f, at, 0, FILE_BEGIN) == at && ReadFile(f, to, n, &k, 0) && k == n; }
 static u64 sym_import(MOD *t, const char *dll, const char *n, u32 ord)
@@ -195,7 +209,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
 {
     char up[64]; WCHAR path[MAX_PATH]; MOD *m, **q; HANDLE f; u8 hd[0x1000], *o, *s, *h; u32 pe, n, i, size, hs, pref; DWORD k; u64 base; int hi = 0;
     *err = ERROR_MOD_NOT_FOUND; upname(up, name);
-    if (is_apiset(up)) xcpy(up, "KERNEL32.DLL", 13);
+    if (is_apiset(up)) { const char *sd = setdll(up); xcpy(up, sd, xlen(sd) + 1); }
     EnterCriticalSection(&r64_cs);
     for (m = r64_mods; m; m = m->next) if (!xicmp(m->name, up)) { m->refs++; LeaveCriticalSection(&r64_cs); return m; }
     LeaveCriticalSection(&r64_cs);
@@ -207,6 +221,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     xset(hd, 0, sizeof hd); if (!ReadFile(f, hd, sizeof hd, &k, 0) || k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550) goto bad;
     o = hd + pe + 24; if (W16(hd + pe + 4) != 0x8664 || W16(o) != 0x20B) { if (!r64_main && W16(hd + pe + 4) != 0x8664) trace("machine %x, not x64", W16(hd + pe + 4)); goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
+    if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { trace("%S: damaged (sizes in the header)", path); goto bad; }
     h = 0; pref = (u32)base;
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!h && !W32(o + 112 + 40)) {                              /* no relocations: a window at its own address */
@@ -216,7 +231,8 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     if (!h || !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) { *err = ERROR_NOT_ENOUGH_MEMORY; goto bad; }
     if (!rd(f, 0, h, hs)) goto bad2;
     s = OPT(h) + W16(h + pe + 20);
-    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va + v > size) goto bad2; if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) goto bad2; }
+    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) goto bad2; if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) goto bad2; }
+    { const char *w = img_check(h, size); if (w) { trace("%S: damaged (%s)", path, w); goto bad2; } }
     CloseHandle(f); f = 0;
     m = xalloc(sizeof *m); xcpy(m->path, path, 2 * wlen(path) + 2); xcpy(m->name, up, xlen(up) + 1); m->host = (u32)h; m->size = size; m->refs = 1; m->base = hi ? base : (u32)h; m->tlsidx = -1;
     if (hi) add_window(base, size, (u32)h);
@@ -265,7 +281,7 @@ SYS(DisableThreadLibraryCalls) { MOD *m = mod_byaddr(ARG(c, 0)); if (m && !m->tl
 static void getmod(CPU *c, const WCHAR *w)
 {
     MOD *m; char up[64]; if (!w) { RET(r64_main->base); return; }
-    upname(up, w); if (is_apiset(up)) xcpy(up, "KERNEL32.DLL", 13); m = mod_find(up); if (!m) lasterr(ERROR_MOD_NOT_FOUND); RET(m ? m->base : 0);
+    upname(up, w); if (is_apiset(up)) { const char *sd = setdll(up); xcpy(up, sd, xlen(sd) + 1); } m = mod_find(up); if (!m) lasterr(ERROR_MOD_NOT_FOUND); RET(m ? m->base : 0);
 }
 SYS(GetModuleHandleW) { getmod(c, PA(WCHAR, 0)); }
 SYS(GetModuleHandleA) { WCHAR w[MAX_PATH]; if (!ARG(c, 0)) { getmod(c, 0); return; } MultiByteToWideChar(CP_ACP, 0, PA(char, 0), -1, w, MAX_PATH); getmod(c, w); }
