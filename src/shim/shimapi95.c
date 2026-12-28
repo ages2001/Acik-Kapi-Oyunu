@@ -640,12 +640,50 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigA(SC_HANDLE s, DWORD type, DWORD start
     return rex_ChangeServiceConfigW(s, type, start, err, wide95(img, wi, 2 * MAX_PATH), wide95(grp, wg, 260), tag, d, wide95(user, wu, 260), wide95(pw, wp, 260), wide95(dn, wn, 260));
 }
 void rexsh_drvright_tell(void);                                  /* shimapi490.c */
+/* is the program of this service one RetroExtender has prepared (its original lies in _REX beside it)?  img: ImagePath */
+static int prepared95(LPCWSTR img)
+{
+    WCHAR f[MAX_PATH + 8]; int i = 0, k, b; DWORD at;
+    if (!img) return 0;
+    if (*img == '"') { for (img++; img[i] && img[i] != '"'; i++) ; }
+    else for (; img[i] && !((img[i] == '.') && (img[i + 1] | 32) == 'e' && (img[i + 2] | 32) == 'x' && (img[i + 3] | 32) == 'e' && (!img[i + 4] || img[i + 4] == ' ') && (i += 4)); i++) if (i > MAX_PATH) return 0;
+    if (i < 4 || i > MAX_PATH - 8) return 0;
+    for (b = i; b > 0 && img[b - 1] != '\\'; b--) ;
+    for (k = 0; k < b; k++) f[k] = img[k];
+    lstrcpyW(f + b, L"_REX\\"); for (k = b; k < i; k++) f[k + 5] = img[k];
+    f[i + 5] = 0; at = GetFileAttributesW(f);
+    return b && at != 0xFFFFFFFFUL && !(at & FILE_ATTRIBUTE_DIRECTORY);
+}
+/* Error 1075 for a service that is there already: made without RetroExtender, or by one that let RpcSs through (deps95, above).
+ * What it depends on is put right, as when it is made, and it is started once more - if its program is one RetroExtender has
+ * prepared; nobody else's entry is touched.  NT 3.1 reads that at its next start only.
+ * 1: try again */
+static int again95(SC_HANDLE s)
+{
+    BYTE buf[4096]; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf; WCHAR name[128], db[1024]; DWORD need, i, e = GetLastError(); SC_HANDLE m, h; int r = 0;
+    if (e != 1075 || !old95()) return 0;
+    name[0] = 0; rexl_cs_once(&g_shi95, &g_shc95); EnterCriticalSection(&g_shc95);
+    for (i = 0; i < 64; i++) if (s && g_sh95[i].h == s) lstrcpyW(name, g_sh95[i].n);
+    LeaveCriticalSection(&g_shc95);
+    m = name[0] ? OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT) : NULL;
+    if (m) {
+        h = OpenServiceW(m, name, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG);
+        if (h) {
+            if (QueryServiceConfigW(h, c, sizeof buf, &need) && prepared95(c->lpBinaryPathName) && c->lpDependencies && deps95(c->lpDependencies, db, 1024) == db)
+                r = rex_ChangeServiceConfigW(h, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, NULL, NULL, NULL, db, NULL, NULL, NULL) && !v31_95();
+            CloseServiceHandle(h);
+        }
+        CloseServiceHandle(m);
+    }
+    rexsh_trace("a service depends on one that is not there", NULL, (DWORD)r, GetLastError()); SetLastError(e);
+    return r;
+}
 REXAPI BOOL WINAPI rex_StartServiceW(SC_HANDLE s, DWORD n, LPCWSTR *a)
 {
     BOOL r;
     if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
-    r = StartServiceW(s, n, a);
+    r = StartServiceW(s, n, a) || (again95(s) && StartServiceW(s, n, a));
     if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); if (r) rexsh_drvright_tell(); SetLastError(e); }
     return r;
 }
@@ -654,7 +692,7 @@ REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
     BOOL r;
     if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
-    r = StartServiceA(s, n, a);
+    r = StartServiceA(s, n, a) || (again95(s) && StartServiceA(s, n, a));
     if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); if (r) rexsh_drvright_tell(); SetLastError(e); }
     return r;
 }
