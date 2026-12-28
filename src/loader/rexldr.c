@@ -3288,6 +3288,25 @@ static int msi_schema(const char *pkg)                                       /* 
     FreeLibrary(m);
     return n;
 }
+/* The copy of its package a product was recorded with, where Windows Installer 2.0 and later keep it (RetroExtender's too);
+ * the 1.1 of Windows 2000 has another place and knows nothing of it (measured: Java 8, "MsiExec.exe /I{...}" stayed) */
+static int msi_kept_package(const char *code, char *out, DWORD cap)
+{
+    static const BYTE ORD[32] = { 8,7,6,5,4,3,2,1, 13,12,11,10, 18,17,16,15, 21,20, 23,22, 26,25, 28,27, 30,29, 32,31, 34,33, 36,35 };
+    HKEY u, k; char sid[128], sub[260]; DWORD i, cb, ty; int j, r = 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData", 0, KEY_READ, &u) != ERROR_SUCCESS) return 0;
+    for (i = 0; !r && RegEnumKeyA(u, i, sid, sizeof sid) == ERROR_SUCCESS; i++) {
+        lstrcpyA(sub, sid); lstrcatA(sub, "\\Products\\"); cb = (DWORD)lstrlenA(sub);
+        for (j = 0; j < 32; j++) sub[cb + j] = code[ORD[j]];
+        lstrcpyA(sub + cb + 32, "\\InstallProperties");
+        if (RegOpenKeyExA(u, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+        cb = cap - 1; r = RegQueryValueExA(k, "LocalPackage", NULL, &ty, (BYTE *)out, &cb) == ERROR_SUCCESS && cb > 1 && (ty == REG_SZ || ty == REG_EXPAND_SZ);
+        if (r) out[cb] = 0;
+        RegCloseKey(k);
+    }
+    RegCloseKey(u);
+    return r;
+}
 /* 1: the product was installed from a package the system's older Windows Installer cannot open (its schema, "200", "500") */
 static int msi_not_for_system(const char *code)
 {
@@ -3296,26 +3315,58 @@ static int msi_not_for_system(const char *code)
     memcpy(g, code, 38); g[38] = 0;
     rex_path_join(d, "MSI.DLL", f, MAX_PATH); m = LoadLibraryA(f); if (!m) return 0;
     pi = (PI_)GetProcAddress(m, "MsiGetProductInfoA");
-    if (pi && !pi(g, "LocalPackage", f, &cb) && f[0]) r = msi_schema(f) >= (old_installer() + 1) * 100;
+    if ((pi && !pi(g, "LocalPackage", f, &cb) && f[0]) || msi_kept_package(g, f, MAX_PATH)) r = msi_schema(f) >= (old_installer() + 1) * 100;
     FreeLibrary(m);
     return r;
+}
+/* Does this Control Panel ask the system's Windows Installer for its list (Windows 2000 and later)?  It takes no notice of
+ * UninstallString then: Java 8, installed by RetroExtender's, could not be removed ("a network resource that is unavailable",
+ * the 1.1 of Windows 2000).  Such a product gets an entry of its own, "{...}.REX", with commands that work; the product's own
+ * key stays as it is and is marked SystemComponent, which hides the line that does not. */
+static int msi_control_panel(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5; }
+static int msi_own_entry(HKEY root, const char *code, const char *self, const char *tool)
+{
+    HKEY k, n; char sub[64], name[300], cmd[MAX_PATH * 2 + 80]; BYTE *v; DWORD i, cn, cb, ty, one = 1, sys = 0; int had;
+    lstrcpynA(sub, code, 40); lstrcatA(sub, ".REX");
+    had = RegOpenKeyExA(root, sub, 0, KEY_READ, &n) == ERROR_SUCCESS; if (had) RegCloseKey(n);
+    if (RegOpenKeyExA(root, code, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) return 0;
+    cb = sizeof sys; if (RegQueryValueExA(k, "SystemComponent", NULL, &ty, (BYTE *)&sys, &cb) == ERROR_SUCCESS && sys && !had) { RegCloseKey(k); return 0; }     /* hidden by its maker */
+    v = (BYTE *)LocalAlloc(LMEM_FIXED, 4096);
+    if (!v || RegCreateKeyA(root, sub, &n) != ERROR_SUCCESS) { if (v) LocalFree(v); RegCloseKey(k); return 0; }
+    for (i = 0; cn = sizeof name, cb = 4096, RegEnumValueA(k, i, name, &cn, NULL, &ty, v, &cb) != ERROR_NO_MORE_ITEMS && i < 200; i++)
+        if (cb <= 4096 && lstrcmpiA(name, "WindowsInstaller") && lstrcmpiA(name, "SystemComponent")) RegSetValueExA(n, name, 0, ty, v, cb);
+    LocalFree(v);
+    wsprintfA(cmd, "\"%s\" \"%s\" /X%s", self, tool, code); RegSetValueExA(n, "UninstallString", 0, REG_SZ, (const BYTE *)cmd, (DWORD)lstrlenA(cmd) + 1);
+    wsprintfA(cmd, "\"%s\" \"%s\" /I%s", self, tool, code); RegSetValueExA(n, "ModifyPath", 0, REG_SZ, (const BYTE *)cmd, (DWORD)lstrlenA(cmd) + 1);
+    RegSetValueExA(k, "SystemComponent", 0, REG_DWORD, (const BYTE *)&one, sizeof one);
+    RegCloseKey(n); RegCloseKey(k);
+    ldr_trace("REXLDR Windows Installer: an entry of its own", sub, 0, 0);
+    return 1;
 }
 static void msi_uninst_fix(const char *self, const char *instdir)
 {
     static const char *vals[] = { "UninstallString", "ModifyPath" };
-    HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
+    HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty; int n;
     int old = old_installer();
     if (sys_msiexec(tool) && !old) return;           /* the system's runs them */
     rex_path_join(instdir, "MSI\\MSIEXEC.EXE", tool, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
-                      KEY_READ, &root) != ERROR_SUCCESS) return;
+                      KEY_READ | KEY_WRITE, &root) != ERROR_SUCCESS) return;
     for (i = 0; RegEnumKeyA(root, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
+        n = lstrlenA(sub);
+        if (n == 42 && sub[0] == '{' && !lstrcmpA(sub + 38, ".REX")) {       /* ... whose product is gone */
+            lstrcpyA(v, sub); v[38] = 0;
+            if (RegOpenKeyExA(root, v, 0, KEY_READ, &k) == ERROR_SUCCESS) RegCloseKey(k);
+            else if (RegDeleteKeyA(root, sub) == ERROR_SUCCESS) i--;
+            continue;
+        }
         if (RegOpenKeyExA(root, sub, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
         for (j = 0; j < 2; j++) {
             cb = sizeof v - 1; ty = 0;               /* (REG_EXPAND_SZ, written without its end mark) */
             if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
             v[cb] = 0;
             if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0 || (old && !msi_not_for_system(sub))) continue;
+            if (old && msi_control_panel()) { msi_own_entry(root, sub, self, tool); break; }
             wsprintfA(nv, "\"%s\" \"%s\" %s", self, tool, v + 12);
             RegSetValueExA(k, vals[j], 0, REG_SZ, (const BYTE *)nv, (DWORD)lstrlenA(nv) + 1);
             ldr_trace("REXLDR Windows Installer entry", sub, j, 0);
