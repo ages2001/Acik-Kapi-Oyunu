@@ -1985,6 +1985,24 @@ static int quoted_app_a(LPCSTR cmd, char *app, int cap)
     i = (int)SearchPathA(NULL, name, ".exe", (DWORD)cap, app, &part);
     return i > 0 && i < cap;
 }
+/* A quoted 16-bit program on Windows NT 3.1: its WOW looks for a file whose name has the quotation marks and all that follows
+ * ("Cannot find file "C:\\TEMP\\...\\SETUP.EXE" /SMS /s" - an InstallShield 3 set-up started by the one of Inside Out Networks' drivers;
+ * NT 3.51 takes them).  out: the line without them.  1: there is one. */
+static int cmd16(LPCSTR app, LPCSTR cmd, char *out, int cap)
+{
+    DWORD v = GetVersion(), got = 0, pe; BYTE h[64], s2[2]; HANDLE f; int n, r = 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !app || !cmd || cmd[0] != '"' || strchr(app, ' ')) return 0;
+    for (n = 1; cmd[n] && cmd[n] != '"'; n++) ;
+    if (!cmd[n] || lstrlenA(app) + lstrlenA(cmd + n) >= cap) return 0;
+    f = CreateFileA(app, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(f, h, 64, &got, NULL) && got == 64 && h[0] == 'M' && h[1] == 'Z') {
+        pe = *(DWORD *)(h + 60);
+        r = SetFilePointer(f, (LONG)pe, NULL, FILE_BEGIN) != pe || !ReadFile(f, s2, 2, &got, NULL) || got != 2 || s2[0] != 'P' || s2[1] != 'E';
+    }
+    CloseHandle(f);
+    if (r) { lstrcpyA(out, app); lstrcatA(out, cmd + n + 1); rexc_trace("16-bit program: command line without quotation marks", out, 0, 0); }
+    return r;
+}
 /* CREATE_UNICODE_ENVIRONMENT on Windows NT 3.1: the flag is not known
  * there.  CreateProcess starts the child and reads the UTF-16 block as ANSI,
  * so the child has none of the variables (measured with ENVTEST,
@@ -2666,6 +2684,7 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         if (app != found && child_exe_a(app, cmd, f) && winshadow_a(f, sb) == sb) { lstrcpyA(found, sb); app = found; }
     }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
+    { static char c16[1024]; if (cmd16(app, cmd, c16, sizeof c16)) cmd = c16; }
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
         if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
@@ -3478,6 +3497,11 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
             if (child_exe_a(app ? ca : NULL, cc, ce) && (t = cd_twin(ce)) != NULL && MultiByteToWideChar(CP_ACP, 0, t, -1, wcd, MAX_PATH)) app = wcd;
         }
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
+        if (app && cmd && cmd[0] == '"' && nt3x()) {
+            char a16[MAX_PATH], q16[1024], o16[1024]; static WCHAR w16[1024];
+            if (WideCharToMultiByte(CP_ACP, 0, app, -1, a16, MAX_PATH, NULL, NULL) && WideCharToMultiByte(CP_ACP, 0, cmd, -1, q16, sizeof q16, NULL, NULL) &&
+                cmd16(a16, q16, o16, sizeof o16) && MultiByteToWideChar(CP_ACP, 0, o16, -1, w16, 1024)) cmd = w16;
+        }
         {
             static WCHAR fcmd[2048]; HANDLE rd = NULL, nul = NULL; STARTUPINFOW fsi;
             if (fmt31_w(app, cmd, fcmd, 2048)) {
