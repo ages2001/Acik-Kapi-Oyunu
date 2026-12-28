@@ -1351,9 +1351,19 @@ static ULONG NTAPI sp_find(PVOID ext, PVOID ctx, PVOID bus, PCHAR arg, PULONG cf
     big[0] = len; for (i = 0; i < len / 4; i++) cfg[i] = big[i];
     return r;
 }
+/* ... and a miniport without an adapter gets REXK's own port (rexksp.c) */
+extern int rksp_ready(PVOID (*)(const char *)), rksp_ours(PVOID); extern ULONG rksp_init(PDRIVER_OBJECT, PULONG, PVOID); extern void rksp_notify(ULONG, PVOID, PULONG), rksp_complete(PVOID, UCHAR, UCHAR, UCHAR, UCHAR);
+static int s_spplain; static VOID (__cdecl *s_spnotify)(ULONG, PVOID, ULONG, ULONG, ULONG, ULONG); static VOID (NTAPI *s_spcomplete)(PVOID, UCHAR, UCHAR, UCHAR, UCHAR);
+static VOID __cdecl sp_notify(ULONG type, PVOID ext, ULONG a, ULONG b, ULONG c, ULONG d)
+{
+    ULONG v[4]; if (!rksp_ours(ext)) { s_spnotify(type, ext, a, b, c, d); return; }
+    v[0] = a; v[1] = b; v[2] = c; v[3] = d; rksp_notify(type, ext, v);
+}
+static VOID NTAPI sp_complete(PVOID ext, UCHAR path, UCHAR t, UCHAR l, UCHAR st) { if (rksp_ours(ext)) rksp_complete(ext, path, t, l, st); else s_spcomplete(ext, path, t, l, st); }
 static ULONG NTAPI sp_init(PVOID drv, PVOID reg, PULONG hw, PVOID ctx)
 {
     ULONG c[0x10], i, r;
+    if (s_spplain && !hw[4] && !hw[12] && hw[0] >= 0x40 && rksp_ready(s_host)) return rksp_init((PDRIVER_OBJECT)drv, hw, ctx);
     if (hw[0] <= 0x40) return s_spinit(drv, reg, hw, ctx);
     for (i = 0; i < 0x10; i++) c[i] = hw[i];
     c[0] = 0x40; if (c[1] == 5 /* PCIBus: a bus this SCSIPORT does not know */) c[1] = 1;
@@ -1365,14 +1375,20 @@ static void sp_imports(PDRIVER_OBJECT drv)
 {
     PUCHAR b = (PUCHAR)drv->DriverStart; PULONG d, o, t; ULONG at, sz;
     if (!b || *(PUSHORT)b != 0x5A4D) return;
-    at = *(PULONG)(b + *(PLONG)(b + 0x3C) + 0x80); sz = drv->DriverSize;
+    at = *(PULONG)(b + *(PLONG)(b + 0x3C) + 0x80); sz = drv->DriverSize; s_spplain = 1;
     if (!at || at >= sz) return;
     for (d = (PULONG)(b + at); d[3] && d[3] < sz; d += 5) {
         PUCHAR n = b + d[3]; int i; static const char w[] = "scsiport.sys";
         for (i = 0; w[i] && (n[i] | 0x20) == (UCHAR)(w[i] | 0x20); i++) ;
         if (w[i] || !d[0] || d[0] >= sz || !d[4] || d[4] >= sz) continue;
         for (o = (PULONG)(b + d[0]), t = (PULONG)(b + d[4]); *o; o++, t++)
-            if (!(*o & 0x80000000UL) && *o < sz && !rk_strcmp97((const char *)b + *o + 2, "ScsiPortInitialize") && *t != (ULONG)sp_init) { s_spinit = (RX_SPINIT)*t; *t = (ULONG)sp_init; }
+            if (!(*o & 0x80000000UL) && *o < sz) {
+                const char *f = (const char *)b + *o + 2;
+                if (!rk_strcmp97(f, "ScsiPortInitialize")) { if (*t != (ULONG)sp_init) { s_spinit = (RX_SPINIT)*t; *t = (ULONG)sp_init; } }
+                else if (!rk_strcmp97(f, "ScsiPortNotification")) { if (*t != (ULONG)sp_notify) { *(PULONG)&s_spnotify = *t; *t = (ULONG)sp_notify; } }
+                else if (!rk_strcmp97(f, "ScsiPortCompleteRequest")) { if (*t != (ULONG)sp_complete) { *(PULONG)&s_spcomplete = *t; *t = (ULONG)sp_complete; } }
+                else if (rk_strcmp97(f, "ScsiPortStallExecution") && rk_strcmp97(f, "ScsiPortMoveMemory") && rk_strcmp97(f, "ScsiDebugPrint")) s_spplain = 0;
+            }
     }
 }
 typedef struct { RX_ENTRY entry; PDRIVER_OBJECT drv; PUNICODE_STRING reg; NTSTATUS st; KEVENT done; } RX_RUN;
