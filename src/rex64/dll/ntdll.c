@@ -301,7 +301,7 @@ EXP USHORT WINAPI RtlCaptureStackBackTrace(ULONG skip, ULONG max, PVOID *out, PU
 
 /* ==== locks ==== */
 HANDLE WINAPI CreateEventW(LPSECURITY_ATTRIBUTES, BOOL, BOOL, LPCWSTR); BOOL WINAPI SetEvent(HANDLE); DWORD WINAPI WaitForSingleObject(HANDLE, DWORD); BOOL WINAPI CloseHandle(HANDLE);
-EXP LONG WINAPI RtlInitializeCriticalSectionEx(CRITICAL_SECTION *c, ULONG spin, ULONG fl) { (void)fl; c->DebugInfo = (void*)~0ull; c->LockCount = -1; c->RecursionCount = 0; c->OwningThread = 0; c->LockSemaphore = 0; c->SpinCount = spin & 0xffffff; return 0; }
+EXP LONG WINAPI RtlInitializeCriticalSectionEx(CRITICAL_SECTION *c, ULONG spin, ULONG fl) { c->DebugInfo = fl & 0x10000000 ? HeapAlloc(HEAP, 8, sizeof(RTL_CRITICAL_SECTION_DEBUG)) : (void*)~0ull; if (!c->DebugInfo) return 0xC0000017; c->LockCount = -1; c->RecursionCount = 0; c->OwningThread = 0; c->LockSemaphore = 0; c->SpinCount = spin & 0xffffff; return 0; }
 EXP LONG WINAPI RtlInitializeCriticalSection(CRITICAL_SECTION *c) { return RtlInitializeCriticalSectionEx(c, 0, 0); }
 EXP LONG WINAPI RtlInitializeCriticalSectionAndSpinCount(CRITICAL_SECTION *c, ULONG n) { return RtlInitializeCriticalSectionEx(c, n, 0); }
 EXP LONG WINAPI RtlDeleteCriticalSection(CRITICAL_SECTION *c) { if (c->LockSemaphore) CloseHandle(c->LockSemaphore); c->LockSemaphore = 0; c->LockCount = -1; c->OwningThread = 0; c->RecursionCount = 0; return 0; }
@@ -384,6 +384,21 @@ EXP void WINAPI RtlInitUnicodeString(UNICODE_STRING *u, PCWSTR s) { u32 n = 0; i
 EXP void WINAPI RtlInitAnsiString(ANSI_STRING *u, PCSTR s) { u32 n = 0; if (s) while (s[n]) n++; u->Buffer = (PSTR)s; u->Length = (USHORT)n; u->MaximumLength = s ? (USHORT)(n + 1) : 0; }
 
 __asm__(".text\n.globl __chkstk\n__chkstk:\n pushq %r10\n pushq %r11\n leaq 0x18(%rsp),%r10\n xorl %r11d,%r11d\n subq %rax,%r10\n cmovbq %r11,%r10\n movq %gs:0x10,%r11\n cmpq %r11,%r10\n jae 2f\n andw $0xF000,%r10w\n1: leaq -0x1000(%r11),%r11\n movb $0,(%r11)\n cmpq %r11,%r10\n jne 1b\n2: popq %r11\n popq %r10\n ret\n");
+/* ==== what the C runtime wants ==== */
+void WINAPI GetSystemTimeAsFileTime(LPFILETIME);
+EXP LONG WINAPI NtQuerySystemTime(PLARGE_INTEGER t) { GetSystemTimeAsFileTime((LPFILETIME)t); return 0; }
+EXP BOOLEAN WINAPI RtlTimeToSecondsSince1970(LARGE_INTEGER *t, DWORD *s) { u64 v = ((u64)t->QuadPart / 10000000) - 11644473600ull; if (v >> 32) return 0; *s = (u32)v; return 1; }
+EXP BOOLEAN WINAPI RtlTimeToSecondsSince1980(LARGE_INTEGER *t, DWORD *s) { u64 v = ((u64)t->QuadPart / 10000000) - 11960006400ull; if (v >> 32) return 0; *s = (u32)v; return 1; }
+EXP void WINAPI RtlSecondsSince1970ToTime(DWORD s, LARGE_INTEGER *t) { t->QuadPart = ((u64)s + 11644473600ull) * 10000000; }
+typedef struct { ULONG SizeOfBitMap; PULONG Buffer; } BM;
+EXP void WINAPI RtlInitializeBitMap(BM *b, PULONG p, ULONG n) { b->SizeOfBitMap = n; b->Buffer = p; }
+EXP void WINAPI RtlSetBits(BM *b, ULONG i, ULONG n) { for (; n--; i++) if (i < b->SizeOfBitMap) b->Buffer[i >> 5] |= 1u << (i & 31); }
+EXP void WINAPI RtlClearBits(BM *b, ULONG i, ULONG n) { for (; n--; i++) if (i < b->SizeOfBitMap) b->Buffer[i >> 5] &= ~(1u << (i & 31)); }
+EXP void WINAPI RtlClearAllBits(BM *b) { RtlClearBits(b, 0, b->SizeOfBitMap); }
+EXP void WINAPI RtlSetAllBits(BM *b) { RtlSetBits(b, 0, b->SizeOfBitMap); }
+EXP BOOLEAN WINAPI RtlAreBitsSet(BM *b, ULONG i, ULONG n) { if (!n || i + n > b->SizeOfBitMap) return 0; for (; n--; i++) if (!(b->Buffer[i >> 5] >> (i & 31) & 1)) return 0; return 1; }
+EXP BOOLEAN WINAPI RtlAreBitsClear(BM *b, ULONG i, ULONG n) { if (!n || i + n > b->SizeOfBitMap) return 0; for (; n--; i++) if (b->Buffer[i >> 5] >> (i & 31) & 1) return 0; return 1; }
+EXP LONG WINAPI LdrAddRefDll(ULONG f, HMODULE m) { (void)f; (void)m; return 0; }       /* (modules stay loaded) */
 EXP const u32 RexBuild = REX64_BUILD;
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) RtlInitializeCriticalSection(&veh_cs); return 1; }
 /* what is written in assembly above */

@@ -11,7 +11,8 @@ import re, os, sys, subprocess, zlib, glob
 HERE = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(HERE, '..', 'src', 'rex64'); OUT, CC = sys.argv[1], sys.argv[2]
 DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200000), ('USER32', 'USER32.DLL', 0x10400000), ('GDI32', 'GDI32.DLL', 0x10600000), ('ADVAPI32', 'ADVAPI32.DLL', 0x10700000),
         ('SHELL32', 'SHELL32.DLL', 0x10800000), ('VERSION', 'VERSION.DLL', 0x10900000), ('WINMM', 'WINMM.DLL', 0x10940000), ('COMDLG32', 'COMDLG32.DLL', 0x10980000), ('WS2_32', 'WS2_32.DLL', 0x109C0000),
-        ('IMM32', 'IMM32.DLL', 0x10A00000), ('MSIMG32', 'MSIMG32.DLL', 0x10A40000), ('PSAPI', 'PSAPI.DLL', 0x10A80000)]
+        ('IMM32', 'IMM32.DLL', 0x10A00000), ('MSIMG32', 'MSIMG32.DLL', 0x10A40000), ('PSAPI', 'PSAPI.DLL', 0x10A80000), ('OLEAUT32', 'OLEAUT32.DLL', 0x10AC0000)]
+OWN = {'OLEAUT32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
           'ReleaseSRWLockExclusive ReleaseSRWLockShared TryAcquireSRWLockExclusive TryAcquireSRWLockShared InitializeConditionVariable WakeConditionVariable WakeAllConditionVariable InitializeSListHead').split(): FWD[n] = 'Rtl' + n
@@ -69,6 +70,7 @@ def main():
         if d == 'NTDLL':
             for n in sysf:
                 if n.startswith(('Rex', 'Rtl', 'Nt', 'Ldr')) and n != 'RexMissing': lst[n] = ['-', 0]
+        if d in OWN: lst = {n: lst[n] for n in lst if n in ex or n in sysf}
         for n in ex: lst.setdefault(n, ['-', 0])
         s = ['.text']; de = ['LIBRARY "%s"' % f, 'EXPORTS']; have = set()
         def thunk(n, k): s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k)); have.add(n)

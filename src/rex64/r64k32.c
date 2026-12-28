@@ -248,3 +248,10 @@ SYS(GetTickCount64)
     static u32 last, hi; u32 t; typedef u64 (WINAPI *P)(void); static P p; static int init; if (!init) { p = (P)k32("GetTickCount64"); init = 1; } if (p) { RET(p()); return; }
     EnterCriticalSection(&r64_cs); t = GetTickCount(); if (t < last) hi++; last = t; { u64 r = (u64)hi << 32 | t; LeaveCriticalSection(&r64_cs); RET(r); }
 }
+
+/* ---- NTDLL ---- */
+SYS(NtQueryInformationFile)
+{
+    LONG (WINAPI *p)(HANDLE, void*, void*, u32, u32) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationFile"); u32 io[2] = { 0, 0 }; u64 *o = PA(u64, 1); LONG r;
+    r = p((HANDLE)A32(0), io, PA(void, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (o) { *(u32*)o = io[0]; o[1] = io[1]; } RETS(r);
+}

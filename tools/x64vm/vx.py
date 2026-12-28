@@ -95,7 +95,12 @@ def base(n):
         qmp(n, 'key', 'alt-f', 'wait', 2, 'key', 'r', 'wait', 2, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else:
         time.sleep(60); settle(n, 15, 500); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
-    time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); print(result(n, s, 90)); qmp(n, 'shot', D + '/boot.png')
+    for k in range(3):
+        time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
+        if r[0] == 0: break
+        qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r']), 'wait', 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+    else: qmp(n, 'shot', D + '/boot.png'); kill(n); sys.exit('the agent does not answer: %s/boot.png' % D)
+    qmp(n, 'shot', D + '/boot.png')
     qmp(n, 'hmp', 'change floppy0 %s/flop.img raw' % D); time.sleep(1)
     qmp(n, 'hmp', 'stop'); qmp(n, 'hmp', 'migrate_set_parameter max-bandwidth 10G'); print(qmp(n, 'hmp', 'migrate "exec:gzip -1 > %s/state.gz"' % D)); t = time.time()
     while time.time() - t < 200 and 'completed' not in qmp(n, 'hmp', 'info migrate'): time.sleep(1)

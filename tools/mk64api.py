@@ -21,7 +21,7 @@ def main():
             if not m: continue
             o, kind, fl, name, args, tgt = m.groups()
             a = re.search(r'-arch=(\S+)', fl)
-            if a and 'win64' not in a.group(1) and 'x86_64' not in a.group(1): continue
+            if a and not a.group(1).startswith('!i386') and 'win64' not in a.group(1) and 'x86_64' not in a.group(1): continue
             if '-i386' in fl or kind in ('extern', 'equate') or name.startswith(('wine_', '__wine')): continue
             if name in res: continue
             sig = '?' if kind == 'stub' else ''.join(K[x] for x in (args or '').split()) or '-'

@@ -394,6 +394,8 @@ RtlAddAttributeActionToRXact ?
 RtlAddAuditAccessAce pllpll
 RtlAddAuditAccessAceEx plllpll
 RtlAddAuditAccessObjectAce plllpppll
+RtlAddFunctionTable pll
+RtlAddGrowableFunctionTable ppllll
 RtlAddMandatoryAce pllllp
 RtlAddProcessTrustLabelAce pllpll
 RtlAddRefActivationContext p
@@ -445,6 +447,7 @@ RtlCopyContext plp
 RtlCopyExtendedContext plp
 RtlCopyLuid pp
 RtlCopyLuidAndAttributesArray lpp
+RtlCopyMemory ppl
 RtlCopyMemoryNonTemporal ppl
 RtlCopySecurityDescriptor pp
 RtlCopySid lpp
@@ -491,6 +494,8 @@ RtlDeleteBarrier p
 RtlDeleteCriticalSection p
 RtlDeleteElementGenericTable pp
 RtlDeleteElementGenericTableAvl ?
+RtlDeleteFunctionTable p
+RtlDeleteGrowableFunctionTable p
 RtlDeleteNoSplay pp
 RtlDeleteOwnersRanges ?
 RtlDeleteRange ?
@@ -630,6 +635,7 @@ RtlGetUnloadEventTraceEx ppp
 RtlGetUserInfoHeap plppp
 RtlGetUserPreferredUILanguages llppp
 RtlGetVersion p
+RtlGrowFunctionTable pl
 RtlGuidToPropertySetName ?
 RtlHashUnicodeString pllp
 RtlIdentifierAuthoritySid p
@@ -668,6 +674,7 @@ RtlInitializeSRWLock p
 RtlInitializeSid ppl
 RtlInsertElementGenericTable pplp
 RtlInsertElementGenericTableAvl pplp
+RtlInstallFunctionTableCallback lllppp
 RtlInt64ToUnicodeString qlp
 RtlIntegerToChar lllp
 RtlIntegerToUnicodeString llp
@@ -722,6 +729,8 @@ RtlLockHeap l
 RtlLookupAtomInAtomTable ppp
 RtlLookupElementGenericTable pp
 RtlLookupElementGenericTableAvl pp
+RtlLookupFunctionEntry lpp
+RtlLookupFunctionTable lpp
 RtlMakeSelfRelativeSD ppp
 RtlMapGenericMask pp
 RtlMoveMemory ppl
@@ -889,6 +898,7 @@ RtlUnicodeToUTF8N plppl
 RtlUniform p
 RtlUnlockHeap l
 RtlUnwind pppp
+RtlUnwindEx pppppp
 RtlUpcaseUnicodeChar l
 RtlUpcaseUnicodeString ppl
 RtlUpcaseUnicodeStringToAnsiString ppl
@@ -909,6 +919,8 @@ RtlValidSid p
 RtlValidateHeap llp
 RtlValidateProcessHeaps ?
 RtlVerifyVersionInfo plq
+RtlVirtualUnwind lllppppp
+RtlVirtualUnwind2 lllpppppppppl
 RtlWaitOnAddress pplp
 RtlWakeAddressAll p
 RtlWakeAddressSingle p
@@ -1249,6 +1261,8 @@ ZwWriteFileGather llpppplpp
 ZwWriteRequestData lplplp
 ZwWriteVirtualMemory lpplp
 ZwYieldExecution -
+__C_specific_handler plpp
+__chkstk -
 __isascii l
 __iscsym l
 __iscsymf l
@@ -1274,6 +1288,7 @@ _makepath_s plpppp
 _memccpy ppll
 _memicmp ppl
 _setjmp pp
+_setjmpex pp
 _snprintf plp~
 _snprintf_s pllp~
 _snwprintf plp~
@@ -1352,6 +1367,7 @@ iswxdigit l
 isxdigit l
 labs l
 log d
+longjmp pl
 mbstowcs ppl
 memchr pll
 memcmp ppl
