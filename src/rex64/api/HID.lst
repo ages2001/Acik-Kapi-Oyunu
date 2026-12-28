@@ -1,0 +1,14 @@
+; HID.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+HidD_GetHidGuid p
+HidD_GetAttributes lp
+HidD_GetPreparsedData lH
+HidD_FreePreparsedData p
+HidD_GetProductString lpl
+HidD_GetManufacturerString lpl
+HidD_GetSerialNumberString lpl
+HidD_GetFeature lpl
+HidD_SetFeature lpl
+HidD_GetInputReport lpl
+HidD_SetOutputReport lpl
+HidD_SetNumInputBuffers ll
+HidP_GetCaps pp

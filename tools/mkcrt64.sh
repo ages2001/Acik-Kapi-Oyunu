@@ -18,7 +18,7 @@ while [ $# -gt 1 ]; do
     N=$1; V=$2; shift 2; D="$B/$N"; mkdir -p "$D"; S="$W/dlls/msvcrt"; SPEC="$W/dlls/$N/$N.spec"; MV=$V; UC=""
     [ "$N" != ucrtbase ] || { UC="-D_UCRT"; "$T-gcc" -c -O2 -w -o "$D/ucrt.o" "$HERE/src/rex64/crt/ucrt.c"; }
     [ "$N" != vcruntime140 ] || { MV=140; UC="-D_UCRT"; }
-    if [ "$N" = vcruntime140 ]; then touch "$D/.done"; "$T-gcc" -c -O2 -o "$D/empty.o" "$HERE/src/rex64/dll/empty.c"; fi      # (all of it is in UCRTBASE.DLL: forwards)
+    if [ "$N" = vcruntime140 ]; then touch "$D/.done"; rm -f "$D/empty.o"; "$T-gcc" -c -O2 -o "$D/vcrt.o" "$HERE/src/rex64/crt/vcrt.c"; printf 'LIBRARY UCRTBASE.DLL\nEXPORTS\n__processing_throw\n' > "$D/u.d"; "$T-dlltool" -d "$D/u.d" -l "$D/u.a"; fi      # (nearly all of it is in UCRTBASE.DLL: forwards)
     if [ ! -f "$D/.done" ]; then
         for f in "$S"/*.c; do b="$(basename "$f" .c)"; case "$b" in except_i386|except_arm*|crt_*|onexit|iob) continue;; esac; nice "$T-gcc" -c $FL $UC -D_MSVCR_VER=$MV $INC -I"$S" -o "$D/$b.o" "$f" || exit 1; done; touch "$D/.done"
     fi
@@ -37,6 +37,6 @@ for l in open(sys.argv[1], encoding='latin1'):
 open(sys.argv[2], 'w').write('\n'.join(o) + '\n'); print('  %s: %d functions, not there: %d %s' % (sys.argv[3], len(o) - 2, len(no), ' '.join(no[:12])))
 PY
     F="$(echo "$N" | tr a-z A-Z | cut -c1-8).DLL"; [ "$N" != vcruntime140 ] || F=VCRT140.DLL
-    "$T-gcc" -shared -nostdlib -s -Wl,--gc-sections -Wl,-e,DllMain -Wl,--image-base,0x$(case $N in msvcrt) echo 11000000;; ucrtbase) echo 11200000;; *) echo 11400000;; esac) -o "$OUT/$F" "$D"/*.o "$B/dbg.o" "$D/x.def" "$B/we_exception.o" "$B/we_setjmp.o" "$B/libmusl.a" "$O/libKERNEL32.a" "$O/libNTDLL.a" "$O/libUSER32.a" "$O/libADVAPI32.a" -lgcc
+    "$T-gcc" -shared -nostdlib -s -Wl,--gc-sections -Wl,-e,DllMain -Wl,--image-base,0x$(case $N in msvcrt) echo 11000000;; ucrtbase) echo 11200000;; *) echo 11400000;; esac) -o "$OUT/$F" "$D"/*.o "$B/dbg.o" "$D/x.def" "$B/we_exception.o" "$B/we_setjmp.o" "$B/libmusl.a" "$O/libKERNEL32.a" "$O/libNTDLL.a" "$O/libUSER32.a" "$O/libADVAPI32.a" $([ ! -f "$D/u.a" ] || echo "$D/u.a") -lgcc
     ls -l "$OUT/$F"
 done

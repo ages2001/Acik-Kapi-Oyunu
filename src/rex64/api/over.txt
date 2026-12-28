@@ -41,7 +41,23 @@ $SDD cB16;ds
 $SID cB16;ds
 $GBD ddddps
 $GSI dNdd
+[NTDLL]
+RtlNtStatusToDosError l
+RtlAllocateHeap =KERNEL32.HeapAlloc
+RtlReAllocateHeap =KERNEL32.HeapReAlloc
+RtlFreeHeap =KERNEL32.HeapFree
+RtlSizeHeap =KERNEL32.HeapSize
 [KERNEL32]
+WakeByAddressAll p
+WakeByAddressSingle p
+PathCchCanonicalize ppp
+PathCchCanonicalizeEx pppl
+PathCchCombine pppp
+PathCchCombineEx ppppl
+PathCchRemoveFileSpec pp
+PathCchSkipRoot pH
+PathCchAddBackslash pp
+PathCchAppend ppp
 CreateFileA pll{<SA}lll
 CreateFileW pll{<SA}lll
 CreateDirectoryA p{<SA}
@@ -447,6 +463,9 @@ IsDestinationReachableW pp
 * !
 [UXTHEME]
 * !
+BeginPanningFeedback l
+EndPanningFeedback ll
+UpdatePanningFeedback llll
 [DWMAPI]
 * !
 [DBGHELP]

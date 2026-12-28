@@ -95,6 +95,8 @@ EXP DWORD WINAPI GetActiveProcessorCount(WORD g) { SYSTEM_INFO s; if (g && g != 
 EXP DWORD WINAPI GetMaximumProcessorCount(WORD g) { return GetActiveProcessorCount(g); }
 EXP ULONGLONG WINAPI GetEnabledXStateFeatures(void) { return 3; }
 
+/* (as exact as the counter of the system's clock is: no Windows this is for has a finer one that stops while it sleeps) */
+BOOL WINAPI QueryUnbiasedInterruptTime(PULONGLONG); EXP void WINAPI QueryUnbiasedInterruptTimePrecise(PULONGLONG t) { if (!QueryUnbiasedInterruptTime(t)) *t = GetTickCount64() * 10000; }
 #include "heap.c"
 #include "strings.c"
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) { InitializeCriticalSectionAndSpinCount(&tcs, 0); InitializeCriticalSectionAndSpinCount(&hcs, 0); } if (why == 3) fls_end(); return 1; }

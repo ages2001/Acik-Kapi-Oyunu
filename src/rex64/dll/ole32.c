@@ -67,4 +67,92 @@ EXP HRESULT WINAPI PropVariantClear(PROPVARIANT *v)
     for (i = 0; i < sizeof *v; i++) ((u8*)v)[i] = 0; return S_OK;
 }
 EXP HRESULT WINAPI FreePropVariantArray(ULONG n, PROPVARIANT *v) { ULONG i; for (i = 0; i < n; i++) PropVariantClear(&v[i]); return S_OK; }
+/* ==== the part of COMBASE.DLL ==== */
+EXP HRESULT WINAPI CoGetApartmentType(APTTYPE *t, APTTYPEQUALIFIER *q) { u64 n = cnt(); if (!t || !q) return E_INVALIDARG; *q = 0; if (!n) { *t = APTTYPE_CURRENT; return CO_E_NOTINITIALIZED; } *t = n >> 32 ? APTTYPE_STA : APTTYPE_MTA; return S_OK; }
+/* (there is no apartment that could go away: COM objects here are 64-bit code of this process only) */
+EXP HRESULT WINAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE *k) { static LONG n; if (!k) return E_INVALIDARG; *k = (CO_MTA_USAGE_COOKIE)(u64)(u32)InterlockedIncrement(&n); return S_OK; }
+EXP HRESULT WINAPI CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE k) { return S_OK; }
+EXP HRESULT WINAPI RoInitialize(int t) { return CoInitializeEx(0, t ? 0 : 2); }
+EXP void WINAPI RoUninitialize(void) { CoUninitialize(); }
+typedef struct { u32 fl, len; void *pad; WCHAR *buf; } HSTX;    /* what a program keeps itself for a "reference": HSTRING_HEADER, 24 bytes */
+#define HS(h) ((HSTX*)(h))
+EXP HRESULT WINAPI WindowsCreateStringReference(const WCHAR *s, u32 n, void *hd, void **o) { HSTX *h = hd; if (!o || !hd) return E_INVALIDARG; *o = 0; if (!s && n) return E_POINTER; if (n && s[n]) return E_INVALIDARG; h->fl = 1; h->len = n; h->pad = 0; h->buf = (WCHAR*)s; if (n) *o = h; return S_OK; }
+typedef struct { HSTX h; LONG refs; WCHAR t[1]; } HREAL;
+EXP HRESULT WINAPI WindowsCreateString(const WCHAR *s, u32 n, void **o)
+{
+    HREAL *r; if (!o) return E_INVALIDARG; *o = 0; if (!n) return S_OK; if (!s) return E_POINTER; if (n > 0x3ffffff0) return E_OUTOFMEMORY; r = CoTaskMemAlloc(sizeof *r + 2 * n); if (!r) return E_OUTOFMEMORY;
+    r->h.fl = 0; r->h.len = n; r->h.pad = 0; r->h.buf = r->t; r->refs = 1; RtlMoveMemory(r->t, s, 2 * n); r->t[n] = 0; *o = r; return S_OK;
+}
+EXP HRESULT WINAPI WindowsDeleteString(void *h) { if (h && !HS(h)->fl && !InterlockedDecrement(&((HREAL*)h)->refs)) CoTaskMemFree(h); return S_OK; }
+EXP HRESULT WINAPI WindowsDuplicateString(void *h, void **o) { if (!o) return E_INVALIDARG; if (!h) { *o = 0; return S_OK; } if (HS(h)->fl) return WindowsCreateString(HS(h)->buf, HS(h)->len, o); InterlockedIncrement(&((HREAL*)h)->refs); *o = h; return S_OK; }
+EXP u32 WINAPI WindowsGetStringLen(void *h) { return h ? HS(h)->len : 0; }
+EXP const WCHAR *WINAPI WindowsGetStringRawBuffer(void *h, u32 *n) { if (n) *n = h ? HS(h)->len : 0; return h ? HS(h)->buf : L""; }
+EXP BOOL WINAPI WindowsIsStringEmpty(void *h) { return !h || !HS(h)->len; }
+EXP HRESULT WINAPI WindowsStringHasEmbeddedNull(void *h, BOOL *b) { u32 i; if (!b) return E_INVALIDARG; *b = 0; if (h) for (i = 0; i < HS(h)->len; i++) if (!HS(h)->buf[i]) *b = 1; return S_OK; }
+EXP HRESULT WINAPI WindowsCompareStringOrdinal(void *a, void *b, INT *r) { u32 i, x, y; const WCHAR *p = WindowsGetStringRawBuffer(a, &x), *q = WindowsGetStringRawBuffer(b, &y); if (!r) return E_INVALIDARG; for (i = 0; i < x && i < y && p[i] == q[i]; i++) ; *r = i < x && i < y ? (p[i] < q[i] ? -1 : 1) : x == y ? 0 : x < y ? -1 : 1; return S_OK; }
+/* classes of WinRT: no Windows this is for has any */
+static void noclass(const char *f, void *n) { char b[90]; u32 i, l; const WCHAR *w = WindowsGetStringRawBuffer(n, &l); for (i = 0; f[i]; i++) b[i] = f[i]; { u32 k = 0; for (; k < l && i < 88; k++) b[i++] = (char)w[k]; } b[i] = 0; RexTrace(b, 0); }
+EXP HRESULT WINAPI RoGetActivationFactory(void *n, REFIID i, void **o) { noclass("RoGetActivationFactory: not there: ", n); if (o) *o = 0; return o ? REGDB_E_CLASSNOTREG : E_INVALIDARG; }
+EXP HRESULT WINAPI RoActivateInstance(void *n, void **o) { noclass("RoActivateInstance: not there: ", n); if (o) *o = 0; return o ? REGDB_E_CLASSNOTREG : E_INVALIDARG; }
+/* the marshaler of objects that may be used by every thread: within this process the pointer itself is handed over */
+static const GUID iunk = { 0, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, imar = { 3, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, ifree = { 0x33a, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, iagile = { 0x94ea2b94, 0xe9cc, 0x49e0, { 0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90 } }, iaref = { 0xc03f6a43, 0x65a4, 0x9818, { 0x98, 0x7e, 0xe0, 0xb8, 0x10, 0xd2, 0xa6, 0xf2 } };
+typedef struct { const IUnknownVtbl *v; const IMarshalVtbl *m; LONG refs; IUnknown *outer; } FTM;
+#define F_(p) ((FTM*)((u8*)(p) - 8))
+static HRESULT WINAPI fi_qi(IUnknown *t, REFIID i, void **o) { FTM *f = (FTM*)t; if (!o) return E_POINTER; if (IsEqualGUID_(i, &iunk)) { *o = t; InterlockedIncrement(&f->refs); return S_OK; } if (IsEqualGUID_(i, &imar)) { *o = &f->m; f->outer->lpVtbl->AddRef(f->outer); return S_OK; } *o = 0; return E_NOINTERFACE; }
+static ULONG WINAPI fi_add(IUnknown *t) { return InterlockedIncrement(&((FTM*)t)->refs); }
+static ULONG WINAPI fi_rel(IUnknown *t) { ULONG r = InterlockedDecrement(&((FTM*)t)->refs); if (!r) CoTaskMemFree(t); return r; }
+static const IUnknownVtbl fi = { fi_qi, fi_add, fi_rel };
+static HRESULT WINAPI fm_qi(IMarshal *t, REFIID i, void **o) { return F_(t)->outer->lpVtbl->QueryInterface(F_(t)->outer, i, o); }
+static ULONG WINAPI fm_add(IMarshal *t) { return F_(t)->outer->lpVtbl->AddRef(F_(t)->outer); }
+static ULONG WINAPI fm_rel(IMarshal *t) { return F_(t)->outer->lpVtbl->Release(F_(t)->outer); }
+static HRESULT WINAPI fm_cls(IMarshal *t, REFIID i, void *p, DWORD x, void *y, DWORD fl, CLSID *c) { if (!c) return E_POINTER; if (x != MSHCTX_INPROC && x != MSHCTX_CROSSCTX) return E_NOTIMPL; *c = ifree; return S_OK; }
+static HRESULT WINAPI fm_max(IMarshal *t, REFIID i, void *p, DWORD x, void *y, DWORD fl, DWORD *n) { if (!n) return E_POINTER; if (x != MSHCTX_INPROC && x != MSHCTX_CROSSCTX) return E_NOTIMPL; *n = 16; return S_OK; }
+static HRESULT WINAPI fm_mar(IMarshal *t, IStream *s, REFIID i, void *p, DWORD x, void *y, DWORD fl) { u64 d[2]; HRESULT r; IUnknown *u = p; if (!s) return E_POINTER; if (x != MSHCTX_INPROC && x != MSHCTX_CROSSCTX) return E_NOTIMPL; r = u ? u->lpVtbl->QueryInterface(u, i, (void**)&d[0]) : fm_qi(t, i, (void**)&d[0]); if (r) return r; d[1] = fl; r = s->lpVtbl->Write(s, d, 16, 0); if (r) ((IUnknown*)d[0])->lpVtbl->Release((IUnknown*)d[0]); return r; }
+static HRESULT WINAPI fm_un(IMarshal *t, IStream *s, REFIID i, void **o) { u64 d[2]; ULONG n = 0; HRESULT r; IUnknown *u; if (!o || !s) return E_POINTER; *o = 0; r = s->lpVtbl->Read(s, d, 16, &n); if (r || n != 16) return r < 0 ? r : STG_E_READFAULT; u = (IUnknown*)d[0]; r = u->lpVtbl->QueryInterface(u, i, o); if (d[1] == MSHLFLAGS_NORMAL) u->lpVtbl->Release(u); return r; }
+static HRESULT WINAPI fm_drop(IMarshal *t, IStream *s) { u64 d[2]; ULONG n = 0; HRESULT r; if (!s) return E_POINTER; r = s->lpVtbl->Read(s, d, 16, &n); if (r || n != 16) return r < 0 ? r : STG_E_READFAULT; ((IUnknown*)d[0])->lpVtbl->Release((IUnknown*)d[0]); return S_OK; }
+static HRESULT WINAPI fm_dis(IMarshal *t, DWORD x) { return S_OK; }
+static const IMarshalVtbl fm = { fm_qi, fm_add, fm_rel, fm_cls, fm_max, fm_mar, fm_un, fm_drop, fm_dis };
+EXP HRESULT WINAPI CoCreateFreeThreadedMarshaler(IUnknown *outer, IUnknown **o) { FTM *f; if (!o) return E_POINTER; *o = 0; f = CoTaskMemAlloc(sizeof *f); if (!f) return E_OUTOFMEMORY; f->v = &fi; f->m = &fm; f->refs = 1; f->outer = outer ? outer : (IUnknown*)f; *o = (IUnknown*)f; return S_OK; }
+/* an "agile reference": only for objects that say that every thread may use them (IAgileObject); the others would need a proxy: refused */
+typedef struct { const void **v; LONG refs; IUnknown *u; } AGR;
+static HRESULT WINAPI ar_qi(AGR *t, REFIID i, void **o) { if (!o) return E_POINTER; if (IsEqualGUID_(i, &iunk) || IsEqualGUID_(i, &iaref) || IsEqualGUID_(i, &iagile)) { *o = t; InterlockedIncrement(&t->refs); return S_OK; } *o = 0; return E_NOINTERFACE; }
+static ULONG WINAPI ar_add(AGR *t) { return InterlockedIncrement(&t->refs); }
+static ULONG WINAPI ar_rel(AGR *t) { ULONG r = InterlockedDecrement(&t->refs); if (!r) { t->u->lpVtbl->Release(t->u); CoTaskMemFree(t); } return r; }
+static HRESULT WINAPI ar_get(AGR *t, REFIID i, void **o) { return t->u->lpVtbl->QueryInterface(t->u, i, o); }
+static const void *av[] = { ar_qi, ar_add, ar_rel, ar_get };
+EXP HRESULT WINAPI RoGetAgileReference(int opt, REFIID i, IUnknown *u, void **o)
+{
+    AGR *a; IUnknown *x; HRESULT r; if (!o || !u) return E_INVALIDARG; *o = 0; if (u->lpVtbl->QueryInterface(u, &iagile, (void**)&x)) { RexTrace("RoGetAgileReference: an object of one thread only: refused", *(u32*)i); return E_NOTIMPL; } x->lpVtbl->Release(x);
+    if ((r = u->lpVtbl->QueryInterface(u, i, (void**)&x)) != 0) return r; a = CoTaskMemAlloc(sizeof *a); if (!a) { x->lpVtbl->Release(x); return E_OUTOFMEMORY; } a->v = av; a->refs = 1; a->u = x; *o = a; return S_OK;
+}
+EXP HRESULT WINAPI CoAllowSetForegroundWindow(IUnknown *u, void *r) { return E_NOTIMPL; }
+EXP HRESULT WINAPI CoGetCallerTID(DWORD *t) { if (t) *t = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI CoRegisterChannelHook(REFGUID g, IChannelHook *h) { return E_NOTIMPL; }
+EXP HRESULT WINAPI StgCreateStorageEx(const WCHAR *n, DWORD m, DWORD f, DWORD a, STGOPTIONS *o, PSECURITY_DESCRIPTOR s, REFIID i, void **r) { if (r) *r = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI OleQueryLinkFromData(IDataObject *d) { return S_FALSE; }
+EXP HANDLE WINAPI OleDuplicateData(HANDLE h, CLIPFORMAT f, UINT fl) { SIZE_T n; HGLOBAL g; void *p, *q; if (f == CF_BITMAP || f == CF_PALETTE || f == CF_METAFILEPICT || f == CF_ENHMETAFILE) return 0; if (!h || !(n = GlobalSize(h)) || !(g = GlobalAlloc(fl ? fl : GMEM_MOVEABLE, n))) return 0; p = GlobalLock(h); q = GlobalLock(g); if (p && q) RtlMoveMemory(q, p, n); if (p) GlobalUnlock(h); if (q) GlobalUnlock(g); if (!p || !q) { GlobalFree(g); return 0; } return g; }
+/* a stream in global memory */
+typedef struct { LONG refs; HGLOBAL g; int del; u64 size; CRITICAL_SECTION cs; } GM; typedef struct { const IStreamVtbl *v; LONG refs; GM *m; u64 pos; } GS;
+static const GUID istm = { 0xC, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, iseq = { 0x0c733a30, 0x2a1c, 0x11ce, { 0xad, 0xe5, 0, 0xaa, 0, 0x44, 0x77, 0x3d } };
+static HRESULT WINAPI g_qi(IStream *t, REFIID i, void **o) { if (!o) return E_POINTER; if (IsEqualGUID_(i, &iunk) || IsEqualGUID_(i, &istm) || IsEqualGUID_(i, &iseq)) { *o = t; InterlockedIncrement(&((GS*)t)->refs); return S_OK; } *o = 0; return E_NOINTERFACE; }
+static ULONG WINAPI g_add(IStream *t) { return InterlockedIncrement(&((GS*)t)->refs); }
+static ULONG WINAPI g_rel(IStream *t) { GS *s = (GS*)t; GM *m = s->m; ULONG r = InterlockedDecrement(&s->refs); if (!r) { if (!InterlockedDecrement(&m->refs)) { if (m->del) GlobalFree(m->g); DeleteCriticalSection(&m->cs); CoTaskMemFree(m); } CoTaskMemFree(s); } return r; }
+static HRESULT WINAPI g_read(IStream *t, void *p, ULONG n, ULONG *got) { GS *s = (GS*)t; u8 *b; if (got) *got = 0; if (!p) return STG_E_INVALIDPOINTER; EnterCriticalSection(&s->m->cs); if (s->pos >= s->m->size) n = 0; else if (n > s->m->size - s->pos) n = (ULONG)(s->m->size - s->pos); if (n) { b = GlobalLock(s->m->g); if (!b) { LeaveCriticalSection(&s->m->cs); return STG_E_READFAULT; } RtlMoveMemory(p, b + s->pos, n); GlobalUnlock(s->m->g); s->pos += n; } LeaveCriticalSection(&s->m->cs); if (got) *got = n; return S_OK; }
+static HRESULT g_grow(GM *m, u64 z) { HGLOBAL g; if (z > 0x7fff0000) return STG_E_MEDIUMFULL; if (z > GlobalSize(m->g)) { g = GlobalReAlloc(m->g, z + z / 4, GMEM_MOVEABLE | GMEM_ZEROINIT); if (!g) return STG_E_MEDIUMFULL; m->g = g; } m->size = z; return S_OK; }
+static HRESULT WINAPI g_write(IStream *t, const void *p, ULONG n, ULONG *got) { GS *s = (GS*)t; u8 *b; HRESULT r = S_OK; if (got) *got = 0; if (!p) return STG_E_INVALIDPOINTER; EnterCriticalSection(&s->m->cs); if (n && s->pos + n > s->m->size) r = g_grow(s->m, s->pos + n); if (!r && n) { b = GlobalLock(s->m->g); if (b) { RtlMoveMemory(b + s->pos, p, n); GlobalUnlock(s->m->g); s->pos += n; if (got) *got = n; } else r = STG_E_WRITEFAULT; } LeaveCriticalSection(&s->m->cs); return r; }
+static HRESULT WINAPI g_seek(IStream *t, LARGE_INTEGER d, DWORD w, ULARGE_INTEGER *o) { GS *s = (GS*)t; long long x; if (w > 2) return STG_E_INVALIDFUNCTION; x = (w == 0 ? 0 : w == 1 ? (long long)s->pos : (long long)s->m->size) + d.QuadPart; if (x < 0) return STG_E_INVALIDFUNCTION; s->pos = x; if (o) o->QuadPart = x; return S_OK; }
+static HRESULT WINAPI g_size(IStream *t, ULARGE_INTEGER z) { GS *s = (GS*)t; HRESULT r; EnterCriticalSection(&s->m->cs); r = g_grow(s->m, z.QuadPart); LeaveCriticalSection(&s->m->cs); return r; }
+static HRESULT WINAPI g_copy(IStream *t, IStream *d, ULARGE_INTEGER n, ULARGE_INTEGER *a, ULARGE_INTEGER *b) { u8 x[1024]; u64 i = 0, k = 0; HRESULT r = S_OK; if (!d) return STG_E_INVALIDPOINTER; while (i < n.QuadPart) { ULONG g, w = 0, z = n.QuadPart - i > sizeof x ? sizeof x : (ULONG)(n.QuadPart - i); if ((r = g_read(t, x, z, &g)) || !g) break; i += g; r = d->lpVtbl->Write(d, x, g, &w); k += w; if (r || w != g) break; } if (a) a->QuadPart = i; if (b) b->QuadPart = k; return r; }
+static HRESULT WINAPI g_com(IStream *t, DWORD f) { return S_OK; } static HRESULT WINAPI g_rev(IStream *t) { return S_OK; }
+static HRESULT WINAPI g_lock(IStream *t, ULARGE_INTEGER a, ULARGE_INTEGER b, DWORD k) { return STG_E_INVALIDFUNCTION; }
+static HRESULT WINAPI g_stat(IStream *t, STATSTG *s, DWORD f) { if (!s) return STG_E_INVALIDPOINTER; RtlZeroMemory(s, sizeof *s); s->type = STGTY_STREAM; s->cbSize.QuadPart = ((GS*)t)->m->size; return S_OK; }
+static HRESULT WINAPI g_clone(IStream *t, IStream **o);
+static const IStreamVtbl gv = { g_qi, g_add, g_rel, g_read, g_write, g_seek, g_size, g_copy, g_com, g_rev, g_lock, g_lock, g_stat, g_clone };
+static HRESULT WINAPI g_clone(IStream *t, IStream **o) { GS *s; if (!o) return STG_E_INVALIDPOINTER; *o = 0; s = CoTaskMemAlloc(sizeof *s); if (!s) return E_OUTOFMEMORY; *s = *(GS*)t; s->refs = 1; InterlockedIncrement(&s->m->refs); *o = (IStream*)s; return S_OK; }
+EXP HRESULT WINAPI CreateStreamOnHGlobal(HGLOBAL g, BOOL del, IStream **o)
+{
+    GS *s; GM *m; if (!o) return E_INVALIDARG; *o = 0; s = CoTaskMemAlloc(sizeof *s); m = CoTaskMemAlloc(sizeof *m); if (!s || !m) { CoTaskMemFree(s); CoTaskMemFree(m); return E_OUTOFMEMORY; }
+    m->refs = 1; m->del = del; m->size = g ? GlobalSize(g) : 0; m->g = g ? g : GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, 16); if (!m->g) { CoTaskMemFree(s); CoTaskMemFree(m); return E_OUTOFMEMORY; } InitializeCriticalSectionAndSpinCount(&m->cs, 0); s->v = &gv; s->refs = 1; s->m = m; s->pos = 0; *o = (IStream*)s; return S_OK;
+}
+EXP HRESULT WINAPI GetHGlobalFromStream(IStream *t, HGLOBAL *g) { if (!t || !g || (const void*)t->lpVtbl != &gv) return E_INVALIDARG; *g = ((GS*)t)->m->g; return S_OK; }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }

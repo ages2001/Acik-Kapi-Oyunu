@@ -13,7 +13,9 @@ DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200
         ('SHELL32', 'SHELL32.DLL', 0x10800000), ('VERSION', 'VERSION.DLL', 0x10900000), ('WINMM', 'WINMM.DLL', 0x10940000), ('COMDLG32', 'COMDLG32.DLL', 0x10980000), ('WS2_32', 'WS2_32.DLL', 0x109C0000),
         ('IMM32', 'IMM32.DLL', 0x10A00000), ('MSIMG32', 'MSIMG32.DLL', 0x10A40000), ('PSAPI', 'PSAPI.DLL', 0x10A80000), ('OLEAUT32', 'OLEAUT32.DLL', 0x10AC0000), ('OLE32', 'OLE32.DLL', 0x10AE0000),
         ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000),
-        ('WINSPOOL', 'WINSPOOL.DLL', 0x10C40000), ('IPHLPAPI', 'IPHLPAPI.DLL', 0x10C80000), ('OLEACC', 'OLEACC.DLL', 0x10CC0000), ('SETUPAPI', 'SETUPAPI.DLL', 0x10D00000), ('MPR', 'MPR.DLL', 0x10D80000), ('GDIPLUS', 'GDIPLUS.DLL', 0x10DC0000), ('OLEDLG', 'OLEDLG.DLL', 0x10E40000), ('TDH', 'TDH.DLL', 0x10E80000), ('HHCTRL', 'HHCTRL.OCX', 0x10EC0000)]
+        ('WINSPOOL', 'WINSPOOL.DLL', 0x10C40000), ('IPHLPAPI', 'IPHLPAPI.DLL', 0x10C80000), ('OLEACC', 'OLEACC.DLL', 0x10CC0000), ('SETUPAPI', 'SETUPAPI.DLL', 0x10D00000), ('MPR', 'MPR.DLL', 0x10D80000), ('GDIPLUS', 'GDIPLUS.DLL', 0x10DC0000), ('OLEDLG', 'OLEDLG.DLL', 0x10E40000), ('TDH', 'TDH.DLL', 0x10E80000), ('HHCTRL', 'HHCTRL.OCX', 0x10EC0000),
+        ('RPCRT4', 'RPCRT4.DLL', 0x10F00000), ('PROPSYS', 'PROPSYS.DLL', 0x10F10000), ('BCRYPT', 'BCRYPT.DLL', 0x10F20000), ('BCRYPTPR', 'BCRYPTPR.DLL', 0x10F30000), ('WSOCK32', 'WSOCK32.DLL', 0x10F40000), ('KTMW32', 'KTMW32.DLL', 0x10F50000), ('WINCODEC', 'WINCODEC.DLL', 0x10F60000), ('UIAUTCOR', 'UIAUTCOR.DLL', 0x10F70000), ('CFGMGR32', 'CFGMGR32.DLL', 0x10F80000), ('USERENV', 'USERENV.DLL', 0x10F90000), ('WTSAPI32', 'WTSAPI32.DLL', 0x10FA0000), ('SECUR32', 'SECUR32.DLL', 0x10FB0000), ('DNSAPI', 'DNSAPI.DLL', 0x10FC0000), ('AVRT', 'AVRT.DLL', 0x10FD0000), ('DHCPCSVC', 'DHCPCSVC.DLL', 0x10FE0000), ('HID', 'HID.DLL', 0x10FF0000),
+        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000)]
 OWN = {'OLEAUT32', 'OLE32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
@@ -71,7 +73,8 @@ def main():
         if k not in idx: idx[k] = len(tab); tab.append((n, sig, dn))
         return idx[k]
     for i, (d, f, b) in enumerate(DLLS):
-        for n in api[d]: where.setdefault(n, (i, api[d][n][0]))
+        for n in api[d]:
+            if api[d][n][0][:1] != '=': where.setdefault(n, (i, api[d][n][0]))
     used = set()
     for i, (d, f, b) in enumerate(DLLS):
         und, df, ex = comp[d]; lst = dict(api[d])
@@ -85,6 +88,7 @@ def main():
         for n in sorted(lst):
             sig, o = lst[n]; od = ' @%d' % o if o else ''
             if n in ex: de.append('"%s"%s%s' % (n, od, ' DATA' if n == 'RexBuild' else '')); continue
+            if sig[:1] == '=': de.append('"%s"=%s%s' % (n, sig[1:], od)); continue
             if n in FWD and d != 'NTDLL': de.append('"%s"=NTDLL.%s%s' % (n, FWD[n], od)); continue
             if n in sysf: used.add(n)
             elif sig == '-' and False: pass

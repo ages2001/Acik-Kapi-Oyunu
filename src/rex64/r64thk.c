@@ -131,6 +131,9 @@ static u32 refusal(API *a)
 {
     const char *d = r64_dlls[a->dll], *n = a->name; if (!xicmp(d, "IPHLPAPI.DLL") || !xicmp(d, "MPR.DLL") || !xicmp(d, "TDH.DLL")) return !xcmp(n, "Icmp", 4) ? 0 : ERROR_CALL_NOT_IMPLEMENTED;
     if (!xicmp(d, "GDIPLUS.DLL")) return 6; if (!xicmp(d, "OLEACC.DLL") || !xicmp(d, "DWMAPI.DLL") || !xicmp(d, "UXTHEME.DLL")) return 0x80004001u; if (!xicmp(d, "SETUPAPI.DLL")) return !xcmp(n, "CM_", 3) ? 0x20 : 0;
+    { static const struct { const char *d; u32 e; } t[] = { { "BCRYPT.DLL", 0xC00000BBu }, { "CFGMGR32.DLL", 0x20 }, { "DNSAPI.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "DHCPCSVC.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "NETAPI32.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "NCRYPT.DLL", 0x80090029u },
+        { "CREDUI.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "URLMON.DLL", 0x80004001u } }; u32 i; for (i = 0; i < sizeof t / sizeof *t; i++) if (!xicmp(d, t[i].d)) return t[i].e; }
+    if (!xicmp(d, "SECUR32.DLL") && !xcmp(n, "Lsa", 3)) return 0xC0000002u; if (!xicmp(d, "USERENV.DLL") && (!xcmp(n, "Derive", 6) || n[3] == 'A' || !xcmp(n, "CreateApp", 9) || !xcmp(n, "DeleteApp", 9))) return 0x80004001u; if (!xcmp(n, "PathCch", 7)) return 0x80004001u;
     if (!xicmp(d, "WS2_32.DLL")) return 0xffffffffu;
     if (!xicmp(d, "NTDLL.DLL") && (n[0] == 'N' || n[0] == 'Z') && (n[1] == 't' || n[1] == 'w')) return 0xC0000002u; if (!xicmp(d, "ADVAPI32.DLL") && !xcmp(n, "Reg", 3) && n[3] >= 'A' && n[3] <= 'Z' && xcmp(n, "RegisterEv", 10) && xcmp(n, "RegisterSe", 10)) return ERROR_CALL_NOT_IMPLEMENTED;
     if (!xicmp(d, "SHELL32.DLL") && (!xcmp(n, "SHCreate", 8) || !xcmp(n, "SHGetKnown", 10) || !xcmp(n, "SHGetMalloc", 12) || !xcmp(n, "SHGetDesktopFolder", 19) || !xcmp(n, "SHBind", 6) || !xcmp(n, "SHParse", 7) || !xcmp(n, "DllGetClass", 11))) return 0x80004001u; return 0;

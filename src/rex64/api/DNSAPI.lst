@@ -1,0 +1,9 @@
+; DNSAPI.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+DnsQuery_A !pllppp
+DnsQuery_W !pllppp
+DnsQuery_UTF8 !pllppp
+DnsQueryEx !ppp
+DnsQueryConfig !lllpppp
+DnsFree !pl
+DnsRecordListFree !pl
+DnsFlushResolverCache !-

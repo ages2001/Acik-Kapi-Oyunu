@@ -21,9 +21,9 @@ static u32 W32(const u8 *p) { return *(const u32*)p; }
 /* names longer than 8.3 as they are called in the folder SYSTEM64 */
 static const struct { const char *l, *s; } shortn[] = {
     { "VCRUNTIME140.DLL", "VCRT140.DLL" }, { "VCRUNTIME140_1.DLL", "VCRT1401.DLL" }, { "WINSPOOL.DRV", "WINSPOOL.DLL" }, { "MSVCP140_1.DLL", "MSVCP141.DLL" }, { "MSVCP140_2.DLL", "MSVCP142.DLL" },
-    { "KERNELBASE.DLL", "KERNEL32.DLL" }, { "WINDOWSCODECS.DLL", "WINCODEC.DLL" }, { "API-MS-WIN.DLL", "KERNEL32.DLL" }, { 0, 0 } };
+    { "KERNELBASE.DLL", "KERNEL32.DLL" }, { "WINDOWSCODECS.DLL", "WINCODEC.DLL" }, { "BCRYPTPRIMITIVES.DLL", "BCRYPTPR.DLL" }, { "COMBASE.DLL", "OLE32.DLL" }, { "UIAUTOMATIONCORE.DLL", "UIAUTCOR.DLL" }, { "PATHCCH.DLL", "KERNEL32.DLL" }, { "API-MS-WIN.DLL", "KERNEL32.DLL" }, { 0, 0 } };
 /* API sets: where their functions are looked for, one after the other */
-static const char *const apiset[] = { "KERNEL32.DLL", "NTDLL.DLL", "UCRTBASE.DLL", "ADVAPI32.DLL", "USER32.DLL", "GDI32.DLL", "OLE32.DLL", "SHLWAPI.DLL", "SHELL32.DLL", "WINMM.DLL", "VERSION.DLL", 0 };
+static const char *const apiset[] = { "KERNEL32.DLL", "NTDLL.DLL", "UCRTBASE.DLL", "ADVAPI32.DLL", "USER32.DLL", "GDI32.DLL", "OLE32.DLL", "SHLWAPI.DLL", "SHELL32.DLL", "WINMM.DLL", "VERSION.DLL", "SHCORE.DLL", 0 };
 
 static void upname(char *d, const WCHAR *p)                     /* the file's name, upper case, with .DLL when it has no extension */
 {

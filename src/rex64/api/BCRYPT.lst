@@ -1,0 +1,27 @@
+; BCRYPT.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+BCryptOpenAlgorithmProvider Hppl
+BCryptCloseAlgorithmProvider pl
+BCryptGenRandom ppll
+BCryptGetProperty ppplpl
+BCryptSetProperty ppppll
+BCryptCreateHash pHplpll
+BCryptDuplicateHash pHpll
+BCryptHashData ppll
+BCryptFinishHash ppll
+BCryptDestroyHash p
+BCryptHash pplplpl
+BCryptGenerateSymmetricKey !pHplpll
+BCryptImportKey !pppHplpll
+BCryptImportKeyPair !pppHpll
+BCryptGenerateKeyPair !pHll
+BCryptFinalizeKeyPair !pl
+BCryptExportKey !pppplpl
+BCryptDestroyKey !p
+BCryptEncrypt !pplpplplpl
+BCryptDecrypt !pplpplplpl
+BCryptSignHash !ppplplpl
+BCryptVerifySignature !ppplpll
+BCryptSecretAgreement !ppHl
+BCryptDeriveKey !pppplpl
+BCryptDestroySecret !p
+BCryptDeriveKeyPBKDF2 !pplplqpll

@@ -112,15 +112,16 @@ typedef struct OV { struct OV *next; u64 at; OVERLAPPED o; int busy; } OV;
 static OV *ovs; static CRITICAL_SECTION ov_cs; static int ov_init;
 static void ov_lock(void) { if (!ov_init) { InitializeCriticalSection(&ov_cs); ov_init = 1; } EnterCriticalSection(&ov_cs); }
 /* an OVERLAPPED of the program: Windows works with one of ours, which has to stay where it is until the operation is over */
-OVERLAPPED *ov_begin(u64 at)
+static OVERLAPPED *ov_new(u64 at, int whole)
 {
     OV *o; u8 *p = (u8*)h32(at); if (!at) return 0;
     ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ;
     if (!o) for (o = ovs; o && o->at; o = o->next) ;
     if (!o) { o = xalloc(sizeof *o); if (!o) { LeaveCriticalSection(&ov_cs); return 0; } o->next = ovs; ovs = o; }
-    o->at = at; o->o.Internal = 0x103; o->o.InternalHigh = 0; o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); o->busy = 1; *(u64*)p = 0x103; *(u64*)(p + 8) = 0;
+    o->at = at; o->o.Internal = 0x103; o->o.InternalHigh = 0; if (whole) { o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); } o->busy = 1; *(u64*)p = 0x103; *(u64*)(p + 8) = 0;
     LeaveCriticalSection(&ov_cs); return &o->o;
 }
+OVERLAPPED *ov_begin(u64 at) { return ov_new(at, 1); }
 static void ov_out(OV *o) { u8 *p = (u8*)h32(o->at); *(u64*)(p + 8) = o->o.InternalHigh; *(u64*)p = (u32)o->o.Internal; o->busy = 0; o->at = 0; }
 void ov_sweep(void)                                             /* what is finished becomes visible to the program */
 {
@@ -132,6 +133,10 @@ void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after t
     if (!ok && GetLastError() == ERROR_IO_PENDING) ; else { if (!ok && o->o.Internal == 0x103) o->o.Internal = 0xC0000001u; ov_out(o); }
     LeaveCriticalSection(&ov_cs);
 }
+/* the same for an IO_STATUS_BLOCK of the native functions: its two fields are those an OVERLAPPED begins with */
+u32 *ov_iosb(u64 at) { return (u32*)ov_new(at, 0); }
+void ov_status(u32 *io, u32 st) { OV *o; if (!io) return; o = (OV*)((u8*)io - ((u32)&((OV*)0)->o)); ov_lock(); if (st != 0x103) { if (o->o.Internal == 0x103) o->o.Internal = st; ov_out(o); } LeaveCriticalSection(&ov_cs); }
+u32 *ov_find(u64 at) { OV *o; ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ; LeaveCriticalSection(&ov_cs); return o && at ? (u32*)&o->o : 0; }
 u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->at; if (a) ov_out(o); } LeaveCriticalSection(&ov_cs); return a ? a : (u32)p; }
 #define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
 SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }

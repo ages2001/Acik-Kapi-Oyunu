@@ -1,0 +1,11 @@
+; WTSAPI32.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+WTSRegisterSessionNotification ll
+WTSUnRegisterSessionNotification l
+WTSQuerySessionInformationA !lllpp
+WTSQuerySessionInformationW !lllpp
+WTSEnumerateSessionsA !lllpp
+WTSEnumerateSessionsW !lllpp
+WTSEnumerateProcessesA !lllpp
+WTSEnumerateProcessesW !lllpp
+WTSQueryUserToken !lp
+WTSFreeMemory !p

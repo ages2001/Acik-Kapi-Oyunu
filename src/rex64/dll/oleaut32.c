@@ -114,4 +114,12 @@ EXP HRESULT WINAPI DispCallFunc(void *o, ULONG_PTR at, CALLCONV cc, VARTYPE rt, 
 EXP HRESULT WINAPI LoadRegTypeLib(REFGUID g, WORD a, WORD b, LCID l, ITypeLib **o) { (void)g; (void)a; (void)b; (void)l; if (o) *o = 0; return TYPE_E_LIBNOTREGISTERED; }
 EXP HRESULT WINAPI LoadTypeLib(const OLECHAR *f, ITypeLib **o) { (void)f; if (o) *o = 0; return TYPE_E_CANTLOADLIBRARY; }
 EXP HRESULT WINAPI OleCreateFontIndirect(void *d, REFIID i, void **o) { (void)d; (void)i; if (o) *o = 0; return E_NOTIMPL; }
-int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)why; (void)r; return 1; }
+EXP void WINAPI SetOaNoCache(void) { }
+EXP HRESULT WINAPI CreateStdDispatch(IUnknown *u, void *p, ITypeInfo *i, IUnknown **o) { if (o) *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI DispGetIDsOfNames(ITypeInfo *i, OLECHAR **n, UINT c, DISPID *d) { return i ? i->lpVtbl->GetIDsOfNames(i, n, c, d) : E_INVALIDARG; }
+EXP HRESULT WINAPI OleCreatePropertyFrame(HWND w, UINT x, UINT y, LPCOLESTR c, ULONG n, IUnknown **u, ULONG k, CLSID *q, LCID l, DWORD r, void *v) { return E_NOTIMPL; }
+/* the error object of a thread */
+static DWORD etls = ~0u;
+EXP HRESULT WINAPI SetErrorInfo(ULONG r, IErrorInfo *e) { IErrorInfo *o; if (etls == ~0u) return E_UNEXPECTED; o = TlsGetValue(etls); if (e) e->lpVtbl->AddRef(e); TlsSetValue(etls, e); if (o) o->lpVtbl->Release(o); return S_OK; }
+EXP HRESULT WINAPI GetErrorInfo(ULONG r, IErrorInfo **e) { if (!e || r) return E_INVALIDARG; *e = etls == ~0u ? 0 : TlsGetValue(etls); if (!*e) return S_FALSE; TlsSetValue(etls, 0); return S_OK; }
+int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) etls = TlsAlloc(); return 1; }

@@ -1,0 +1,9 @@
+; NCRYPT.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+NCryptOpenStorageProvider !ppl
+NCryptOpenKey !lppll
+NCryptFreeObject !l
+NCryptSignHash !lpplplpl
+NCryptGetProperty !lpplpl
+NCryptImportKey !llppppll
+NCryptExportKey !llppplpl
+NCryptDeleteKey !ll

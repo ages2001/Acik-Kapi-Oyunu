@@ -15,10 +15,10 @@
 #undef memmove
 #undef memset
 #undef memcmp
-void *memmove(void *d, const void *s, size_t n) { u8 *a = d; const u8 *b = s; if (a > b && a < b + n) { a += n - 1; b += n - 1; __asm__ __volatile__("std; rep; movsb; cld" : "+D"(a), "+S"(b), "+c"(n) : : "memory"); } else { size_t q = n >> 3; __asm__ __volatile__("rep; movsq; movq %3,%%rcx; rep; movsb" : "+D"(a), "+S"(b), "+c"(q) : "r"(n & 7) : "memory"); } return d; }
-void *memcpy(void *d, const void *s, size_t n) { return memmove(d, s, n); }
-void *memset(void *d, int v, size_t n) { void *a = d; __asm__ __volatile__("rep; stosb" : "+D"(a), "+c"(n) : "a"(v) : "memory"); return d; }
-int memcmp(const void *a, const void *b, size_t n) { const u8 *x = a, *y = b; for (; n; n--, x++, y++) if (*x != *y) return *x < *y ? -1 : 1; return 0; }
+EXP void *memmove(void *d, const void *s, size_t n) { u8 *a = d; const u8 *b = s; if (a > b && a < b + n) { a += n - 1; b += n - 1; __asm__ __volatile__("std; rep; movsb; cld" : "+D"(a), "+S"(b), "+c"(n) : : "memory"); } else { size_t q = n >> 3; __asm__ __volatile__("rep; movsq; movq %3,%%rcx; rep; movsb" : "+D"(a), "+S"(b), "+c"(q) : "r"(n & 7) : "memory"); } return d; }
+EXP void *memcpy(void *d, const void *s, size_t n) { return memmove(d, s, n); }
+EXP void *memset(void *d, int v, size_t n) { void *a = d; __asm__ __volatile__("rep; stosb" : "+D"(a), "+c"(n) : "a"(v) : "memory"); return d; }
+EXP int memcmp(const void *a, const void *b, size_t n) { const u8 *x = a, *y = b; for (; n; n--, x++, y++) if (*x != *y) return *x < *y ? -1 : 1; return 0; }
 #undef RtlMoveMemory
 #undef RtlCopyMemory
 #undef RtlFillMemory
@@ -400,6 +400,52 @@ EXP void WINAPI RtlClearAllBits(BM *b) { RtlClearBits(b, 0, b->SizeOfBitMap); }
 EXP void WINAPI RtlSetAllBits(BM *b) { RtlSetBits(b, 0, b->SizeOfBitMap); }
 EXP BOOLEAN WINAPI RtlAreBitsSet(BM *b, ULONG i, ULONG n) { if (!n || i + n > b->SizeOfBitMap) return 0; for (; n--; i++) if (!(b->Buffer[i >> 5] >> (i & 31) & 1)) return 0; return 1; }
 EXP BOOLEAN WINAPI RtlAreBitsClear(BM *b, ULONG i, ULONG n) { if (!n || i + n > b->SizeOfBitMap) return 0; for (; n--; i++) if (b->Buffer[i >> 5] >> (i & 31) & 1) return 0; return 1; }
+/* ==== strings.  Memory: the process heap; RtlFreeHeap is KERNEL32's HeapFree (a forward), which knows these blocks ==== */
+BOOL WINAPI RexHeapFree(HANDLE, DWORD, void*);
+#undef RtlCompareUnicodeString
+int WINAPI MultiByteToWideChar(UINT, DWORD, LPCCH, int, LPWSTR, int); int WINAPI WideCharToMultiByte(UINT, DWORD, LPCWCH, int, LPSTR, int, LPCCH, LPBOOL); LPWSTR WINAPI CharUpperW(LPWSTR);
+EXP WCHAR WINAPI RtlUpcaseUnicodeChar(WCHAR c) { return c < 128 ? (c >= 'a' && c <= 'z' ? c - 32 : c) : (WCHAR)(u64)CharUpperW((LPWSTR)(u64)c); }
+EXP LONG WINAPI RtlCompareUnicodeString(const UNICODE_STRING *a, const UNICODE_STRING *b, BOOLEAN ci) { u32 i, n = a->Length / 2, m = b->Length / 2; for (i = 0; i < n && i < m; i++) { WCHAR x = a->Buffer[i], y = b->Buffer[i]; if (ci) { x = RtlUpcaseUnicodeChar(x); y = RtlUpcaseUnicodeChar(y); } if (x != y) return (LONG)x - y; } return (LONG)n - (LONG)m; }
+EXP BOOLEAN WINAPI RtlEqualUnicodeString(const UNICODE_STRING *a, const UNICODE_STRING *b, BOOLEAN ci) { return a->Length == b->Length && !RtlCompareUnicodeString(a, b, ci); }
+EXP BOOLEAN WINAPI RtlPrefixUnicodeString(const UNICODE_STRING *a, const UNICODE_STRING *b, BOOLEAN ci) { UNICODE_STRING t = *b; if (b->Length < a->Length) return 0; t.Length = a->Length; return !RtlCompareUnicodeString(a, &t, ci); }
+EXP void WINAPI RtlFreeUnicodeString(UNICODE_STRING *u) { if (u->Buffer) RexHeapFree(HEAP, 0, u->Buffer); u->Buffer = 0; u->Length = u->MaximumLength = 0; }
+EXP void WINAPI RtlFreeAnsiString(ANSI_STRING *u) { if (u->Buffer) RexHeapFree(HEAP, 0, u->Buffer); u->Buffer = 0; u->Length = u->MaximumLength = 0; }
+EXP LONG WINAPI RtlDuplicateUnicodeString(int f, const UNICODE_STRING *s, UNICODE_STRING *d)       /* 1: a zero at the end, 2: memory for an empty one too */
+{
+    u32 n; if (!s || !d || s->Length > s->MaximumLength || (!s->Length && s->MaximumLength && !s->Buffer) || f == 2 || (f & ~3)) return 0xC000000D; n = s->Length; d->Length = d->MaximumLength = 0; d->Buffer = 0;
+    if (!n && !(f & 2)) return 0; if (n > 0xfffc) return 0xC0000106; d->Buffer = HeapAlloc(HEAP, 0, n + 2); if (!d->Buffer) return 0xC0000017; memmove(d->Buffer, s->Buffer, n); d->Length = (USHORT)n; d->MaximumLength = (USHORT)n; if (f & 1) { d->Buffer[n / 2] = 0; d->MaximumLength += 2; } return 0;
+}
+EXP BOOLEAN WINAPI RtlCreateUnicodeString(UNICODE_STRING *u, PCWSTR s) { UNICODE_STRING t; RtlInitUnicodeString(&t, s); return !RtlDuplicateUnicodeString(3, &t, u); }
+EXP LONG WINAPI RtlAnsiStringToUnicodeString(UNICODE_STRING *d, ANSI_STRING *s, BOOLEAN make)
+{
+    int n = s->Length ? MultiByteToWideChar(0, 0, s->Buffer, s->Length, 0, 0) : 0; if (n > 0x7ffe) return 0xC00000F0; if (make) { d->Buffer = HeapAlloc(HEAP, 0, 2 * n + 2); if (!d->Buffer) return 0xC0000017; d->MaximumLength = (USHORT)(2 * n + 2); } else if (d->MaximumLength < 2 * n + 2) return 0x80000005;
+    if (n) MultiByteToWideChar(0, 0, s->Buffer, s->Length, d->Buffer, n); d->Buffer[n] = 0; d->Length = (USHORT)(2 * n); return 0;
+}
+EXP LONG WINAPI RtlUnicodeStringToAnsiString(ANSI_STRING *d, const UNICODE_STRING *s, BOOLEAN make)
+{
+    int n = s->Length ? WideCharToMultiByte(0, 0, s->Buffer, s->Length / 2, 0, 0, 0, 0) : 0; if (n > 0xfffe) return 0xC00000F0; if (make) { d->Buffer = HeapAlloc(HEAP, 0, n + 1); if (!d->Buffer) return 0xC0000017; d->MaximumLength = (USHORT)(n + 1); } else if (d->MaximumLength < n + 1) return 0x80000005;
+    if (n) WideCharToMultiByte(0, 0, s->Buffer, s->Length / 2, d->Buffer, n, 0, 0); d->Buffer[n] = 0; d->Length = (USHORT)n; return 0;
+}
+/* C:\X -> \??\C:\X, \\server\x -> \??\UNC\server\x, \\.\x and \\?\x -> \??\x  (NT 3.x and 4.0 say \DosDevices for \??) */
+DWORD WINAPI GetFullPathNameW(LPCWSTR, DWORD, LPWSTR, LPWSTR*);
+EXP LONG WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR s, UNICODE_STRING *d, PWSTR *part, void *cur)
+{
+    static const WCHAR pn[] = L"\\??\\", po[] = L"\\DosDevices\\"; const WCHAR *pre = *(u32*)(PEBP + 0x118) >= 5 ? pn : po, *q; WCHAR *b; u32 n, k = 0, i, skip = 0, unc = 0; if (cur) return 0xC00000BB; if (!s || !*s) return 0xC0000033;
+    if (s[0] == '\\' && (s[1] == '\\' || s[1] == '?') && s[2] == '?' && s[3] == '\\') { for (n = 0; s[n]; n++) ; b = HeapAlloc(HEAP, 0, 2 * n + 40); if (!b) return 0xC0000017; for (q = pre; *q; q++) b[k++] = *q; for (i = 4; i <= n; i++) b[k++] = s[i]; k--; goto have; }
+    n = GetFullPathNameW(s, 0, 0, 0); if (!n) return 0xC0000033; b = HeapAlloc(HEAP, 0, 2 * n + 60); if (!b) return 0xC0000017;
+    { WCHAR *t = HeapAlloc(HEAP, 0, 2 * n + 2); u32 m; if (!t) { RexHeapFree(HEAP, 0, b); return 0xC0000017; } m = GetFullPathNameW(s, n, t, 0); if (!m || m >= n) { RexHeapFree(HEAP, 0, t); RexHeapFree(HEAP, 0, b); return 0xC0000033; }
+      if (t[0] == '\\' && t[1] == '\\') { if (t[2] == '.' && t[3] == '\\') skip = 4; else { skip = 2; unc = 1; } }
+      for (q = pre; *q; q++) b[k++] = *q; if (unc) for (q = L"UNC\\"; *q; q++) b[k++] = *q; for (i = skip; i <= m; i++) b[k++] = t[i]; k--; RexHeapFree(HEAP, 0, t); }
+have:
+    if (2 * k > 0xfffc) { RexHeapFree(HEAP, 0, b); return 0xC0000106; } d->Buffer = b; d->Length = (USHORT)(2 * k); d->MaximumLength = (USHORT)(2 * k + 2); if (part) { *part = 0; for (i = k; i && b[i - 1] != '\\'; i--) ; if (i < k) *part = b + i; } return 0;
+}
+EXP BOOL WINAPI RtlDosPathNameToNtPathName_U(PCWSTR s, UNICODE_STRING *d, PCWSTR *part, void *cur) { return RtlDosPathNameToNtPathName_U_WithStatus(s, d, (PWSTR*)part, cur) >= 0; }
+BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER*); BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER*);
+EXP BOOL WINAPI RtlQueryPerformanceCounter(LARGE_INTEGER *q) { return QueryPerformanceCounter(q); }
+EXP BOOL WINAPI RtlQueryPerformanceFrequency(LARGE_INTEGER *q) { return QueryPerformanceFrequency(q); }
+static u32 ms_of(const LARGE_INTEGER *t) { FILETIME f; long long n; if (!t) return INFINITE; if (t->QuadPart <= 0) n = -t->QuadPart / 10000; else { GetSystemTimeAsFileTime(&f); n = (t->QuadPart - *(long long*)&f) / 10000; if (n < 0) n = 0; } return n > 0xfffffffell ? 0xfffffffe : (u32)n; }
+EXP LONG WINAPI RtlSleepConditionVariableSRW(RTL_CONDITION_VARIABLE *v, RTL_SRWLOCK *l, const LARGE_INTEGER *t, ULONG f) { return RexSleepSRW(v, l, ms_of(t), f) ? 0 : 0x102; }
+EXP LONG WINAPI RtlSleepConditionVariableCS(RTL_CONDITION_VARIABLE *v, CRITICAL_SECTION *l, const LARGE_INTEGER *t) { return RexSleepCS(v, l, ms_of(t)) ? 0 : 0x102; }
 EXP LONG WINAPI LdrAddRefDll(ULONG f, HMODULE m) { (void)f; (void)m; return 0; }       /* (modules stay loaded) */
 EXP const u32 RexBuild = REX64_BUILD;
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) RtlInitializeCriticalSection(&veh_cs); return 1; }
