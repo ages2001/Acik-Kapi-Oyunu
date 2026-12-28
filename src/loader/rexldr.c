@@ -1943,7 +1943,12 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             prep_sysdll(instdir, dir, q, NULL, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
-        if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dir, instdir) && sys_gone(dir, q, dep)) continue;
+        if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dir, instdir) && sys_gone(dir, q, dep)) {
+            /* the runtime may bring one: when it was put here the copy still stood in its place (a folder used by NT 3.51 with a MSVCRT.DLL
+             * of its own, then by NT 3.1 without one: "msvcrt.dll could not be found") */
+            deploy_rosrt(instdir, dir, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0, self); deploy_vcrt(instdir, dir, self, 0);
+            continue;
+        }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
