@@ -1235,6 +1235,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RexInfReady",
     /* batch 510: sockets inside the computer without TCP/IP */
     "gethostbyname", "gethostbyaddr", "gethostname", "getservbyname", "getservbyport", "getprotobyname", "getprotobynumber",
+    /* batch 27: GetMapMode beside a world transform on 9x */
+    "GetMapMode",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -245,6 +245,30 @@ REXAPI BOOL WINAPI rex_ModifyWorldTransform(HDC dc, const XFORM *x, DWORD mode)
     return set27(dc, &n);
 }
 
+/* The mapping mode belongs to the DC and not to its world transform: Cairo sets a
+ * transform (its fonts are 32 times as large) and MM_TEXT after it.  Here the
+ * transform is a mapping, and MM_TEXT took it away: letters 32 times too large, none
+ * of them inside the small bitmap their mask is made in (measured on 98 with
+ * src/test/glymask.c; no text on transparent grounds in Pale Moon, its About box).
+ * So the new mode goes below the transform.  1: done, *old is the answer. */
+int rexsh_mapmode9x(HDC dc, int mode, int *old)
+{
+    XF27 *e; XFORM x; int r;
+    if (!is9x27()) return 0;
+    lock27(); e = find27(dc, 0);
+    if (!e || !ours27(e)) { unlock27(); return 0; }
+    x = e->x; r = e->mm; unmap27(e);
+    if (!(SetMapMode)(dc, mode)) r = 0;
+    unlock27();
+    set27(dc, &x); *old = r; return 1;
+}
+REXAPI int WINAPI rex_GetMapMode(HDC dc)
+{
+    XF27 *e; int r = 0;
+    if (is9x27()) { lock27(); e = find27(dc, 0); if (e && ours27(e)) r = e->mm; unlock27(); }
+    return r ? r : (GetMapMode)(dc);
+}
+
 #define GM_SLOTS 256
 static HDC g_adv27[GM_SLOTS];                            /* the DCs in GM_ADVANCED (none twice) */
 REXAPI int WINAPI rex_GetGraphicsMode(HDC dc)

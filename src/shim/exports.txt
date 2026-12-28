@@ -5714,6 +5714,8 @@ getprotobyname                           rex_getprotobyname
 getprotobynumber                         rex_getprotobynumber
 # shimapi441.c: windows in destruction (NT 3.x)
 IsWindowVisible                          rex_IsWindowVisible
+# shimapi27.c: GetMapMode beside a world transform on 9x
+GetMapMode                               rex_GetMapMode
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
