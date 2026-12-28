@@ -292,7 +292,7 @@ build_core() {
         local co; co=$(common_objs x86)
         mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexcore.c" >/dev/null
         "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexcore.o" $co "$(REXV=32 ver_res REXCORE DLL "RetroExtender: run-time layer")" $MG_OSVER \
-            -o "$MGX86/REXCORE.dll" -lkernel32 -luser32 \
+            -o "$MGX86/REXCORE.dll" -lkernel32 -luser32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x86"; }
         say mgx86 dll "REXCORE.dll"
     fi
@@ -300,7 +300,7 @@ build_core() {
         local co; co=$(common_objs x64)
         mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexcore.c" >/dev/null
         "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexcore.o" $co "$(REXV=64 ver_res REXCORE DLL "RetroExtender: run-time layer")" \
-            -o "$BIN/x64/REXCORE.dll" -lkernel32 -luser32 \
+            -o "$BIN/x64/REXCORE.dll" -lkernel32 -luser32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x64"; }
         say x64 dll "REXCORE.dll"
     fi

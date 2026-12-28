@@ -626,7 +626,8 @@ const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
 {
     WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r; DWORD v = GetVersion();
-    if (!in || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return in;
+    if (!in || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 4) return in;
+    if (LOBYTE(LOWORD(v)) == 4) { char j[MAX_PATH * 2]; return rexsh_junc_a(in, j, MAX_PATH * 2, 0) && lstrlenA(j) < cap ? lstrcpyA(out, j) : in; }      /* below a junction (shimjunc.c), nothing else */
     {   char j[MAX_PATH * 2]; if (rexsh_junc_a(in, j, MAX_PATH * 2, 0) && lstrlenA(j) < cap) in = lstrcpyA(out, j); }
     if (!nt31_90() && (in[1] != ':' || (in[0] && !in[2]))) return in;
     if (!MultiByteToWideChar(CP_ACP, 0, in, -1, w, MAX_PATH * 2)) return in;

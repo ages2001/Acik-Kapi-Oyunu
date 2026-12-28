@@ -1590,11 +1590,14 @@ static int electron_app(const char *exe)
     return r;
 }
 /* a browser of the Chromium family, whatever its name: its EXE imports the
- * family's start-up DLL (chrome_elf.dll, msedge_elf.dll).  APPS\CHROMIUM */
+ * family's start-up DLL (chrome_elf.dll, msedge_elf.dll) - or a program with
+ * Chromium built in, which imports libcef.dll (Steam's steamwebhelper: its
+ * sandbox could not start one helper on XP, "GPU process launch failed:
+ * error_code=53").  APPS\CHROMIUM */
 static int chromium_app(const char *exe)
 {
     char *im = rexpe_import_dlls(exe), *q; int r = 0, n;
-    for (q = im; q && *q; q += lstrlenA(q) + 1) if ((n = lstrlenA(q)) > 8 && !rex_stricmp(q + n - 8, "_ELF.DLL")) r = 1;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (((n = lstrlenA(q)) > 8 && !rex_stricmp(q + n - 8, "_ELF.DLL")) || !rex_stricmp(q, "LIBCEF.DLL")) r = 1;
     free(im);
     return r;
 }

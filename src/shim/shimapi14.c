@@ -458,13 +458,39 @@ REXAPI HANDLE WINAPI rex_OpenInputDesktop(DWORD f, BOOL inh, DWORD a)
 /* DISPLAY_DEVICEW: one display, the primary one */
 typedef struct { DWORD cb; WCHAR DeviceName[32]; WCHAR DeviceString[128]; DWORD StateFlags;
                  WCHAR DeviceID[128]; WCHAR DeviceKey[128]; } RX14_DDW;
+/* Windows NT 4.0's (measured: SP1) takes three arguments, no flags, and "ret 12": called with four it left the stack four bytes
+ * off, and the caller returned into nothing (Gecko's screen list: Java 8's set-up on NT 4.0).  It knows the structure up to
+ * StateFlags only and copies as many bytes as cb says out of that: asked with that size, the rest is empty.
+ * -1: not that form, else its answer */
+#if !defined(_WIN64)
+#include "rexfix.h"
+static int three14(FARPROC h, LPCWSTR dev, DWORD i, RX14_DDW *dd)
+{
+    typedef BOOL (WINAPI *P3)(LPCWSTR, DWORD, void *); RX14_DDW t; DWORD cb, k, n;
+    if (rexfix_takes((const unsigned char *)h) != 12) return -1;
+    if (!dd || dd->cb < 328) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if (dev) return 0;
+    /* its numbers have gaps (0 was none, 1 the display), and programs stop at the first that is none: counted without them */
+    for (k = 0, n = 0; k < 16; k++) {
+        memset(&t, 0, sizeof t); t.cb = 328;
+        if (((P3)h)(NULL, k, &t) && n++ == i) break;
+    }
+    if (k == 16) return 0;
+    if (t.StateFlags & 4) t.StateFlags |= 1;                     /* the primary one is a part of the desktop; NT 4.0 has no flag for that */
+    if (!t.DeviceString[0]) memcpy(t.DeviceString, L"Display adapter", sizeof L"Display adapter");
+    cb = dd->cb < sizeof t ? dd->cb : sizeof t; t.cb = dd->cb; memcpy(dd, &t, cb);
+    return 1;
+}
+#else
+#define three14(h, dev, i, dd) (-1)
+#endif
 REXAPI BOOL WINAPI rex_EnumDisplayDevicesW(LPCWSTR dev, DWORD i, RX14_DDW *dd, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, DWORD, RX14_DDW *, DWORD);
     P h = (P)U14("EnumDisplayDevicesW");
     static const WCHAR nm[] = L"\\\\.\\DISPLAY1", ds[] = L"Display adapter";
     /* NT 3.x's export of this name is an older, callback-based call */
-    if (h && is_nt14() && (GetVersion() & 0xFF) >= 4) return h(dev, i, dd, fl);
+    if (h && is_nt14() && (GetVersion() & 0xFF) >= 4) { int r = three14((FARPROC)h, dev, i, dd); return r >= 0 ? r : h(dev, i, dd, fl); }
     if (!dd || dd->cb < 4 + 32 * 2 + 128 * 2 + 4) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     if (dev || i != 0) return FALSE;                    /* no monitors below the adapter */
     memset(dd->DeviceName, 0, dd->cb - 4 > sizeof *dd - 4 ? sizeof *dd - 4 : dd->cb - 4);
@@ -481,7 +507,11 @@ REXAPI BOOL WINAPI rex_EnumDisplayDevicesA(LPCSTR dev, DWORD i, RX14_DDA *dd, DW
     typedef BOOL (WINAPI *P)(LPCSTR, DWORD, RX14_DDA *, DWORD);
     P h = (P)U14("EnumDisplayDevicesA");
     RX14_DDW w;
-    if (h && (GetVersion() & 0xFF) >= 4) return h(dev, i, dd, fl);   /* not NT 3.x's */
+#if !defined(_WIN64)
+    if (h && (GetVersion() & 0xFF) >= 4 && (!is_nt14() || rexfix_takes((const unsigned char *)h) != 12)) return h(dev, i, dd, fl);   /* not NT 3.x's, nor NT 4.0's (above) */
+#else
+    if (h) return h(dev, i, dd, fl);
+#endif
     if (!dd || dd->cb < 4 + 32 + 128 + 4) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     w.cb = sizeof w;
     if (!rex_EnumDisplayDevicesW(dev ? L"?" : NULL, i, &w, fl)) return FALSE;
