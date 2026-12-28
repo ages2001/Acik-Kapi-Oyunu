@@ -197,3 +197,4 @@ cmdtst user32.lib gdi32.lib
 stdinh
 rmfind
 waitall
+sectext user32.lib gdi32.lib

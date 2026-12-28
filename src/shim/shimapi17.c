@@ -821,6 +821,32 @@ static int haskey17(const RX17_DIB *d, int y)
     return 0;
 }
 
+/* The program's pixels on their way to the bitmap.  SetDIBits writes into a bitmap that is selected in a DC only where that DC's
+ * clip region lets it, and a bitmap taken out of the DC is still selected in the levels SaveDC has put away (measured natively on
+ * NT 3.1: 4000 of 20000 pixels came with a region of 20 of 100 rows).  cairo draws every line of text between SaveDC and RestoreDC,
+ * with a clip region: the white ground of a page never got into the bitmap, black text was drawn on black, and all but the first
+ * line of it was missing (Lun3r; probe SECTEXT).  SetBitmapBits is not clipped: with saved levels the pixels go through a second
+ * bitmap that is selected nowhere. */
+typedef struct { HBITMAP to; BYTE *b; LONG n; } PUSH17;
+static void pushto17(RX17_DIB *d, HDC sc, PUSH17 *p)
+{
+    BITMAP i, j; int lvl; HBITMAP t;
+    p->to = d->bm; p->b = NULL;
+    if (!d->dc || (lvl = SaveDC(d->dc)) == 0) return;
+    RestoreDC(d->dc, -1);
+    if (lvl < 2 || !GetObjectA(d->bm, sizeof i, &i)) return;
+    t = i.bmPlanes * i.bmBitsPixel == 1 ? CreateBitmap(i.bmWidth, i.bmHeight, 1, 1, NULL) : CreateCompatibleBitmap(sc, i.bmWidth, i.bmHeight);
+    if (!t) return;
+    p->n = (LONG)i.bmWidthBytes * i.bmHeight * i.bmPlanes; p->b = (BYTE *)VirtualAlloc(NULL, (DWORD)p->n, MEM_COMMIT, PAGE_READWRITE);
+    if (p->b && GetObjectA(t, sizeof j, &j) && j.bmWidthBytes == i.bmWidthBytes && j.bmPlanes == i.bmPlanes && j.bmBitsPixel == i.bmBitsPixel &&
+        GetBitmapBits(d->bm, p->n, p->b) == p->n && SetBitmapBits(t, (DWORD)p->n, p->b)) p->to = t;
+    else DeleteObject(t);
+}
+static void pushed17(RX17_DIB *d, PUSH17 *p)
+{
+    if (p->to != d->bm) { if (GetBitmapBits(p->to, p->n, p->b) == p->n) SetBitmapBits(d->bm, (DWORD)p->n, p->b); DeleteObject(p->to); }
+    if (p->b) VirtualFree(p->b, 0, MEM_RELEASE);
+}
 /* sync17 for a section with masks of its own: the same merge by way of
  * 32-bit rows; gshadow holds the bitmap's form in those (w * h * 4 bytes) */
 static void syncmask17(RX17_DIB *d)
@@ -856,7 +882,7 @@ static void syncmask17(RX17_DIB *d)
             unmask17(&d->k, d->bpp, row17(d, d->bits, y), tmp + (DWORD)(last - y) * d->w, d->w);
             memcpy(row17(d, d->shadow, y), row17(d, d->bits, y), d->stride);
         }
-        r_SetDIBits(sc, d->bm, SCAN(d, last), (UINT)(last - first + 1), tmp, &bh, DIB_RGB_COLORS);
+        { PUSH17 pu; pushto17(d, sc, &pu); r_SetDIBits(sc, pu.to, SCAN(d, last), (UINT)(last - first + 1), tmp, &bh, DIB_RGB_COLORS); pushed17(d, &pu); }
         d->gvalid = r_GetDIBits(sc, d->bm, 0, (UINT)d->h, d->gshadow, &bh, DIB_RGB_COLORS) > 0;
     }
     ReleaseDC(NULL, sc);
@@ -867,7 +893,7 @@ static void syncmask17(RX17_DIB *d)
 /* Bring buffer, shadow and bitmap into agreement.  Caller holds the lock. */
 static void sync17(RX17_DIB *d)
 {
-    HDC sc; BITMAPINFO *bh, i32, *gh; BYTE *tmp = NULL, *line = NULL; int y, sel = 0, y0, pushed = 0, pal; DWORD gst, gsz;
+    HDC sc; BITMAPINFO *bh, i32, *gh; BYTE *tmp = NULL, *line = NULL; int y, sel = 0, y0, pushed = 0, pal; DWORD gst, gsz; PUSH17 pu;
     if (!d || !d->bm || !d->bits) return;
     real17();
     if (!r_SetDIBits || !r_GetDIBits) return;
@@ -942,6 +968,7 @@ static void sync17(RX17_DIB *d)
         if (diff && y0 < 0) y0 = y;
         if (!diff && y0 >= 0) {
             int n = y - y0, k, key = 0;
+            if (!pushed) pushto17(d, sc, &pu);
             if (d->bpp == 32 && fewcolours17()) for (k = y0; k < y && !key; k++) key = haskey17(d, k);
             /* the run y0 .. y-1 (top to bottom) is scan lines SCAN(y-1) .. SCAN(y0) */
             if (d->topdown || key) {
@@ -956,17 +983,18 @@ static void sync17(RX17_DIB *d)
                             memcpy(q, row17(d, d->bits, y - 1 - done - k), d->stride);
                             if (key) for (x = 0; x < d->w; x++) if (ISKEY17(q[x])) q[x] = STAND17;
                         }
-                        r_SetDIBits(sc, d->bm, SCAN(d, y - 1 - done), (UINT)c, line, bh, DIB_RGB_COLORS);
+                        r_SetDIBits(sc, pu.to, SCAN(d, y - 1 - done), (UINT)c, line, bh, DIB_RGB_COLORS);
                         done += c;
                     }
                 }
             } else {
-                r_SetDIBits(sc, d->bm, SCAN(d, y - 1), (UINT)n, row17(d, d->bits, y - 1), bh, DIB_RGB_COLORS);
+                r_SetDIBits(sc, pu.to, SCAN(d, y - 1), (UINT)n, row17(d, d->bits, y - 1), bh, DIB_RGB_COLORS);
             }
             for (k = y0; k < y; k++) memcpy(row17(d, d->shadow, k), row17(d, d->bits, k), d->stride);
             y0 = -1; pushed = 1;
         }
     }
+    if (pushed) pushed17(d, &pu);
     if (pushed) {                                      /* the bitmap's own form of what it now holds */
         if (!d->gshadow) d->gshadow = (BYTE *)VirtualAlloc(NULL, gsz ? gsz : 4, MEM_COMMIT, PAGE_READWRITE);
         d->gvalid = d->gshadow && r_GetDIBits(sc, d->bm, 0, (UINT)d->h, d->gshadow, gh, DIB_RGB_COLORS) > 0;
