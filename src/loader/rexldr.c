@@ -1022,7 +1022,7 @@ static int system_will_do(const char *file, const char *dll, const char *rini)
     /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
      * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
     if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }
-    if (!ini_has("demand", dll, rini)) return 0;
+    if (!ini_has("demand", dll, rini) || rexl_soft_gl(dll)) return 0;
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 1);
     if (!m) return 0;
@@ -1204,7 +1204,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
     }
     if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
     *old = m != NULL;
-    if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
+    if (!use && rexl_soft_gl(k)) { use = 1; if (rexl_nt31_gl()) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
     if (n < 192) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
     return use;

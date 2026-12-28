@@ -1426,6 +1426,13 @@ static int getobj17(HGDIOBJ o, int cb, void *out, int wide)
         return n;
     }
     n = wide ? rw ? rw(o, cb, out) : 0 : ra ? ra(o, cb, out) : 0;
+    if (n == sizeof(DIBSECTION) && out && ((DIBSECTION *)out)->dsBmih.biCompression == BI_BITFIELDS) {
+        /* NT 3.51 says "with masks" of each section of 16 and 32 bits, and masks of 0 where there are none (GOBTST).
+         * Delphi's TBitmap takes such a one for another format, makes it again in each WM_PAINT and asks for the next:
+         * Inno Setup 6.7's pages never got to paint their buttons and texts. */
+        DIBSECTION *s = (DIBSECTION *)out; DWORD *m = s->dsBitfields;
+        if (!(m[0] | m[1] | m[2])) { s->dsBmih.biCompression = BI_RGB; if (s->dsBmih.biBitCount == 16) { m[0] = 0x7C00; m[1] = 0x03E0; m[2] = 0x001F; } else { m[0] = 0xFF0000; m[1] = 0x00FF00; m[2] = 0x0000FF; } }
+    }
     if (n == sizeof(LOGBRUSH) && out && ((LOGBRUSH *)out)->lbStyle == BS_SOLID) asked17(o, &((LOGBRUSH *)out)->lbColor, 0);      /* (a brush: the colour it was made with) */
     return n;
 }
@@ -2911,13 +2918,13 @@ static char *gtrdc17(HDC dc, char *o)
 }
 void rexsh_gdi_trace(const char *fn, HDC dc, HDC src, int n, const void *first)
 {
-    static HANDLE f; static int st; static LONG in; char p[MAX_PATH], b[2400], *o = b; const LONG *a = (const LONG *)first; int i; DWORD k, e = GetLastError();
+    static HANDLE f; static int st, all; static LONG in; char p[MAX_PATH], b[2400], *o = b; const LONG *a = (const LONG *)first; int i; DWORD k, e = GetLastError();
     if (!st) {
         st = GetEnvironmentVariableA("REX_GDITRACE", p, sizeof p) > 0 ? 1 : -1;
-        if (st > 0) { f = CreateFileA(p, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) st = -1; }
+        if (st > 0) { all = p[0] == '*'; f = CreateFileA(p + all, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) st = -1; }
     }
     if (st < 0) { rexsh_gtr = 0; SetLastError(e); return; }
-    if ((dc && !(GetKeyState(VK_SCROLL) & 1)) || rexl_cas((long volatile *)&in, 1, 0) != 0) { SetLastError(e); return; }
+    if ((dc && !all && !(GetKeyState(VK_SCROLL) & 1)) || rexl_cas((long volatile *)&in, 1, 0) != 0) { SetLastError(e); return; }
     o += wsprintfA(o, "%lu %lu %s(", GetTickCount(), GetCurrentThreadId(), fn);
     for (i = 0; i < n; i++) o += wsprintfA(o, a[i] > -100000 && a[i] < 100000 ? "%s%ld" : "%s%lxh", i ? "," : "", a[i]);
     *o++ = ')';

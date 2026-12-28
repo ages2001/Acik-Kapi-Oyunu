@@ -5592,6 +5592,12 @@ VDMEnumTaskWOWEx                         rex_VDMEnumTaskWOWEx
 VDMTerminateTaskWOW                      rex_VDMTerminateTaskWOW
 RunFileDlg                               rex_RunFileDlg
 _chkstk                                  rex_ntchkstk
+_alloca_probe                            rex_ntchkstk
+_allshl                                  rex_ntshl
+_allshr                                  rex_ntshr
+_aullshr                                 rex_ntushr
+_alldvrm                                 rex_ntdvrm
+_aulldvrm                                rex_ntudvrm
 # shimapi335.c: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL
 SHRegGetValueA                           rex_SHRegGetValueA
 SHRegGetValueW                           rex_SHRegGetValueW

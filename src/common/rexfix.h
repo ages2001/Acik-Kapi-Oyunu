@@ -54,6 +54,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
     { "EnumDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "EnumDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },
     { "ChangeDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "ChangeDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },                      /* the current mode (shimapi14.c) */
+    { "GetObjectA", FX_NT35 | FX_NT351 | FX_NT4 }, { "GetObjectW", FX_NT35 | FX_NT351 | FX_NT4 },          /* a section of 16 or 32 bits without masks (shimapi17.c) */
     { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
     { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
@@ -205,7 +206,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
-    { "ChoosePixelFormat", FX_NT3 }, { "DescribePixelFormat", FX_NT3 }, { "GetPixelFormat", FX_NT3 }, { "SetPixelFormat", FX_NT3 }, { "SwapBuffers", FX_NT3 },
+    { "ChoosePixelFormat", FX_ALLNT | FX_9X }, { "DescribePixelFormat", FX_ALLNT | FX_9X }, { "GetPixelFormat", FX_ALLNT | FX_9X }, { "SetPixelFormat", FX_ALLNT | FX_9X }, { "SwapBuffers", FX_ALLNT | FX_9X },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };

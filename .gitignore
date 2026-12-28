@@ -53,3 +53,6 @@ __pycache__/
 *.err
 /*.o
 /*.ppm
+# sources and archives fetched by tools/mkgl.sh and tools/mkgl3.sh
+/build/glsrc/
+/build/gl3src/
