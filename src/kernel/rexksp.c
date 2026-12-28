@@ -186,7 +186,7 @@ static void queue(PORT *p, REQ *r)
     KIRQL o; SRB *s = r->srb;
     r->done = 0; r->data = s->DataBuffer; s->OriginalRequest = r->irp; s->SrbStatus = 0; s->ScsiStatus = 0; s->SrbExtension = NULL;
     if (p->srbext && (s->SrbExtension = f_ExAllocatePool(NonPagedPool, p->srbext)) != NULL) zero(s->SrbExtension, p->srbext);
-    if (r->irp && p->map && r->irp->MdlAddress && s->DataBuffer) {     /* the buffer as the system sees it: the miniport runs in any process */
+    if (r->irp && p->map && r->irp->MdlAddress && s->DataTransferLength) {     /* the buffer as the system sees it: the miniport runs in any process.  (Address 0 is one: the page writer's lists begin there) */
         PMDL m = r->irp->MdlAddress; PUCHAR va = (PUCHAR)m->StartVa + m->ByteOffset, sy = (PUCHAR)(m->MdlFlags & (MDL_MAPPED_TO_SYSTEM_VA | MDL_SOURCE_IS_NONPAGED_POOL) ? m->MappedSystemVa : f_MmMapLockedPages(m, KernelMode));
         if (sy) s->DataBuffer = sy + ((PUCHAR)s->DataBuffer - va);
     }
