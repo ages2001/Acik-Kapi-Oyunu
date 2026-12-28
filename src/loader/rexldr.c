@@ -1859,6 +1859,7 @@ static int dep_on_path(const char *instdir, const char *name, char *out)
     return 0;
 }
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x);
+static int sys_gone(const char *dir, const char *q, const char *dep);
 static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
 {
@@ -1888,6 +1889,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             prep_sysdll(instdir, dir, q, NULL, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
+        if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dir, instdir) && sys_gone(dir, q, dep)) continue;
         if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
@@ -1905,6 +1907,28 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
  * prepared for this system goes beside the program that imports it - the
  * loader looks there first - with the runtime it needs.  as: the copy's name,
  * NULL = the same.  1: it is there. */
+/* dir\_REX\<name>.DSY: the prepared copy dir\<name> was made from the system folder's DLL */
+static void sys_mark(const char *dir, const char *q, char *m)
+{
+    char bd[MAX_PATH], b[MAX_PATH];
+    rex_path_join(dir, "_REX", bd, MAX_PATH); rex_path_join(bd, q, b, MAX_PATH); rexl_mark83(b, "SY", m, MAX_PATH);
+}
+/* ... and that DLL is not there any more (Internet Explorer was removed: its URLMON.DLL beside MSIEXEC still wanted its
+ * WININET.DLL, "Unable To Locate DLL"): the copy goes as well.  1: gone. */
+static int sys_gone(const char *dir, const char *q, const char *dep)
+{
+    char m[MAX_PATH], sd[MAX_PATH], s[MAX_PATH];
+    if (!has_rex_section(dep)) return 0;
+    sys_mark(dir, q, m);
+    if (!m[0] || GetFileAttributesA(m) == 0xFFFFFFFFUL || !GetSystemDirectoryA(sd, MAX_PATH)) return 0;
+    rex_path_join(sd, q, s, MAX_PATH);
+    if (GetFileAttributesA(s) != 0xFFFFFFFFUL) return 0;
+    SetFileAttributesA(dep, FILE_ATTRIBUTE_NORMAL);
+    if (!DeleteFileA(dep)) return 0;
+    DeleteFileA(m);
+    ldr_trace("REXLDR: the system no longer has this DLL, its copy is removed", dep, 0, 0);
+    return 1;
+}
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x)
 {
     char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
@@ -1922,6 +1946,11 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
     if (rc != REXPE_OK) {                                      /* nothing this system lacks: its own is used */
         DeleteFileA(d);
         return as ? CopyFileA(s, d, FALSE) != 0 : 0;
+    }
+    if (!as) {
+        char m[MAX_PATH]; HANDLE t; sys_mark(dir, name, m);
+        t = m[0] ? CreateFileA(m, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+        if (t != INVALID_HANDLE_VALUE) CloseHandle(t);
     }
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
