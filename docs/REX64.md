@@ -57,7 +57,7 @@ IRETQ to ring 3. Back the same way at every interrupt, fault or `INT 2Eh`.
 * PAE or not is read from CR4 of the running system.
 
 ## Drivers of x64 programs
-**Design; what of it works is said under "Seen: drivers" only.** A 32-bit kernel cannot load an x64 .SYS.
+What has been seen of it is under "Seen: drivers"; everything else here is written, not proven. A 32-bit kernel cannot load an x64 .SYS.
 REX64 runs it outside the kernel: in the *driver host*, a process of its own.
 
 | Part | What it does |
@@ -117,6 +117,14 @@ heap and memory before, beside and after x64 programs.
 2. NT 3.51's own multiprocessor kernel and HALMPS start one processor only in this QEMU.
 3. NT 3.1 with 4 processors comes to a stand under disk load until an interrupt arrives, also when
    REX64 has never been started (3 of 3 control runs).
+
+### Seen: drivers
+| System | Program | Driver | What was seen |
+|---|---|---|---|
+| XP SP3, PAE, 2 processors, direct | DRV64 (own test) | TDRV64.SYS (own) | 30 of 30 tests: service, device, the four ways to hand over data, MSR, PCI, BIOS and APIC memory, refusals, DPC, timer, processors, shared page, a duplicated handle; a second process at the same time; the driver's fault ends its host only and it starts again |
+| XP SP3, PAE, 2 processors, direct | HWMonitor 1.68 x64 | cpuz166 (CPUID's x64 driver, unchanged) | sensors of the virtual machine: memory, SMART of the disks, speeds; About says "Driver version 166" |
+
+A virtual machine has no temperature sensors, fans or voltages of its own: how a driver does on real hardware has not been seen.
 
 Not tried: NT 3.5, NT 4.0, 2000 with other HALs or 2 processors, XP without PAE or
 with other HALs, 95 / 98 / ME, a real machine.

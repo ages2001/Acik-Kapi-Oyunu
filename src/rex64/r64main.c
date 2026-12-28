@@ -56,7 +56,7 @@ void trace(const char *f, ...)
     if (!r64_trace) return;
     e = GetLastError(); n = fmt(b, 20, "%x ", GetCurrentThreadId());
     __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
-    WriteFile(tr_file, b, n, &w, 0); SetLastError(e);
+    SetFilePointer(tr_file, 0, 0, FILE_END); WriteFile(tr_file, b, n, &w, 0); SetLastError(e);      /* (several processes may write to it: a program and its driver) */
 }
 void die(const char *f, ...)
 {
