@@ -492,8 +492,8 @@ REXAPI HRESULT WINAPI rex_SHGetSpecialFolderLocation(HWND w, int csidl, BYTE **o
         hr = h(w, csidl, out);
         /* a number this shell does not know yet (Windows 95: CSIDL_APPDATA; 98 and NT 4.0: CSIDL_LOCAL_APPDATA):
          * the folder REXSHIM gives for it.  Firefox 13 on Windows 95: "Your Firefox profile cannot be loaded" */
-        if (hr >= 0 && out && *out) return hr;
-        if ((csidl & 0xFF) < 0x1A) return hr;
+        if (!out || (hr >= 0 && *out) || (GetVersion() & 0xFF) >= 5) return hr;
+        return rex_SHGetFolderLocation(w, csidl, NULL, 0, out) == S_OK ? S_OK : hr;
     }
     return rex_SHGetFolderLocation(w, csidl, NULL, 0, out);
 }
