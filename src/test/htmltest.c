@@ -2,6 +2,9 @@
  * RetroExtender - a project of the Retro Driver Consortium
  * Initial development by ages2001.  GNU GPL version 2.
  *
+ * HTMLTEST -t URL: the window belongs to a second thread, and the control is
+ * made while the first one waits in SendMessage (Java 8's set-up does so).
+ *
  * Every step's result goes to HTMLTEST.TXT (current folder).  A host with the
  * least a container needs: client site, in-place site, in-place frame.
  * Built with mingw: tools' own headers of Open Watcom have no control. */
@@ -84,6 +87,9 @@ static LRESULT CALLBACK wp(HWND w, UINT m, WPARAM a, LPARAM b)
     if (m == WM_DESTROY) PostQuitMessage(0);
     return DefWindowProcA(w, m, a, b);
 }
+static LRESULT CALLBACK tp(HWND w, UINT m, WPARAM a, LPARAM b) { if (m == WM_USER) { say("made inside SendMessage: InSendMessage %d", (int)InSendMessage()); g_w = CreateWindowA("HTMLTEST", "HTMLTEST -t", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE, 20, 20, 560, 400, NULL, NULL, NULL, NULL); go(); SetTimer(g_w, 1, 500, NULL); return 1; } return DefWindowProcA(w, m, a, b); }
+static HWND g_t; static HANDLE g_ev;
+static DWORD WINAPI thr(LPVOID p) { MSG m; say("second thread: CoInitialize %08lx", CoInitialize(NULL)); g_t = CreateWindowA("HTMLTEST2", "", 0, 0, 0, 0, 0, NULL, NULL, NULL, NULL); SetEvent(g_ev); while (GetMessageA(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageA(&m); } PostThreadMessageA((DWORD)(ULONG_PTR)p, WM_QUIT, 0, 0); return 0; }
 int WINAPI WinMain(HINSTANCE i, HINSTANCE j, LPSTR c, int n)
 {
     WNDCLASSA k = { 0 }; MSG m; HRESULT h;
@@ -92,6 +98,13 @@ int WINAPI WinMain(HINSTANCE i, HINSTANCE j, LPSTR c, int n)
     S.cs = &CS; S.is = &IS; S.fr = &FR;
     k.lpfnWndProc = wp; k.hInstance = i; k.lpszClassName = "HTMLTEST"; k.hCursor = LoadCursor(NULL, IDC_ARROW); k.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); RegisterClassA(&k);
     h = OleInitialize(NULL); say("OleInitialize %08lx", h);
+    if (!strncmp(g_url, "-t ", 3)) {
+        DWORD id; memmove(g_url, g_url + 3, strlen(g_url + 3) + 1); k.lpfnWndProc = tp; k.lpszClassName = "HTMLTEST2"; RegisterClassA(&k);
+        g_ev = CreateEventA(NULL, FALSE, FALSE, NULL); CreateThread(NULL, 0, thr, (LPVOID)(ULONG_PTR)GetCurrentThreadId(), 0, &id); WaitForSingleObject(g_ev, 20000);
+        say("SendMessage %ld", (long)SendMessageA(g_t, WM_USER, 0, 0));
+        while (GetMessageA(&m, NULL, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageA(&m); }
+        say("end"); return 0;
+    }
     g_w = CreateWindowA("HTMLTEST", "HTMLTEST", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE, 20, 20, 560, 400, NULL, NULL, i, NULL);
     go(); SetTimer(g_w, 1, 500, NULL);
     while (GetMessageA(&m, NULL, 0, 0) > 0) { if (g_act && m.message >= WM_KEYFIRST && m.message <= WM_KEYLAST && IOleInPlaceActiveObject_TranslateAccelerator(g_act, &m) == S_OK) continue; TranslateMessage(&m); DispatchMessageA(&m); }

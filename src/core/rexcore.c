@@ -6387,6 +6387,7 @@ static void com_init(void)
     if (init) return;
     o = GetModuleHandleA("OLE32.DLL");
     if (!o) o = LoadLibraryA("OLE32.DLL");
+    if (LOBYTE(LOWORD(GetVersion())) == 3 && HIBYTE(LOWORD(GetVersion())) >= 50) o = NULL;             /* Windows NT 3.5x: OLE32 without threading models, asked by REXSHIM (shimapi49.c, own49) */
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {

@@ -361,7 +361,8 @@ static HRESULT inproc49(const GUID *c, const GUID *iid, void **out)
         if (e) *e = 0;
         memmove(path, path + 1, strlen(path + 1) + 1);
     }
-    m = LoadLibraryA(path);
+    m = strchr(path, '\\') ? LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH) : NULL;       /* what the server needs lies beside it (OLE32 loads it so, too) */
+    if (!m) m = LoadLibraryA(path);
     if (!m) {
         rexsh_trace("CoGetClassObject: InprocServer32 not loaded", path, GetLastError(), 0);
         return C49_DLLNF;
@@ -374,11 +375,33 @@ static HRESULT inproc49(const GUID *c, const GUID *iid, void **out)
     return hr;
 }
 
+/* The OLE32 of Windows NT 3.5 and 3.51 (its file does not even have the word) knows no "ThreadingModel": every object of a DLL
+ * is made in the first apartment, and other threads get a proxy to it - or RPC_E_CANTCALLOUT_ININPUTSYNCCALL (measured: the
+ * browser window of Java 8's set-up, a second thread; HTMLTEST -t).  A server that says how it can be used is made in the
+ * thread that asks, as on every later Windows.  1: such a system and such a class, and this thread has an apartment. */
+static int own49(const GUID *c)
+{
+    static int old = -1; static const GUID none = { 0 }; char key[96], v[32]; HKEY k; DWORD n = sizeof v, ty = 0; LONG r; void *u = NULL;
+    typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *); P h;
+    if (old < 0) { DWORD w = GetVersion(); old = !(w & 0x80000000UL) && LOBYTE(LOWORD(w)) == 3 && HIBYTE(LOWORD(w)) >= 50; }
+    if (!old) return 0;
+    clsid49(c, key + 6); memcpy(key, "CLSID\\", 6); strcat(key, "\\InprocServer32");
+    if (rexl_class_key(key, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+    r = RegQueryValueExA(k, "ThreadingModel", NULL, &ty, (LPBYTE)v, &n); RegCloseKey(k);
+    if (r != ERROR_SUCCESS || ty != REG_SZ || n < 5) return 0;
+    h = (P)host49("OLE32.DLL", "CoGetClassObject");
+    return h && h(&none, C49_INPROC, NULL, &iid49_factory, &u) != (HRESULT)0x800401F0L;                      /* CO_E_NOTINITIALIZED: the system's answer, then */
+}
 REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, REFIID iid, LPVOID *out)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *);
     P h = (P)host49("OLE32.DLL", "CoGetClassObject");
     GUID real; int k; void *o = NULL; HRESULT hr;
+    if (h && c && iid && out && !info && (ctx & C49_INPROC) && (rex_CoGetTreatAsClass(c, &real), own49(&real))) {
+        *out = NULL; hr = inproc49(&real, iid, out);
+        if (hr >= 0 || (hr != C49_NOTREG && hr != C49_DLLNF && hr != C49_ERRDLL)) return hr;
+        *out = NULL;
+    }
     if (h) {
         hr = h(c, ctx, info, iid, out);
         return hr == E_INVALIDARG && !info && (ctx & ~0xFUL) && (ctx & 0xFUL) ? h(c, ctx & 0xFUL, NULL, iid, out) : hr;      /* (OLE32 before DCOM, as in shimapi11.c) */
@@ -400,6 +423,7 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
     return hr == C49_NOTREG ? rexsh_class_object(&real, iid, out) : hr;                /* DirectX, DirectShow (shimapi280.c) */
 }
 
+int rexsh_com_here(const GUID *c) { GUID real; if (!c) return 0; rex_CoGetTreatAsClass(c, &real); return own49(&real); }
 /* CoCreateInstance where the system has no OLE32 (shimapi11.c) */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out)
 {
