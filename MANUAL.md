@@ -198,6 +198,15 @@ the driver for your Windows:
 * On Windows NT 3.1 - 2000 it gets the newer kernel functions from
   **REXK.SYS**, RetroExtender's helper driver (service "RexK"). It starts with
   Windows from then on.
+* **Windows NT 3.1 only:** this Windows gives nobody the right to load device
+  drivers, not even an administrator. When a program asks for it, RetroExtender
+  shows a box with the program's name: **Yes** allows it for this program, **No**
+  leaves it as Windows has it (the program then says that its driver could not be
+  installed). Say Yes only to a program that you trust: a driver can do
+  everything on your computer. The answer is remembered; to change it, open
+  **RetroExtender Compatibility** for the program and set **"Its own device
+  drivers"** to *Ask me*, *Allowed* or *Not allowed*. A user who is no
+  administrator is not asked, and gets no driver.
 * The original driver is kept in a `_REX` folder beside it.
 * After an update of RetroExtender restart Windows once.
 * A driver that needs something no old Windows can give (for example the
@@ -285,6 +294,7 @@ C:\REXAPPS\REX\REXLDR.EXE  SETUP.MSI                  start an installer package
 C:\REXAPPS\REX\REXLDR.EXE  PROGRAM.APPX               install and start a Store package
 C:\REXAPPS\REX\REXLDR.EXE  /PKGQ PROGRAM.APPX         the same without questions, not started
 C:\REXAPPS\REX\REXCFG.EXE  PROGRAM.EXE                Windows version for this program
+C:\REXAPPS\REX\REXCFG.EXE  PROGRAM.EXE /DRIVER=ask       NT 3.1: its device driver: yes, no or ask
 REXSETUP.EXE /S                                       install RetroExtender without messages
 ```
 

@@ -208,6 +208,7 @@ void rexsh_ownbuttons(HWND dlg);                                /* shimapi85.c: 
 void rexsh_dlgcombos(HWND dlg);
 int rexsh_cdwant(void);
 int rexsh_alignwant(void);
+void rexsh_dlgedits(HWND dlg);
 void rexsh_alignedits(HWND dlg);                               /* shimapi338.c: centred and right-aligned fields of one line */
 void rexsh_vbuttons(HWND dlg);                                 /* shimapi441.c: command links, split buttons */
 void rexsh_cdbuttons(HWND dlg);                                /* shimapi337.c: buttons that ask how to be painted */
@@ -296,6 +297,7 @@ static void init25(HWND h, RX_DLG *d)
     if (d->ml) rexsh_mlbuttons(h);        /* shimapi85.c: BS_MULTILINE check boxes on NT 3.x */
     if (d->tmpl) { rexsh_dlgstatics(h, d->hi, d->tmpl); d->tmpl = NULL; }
     d->place = NULL;
+    rexsh_dlgedits(h);                    /* shimapi404.c: multi-line fields too low for a line on NT 3.x */
     rexsh_dlgcombos(h);                   /* shimapi152.c: the height of drop-down lists on NT 3.x */
     if (nt3x25()) { rexsh_textfix(h); EnumChildWindows(h, text25, 0); rexsh_ownbuttons(h); }
     rexsh_vbuttons(h); rexsh_cdbuttons(h); rexsh_alignedits(h);
