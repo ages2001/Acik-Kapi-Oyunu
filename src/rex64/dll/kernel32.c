@@ -97,6 +97,19 @@ EXP ULONGLONG WINAPI GetEnabledXStateFeatures(void) { return 3; }
 
 /* (as exact as the counter of the system's clock is: no Windows this is for has a finer one that stops while it sleeps) */
 BOOL WINAPI QueryUnbiasedInterruptTime(PULONGLONG); EXP void WINAPI QueryUnbiasedInterruptTimePrecise(PULONGLONG t) { if (!QueryUnbiasedInterruptTime(t)) *t = GetTickCount64() * 10000; }
+/* ==== what a new process gets beside its start information.  Known here: the list of handles it inherits (REX64.EXE, CreateProcessW).  All others - another
+   parent, protections, consoles - are refused, as by the systems that do not know them ==== */
+typedef struct { u64 attr, size; void *p; } PTA; typedef struct { u32 mark, n, max, x; PTA a[1]; } PTL;
+#undef InitializeProcThreadAttributeList
+#undef UpdateProcThreadAttribute
+#undef DeleteProcThreadAttributeList
+EXP BOOL WINAPI InitializeProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST l, DWORD n, DWORD f, PSIZE_T z) { u64 need = 16 + (u64)n * sizeof(PTA); PTL *p = (PTL*)l; if (!z || f || n > 64) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } if (!p || *z < need) { *z = need; SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } p->mark = 0x4C415450; p->n = 0; p->max = n; p->x = 0; return 1; }
+EXP BOOL WINAPI UpdateProcThreadAttribute(LPPROC_THREAD_ATTRIBUTE_LIST l, DWORD f, DWORD_PTR a, PVOID v, SIZE_T z, PVOID was, PSIZE_T rz)
+{
+    PTL *p = (PTL*)l; if (!p || p->mark != 0x4C415450 || f || was) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } if (a != 0x20002) { RexTrace("UpdateProcThreadAttribute: this one is refused", (u32)a); SetLastError(ERROR_NOT_SUPPORTED); return 0; }
+    if (!v || !z || (z & 7)) { SetLastError(ERROR_BAD_LENGTH); return 0; } if (p->n == p->max) { SetLastError(ERROR_GEN_FAILURE); return 0; } p->a[p->n].attr = a; p->a[p->n].size = z; p->a[p->n++].p = v; return 1;
+}
+EXP void WINAPI DeleteProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST l) { if (l) ((PTL*)l)->mark = 0; }
 #include "heap.c"
 #include "strings.c"
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) { InitializeCriticalSectionAndSpinCount(&tcs, 0); InitializeCriticalSectionAndSpinCount(&hcs, 0); } if (why == 3) fls_end(); return 1; }

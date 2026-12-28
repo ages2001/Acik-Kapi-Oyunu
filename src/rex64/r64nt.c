@@ -165,3 +165,8 @@ SYS(NtQuerySystemInformation)
         (void)last; xfree(b); LEN(3, need); RETS(need <= n ? 0 : (s32)SHORT_); return; }
     trace("NtQuerySystemInformation: class %d refused", cls); RETS(BADCLASS);
 }
+SYS(NtQuerySection)
+{
+    u32 b[4], k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQuerySection", HANDLE, u32, void*, u32, u32*); if (STK(1) != 0) { trace("NtQuerySection: class %d refused", STK(1)); RETS(BADCLASS); return; } if ((u32)ARG(c, 3) < 24) { RETS(SHORT_); return; }
+    r = f(HD(0), 0, b, 16, &k); if (r >= 0) { *(u64*)d = b[0]; *(u32*)(d + 8) = b[1]; *(u32*)(d + 12) = 0; *(u64*)(d + 16) = *(u64*)(b + 2); if (ARG(c, 4)) *PA(u64, 4) = 24; } RETS(r);
+}

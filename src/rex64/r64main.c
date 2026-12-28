@@ -378,7 +378,7 @@ void __cdecl r64_start(void)
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();
-    trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
+    trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }
     mod_thread(DLL_PROCESS_ATTACH);

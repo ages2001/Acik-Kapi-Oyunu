@@ -284,6 +284,9 @@ SYS(CreateProcessW)
     BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");        /* (RetroExtender's: a 32-bit program is prepared first) */
     WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, k, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
     xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
+    if (((u32)ARG(c, 5) & 0x80000u) && *(u32*)s == 112 && *(u64*)(s + 104)) {       /* the list of handles (KERNEL32's PTL).  Windows before Vista cannot choose: every handle marked for it is inherited, those of the list among them */
+        u32 *l = (u32*)h32(*(u64*)(s + 104)); if (l[0] != 0x4C415450) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
+        if (l[1]) { u32 z = l[6] / 8, bad = 0; u64 *hs = (u64*)h32(*(u64*)(l + 8)); DWORD hf; BOOL (WINAPI *info)(HANDLE, DWORD*) = k32("GetHandleInformation"); for (k = 0; k < z; k++) if (info && info((HANDLE)h32(hs[k]), &hf) && !(hf & HANDLE_FLAG_INHERIT)) bad++; trace("a list of %d handles to inherit (%d not marked): all marked ones are inherited", z, bad); if (bad) { LE(ERROR_INVALID_PARAMETER); RET(0); return; } } }
     if (app) { xcpy(exe, app, 2 * wlen(app) + 2); }
     else { WCHAR *p = cmd; if (*p == '"') { for (p++; *p && *p != '"' && i < MAX_PATH - 5; ) exe[i++] = *p++; } else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 5) exe[i++] = *p++; exe[i] = 0; }
     if (!SearchPathW(0, exe, L".exe", MAX_PATH, full, &fp)) full[0] = 0;
