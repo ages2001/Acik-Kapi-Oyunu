@@ -19,8 +19,8 @@
  * it) or from RetroExtender's own, where it is bound to the running system
  * on first use like REXDW.DLL (REXCORE's LoadLibrary does that).
  *
- * A DLL the system has is the system's, whole: REXNET's handles and the
- * system's would not mix.  Only ADVAPI32 is there on every system and may
+ * A program gets the system's DLLs or REXNET's, whole: handles of the two
+ * would not mix.  Which of them says shimapi385.c.  Only ADVAPI32 is there on every system and may
  * lack just the CryptoAPI.
  */
 #include <windows.h>
@@ -39,6 +39,8 @@ static const char *const D182[] = { "WININET.DLL", "WINHTTP.DLL", "URLMON.DLL", 
 #define D_BCRYPT 8
 #define D_CRYPT32 3                     /* CRYPT32, CRYPTNET, CRYPTUI, WINTRUST */
 #define D_WINTRUST 6
+#define D_URLMON 2
+#define D_SECUR32 7
 int rexsh_oldcrypt(const char *fn);     /* shimlook.c */
 #define NF 900
 #define NONE182 ((FARPROC)(ULONG_PTR)1)
@@ -92,11 +94,24 @@ static HMODULE host182(int dll)
     return h[dll];
 }
 
+/* the system's own function, or DLL (name NULL) */
+FARPROC rexsh_net_host(int dll, const char *name) { HMODULE h = host182(dll); return !h ? NULL : name ? GetProcAddress(h, name) : (FARPROC)h; }
+int rexsh_net_own(void);                /* shimapi385.c: a program that gets the whole group from REXNET.DLL */
+/* URLMON's functions that download; the others are Internet Explorer's (shimapi385.c) */
+static int loads182(const char *n) { return !strncmp(n, "URLDownloadTo", 13) || !strncmp(n, "URLOpen", 7); }
+
 FARPROC rexsh_net(int i, const char *name, int dll)
 {
     FARPROC f; HMODULE h, n; DWORD e;
     if (i >= 0 && i < NF && g_f182[i]) return g_f182[i] == NONE182 ? NULL : g_f182[i];
     e = GetLastError();
+    if ((dll < D_SECUR32 || (dll == D_SECUR32 && !host182(dll))) && rexsh_net_own()) {
+        f = dll == D_URLMON && !loads182(name) ? rexsh_net_host(dll, name) : NULL;
+        if (!f) f = GetProcAddress(net182(), name);
+        if (i >= 0 && i < NF) g_f182[i] = f ? f : NONE182;
+        SetLastError(e);
+        return f;
+    }
     h = host182(dll);
     f = h ? GetProcAddress(h, name) : NULL;
     if (!f && (!h || dll == D_ADVAPI)) {
