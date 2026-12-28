@@ -18,6 +18,7 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'xp': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='core2duo', kind='xp'),
  'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
  'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS (VX_SMP=2: nt351_2)
+ 'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
  'w2k': dict(disk='/home/claude/vm/nt/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
@@ -41,7 +42,7 @@ def start(n, cdisk, extra=()):
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
     cmd = ['/opt/qemu-fpu/run64.sh', '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=64' % os.environ.get('VX_THREAD', 'multi') if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
            '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
-           '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + os.environ.get('VX_ARGS', '').split() + list(extra)
+           '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
     if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
     subprocess.Popen(cmd, stdout=open(D + '/qemu.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     t = time.time()

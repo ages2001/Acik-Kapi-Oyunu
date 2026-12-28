@@ -53,7 +53,7 @@ typedef struct PROC {
     TB top; u32 root; KEVENT lock; u32 held, most, dead, squeezed; PVOID owner; CL *h[NH]; volatile LONG gen;
 } PROC;
 
-static CPUB cb[MAXCPU]; static struct TB *low[MAXCPU]; static u32 ncpu, is_pae, why; static volatile LONG nslot; static TB hmap; static u8 *raise_code; static volatile LONG nsw;
+static CPUB cb[MAXCPU]; static struct TB *low[MAXCPU]; static u32 ncpu, is_pae, why; static volatile LONG nslot; static TB hmap; static u8 *raise_code; static volatile LONG nsw; static u32 nby[MAXCPU];
 static PDEVICE_OBJECT dev; static KEVENT gate;
 static volatile struct { PROC *p; LONG gen; } inside[MAXCPU];
 
@@ -218,7 +218,7 @@ static u32 run(PROC *p, u32 at)
     d = (u8*)cb[i].k + 2 * PG; copy(d, c, sizeof *c); *(u32*)(d + 0x518) = p->root; *(u32*)(d + 0x51C) = 0;
     inside[i].p = p; __sync_synchronize();
     cb[i].enter();
-    inside[i].p = 0; inside[i].gen++; nsw++;
+    inside[i].p = 0; inside[i].gen++; nsw++; nby[i]++;
     copy(c, d, sizeof *c); pend = *(u32*)(d + 0x520); *(u32*)(d + 0x520) = 0; v = c->vec;
     if ((v >= 32 && v < 256 && v != 0x2E) || v == 2 || v == 18) {       /* the hardware's: Windows' handler does it now, on this processor */
         void (*f)(void) = (void (*)(void))(raise_code + 4 * v); f(); c->vec = R64_TICK;
@@ -232,7 +232,7 @@ static NTSTATUS NTAPI ioctl(PDEVICE_OBJECT o, PIRP irp)
 {
     PIO_STACK_LOCATION s = irp->Tail.Overlay.CurrentStackLocation; u32 st = 0xC0000010u, n = 0, in = (u32)s->Parameters.DeviceIoControl.Type3InputBuffer, il = s->Parameters.DeviceIoControl.InputBufferLength, ol = s->Parameters.DeviceIoControl.OutputBufferLength; PROC *p = s->FileObject->FsContext; (void)o;
     switch (s->Parameters.DeviceIoControl.IoControlCode) {
-    case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
+    case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; { u32 k; for (k = 0; k < 8; k++) q.by[k] = nby[k]; } if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
     case R64_OPEN: { u32 m; if (il < 4) { st = 0xC000000Du; break; } st = why ? 0xC00000BBu : from_user(&m, in, 4); if (!st) st = proc_new(s->FileObject, m); break; }
     case R64_RUN: if (il < sizeof(R64RUN) || !p) { st = 0xC000000Du; break; } st = run(p, in); break;
     case R64_UNMAP: { u64 r[2]; if (il < 16 || !p) { st = 0xC000000Du; break; } st = from_user(r, in, 16); if (!st) { lock(&p->lock); unmap(p, r[0], r[1]); unlock(&p->lock); } break; }
