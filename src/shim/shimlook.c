@@ -157,15 +157,8 @@ static FARPROC checked(HMODULE m, LPCSTR n)
             if (stub) return NULL;                                   /* it only says "not implemented": REXSHIM does it itself */
         }
     }
-    /* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions
-     * as stubs: "push 3 / push 78h / call [SetLastErrorEx]" and a failure
-     * value (SHFileOperation, SHGetSpecialFolderLocation, SHGetFileInfo,
-     * ShellExecuteEx, Shell_NotifyIcon, ...; measured with SFTEST and by
-     * disassembly).  Such an export is not the function. */
-    if (p && !(GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)p;
-        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) return NULL;
-    }
+    /* a function Windows NT 3.5 / 3.51 has in name only (rexlegacy.h) is not the function */
+    if (p && rexl_stub35(((ULONG_PTR)n >> 16) != 0 ? n : NULL, (const void *)p)) return NULL;
     /* REXSHIM's own function: on NT 3.x REXCORE adds REXSHIM's functions to
      * the export tables of the system DLLs (programs that read export tables
      * themselves find them there), so a "does the system have it" lookup can

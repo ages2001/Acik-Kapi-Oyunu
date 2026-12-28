@@ -85,7 +85,7 @@ typedef struct {
     int x, y, w, hgt;           /* screen rectangle the buffers are for */
     BYTE *back;                 /* backdrop, 24-bit bottom-up DIB rows, or NULL */
     DWORD *pic; int pw, ph;     /* the program's picture, top-down BGRA, as handed over */
-    BYTE mode, calpha; COLORREF key; BYTE peralpha;
+    BYTE mode, calpha; COLORREF key; BYTE peralpha, shade, wanted;     /* shade: a shadow only, kept out of sight; wanted: the program wants it shown */
     BYTE attr, aalpha; COLORREF akey; DWORD aflags;            /* SetLayeredWindowAttributes: set, its values */
     HRGN rgn; int child;                                       /* SetWindowRgn: the shape, from the window's corner */
     DWORD *ring; int rw, rh; int timer;                        /* the pixels around the window: w above, w below, h left, h right */
@@ -213,7 +213,9 @@ static void watch28(LW28 *e) { if (!e->timer) e->timer = SetTimer(e->h, TIMER28,
  * window covers now comes from the backdrop we hold */
 static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
 {
-    BYTE *nb = grab28(x, y, w, h);
+    /* the line around it first: what is drawn between the two looks is seen as a change then (Chrome's window went from
+     * black to white just there, its first bubble kept a black edge) */
+    DWORD *ring = ring28(x, y, w, h); BYTE *nb = grab28(x, y, w, h);
     if (nb && !hidden && e->back) {
         int ix0 = x > e->x ? x : e->x, iy0 = y > e->y ? y : e->y;
         int ix1 = (x + w < e->x + e->w) ? x + w : e->x + e->w;
@@ -228,7 +230,8 @@ static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
     if (e->back) HeapFree(GetProcessHeap(), 0, e->back);
     e->back = nb; e->x = x; e->y = y; e->w = w; e->hgt = h;
     if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
-    e->ring = nb ? ring28(x, y, w, h) : NULL; e->rw = w; e->rh = h;
+    if (!nb && ring) { HeapFree(GetProcessHeap(), 0, ring); ring = NULL; }
+    e->ring = ring; e->rw = w; e->rh = h;
 }
 
 /* blend the kept picture over the backdrop and draw it on the window */
@@ -356,6 +359,10 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
     if (e) { old = e->old; wide = e->wide; shaped = e->rgn != NULL; }
     if (e && m == WM_WINDOWPOSCHANGING && lp) {
         WINDOWPOS *p = (WINDOWPOS *)lp; RECT wr; int vis = IsWindowVisible(h);
+        if (e->shade) {                               /* a shadow: the wish is kept, the window stays out of sight */
+            if (p->flags & SWP_SHOWWINDOW) { e->wanted = 1; p->flags &= ~SWP_SHOWWINDOW; }
+            else if ((p->flags & SWP_HIDEWINDOW) && !vis) e->wanted = 0;
+        }
         if (GetWindowRect(h, &wr)) {
             int nx = (p->flags & SWP_NOMOVE) ? wr.left : p->x, ny = (p->flags & SWP_NOMOVE) ? wr.top : p->y;
             int nw = (p->flags & SWP_NOSIZE) ? wr.right - wr.left : p->cx, nh = (p->flags & SWP_NOSIZE) ? wr.bottom - wr.top : p->cy;
@@ -556,11 +563,25 @@ static int picture28(HDC sd, int sx, int sy, int w, int h, DWORD *out)
     return 0;
 }
 
+/* Nothing but a shadow: black, partly transparent, nowhere solid.  (JUCE puts four such windows around its own dialogs and menus,
+ * other libraries one below them.)  Here a window's picture is mixed with what was behind it when it came; whatever changes there
+ * later stays old in the strip of the shadow, and with few colours its corners are black spots - Pianoteq 6 on NT 3.51, seen in a
+ * tester's pictures.  Windows before 2000 has no shadows, so such a window stays out of sight. */
+static int shade28(const DWORD *p, DWORD n)
+{
+    DWORD i, a, any = 0;
+    for (i = 0; i < n; i++) {
+        a = p[i] >> 24;
+        if (a > 0xE0 || (p[i] & 0xFF) * 8 > a + 8 || ((p[i] >> 8) & 0xFF) * 8 > a + 8 || ((p[i] >> 16) & 0xFF) * 8 > a + 8) return 0;
+        any |= a;
+    }
+    return any != 0;
+}
 REXAPI BOOL WINAPI rex_UpdateLayeredWindow(HWND h, HDC d, POINT *p, SIZE *s, HDC sd, POINT *sp, COLORREF k, LPVOID bf, DWORD f)
 {
     typedef BOOL (WINAPI *P)(HWND, HDC, POINT *, SIZE *, HDC, POINT *, COLORREF, LPVOID, DWORD);
     P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "UpdateLayeredWindow");
-    RECT wr; int nx, ny, nw, nh; LW28 *e; DWORD *pic; int alpha;
+    RECT wr; int nx, ny, nw, nh; LW28 *e; DWORD *pic; int alpha, was, is, wanted;
     if (n) return n(h, d, p, s, sd, sp, k, bf, f);
     (void)d;
     if (!h || !IsWindow(h) || !GetWindowRect(h, &wr)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
@@ -599,7 +620,12 @@ REXAPI BOOL WINAPI rex_UpdateLayeredWindow(HWND h, HDC d, POINT *p, SIZE *s, HDC
         const BYTE *b = (const BYTE *)bf;             /* BLENDFUNCTION: op, flags, constant alpha, format */
         e->calpha = b[2]; e->peralpha = (BYTE)((b[3] & 1 /* AC_SRC_ALPHA */) && alpha);
     }
-    present28(e);
+    was = e->shade; e->shade = (BYTE)(e->peralpha && shade28(pic, (DWORD)nw * (DWORD)nh)); is = e->shade;
+    if (is && !was) e->wanted = (BYTE)IsWindowVisible(h);
+    wanted = e->wanted;
+    if (!is) present28(e);
     unlock28();
+    if (is && IsWindowVisible(h)) SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
+    else if (was && !is && wanted) SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     return TRUE;
 }

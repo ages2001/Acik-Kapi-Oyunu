@@ -342,16 +342,20 @@ static BOOL width18(HDC dc, WCHAR c, int *w)
     if (f32 && f32(dc, c, c, w)) return TRUE;
     return fw ? fw(dc, c, c, w) : FALSE;
 }
+/* a bitmap font made bold by GDI: each character's width holds the overhang, which counts once at the end of a text.
+ * What a program adds up by glyph numbers are advances (measured on Windows 98: "release" is 42 wide, its letters 48) */
+static int over18(HDC dc) { TEXTMETRICA t; return GetTextMetricsA(dc, &t) && !(t.tmPitchAndFamily & TMPF_TRUETYPE) ? (int)t.tmOverhang : 0; }
 REXAPI BOOL WINAPI rex_GetCharWidthI(HDC dc, UINT first, UINT n, LPWORD gi, LPINT w)
 {
     typedef BOOL (WINAPI *P)(HDC, UINT, UINT, LPWORD, LPINT);
     P h = (P)p18("GetCharWidthI");
-    UINT i;
+    UINT i; int ov;
     if (h) return h(dc, first, n, gi, w);
     if (!w) return FALSE;
+    ov = over18(dc);
     for (i = 0; i < n; i++) {
         WCHAR c = rexsh_glyph_char(dc, (WORD)(gi ? gi[i] : first + i));
-        if (!width18(dc, c, &w[i])) w[i] = 0;
+        if (!width18(dc, c, &w[i])) w[i] = 0; else if (w[i] > ov) w[i] -= ov;
     }
     return TRUE;
 }
@@ -361,16 +365,17 @@ REXAPI BOOL WINAPI rex_GetCharABCWidthsI(HDC dc, UINT first, UINT n, LPWORD gi, 
     typedef BOOL (WINAPI *PW)(HDC, UINT, UINT, LPABC);
     P h = (P)p18("GetCharABCWidthsI");
     PW aw = (PW)p18("GetCharABCWidthsW");
-    UINT i;
+    UINT i; int ov;
     if (h) return h(dc, first, n, gi, abc);
     if (!abc) return FALSE;
+    ov = over18(dc);
     for (i = 0; i < n; i++) {
         WCHAR c = rexsh_glyph_char(dc, (WORD)(gi ? gi[i] : first + i));
         if (rexsh_fb_char(dc, c, NULL, &abc[i])) continue;
         if (!aw || !aw(dc, c, c, &abc[i])) {            /* not a TrueType font: the plain width */
             int w = 0;
             width18(dc, c, &w);
-            abc[i].abcA = 0; abc[i].abcB = (UINT)w; abc[i].abcC = 0;
+            abc[i].abcA = 0; abc[i].abcB = (UINT)w; abc[i].abcC = w > ov ? -ov : 0;
         }
     }
     return TRUE;

@@ -1209,6 +1209,18 @@ static const char *const REX_SHIM_APIS[] = {
     "VerInstallFileA", "VerInstallFileW", "VerFindFileA", "VerFindFileW", "RegLoadKeyA", "RegLoadKeyW", "RegSaveKeyA", "RegSaveKeyW",
     /* batch 430: an event source before the event log is there (NT 3.x) */
     "RegisterEventSourceW", "RegisterEventSourceA", "DeregisterEventSource", "ReportEventW", "ReportEventA",
+    /* batch 333: bitmaps of 32 bits on Windows 9x */
+    "CreateBitmap", "CreateBitmapIndirect",
+    /* batch 27: GM_ADVANCED on Windows 95 / 98 / ME */
+    "SetGraphicsMode", "GetGraphicsMode",
+    /* batch 428: names of packages */
+    "ParseApplicationUserModelId", "FormatApplicationUserModelId", "VerifyApplicationUserModelId", "VerifyPackageFamilyName", "PackageNameAndPublisherIdFromFamilyName", "PackageFullNameFromId", "PackageFamilyNameFromId",
+    /* batch 120: DirectSound of DirectX 8 */
+    "DSoundGetDeviceID", "DirectSoundFullDuplexCreate",
+    /* batch 383: multimedia timers that set an event */
+    "timeSetEvent",
+    /* batch 440: compound files newer than the system's OLE32 */
+    "StgOpenStorage", "StgOpenStorageOnILockBytes",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

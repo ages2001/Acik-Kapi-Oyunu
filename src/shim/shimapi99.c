@@ -20,6 +20,7 @@
  */
 #include <windows.h>
 #include "rex.h"
+#include "rexlegacy.h"
 #include "shimhost.h"
 
 #define REXAPI
@@ -129,12 +130,31 @@ REXAPI SERVICE_STATUS_HANDLE WINAPI rex_RegisterServiceCtrlHandlerExW(LPCWSTR na
         return h;
     }
 }
+/* Windows NT 3.x: "At least one service or driver failed during system startup"
+ * for every service of the automatic ones that is no longer running when all
+ * have been started, also one that has done its work and ended without an
+ * error (Google's updater starts its daily task so; later Windows say nothing).
+ * The service database is locked as long as they are being started: such a
+ * service says "stopped" when that is over. */
+static void boot99(const SERVICE_STATUS *st)
+{
+    typedef BOOL (WINAPI *P)(SC_HANDLE, LPQUERY_SERVICE_LOCK_STATUSA, DWORD, LPDWORD); static LONG ran; DWORD v = GetVersion(), t0 = GetTickCount(), need; SC_HANDLE m; P f;
+    BYTE b[600]; QUERY_SERVICE_LOCK_STATUSA *q = (QUERY_SERVICE_LOCK_STATUSA *)b; int n = 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || !st) return;
+    if (st->dwCurrentState == SERVICE_RUNNING) { ran = 1; return; }
+    if (st->dwCurrentState != SERVICE_STOPPED || st->dwWin32ExitCode || !ran) return;
+    f = (P)rexl_proc("ADVAPI32.DLL", "QueryServiceLockStatusA"); m = f ? OpenSCManagerA(NULL, NULL, SC_MANAGER_QUERY_LOCK_STATUS) : NULL; if (!m) return;
+    while (GetTickCount() - t0 < 600000 && f(m, q, sizeof b, &need) && q->fIsLocked) { Sleep(500); n++; }
+    CloseServiceHandle(m); if (n) { Sleep(1000); rexsh_trace("service: told that it has stopped when Windows had started the others", NULL, GetTickCount() - t0, 0); }
+}
 REXAPI BOOL WINAPI rex_SetServiceStatus(SERVICE_STATUS_HANDLE h, LPSERVICE_STATUS st)
 {
-    BOOL r = SetServiceStatus(h, st);
+    BOOL r; boot99(st); r = SetServiceStatus(h, st);
+    {
     DWORD e = GetLastError();
     rexsh_trace("service: SetServiceStatus", r ? "ok" : "failed", st ? st->dwCurrentState : 0, e);
     SetLastError(e);
+    }
     return r;
 }
 REXAPI SERVICE_STATUS_HANDLE WINAPI rex_RegisterServiceCtrlHandlerW(LPCWSTR name, LPHANDLER_FUNCTION f)

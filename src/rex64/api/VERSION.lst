@@ -1,0 +1,17 @@
+; VERSION.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+GetFileVersionInfoA pllp
+GetFileVersionInfoExA lpllp
+GetFileVersionInfoExW lpllp
+GetFileVersionInfoSizeA pp
+GetFileVersionInfoSizeExA lpp
+GetFileVersionInfoSizeExW lpp
+GetFileVersionInfoSizeW pp
+GetFileVersionInfoW pllp
+VerFindFileA lppppppp
+VerFindFileW lppppppp
+VerInstallFileA lppppppp
+VerInstallFileW lppppppp
+VerLanguageNameA lpl
+VerLanguageNameW lpl
+VerQueryValueA pppp
+VerQueryValueW pppp

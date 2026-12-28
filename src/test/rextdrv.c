@@ -174,7 +174,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     run      = rex_ini_get(ini, "test", "Run", "APP.EXE");
     args     = rex_ini_get(ini, "test", "Args", "");
 
-    g_out = fopen(RESULT, (stage2 || exists(ROOT "\\FATNT1")) ? "ab" : "wb");
+    g_out = fopen(RESULT, (stage2 || exists(ROOT "\\FATWIN1")) ? "ab" : "wb");
     wsprintfA(b, "%s  GetVersion=0x%08lx  tier=%s  shell=%s", stage2 ? "boot 2" : "boot 1",
               GetVersion(), rex_tier_name(tier),
               rex_detect_shell(tier) == REX_SHELL_PROGMAN ? "Program Manager" : "Explorer");
@@ -190,10 +190,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
           rc = run_wait(exe, cmd, pkg); }
         wsprintfA(b, "exit code %ld after %lu s", (long)rc, (GetTickCount() - t0) / 1000UL);
         say("REXSETUP", b);
-        if (rc == 5 && !exists(ROOT "\\FATNT1")) {
-            /* Setup installed the FATNT driver: restart, then stage 1 again */
-            { FILE *m = fopen(ROOT "\\FATNT1", "wb"); if (m) fclose(m); }
-            say("FATNT", "installed by Setup - restarting, Setup runs again");
+        if (rc == 5 && !exists(ROOT "\\FATWIN1")) {
+            /* Setup installed the FATWIN driver: restart, then stage 1 again */
+            { FILE *m = fopen(ROOT "\\FATWIN1", "wb"); if (m) fclose(m); }
+            say("FATWIN", "installed by Setup - restarting, Setup runs again");
             if (g_out) { fclose(g_out); g_out = NULL; }
             reboot_now(is9x);
             rex_ini_free(ini);

@@ -23,11 +23,29 @@ Consortium; its initial development was done by ages2001.
   started at once, by Setup and by each start of a program. If that fails, a message says so.
 - **NT 3.51: Firefox 115 ended at its start** (0xC06D007E): RtlCaptureStackBackTrace without a
   place for the hash.
+- **NT 3.5 and 3.51: 80 functions of the system's DLLs that exist in name only** (USER32, GDI32, KERNEL32, ADVAPI32, IMM32,
+  WINMM, SETUPAPI: EnumFontFamiliesEx, FindWindowEx, DrawTextEx, DrawState, TrackPopupMenuEx, ShowWindowAsync, midiStreamOut ...)
+  were left to the system, which only answers "not implemented". They are RetroExtender's own now. Programs found no fonts, for example.
+- **NT 3.5 and 3.51: programs could not create COM objects with CLSCTX_ALL**, the usual way of today (0x80070057).
+- NT 3.5 to 4.0, 95, 98, ME: compound files with sectors of 4096 bytes - many .MSI packages - are opened (RXSTG.DLL, from Wine's
+  OLE32). Java 8u513's own set-up installs on NT 3.51.
+- Windows Installer: a package that is being installed can be read by its helper programs.
+- After an update of RetroExtender, two DLLs that import each other were prepared twice, and one of them was lost.
+- NT 3.51: the threads of programs written in Rust (Firefox 115 and later) ended the program (0x80000003).
+- **Error 193 for a program that was just copied or prepared**, until Windows was restarted (NT 3.1 with FATNT or FATWIN):
+  files are read back past the cache before they are started, and a refused one is replaced by a fresh copy.
+- Windows 95, 98: Firefox 4 and later had no text (SetGraphicsMode), and other faults of Firefox 13.
+- Setup says what is missing when REXSETUP.EXE was copied alone, and finds the SETUP folder from bin\x86.
+- REXLDR says "not enough free space" instead of "write failed".
 - Program Manager showed the MS-DOS icon for "RetroExtender Compatibility" on displays with
   many colours.
 
 ### Added
 
+- **HTML pages in programs** (the browser control of Internet Explorer: set-ups, help, Delphi's TWebBrowser) on systems without
+  Internet Explorer: Wine 11's MSHTML, JScript and VBScript with Wine Gecko 2.47.4.
+- **Windows NT 3.1 on FAT drives: Setup offers FATWIN 1.4** (long file names) when neither FATNT nor FATWIN is there.
+- Version information in every file; releases can be signed (tools/signrel.sh).
 - Icons that RetroExtender makes in Program Manager show the program's own picture.
 
 ### Removed

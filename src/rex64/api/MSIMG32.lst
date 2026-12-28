@@ -1,0 +1,6 @@
+; MSIMG32.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+AlphaBlend lllllllllll
+DllInitialize llp
+GradientFill lplpll
+TransparentBlt lllllllllll
+#1 vSetDdrawflag -

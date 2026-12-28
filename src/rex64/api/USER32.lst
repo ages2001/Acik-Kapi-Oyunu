@@ -1,0 +1,929 @@
+; USER32.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+#2509 AcquireIAMKey ?
+#2588 AcquireInteractiveControlBackgroundAccess ?
+ActivateKeyboardLayout ll
+AddClipboardFormatListener l
+AdjustWindowRect pll
+AdjustWindowRectEx plll
+AdjustWindowRectExForDpi pllll
+AlignRects plll
+AllowSetForegroundWindow l
+AnimateWindow lll
+AnyPopup -
+AppendMenuA lllp
+AppendMenuW lllp
+#2681 ApplyWindowAction ?
+AreDpiAwarenessContextsEqual ll
+ArrangeIconicWindows l
+AttachThreadInput lll
+BeginDeferWindowPos l
+#2616 BeginLayoutUpdate ?
+BeginPaint lp
+BlockInput l
+BringWindowToTop l
+BroadcastSystemMessage lplll
+BroadcastSystemMessageA lplll
+BroadcastSystemMessageExA lplllp
+BroadcastSystemMessageExW lplllp
+BroadcastSystemMessageW lplll
+#2708 BroadcastThemeChangeEvent ?
+CalcChildScroll ll
+CalcMenuBar llllp
+CallMsgFilter pl
+CallMsgFilterA pl
+CallMsgFilterW pl
+CallNextHookEx llll
+CallWindowProcA pllll
+CallWindowProcW pllll
+#2533 CanBrokerForceForeground ?
+CascadeChildWindows ll
+CascadeWindows llplp
+ChangeClipboardChain ll
+ChangeDisplaySettingsA pl
+ChangeDisplaySettingsExA ppllp
+ChangeDisplaySettingsExW ppllp
+ChangeDisplaySettingsW pl
+ChangeMenuA llpll
+ChangeMenuW llpll
+ChangeWindowMessageFilter ll
+ChangeWindowMessageFilterEx lllp
+CharLowerA p
+CharLowerBuffA pl
+CharLowerBuffW pl
+CharLowerW p
+CharNextA p
+CharNextExA lpl
+CharNextExW lpl
+CharNextW p
+CharPrevA pp
+CharPrevExA lppl
+CharPrevExW lppl
+CharPrevW pp
+CharToOemA pp
+CharToOemBuffA ppl
+CharToOemBuffW ppl
+CharToOemW pp
+CharUpperA p
+CharUpperBuffA pl
+CharUpperBuffW pl
+CharUpperW p
+CheckDlgButton lll
+CheckMenuItem lll
+CheckMenuRadioItem lllll
+CheckRadioButton llll
+ChildWindowFromPoint lq
+ChildWindowFromPointEx lql
+#2597 CitSetInfo ?
+#2563 ClearForeground ?
+CliImmSetHotKey ?
+ClientThreadConnect ?
+ClientThreadSetup ?
+ClientToScreen lp
+ClipCursor p
+CloseClipboard -
+CloseDesktop l
+CloseGestureInfoHandle l
+CloseTouchInputHandle l
+CloseWindow l
+CloseWindowStation l
+#2550 CompositionInputSinkLuidFromPoint ?
+#2610 CompositionInputSinkViewInstanceIdFromPoint ?
+#2647 ConfigureActivationObject ?
+#2621 ConfirmResizeCommit ?
+CopyAcceleratorTableA lpl
+CopyAcceleratorTableW lpl
+CopyIcon l
+CopyImage lllll
+CopyRect pp
+CountClipboardFormats -
+CreateAcceleratorTableA pl
+CreateAcceleratorTableW pl
+#2633 CreateActivationObject ?
+CreateCaret llll
+CreateCursor lllllpp
+CreateDesktopA pppllp
+CreateDesktopW pppllp
+CreateDialogIndirectParamA lplpl
+CreateDialogIndirectParamAorW lplpll
+CreateDialogIndirectParamW lplpl
+CreateDialogParamA lplpl
+CreateDialogParamW lplpl
+CreateIcon lllllpp
+CreateIconFromResource plll
+CreateIconFromResourceEx pllllll
+CreateIconIndirect p
+CreateMDIWindowA ppllllllll
+CreateMDIWindowW ppllllllll
+CreateMenu -
+CreatePopupMenu -
+CreateSyntheticPointerDevice lll
+CreateWindowExA lppllllllllp
+CreateWindowExW lppllllllllp
+CreateWindowStationA pllp
+CreateWindowStationW pllp
+DdeAbandonTransaction lll
+DdeAccessData lp
+DdeAddData lpll
+DdeClientTransaction pllllllp
+DdeCmpStringHandles ll
+DdeConnect lllp
+DdeConnectList llllp
+DdeCreateDataHandle lplllll
+DdeCreateStringHandleA lpl
+DdeCreateStringHandleW lpl
+DdeDisconnect l
+DdeDisconnectList l
+DdeEnableCallback lll
+DdeFreeDataHandle l
+DdeFreeStringHandle ll
+DdeGetData lpll
+DdeGetLastError l
+DdeGetQualityOfService ?
+DdeImpersonateClient l
+DdeInitializeA ppll
+DdeInitializeW ppll
+DdeKeepStringHandle ll
+DdeNameService llll
+DdePostAdvise lll
+DdeQueryConvInfo llp
+DdeQueryNextServer ll
+DdeQueryStringA llpll
+DdeQueryStringW llpll
+DdeReconnect l
+DdeSetQualityOfService lpp
+DdeSetUserHandle lll
+DdeUnaccessData l
+DdeUninitialize l
+DefDlgProcA llll
+DefDlgProcW llll
+DefFrameProcA lllll
+DefFrameProcW lllll
+DefMDIChildProcA llll
+DefMDIChildProcW llll
+DefRawInputProc pll
+DefWindowProcA llll
+DefWindowProcW llll
+#2644 DeferWindowDpiChanges ?
+DeferWindowPos llllllll
+#2516 DelegateCapturePointers ?
+#2503 DelegateInput ?
+DeleteMenu lll
+DeregisterShellHookWindow l
+DestroyAcceleratorTable l
+#2648 DestroyActivationObject ?
+DestroyCaret -
+DestroyCursor l
+DestroyIcon l
+DestroyMenu l
+DestroyWindow l
+DialogBoxIndirectParamA lplpl
+DialogBoxIndirectParamAorW lplpll
+DialogBoxIndirectParamW lplpl
+DialogBoxParamA lplpl
+DialogBoxParamW lplpl
+#2529 DisableImmersiveOwner ?
+DisableProcessWindowsGhosting -
+DispatchMessageA p
+DispatchMessageW p
+DisplayConfigGetDeviceInfo p
+DisplayConfigSetDeviceInfo p
+DlgDirListA lplll
+DlgDirListComboBoxA lplll
+DlgDirListComboBoxW lplll
+DlgDirListW lplll
+DlgDirSelectComboBoxExA lpll
+DlgDirSelectComboBoxExW lpll
+DlgDirSelectExA lpll
+DlgDirSelectExW lpll
+#2651 DownlevelTouchpad ?
+DragDetect lq
+DragObject lllll
+#2613 DrainThreadCoreMessagingCompletions ?
+#2670 DrainThreadCoreMessagingCompletions2 ?
+DrawAnimatedRects llpp
+DrawCaption llpl
+DrawCaptionTempA llpllpl
+DrawCaptionTempW llpllpl
+DrawEdge lpll
+DrawFocusRect lp
+DrawFrame ?
+DrawFrameControl lpll
+DrawIcon llll
+DrawIconEx lllllllll
+DrawMenuBar l
+DrawMenuBarTemp llpll
+DrawStateA llplllllll
+DrawStateW llplllllll
+DrawTextA lplpl
+DrawTextExA lplplp
+DrawTextExW lplplp
+DrawTextW lplpl
+#2680 DwmWindowNotificationsEnabled ?
+EditWndProc llll
+EmptyClipboard -
+#2704 EnableChildWindowDpiMessage ?
+EnableMenuItem lll
+#2584 EnableModernAppWindowKeyboardIntercept ?
+EnableMouseInPointer l
+#2561 EnableMouseInPointerForThread -
+#2656 EnableMouseInPointerForWindow ?
+#2519 EnableMouseInputForCursorSuppression ?
+EnableNonClientDpiScaling l
+#2615 EnableResizeLayoutSynchronization ?
+EnableScrollBar lll
+#2567 EnableShellWindowManagementBehavior ?
+#2606 EnableSoftwareCursorForScreenCapture ?
+#2544 EnableTouchPad ?
+EnableWindow ll
+#2709 EnableWindowGDIScaledDpiMessage ?
+#2611 EnableWindowResizeOptimization ?
+#2804 EnableWindowShellWindowManagementBehavior ?
+EndDeferWindowPos l
+EndDialog ll
+EndMenu -
+EndPaint lp
+EndTask ?
+EnumChildWindows lpl
+EnumClipboardFormats l
+EnumDesktopWindows lpp
+EnumDesktopsA ppl
+EnumDesktopsW ppl
+EnumDisplayDeviceModesA ?
+EnumDisplayDeviceModesW ?
+EnumDisplayDevicesA plpl
+EnumDisplayDevicesW plpl
+EnumDisplayMonitors lppl
+EnumDisplaySettingsA plp
+EnumDisplaySettingsExA plpl
+EnumDisplaySettingsExW plpl
+EnumDisplaySettingsW plp
+EnumPropsA lp
+EnumPropsExA lpl
+EnumPropsExW lpl
+EnumPropsW lp
+EnumThreadWindows lpl
+EnumWindowStationsA pl
+EnumWindowStationsW pl
+EnumWindows pl
+EqualRect pp
+EvaluateProximityToRect ppp
+ExcludeUpdateRgn ll
+ExitWindowsEx ll
+FillRect lpl
+FindWindowA pp
+FindWindowExA llpp
+FindWindowExW llpp
+FindWindowW pp
+FlashWindow ll
+FlashWindowEx p
+#2600 ForceEnableNumpadTranslation ?
+#2642 ForceWindowToDpiForTest ?
+FrameRect lpl
+FreeDDElParam ll
+#2711 GetActiveProcessesDpis ?
+GetActiveWindow -
+GetAltTabInfo llppl
+GetAltTabInfoA llppl
+GetAltTabInfoW llppl
+GetAncestor ll
+GetAppCompatFlags l
+GetAppCompatFlags2 l
+GetAsyncKeyState l
+GetAutoRotationState p
+GetAwarenessFromDpiAwarenessContext l
+GetCapture -
+GetCaretBlinkTime -
+GetCaretPos p
+GetClassInfoA lpp
+GetClassInfoExA lpp
+GetClassInfoExW lpp
+GetClassInfoW lpp
+GetClassLongA ll
+GetClassLongPtrA ll
+GetClassLongPtrW ll
+GetClassLongW ll
+GetClassNameA lpl
+GetClassNameW lpl
+GetClassWord ll
+GetClientRect ll
+GetClipCursor p
+GetClipboardData l
+GetClipboardFormatNameA lpl
+GetClipboardFormatNameW lpl
+#2668 GetClipboardMetadata ?
+GetClipboardOwner -
+GetClipboardSequenceNumber -
+GetClipboardViewer -
+GetComboBoxInfo lp
+GetCurrentInputMessageSource p
+GetCursor -
+GetCursorFrameInfo lllpp
+GetCursorInfo p
+GetCursorPos p
+GetDC l
+GetDCEx lll
+GetDesktopWindow -
+GetDialogBaseUnits -
+GetDisplayAutoRotationPreferences p
+#2512 GetDisplayAutoRotationPreferencesByProcessId ?
+GetDisplayConfigBufferSizes lpp
+GetDlgCtrlID l
+GetDlgItem ll
+GetDlgItemInt llpl
+GetDlgItemTextA llpl
+GetDlgItemTextW llpl
+GetDoubleClickTime -
+GetDpiAwarenessContextForProcess p
+GetDpiForMonitorInternal llpp
+GetDpiForSystem -
+GetDpiForWindow l
+GetDpiFromDpiAwarenessContext l
+GetFocus -
+GetForegroundWindow -
+GetGUIThreadInfo lp
+GetGestureConfig lllppl
+GetGestureExtraArgs llp
+GetGestureInfo lp
+GetGuiResources ll
+GetIconInfo lp
+GetIconInfoExA lp
+GetIconInfoExW lp
+#2650 GetInputContainerId ?
+GetInputDesktop ?
+GetInputState -
+#2590 GetInteractiveControlDeviceInfo ?
+#2589 GetInteractiveControlInfo ?
+#2609 GetInteractiveCtrlSupportedWaveforms ?
+GetInternalWindowPos lpp
+GetKBCodePage -
+GetKeyNameTextA lpl
+GetKeyNameTextW lpl
+GetKeyState l
+GetKeyboardLayout l
+GetKeyboardLayoutList lp
+GetKeyboardLayoutNameA p
+GetKeyboardLayoutNameW p
+GetKeyboardState p
+GetKeyboardType l
+GetLastActivePopup l
+GetLastInputInfo p
+GetLayeredWindowAttributes lppp
+GetListBoxInfo l
+GetMenu l
+GetMenuBarInfo lllp
+GetMenuCheckMarkDimensions -
+GetMenuContextHelpId l
+GetMenuDefaultItem lll
+GetMenuIndex ?
+GetMenuInfo lp
+GetMenuItemCount l
+GetMenuItemID ll
+GetMenuItemInfoA lllp
+GetMenuItemInfoW lllp
+GetMenuItemRect lllp
+GetMenuState lll
+GetMenuStringA llpll
+GetMenuStringW llpll
+GetMessageA plll
+GetMessageExtraInfo -
+GetMessagePos -
+GetMessageTime -
+GetMessageW plll
+#2569 GetModernAppWindow ?
+GetMonitorInfoA lp
+GetMonitorInfoW lp
+GetMouseMovePointsEx lppll
+GetNextDlgGroupItem lll
+GetNextDlgTabItem lll
+GetOpenClipboardWindow -
+#2559 GetOwnerTransformedMonitorRect ?
+GetParent l
+GetPhysicalCursorPos p
+#2545 GetPhysicalDeviceRect ?
+GetPointerDeviceProperties ppp
+GetPointerDeviceRects ppp
+GetPointerDevices pp
+GetPointerInfo lp
+GetPointerPenInfo lp
+#2653 GetPointerProprietaryId ?
+GetPointerTouchInfo lp
+GetPointerTouchInfoHistory lpp
+GetPointerType lp
+#2548 GetPrecisionTouchPadConfiguration ?
+GetPriorityClipboardFormat pl
+GetProcessDefaultLayout p
+GetProcessDpiAwarenessInternal lp
+#2521 GetProcessUIContextInformation ?
+GetProcessWindowStation -
+GetProgmanWindow -
+GetPropA lp
+GetPropW lp
+GetQueueStatus l
+#2541 GetQueueStatusReadonly ?
+GetRawInputBuffer ppl
+GetRawInputData plppl
+GetRawInputDeviceInfoA plpp
+GetRawInputDeviceInfoW plpp
+GetRawInputDeviceList ppl
+GetRawPointerDeviceData lllpp
+GetRegisteredRawInputDevices ppl
+#2614 GetResizeDCompositionSynchronizationObject ?
+GetScrollBarInfo llp
+GetScrollInfo llp
+GetScrollPos ll
+GetScrollRange llpp
+GetShellWindow -
+GetSubMenu ll
+#2676 GetSuppressedWindowActions ?
+GetSysColor l
+GetSysColorBrush l
+GetSystemDpiForProcess l
+GetSystemMenu ll
+GetSystemMetrics l
+GetSystemMetricsForDpi ll
+GetTabbedTextExtentA lpllp
+GetTabbedTextExtentW lpllp
+GetTaskmanWindow -
+GetThreadDesktop l
+GetThreadDpiAwarenessContext -
+GetThreadDpiHostingBehavior -
+GetTitleBarInfo lp
+GetTopWindow l
+GetTouchInputInfo llpl
+#2517 GetTouchValidationStatus ?
+#2652 GetUniformSpaceMapping ?
+GetUpdateRect lpl
+GetUpdateRgn lll
+GetUpdatedClipboardFormats plp
+GetUserObjectInformationA llplp
+GetUserObjectInformationW llplp
+GetUserObjectSecurity lpplp
+GetWindow ll
+GetWindowContextHelpId l
+GetWindowDC l
+GetWindowDisplayAffinity lp
+GetWindowDpiAwarenessContext l
+GetWindowDpiHostingBehavior l
+GetWindowInfo lp
+GetWindowLongA ll
+GetWindowLongPtrA ll
+GetWindowLongPtrW ll
+GetWindowLongW ll
+GetWindowModuleFileName lpl
+GetWindowModuleFileNameA lpl
+GetWindowModuleFileNameW lpl
+GetWindowPlacement lp
+GetWindowRect lp
+GetWindowRgn ll
+GetWindowRgnBox lp
+GetWindowTextA lpl
+GetWindowTextLengthA l
+GetWindowTextLengthW l
+GetWindowTextW lpl
+GetWindowThreadProcessId lp
+#2581 GetWindowTrackInfoAsync ?
+GetWindowWord ll
+GrayStringA llpllllll
+GrayStringW llpllllll
+#2505 HandleDelegatedInput ?
+HideCaret l
+#2539 HidePointerContactVisualization ?
+HiliteMenuItem llll
+ImpersonateDdeClientWindow ll
+InSendMessage -
+InSendMessageEx p
+InflateRect pll
+#2612 InitThreadCoreMessagingIocp ?
+#2669 InitThreadCoreMessagingIocp2 ?
+InsertMenuA llllp
+InsertMenuItemA lllp
+InsertMenuItemW lllp
+InsertMenuW llllp
+#2593 InteractiveControlQueryUsage ?
+InternalGetWindowIcon pl
+InternalGetWindowText lpl
+#2686 InternalStartMoveSize ?
+IntersectRect ppp
+InvalidateRect lpl
+InvalidateRgn lll
+InvertRect lp
+IsCharAlphaA l
+IsCharAlphaNumericA l
+IsCharAlphaNumericW l
+IsCharAlphaW l
+IsCharLowerA l
+IsCharLowerW l
+IsCharUpperA l
+IsCharUpperW l
+IsChild ll
+#2705 IsChildWindowDpiMessageEnabled p
+IsClipboardFormatAvailable l
+IsDialogMessage lp
+IsDialogMessageA lp
+IsDialogMessageW lp
+IsDlgButtonChecked ll
+IsGUIThread l
+IsHungAppWindow l
+IsIconic l
+IsMenu l
+IsMouseInPointerEnabled -
+#2520 IsMouseInputEnabled ?
+#2703 IsNonClientDpiScalingEnabled ?
+IsProcessDPIAware -
+IsRectEmpty p
+#2617 IsResizeLayoutSynchronizationEnabled ?
+#2528 IsThreadMessageQueueAttached ?
+IsTouchWindow lp
+IsValidDpiAwarenessContext l
+IsWinEventHookInstalled l
+IsWindow l
+IsWindowArranged l
+#2706 IsWindowBroadcastingDpiToChildren ?
+#2685 IsWindowDisplayChangeSuppressed ?
+IsWindowEnabled l
+#2710 IsWindowGDIScaledDpiMessageEnabled ?
+IsWindowRedirectedForPrint l
+IsWindowUnicode l
+IsWindowVisible l
+IsZoomed l
+KillSystemTimer ll
+KillTimer ll
+#2538 LayoutCompleted ?
+LoadAcceleratorsA lp
+LoadAcceleratorsW lp
+LoadBitmapA lp
+LoadBitmapW lp
+LoadCursorA lp
+LoadCursorFromFileA p
+LoadCursorFromFileW p
+LoadCursorW lp
+LoadIconA lp
+LoadIconW lp
+LoadImageA lpllll
+LoadImageW lpllll
+LoadKeyboardLayoutA pl
+LoadKeyboardLayoutEx lpl
+LoadKeyboardLayoutW pl
+LoadLocalFonts -
+LoadMenuA lp
+LoadMenuIndirectA p
+LoadMenuIndirectW p
+LoadMenuW lp
+LoadRemoteFonts ?
+LoadStringA llpl
+LoadStringW llpl
+LockSetForegroundWindow l
+LockWindowStation ?
+LockWindowUpdate l
+LockWorkStation -
+#2715 LogicalToPhysicalDpiPointForWindow ?
+LogicalToPhysicalPoint lp
+LogicalToPhysicalPointForPerMonitorDPI lp
+LookupIconIdFromDirectory pl
+LookupIconIdFromDirectoryEx pllll
+MBToWCSEx ?
+MapDialogRect lp
+MapVirtualKeyA ll
+MapVirtualKeyExA lll
+MapVirtualKeyExW lll
+MapVirtualKeyW ll
+MapWindowPoints llpl
+MenuItemFromPoint llq
+MenuWindowProcA ?
+MenuWindowProcW ?
+MessageBeep l
+MessageBoxA lppl
+MessageBoxExA lppll
+MessageBoxExW lppll
+MessageBoxIndirectA p
+MessageBoxIndirectW p
+MessageBoxTimeoutA lpplll
+MessageBoxTimeoutW lpplll
+MessageBoxW lppl
+ModifyMenuA llllp
+ModifyMenuW llllp
+MonitorFromPoint ql
+MonitorFromRect pl
+MonitorFromWindow ll
+MoveWindow llllll
+MsgWaitForMultipleObjects lplll
+MsgWaitForMultipleObjectsEx lplll
+#2578 NavigateFocus ?
+NotifyWinEvent llll
+OemKeyScan l
+OemToCharA pp
+OemToCharBuffA ppl
+OemToCharBuffW ppl
+OemToCharW pp
+OffsetRect pll
+OpenClipboard l
+OpenDesktopA plll
+OpenDesktopW plll
+OpenIcon l
+OpenInputDesktop lll
+OpenWindowStationA pll
+OpenWindowStationW pll
+PackDDElParam lll
+PackTouchHitTestingProximityEvaluation pp
+PaintDesktop l
+PeekMessageA pllll
+PeekMessageW pllll
+#2716 PhysicalToLogicalDpiPointForWindow ?
+PhysicalToLogicalPoint lp
+PhysicalToLogicalPointForPerMonitorDPI lp
+PlaySoundEvent ?
+PostMessageA llll
+PostMessageW llll
+PostQuitMessage l
+PostThreadMessageA llll
+PostThreadMessageW llll
+PrintWindow lll
+PrivateExtractIconExA plppl
+PrivateExtractIconExW plppl
+PrivateExtractIconsA plllppll
+PrivateExtractIconsW plllppll
+#2608 ProcessInkFeedbackCommand ?
+#2508 PromotePointer ?
+PtInRect pq
+QueryDisplayConfig lppppp
+QuerySendMessage ?
+#2687 RaiseLowerShellWindow ?
+RealChildWindowFromPoint lq
+RealGetWindowClass lpl
+RealGetWindowClassA lpl
+RealGetWindowClassW lpl
+RedrawWindow lpll
+RegisterClassA p
+RegisterClassExA p
+RegisterClassExW p
+RegisterClassW p
+RegisterClipboardFormatA p
+RegisterClipboardFormatW p
+#2682 RegisterCloakedNotification ?
+RegisterDeviceNotificationA lpl
+RegisterDeviceNotificationW lpl
+#2667 RegisterForCustomDockTargets ?
+#2666 RegisterForTooltipDismissNotification ?
+RegisterHotKey llll
+RegisterLogonProcess ll
+RegisterNetworkCapabilities ?
+RegisterPointerDeviceNotifications ll
+RegisterPowerSettingNotification lpl
+#2689 RegisterPrecisionTouchpadWindow ?
+RegisterRawInputDevices pll
+RegisterServicesProcess l
+RegisterShellHookWindow l
+RegisterSuspendResumeNotification ll
+RegisterSystemThread ll
+RegisterTasklist l
+RegisterTouchHitTestingWindow ll
+#2546 RegisterTouchPadCapable l
+RegisterTouchWindow ll
+RegisterUserApiHook pp
+#2564 RegisterWindowArrangementCallout ?
+RegisterWindowMessageA p
+RegisterWindowMessageW p
+ReleaseCapture -
+ReleaseDC ll
+RemoveClipboardFormatListener l
+RemoveMenu lll
+RemovePropA lp
+RemovePropW lp
+ReplyMessage l
+ResetDisplay ?
+#2643 RestoreWindowDpiChanges ?
+ReuseDDElParam lllll
+#2582 ScheduleDispatchNotification p
+ScreenToClient lp
+ScrollChildren llll
+ScrollDC lllpplp
+ScrollWindow lllpp
+ScrollWindowEx lllpplpl
+SendDlgItemMessageA lllll
+SendDlgItemMessageW lllll
+#2537 SendEventMessage ?
+SendIMEMessageExA ll
+SendIMEMessageExW ll
+SendInput lpl
+#2591 SendInteractiveControlHapticsReport ?
+SendMessageA llll
+SendMessageCallbackA llllpl
+SendMessageCallbackW llllpl
+SendMessageTimeoutA llllllp
+SendMessageTimeoutW llllllp
+SendMessageW llll
+SendNotifyMessageA llll
+SendNotifyMessageW llll
+ServerSetFunctionPointers ?
+#2556 SetActivationFilter ?
+#2513 SetActiveProcessForMonitor ?
+SetActiveWindow l
+#2665 SetAdditionalForegroundBoostProcesses plp
+#2507 SetAutoRotation ?
+#2627 SetBridgeWindowChild ?
+#2522 SetBrokeredForeground ?
+#2531 SetCalibrationData ?
+#2540 SetCancelRotationDelayHintWindow ?
+SetCapture l
+SetCaretBlinkTime l
+SetCaretPos ll
+#2005 SetChildWindowNoActivate ?
+SetClassLongA lll
+SetClassLongPtrA lll
+SetClassLongPtrW lll
+SetClassLongW lll
+SetClassWord lll
+SetClipboardData ll
+SetClipboardViewer l
+SetCoalescableTimer lllpl
+#2571 SetCoreWindow ?
+#2576 SetCoreWindowPartner ?
+#2542 SetCoveredWindowStates ?
+SetCursor l
+SetCursorContents ?
+SetCursorPos ll
+SetDebugErrorLevel l
+SetDeskWallpaper p
+#2658 SetDesktopVisualInputSink ?
+SetDisplayAutoRotationPreferences l
+SetDisplayConfig lplpl
+#2532 SetDisplayMapping ?
+SetDlgItemInt llll
+SetDlgItemTextA llp
+SetDlgItemTextW llp
+SetDoubleClickTime l
+#2661 SetDpiForWindow ?
+#2511 SetFallbackForeground ?
+SetFocus l
+SetForegroundWindow l
+#2649 SetForegroundWindowForApplication ?
+SetGestureConfig pllpl
+#2586 SetInputServiceState ?
+#2592 SetInteractiveControlFocus ?
+#2594 SetInteractiveCtrlRotationAngle ?
+SetInternalWindowPos llpp
+SetKeyboardState p
+SetLastErrorEx ll
+SetLayeredWindowAttributes plll
+SetLogonNotifyWindow ll
+SetMenu ll
+SetMenuContextHelpId ll
+SetMenuDefaultItem lll
+SetMenuInfo lp
+SetMenuItemBitmaps lllll
+SetMenuItemInfoA lllp
+SetMenuItemInfoW lllp
+SetMessageExtraInfo l
+SetMessageQueue l
+#2568 SetModernAppWindow ?
+SetParent ll
+SetPhysicalCursorPos ll
+#2549 SetPrecisionTouchPadConfiguration ?
+SetProcessDPIAware -
+SetProcessDefaultLayout l
+SetProcessDpiAwarenessContext l
+SetProcessDpiAwarenessInternal l
+#2595 SetProcessInteractionFlags ?
+SetProcessLaunchForegroundPolicy ll
+#2657 SetProcessMousewheelRoutingMode ?
+SetProcessWindowStation l
+SetProgmanWindow l
+SetPropA lpl
+SetPropW lpl
+SetRect pllll
+SetRectEmpty p
+SetScrollInfo llpl
+SetScrollPos llll
+SetScrollRange lllll
+SetShellWindow l
+SetShellWindowEx ll
+SetSysColors lpp
+SetSysColorsTemp ppl
+SetSystemCursor ll
+SetSystemMenu ll
+SetSystemTimer lllp
+#2634 SetTSFEventState ?
+#2622 SetTargetForResourceBrokering ?
+SetTaskmanWindow l
+SetThreadDesktop l
+SetThreadDpiAwarenessContext p
+SetThreadDpiHostingBehavior l
+SetTimer lllp
+#2672 SetUserObjectCapability ?
+SetUserObjectInformationA llpl
+SetUserObjectInformationW llpl
+SetUserObjectSecurity lpp
+SetWinEventHook lllplll
+SetWindowCompositionAttribute pp
+SetWindowContextHelpId ll
+SetWindowDisplayAffinity ll
+SetWindowLongA lll
+SetWindowLongPtrA lll
+SetWindowLongPtrW lll
+SetWindowLongW lll
+#2673 SetWindowMessageCapability ?
+SetWindowPlacement lp
+SetWindowPos lllllll
+SetWindowRgn lll
+#2579 SetWindowShowState ?
+SetWindowStationUser ll
+SetWindowTextA lp
+SetWindowTextW lp
+SetWindowWord lll
+SetWindowsHookA lp
+SetWindowsHookExA llll
+SetWindowsHookExW llll
+SetWindowsHookW lp
+#2674 ShellForegroundBoostProcess ?
+#2800 ShellHandwritingDelegateInput ?
+#2802 ShellHandwritingHandleDelegatedInput ?
+#2801 ShellHandwritingUndelegateInput ?
+#2664 ShellMigrateWindow ?
+#2671 ShellRegisterHotKey ?
+ShowCaret l
+ShowCursor l
+ShowOwnedPopups ll
+ShowScrollBar lll
+ShowStartGlass ?
+ShowWindow ll
+ShowWindowAsync ll
+ShutdownBlockReasonCreate lp
+ShutdownBlockReasonDestroy l
+#2010 SlicerControl ?
+SubtractRect ppp
+#2675 SuppressWindowActions ?
+#2684 SuppressWindowDisplayChange ?
+SwapMouseButton l
+SwitchDesktop l
+SwitchToThisWindow ll
+SystemParametersInfoA llpl
+SystemParametersInfoForDpi llpll
+SystemParametersInfoW llpl
+TabbedTextOutA lllpllpl
+TabbedTextOutW lllpllpl
+TileChildWindows ll
+TileWindows llplp
+ToAscii llppl
+ToAsciiEx llppll
+ToUnicode llppll
+ToUnicodeEx llpplll
+TrackMouseEvent p
+TrackPopupMenu llllllp
+TrackPopupMenuEx lllllp
+TranslateAccelerator llp
+TranslateAcceleratorA llp
+TranslateAcceleratorW llp
+TranslateMDISysAccel lp
+TranslateMessage p
+#2504 UndelegateInput ?
+UnhookWinEvent l
+UnhookWindowsHook lp
+UnhookWindowsHookEx l
+UnionRect ppp
+UnloadKeyboardLayout l
+UnlockWindowStation ?
+UnpackDDElParam llpp
+UnregisterClassA pl
+UnregisterClassW pl
+UnregisterDeviceNotification l
+UnregisterHotKey ll
+UnregisterPowerSettingNotification p
+UnregisterSuspendResumeNotification p
+UnregisterTouchWindow l
+UnregisterUserApiHook -
+UpdateLayeredWindow llpplplpl
+UpdateLayeredWindowIndirect lp
+UpdatePerUserSystemParameters ?
+UpdateWindow l
+#2585 UpdateWindowTrackingInfo ?
+User32InitializeImmEntryTable p
+UserClientDllInitialize llp
+UserHandleGrantAccess ppl
+UserRealizePalette l
+UserRegisterWowHandlers pp
+UserSignalProc llll
+ValidateRect lp
+ValidateRgn ll
+VkKeyScanA l
+VkKeyScanExA ll
+VkKeyScanExW ll
+VkKeyScanW l
+WCSToMBEx ?
+WINNLSEnableIME ll
+WINNLSGetEnableStatus l
+WINNLSGetIMEHotkey l
+WNDPROC_CALLBACK ?
+#2530 WaitAvailableMessageEx ?
+WaitForInputIdle ll
+WaitMessage -
+WinHelpA lpll
+WinHelpW lpll
+WindowFromDC l
+WindowFromPhysicalPoint q
+WindowFromPoint q
+keybd_event llll
+mouse_event lllll
+wsprintfA pp~
+wsprintfW pp~
+wvsprintfA ppp
+wvsprintfW ppp

@@ -37,12 +37,19 @@ static int rexf_fit(const char *file, int *rc, int *ma, int *mi, int *changed)
         /* resource IDs of 8000h and more make the loader of 9x refuse the
          * image (ERROR_BAD_FORMAT); they become ID & 7FFFh, REXUNI finds them so */
         n = 0; rexpe_low_resids(file, &n); if (n) f |= REXFIT_RESID;
-        n = 0; rexpe_iat_writable(file, &n); if (n) f |= REXFIT_IAT;
+        n = 0; rexpe_iat_writable(file, 0, &n); if (n) f |= REXFIT_IAT;
     } else if (LOBYTE(LOWORD(v)) < 4) {
         /* the resource search of NT 3.x gives up on some directories with
          * many languages - the ReactOS runtime DLLs carry 35 */
         n = 0; rexpe_one_language(file, GetUserDefaultLangID(), &n); if (n) f |= REXFIT_ONELANG;
     }
+    /* The loader of Windows NT writes the addresses into a read-only table all
+     * the same: it lifts the protection from what the IAT's data directory
+     * names, or, in a file without one (Borland's linker), from the section of
+     * the import directory.  REX's new import directory lies in a section of
+     * its own, so the old one stayed read-only: "failed to initialize properly
+     * (0xc0000005)", GoldWave 5.70's installer on Windows 2000 */
+    if (!(v & 0x80000000UL)) { n = 0; rexpe_iat_writable(file, 1, &n); if (n) f |= REXFIT_IAT; }
     return f;
 }
 #endif

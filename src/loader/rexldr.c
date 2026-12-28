@@ -34,6 +34,7 @@
 #include "rexinno.h"
 #include "rexkeep.h"
 #include "rexsimd.h"
+#include "rexshare.h"
 #include "../setup/rexshort.h"
 #include "../setup/rexicon.h"
 #include <string.h>
@@ -944,6 +945,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
     }
     free(im);
 }
+#include "rexsxs.h"
 /* the ROSRT DLLs a file needs: the ones it imports, and the ones those
  * import in turn (ReactOS's msi.dll -> ole32.dll -> rpcrt4.dll) - a
  * program gets only these beside it (each ROSRT DLL is MBs; every program
@@ -1795,6 +1797,13 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     par[0] = 0;
     if (GetEnvironmentVariableA("REX_PROFILE", par, MAX_PATH) <= 0 || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
     if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, sizeof mode, par);
+    /* a program that needs a newer Windows than the one its starter is told of: no Windows starts it there, so it is
+     * told of its own (Chrome's installer is an unpacker for any Windows, and the setup.exe within asks for 10.0) */
+    if (mode[0] && par[0]) {
+        static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = 0, b = -1;
+        for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
+        if (b >= 0 && a > b) lstrcpyA(mode, am);
+    }
     if (!mode[0]) {
         /* Today's programs and their installers refuse a Windows older than
          * Windows 7 by its version number alone (Mozilla's Firefox 115
@@ -1904,6 +1913,7 @@ static int dep_on_path(const char *instdir, const char *name, char *out)
     return 0;
 }
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x);
+static int sys_gone(const char *dir, const char *q, const char *dep);
 static int foreign_sysdll(const char *name);
 static void prep_deps(const char *instdir, const char *file, const char *self, const char *dir)
 {
@@ -1933,6 +1943,7 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
             prep_sysdll(instdir, dir, q, NULL, rex_detect_tier(), (GetVersion() & 0x80000000UL) != 0);      /* (MFC42 of an installer, MSCOREE) */
             continue;
         }
+        if (GetFileAttributesA(dep) != 0xFFFFFFFF && rex_stricmp(dir, instdir) && sys_gone(dir, q, dep)) continue;
         if (GetFileAttributesA(dep) == 0xFFFFFFFF) { char op[MAX_PATH]; if (dep_on_path(instdir, q, op)) rex_strlcpy(dep, op, MAX_PATH); }
         if (GetFileAttributesA(dep) == 0xFFFFFFFF || !rex_stricmp(dep, self)) continue;
         for (i = 0; i < nseen; i++) if (!rex_stricmp(seen[i], dep)) break;
@@ -1950,6 +1961,28 @@ static void prep_deps(const char *instdir, const char *file, const char *self, c
  * prepared for this system goes beside the program that imports it - the
  * loader looks there first - with the runtime it needs.  as: the copy's name,
  * NULL = the same.  1: it is there. */
+/* dir\_REX\<name>.DSY: the prepared copy dir\<name> was made from the system folder's DLL */
+static void sys_mark(const char *dir, const char *q, char *m)
+{
+    char bd[MAX_PATH], b[MAX_PATH];
+    rex_path_join(dir, "_REX", bd, MAX_PATH); rex_path_join(bd, q, b, MAX_PATH); rexl_mark83(b, "SY", m, MAX_PATH);
+}
+/* ... and that DLL is not there any more (Internet Explorer was removed: its URLMON.DLL beside MSIEXEC still wanted its
+ * WININET.DLL, "Unable To Locate DLL"): the copy goes as well.  1: gone. */
+static int sys_gone(const char *dir, const char *q, const char *dep)
+{
+    char m[MAX_PATH], sd[MAX_PATH], s[MAX_PATH];
+    if (!has_rex_section(dep)) return 0;
+    sys_mark(dir, q, m);
+    if (!m[0] || GetFileAttributesA(m) == 0xFFFFFFFFUL || !GetSystemDirectoryA(sd, MAX_PATH)) return 0;
+    rex_path_join(sd, q, s, MAX_PATH);
+    if (GetFileAttributesA(s) != 0xFFFFFFFFUL) return 0;
+    SetFileAttributesA(dep, FILE_ATTRIBUTE_NORMAL);
+    if (!DeleteFileA(dep)) return 0;
+    DeleteFileA(m);
+    ldr_trace("REXLDR: the system no longer has this DLL, its copy is removed", dep, 0, 0);
+    return 1;
+}
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x)
 {
     char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
@@ -1967,6 +2000,11 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
     if (rc != REXPE_OK) {                                      /* nothing this system lacks: its own is used */
         DeleteFileA(d);
         return as ? CopyFileA(s, d, FALSE) != 0 : 0;
+    }
+    if (!as) {
+        char m[MAX_PATH]; HANDLE t; sys_mark(dir, name, m);
+        t = m[0] ? CreateFileA(m, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+        if (t != INVALID_HANDLE_VALUE) CloseHandle(t);
     }
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
@@ -2371,7 +2409,7 @@ again:
     if (renew) rex_strlcpy(tmp, path, MAX_PATH);              /* (image and section are written over the old ones) */
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, REXNET.DLL, bound on first use.) */
-    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); }
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); deploy_sxs(dir, renew ? backup : path); }
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
@@ -2496,7 +2534,7 @@ again:
  * the second start, with everything prepared, was fine). */
 static int prep_inplace(const char *instdir, const char *arg)
 {
-    HANDLE m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare"); int r;
+    HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
     r = prep_locked(instdir, arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
@@ -2536,7 +2574,7 @@ static int runtime_dll(const char *instdir, const char *name)
     rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
     rosrt_file(rdir, rini, name, src);
     if (!ini_has("copy", name, rini) || GetFileAttributesA(src) == 0xFFFFFFFF) return 2;
-    m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+    m = rexl_share_mutex("RetroExtenderPrepare");
     if (m) WaitForSingleObject(m, 600000);
     rex_path_join(instdir, "RT", rt, MAX_PATH);
     CreateDirectoryA(rt, NULL);
@@ -2594,7 +2632,7 @@ static void cpl_standins(const char *instdir, const char *self)
         if (nr) RemoveDirectoryA(rx);                            /* (stays when there is something in it) */
     }
     if (!n) return;
-    m = CreateMutexA(NULL, FALSE, "RetroExtenderCpl");
+    m = rexl_share_mutex("RetroExtenderCpl");
     if (m) WaitForSingleObject(m, 600000);
     SetEnvironmentVariableA("REX_CPL", "1");
     outer = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) == 0;
@@ -2831,11 +2869,7 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
         char cmd[MAX_PATH * 2 + 8]; const char *q1 = strchr(self, ' ') ? "\"" : "", *q2 = strchr(target, ' ') ? "\"" : "";
         wsprintfA(cmd, "%s%s%s %s%s%s", q1, self, q1, q2, target, q2);
         /* Program Manager cannot read 32 bit icons: the program's own in 16 colours (rexicon.h), else RetroExtender's */
-        {   char dir[MAX_PATH]; const char *c; DWORD k = 2166136261UL;
-            for (c = target; *c; c++) k = (k ^ (BYTE)(*c >= 'a' && *c <= 'z' ? *c - 32 : *c)) * 16777619UL;
-            rex_path_join(instdir, "ICONS", dir, MAX_PATH); CreateDirectoryA(dir, NULL);
-            wsprintfA(ico, "%s\\%08lX.ICO", dir, k);
-        }
+        rex_icon_name(instdir, target, 0, ico);
         if (!rex_icon_file(target, ico)) rex_path_join(instdir, "REX16.ICO", ico, MAX_PATH);
         if (GetFileAttributesA(ico) == 0xFFFFFFFF) rex_strlcpy(ico, self, MAX_PATH);
         if (rex_progman_begin("RetroExtender")) { rex_progman_additem(cmd, name, ico, 0); rex_progman_end(); }
@@ -2871,6 +2905,22 @@ static int sys_has_dll(const char *dll)
     if (m) FreeLibrary(m);
     return m != NULL;
 }
+/* 1: the DLL of ROSRT\ is not the one the prepared copy in COM\ was made from (RetroExtender was updated, the way of
+ * preparing stayed the same: an updated system kept its old MSHTML.DLL).  Asked of the unprepared copy in COM\_REX\, which
+ * keeps the date of its source; the date of the prepared one is this machine's clock, and that may be many years behind. */
+static int other_source(const char *src, const char *cdir, const char *fn)
+{
+    char b[MAX_PATH], bd[MAX_PATH]; WIN32_FIND_DATAA a, c; HANDLE h; LONG d; FILETIME x, y;
+    rex_path_join(cdir, "_REX", bd, MAX_PATH); rex_path_join(bd, fn, b, MAX_PATH);
+    h = FindFirstFileA(src, &a); if (h == INVALID_HANDLE_VALUE) return 0; FindClose(h);
+    h = FindFirstFileA(b, &c); if (h == INVALID_HANDLE_VALUE) return 0; FindClose(h);
+    if (a.nFileSizeLow != c.nFileSizeLow) return 1;
+    x = a.ftLastWriteTime; y = c.ftLastWriteTime;                  /* (FAT: two seconds) */
+    d = (LONG)(x.dwHighDateTime - y.dwHighDateTime);
+    if (d > 1 || d < -1) return 1;
+    d = (LONG)((x.dwLowDateTime >> 8) - (y.dwLowDateTime >> 8)) + (d << 24);
+    return d > 30000000L >> 8 || d < -(30000000L >> 8);
+}
 static void com_servers(const char *instdir)
 {
     char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
@@ -2901,8 +2951,15 @@ static void com_servers(const char *instdir)
         if (GetFileAttributesA(src) == 0xFFFFFFFFUL) continue;
         if (byname) { if (have || sys_has_dll(k)) continue; }
         else {
-            if (have && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
+            int other = GetFileAttributesA(dst) != 0xFFFFFFFFUL && other_source(src, cdir, fn);
+            if (have && !other && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
             CreateDirectoryA(cdir, NULL);
+            if (other) {
+                char bd[MAX_PATH], b[MAX_PATH];
+                rex_path_join(cdir, "_REX", bd, MAX_PATH); rex_path_join(bd, fn, b, MAX_PATH);
+                if (free_busy(dst, bd) && (SetFileAttributesA(b, FILE_ATTRIBUTE_NORMAL), DeleteFileA(b))) DeleteFileA(dst);
+                ldr_trace("REXLDR COM server: another version", dst, GetFileAttributesA(dst), 0);
+            }
             if (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE)) { ldr_trace("REXLDR COM server: copy failed", dst, GetLastError(), 0); continue; }
             ldr_trace("REXLDR COM server", dst, (DWORD)prep_inplace(instdir, dst), (DWORD)have);
         }
@@ -2988,6 +3045,8 @@ static void type_libs(const char *instdir)
         ldr_trace("REXLDR type library", dst, 0, 0);
     }
 }
+#define PG_LOG ldr_trace
+#include "rexpage.h"
 /* performance counters of products whose DLLs the system's own programs cannot
  * load (rexperf.h): LODCTR sees to that; those that were there before, or whose
  * library was entered later, are looked for here */
@@ -3093,7 +3152,7 @@ static int prep_shared(const char *instdir)
     rex_path_join(instdir, "ROSRT\\_T", t, MAX_PATH);
     rex_path_join(instdir, "REXNONE.EXE", f, MAX_PATH);                 /* (a program that needs nothing by itself) */
     if (GetFileAttributesA(f) != 0xFFFFFFFFUL && CreateDirectoryA(t, NULL)) {
-        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        m = rexl_share_mutex("RetroExtenderPrepare");
         if (m) WaitForSingleObject(m, 600000);
         g_store_move = 1;
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, f);
@@ -3109,7 +3168,7 @@ static int prep_shared(const char *instdir)
     }
     rex_path_join(instdir, "RT", t, MAX_PATH);                          /* after an update: what was asked for at run time (runtime_dll) */
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL) {
-        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        m = rexl_share_mutex("RetroExtenderPrepare");
         if (m) WaitForSingleObject(m, 600000);
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, NULL);
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
@@ -3327,6 +3386,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /PAGE <megabytes>: the service that REXCORE starts for a moment (rexpage.h) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/PAGE ", 6) == 0) ExitProcess((UINT)pg_service((DWORD)atoi(p + 6)));
+    }
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -3441,6 +3505,21 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (q && *p == '"') p++;
         while (*p == ' ' || *p == '\t') p++;
         args = p;
+        /* a path with blanks and no quotation marks (File, Run: REXLDR C:\Program Files\7-Zip\7zFM.exe): the
+         * shortest beginning that is a program, the way CreateProcess looks for it */
+        if (!q && *p && (strchr(target, '\\') || strchr(target, ':'))) {
+            const char *b = cmdline, *e = p; char c[MAX_PATH], f[MAX_PATH]; DWORD a;
+            while (*b == ' ' || *b == '\t') b++;
+            rex_strlcpy(f, target, MAX_PATH); find_program(f); a = GetFileAttributesA(f);
+            while ((a == 0xFFFFFFFFUL || (a & FILE_ATTRIBUTE_DIRECTORY)) && *e) {
+                while (*e && *e != ' ' && *e != '\t') e++;
+                if (e - b >= MAX_PATH - 5) break;
+                memcpy(c, b, (size_t)(e - b)); c[e - b] = 0;
+                rex_strlcpy(f, c, MAX_PATH); find_program(f); a = GetFileAttributesA(f);
+                while (*e == ' ' || *e == '\t') e++;
+                if (a != 0xFFFFFFFFUL && !(a & FILE_ATTRIBUTE_DIRECTORY)) { rex_strlcpy(target, c, MAX_PATH); args = (char *)e; }
+            }
+        }
     }
     if (target[0] == '\0') {
 #ifdef REX_CONSOLE
@@ -3461,6 +3540,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (GetFullPathNameA(target, MAX_PATH, targdir, &fp) == 0)
             die("Cannot resolve the target path.");
         rex_strlcpy(target, targdir, MAX_PATH);
+        if (GetFileAttributesA(target) == 0xFFFFFFFFUL) {       /* (nothing is written beside a name that is no file) */
+            char m[MAX_PATH + 40]; wsprintfA(m, "Cannot find the program:\n%s", target); die(m);
+        }
         long_name(target, NULL);
     }
     {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
@@ -3630,7 +3712,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int rc = patch_one(target, twin, ini, instdir, twindir, force_core, auto_redir, uni_redir, tier, err, sizeof err);
         if (rc != REXPE_OK && rc != REXPE_ERR_NOTFOUND) {
             char m[300 + MAX_PATH];
+            DWORD sc, bs, fc = 1, tc; char rt[4];
             wsprintfA(m, "Could not prepare %s:\n%s\n(%s)", target, rexpe_strerror(rc), err);
+            if (rc == REXPE_ERR_WRITE) {                      /* the usual reason, in plain words (C runtime functions keep no Windows error) */
+                rt[0] = instdir[0]; rt[1] = ':'; rt[2] = '\\'; rt[3] = 0;
+                if (instdir[1] == ':' && GetDiskFreeSpaceA(rt, &sc, &bs, &fc, &tc) && (fc / 2) * ((sc * bs) / 512) < 40UL * 1024) wsprintfA(m, "There is not enough free space on drive %s to prepare\n%s.\n\nFree some space (at least 40 MB) and start the program again.", rt, target);
+            }
             die(m);
         }
         if (rc == REXPE_ERR_NOTFOUND)       /* nothing to redirect: run as-is */

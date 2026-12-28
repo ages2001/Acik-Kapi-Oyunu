@@ -1,0 +1,242 @@
+/*
+ * RetroExtender - REX64.EXE: windows: messages and window procedures.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ *
+ * The windows are 32-bit Windows' own.  A message goes to a procedure of
+ * the program with its structure in the 64-bit form and back again.  Most
+ * messages of controls need nothing: the common controls are 64-bit code
+ * themselves (SYSTEM64\COMCTL32.DLL), so both ends speak the same form.
+ */
+#include "r64.h"
+#define LE(e) lasterr(e)
+
+static HMODULE us(void) { static HMODULE h; if (!h) h = LoadLibraryA("USER32.DLL"); return h; }
+static void *u32f(const char *n) { return (void*)GetProcAddress(us(), n); }
+#define U(type, name, args) static type (WINAPI *p_##name) args; if (!p_##name) p_##name = u32f(#name)
+
+static const char *shape(u32 m, u32 wp)                         /* the structure lParam points to; 0: a number, or the same in both worlds */
+{
+    switch (m) {
+    case 0x01: case 0x81: return "phppdddddppd";                /* WM_CREATE, WM_NCCREATE */
+    case 0x46: case 0x47: return "ppddddd";                     /* WM_WINDOWPOSCHANGING, ...ED */
+    case 0x2B: return "dddddppB16;p";                           /* WM_DRAWITEM */
+    case 0x2C: return "dddddp";                                 /* WM_MEASUREITEM */
+    case 0x2D: return "dddpp";                                  /* WM_DELETEITEM */
+    case 0x39: return "ddpdpdpd";                               /* WM_COMPAREITEM */
+    case 0x4A: return "pdp";                                    /* WM_COPYDATA */
+    case 0x53: return "cddppB8;";                               /* WM_HELP */
+    case 0x83: return wp ? "B48;p" : 0;                         /* WM_NCCALCSIZE */
+    case 0x87: return "pdppdB8;";                               /* WM_GETDLGCODE: a MSG */
+    case 0x213: return "ppp";                                   /* WM_NEXTMENU */
+    case 0x220: return "pphdddddp";                             /* WM_MDICREATE */
+    }
+    return 0;
+}
+u32 wnd_call(u64 fn, u32 *a)                                    /* Windows calls a procedure of the program */
+{
+    u64 v[4], b[24], pos[8]; const char *f = a[3] ? shape(a[1], a[2]) : 0; u32 r, opos = 0;
+    v[0] = a[0]; v[1] = a[1]; v[2] = g64s(a[2]); v[3] = g64s(a[3]);
+    if (f && a[1] == 0x87 && IsBadReadPtr((void*)a[3], 28)) f = 0;
+    if (f) {
+        xset(b, 0, sizeof b); str_to64(f, (u8*)a[3], (u8*)b); v[3] = (u32)b;
+        if (a[1] == 0x53) { *(u32*)b = 40; }
+        if (a[1] == 0x83 && (opos = *(u32*)(a[3] + 48)) != 0) { xset(pos, 0, sizeof pos); str_to64("ppddddd", (u8*)opos, (u8*)pos); b[6] = (u32)pos; }
+    }
+    if (r64_trace > 2) trace("message %x (%x, %x) to %x", a[1], a[2], a[3], a[0]);
+    r = (u32)guest_call(fn, 4, v);
+    if (f && a[1] != 0x4A) { if (opos) { str_to32("ppddddd", (u8*)pos, (u8*)opos); b[6] = opos; } if (a[1] != 0x01 && a[1] != 0x81) str_to32(f, (u8*)b, (u8*)a[3]); else { u32 o = *(u32*)a[3], z = *(u32*)(a[3] + 4), t1 = *(u32*)(a[3] + 36), t2 = *(u32*)(a[3] + 40); str_to32(f, (u8*)b, (u8*)a[3]); *(u32*)a[3] = o; *(u32*)(a[3] + 4) = z; *(u32*)(a[3] + 36) = t1; *(u32*)(a[3] + 40) = t2; } }
+    return r;
+}
+typedef LONG (WINAPI *SND)(HWND, UINT, WPARAM, LPARAM);
+/* the program gives a message to Windows: how = the function that takes (hwnd, msg, wp, lp) at the end of its arguments */
+typedef struct { u32 l32; const char *f; u8 *at64; u32 b[32], pos[8]; } CV;
+static u32 cv_in(CV *k, u32 m, u64 wp, u64 lp)
+{
+    k->f = (u32)lp ? shape(m, (u32)wp) : 0; k->at64 = (u8*)h32(lp); k->l32 = h32(lp);
+    if (k->f && m == 0x87 && IsBadReadPtr(k->at64, 48)) k->f = 0;
+    if (k->f) { xset(k->b, 0, sizeof k->b); str_to32(k->f, k->at64, (u8*)k->b); k->l32 = (u32)k->b; if (m == 0x83 && *(u32*)(k->at64 + 48)) { str_to32("ppddddd", (u8*)*(u32*)(k->at64 + 48), (u8*)k->pos); k->b[12] = (u32)k->pos; } }
+    return k->l32;
+}
+static void cv_out(CV *k, u32 m)
+{
+    if (!k->f || m == 0x4A) return;
+    if (m == 0x83 && *(u32*)(k->at64 + 48)) { u32 p = *(u32*)(k->at64 + 48); str_to64("ppddddd", (u8*)k->pos, (u8*)p); str_to64("B48;", (u8*)k->b, k->at64); return; }
+    str_to64(k->f, (u8*)k->b, k->at64);
+}
+static void le_in(void) { SetLastError(TEB64(thr_cur(), 0x68, u32)); }
+static void le_out(void) { TEB64(thr_cur(), 0x68, u32) = GetLastError(); }
+static void snd(CPU *c, const char *fn)
+{
+    SND p = u32f(fn); CV k; u32 m = (u32)ARG(c, 1), l, r; if (!p) die("USER32!%s", fn);
+    if (r64_trace > 2) trace("%s(%x, %x, %I, %I)", fn, (u32)ARG(c, 0), m, ARG(c, 2), ARG(c, 3));
+    l = cv_in(&k, m, ARG(c, 2), ARG(c, 3)); le_in(); r = p((HWND)A32(0), m, h32(ARG(c, 2)), l); le_out(); cv_out(&k, m); RET(g64s(r));
+}
+SYS(SendMessageW) { snd(c, "SendMessageW"); }
+SYS(SendMessageA) { snd(c, "SendMessageA"); }
+SYS(DefWindowProcW) { snd(c, "DefWindowProcW"); }
+SYS(DefWindowProcA) { snd(c, "DefWindowProcA"); }
+SYS(DefDlgProcW) { snd(c, "DefDlgProcW"); }
+SYS(DefDlgProcA) { snd(c, "DefDlgProcA"); }
+SYS(DefMDIChildProcW) { snd(c, "DefMDIChildProcW"); }
+SYS(DefMDIChildProcA) { snd(c, "DefMDIChildProcA"); }
+static void frame(CPU *c, const char *fn) { LONG (WINAPI *p)(HWND, HWND, UINT, WPARAM, LPARAM) = u32f(fn); CV k; u32 m = (u32)ARG(c, 2), l = cv_in(&k, m, ARG(c, 3), ARG(c, 4)), r; r = p((HWND)A32(0), (HWND)A32(1), m, A32(3), l); cv_out(&k, m); RET(g64s(r)); }
+SYS(DefFrameProcW) { frame(c, "DefFrameProcW"); }
+SYS(DefFrameProcA) { frame(c, "DefFrameProcA"); }
+static void sdi(CPU *c, const char *fn) { LONG (WINAPI *p)(HWND, int, UINT, WPARAM, LPARAM) = u32f(fn); CV k; u32 m = (u32)ARG(c, 2), l = cv_in(&k, m, ARG(c, 3), ARG(c, 4)), r; le_in(); r = p((HWND)A32(0), (int)ARG(c, 1), m, A32(3), l); le_out(); cv_out(&k, m); RET(g64s(r)); }
+SYS(SendDlgItemMessageW) { sdi(c, "SendDlgItemMessageW"); }
+SYS(SendDlgItemMessageA) { sdi(c, "SendDlgItemMessageA"); }
+static void smt(CPU *c, const char *fn)
+{
+    LONG (WINAPI *p)(HWND, UINT, WPARAM, LPARAM, UINT, UINT, DWORD*) = u32f(fn); CV k; u32 m = (u32)ARG(c, 1), l = cv_in(&k, m, ARG(c, 2), ARG(c, 3)), r; DWORD o = 0;
+    le_in(); r = p((HWND)A32(0), m, A32(2), l, (u32)ARG(c, 4), (u32)ARG(c, 5), &o); le_out(); cv_out(&k, m); if (PA(u64, 6)) *PA(u64, 6) = g64s(o); RET(r);
+}
+SYS(SendMessageTimeoutW) { smt(c, "SendMessageTimeoutW"); }
+SYS(SendMessageTimeoutA) { smt(c, "SendMessageTimeoutA"); }
+
+/* ---- window procedures as values: the program may call what it gets, so a 32-bit one is given out as a small x64 function ---- */
+#define P32 0x32505252u
+u64 proc64(u32 p)
+{
+    static u8 *pg; static u32 left; static struct { u32 p; u8 *s; } tab[256]; static int n; u8 *s; u64 o = cb_orig(p); int i;
+    if (!p || o != g64s(p)) return o;
+    if (p >= 0xffff0000u) return g64s(p);
+    for (i = 0; i < n; i++) if (tab[i].p == p) return (u32)tab[i].s;
+    if (left < 32) { pg = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE); left = 4096; if (!pg) return p; }
+    s = pg; pg += 32; left -= 32; *(u32*)s = P32; *(u32*)(s + 4) = p; s += 8;
+    s[0] = 0x41; s[1] = 0xBA; *(u32*)(s + 2) = p; s[6] = 0xB8; *(u32*)(s + 7) = N_RexWndProc; s[11] = 0xCD; s[12] = 0x2E; s[13] = 0xC3;       /* mov r10d,p ; mov eax,number ; int 2Eh ; ret */
+    if (n < 256) { tab[n].p = p; tab[n++].s = s; } return (u32)s;
+}
+u32 proc32(u64 fn)                                              /* the reverse, for cb_make */
+{
+    u32 a = (u32)fn; if (a - (u32)-0x10000 < 0x10000 || !a) return a;
+    if ((u32)(fn >> 32) || (a & 31) != 8 || IsBadReadPtr((void*)(a - 8), 16)) return 0; return *(u32*)(a - 8) == P32 ? *(u32*)(a - 4) : 0;
+}
+static u32 callproc(CPU *c, u32 p, int wide, u32 h, u32 m, u64 wp, u64 lp)
+{
+    LONG (WINAPI *q)(void*, HWND, UINT, WPARAM, LPARAM) = u32f(wide ? "CallWindowProcW" : "CallWindowProcA"); CV k; u32 l = cv_in(&k, m, wp, lp), r = q((void*)p, (HWND)h, m, h32(wp), l); (void)c; cv_out(&k, m); return r;
+}
+SYS(RexWndProc) { RET(g64s(callproc(c, (u32)c->r[R10], 1, A32(0), (u32)ARG(c, 1), ARG(c, 2), ARG(c, 3)))); }
+static void cwp(CPU *c, int wide)
+{
+    u64 fn = ARG(c, 0); u32 p = proc32(fn); u64 v[4];
+    if (p) { RET(g64s(callproc(c, p, wide, A32(1), (u32)ARG(c, 2), ARG(c, 3), ARG(c, 4)))); return; }
+    v[0] = ARG(c, 1); v[1] = ARG(c, 2); v[2] = ARG(c, 3); v[3] = ARG(c, 4); { u64 r = guest_call(fn, 4, v); RET(r); }         /* 64-bit to 64-bit: nothing to convert */
+}
+SYS(CallWindowProcW) { cwp(c, 1); }
+SYS(CallWindowProcA) { cwp(c, 0); }
+static int isdlg(HWND h) { U(DWORD, GetClassLongA, (HWND, int)); return (p_GetClassLongA(h, -32) & 0xffff) == 0x8002; }
+static int ix(HWND h, int i, int *proc) { *proc = i == -4; if ((i == 8 || i == 16) && isdlg(h)) { *proc = i == 8; return i / 2; } return i; }
+static void gwl(CPU *c, int wide)
+{
+    LONG (WINAPI *p)(HWND, int) = u32f(wide ? "GetWindowLongW" : "GetWindowLongA"); int pr, i = ix((HWND)A32(0), (int)ARG(c, 1), &pr); u32 r; le_in(); r = p((HWND)A32(0), i); le_out();
+    RET(pr ? proc64(r) : i == -6 ? mod_h64(r) : g64s(r));
+}
+static void swl(CPU *c, int wide)
+{
+    LONG (WINAPI *p)(HWND, int, LONG) = u32f(wide ? "SetWindowLongW" : "SetWindowLongA"); int pr, i = ix((HWND)A32(0), (int)ARG(c, 1), &pr); u32 r, v; v = pr ? cb_make(ARG(c, 2), 'W') : i == -6 ? mod_h32(ARG(c, 2)) : A32(2);
+    le_in(); r = p((HWND)A32(0), i, v); le_out(); RET(pr ? proc64(r) : i == -6 ? mod_h64(r) : g64s(r));
+}
+SYS(GetWindowLongPtrW) { gwl(c, 1); }
+SYS(GetWindowLongPtrA) { gwl(c, 0); }
+SYS(SetWindowLongPtrW) { swl(c, 1); }
+SYS(SetWindowLongPtrA) { swl(c, 0); }
+static void gcl(CPU *c, int wide, int set)
+{
+    DWORD (WINAPI *g)(HWND, int) = u32f(wide ? "GetClassLongW" : "GetClassLongA"), (WINAPI *s)(HWND, int, LONG) = u32f(wide ? "SetClassLongW" : "SetClassLongA"); int i = (int)ARG(c, 1); u32 r;
+    le_in(); r = set ? s((HWND)A32(0), i, i == -24 ? cb_make(ARG(c, 2), 'W') : i == -16 ? mod_h32(ARG(c, 2)) : A32(2)) : g((HWND)A32(0), i); le_out(); RET(i == -24 ? proc64(r) : i == -16 ? mod_h64(r) : g64s(r));
+}
+SYS(GetClassLongPtrW) { gcl(c, 1, 0); }
+SYS(GetClassLongPtrA) { gcl(c, 0, 0); }
+SYS(SetClassLongPtrW) { gcl(c, 1, 1); }
+SYS(SetClassLongPtrA) { gcl(c, 0, 1); }
+
+/* ---- hooks: their lParam is a structure of its own for each kind ---- */
+typedef struct HF { struct HF *up; u32 l64, l32; } HF;
+static const char *hookshape(int id, int code, u32 *what)
+{
+    *what = 0; switch (id) {
+    case -1: case 3: case 6: return "pdppdB8;";                 /* WH_MSGFILTER, WH_GETMESSAGE, WH_SYSMSGFILTER: MSG */
+    case 4: return "ppdp"; case 12: return "pppdp";             /* WH_CALLWNDPROC(RET) */
+    case 7: return "B8;pdp";                                    /* WH_MOUSE */
+    case 5: if (code == 3) { *what = 1; return "pp"; } if (code == 5) return 0; return 0;        /* WH_CBT: HCBT_CREATEWND */
+    case 13: return "ddddp"; case 14: return "B8;dddp"; }       /* WH_KEYBOARD_LL, WH_MOUSE_LL */
+    return 0;
+}
+u32 hook_call(u64 fn, int id, u32 *a)
+{
+    static const char cs[] = "phppdddddppd"; u64 v[3], b[16], d[16]; u32 cre, o = 0, r; const char *f = a[2] ? hookshape(id, (int)a[0], &cre) : 0; HF h; THR *t = thr_cur();
+    v[0] = (u64)(s64)(s32)a[0]; v[1] = g64s(a[1]); v[2] = g64s(a[2]);
+    if (f) { xset(b, 0, sizeof b); str_to64(f, (u8*)a[2], (u8*)b); v[2] = (u32)b; if (cre && (o = *(u32*)a[2]) != 0) { xset(d, 0, sizeof d); str_to64(cs, (u8*)o, (u8*)d); b[0] = (u32)d; } h.l64 = (u32)b; h.l32 = a[2]; h.up = t ? t->hooks : 0; if (t) t->hooks = &h; }
+    r = (u32)guest_call(fn, 3, v);
+    if (f) { if (t) t->hooks = h.up; if (cre) *(u32*)(a[2] + 4) = h32(b[1]); else if (id == 3 || id == -1) str_to32(f, (u8*)b, (u8*)a[2]); }
+    return r;
+}
+static void swh(CPU *c, int wide)
+{
+    HHOOK (WINAPI *p)(int, void*, HINSTANCE, DWORD) = u32f(wide ? "SetWindowsHookExW" : "SetWindowsHookExA"); int id = (int)ARG(c, 0); u32 tid = (u32)ARG(c, 3); HHOOK r;
+    if (!tid && id != 13 && id != 14) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }              /* into other programs: a 64-bit DLL cannot go there */
+    r = p(id, (void*)cb_make(ARG(c, 1), 0x40 + id), tid ? 0 : (HINSTANCE)mod_h32(ARG(c, 2)), tid); if (!r) LE(GetLastError()); RET((u32)r);
+}
+SYS(SetWindowsHookExW) { swh(c, 1); }
+SYS(SetWindowsHookExA) { swh(c, 0); }
+SYS(CallNextHookEx) { U(LONG, CallNextHookEx, (HHOOK, int, WPARAM, LPARAM)); HF *h; u32 l = A32(3); for (h = thr_cur()->hooks; h; h = h->up) if (h->l64 == l) { l = h->l32; break; } RET(g64s(p_CallNextHookEx((HHOOK)A32(0), (int)ARG(c, 1), A32(2), l))); }
+
+/* ---- single functions ---- */
+SYS(SendInput)
+{
+    U(UINT, SendInput, (UINT, void*, int)); u32 n = (u32)ARG(c, 0), i, *b, r; u8 *s = PA(u8, 1); if (!p_SendInput || n > 1000) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    b = xalloc(28 * n + 4); for (i = 0; i < n; i++, s += 40) { u32 *d = b + 7 * i; d[0] = *(u32*)s; xcpy(d + 1, s + 8, 24); if (d[0] == 0) d[6] = *(u32*)(s + 32); else if (d[0] == 1) d[4] = *(u32*)(s + 24); }
+    r = p_SendInput(n, b, 28); LE(GetLastError()); xfree(b); RET(r);
+}
+/* wsprintf: the arguments lie in 8 bytes each */
+static u32 wsp(CPU *c, int wide, u64 *v, u64 regs, int max)
+{
+    u32 a[64], n = 0, k = 0; const char *f = PA(char, wide == 0 || wide == 1 ? max : max); const WCHAR *w = (const WCHAR*)f; u32 i = 0; int (WINAPI *p)(void*, const void*, void*) = u32f(wide ? "wvsprintfW" : "wvsprintfA"); (void)regs;
+#define CH (wide ? w[i] : (u8)f[i])
+#define NEXT (k++, v[k - 1])
+    while (CH && n < 60) {
+        if (CH != '%') { i++; continue; } i++; if (CH == '%') { i++; continue; }
+        while (CH == '-' || CH == '#' || CH == '0' || CH == ' ' || CH == '+') i++;
+        if (CH == '*') { a[n++] = (u32)NEXT; i++; } while (CH >= '0' && CH <= '9') i++; if (CH == '.') { i++; if (CH == '*') { a[n++] = (u32)NEXT; i++; } while (CH >= '0' && CH <= '9') i++; }
+        if (CH == 'I' && (wide ? w[i + 1] : f[i + 1]) == '6') { u64 q = NEXT; a[n++] = (u32)q; a[n++] = (u32)(q >> 32); i += 3; } else { while (CH == 'l' || CH == 'h' || CH == 'w' || CH == 'I') i++; if (CH) a[n++] = h32(NEXT); }
+        if (CH) i++;
+    }
+    return p(PA(void, 0), f, a);
+}
+static void wspr(CPU *c, int wide) { u64 v[40]; int i; for (i = 0; i < 40; i++) v[i] = i < 2 ? ARG(c, i + 2) : ARG(c, i + 2); RETS(wsp(c, wide, v, 0, 1)); }
+SYS(wsprintfW) { wspr(c, 1); }
+SYS(wsprintfA) { wspr(c, 0); }
+SYS(wvsprintfW) { RETS(wsp(c, 1, PA(u64, 2), 0, 1)); }
+SYS(wvsprintfA) { RETS(wsp(c, 0, PA(u64, 2), 0, 1)); }
+/* GetObject: by the size of the object and of the buffer */
+static void gob(CPU *c, int wide)
+{
+    static HMODULE g; int (WINAPI *p)(HANDLE, int, void*); DWORD (WINAPI *ty)(HANDLE); HANDLE h = (HANDLE)A32(0); int n = (int)ARG(c, 1), r; u8 *d = PA(u8, 2); u32 b[24], t;
+    if (!g) g = LoadLibraryA("GDI32.DLL"); p = (void*)GetProcAddress(g, wide ? "GetObjectW" : "GetObjectA"); ty = (void*)GetProcAddress(g, "GetObjectType"); t = ty(h); xset(b, 0, sizeof b);
+    if (t == 7) {                                                /* bitmap: BITMAP 32 bytes, DIBSECTION 104 */
+        if (!d) { RET(32); return; } if (n < 32) { RET(0); return; }
+        r = p(h, n >= 104 ? 84 : 24, b); if (!r) { LE(GetLastError()); RET(0); return; } str_to64("ddddwwp", (u8*)b, d); if (r == 84) { xcpy(d + 32, (u8*)b + 24, 52); *(u64*)(d + 88) = b[19]; *(u32*)(d + 96) = b[20]; RET(104); } else RET(32); return; }
+    if (t == 2) { if (!d) { RET(16); return; } if (n < 16) { RET(0); return; } r = p(h, 12, b); str_to64("ddp", (u8*)b, d); RET(r ? 16 : 0); return; }        /* brush */
+    r = p(h, n, d); if (!r) LE(GetLastError()); RET(r);
+}
+SYS(GetObjectW) { gob(c, 1); }
+SYS(GetObjectA) { gob(c, 0); }
+SYS(CommandLineToArgvW)                                         /* an array of 64-bit pointers, then the strings: one block of LocalFree */
+{
+    const WCHAR *s = PA(WCHAR, 0); int *cnt = PA(int, 1); u32 n = 0, len; u64 *v; WCHAR *o; int q = 0, bs, first = 1; if (!*s) s = r64_main->path;
+    len = wlen(s); v = LocalAlloc(LMEM_FIXED, (len / 2 + 3) * 8 + (len + 2) * 4); if (!v) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; } o = (WCHAR*)(v + len / 2 + 3);
+    while (*s) {
+        if (!first) while (*s == ' ' || *s == '\t') s++;
+        if (!*s) break; v[n++] = (u32)o; q = 0;
+        if (first) { first = 0; if (*s == '"') { for (s++; *s && *s != '"'; ) *o++ = *s++; if (*s) s++; } else while (*s && *s != ' ' && *s != '\t') *o++ = *s++; *o++ = 0; continue; }
+        for (; *s && (q || (*s != ' ' && *s != '\t')); ) {
+            for (bs = 0; *s == '\\'; s++) bs++;
+            if (*s == '"') { while (bs >= 2) { *o++ = '\\'; bs -= 2; } if (bs) { *o++ = '"'; s++; } else { if (q && s[1] == '"') { *o++ = '"'; s++; } q = !q; s++; } }
+            else { while (bs--) *o++ = '\\'; if (*s && (q || (*s != ' ' && *s != '\t'))) *o++ = *s++; }
+        }
+        *o++ = 0;
+    }
+    v[n] = 0; *cnt = n; RET((u32)v);
+}

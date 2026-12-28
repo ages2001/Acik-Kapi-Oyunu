@@ -974,11 +974,28 @@ static int dup183(SOCK s, DWORD pid, void *info, int wide)
     rexsh_trace("WSADuplicateSocket: for process", NULL, pid, o->resv);
     return 0;
 }
+/* WSA_FLAG_NO_HANDLE_INHERIT came with a service pack of Windows 7; before, the whole call is refused for it (measured on
+ * XP: WSAEINVAL; Steam's client has no second try and never connected).  A child gets the socket all the same without it:
+ * so it is taken from the handle afterwards */
+typedef SOCK (WINAPI *PSOCK183)(int, int, int, void *, UINT, DWORD);
+#define NOINHERIT183 0x80
+static SOCK open183(PSOCK183 h, int af, int type, int proto, void *info, UINT g, DWORD fl)
+{
+    typedef int (WINAPI *PE)(void); SOCK s = h(af, type, proto, info, g, fl); PE le;
+    if (s != (SOCK)~(ULONG_PTR)0 || !(fl & NOINHERIT183)) return s;
+    le = (PE)ws2_183("WSAGetLastError"); if (!le || le() != 10022 /* WSAEINVAL */) return s;
+    s = h(af, type, proto, info, g, fl & ~(DWORD)NOINHERIT183);
+    if (s != (SOCK)~(ULONG_PTR)0 && !(GetVersion() & 0x80000000UL)) {
+        typedef BOOL (WINAPI *PH)(HANDLE, DWORD, DWORD); PH f = (PH)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "SetHandleInformation");
+        if (f) f((HANDLE)s, HANDLE_FLAG_INHERIT, 0);
+    }
+    return s;
+}
 REXAPI SOCK WINAPI rex_WSASocketW(int af, int type, int proto, void *info, UINT g, DWORD fl)
 {
     typedef SOCK (WINAPI *P)(int, int, int, void *, UINT, DWORD);
     P h = (P)ws2_183("WSASocketW");
-    if (h) return h(af, type, proto, info, g, fl);
+    if (h) return open183((PSOCK183)h, af, type, proto, info, g, fl);
     if (info) {
         const PI183 *p = (const PI183 *)info;
         if (p->resv) return adopt183(p);                            /* a socket of another process: WSADuplicateSocket made it ours */
@@ -993,7 +1010,7 @@ REXAPI SOCK WINAPI rex_WSASocketA(int af, int type, int proto, void *info, UINT 
 {
     typedef SOCK (WINAPI *P)(int, int, int, void *, UINT, DWORD);
     P h = (P)ws2_183("WSASocketA");
-    return h ? h(af, type, proto, info, g, fl) : rex_WSASocketW(af, type, proto, info, g, fl);
+    return h ? open183((PSOCK183)h, af, type, proto, info, g, fl) : rex_WSASocketW(af, type, proto, info, g, fl);
 }
 REXAPI SOCK WINAPI rex_WSAAccept(SOCK s, void *a, int *n, void *cond, DWORD_PTR data)
 {

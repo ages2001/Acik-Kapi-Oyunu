@@ -75,10 +75,21 @@ static A_ again328(int wide, A_ out, A_ name, A_ prov, A_ type, A_ fl)
     r = f(out, name, prov, type, fl); rexsh_trace("CryptAcquireContext: the provider with AES is REXNET's", NULL, (DWORD)r, r ? 0 : GetLastError());
     return r;
 }
-REXAPI A_ WINAPI rexa_CryptAcquireContextA(A_ out, A_ name, A_ prov, A_ type, A_ fl) { A_ r = rexn_CryptAcquireContextA(out, name, prov, type, fl); return r ? r : again328(0, out, name, prov, type, fl); }
+/* a provider without a container of keys, for a program that has CRYPT32 from REXNET.DLL (shimapi385.c): the two are handed each other's handles */
+int rexsh_net_own(void);
+static A_ first328(int wide, A_ out, A_ name, A_ prov, A_ type, A_ fl)
+{
+    typedef A_ (WINAPI *P)(A_, A_, A_, A_, A_); HMODULE m; P f; DWORD e = GetLastError(); A_ r;
+    if ((fl & 0xFFFFFFFFUL) != 0xF0000000UL /* CRYPT_VERIFYCONTEXT */ || !rexsh_net_own()) return 0;
+    m = rexsh_net_module(); f = m ? (P)GetProcAddress(m, wide ? "CryptAcquireContextW" : "CryptAcquireContextA") : NULL;
+    r = f ? f(out, name, prov, type, fl) : 0; SetLastError(e);
+    return r;                                                         /* (a provider it does not know - a card reader's - is the system's) */
+}
+REXAPI A_ WINAPI rexa_CryptAcquireContextA(A_ out, A_ name, A_ prov, A_ type, A_ fl) { A_ r = first328(0, out, name, prov, type, fl); if (r) return r; r = rexn_CryptAcquireContextA(out, name, prov, type, fl); return r ? r : again328(0, out, name, prov, type, fl); }
 REXAPI A_ WINAPI rexa_CryptAcquireContextW(A_ out, A_ name, A_ prov, A_ type, A_ fl)
 {
-    char a[260], b[260]; A_ r;
+    char a[260], b[260]; A_ r = first328(1, out, name, prov, type, fl);
+    if (r) return r;
     if (nine328()) { r = rexn_CryptAcquireContextA(out, (A_)ansi328((LPCWSTR)name, a, 260), (A_)ansi328((LPCWSTR)prov, b, 260), type, fl); }
     else r = rexn_CryptAcquireContextW(out, name, prov, type, fl);
     return r ? r : again328(1, out, name, prov, type, fl);

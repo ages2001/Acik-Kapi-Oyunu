@@ -448,7 +448,12 @@ int rexsh_classbg_override(const char *name)
  * have the same layout) */
 void rexsh_class_fix(WNDCLASSW *c)
 {
+    static int xp = -1;
     if (!c) return;
+    /* CS_DROPSHADOW came with Windows XP; NT 4.0 refuses the class for it (error 87: the hints of a C++Builder program
+     * that is told of a newer Windows, GoldWave 5.70) */
+    if (xp < 0) { DWORD v = GetVersion(); xp = LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) > 0); }
+    if (!xp) c->style &= ~0x00020000U;
     c->hbrBackground = bgset80(c->hbrBackground);
     if (!stack80()) return;
     if (!c->hInstance && nt3x80()) c->hInstance = GetModuleHandleA(NULL);

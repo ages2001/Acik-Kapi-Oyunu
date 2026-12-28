@@ -2005,13 +2005,14 @@ int rexpe_low_resids(const char *path, int *changed)
  * been discarded, its slot holding the file's hint/name RVA again (gdb on
  * the VM; the call through it then faulted).  Pages of a writable section
  * go to the swap file instead.  *changed = sections changed */
-int rexpe_iat_writable(const char *path, int *changed)
+int rexpe_iat_writable(const char *path, int nodir, int *changed)
 {
     PEV v; int rc, n = 0, i; u32 lo = 0, hi = 0, k;
     if (changed) *changed = 0;
     rc = pe_open2(path, &v, NULL, 0, 1);
     if (rc != REXPE_OK) return rc;
     if (v.is64) { pe_close(&v); return REXPE_OK; }
+    if (nodir && v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { pe_close(&v); return REXPE_OK; }
     if (v.nrva > 12 && v.dd[12].VirtualAddress && v.dd[12].Size) { lo = v.dd[12].VirtualAddress; hi = lo + v.dd[12].Size; }
     for (i = 0; i < v.nsec; i++) {
         u32 va = v.sec[i].VirtualAddress, sz = v.sec[i].VirtualSize ? v.sec[i].VirtualSize : v.sec[i].SizeOfRawData;

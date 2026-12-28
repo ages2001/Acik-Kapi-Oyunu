@@ -1,6 +1,6 @@
 RPCRT4.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
 interface pointers within structures; encapsulated unions (within structures, their size in the
-buffer and in memory); what a failed call leaves in its [out] parameters.
+buffer and in memory); what a failed call leaves in its [out] parameters; strings in the interfaces that a type library describes.
 
 --- a/ndr_marshall.c
 +++ b/ndr_marshall.c
@@ -175,3 +175,178 @@ buffer and in memory); what a failed call leaves in its [out] parameters.
  void WINAPI NdrRpcSmSetClientToOsf(PMIDL_STUB_MESSAGE pMessage)
  {
  #if 0 /* these functions are not defined yet */
+--- a/ndr_typelib.c
++++ b/ndr_typelib.c
+@@ -75,6 +75,21 @@
+     return (const NDR_PARAM_OIF *)format;
+ }
+ 
++/* RetroExtender: strings (LPSTR, LPWSTR) as parameters and as members of structures, which a type library names as types
++ * of their own: a unique pointer to a zero-terminated string.  (Google's update service passes all its names so.) */
++static BOOL vt_is_string(VARTYPE vt)
++{
++    return vt == VT_LPSTR || vt == VT_LPWSTR;
++}
++
++static void write_string_pointer(unsigned char *str, size_t *len, VARTYPE vt)
++{
++    WRITE_CHAR(str, *len, FC_UP);
++    WRITE_CHAR(str, *len, FC_SIMPLE_POINTER);
++    WRITE_CHAR(str, *len, vt == VT_LPSTR ? FC_C_CSTRING : FC_C_WSTRING);
++    WRITE_CHAR(str, *len, FC_PAD);
++}
++
+ static unsigned short get_tfs_offset( int param )
+ {
+     unsigned int nb_params;
+@@ -181,6 +196,8 @@
+     case VT_PTR:
+     case VT_UNKNOWN:
+     case VT_DISPATCH:
++    case VT_LPSTR:
++    case VT_LPWSTR:
+         size = align = sizeof(void *);
+         break;
+     case VT_VARIANT:
+@@ -254,6 +271,8 @@
+     {
+     case VT_BSTR:
+     case VT_SAFEARRAY:
++    case VT_LPSTR:
++    case VT_LPWSTR:
+         return (sizeof(void *) == 4) ? FC_PSTRUCT : FC_BOGUS_STRUCT;
+     case VT_CY:
+         return FC_STRUCT;
+@@ -373,7 +392,9 @@
+ 
+ static BOOL type_is_non_iface_pointer(ITypeInfo *typeinfo, TYPEDESC *desc)
+ {
+-    if (desc->vt == VT_PTR)
++    if (vt_is_string(desc->vt))
++        return TRUE;
++    else if (desc->vt == VT_PTR)
+         return !type_pointer_is_iface(typeinfo, desc->lptdesc);
+     else if (desc->vt == VT_USERDEFINED)
+     {
+@@ -442,7 +463,7 @@
+ 
+ static BOOL type_needs_pointer_deref(ITypeInfo *typeinfo, TYPEDESC *desc)
+ {
+-    if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH)
++    if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH || vt_is_string(desc->vt))
+         return TRUE;
+     else if (desc->vt == VT_USERDEFINED)
+     {
+@@ -470,7 +491,9 @@
+ {
+     unsigned char basetype;
+ 
+-    if (desc->vt == VT_PTR && !type_pointer_is_iface(typeinfo, desc->lptdesc))
++    if (vt_is_string(desc->vt))
++        write_string_pointer(str, len, desc->vt);
++    else if (desc->vt == VT_PTR && !type_pointer_is_iface(typeinfo, desc->lptdesc))
+     {
+         WRITE_CHAR(str, *len, FC_UP);
+         if ((basetype = get_basetype(typeinfo, desc->lptdesc)))
+@@ -774,7 +797,7 @@
+         ref = write_type_tfs(typeinfo, str, len, desc, FALSE, FALSE);
+ 
+         if (onstack) flags |= FC_ALLOCED_ON_STACK;
+-        if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH)
++        if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH || vt_is_string(desc->vt))
+             flags |= FC_POINTER_DEREF;
+ 
+         off = *len;
+@@ -806,6 +829,11 @@
+         return write_pointer_tfs(typeinfo, str, len, desc->lptdesc, toplevel, onstack);
+     case VT_CARRAY:
+         return write_array_tfs(typeinfo, str, len, desc->lpadesc);
++    case VT_LPSTR:
++    case VT_LPWSTR:
++        off = *len;
++        write_string_pointer(str, len, desc->vt);
++        return off;
+     case VT_USERDEFINED:
+         ITypeInfo_GetRefTypeInfo(typeinfo, desc->hreftype, &refinfo);
+         ITypeInfo_GetTypeAttr(refinfo, &attr);
+@@ -924,6 +952,11 @@
+         if (is_in && is_out)
+             *server_size = sizeof(void *);
+         break;
++    case VT_LPSTR:
++    case VT_LPWSTR:
++        *flags |= MustFree;
++        *server_size = sizeof(void *);
++        break;
+     case VT_PTR:
+         *flags |= MustFree;
+         if (type_pointer_is_iface(typeinfo, tdesc->lptdesc))
+@@ -1016,6 +1049,8 @@
+     case VT_UNKNOWN:
+     case VT_DISPATCH:
+     case VT_CARRAY:
++    case VT_LPSTR:
++    case VT_LPWSTR:
+         *flags |= MustFree;
+         break;
+     case VT_PTR:
+--- a/rpc_transport.c
++++ b/rpc_transport.c
+@@ -89,6 +89,47 @@
+         CloseHandle(event);
+ }
+ 
++/* RetroExtender: who may talk to a server on this computer.  Without a security descriptor the pipe gets the one of the
++ * server's account: a service's (LocalSystem) can be written to by the system alone then, administrators may only read -
++ * and a program that asks a COM class of a service for an object heard "the RPC server is unavailable" (Windows NT 3.1,
++ * Google's set-up and its update service).  Administrators, the system and the server's own account get all rights; what
++ * Windows leaves to the server, other users as well, there is no way to know here.  (Windows 9x: no rights at all.) */
++static SECURITY_ATTRIBUTES *local_pipe_security(void)
++{
++    static const BYTE sid_system[] = { 1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0 };
++    static const BYTE sid_admins[] = { 1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 0x20, 2, 0, 0 };
++    static SECURITY_DESCRIPTOR sd;
++    static SECURITY_ATTRIBUTES sa;
++    static DWORD acl[128];
++    static LONG state;                   /* 0: not made, 1: being made, 2: there, 3: none */
++    HANDLE token;
++
++    while (state < 2)
++    {
++        BYTE user[256];
++        DWORD len;
++        BOOL ok;
++
++        if (InterlockedExchange(&state, 1) == 1) { Sleep(1); continue; }
++        ok = InitializeAcl((ACL *)acl, sizeof(acl), ACL_REVISION) &&
++             AddAccessAllowedAce((ACL *)acl, ACL_REVISION, GENERIC_ALL, (void *)sid_system) &&
++             AddAccessAllowedAce((ACL *)acl, ACL_REVISION, GENERIC_ALL, (void *)sid_admins);
++        if (ok && OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token))
++        {
++            if (GetTokenInformation(token, TokenUser, user, sizeof(user), &len))
++                ok = AddAccessAllowedAce((ACL *)acl, ACL_REVISION, GENERIC_ALL, ((TOKEN_USER *)user)->User.Sid);
++            CloseHandle(token);
++        }
++        else ok = FALSE;
++        ok = ok && InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) && SetSecurityDescriptorDacl(&sd, TRUE, (ACL *)acl, FALSE);
++        sa.nLength = sizeof(sa);
++        sa.lpSecurityDescriptor = &sd;
++        sa.bInheritHandle = FALSE;
++        InterlockedExchange(&state, ok ? 2 : 3);
++    }
++    return state == 2 ? &sa : NULL;
++}
++
+ static RPC_STATUS rpcrt4_conn_create_pipe(RpcConnection *conn)
+ {
+     RpcConnection_np *connection = (RpcConnection_np *) conn;
+@@ -98,7 +139,8 @@
+     connection->pipe = CreateNamedPipeA(connection->listen_pipe, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+                                         PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE,
+                                         PIPE_UNLIMITED_INSTANCES,
+-                                        RPC_MAX_PACKET_SIZE, RPC_MAX_PACKET_SIZE, 5000, NULL);
++                                        RPC_MAX_PACKET_SIZE, RPC_MAX_PACKET_SIZE, 5000,
++                                        strstr(connection->listen_pipe, "\\pipe\\lrpc\\") ? local_pipe_security() : NULL);
+     if (connection->pipe == INVALID_HANDLE_VALUE)
+     {
+         WARN("CreateNamedPipe failed with error %ld\n", GetLastError());

@@ -627,13 +627,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = sys_gpa(mod, name);
-    /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
-    if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)r;
-        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) {
-            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-            if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
-        }
+    /* a function Windows NT 3.5 / 3.51 has in name only (rexlegacy.h) is not the function either */
+    if (r && ((ULONG_PTR)name >> 16) != 0 && rexl_stub35(name, (const void *)r)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
     }
     /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
@@ -658,6 +655,12 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
      * EntryPointNotFoundException without it. */
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0 &&
         (!rexl_strnicmp(name, "FindActCtxSection", 17) || !rexl_strnicmp(name, "QueryActCtx", 11))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    /* SetFileCompletionNotificationModes (Windows Vista): on a system with completion ports of its own, before Vista,
+     * REXSHIM's can only say no (shimapi11.c), and who looks for it asks whether it is there, not what it says.  Steam's
+     * client goes over to the ways of Windows Vista when it finds it, and then its connections never came about (measured
+     * on XP: not one packet left the machine, "Could not connect to the Steam network").  So it is missing there, as it is. */
+    if (r == NULL && ((ULONG_PTR)name >> 16) != 0 && name[0] == 'S' && name[3] == 'F' && !rexl_ncmp(name, "SetFileCompletionNotificationModes") &&
+        !(GetVersion() & 0x80000000UL) && p_GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtSetIoCompletion")) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0) {   /* by name, not ordinal */
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) {
@@ -5228,6 +5231,10 @@ static DWORD ti_prot(DWORD p) { DWORD v = GetVersion(); return (p & 0x40000000UL
 BOOL WINAPI rexc_VirtualProtect(LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtect(a, n, ti_prot(prot), old); }
 BOOL WINAPI rexc_VirtualProtectEx(HANDLE h, LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtectEx(h, a, n, ti_prot(prot), old); }
 typedef LPVOID (WINAPI *REX_VA)(LPVOID, SIZE_T, DWORD, DWORD);
+static void rexc_trace(const char *what, const char *name, DWORD a, DWORD b);
+#define PG_CORE
+#define PG_LOG rexc_trace
+#include "rexpage.h"
 LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
 {
     static REX_VA real = NULL;
@@ -5241,6 +5248,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * MEM_TOP_DOWN: a system that does not know such a flag refuses the
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
+    if (!r && pg_more(real, a, n, type)) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: private pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows.  Pages only
@@ -6414,6 +6422,7 @@ static void com_init(void)
     if (init) return;
     o = GetModuleHandleA("OLE32.DLL");
     if (!o) o = LoadLibraryA("OLE32.DLL");
+    if (LOBYTE(LOWORD(GetVersion())) == 3 && HIBYTE(LOWORD(GetVersion())) >= 50) o = NULL;             /* Windows NT 3.5x: OLE32 without threading models, asked by REXSHIM (shimapi49.c, own49) */
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {
@@ -6435,6 +6444,9 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
         *out = NULL;
     }
     hr = g_cci ? g_cci(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
+    /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
+     * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
+    if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
         if (!outer) h2 = g_cciown(clsid, iid, out);
@@ -6456,6 +6468,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     HRESULT hr;
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
+    if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;

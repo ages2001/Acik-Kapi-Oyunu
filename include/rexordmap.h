@@ -27,6 +27,8 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "dsound.dll", 6, "DirectSoundCaptureCreate" },
     { "dsound.dll", 7, "DirectSoundCaptureEnumerateA" },
     { "dsound.dll", 8, "DirectSoundCaptureEnumerateW" },
+    { "dsound.dll", 9, "DSoundGetDeviceID" },           /* (TBS.DLL has another GetDeviceID) */
+    { "dsound.dll", 10, "DirectSoundFullDuplexCreate" },
     { "dsound.dll", 11, "DirectSoundCreate8" },
     { "dsound.dll", 12, "DirectSoundCaptureCreate8" },
     { "dplayx.dll", 1, "DirectPlayCreate" },
