@@ -1207,6 +1207,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GdiTransparentBlt",
     /* batch 408: long names in VERSION.DLL's installer functions and for registry files (NT 3.1) */
     "VerInstallFileA", "VerInstallFileW", "VerFindFileA", "VerFindFileW", "RegLoadKeyA", "RegLoadKeyW", "RegSaveKeyA", "RegSaveKeyW",
+    /* batch 430: an event source before the event log is there (NT 3.x) */
+    "RegisterEventSourceW", "RegisterEventSourceA", "DeregisterEventSource", "ReportEventW", "ReportEventA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

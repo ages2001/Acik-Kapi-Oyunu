@@ -5651,6 +5651,21 @@ RegLoadKeyA                              rex_RegLoadKeyA
 RegLoadKeyW                              rex_RegLoadKeyW
 RegSaveKeyA                              rex_RegSaveKeyA
 RegSaveKeyW                              rex_RegSaveKeyW
+# shimapi430.c: an event source before the event log is there (NT 3.x)
+RegisterEventSourceW                     rex_RegisterEventSourceW
+RegisterEventSourceA                     rex_RegisterEventSourceA
+DeregisterEventSource                    rex_DeregisterEventSource
+ReportEventW                             rex_ReportEventW
+ReportEventA                             rex_ReportEventA
+# shimapi420.c: application and package names of packaged programs
+ParseApplicationUserModelId              rex_ParseApplicationUserModelId
+FormatApplicationUserModelId             rex_FormatApplicationUserModelId
+VerifyApplicationUserModelId             rex_VerifyApplicationUserModelId
+VerifyPackageFamilyName                  rex_VerifyPackageFamilyName
+PackageNameAndPublisherIdFromFamilyName  rex_PackageNameAndPublisherIdFromFamilyName
+PackageFullNameFromId                    rex_PackageFullNameFromId
+PackageFamilyNameFromId                  rex_PackageFamilyNameFromId
+
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9895,10 +9910,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-ParseApplicationUserModelId              rex_ParseApplicationUserModelId
-FormatApplicationUserModelId             rex_FormatApplicationUserModelId
-VerifyApplicationUserModelId             rex_VerifyApplicationUserModelId
-VerifyPackageFamilyName                  rex_VerifyPackageFamilyName
-PackageNameAndPublisherIdFromFamilyName  rex_PackageNameAndPublisherIdFromFamilyName
-PackageFullNameFromId                    rex_PackageFullNameFromId
-PackageFamilyNameFromId                  rex_PackageFamilyNameFromId
