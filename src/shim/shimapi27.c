@@ -246,10 +246,10 @@ REXAPI BOOL WINAPI rex_ModifyWorldTransform(HDC dc, const XFORM *x, DWORD mode)
 }
 
 /* The mapping mode belongs to the DC and not to its world transform: Cairo sets a
- * transform (its fonts are 32 times as large) and MM_TEXT after it.  Here the
- * transform is a mapping, and MM_TEXT took it away: letters 32 times too large, none
- * of them inside the small bitmap their mask is made in (measured on 98 with
- * src/test/glymask.c; no text on transparent grounds in Pale Moon, its About box).
+ * transform (the fonts of its own releases are 32 times as large; Mozilla's copy has
+ * them in their size) and MM_TEXT after it.  Here the transform is a mapping, and
+ * MM_TEXT took it away: letters 32 times too large, none of them inside the small
+ * bitmap their mask is made in (measured on 98 with src/test/glymask.c).
  * So the new mode goes below the transform.  1: done, *old is the answer. */
 int rexsh_mapmode9x(HDC dc, int mode, int *old)
 {

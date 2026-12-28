@@ -1584,10 +1584,18 @@ static DWORD g_hangsec;         /* REX_HANGDUMP seconds (0: off) */
  * Firefox started from the icon its installer made on NT 3.51 had no
  * DirectWrite.) */
 static void update_start(const char *ldr);
+/* A prepared DLL can be loaded by a program that is not RetroExtender's: a shell
+ * extension in Explorer.  REX_LDR is needed there too, but what that program starts
+ * takes it over, and REXLDR then believed a program of RetroExtender waited for it:
+ * no word about WINSIMD, no COM servers, and a prepared program started from its icon
+ * was not brought up to date (measured on NT 4.0 with IrfanView's and WinRAR's in
+ * Explorer).  REX_HOST beside it says so; REXLDR and a prepared program drop both. */
 static void ldr_from_registry(void)
 {
-    char v[MAX_PATH]; HKEY k; DWORD cb = sizeof v, ty = 0;
+    char v[MAX_PATH]; HKEY k; DWORD cb = sizeof v, ty = 0; int mine = GetModuleFileNameA(NULL, v, MAX_PATH) == 0 || has_rex_sec(v) != 0 || in_rexldr();
+    if (mine && GetEnvironmentVariableA("REX_HOST", v, 8) > 0) { SetEnvironmentVariableA("REX_HOST", NULL); SetEnvironmentVariableA("REX_LDR", NULL); }
     if (GetEnvironmentVariableA("REX_LDR", v, 8) > 0) return;
+    if (!mine) SetEnvironmentVariableA("REX_HOST", "1");
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ, &k) != ERROR_SUCCESS) return;
     if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)v, &cb) == ERROR_SUCCESS && ty == REG_SZ && cb > 1 && cb <= sizeof v &&
         GetFileAttributesA(v) != 0xFFFFFFFFUL) {
@@ -4674,10 +4682,24 @@ static int dll_again(LPCSTR name)
     r = SearchPathA(NULL, name, ".dll", MAX_PATH, p, &fp) != 0; SetLastError(ERROR_BAD_EXE_FORMAT);
     return r && fresh_again(p);
 }
+/* Windows NT's LoadLibraryExA turns the name into the one static buffer the thread
+ * has (TEB, StaticUnicodeString) and gives ntdll that.  A program that has put a hook
+ * on ntdll!LdrLoadDll calls other functions there first (Mozilla's DLL blocklist:
+ * SearchPathW, GetModuleHandleW ...); on systems before Windows 7 REXSHIM answers some
+ * of them with functions of the "A" kind, which use the same buffer: "USER32.dll" had
+ * become "RXUSER32.D" when the loader read it (measured on NT 4.0 SP1: Firefox 115
+ * ended with c06d007e, no window).  The "W" function takes the caller's own buffer. */
+static HMODULE real_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
+{
+    static REX_LLW rw; static BOOL (WINAPI *ansi)(void); static int nt = -1; WCHAR w[MAX_PATH * 2];
+    if (nt < 0) { rw = (REX_LLW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExW"); *(FARPROC *)&ansi = GetProcAddress(GetModuleHandleA("kernel32.dll"), "AreFileApisANSI"); nt = rw && !(GetVersion() & 0x80000000UL); }
+    if (nt && name && (!ansi || ansi()) && MultiByteToWideChar(CP_ACP, 0, name, -1, w, MAX_PATH * 2) > 0) return rw(w, h, f);
+    return real(name, h, f);
+}
 static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
 {
-    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
-    if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); } }
+    void *mk = ldr_mark(); HMODULE m = real_a(real, name, h, f);
+    if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real_a(real, name, h, f); if (!m) ldr_sweep(mk); } }
     return m;
 }
 static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
@@ -5849,6 +5871,38 @@ static int action_server(void)
     for (c = GetCommandLineA(), n = lstrlenA("-Embedding"); *c; c++) if (!rexl_strnicmp(c, "-Embedding", n)) { r = 1; break; }
     return r;
 }
+/* Windows NT 3.1 - 4.0 leave SSE off.  Without WINSIMD a program of today ends at its
+ * first such instruction, many without a word (measured: the set-up of Firefox 115 on
+ * NT 4.0, its own start code ends the process).  Then the user is told why. */
+static int no_simd(void)
+{
+    HKEY k; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\winsimd\\Runtime", 0, KEY_READ, &k) != ERROR_SUCCESS) return 1;
+    RegCloseKey(k); return 0;
+}
+static int sse_at(const BYTE *p)                                /* an instruction with XMM registers or MXCSR */
+{
+    int i; BYTE b, pre = 0;
+    for (i = 0; i < 4 && !IsBadReadPtr(p + i, 4) && (p[i] == 0x66 || p[i] == 0xF2 || p[i] == 0xF3 || p[i] == 0x64 || p[i] == 0x2E || p[i] == 0x3E); i++) if (p[i] == 0x66 || p[i] >= 0xF2) pre = p[i];
+    if (IsBadReadPtr(p + i, 3) || p[i] != 0x0F) return 0;
+    b = p[i + 1];
+    return (b >= 0x10 && b <= 0x17) || (b >= 0x28 && b <= 0x2F) || (b >= 0x50 && b <= 0x5F) || b == 0xC2 || b == 0xC6 || (b == 0xAE && (p[i + 2] & 0x38) >= 0x10 && (p[i + 2] & 0x38) <= 0x18) ||
+           (pre && ((b >= 0x60 && b <= 0x7F) || (b >= 0xC4 && b <= 0xC5) || b >= 0xD0 || b == 0x38 || b == 0x3A));
+}
+static void sse_word(const EXCEPTION_RECORD *er)
+{
+    typedef HWINSTA (WINAPI *P_WS)(void); typedef BOOL (WINAPI *P_UI)(HANDLE, int, PVOID, DWORD, LPDWORD); typedef int (WINAPI *P_MB)(HWND, LPCSTR, LPCSTR, UINT);
+    char f[MAX_PATH], t[MAX_PATH + 400]; const char *b; HMODULE u; P_WS ws; P_UI ui; P_MB mb; DWORD fl[3], n;
+    if (er->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION || !no_simd() || !sse_at((const BYTE *)er->ExceptionAddress) || (u = LoadLibraryA("USER32.DLL")) == NULL) return;
+    ws = (P_WS)p_GetProcAddress(u, "GetProcessWindowStation"); ui = (P_UI)p_GetProcAddress(u, "GetUserObjectInformationA"); mb = (P_MB)p_GetProcAddress(u, "MessageBoxA");
+    fl[2] = 1; if (ws && ui && ui(ws(), 1 /* UOI_FLAGS */, fl, sizeof fl, &n) && !(fl[2] & 1)) return;       /* a service: nobody would see it */
+    if (!mb || !GetModuleFileNameA(NULL, f, MAX_PATH)) return;
+    for (b = f + lstrlenA(f); b > f && b[-1] != '\\'; b--) ;
+    wsprintfA(t, "%s uses SSE instructions of the processor, and this Windows has them switched off.\n\n"
+        "Install WINSIMD (RetroExtender's Setup offers it) and start the program again. A processor without SSE2 cannot run most programs of today.", b);
+    mb(NULL, t, "RetroExtender", MB_ICONSTOP | MB_OK | MB_SETFOREGROUND);
+}
 static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {
     static LONG once; char line[300], mod[64]; DWORD off, *sp, *sp0, *end, n = 0; MEMORY_BASIC_INFORMATION mi;
@@ -5878,6 +5932,7 @@ static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
                 }
         }
     }
+    if (!action_server()) { static LONG told; if (rexl_cas((long volatile *)&told, 1, 0) == 0) sse_word(er); }
     if (action_server() && GetCurrentThreadId() != g_firsttid) {
         static DWORD ending; DWORD me = GetCurrentThreadId();
         if (ending != me) {
@@ -5961,7 +6016,7 @@ static void crash_init(void)
 {
     char v[8]; int tr = GetEnvironmentVariableA("REX_TRACE", v, sizeof v) > 0;
     g_firsttid = GetCurrentThreadId();
-    if (tr || action_server()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
+    if (tr || action_server() || no_simd()) { g_crashon = 1; g_prevfilt = SetUnhandledExceptionFilter(rexc_crashfilter); }
     if (tr) fcx_init();
 }
 /* ---- hang report (REX_HANGDUMP=seconds, with REX_TRACE=file) --------------
@@ -6449,6 +6504,22 @@ static HWND winlog(HWND w, const void *cls, int wide, HINSTANCE asked, HINSTANCE
     SetLastError(e);
     return w;
 }
+/* A window of a common control's class in a program that never loaded COMCTL32: from Vista
+ * on it is there all the same; 2000 and XP say 1407 (shimapi25.c does it for dialogs).
+ * 1: loaded now, try again. */
+static int cc_late(const void *cls, int wide)
+{
+    static const char *const pre[] = { "msctls_", "Sys", "ToolbarWindow32", "ComboBoxEx32", "ReBarWindow32", "tooltips_class32", "NativeFontCtl" };
+    static int done; DWORD e = GetLastError(), v = GetVersion(), icc[2]; char c[64]; int i; HMODULE m; BOOL (WINAPI *ex)(const void *);
+    if (done || (e != 1407 && e != 1411) || ((ULONG_PTR)cls >> 16) == 0 || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 5) return 0;
+    for (i = 0; i < 63; i++) { c[i] = wide ? (char)((const WCHAR *)cls)[i] : ((const char *)cls)[i]; if (!c[i]) break; }
+    c[i] = 0;
+    for (i = 0; i < (int)(sizeof pre / sizeof pre[0]); i++) if (!rexl_strnicmp(c, pre[i], lstrlenA(pre[i]))) break;
+    if (i == (int)(sizeof pre / sizeof pre[0])) return 0;
+    done = 1; m = LoadLibraryA("COMCTL32.DLL"); *(FARPROC *)&ex = m ? p_GetProcAddress(m, "InitCommonControlsEx") : NULL;
+    icc[0] = sizeof icc; icc[1] = 0x3FFF; if (!ex || !ex(icc)) { SetLastError(e); return 0; }
+    rexc_trace("common controls loaded for a program that uses them without", c, 0, 0); return 1;
+}
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
@@ -6468,6 +6539,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
+            if (!r && cc_late(cls, 1)) r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
             else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return winlog(r, cls, 1, asked, inst);
@@ -6493,6 +6565,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
+            if (!r && cc_late(cls, 0)) r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return winlog(r, cls, 0, asked, inst);
         }

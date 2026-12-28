@@ -517,7 +517,9 @@ typedef struct { P_GGO f; HDC dc; UINT ch, more; const MAT2 *m; } GGO18;
 static DWORD get18(void *ctx, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, void *buf) { GGO18 *g = (GGO18 *)ctx; return g->f(g->dc, g->ch, fmt | g->more, gm, cb, buf, g->m); }
 static DWORD ggo18(P_GGO f, HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, LPVOID buf, const MAT2 *m)
 {
+    MAT2 mc;                                            /* (98 refuses one in read-only memory: src/test/rodata.c) */
     UINT k = fmt & 0x7F; GGO18 g; DWORD r;
+    if (m) { mc = *m; m = &mc; }
     g.f = f; g.dc = dc; g.ch = ch; g.more = fmt & 0x80; g.m = m;
     if (k == 3 && pre2k_18()) return rexggo_bezier(get18, &g, gm, cb, buf);
     if (k >= 4 && k <= 6 && nt3_18()) return rexggo_gray(get18, &g, k, gm, cb, buf);

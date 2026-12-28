@@ -3824,6 +3824,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * system tool, a program to prepare): that program waits for this
      * process and reads its exit code, so REXLDR waits for the real one and
      * passes its code on (an installer starting "msiexec /i ..." checks it) */
+    /* (REX_HOST: it comes from Explorer or another host of a prepared DLL, which waits for nobody; rexcore.c ldr_from_registry) */
+    if (GetEnvironmentVariableA("REX_HOST", cmd, 8) > 0) { SetEnvironmentVariableA("REX_HOST", NULL); SetEnvironmentVariableA("REX_LDR", NULL); }
     nested = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) > 0;
     g_nested = nested;
 

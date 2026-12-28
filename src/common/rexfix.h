@@ -52,7 +52,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
     { "SetDIBits", FX_FEW }, { "StretchDIBits", FX_FEW }, { "SetDIBitsToDevice", FX_FEW }, { "CreateDIBitmap", FX_FEW }, { "LoadBitmapA", FX_FEW }, { "LoadBitmapW", FX_FEW },      /* their colours at 16 (shimapi333.c) */
     { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
-    { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X }, { "SetMapMode", FX_9X }, { "GetMapMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
+    { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X }, { "DrawEdge", FX_9X }, { "DrawFrameControl", FX_9X }, { "DrawTextA", FX_9X },             /* a rectangle in read-only memory (shimapi12.c, shimapi22.c) */
+    { "SetMapMode", FX_9X }, { "GetMapMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
     { "EnumDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "EnumDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },
     { "ChangeDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "ChangeDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },                      /* the current mode (shimapi14.c) */

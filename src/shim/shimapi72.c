@@ -4,7 +4,8 @@
  *
  * GetPrivateProfileString / Int / Section and WritePrivateProfileString /
  * Section read and write a UTF-16LE file with a byte order mark as Unicode
- * text on Windows NT 4.0 and later.  Windows NT 3.1 does not (measured with
+ * text on Windows 2000 and later.  Windows NT 4.0 spoils a file whose last line has
+ * no line end when it writes to it (rexuini.h).  Windows NT 3.1 does not (measured with
  * INITEST: every key of such a file reads as absent, and a write turns the
  * file into 24 bytes of mixed text), and Windows 9x has no Unicode profile
  * files at all.  Installers made with Unicode NSIS keep their page
@@ -35,6 +36,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "../common/rexuini.h"
 
 #define REXAPI
 
@@ -503,26 +505,6 @@ int rexsh_ini_override(const char *name)
     static int old = -1; int i;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(name, names[i])) break;
     if (i == (int)(sizeof names / sizeof names[0])) return 0;
-    if (old < 0) {
-        DWORD v = GetVersion();
-        if (v & 0x80000000UL) old = 1;
-        else if (LOBYTE(LOWORD(v)) >= 4) old = 0;
-        else {
-            char dir[MAX_PATH], f[MAX_PATH]; HANDLE h; DWORD wr;
-            static const WCHAR body[] = L"[a]\r\nb=7\r\n";
-            old = 1;
-            if (GetTempPathA(MAX_PATH, dir) && GetTempFileNameA(dir, "rxi", 0, f)) {
-                h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-                if (h != INVALID_HANDLE_VALUE) {
-                    WriteFile(h, "\xFF\xFE", 2, &wr, NULL);
-                    WriteFile(h, body, sizeof body - sizeof(WCHAR), &wr, NULL);
-                    CloseHandle(h);
-                    if (GetPrivateProfileIntA("a", "b", 0, f) == 7) old = 0;
-                    WritePrivateProfileStringA(NULL, NULL, NULL, f);
-                }
-                DeleteFileA(f);
-            }
-        }
-    }
+    if (old < 0) old = rexl_no_uini();
     return old;
 }
