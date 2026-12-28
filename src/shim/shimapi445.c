@@ -90,6 +90,22 @@ REXAPI HWND WINAPI rex_##get(void) { typedef HWND (WINAPI *P)(void); P f = (P)sy
 ONE445(SetProgmanWindow, GetProgmanWindow, 2)
 ONE445(SetTaskmanWindow, GetTaskmanWindow, 3)
 
+/* [boot] shell of SYSTEM.INI: since Windows NT 3.5 this is the registry's Winlogon\\Shell (IniFileMapping), on NT 3.1 the line for
+ * 16-bit programs.  A shell reads it to learn whether it is this user's shell (Explorer).  -1: not asked for that */
+int rexsh_ini_shell(LPCWSTR sec, LPCWSTR key, LPCWSTR file, LPWSTR out, DWORD size)
+{
+    DWORD v = GetVersion(), n, t; HKEY k; LONG e; LPCWSTR b = file; WCHAR w[512];
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !sec || !key || !file || !out || !size) return -1;
+    for (; *file; file++) if (*file == '\\' || *file == '/') b = file + 1;
+    if (lstrcmpiW(key, L"shell") || lstrcmpiW(sec, L"boot") || lstrcmpiW(b, L"system.ini")) return -1;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", 0, KEY_READ, &k) != ERROR_SUCCESS) return -1;
+    n = sizeof w - 2; e = RegQueryValueExW(k, L"Shell", NULL, &t, (BYTE *)w, &n); RegCloseKey(k);
+    if (e != ERROR_SUCCESS || t != REG_SZ) return -1;
+    w[n / 2] = 0; for (n = 0; w[n] && n + 1 < size; n++) out[n] = w[n];
+    out[n] = 0;
+    return (int)n;
+}
+
 /* ---- a caption that is no window's --------------------------------------------- */
 REXAPI BOOL WINAPI rex_DrawCaptionTempW(HWND h, HDC dc, const RECT *r, HFONT font, HICON ic, LPCWSTR text, UINT fl)
 {
