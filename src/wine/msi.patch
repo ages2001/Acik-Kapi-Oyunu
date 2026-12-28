@@ -269,7 +269,27 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (token) CloseHandle(token);
  
      CloseHandle(pi.hThread);
-@@ -819,7 +841,11 @@
+@@ -791,7 +813,9 @@
+         swprintf(endpoint, ARRAY_SIZE(endpoint), L"msi%x", GetCurrentProcessId());
+         status = RpcServerUseProtseqEpW((WCHAR *)L"ncalrpc", RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
+             endpoint, NULL);
+-        if (status != RPC_S_OK)
++        /* RetroExtender: the second package of one process (a removal, then an installation) finds the
++         * endpoint of the first one; Windows' own RPC says so, Wine's does not */
++        if (status != RPC_S_OK && status != RPC_S_DUPLICATE_ENDPOINT)
+         {
+             ERR("RpcServerUseProtseqEp failed: %#lx\n", status);
+             return NULL;
+@@ -799,7 +823,7 @@
+ 
+         status = RpcServerRegisterIfEx(s_IWineMsiRemote_v0_0_s_ifspec, NULL, NULL,
+             RPC_IF_AUTOLISTEN, RPC_C_LISTEN_MAX_CALLS_DEFAULT, NULL);
+-        if (status != RPC_S_OK)
++        if (status != RPC_S_OK && status != RPC_S_TYPE_ALREADY_REGISTERED && status != RPC_S_ALREADY_REGISTERED)
+         {
+             ERR("RpcServerRegisterIfEx failed: %#lx\n", status);
+             return NULL;
+@@ -819,7 +843,11 @@
          return NULL;
      }
  
