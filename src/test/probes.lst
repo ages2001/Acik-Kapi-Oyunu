@@ -167,3 +167,4 @@ envempty
 bigio
 apndtst
 delwrite
+tlstr ole32.lib oleaut32.lib uuid.lib

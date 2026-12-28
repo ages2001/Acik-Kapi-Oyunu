@@ -1,6 +1,6 @@
 RPCRT4.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
 interface pointers within structures; encapsulated unions (within structures, their size in the
-buffer and in memory); what a failed call leaves in its [out] parameters.
+buffer and in memory); what a failed call leaves in its [out] parameters; strings in the interfaces that a type library describes.
 
 --- a/ndr_marshall.c
 +++ b/ndr_marshall.c
@@ -175,6 +175,121 @@ buffer and in memory); what a failed call leaves in its [out] parameters.
  void WINAPI NdrRpcSmSetClientToOsf(PMIDL_STUB_MESSAGE pMessage)
  {
  #if 0 /* these functions are not defined yet */
+--- a/ndr_typelib.c
++++ b/ndr_typelib.c
+@@ -75,6 +75,21 @@
+     return (const NDR_PARAM_OIF *)format;
+ }
+ 
++/* RetroExtender: strings (LPSTR, LPWSTR) as parameters and as members of structures, which a type library names as types
++ * of their own: a unique pointer to a zero-terminated string.  (Google's update service passes all its names so.) */
++static BOOL vt_is_string(VARTYPE vt)
++{
++    return vt == VT_LPSTR || vt == VT_LPWSTR;
++}
++
++static void write_string_pointer(unsigned char *str, size_t *len, VARTYPE vt)
++{
++    WRITE_CHAR(str, *len, FC_UP);
++    WRITE_CHAR(str, *len, FC_SIMPLE_POINTER);
++    WRITE_CHAR(str, *len, vt == VT_LPSTR ? FC_C_CSTRING : FC_C_WSTRING);
++    WRITE_CHAR(str, *len, FC_PAD);
++}
++
+ static unsigned short get_tfs_offset( int param )
+ {
+     unsigned int nb_params;
+@@ -181,6 +196,8 @@
+     case VT_PTR:
+     case VT_UNKNOWN:
+     case VT_DISPATCH:
++    case VT_LPSTR:
++    case VT_LPWSTR:
+         size = align = sizeof(void *);
+         break;
+     case VT_VARIANT:
+@@ -254,6 +271,8 @@
+     {
+     case VT_BSTR:
+     case VT_SAFEARRAY:
++    case VT_LPSTR:
++    case VT_LPWSTR:
+         return (sizeof(void *) == 4) ? FC_PSTRUCT : FC_BOGUS_STRUCT;
+     case VT_CY:
+         return FC_STRUCT;
+@@ -373,7 +392,9 @@
+ 
+ static BOOL type_is_non_iface_pointer(ITypeInfo *typeinfo, TYPEDESC *desc)
+ {
+-    if (desc->vt == VT_PTR)
++    if (vt_is_string(desc->vt))
++        return TRUE;
++    else if (desc->vt == VT_PTR)
+         return !type_pointer_is_iface(typeinfo, desc->lptdesc);
+     else if (desc->vt == VT_USERDEFINED)
+     {
+@@ -442,7 +463,7 @@
+ 
+ static BOOL type_needs_pointer_deref(ITypeInfo *typeinfo, TYPEDESC *desc)
+ {
+-    if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH)
++    if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH || vt_is_string(desc->vt))
+         return TRUE;
+     else if (desc->vt == VT_USERDEFINED)
+     {
+@@ -470,7 +491,9 @@
+ {
+     unsigned char basetype;
+ 
+-    if (desc->vt == VT_PTR && !type_pointer_is_iface(typeinfo, desc->lptdesc))
++    if (vt_is_string(desc->vt))
++        write_string_pointer(str, len, desc->vt);
++    else if (desc->vt == VT_PTR && !type_pointer_is_iface(typeinfo, desc->lptdesc))
+     {
+         WRITE_CHAR(str, *len, FC_UP);
+         if ((basetype = get_basetype(typeinfo, desc->lptdesc)))
+@@ -774,7 +797,7 @@
+         ref = write_type_tfs(typeinfo, str, len, desc, FALSE, FALSE);
+ 
+         if (onstack) flags |= FC_ALLOCED_ON_STACK;
+-        if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH)
++        if (desc->vt == VT_PTR || desc->vt == VT_UNKNOWN || desc->vt == VT_DISPATCH || vt_is_string(desc->vt))
+             flags |= FC_POINTER_DEREF;
+ 
+         off = *len;
+@@ -806,6 +829,11 @@
+         return write_pointer_tfs(typeinfo, str, len, desc->lptdesc, toplevel, onstack);
+     case VT_CARRAY:
+         return write_array_tfs(typeinfo, str, len, desc->lpadesc);
++    case VT_LPSTR:
++    case VT_LPWSTR:
++        off = *len;
++        write_string_pointer(str, len, desc->vt);
++        return off;
+     case VT_USERDEFINED:
+         ITypeInfo_GetRefTypeInfo(typeinfo, desc->hreftype, &refinfo);
+         ITypeInfo_GetTypeAttr(refinfo, &attr);
+@@ -924,6 +952,11 @@
+         if (is_in && is_out)
+             *server_size = sizeof(void *);
+         break;
++    case VT_LPSTR:
++    case VT_LPWSTR:
++        *flags |= MustFree;
++        *server_size = sizeof(void *);
++        break;
+     case VT_PTR:
+         *flags |= MustFree;
+         if (type_pointer_is_iface(typeinfo, tdesc->lptdesc))
+@@ -1016,6 +1049,8 @@
+     case VT_UNKNOWN:
+     case VT_DISPATCH:
+     case VT_CARRAY:
++    case VT_LPSTR:
++    case VT_LPWSTR:
+         *flags |= MustFree;
+         break;
+     case VT_PTR:
 --- a/rpc_transport.c
 +++ b/rpc_transport.c
 @@ -89,6 +89,47 @@
