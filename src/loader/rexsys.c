@@ -543,12 +543,34 @@ static int rexk_running(const char *instdir)
     return ok;
 }
 
+/* What stands in the place of a driver that waits for another one: a driver without imports that says STATUS_DLL_NOT_FOUND.  Nothing at
+ * all does not do - a set-up that has just written the file sets its date and attributes (InstallShield 6, the drivers of Inside Out
+ * Networks: "An error occurred during the move data process: -2147024894"). */
+static int write_stub(const char *path)
+{
+    static const BYTE code[] = { 0xB8, 0x35, 0x01, 0x00, 0xC0, 0xC2, 0x08, 0x00 };      /* mov eax, C0000135h; ret 8 */
+    BYTE b[1024]; IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(b + 0x80); IMAGE_SECTION_HEADER *s; HANDLE f; DWORD w = 0;
+    memset(b, 0, sizeof b); b[0] = 'M'; b[1] = 'Z'; *(LONG *)(b + 0x3C) = 0x80;
+    nt->Signature = IMAGE_NT_SIGNATURE; nt->FileHeader.Machine = IMAGE_FILE_MACHINE_I386; nt->FileHeader.NumberOfSections = 1; nt->FileHeader.SizeOfOptionalHeader = 0xE0;
+    nt->FileHeader.Characteristics = 0x010E; nt->FileHeader.TimeDateStamp = 0x52455853UL;
+    nt->OptionalHeader.Magic = 0x10B; nt->OptionalHeader.SizeOfCode = 0x200; nt->OptionalHeader.AddressOfEntryPoint = 0x1000; nt->OptionalHeader.BaseOfCode = 0x1000; nt->OptionalHeader.ImageBase = 0x10000;
+    nt->OptionalHeader.SectionAlignment = 0x1000; nt->OptionalHeader.FileAlignment = 0x200; nt->OptionalHeader.MajorOperatingSystemVersion = nt->OptionalHeader.MajorSubsystemVersion = 3;
+    nt->OptionalHeader.MinorOperatingSystemVersion = nt->OptionalHeader.MinorSubsystemVersion = 10; nt->OptionalHeader.SizeOfImage = 0x2000; nt->OptionalHeader.SizeOfHeaders = 0x200;
+    nt->OptionalHeader.Subsystem = IMAGE_SUBSYSTEM_NATIVE; nt->OptionalHeader.NumberOfRvaAndSizes = 16;
+    nt->OptionalHeader.DataDirectory[5].VirtualAddress = 0x1010; nt->OptionalHeader.DataDirectory[5].Size = 12;           /* an empty list: the file can lie anywhere */
+    s = (IMAGE_SECTION_HEADER *)((BYTE *)nt + 24 + 0xE0); memcpy(s->Name, ".text", 5); s->Misc.VirtualSize = 0x1000; s->VirtualAddress = 0x1000; s->SizeOfRawData = 0x200; s->PointerToRawData = 0x200; s->Characteristics = 0x68000020UL;
+    memcpy(b + 0x200, code, sizeof code); *(DWORD *)(b + 0x210) = 0x1000; *(DWORD *)(b + 0x214) = 12;
+    nt->OptionalHeader.CheckSum = pe_checksum(b, sizeof b, (DWORD)((BYTE *)&nt->OptionalHeader.CheckSum - b));
+    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); if (f == INVALID_HANDLE_VALUE) return 0;
+    if (!WriteFile(f, b, sizeof b, &w, NULL)) w = 0;
+    CloseHandle(f); return w == sizeof b;
+}
 static int prep_one(const char *instdir, const char *path); static int prep_two(const char *instdir, const char *path);
 /* A driver can import another one's functions, and where that file is not there, the kernel of Windows NT 3.x stops the computer:
  * "STOP: c0000034 Object Name not found", at every start from then on.  Measured: VMware 1.0's set-up puts Windows NT 4.0's
  * CDAUDIO.SYS over the system's own on NT 3.51; it wants CLASS2.SYS, which came with NT 4.0.  1: such a driver; in the system's
- * folder Windows' own is put back, if one was there (_REX\\<name>.WIN, shimapi159.c), and otherwise, on NT 3.x, the new one is
- * taken away.  The set-up's file stays in _REX. */
+ * folder Windows' own is put back, if one was there (_REX\\<name>.WIN, shimapi159.c), and otherwise, on NT 3.x, a stand-in takes
+ * the place of the new one.  The set-up's file stays in _REX. */
 static int no_library(SYSPE *p, const char *path)
 {
     IMAGE_IMPORT_DESCRIPTOR *d; char sys[MAX_PATH], f[MAX_PATH], dirp[MAX_PATH], bak[MAX_PATH], own[MAX_PATH], *fp = NULL; int n, m;
@@ -577,8 +599,8 @@ static int no_library(SYSPE *p, const char *path)
         CopyFileA(path, bak, FALSE);
         if (CopyFileA(own, path, FALSE)) rexsys_trace("PREPSYS: Windows' own driver is back", path, 0, 0);
         else rexsys_trace("PREPSYS: Windows' own driver could not be put back", path, GetLastError(), 0);
-    } else if ((GetVersion() & 0xFF) == 3 && CopyFileA(path, bak, FALSE) && DeleteFileA(path))
-        rexsys_trace("PREPSYS: taken away, the kernel would stop at it", path, 0, 0);
+    } else if ((GetVersion() & 0xFF) == 3 && CopyFileA(path, bak, FALSE) && (write_stub(path) || DeleteFileA(path)))
+        rexsys_trace("PREPSYS: set aside, the kernel would stop at it - a stand-in until the other one is there", path, 0, 0);
     return 1;
 }
 /* A driver is there: is it the one that others wait for?  (A set-up copies its files in any order.) */
