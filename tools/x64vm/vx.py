@@ -20,6 +20,8 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
  'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS, the loader pair of NTCPUPAE (its MP table; without it one processor)
  'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
+ 'nt31p': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/dev/shm/x64/n31/n.raw', args='-global apic.vapic=off'),      # to make the next one: NT 3.1 with a partition that becomes NTFS
+ 'nt31f': dict(disk='/dev/shm/x64/n31/c.qcow2', fmt='qcow2', mem=256, cpu='core2duo', kind='nt31', d='/dev/shm/x64/n31/n.qcow2', dfmt='qcow2', args='-global apic.vapic=off'),      # NT 3.1 with programs on an NTFS drive D:, WINVBE
  'w2k': dict(disk='/dev/shm/x64/w2k/w2k.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
@@ -99,7 +101,7 @@ def newjob(n):
 def base(n):
     c = cfg(n); D = d(n); kill(n); b = D + '/base.qcow2'; st0 = stamp(n)
     over(b, c['disk'], c['fmt'])
-    if c.get('d'): over(D + '/based.qcow2', c['d'], 'raw')
+    if c.get('d'): over(D + '/based.qcow2', c['d'], c.get('dfmt', 'raw'))
     subprocess.run(['i686-w64-mingw32-gcc', '-O1', '-nostdlib', '-fno-builtin', '-Wl,-e,_start@0', '-Wl,--subsystem,windows:3.10', '-o', TMP + '/AGENT.EXE', HERE + '/agent.c', '-lkernel32'], check=True)
     subprocess.run(['mformat', '-C', '-f', '1440', '-i', D + '/flop.img', '::'], check=True); subprocess.run(['mcopy', '-o', '-i', D + '/flop.img', TMP + '/AGENT.EXE', '::/'], check=True)
     newjob(n); start(n, b); t0 = time.time()
@@ -109,6 +111,7 @@ def base(n):
         r5 = Image.open(SR + '/ref/logon35.png').convert('RGB').crop((187, 126, 453, 224))
         while time.time() - t0 < 400:
             im = grab(n)
+            if im is not None and im.size[0] > 640 and im.size[1] >= 480: a, b_ = (im.size[0] - 640) // 2, (im.size[1] - 480) // 2; im = im.crop((a, b_, a + 640, b_ + 480))      # a larger screen: the box is in its middle
             if im is not None and im.size == (640, 480) and diff(im.crop((187, 126, 453, 224)), r5) < 0.02: break
             if im is not None and im.size == (640, 480) and diff(im.crop((150, 150, 490, 330)), r) < 0.03: break
             if im is not None and im.size == (720, 400) and time.time() - t0 > 25 and im.getpixel((2, 380)) == (0, 0, 168) and b'STOP' in open(D + '/serial.txt', 'rb').read()[-60000:]: qmp(n, 'shot', D + '/boot.png'); sys.exit('STOP screen: %s/boot.png' % D)
