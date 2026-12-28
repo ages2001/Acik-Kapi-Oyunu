@@ -71,18 +71,19 @@ __asm__(".text\n.globl _cb_entry\n_cb_entry:\n"
     " pushl %ebp\n movl %esp,%ebp\n pushl %ebx\n pushl %esi\n pushl %edi\n pushl %eax\n"
     " leal 8(%ebp),%ecx\n pushl %ecx\n pushl %eax\n call _cb_c\n addl $8,%esp\n"
     " popl %edx\n popl %edi\n popl %esi\n popl %ebx\n popl %ebp\n"
-    " popl %ecx\n movl 12(%edx),%edx\n cmpl $16,%edx\n jb 1f\n movl $4,%edx\n1: leal (%esp,%edx,4),%esp\n jmp *%ecx\n");
+    " popl %ecx\n movl 12(%edx),%edx\n cmpl $16,%edx\n jb 1f\n cmpl $87,%edx\n movl $4,%edx\n je 1f\n movl $3,%edx\n1: leal (%esp,%edx,4),%esp\n jmp *%ecx\n");
 u32 __attribute__((used)) cb_c(CB *b, u32 *a)
 {
     u64 v[16]; u32 i, r;
     if (b->n == 'W') r = wnd_call(b->fn, a);
+    else if (b->n > 0x30 && b->n < 0x50) r = hook_call(b->fn, (int)b->n - 0x40, a);
     else { for (i = 0; i < b->n; i++) v[i] = g64s(a[i]); r = (u32)guest_call(b->fn, b->n, v); }
     return r;
 }
 u32 cb_make(u64 fn, int n)                                      /* the 32-bit function that stands for the program's one */
 {
     CB *b; if (!fn) return 0;
-    if (!(u32)(fn >> 32)) { u32 a = (u32)fn; if (a - (u32)-0x10000 < 0x10000) return a; }      /* (window procedure "handles", CB_ constants) */
+    { u32 a = proc32(fn); if (a) return a; }                     /* window procedure "handles", constants, a 32-bit function given out before */
     EnterCriticalSection(&r64_cs);
     for (b = cbs; b; b = b->next) if (b->fn == fn && b->n == (u32)n) goto out;
     if (!cb_left) { cb_free = VirtualAlloc(0, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE); cb_left = cb_free ? 0x1000 / sizeof(CB) : 0; if (!cb_free) { LeaveCriticalSection(&r64_cs); return 0; } }

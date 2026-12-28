@@ -101,7 +101,7 @@ def main():
     for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d },' % (n, sig, 'sys_' + n if n in sysf else '0', dn))
     t += ['};', 'const int r64_napi = %d;' % len(tab)]; open(OUT + '/r64tab.c', 'w').write('\n'.join(t) + '\n')
     open(OUT + '/r64str.h', 'w').write('static const struct { const char *n, *f; } r64_str[] = {\n%s  { 0, 0 } };\n' % ''.join('  { "%s", "%s" },\n' % x for x in sorted(strs.items())))
-    open(OUT + '/r64sysd.h', 'w').write(''.join('void sys_%s(CPU *c);\n' % n for n in sorted(sysf)))
+    open(OUT + '/r64sysd.h', 'w').write(''.join('void sys_%s(CPU *c);\n' % n for n in sorted(sysf)) + ''.join('#define N_%s %d\n' % (n, idx[n]) for n in sorted(sysf) if n in idx and n.startswith('Rex')))
     print('%d functions, %d by hand, build %x' % (len(tab), len(sysf), build)); un = [n for n in sysf if n not in idx and n not in ('RexMissing',)]
     if un: print('not in any list:', *un)
 main()
