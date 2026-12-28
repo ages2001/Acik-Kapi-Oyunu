@@ -898,6 +898,7 @@ ChangeDisplaySettingsExA                 rex_ChangeDisplaySettingsExA
 ChangeDisplaySettingsExW                 rex_ChangeDisplaySettingsExW
 RexCoCreateInstance                      rex_RexCoCreateInstance
 RexGetClassObject                        rex_RexGetClassObject
+RexCpuValue                              rex_RexCpuValue
 SelectObject                             rex_SelectObject
 DeleteObject                             rex_DeleteObject
 DeleteDC                                 rex_DeleteDC

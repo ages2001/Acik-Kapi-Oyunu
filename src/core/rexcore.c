@@ -6410,6 +6410,31 @@ static int is_library(const void *n, int wide)
     for (i = 0; i < 8; i++) { int c = wide ? ((const WCHAR *)n)[i] : ((const BYTE *)n)[i]; if ((l[i] ? c | 32 : c) != l[i]) return 0; }
     return 1;
 }
+/* Env=REX_MAXMHZ=999 in a profile: a program that takes a faster processor for an error (VMware 1.0: 10 to 999 or it ends) */
+static void max_mhz(const void *n, int wide, LONG r, const DWORD *t, LPBYTE d)
+{
+    char a[6], v[12]; int i; DWORD m, l; if (r || !d || !n || (wide ? ((const WCHAR *)n)[0] : (WCHAR)((const char *)n)[0]) != '~') return;
+    for (i = 0; i < 5; i++) { a[i] = (char)(wide ? ((const WCHAR *)n)[i] : ((const char *)n)[i]); if (!a[i]) break; }
+    if (i != 4 || lstrcmpiA(a, "~MHz") || (t && *t != REG_DWORD)) return;
+    l = GetEnvironmentVariableA("REX_MAXMHZ", v, sizeof v); if (!l || l >= sizeof v) return;
+    m = (DWORD)atoi(v); if (m && *(DWORD *)d > m) *(DWORD *)d = m;
+}
+/* values of a processor's key that this system does not write (shimapi35.c); a key is such a one by its other values */
+static int cpu_value(HKEY k, const char *n, char *s, DWORD *v)
+{
+    static REX_RQV q; typedef int (WINAPI *PV)(const char *, char *, DWORD *); PV f; char id[40]; DWORD c = sizeof id - 1, t = 0, e = GetLastError(); int r = 0;
+    if (lstrcmpiA(n, "~MHz") && lstrcmpiA(n, "ProcessorNameString") && lstrcmpiA(n, "VendorIdentifier")) return 0;
+    if (!q) q = (REX_RQV)adv_fn("RegQueryValueExA", 0);
+    id[0] = 0;
+    if (q && q(k, "Identifier", NULL, &t, (LPBYTE)id, &c) == ERROR_SUCCESS && t == REG_SZ && c >= 5 && (!rexl_strnicmp(id, "x86 ", 4) || !rexl_strnicmp(id, "80", 2))) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        f = g_shim ? (PV)p_GetProcAddress(g_shim, "RexCpuValue") : NULL;
+        if (f) r = f(n, s, v);
+        if (r) rexc_trace("a processor's value the system does not have", n, r == 2 ? *v : 0, 0);
+    }
+    SetLastError(e);
+    return r;
+}
 LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
     DWORD cap = cb ? *cb : 0;
@@ -6429,8 +6454,15 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
     {
         LONG r = reg_qval(real, k, n, res, t, d, cb);
         if (!r && k == HKEY_PERFORMANCE_DATA) return rpd_add(n, d, cb, cap);
+        if (r == ERROR_FILE_NOT_FOUND && n && (n[0] == '~' || (n[0] | 32) == 'p' || (n[0] | 32) == 'v')) {
+            char a[32], s[72]; DWORD v = 0; int i, w;
+            for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
+            a[i] = 0;
+            if (!n[i] && (w = cpu_value(k, a, s, &v)) != 0) { if (cb) *cb = cap; w = ver_answer(w, s, v, 1, t, d, cb); max_mhz(n, 1, w, t, d); return w; }
+        }
         if (r == ERROR_FILE_NOT_FOUND && n && is_library(n, 1)) { if (cb) *cb = cap; return reg_qval(real, k, L"RexLibrary", res, t, d, cb); }
         if (!r && nt3_host()) fot_value(1, d, cb);
+        max_mhz(n, 1, r, t, d);
         return r;
     }
 }
@@ -6446,8 +6478,13 @@ LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBY
     {
         LONG r = reg_qval(real, k, n, res, t, d, cb);
         if (!r && k == HKEY_PERFORMANCE_DATA) { WCHAR w[512]; int i; for (i = 0; n && n[i] && i < 511; i++) w[i] = (WCHAR)(BYTE)n[i]; w[i] = 0; return rpd_add(w, d, cb, cap); }
+        if (r == ERROR_FILE_NOT_FOUND && n && (n[0] == '~' || (n[0] | 32) == 'p' || (n[0] | 32) == 'v')) {
+            char s[72]; DWORD v = 0; int w = cpu_value(k, n, s, &v);
+            if (w) { if (cb) *cb = cap; w = ver_answer(w, s, v, 0, t, d, cb); max_mhz(n, 0, w, t, d); return w; }
+        }
         if (r == ERROR_FILE_NOT_FOUND && n && is_library(n, 0)) { if (cb) *cb = cap; return reg_qval(real, k, "RexLibrary", res, t, d, cb); }
         if (!r && nt3_host()) fot_value(0, d, cb);
+        max_mhz(n, 0, r, t, d);
         return r;
     }
 }
