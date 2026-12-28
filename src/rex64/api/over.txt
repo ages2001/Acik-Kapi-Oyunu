@@ -673,7 +673,7 @@ PolyTextOutW !
 CreateBrushIndirect {<LOGBRUSH}
 CreateBitmapIndirect {<BITMAP}
 ExtCreatePen ll{<LOGBRUSH}lp
-CreateDIBSection lplHll
+; CreateDIBSection: r64usr.c
 SetAbortProc lF2
 LineDDA llllF4l
 EnumObjects llF2l
