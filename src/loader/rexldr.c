@@ -928,6 +928,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
     }
     free(im);
 }
+#include "rexsxs.h"
 /* the ROSRT DLLs a file needs: the ones it imports, and the ones those
  * import in turn (ReactOS's msi.dll -> ole32.dll -> rpcrt4.dll) - a
  * program gets only these beside it (each ROSRT DLL is MBs; every program
@@ -2317,7 +2318,7 @@ again:
     if (renew) rex_strlcpy(tmp, path, MAX_PATH);              /* (image and section are written over the old ones) */
     /* first: the patch repoints imports at aliases.  (Not for a file of
      * RetroExtender's own folder - REXDW.DLL, REXNET.DLL, bound on first use.) */
-    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); }
+    if (rex_stricmp(dir, instdir)) { deploy_rosrt(instdir, dir, tier, is9x, renew ? backup : path); deploy_vcrt(instdir, dir, renew ? backup : path, 0); deploy_sxs(dir, renew ? backup : path); }
     known_app(instdir, dir, rexpe_is_dll(path) ? NULL : path, app);
     /* fs:[30h] is the PEB on Windows NT; on 9x it is another structure, and a
      * program that reads it gets REXCORE's stand-in (a description may say no) */
