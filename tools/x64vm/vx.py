@@ -8,7 +8,7 @@ by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
        -K "keys"  qmp.py arguments before the picture
     vx.py more NAME [opts] CMD         the same in the machine left on with -k
     vx.py q NAME ...                   qmp.py arguments ; vx.py kill NAME
-Systems: see T.  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME+TAG).
+Systems: see T.  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
 """
 import os, sys, subprocess, time, struct, shutil
 VM = os.environ.get('VM', '/home/claude/vm/x64'); SR = '/home/claude/sr'; HERE = os.path.dirname(os.path.abspath(__file__)); TMP = '/tmp/x64'; B = os.path.abspath(HERE + '/../../bin/x86')
@@ -19,7 +19,7 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
 def d(n): p = VM + '/' + n; os.makedirs(p, exist_ok=True); return p
-def cfg(n): return T[n.split('+')[0]]
+def cfg(n): return T[n.split('_')[0]]
 def qmp(n, *a): r = subprocess.run(['python3', SR + '/qmp.py', d(n) + '/q.sock'] + [str(x) for x in a], capture_output=True, text=True); return r.stdout + r.stderr
 def pids(n): return subprocess.run(['pgrep', '-f', 'qemu-system.*%s/q.sock' % d(n)], capture_output=True, text=True).stdout.split()
 def kill(n):
@@ -73,10 +73,11 @@ def result(n, s, mx):
 def over(new, old, fmt):
     if os.path.exists(new): os.unlink(new)
     subprocess.run(['qemu-img', 'create', '-q', '-f', 'qcow2', '-F', fmt, '-b', old, new], check=True)
+def stamp(n): return ' '.join('%s:%d:%d' % (f, os.stat(f).st_size, os.stat(f).st_mtime) for f in [cfg(n)['disk']] + ([cfg(n)['d']] if cfg(n).get('d') else []))
 def newjob(n):
     f = open(d(n) + '/job.raw', 'wb'); f.truncate(48 << 20); f.write(b'RJOB'); f.close()
 def base(n):
-    c = cfg(n); D = d(n); kill(n); b = D + '/base.qcow2'
+    c = cfg(n); D = d(n); kill(n); b = D + '/base.qcow2'; st0 = stamp(n)
     over(b, c['disk'], c['fmt'])
     if c.get('d'): over(D + '/based.qcow2', c['d'], 'raw')
     subprocess.run(['i686-w64-mingw32-gcc', '-O1', '-nostdlib', '-fno-builtin', '-Wl,-e,_start@0', '-Wl,--subsystem,windows:3.10', '-o', TMP + '/AGENT.EXE', HERE + '/agent.c', '-lkernel32'], check=True)
@@ -94,7 +95,12 @@ def base(n):
         qmp(n, 'key', 'ctrl-alt-delete', 'wait', 4, 'type', 'rex', 'wait', 1, 'key', 'ret'); time.sleep(8); settle(n, 6, 90)
         qmp(n, 'key', 'alt-f', 'wait', 2, 'key', 'r', 'wait', 2, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else:
-        time.sleep(60); settle(n, 15, 500); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+        while time.time() - t0 < 520:                                      # the task bar with its green button
+            im = grab(n)
+            if im is not None and im.size[1] >= 480: g = im.getpixel((10, im.size[1] - 10)); b = im.getpixel((230, im.size[1] - 15))
+            if im is not None and im.size[1] >= 480 and g[1] > 100 > g[0] and b[2] > 180 and b[0] < 90: break
+            time.sleep(3)
+        time.sleep(20); settle(n, 12, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     for k in range(3):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
         if r[0] == 0: break
@@ -105,6 +111,8 @@ def base(n):
     qmp(n, 'hmp', 'stop'); qmp(n, 'hmp', 'migrate_set_parameter max-bandwidth 10G'); print(qmp(n, 'hmp', 'migrate "exec:gzip -1 > %s/state.gz"' % D)); t = time.time()
     while time.time() - t < 200 and 'completed' not in qmp(n, 'hmp', 'info migrate'): time.sleep(1)
     print(qmp(n, 'hmp', 'info migrate').strip()[:200]); shutil.copy(D + '/job.raw', D + '/job0.raw') if 0 else None; kill(n); open(D + '/seq0', 'w').write(str(seq(n)))
+    if stamp(n) != st0: sys.exit('the disk under %s was written to while the base was made: do it again' % n)
+    open(D + '/backing', 'w').write(st0)
     print('base ready after %.0f s: ' % (time.time() - t0), os.path.getsize(D + '/state.gz') >> 20, 'MB state,', os.path.getsize(b) >> 20, 'MB disk')
 def run(n, a, more=False):
     files, tmo, pics, show, keep, keys = [], 60, [], 0, more, None
@@ -120,6 +128,7 @@ def run(n, a, more=False):
         elif o == '-K': keys = a.pop(0)
     D = d(n)
     if not more:
+        if not os.path.exists(D + '/backing') or open(D + '/backing').read() != stamp(n): sys.exit('REFUSED: the disk under %s has changed since its base was made (vx.py base %s)' % (n, n))
         kill(n); r = D + '/run.qcow2'
         over(r, D + '/base.qcow2', 'qcow2')
         if cfg(n).get('d'): over(D + '/rund.qcow2', D + '/based.qcow2', 'qcow2')
