@@ -1332,6 +1332,49 @@ typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
  * IONPNP.SYS of Inside Out Networks: right after its start the controller's
  * connection to its caller was gone, error 1726.)  A system thread runs it. */
 #define IS_NT31() (s_major == 3 && s_minor < 50)                          /* Windows NT 3.1 */
+/* SCSI drivers.  The structure a miniport hands to ScsiPortInitialize grew
+ * with NT 3.5 (vendor and device number of a PCI card, 4Ch bytes), and the
+ * one it gets in its HwFindAdapter (second channel, 7Ch bytes).  NT 3.1's
+ * SCSIPORT.SYS answers "revision mismatch" to the first (measured: USBMS.SYS)
+ * and has no room for the end of the second.  The import of the driver is
+ * exchanged before its DriverEntry runs. */
+typedef ULONG (NTAPI *RX_SPINIT)(PVOID, PVOID, PULONG, PVOID);
+typedef ULONG (NTAPI *RX_SPFIND)(PVOID, PVOID, PVOID, PCHAR, PULONG, PBOOLEAN);
+static RX_SPINIT s_spinit; static RX_SPFIND s_spfind;           /* (drivers start one after the other: IopLoadDriver holds a lock) */
+static ULONG NTAPI sp_find(PVOID ext, PVOID ctx, PVOID bus, PCHAR arg, PULONG cfg, PBOOLEAN again)
+{
+    ULONG big[0x20], len = cfg[0], r, i;
+    if (len >= 0x7C || len < 0x40) return s_spfind(ext, ctx, bus, arg, cfg, again);
+    for (i = 0; i < 0x20; i++) big[i] = i < len / 4 ? cfg[i] : 0;
+    big[0] = 0x7C; if (len <= 0x58) ((PUCHAR)big)[0x59] = 8;                 /* MaximumNumberOfTargets */
+    r = s_spfind(ext, ctx, bus, arg, big, again);
+    big[0] = len; for (i = 0; i < len / 4; i++) cfg[i] = big[i];
+    return r;
+}
+static ULONG NTAPI sp_init(PVOID drv, PVOID reg, PULONG hw, PVOID ctx)
+{
+    ULONG c[0x10], i, r;
+    if (hw[0] <= 0x40) return s_spinit(drv, reg, hw, ctx);
+    for (i = 0; i < 0x10; i++) c[i] = hw[i];
+    c[0] = 0x40; if (c[1] == 5 /* PCIBus: a bus this SCSIPORT does not know */) c[1] = 1;
+    s_spfind = (RX_SPFIND)c[5]; c[5] = (ULONG)sp_find;
+    r = s_spinit(drv, reg, c, ctx);
+    return r;
+}
+static void sp_imports(PDRIVER_OBJECT drv)
+{
+    PUCHAR b = (PUCHAR)drv->DriverStart; PULONG d, o, t; ULONG at, sz;
+    if (!b || *(PUSHORT)b != 0x5A4D) return;
+    at = *(PULONG)(b + *(PLONG)(b + 0x3C) + 0x80); sz = drv->DriverSize;
+    if (!at || at >= sz) return;
+    for (d = (PULONG)(b + at); d[3] && d[3] < sz; d += 5) {
+        PUCHAR n = b + d[3]; int i; static const char w[] = "scsiport.sys";
+        for (i = 0; w[i] && (n[i] | 0x20) == (UCHAR)(w[i] | 0x20); i++) ;
+        if (w[i] || !d[0] || d[0] >= sz || !d[4] || d[4] >= sz) continue;
+        for (o = (PULONG)(b + d[0]), t = (PULONG)(b + d[4]); *o; o++, t++)
+            if (!(*o & 0x80000000UL) && *o < sz && !rk_strcmp97((const char *)b + *o + 2, "ScsiPortInitialize") && *t != (ULONG)sp_init) { s_spinit = (RX_SPINIT)*t; *t = (ULONG)sp_init; }
+    }
+}
 typedef struct { RX_ENTRY entry; PDRIVER_OBJECT drv; PUNICODE_STRING reg; NTSTATUS st; KEVENT done; } RX_RUN;
 static VOID NTAPI run_entry(PVOID c)
 {
@@ -1377,6 +1420,7 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
         PVOID *t = (PVOID *)((PUCHAR)drv + 0x38), was[8]; int n = RX_ENTRIES(drv), i; NTSTATUS st; PUCHAR a = (PUCHAR)drv->DriverStart;
         if (n < 0x16 || n >= 0x1C || !*slot) return in_system(entry, drv, reg);
         for (i = n; i < 0x1C; i++) was[i - n] = t[i];
+        sp_imports(drv);
         st = in_system(entry, drv, reg);
         for (i = n; i < 0x1C; i++)
             if (t[i] != was[i - n] && (PUCHAR)t[i] >= a && (PUCHAR)t[i] < a + drv->DriverSize) { (*slot)->more[i - 0x16] = t[i]; t[i] = was[i - n]; }
