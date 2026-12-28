@@ -341,8 +341,30 @@ VOID FASTCALL rk_impl_KeAcquireInStackQueuedSpinLockAtDpcLevel(PKSPIN_LOCK l, RX
 VOID FASTCALL rk_impl_KeReleaseInStackQueuedSpinLockFromDpcLevel(RX_LQH *h) { s_KeReleaseSpinLockFromDpcLevel(h->lock); }
 VOID FASTCALL rk_impl_KeAcquireInStackQueuedSpinLockRaiseToSynch(PKSPIN_LOCK l, RX_LQH *h) { h->next = NULL; h->lock = l; h->old = rx_lock(l); }
 
-NTSTATUS FASTCALL rk_impl_IofCallDriver(PDEVICE_OBJECT d, PIRP irp) { return s_IoCallDriver(d, irp); }
-NTSTATUS NTAPI rk_impl_PoCallDriver(PDEVICE_OBJECT d, PIRP irp) { return s_IoCallDriver(d, irp); }
+/* NT 3.1's driver object has room for the requests 0 to 15h only; a driver of
+ * today puts its functions for 16h (power), 17h (WMI) and 1Bh (Plug and Play)
+ * behind it, and a request with such a number jumps to whatever stands there
+ * (measured: USBHUB.SYS sends one of 1Bh to its own device and counts on the
+ * system's "invalid request" - STOP 1E at address 0).  rk_driver_entry_c keeps
+ * those functions (RX_MORE); these requests are dispatched here. */
+#define RX_ENTRIES(drv) (((int)*(PUSHORT)((PUCHAR)(drv) + 2) - 0x38) / 4)              /* DRIVER_OBJECT: Size at 2, MajorFunction[] at 38h */
+static PVOID rx_more(PVOID drv, int major);
+static PVOID (*s_host)(const char *);
+static NTSTATUS call_driver(PDEVICE_OBJECT d, PIRP irp)
+{
+    static VOID (NTAPI *done)(PIRP, CCHAR); PIO_STACK_LOCATION sl; int n = RX_ENTRIES(d->DriverObject); NTSTATUS (NTAPI *f)(PDEVICE_OBJECT, PIRP);
+    if (n >= 0x1C || n <= 0) return s_IoCallDriver(d, irp);
+    sl = irp->Tail.Overlay.CurrentStackLocation - 1;
+    if (sl->MajorFunction < n) return s_IoCallDriver(d, irp);
+    irp->CurrentLocation--; irp->Tail.Overlay.CurrentStackLocation = sl; sl->DeviceObject = d;
+    f = (NTSTATUS (NTAPI *)(PDEVICE_OBJECT, PIRP))rx_more(d->DriverObject, sl->MajorFunction);
+    if (f) return f(d, irp);
+    if (!done) done = (VOID (NTAPI *)(PIRP, CCHAR))s_host("IoCompleteRequest");
+    irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST; irp->IoStatus.Information = 0; done(irp, IO_NO_INCREMENT);
+    return STATUS_INVALID_DEVICE_REQUEST;
+}
+NTSTATUS FASTCALL rk_impl_IofCallDriver(PDEVICE_OBJECT d, PIRP irp) { return call_driver(d, irp); }
+NTSTATUS NTAPI rk_impl_PoCallDriver(PDEVICE_OBJECT d, PIRP irp) { return call_driver(d, irp); }
 VOID NTAPI rk_impl_PoStartNextPowerIrp(PIRP irp) { (void)irp; }          /* NT 3.x sends no power IRPs */
 LONG NTAPI rk_impl_PoSetPowerState(PDEVICE_OBJECT d, ULONG type, ULONG state) { (void)d; (void)type; (void)state; return 1; /* PowerDeviceD0 / PowerSystemWorking */ }
 LONG_PTR FASTCALL rk_impl_ObfReferenceObject(PVOID o) { s_ObReferenceObjectByPointer(o, 0, NULL, KernelMode); return 1; }
@@ -1296,7 +1318,13 @@ PVOID rkx_seexports(void)
  * Drivers read DriverObject->DriverExtension (ServiceKeyName, AddDevice);
  * NT 3.x leaves that field empty.  REXK fills it before the driver's own
  * DriverEntry runs (RexKDriverEntry in rexka.S calls this). */
-typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; ULONG spare[8]; } RX_DRVEXT;
+typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; PVOID more[8]; ULONG magic; } RX_DRVEXT;      /* more: the functions 16h to 1Bh */
+#define RX_MORE 0x65726F4DUL
+static PVOID rx_more(PVOID drv, int major)
+{
+    RX_DRVEXT *x = *(RX_DRVEXT **)((PUCHAR)drv + 0x18);
+    return x && (ULONG_PTR)x >= 0x80000000UL && x->magic == RX_MORE && x->drv == drv && major >= 0x16 && major < 0x1E ? x->more[major - 0x16] : NULL;
+}
 typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
 /* Since NT 3.5 a driver's DriverEntry runs in the System process, whoever
  * asked for the driver; on NT 3.1 in the caller's - the service controller -
@@ -1339,13 +1367,21 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
         if (*slot) {
             RX_DRVEXT *x = *slot; PWCHAR name = (PWCHAR)(x + 1);
             rk_impl_memset(x, 0, sizeof *x);
-            x->drv = drv;
+            x->drv = drv; x->magic = RX_MORE;
             for (i = at; i < n; i++) name[i - at] = reg->Buffer[i];
             name[n - at] = 0;
             x->service.Buffer = name; x->service.Length = (USHORT)((n - at) * 2); x->service.MaximumLength = x->service.Length + 2;
         }
     }
-    return in_system(entry, drv, reg);
+    {   /* what the driver writes behind the object belongs to somebody else: kept, and put back as it was */
+        PVOID *t = (PVOID *)((PUCHAR)drv + 0x38), was[8]; int n = RX_ENTRIES(drv), i; NTSTATUS st; PUCHAR a = (PUCHAR)drv->DriverStart;
+        if (n < 0x16 || n >= 0x1C || !*slot) return in_system(entry, drv, reg);
+        for (i = n; i < 0x1C; i++) was[i - n] = t[i];
+        st = in_system(entry, drv, reg);
+        for (i = n; i < 0x1C; i++)
+            if (t[i] != was[i - n] && (PUCHAR)t[i] >= a && (PUCHAR)t[i] < a + drv->DriverSize) { (*slot)->more[i - 0x16] = t[i]; t[i] = was[i - n]; }
+        return st;
+    }
 }
 extern void rk_impl_RexKDriverEntry(void);
 
