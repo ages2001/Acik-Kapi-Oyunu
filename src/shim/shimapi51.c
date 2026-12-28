@@ -759,6 +759,9 @@ void rexsh_link_deleted_w(const WCHAR *file)
     }
     DdeUninitialize(inst);
 }
+#define REXICON_ONLY2
+#include "../setup/rexicon.h"
+int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
@@ -807,8 +810,18 @@ static void progman51(L51 *o, const WCHAR *file)
             if (GetFileAttributesA(org) != 0xFFFFFFFFUL) lstrcpyA(v->tmp, org);
         }
     }
+    {   /* Program Manager takes the smallest picture and stretches it, and gives transparent corners a colour (seen: Firefox 115's
+         * own items on NT 3.51): the icon as an .ICO of 32 x 32 in 16 colours (rexicon.h) */
+        char home[MAX_PATH], ic[MAX_PATH + 24]; int n;
+        if (rexsh_home(home) && (n = lstrlenA(home)) > 1 && n < MAX_PATH - 24) {
+            if (home[n - 1] == '\\') home[n - 1] = 0;
+            rex_icon_name(home, v->tmp, o->iconidx, ic);
+            if (rex_icon_file2(v->tmp, o->iconidx, ic) && lstrlenA(ic) < (int)sizeof v->tmp) { lstrcpyA(v->tmp, ic); ix = 0; goto have_icon; }
+        }
+    }
     ix = o->iconidx < 0 ? 0 : o->iconidx;
     rexsh_safe_icon(v->tmp, (int)sizeof v->tmp, &ix);   /* NT 3.1: no 24/32-bit or PNG icon (shimapi92.c) */
+have_icon:
     if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     arg51(v->icon, sizeof v->icon, v->tmp);
     /* the working directory too: Program Manager refuses one with a blank in

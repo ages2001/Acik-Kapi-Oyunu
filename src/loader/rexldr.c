@@ -2786,11 +2786,7 @@ static void offer_shortcut(const char *self, const char *instdir, const char *ta
         char cmd[MAX_PATH * 2 + 8]; const char *q1 = strchr(self, ' ') ? "\"" : "", *q2 = strchr(target, ' ') ? "\"" : "";
         wsprintfA(cmd, "%s%s%s %s%s%s", q1, self, q1, q2, target, q2);
         /* Program Manager cannot read 32 bit icons: the program's own in 16 colours (rexicon.h), else RetroExtender's */
-        {   char dir[MAX_PATH]; const char *c; DWORD k = 2166136261UL;
-            for (c = target; *c; c++) k = (k ^ (BYTE)(*c >= 'a' && *c <= 'z' ? *c - 32 : *c)) * 16777619UL;
-            rex_path_join(instdir, "ICONS", dir, MAX_PATH); CreateDirectoryA(dir, NULL);
-            wsprintfA(ico, "%s\\%08lX.ICO", dir, k);
-        }
+        rex_icon_name(instdir, target, 0, ico);
         if (!rex_icon_file(target, ico)) rex_path_join(instdir, "REX16.ICO", ico, MAX_PATH);
         if (GetFileAttributesA(ico) == 0xFFFFFFFF) rex_strlcpy(ico, self, MAX_PATH);
         if (rex_progman_begin("RetroExtender")) { rex_progman_additem(cmd, name, ico, 0); rex_progman_end(); }

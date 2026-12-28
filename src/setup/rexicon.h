@@ -6,7 +6,9 @@
  * icons have 32 bits a pixel, on screens with more than 256 colours.  The
  * first icon group of the program is read from the file (the program is not
  * loaded) and written as 32 x 32 in 16 colours: its own 16 colour picture
- * where it has one, else the nearest colours of the best other one. */
+ * where it has one, else the nearest colours of the best other one.
+ * rex_icon_file2: icon ix of the file as ExtractIcon counts them (negative:
+ * the resource's number), or of an .ICO file. */
 #ifndef REXICON_H
 #define REXICON_H
 typedef struct { const BYTE *b; DWORD n, rs, rn; } RXI;          /* the file, its resources (file offset, length) */
@@ -20,6 +22,15 @@ static DWORD rxi_find(const RXI *x, DWORD dir, DWORD id)
     d = x->b + x->rs + dir; k = (DWORD)RXW(d + 12) + RXW(d + 14);
     for (i = 0; i < k && dir + 24 + 8 * i <= x->rn; i++) if (!id || RXD(d + 16 + 8 * i) == id) return RXD(d + 20 + 8 * i);
     return 0;
+}
+/* the number of the nth entry (0: none, or a name) */
+static DWORD rxi_nth(const RXI *x, DWORD dir, DWORD nth)
+{
+    const BYTE *d; DWORD k;
+    dir &= 0x7FFFFFFFUL; if (dir + 16 > x->rn) return 0;
+    d = x->b + x->rs + dir; k = (DWORD)RXW(d + 12) + RXW(d + 14);
+    if (nth >= k || dir + 24 + 8 * nth > x->rn || (RXD(d + 16 + 8 * nth) & 0x80000000UL)) return 0;
+    return RXD(d + 16 + 8 * nth);
 }
 /* the data of type/id: its file offset, 0: none */
 static DWORD rxi_data(const RXI *x, DWORD type, DWORD id, const BYTE *sec, WORD ns, DWORD *len)
@@ -43,7 +54,7 @@ static int rxi_near(int r, int g, int b)
     return k;
 }
 /* 1: ico was written */
-static int rex_icon_file(const char *exe, const char *ico)
+static int rex_icon_file2(const char *exe, int ix, const char *ico)
 {
     HANDLE h, m = NULL; const BYTE *b = NULL; RXI x; int ok = 0;
     h = CreateFileA(exe, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
@@ -51,16 +62,23 @@ static int rex_icon_file(const char *exe, const char *ico)
     x.n = GetFileSize(h, NULL);
     if (x.n != 0xFFFFFFFFUL && x.n > 0x200) m = CreateFileMappingA(h, NULL, PAGE_READONLY, 0, 0, NULL);
     if (m) b = (const BYTE *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
-    if (b && b[0] == 'M' && b[1] == 'Z' && RXD(b + 60) < x.n - 0x200 && RXD(b + RXD(b + 60)) == 0x4550UL) {
-        const BYTE *pe = b + RXD(b + 60), *opt = pe + 24, *sec = opt + RXW(pe + 20), *s = sec; WORD ns = RXW(pe + 6), i;
-        DWORD rr = RXD(opt + (RXW(opt) == 0x20B ? 112 : 96) + 16), len = 0, g;
-        x.b = b; x.rs = x.rn = 0;
-        if ((DWORD)(sec - b) + 40UL * ns <= x.n)
+    x.b = b; x.rs = x.rn = 0;
+    if (b && x.n > 100 && (RXD(b) == 0x00010000UL || (b[0] == 'M' && b[1] == 'Z' && RXD(b + 60) < x.n - 0x200 && RXD(b + RXD(b + 60)) == 0x4550UL))) {
+        int isico = b[0] != 'M', es = isico ? 16 : 14;                               /* (an .ICO: the same list, the picture's place in the file instead of its number) */
+        const BYTE *pe = isico ? b : b + RXD(b + 60), *opt = pe + 24, *sec = opt + (isico ? 0 : RXW(pe + 20)), *s = sec; WORD ns = isico ? 0 : RXW(pe + 6), i;
+        DWORD rr = isico ? 0 : RXD(opt + (RXW(opt) == 0x20B ? 112 : 96) + 16), len = isico ? x.n : 0, g = 0, id = 0;
+        if (!isico && (DWORD)(sec - b) + 40UL * ns <= x.n)
             for (i = 0; i < ns; i++, s += 40) if (rr && rr >= RXD(s + 12) && rr - RXD(s + 12) < RXD(s + 16) && RXD(s + 20) + RXD(s + 16) <= x.n) { x.rs = RXD(s + 20) + rr - RXD(s + 12); x.rn = RXD(s + 16) - (rr - RXD(s + 12)); }
-        if (x.rs && (g = rxi_data(&x, 14 /* RT_GROUP_ICON */, 0, sec, ns, &len)) != 0 && len >= 20) {
+        if (x.rs) {
+            if (ix < 0) id = (DWORD)-ix;
+            else if (ix > 0) { DWORD e = rxi_find(&x, 0, 14); id = e & 0x80000000UL ? rxi_nth(&x, e, (DWORD)ix) : 0; }
+            if (!ix || id) g = rxi_data(&x, 14 /* RT_GROUP_ICON */, id, sec, ns, &len);
+        }
+        if ((g || isico) && len >= 20) {
             DWORD best = 0, bl = 0; int bs = 0; WORD k = RXW(b + g + 4);
-            for (i = 0; i < k && 6 + 14UL * (i + 1) <= len; i++) {
-                const BYTE *e = b + g + 6 + 14 * i; DWORD l = 0, o = rxi_data(&x, 3 /* RT_ICON */, RXW(e + 12), sec, ns, &l); int sc, w, bpp;
+            for (i = 0; i < k && 6 + (DWORD)es * (i + 1) <= len; i++) {
+                const BYTE *e = b + g + 6 + es * i; DWORD l = 0, o; int sc, w, bpp;
+                if (isico) { o = RXD(e + 12); l = RXD(e + 8); if (o > x.n || l > x.n - o) o = 0; } else o = rxi_data(&x, 3 /* RT_ICON */, RXW(e + 12), sec, ns, &l);
                 if (!o || l < 48 || RXD(b + o) != 40) continue;                       /* (a PNG) */
                 w = (int)RXD(b + o + 4); bpp = RXW(b + o + 14);
                 if (w < 16 || w > 256 || (bpp != 4 && bpp != 8 && bpp != 24 && bpp != 32) || (int)RXD(b + o + 8) != 2 * w) continue;
@@ -101,5 +119,17 @@ static int rex_icon_file(const char *exe, const char *ico)
     if (m) CloseHandle(m);
     CloseHandle(h);
     return ok;
+}
+#ifndef REXICON_ONLY2
+static int rex_icon_file(const char *exe, const char *ico) { return rex_icon_file2(exe, 0, ico); }
+#endif
+/* <home>\ICONS\<number made of the file's name and ix>.ICO; home without the last backslash */
+static void rex_icon_name(const char *home, const char *file, int ix, char *out)
+{
+    const char *c; DWORD k = 2166136261UL;
+    for (c = file; *c; c++) k = (k ^ (BYTE)(*c >= 'a' && *c <= 'z' ? *c - 32 : *c)) * 16777619UL;
+    if (ix) k = (k ^ (DWORD)ix) * 16777619UL;
+    wsprintfA(out, "%s\\ICONS", home); CreateDirectoryA(out, NULL);
+    wsprintfA(out + lstrlenA(out), "\\%08lX.ICO", k);
 }
 #endif
