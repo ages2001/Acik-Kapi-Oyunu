@@ -1968,6 +1968,7 @@ static int replace_file(const char *tmp, const char *path)
 static int prep_inplace(const char *instdir, const char *arg);
 int rexsys_prep(const char *instdir, const char *path);              /* rexsys.c: REXLDR /PREPSYS */
 int rexwatch(DWORD pid, const char *name);                           /* rexwatch.c: REXLDR /SVCWATCH */
+void rexldr_wait(HANDLE h);
 void rexw_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b) { ldr_trace(what, detail, a, b); }
 /* <_REX\name>.TIR: the system (tier) a file in place was prepared for */
@@ -2383,6 +2384,32 @@ static int ro_folder(const char *dir, const char *instdir)
     e = GetLastError();
     return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL || e == ERROR_WRITE_PROTECT || e == ERROR_ACCESS_DENIED || e == ERROR_NETWORK_ACCESS_DENIED;
 }
+/* A file somebody keeps open to have it deleted when he closes it (FILE_FLAG_DELETE_ON_CLOSE): it can be read with
+ * FILE_SHARE_DELETE only, and neither written nor renamed.  InstallShield 6's starter makes its copy <TEMP>\Set?.tmp that way
+ * and starts it (measured on NT 4.0: "cannot open input", and the uninstaller ended without a word). */
+static int held(const char *path)
+{
+    HANDLE h; DWORD e;
+    if (GetVersion() & 0x80000000UL) return 0;
+    h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); return 0; }
+    e = GetLastError(); if (e != ERROR_SHARING_VIOLATION) return 0;
+    h = CreateFileA(path, GENERIC_READ, 7 /* FILE_SHARE_DELETE too */, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(h); return 1;
+}
+/* the prepared copies of such files that are gone meanwhile */
+static void held_old(const char *dir, const char *cd)
+{
+    char pat[MAX_PATH], f[MAX_PATH], b[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h;
+    rex_path_join(cd, "*.tmp", pat, MAX_PATH); h = FindFirstFileA(pat, &fd); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        rex_path_join(dir, fd.cFileName, f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        rex_path_join(cd, fd.cFileName, f, MAX_PATH); if (!DeleteFileA(f)) continue;             /* (it runs) */
+        rex_path_join(cd, "_REX", b, MAX_PATH); rex_path_join(b, fd.cFileName, f, MAX_PATH); DeleteFileA(f);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
 /* a program's image without the data behind it (a setup program's archive, up
  * to a whole CD of it): that is read from the original (REXCORE).  1: copied */
 static int copy_image(const char *from, const char *to)
@@ -2391,6 +2418,7 @@ static int copy_image(const char *from, const char *to)
     SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL);
     if (rexpe_is_dll(from) == 1) { ok = CopyFileA(from, to, FALSE); SetFileAttributesA(to, FILE_ATTRIBUTE_NORMAL); return ok; }
     f = CreateFileA(from, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE && held(from)) f = CreateFileA(from, GENERIC_READ, 7, NULL, OPEN_EXISTING, 0, NULL);
     if (f == INVALID_HANDLE_VALUE) return 0;
     all = GetFileSize(f, NULL);
     if (ReadFile(f, b, 4096, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 24 < n && !memcmp(b + pe, "PE\0\0", 4)) {
@@ -2443,6 +2471,7 @@ static int prep_cd(const char *instdir, const char *path, const char *dir)
         if (h == INVALID_HANDLE_VALUE) { ldr_trace("REXLDR: no folder for the copy", cd, GetLastError(), 0); return 2; }
         WriteFile(h, h2, n, &n, NULL); CloseHandle(h);
     }
+    if (held(path)) held_old(dir, cd);
     if (!cd_copy(path, cd, 0)) return 2;
     rex_path_join(cd, rex_basename(path), f, MAX_PATH);
     r = prep_locked(instdir, f);
@@ -2466,6 +2495,30 @@ static void long_name(char *path, char *alt)
     memcpy(p, path, (size_t)n); lstrcpyA(p + n, d.cFileName);
     if (GetFileAttributesA(p) != 0xFFFFFFFFUL) lstrcpyA(path, p);
 }
+/* Until the program is over.  The system's OLE and shell may have made a hidden window in this thread (OleMainThreadWndClass on
+ * NT 4.0), and one window nobody fetches messages for stops every DDE broadcast: the 16-bit SETUP.EXE of an InstallShield 5
+ * set-up never came to its first window, nor did Explorer start anything, as long as REXLDR waited for the program that had
+ * started it (measured on NT 4.0 with the camera programs in Inside Out Networks' USB package). */
+void rexldr_wait(HANDLE h)
+{
+    MSG m;
+    for (;;) {
+        while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageA(&m); }
+        if (MsgWaitForMultipleObjects(1, &h, FALSE, INFINITE, QS_ALLINPUT) != WAIT_OBJECT_0 + 1) return;
+    }
+}
+/* a DOS or 16-bit Windows program: nothing in it to prepare */
+static int old_exe(const char *path)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); BYTE d[64]; DWORD got = 0, pe = 0; int r = 0;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, d, 64, &got, NULL) && got == 64 && d[0] == 'M' && d[1] == 'Z') {
+        LONG at = *(LONG *)(d + 0x3C); got = 0;
+        r = at < 64 || SetFilePointer(h, at, NULL, FILE_BEGIN) != (DWORD)at || !ReadFile(h, &pe, 4, &got, NULL) || got != 4 || pe != 0x4550;
+    }
+    CloseHandle(h);
+    return r;
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH], thin[MAX_PATH];
@@ -2477,6 +2530,8 @@ static int prep_locked(const char *instdir, const char *arg)
     if (GetFileAttributesA(path) == 0xFFFFFFFF) return 2;
     long_name(path, alt);
     if (rexl_windows_file(path)) return 3;
+    /* (its folder got the whole runtime before that was noticed) */
+    if (old_exe(path)) { ldr_trace("REXLDR: a 16-bit program, as it is", path, 0, 0); return 2; }
     rex_dirname(path, dir, MAX_PATH);
     if (!rex_stricmp(rex_basename(dir), "_REX")) {
         /* the original of a file prepared before, met by a program that looks
@@ -2494,7 +2549,7 @@ static int prep_locked(const char *instdir, const char *arg)
     }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
-    if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir, instdir)) return prep_cd(instdir, path, dir);
+    if (!under_dir(dir, instdir) && !rex_runtime(path) && (ro_folder(dir, instdir) || held(path))) return prep_cd(instdir, path, dir);
     if (rexpe_managed(path) == 1) {
         int ma, mi, ch = 0, mc = 0;
         if (rexpe_is_dll(path) == 1) return 1;       /* the CLR reads these itself */
@@ -3607,7 +3662,7 @@ static DWORD rex64_run(const char *self, const char *instdir, const char *target
     if (!CreateProcessA(d, cmd, NULL, NULL, inh, 0, NULL, NULL, &si, &pi)) no_start(target);
     CloseHandle(pi.hThread);
     if (!con) bring_front(&pi);
-    if (nested || con || inh) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
+    if (nested || con || inh) { rexldr_wait(pi.hProcess); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
     CloseHandle(pi.hProcess);
     return code;
 }
@@ -4170,7 +4225,7 @@ launch:
             (GetLastError() != ERROR_BAD_EXE_FORMAT || !fresh_copy(twin) || !CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi))) no_start(twin);
         note_start(&pi);
         CloseHandle(pi.hThread);
-        if (con || nested || inh) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
+        if (con || nested || inh) { rexldr_wait(pi.hProcess); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
         CloseHandle(pi.hProcess);
         if (ini) rex_ini_free(ini);
         return (int)code;
@@ -4196,7 +4251,7 @@ launch:
         rex_path_join(instdir, "MSI", rd, MAX_PATH);
         rosmsi = msi || (!lstrcmpiA(base, "MSIEXEC.EXE") && under_dir(target, rd));
         if (nested || rosmsi) {
-            WaitForSingleObject(pi.hProcess, INFINITE);
+            rexldr_wait(pi.hProcess);
             if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0;
             if (rosmsi) msi_uninst_fix(self, instdir);
         }
