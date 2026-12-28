@@ -1586,10 +1586,18 @@ static DWORD g_hangsec;         /* REX_HANGDUMP seconds (0: off) */
  * Firefox started from the icon its installer made on NT 3.51 had no
  * DirectWrite.) */
 static void update_start(const char *ldr);
+/* A prepared DLL can be loaded by a program that is not RetroExtender's: a shell
+ * extension in Explorer.  REX_LDR is needed there too, but what that program starts
+ * takes it over, and REXLDR then believed a program of RetroExtender waited for it:
+ * no word about WINSIMD, no COM servers, and a prepared program started from its icon
+ * was not brought up to date (measured on NT 4.0 with IrfanView's and WinRAR's in
+ * Explorer).  REX_HOST beside it says so; REXLDR and a prepared program drop both. */
 static void ldr_from_registry(void)
 {
-    char v[MAX_PATH]; HKEY k; DWORD cb = sizeof v, ty = 0;
+    char v[MAX_PATH]; HKEY k; DWORD cb = sizeof v, ty = 0; int mine = GetModuleFileNameA(NULL, v, MAX_PATH) == 0 || has_rex_sec(v) != 0 || in_rexldr();
+    if (mine && GetEnvironmentVariableA("REX_HOST", v, 8) > 0) { SetEnvironmentVariableA("REX_HOST", NULL); SetEnvironmentVariableA("REX_LDR", NULL); }
     if (GetEnvironmentVariableA("REX_LDR", v, 8) > 0) return;
+    if (!mine) SetEnvironmentVariableA("REX_HOST", "1");
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ, &k) != ERROR_SUCCESS) return;
     if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)v, &cb) == ERROR_SUCCESS && ty == REG_SZ && cb > 1 && cb <= sizeof v &&
         GetFileAttributesA(v) != 0xFFFFFFFFUL) {
