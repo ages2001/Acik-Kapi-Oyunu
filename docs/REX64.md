@@ -12,8 +12,8 @@ NT (console programs; `REX64W` for windowed ones, without a console).
 | SYSTEM64\\*.DLL | the system DLLs the program sees: own code, calls into REX64.EXE, and Wine 11.0 (C runtime, COMCTL32, SHLWAPI) |
 
 ## Two engines, one program
-* **Processor with long mode:** REX64.EXE installs REX64.SYS as a service (needs an
-  administrator the first time) and the program's code runs directly.
+* **Processor with long mode:** REXSETUP puts REX64.SYS into SYSTEM32\DRIVERS; every user
+  may start it. Without REXSETUP REX64.EXE does it itself (an administrator the first time) and the program's code runs directly.
 * **Without it, without the driver, or with `/I`:** the interpreter (`r64cpu.c`). It is plain
   i586 code, needs CPUID and CMPXCHG8B, no SSE. A program sees the same system; only CPUID
   tells another processor, and it is slower (about 50 times in the tests).
@@ -56,16 +56,79 @@ IRETQ to ring 3. Back the same way at every interrupt, fault or `INT 2Eh`.
   With several processors the driver waits until the others have left the program's tables.
 * PAE or not is read from CR4 of the running system.
 
-## Seen (QEMU 8.2.2, TCG; no real machine yet)
-| System | HAL | Processors | Engine | What |
-|---|---|---|---|---|
-| NT 3.1 | Standard PC (8259) | 1 | direct | TEST64, 7-Zip 23.01 x64 (7z, File Manager), PuTTY x64; Notepad++ 8.6.9 x64 with the restriction in STATUS |
-| NT 3.1 | Standard PC | 1, Core Duo | interpreter | HELLO64, 7z (unpack, SHA-256), Notepad++ (drawn, slow) |
-| XP SP3 x86, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | TEST64, 7z, File Manager, Notepad++ 8.6.9 |
-| XP SP3 x86, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64 (8 threads, locks, exceptions) under disk load |
-| XP SP3 x86 | ACPI multiprocessor | 1, Core Duo | interpreter | HELLO64 |
+## Drivers of x64 programs
+What has been seen of it is under "Seen: drivers"; everything else here is written, not proven. A 32-bit kernel cannot load an x64 .SYS.
+REX64 runs it outside the kernel: in the *driver host*, a process of its own.
 
-Not tried: NT 3.5 - 4.0, 2000, the other HALs, 95 / 98 / ME, a real machine.
+| Part | What it does |
+|---|---|
+| SYSTEM64\\REX64DRV.EXE | the host (an x64 program): maps the .SYS, calls DriverEntry, takes requests, calls DriverUnload |
+| SYSTEM64\\NTOSKRNL.EXE, HAL.DLL | what the driver imports, own 64-bit code: memory pools, strings, events, locks, DPCs, timers, threads, devices, IRPs, registry |
+| REX64.EXE | in the program: CreateFile, DeviceIoControl, StartService, ControlService, NtLoadDriver for x64 drivers |
+| REX64.SYS | the privileged work, one small request at a time, after checks |
+
+* **Service.** CreateService makes the ordinary entry of the service manager. StartService looks at the file: an
+  x64 driver gets a host, everything else goes to Windows. A service that Windows would load when it starts
+  (boot, system, automatic) is entered as "on demand": the kernel could only refuse the file.
+* **Device.** Each symbolic link of the driver becomes a named pipe `\\.\pipe\REX64-NAME`. CreateFile("\\.\NAME") goes to
+  Windows first, then there. The handle is a real one: CloseHandle, DuplicateHandle and the end of the program
+  work as for a device, and any number of processes can use one driver.
+* **IRP.** METHOD_BUFFERED, IN_DIRECT, OUT_DIRECT and NEITHER with the program's data copied into the host and back.
+  A pointer *inside* such a buffer points into another process: the driver gets an access violation, not wrong data.
+* **Privileged instructions** (rdmsr, wrmsr, in, out, mov cr, cli, wbinvd ...) fault in the host, are decoded and done by
+  REX64.SYS on the processor the driver chose; CPUID and RDTSC run as they are. Device memory (MmMapIoSpace) is not mapped:
+  each access faults and is done as one read or write of 1, 2, 4 or 8 bytes. Memory that is RAM (SMBIOS, ACPI) is a copy.
+* **Rights.** REX64.SYS does privileged work only for a caller who holds the privilege to load drivers
+  (SeLoadDriverPrivilege, switched on), as an administrator does.
+  Administrators of NT 3.1 have no such privilege; SeDebugPrivilege counts too (its holder can enter every process of the system anyway). The device is open to the user who started the driver, administrators and
+  the system - stricter than Windows, where the driver decides.
+* **Checks.** Refused, and reported to the driver as a fault: MSRs the running Windows lives on (SYSENTER, EFER, STAR/LSTAR,
+  FS/GS base, APIC base), writes to CR0/CR3/CR4, writes to physical memory that is RAM, writes to the ports of the interrupt
+  controllers and the system timer. PCI configuration space (CF8h/CFCh) is done address and data in one step.
+* **Faults.** An exception the driver does not handle, KeBugCheck or a wrong pointer ends the host with a message in
+  the trace; the program sees its device disappear. Windows is not touched.
+* **The x86 driver instead.** A program that brings an x86 .SYS too is better served by its x86 version with that driver
+  (REXK.SYS where Windows lacks functions). The trace says which one runs.
+
+**Cannot work:** drivers that hook or read the x64 Windows kernel (its structures do not exist here), anti-cheat and
+anti-tamper drivers (not touched), file system filters and minifilters, network and storage stacks, Plug and Play function
+drivers of real hardware (interrupts, DMA), drivers that hand out kernel addresses, hypervisors.
+
+## Seen (QEMU 8.2.2, TCG; no real machine yet)
+Only what was seen on a virtual machine. *Direct*: REX64.SYS runs the code on the processor (`-cpu core2duo`).
+*Interpreter*: `-cpu coreduo`, no long mode. TEST64: exceptions, 8 threads, locks, TLS. STATE32: a 32-bit
+program that watches registers, x87, MMX, XMM, segments, FS, TLS, the GDT and IDT, hardware breakpoints,
+heap and memory before, beside and after x64 programs.
+
+| System | HAL | Processors | Engine | What was seen |
+|---|---|---|---|---|
+| NT 3.1 | Standard PC (8259) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip 23.01, 7-Zip File Manager, PuTTY, Notepad++ 8.6.9 |
+| NT 3.1 | Standard PC | 1 | interpreter | HELLO64, 7-Zip (unpack, SHA-256), Notepad++ 8.6.9 (typed text drawn; slow) |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 1 | direct | HELLO64, TEST64 |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 2 | direct | TEST64, both processors ran x64 code; 7-Zip with 2 threads, 7-Zip File Manager, Notepad++ 8.6.9 (typed); STATE32 (0 wrong in the state, see 1) |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 4 | direct | HELLO64, TEST64, all four processors ran x64 code - only with a key pressed every second (see 3) |
+| NT 3.51 | MPS (HALMPS) | 1 (see 2) | direct | TEST64 24 times, STATE32 (0 wrong) |
+| 2000 | as set up in the test image (kind not looked up) | 1 | direct | HELLO64, TEST64, a window |
+| 2000 | as set up in the test image (kind not looked up) | 1 | interpreter (`/I`) | TEST64 |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip, File Manager, Notepad++ 8.6.9 |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256) |
+| XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
+
+1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
+2. NT 3.51's own multiprocessor kernel and HALMPS start one processor only in this QEMU.
+3. NT 3.1 with 4 processors comes to a stand under disk load until an interrupt arrives, also when
+   REX64 has never been started (3 of 3 control runs).
+
+### Seen: drivers
+| System | Program | Driver | What was seen |
+|---|---|---|---|
+| XP SP3, PAE, 2 processors, direct | DRV64 (own test) | TDRV64.SYS (own) | 30 of 30 tests: service, device, the four ways to hand over data, MSR, PCI, BIOS and APIC memory, refusals, DPC, timer, processors, shared page, a duplicated handle; a second process at the same time; the driver's fault ends its host only and it starts again |
+| XP SP3, PAE, 2 processors, direct | HWMonitor 1.68 x64 | cpuz166 (CPUID's x64 driver, unchanged) | sensors of the virtual machine: memory, SMART of the disks, speeds; About says "Driver version 166" |
+
+A virtual machine has no temperature sensors, fans or voltages of its own: how a driver does on real hardware has not been seen.
+
+Not tried: NT 3.5, NT 4.0, 2000 with other HALs or 2 processors, XP without PAE or
+with other HALs, 95 / 98 / ME, a real machine.
 
 ## PSE36NT (memory above 4 GB as a disk)
 1. REX64.SYS takes no memory above 4 GB by itself: its own pages come from Windows and are
@@ -81,7 +144,8 @@ Not tried: NT 3.5 - 4.0, 2000, the other HALs, 95 / 98 / ME, a real machine.
 4. The patch compiles for both targets (NT, 2KXP32). It has not been run, and REX64.SYS does not ask yet.
 
 ## Known limits
-* No COM servers for x64 programs (CoCreateInstance: "not registered"), no drag and drop, no visual styles.
+* No COM servers for x64 programs (CoCreateInstance: "not registered"), no drag and drop.
+* Visual styles on XP: the controls of USER32 (buttons, fields, boxes); the common controls are drawn in the classic way.
 * Hooks and templates of common dialogs are left out; global hooks are refused.
 * GetThreadContext, debugging, thread pools, fibers, ReadDirectoryChanges ... are refused (`!`).
 * Exceptions of SSE arithmetic are not reported by the interpreter; denormal results may be off by one unit in the last place.

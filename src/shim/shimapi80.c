@@ -212,10 +212,12 @@ static void *dibmsg80(UINT m, WPARAM w)
     return w && (m == WM_ERASEBKGND || m == WM_PAINT || m == 0x0317 || m == 0x0318 || m == WM_ICONERASEBKGND) ? rexsh_dib_pre((HDC)w) : NULL;
 }
 int rexsh_dlgerase(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi22.c: a dialog paints into the DC that was sent */
+void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);                 /* shimapi404.c: no rectangle is the whole field */
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
-    LRESULT r; int i = 8;
+    LRESULT r; int i = 8; RECT er;
     p = again80(p);
+    if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, (ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p));
     if ((m == WM_ERASEBKGND || m == WM_ICONERASEBKGND) && w && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && rexsh_dlgerase(h, m, w, l, &r)) return r;
     if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {
         lock80();

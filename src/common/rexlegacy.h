@@ -310,16 +310,30 @@ static int rexl_ord_other(HMODULE m, unsigned o, const char *want)
     return 0;
 }
 
-/* OPENGL32.DLL of a Windows NT 3.x system: OpenGL drawn by the processor in any
- * case (NT 3.1 has none of its own; a display driver, WINVBE 1.3, brings
- * OpenGL 2.1).  RetroExtender's goes on to 3.3, which games ask for (Minecraft
- * 1.17 and later), so it is used there; REX_SYSTEM_GL=1 keeps the system's. */
+/* Has the display driver an OpenGL of its own?  Asked the way Windows' OPENGL32.DLL asks it (OPENGL_GETINFO: a whole one, an ICD;
+ * MCDFUNCS: the smaller kind of NT 4.0), without loading either. */
+static int rexl_hard_gl(void)
+{
+    static int hard = -1; HDC dc; int esc;
+    if (hard >= 0) return hard;
+    hard = 0;
+    if ((dc = GetDC(NULL)) != NULL) {
+        esc = 4353 /* OPENGL_GETINFO */; if (ExtEscape(dc, 8 /* QUERYESCSUPPORT */, sizeof esc, (LPCSTR)&esc, 0, NULL) > 0) hard = 1;
+        esc = 3089 /* MCDFUNCS */;       if (ExtEscape(dc, 8, sizeof esc, (LPCSTR)&esc, 0, NULL) > 0) hard = 1;
+        ReleaseDC(NULL, dc);
+    }
+    return hard;
+}
+static int rexl_nt31_gl(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50; }
+/* OPENGL32.DLL of a system whose display driver has no OpenGL: drawn by the processor in any case, and Windows' own is version 1.0
+ * or 1.1 (NT 3.1 and 95 have none; the display driver WINVBE 1.3 brings NT 3.1 a 2.1).  RetroExtender's goes on to 4.5, which
+ * programs ask for, so it is used there; REX_SYSTEM_GL=1 keeps the system's. */
 static int rexl_soft_gl(const char *dll)
 {
-    DWORD v = GetVersion(); char e[4]; int i; static const char n[] = "OPENGL32.DLL";
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    char e[4]; int i; static const char n[] = "OPENGL32.DLL";
     for (i = 0; n[i]; i++) if ((dll[i] >= 'a' && dll[i] <= 'z' ? dll[i] - 32 : dll[i]) != n[i]) return 0;
-    return !dll[i] && !GetEnvironmentVariableA("REX_SYSTEM_GL", e, sizeof e);
+    if (dll[i] || LOBYTE(LOWORD(GetVersion())) >= 6 || GetEnvironmentVariableA("REX_SYSTEM_GL", e, sizeof e)) return 0;
+    return rexl_nt31_gl() || !rexl_hard_gl();
 }
 /* Was this image made for something newer than the Windows it runs on?  The linkers write the wanted version twice, as that of
  * the operating system too, and REXLDR lowers only the subsystem's; or it was linked with Visual C++ 2015 or later (LLVM's

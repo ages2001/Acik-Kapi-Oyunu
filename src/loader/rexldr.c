@@ -1022,7 +1022,7 @@ static int system_will_do(const char *file, const char *dll, const char *rini)
     /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
      * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
     if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }
-    if (!ini_has("demand", dll, rini)) return 0;
+    if (!ini_has("demand", dll, rini) || rexl_soft_gl(dll)) return 0;
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 1);
     if (!m) return 0;
@@ -1204,7 +1204,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
     }
     if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
     *old = m != NULL;
-    if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
+    if (!use && rexl_soft_gl(k)) { use = 1; if (rexl_nt31_gl()) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
     if (n < 192) { q[n].asked = 1; q[n].use = (char)use; q[n].old = (char)*old; }
     return use;
@@ -1590,11 +1590,14 @@ static int electron_app(const char *exe)
     return r;
 }
 /* a browser of the Chromium family, whatever its name: its EXE imports the
- * family's start-up DLL (chrome_elf.dll, msedge_elf.dll).  APPS\CHROMIUM */
+ * family's start-up DLL (chrome_elf.dll, msedge_elf.dll) - or a program with
+ * Chromium built in, which imports libcef.dll (Steam's steamwebhelper: its
+ * sandbox could not start one helper on XP, "GPU process launch failed:
+ * error_code=53").  APPS\CHROMIUM */
 static int chromium_app(const char *exe)
 {
     char *im = rexpe_import_dlls(exe), *q; int r = 0, n;
-    for (q = im; q && *q; q += lstrlenA(q) + 1) if ((n = lstrlenA(q)) > 8 && !rex_stricmp(q + n - 8, "_ELF.DLL")) r = 1;
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (((n = lstrlenA(q)) > 8 && !rex_stricmp(q + n - 8, "_ELF.DLL")) || !rex_stricmp(q, "LIBCEF.DLL")) r = 1;
     free(im);
     return r;
 }
@@ -2049,6 +2052,32 @@ static int sys_gone(const char *dir, const char *q, const char *dep)
     ldr_trace("REXLDR: the system no longer has this DLL, its copy is removed", dep, 0, 0);
     return 1;
 }
+/* The system folder's DLL is another one than the copy beside the program was made from: SHADOW\_REX\ has that one, or
+ * <name>.DSY its size and time.  "Newer than the DLL" is no answer: a set-up's files bear the day they were built (measured on
+ * NT 3.1: Edgeport 3.60 brings USBTRAY.EXE and USBSHARE.DLL of 2006, the copy of the 4.06 DLL stayed beside the new
+ * program - "Failed to retrieve information on Root Hub instance ()"). */
+static int sys_other(const char *s, const char *dir, const char *name)
+{
+    WIN32_FIND_DATAA a, b; HANDLE h; char bd[MAX_PATH], bk[MAX_PATH], m[MAX_PATH]; DWORD w[3], n = 0;
+    h = FindFirstFileA(s, &a); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    rex_path_join(dir, "_REX", bd, MAX_PATH); rex_path_join(bd, name, bk, MAX_PATH);
+    h = FindFirstFileA(bk, &b);
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    else {
+        sys_mark(dir, name, m); if (!m[0]) return 0;
+        h = CreateFileA(m, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+        if (!ReadFile(h, w, sizeof w, &n, NULL)) n = 0;
+        CloseHandle(h);
+        if (n != sizeof w) return 0;                               /* (made by an earlier RetroExtender: not known) */
+        b.nFileSizeLow = w[0]; b.ftLastWriteTime.dwLowDateTime = w[1]; b.ftLastWriteTime.dwHighDateTime = w[2];
+    }
+    if (rexl_same_file(&a, &b)) return 0;
+    ldr_trace("REXLDR: the system folder has another DLL than its copy was made from", s, 0, 0);
+    SetFileAttributesA(bk, FILE_ATTRIBUTE_NORMAL); DeleteFileA(bk);
+    rex_path_join(dir, name, m, MAX_PATH); free_busy(m, bd);
+    return 1;
+}
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x)
 {
     char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
@@ -2056,7 +2085,7 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
     rex_path_join(sd, name, s, MAX_PATH);
     rex_path_join(dir, as ? as : name, d, MAX_PATH);
     if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
-    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) {
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir) && (as || !sys_other(s, dir, name))))) {
         if (has_rex_section(d)) deploy_rex(instdir, dir, is9x);        /* (REX's own DLLs beside it follow every update: a .NET program has nothing else to renew) */
         return 1;
     }
@@ -2070,7 +2099,11 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
     if (!as) {
         char m[MAX_PATH]; HANDLE t; sys_mark(dir, name, m);
         t = m[0] ? CreateFileA(m, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
-        if (t != INVALID_HANDLE_VALUE) CloseHandle(t);
+        if (t != INVALID_HANDLE_VALUE) {
+            WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA(s, &fd); DWORD w[3], n;       /* which one it was made from (sys_other) */
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); w[0] = fd.nFileSizeLow; w[1] = fd.ftLastWriteTime.dwLowDateTime; w[2] = fd.ftLastWriteTime.dwHighDateTime; WriteFile(t, w, sizeof w, &n, NULL); }
+            CloseHandle(t);
+        }
     }
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
@@ -2639,12 +2672,32 @@ again:
  * the other still wrote it, ended in a crashed process (measured: Firefox
  * started by its installer on NT 3.1 - "Gah. Your tab just crashed", while
  * the second start, with everything prepared, was fine). */
+/* A large DLL that was not prepared because the drive is full: the program says something else then, or nothing
+ * (Firefox 115 on a drive with 116 MB free: "Couldn't load XPCOM", its XUL.DLL has 112).  Said in plain words, once. */
+static void say_full(const char *path)
+{
+    static int said; char rt[4], m[MAX_PATH + 200]; DWORD a, b, c, e, k, need; WIN32_FIND_DATAA fd; HANDLE h; DWORD err = GetLastError();
+    if (said || path[1] != ':' || (h = FindFirstFileA(path, &fd)) == INVALID_HANDLE_VALUE) return;
+    FindClose(h); rt[0] = path[0]; rt[1] = ':'; rt[2] = '\\'; rt[3] = 0;
+    need = fd.nFileSizeLow / 1024 + 1024;
+    if (GetDiskFreeSpaceA(rt, &a, &b, &c, &e) && a && b) {
+        k = (DWORD)((double)a * b * c / 1024.0);
+        if (k < need) {
+            said = 1;
+            wsprintfA(m, "There is not enough free space on drive %c: to prepare\n%s\nfor this version of Windows: %lu MB are free, %lu MB are needed.\n\nThe program cannot work without this file. Free some space and start it again.", rt[0], path, k / 1024, need / 1024 + 1);
+            ldr_trace("REXLDR: drive full", path, k, need);
+            MessageBoxA(NULL, m, "RetroExtender", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+        }
+    }
+    SetLastError(err);
+}
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
     r = prep_locked(instdir, arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
+    if (r == 2) say_full(arg);
     return r;
 }
 
@@ -2779,7 +2832,7 @@ static void cpl_standins(const char *instdir, const char *self)
  * prepared as a copy in RetroExtender's SHADOW folder instead - one folder
  * for all of them, so a program there finds its own DLLs beside it - and
  * REXCORE loads or starts the copy where the original is asked for.
- * The copy is made again when the original is newer.  0: done. */
+ * The copy is made again when the original is another one.  0: done. */
 static int shadow_file(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], sd[MAX_PATH], copy[MAX_PATH], *fp; int r;
@@ -2805,9 +2858,8 @@ static int shadow_file(const char *instdir, const char *arg)
         h = FindFirstFileA(bk, &b);
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h);
-            if (CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) <= 0 &&
-                GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
-                if (!older_than_shim(copy, instdir)) return 0;           /* up to date */
+            if (rexl_same_file(&a, &b) && GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
+                if (!older_than_shim(copy, instdir)) { prep_deps(instdir, copy, copy, sd); return 0; }      /* up to date */
                 r = prep_inplace(instdir, copy); ldr_trace("REXLDR /SHADOW: renewed for this REX", copy, (DWORD)r, 0);
                 return r <= 1 ? 0 : r;
             }
@@ -2815,7 +2867,11 @@ static int shadow_file(const char *instdir, const char *arg)
             DeleteFileA(bk);
         }
     }
-    SetFileAttributesA(copy, FILE_ATTRIBUTE_NORMAL);
+    {   /* The earlier copy may be running: a service, or the very program that makes its service (measured on NT 3.1 with
+         * Edgeport 3.60 over the USB stack 4.06: IONUSB.EXE -i, error 32 here, then 193 from StartService). */
+        char bd[MAX_PATH];
+        rex_path_join(sd, "_REX", bd, MAX_PATH); free_busy(copy, bd);
+    }
     if (!CopyFileA(path, copy, FALSE)) { ldr_trace("REXLDR /SHADOW: copy failed", copy, GetLastError(), 0); return 2; }
     r = prep_inplace(instdir, copy);
     ldr_trace("REXLDR /SHADOW", copy, (DWORD)r, 0);
@@ -3345,6 +3401,25 @@ static int msi_schema(const char *pkg)                                       /* 
     FreeLibrary(m);
     return n;
 }
+/* The copy of its package a product was recorded with, where Windows Installer 2.0 and later keep it (RetroExtender's too);
+ * the 1.1 of Windows 2000 has another place and knows nothing of it (measured: Java 8, "MsiExec.exe /I{...}" stayed) */
+static int msi_kept_package(const char *code, char *out, DWORD cap)
+{
+    static const BYTE ORD[32] = { 8,7,6,5,4,3,2,1, 13,12,11,10, 18,17,16,15, 21,20, 23,22, 26,25, 28,27, 30,29, 32,31, 34,33, 36,35 };
+    HKEY u, k; char sid[128], sub[260]; DWORD i, cb, ty; int j, r = 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData", 0, KEY_READ, &u) != ERROR_SUCCESS) return 0;
+    for (i = 0; !r && RegEnumKeyA(u, i, sid, sizeof sid) == ERROR_SUCCESS; i++) {
+        lstrcpyA(sub, sid); lstrcatA(sub, "\\Products\\"); cb = (DWORD)lstrlenA(sub);
+        for (j = 0; j < 32; j++) sub[cb + j] = code[ORD[j]];
+        lstrcpyA(sub + cb + 32, "\\InstallProperties");
+        if (RegOpenKeyExA(u, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+        cb = cap - 1; r = RegQueryValueExA(k, "LocalPackage", NULL, &ty, (BYTE *)out, &cb) == ERROR_SUCCESS && cb > 1 && (ty == REG_SZ || ty == REG_EXPAND_SZ);
+        if (r) out[cb] = 0;
+        RegCloseKey(k);
+    }
+    RegCloseKey(u);
+    return r;
+}
 /* 1: the product was installed from a package the system's older Windows Installer cannot open (its schema, "200", "500") */
 static int msi_not_for_system(const char *code)
 {
@@ -3353,26 +3428,58 @@ static int msi_not_for_system(const char *code)
     memcpy(g, code, 38); g[38] = 0;
     rex_path_join(d, "MSI.DLL", f, MAX_PATH); m = LoadLibraryA(f); if (!m) return 0;
     pi = (PI_)GetProcAddress(m, "MsiGetProductInfoA");
-    if (pi && !pi(g, "LocalPackage", f, &cb) && f[0]) r = msi_schema(f) >= (old_installer() + 1) * 100;
+    if ((pi && !pi(g, "LocalPackage", f, &cb) && f[0]) || msi_kept_package(g, f, MAX_PATH)) r = msi_schema(f) >= (old_installer() + 1) * 100;
     FreeLibrary(m);
     return r;
+}
+/* Does this Control Panel ask the system's Windows Installer for its list (Windows 2000 and later)?  It takes no notice of
+ * UninstallString then: Java 8, installed by RetroExtender's, could not be removed ("a network resource that is unavailable",
+ * the 1.1 of Windows 2000).  Such a product gets an entry of its own, "{...}.REX", with commands that work; the product's own
+ * key stays as it is and is marked SystemComponent, which hides the line that does not. */
+static int msi_control_panel(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5; }
+static int msi_own_entry(HKEY root, const char *code, const char *self, const char *tool)
+{
+    HKEY k, n; char sub[64], name[300], cmd[MAX_PATH * 2 + 80]; BYTE *v; DWORD i, cn, cb, ty, one = 1, sys = 0; int had;
+    rex_strlcpy(sub, code, 40); lstrcatA(sub, ".REX");
+    had = RegOpenKeyExA(root, sub, 0, KEY_READ, &n) == ERROR_SUCCESS; if (had) RegCloseKey(n);
+    if (RegOpenKeyExA(root, code, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) return 0;
+    cb = sizeof sys; if (RegQueryValueExA(k, "SystemComponent", NULL, &ty, (BYTE *)&sys, &cb) == ERROR_SUCCESS && sys && !had) { RegCloseKey(k); return 0; }     /* hidden by its maker */
+    v = (BYTE *)LocalAlloc(LMEM_FIXED, 4096);
+    if (!v || RegCreateKeyA(root, sub, &n) != ERROR_SUCCESS) { if (v) LocalFree(v); RegCloseKey(k); return 0; }
+    for (i = 0; cn = sizeof name, cb = 4096, RegEnumValueA(k, i, name, &cn, NULL, &ty, v, &cb) != ERROR_NO_MORE_ITEMS && i < 200; i++)
+        if (cb <= 4096 && lstrcmpiA(name, "WindowsInstaller") && lstrcmpiA(name, "SystemComponent")) RegSetValueExA(n, name, 0, ty, v, cb);
+    LocalFree(v);
+    wsprintfA(cmd, "\"%s\" \"%s\" /X%s", self, tool, code); RegSetValueExA(n, "UninstallString", 0, REG_SZ, (const BYTE *)cmd, (DWORD)lstrlenA(cmd) + 1);
+    wsprintfA(cmd, "\"%s\" \"%s\" /I%s", self, tool, code); RegSetValueExA(n, "ModifyPath", 0, REG_SZ, (const BYTE *)cmd, (DWORD)lstrlenA(cmd) + 1);
+    RegSetValueExA(k, "SystemComponent", 0, REG_DWORD, (const BYTE *)&one, sizeof one);
+    RegCloseKey(n); RegCloseKey(k);
+    ldr_trace("REXLDR Windows Installer: an entry of its own", sub, 0, 0);
+    return 1;
 }
 static void msi_uninst_fix(const char *self, const char *instdir)
 {
     static const char *vals[] = { "UninstallString", "ModifyPath" };
-    HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
+    HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty; int n;
     int old = old_installer();
     if (sys_msiexec(tool) && !old) return;           /* the system's runs them */
     rex_path_join(instdir, "MSI\\MSIEXEC.EXE", tool, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
-                      KEY_READ, &root) != ERROR_SUCCESS) return;
+                      KEY_READ | KEY_WRITE, &root) != ERROR_SUCCESS) return;
     for (i = 0; RegEnumKeyA(root, i, sub, sizeof sub) == ERROR_SUCCESS; i++) {
+        n = lstrlenA(sub);
+        if (n == 42 && sub[0] == '{' && !lstrcmpA(sub + 38, ".REX")) {       /* ... whose product is gone */
+            lstrcpyA(v, sub); v[38] = 0;
+            if (RegOpenKeyExA(root, v, 0, KEY_READ, &k) == ERROR_SUCCESS) RegCloseKey(k);
+            else if (RegDeleteKeyA(root, sub) == ERROR_SUCCESS) i--;
+            continue;
+        }
         if (RegOpenKeyExA(root, sub, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
         for (j = 0; j < 2; j++) {
             cb = sizeof v - 1; ty = 0;               /* (REG_EXPAND_SZ, written without its end mark) */
             if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
             v[cb] = 0;
             if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0 || (old && !msi_not_for_system(sub))) continue;
+            if (old && msi_control_panel()) { msi_own_entry(root, sub, self, tool); break; }
             wsprintfA(nv, "\"%s\" \"%s\" %s", self, tool, v + 12);
             RegSetValueExA(k, vals[j], 0, REG_SZ, (const BYTE *)nv, (DWORD)lstrlenA(nv) + 1);
             ldr_trace("REXLDR Windows Installer entry", sub, j, 0);
@@ -3427,6 +3534,7 @@ static BOOL std_handles(STARTUPINFOA *si)
 
 /* An x64 program on a 32-bit Windows NT: REX64\ runs it (src/rex64, docs/REX64.md) - its code on the processor itself where that has
  * long mode and REX64.SYS could be started, else in an interpreter.  Nothing is written beside the program.  Returns its exit code. */
+static void rex64_mark(const char *file);
 static DWORD rex64_run(const char *self, const char *instdir, const char *target, const char *targdir, const char *args, int nested)
 {
     char x[MAX_PATH], d[MAX_PATH], cur[MAX_PATH], own[MAX_PATH], m[MAX_PATH + 300], *cmd; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0; int con = console_exe(target), inh = 0, k;
@@ -3440,6 +3548,7 @@ static DWORD rex64_run(const char *self, const char *instdir, const char *target
         wsprintfA(m, "%s is a 64-bit program (x64).\n\nRetroExtender's part for such programs, the folder REX64, is not there. Install RetroExtender again.", rex_basename(target));
         die(m);
     }
+    rex64_mark(d);
     k = lstrlenA(d) + lstrlenA(target) + (args ? lstrlenA(args) : 0) + 16;
     cmd = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)k); if (!cmd) die("Not enough memory.");
     lstrcpyA(cmd, "\""); lstrcatA(cmd, d); lstrcatA(cmd, "\" \""); lstrcatA(cmd, target); lstrcatA(cmd, "\""); if (args && *args) { lstrcatA(cmd, " "); lstrcatA(cmd, args); }
@@ -3459,6 +3568,28 @@ static DWORD rex64_run(const char *self, const char *instdir, const char *target
     CloseHandle(pi.hProcess);
     return code;
 }
+/* REX64.EXE and REX64W.EXE are made for Windows NT 3.10, which starts nothing newer.  Windows 4.0 and later draw the dialogs of a program
+ * marked so as Windows 3.1 did - bold letters, white fields (seen on XP: PuTTY) - and an x64 program expects the opposite: the
+ * installed files are marked with the version of this Windows. */
+static void rex64_mark(const char *file)
+{
+    DWORD v = GetVersion(), n, pe, a; WORD w[6]; HANDLE h; BYTE b[0x40];
+    if (v & 0x80000000UL) return;
+    h = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    if (!ReadFile(h, b, 0x40, &n, NULL) || n != 0x40 || *(WORD *)b != 0x5A4D) { CloseHandle(h); return; }
+    pe = *(DWORD *)(b + 0x3C); SetFilePointer(h, (LONG)(pe + 24 + 40), NULL, FILE_BEGIN);          /* OS, image, subsystem version: two words each */
+    if (!ReadFile(h, w, 12, &n, NULL) || n != 12) n = 0;
+    CloseHandle(h);
+    if (n != 12 || (w[4] == 3) == (LOBYTE(LOWORD(v)) < 4)) return;     /* right already (a folder can be shared by an NT 3.x and a newer Windows: then back to 3.10) */
+    if (LOBYTE(LOWORD(v)) < 4) v = MAKELONG(MAKEWORD(3, 10), 0);
+    w[0] = w[4] = LOBYTE(LOWORD(v)); w[1] = w[5] = HIBYTE(LOWORD(v));
+    a = GetFileAttributesA(file); if (a != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_READONLY)) SetFileAttributesA(file, a & ~FILE_ATTRIBUTE_READONLY);
+    h = CreateFileA(file, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { ldr_trace("REXLDR: not marked with this Windows' version (in use, or no right to)", file, GetLastError(), 0); return; }
+    SetFilePointer(h, (LONG)(pe + 24 + 40), NULL, FILE_BEGIN); WriteFile(h, w, 12, &n, NULL); CloseHandle(h);
+    ldr_trace("REXLDR: marked with this Windows' version", file, w[4], w[5]);
+}
 /* REX64.SYS put in place (Setup) or taken away (Uninstall): REX64W /SETUP, /UNSETUP */
 static void rex64_driver(const char *instdir, const char *verb)
 {
@@ -3466,6 +3597,7 @@ static void rex64_driver(const char *instdir, const char *verb)
     if (GetVersion() & 0x80000000UL) return;
     rex_path_join(instdir, "REX64\\REX64W.EXE", x, MAX_PATH);
     if (GetFileAttributesA(x) == 0xFFFFFFFFUL) return;
+    if (!lstrcmpA(verb, "/SETUP")) { rex64_mark(x); rex_path_join(instdir, "REX64\\REX64.EXE", c, MAX_PATH); rex64_mark(c); }
     wsprintfA(c, "\"%s\" %s", x, verb); ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (!CreateProcessA(x, c, NULL, NULL, FALSE, 0, NULL, instdir, &si, &pi)) return;
     if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);

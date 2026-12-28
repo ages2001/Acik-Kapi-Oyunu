@@ -603,10 +603,12 @@ static void preerase22(LPARAM l)
     if (!lstrcmpiA(n, "ToolbarWindow32")) GetClientRect(c->h.hwndFrom, &c->r);
 }
 int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);  /* shimapi404.c: an edit field's limit and places */
+void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);          /* the same: no rectangle is the whole field */
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r; int sv;
+    LRESULT r; int sv; RECT er;
+    if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 0);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 0, &r)) return r;
@@ -680,7 +682,8 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
 }
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r; int sv;
+    LRESULT r; int sv; RECT er;
+    if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 1);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
     if (m == WM_SETTEXT && l && rexsh_settext(h, l, 1, &r)) return r;

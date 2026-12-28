@@ -36,7 +36,8 @@ sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
 # x64 programs on 32-bit Windows NT (docs/REX64.md; build/build.sh rex64)
 mkdir -p "$PAY/REX64/SYSTEM64"
 cp "$HERE/bin/x86/REX64.EXE" "$HERE/bin/x86/REX64W.EXE" "$HERE/bin/x86/REX64.SYS" "$PAY/REX64/"
-cp "$HERE"/bin/x86/SYSTEM64/*.DLL "$PAY/REX64/SYSTEM64/"
+cp "$HERE"/bin/x86/SYSTEM64/*.DLL "$HERE"/bin/x86/SYSTEM64/REX64DRV.EXE "$PAY/REX64/SYSTEM64/"   # (the EXE: the host of x64 drivers)
+[ ! -f "$HERE/runtime/gl64/GLSRC.TXT" ] || cp "$HERE/runtime/gl64/GLSRC.TXT" "$PAY/REX64/"
 cp "$HERE"/runtime/rex64/*.TXT "$PAY/REX64/"
 python3 "$HERE/tools/mkpkg.py" "$HERE/packages/REX" "$PAY" "$OUT" REXLDR.EXE REX \
     --rosrt "$HERE/runtime/rosrt" --winsimd "$HERE/runtime/winsimd" --fatwin "$HERE/runtime/fatwin" \

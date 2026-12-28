@@ -376,6 +376,7 @@ EXP PVOID WINAPI RtlDecodePointer(PVOID p) { return (PVOID)(ROL17((u64)p) ^ 0x5A
 EXP PIMAGE_NT_HEADERS WINAPI RtlImageNtHeader(PVOID b) { u8 *h = b; return h[0] == 'M' && h[1] == 'Z' ? (PIMAGE_NT_HEADERS)(h + *(u32*)(h + 0x3C)) : 0; }
 EXP PVOID WINAPI RtlImageDirectoryEntryToData(PVOID b, BOOLEAN img, USHORT n, PULONG sz) { u8 *o = (u8*)RtlImageNtHeader(b); (void)img; if (!o) return 0; o += 24 + 112 + 8 * n; *sz = *(u32*)(o + 4); return *(u32*)o ? (u8*)b + *(u32*)o : 0; }
 EXP PIMAGE_SECTION_HEADER WINAPI RtlImageRvaToSection(const IMAGE_NT_HEADERS *n, HMODULE m, DWORD rva) { IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(n); int i; (void)m; for (i = 0; i < n->FileHeader.NumberOfSections; i++, s++) if (rva >= s->VirtualAddress && rva < s->VirtualAddress + s->SizeOfRawData) return s; return 0; }
+EXP LONG WINAPI RtlGetLastNtStatus(void) { return (LONG)gs32(0x1250); }
 EXP DWORD WINAPI RtlGetLastWin32Error(void) { return gs32(0x68); }
 EXP void WINAPI RtlSetLastWin32Error(DWORD e) { sgs32(0x68, e); }
 EXP PPEB WINAPI RtlGetCurrentPeb(void) { return (PPEB)PEBP; }

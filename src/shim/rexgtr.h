@@ -7,7 +7,7 @@
  * function, its numbers, and for the DC (and a source DC) what it is - a
  * window with its class and place, or a bitmap with its size and depth -, its
  * origins and its clip box.  Recording is on while the Scroll Lock light is
- * on.  32-bit builds; nothing but one comparison per call when it is not used.
+ * on, or all the time with *file.  32-bit builds; nothing but one comparison per call when it is not used.
  */
 #ifndef REXGTR_H
 #define REXGTR_H

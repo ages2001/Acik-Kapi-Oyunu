@@ -35,7 +35,7 @@ RetroExtender it ends with an error.
 |---|---|
 | **Missing functions** | thousands of functions of later KERNEL32, USER32, GDI32, ADVAPI32, WINSOCK ... |
 | **Runtimes** | Visual C++ 2005 - 2026, .NET (original set-ups), OLE, common controls, GDI+, Windows Installer |
-| **Graphics and sound** | Direct3D 7 - 11 drawn in software, OpenGL up to 3.3, DirectWrite, DirectSound, XAudio, WASAPI |
+| **Graphics and sound** | Direct3D 7 - 11 drawn in software, OpenGL up to 4.5, DirectWrite, DirectSound, XAudio, WASAPI |
 | **Network** | TLS 1.3, certificates, WinINet and WinHTTP on systems that never had them |
 | **Files** | long names on FAT disks of NT 3.1, unpacked Store packages (.appx, .msix, x86) |
 | **Version** | the Windows version a program sees, for each program or all of them |

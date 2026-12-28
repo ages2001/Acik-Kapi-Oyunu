@@ -8,10 +8,14 @@
 #include <windows.h>
 #include "rexuniapis.h"
 #include "rexhost.h"
-/* (REX64_OWN=ab: only for functions whose first letter is a to b - to find out which one a program does not bear.) */
+/* Before Windows 2000 only: from then on Windows' own functions are right for x64 programs, and with RetroExtender's in their place (made
+   for 32-bit programs: FindFirstFile, LoadIcon, CopyImage ...) 7-Zip's File Manager fell on XP - a wild jump, cause not found yet.
+   A function Windows does not have still comes from REXSHIM (r64thk.c).
+   (REX64_OWN=ab, on every Windows: only for functions whose first letter is a to b - to find out which one a program does not bear.) */
 int r64_lacks(const char *dll, const char *fn)
 {
     static char b[4]; static int asked; if (!asked) { asked = 1; if (GetEnvironmentVariableA("REX64_OWN", b, 4) != 2) b[0] = 0; }
+    if (!b[0] && (GetVersion() & 0xff) >= 5) return 0;
     if (b[0] && ((fn[0] | 32) < b[0] || (fn[0] | 32) > b[1])) return 0;
     return rexh_lacks(dll, fn, 0);
 }

@@ -96,6 +96,16 @@ u64 cb_orig(u32 p) { CB *b; for (b = cbs; b; b = b->next) if ((u32)b == p) retur
 
 /* ---- where the 32-bit function is ---- */
 static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
+/* The system DLL's own function, from its export table: REXCORE answers our GetProcAddress with RetroExtender's version of many (dialogs,
+   fonts, bitmaps, windows: what 32-bit programs of today need).  From Windows 2000 on x64 programs do better with Windows' own - seen on
+   XP: PuTTY with the system font and white fields, 7-Zip's File Manager fell. */
+static void *own_proc(HMODULE h, const char *n)
+{
+    u8 *b = (u8*)h; u32 pe = *(u32*)(b + 0x3C), d = *(u32*)(b + pe + 0x78), z = *(u32*)(b + pe + 0x7C), lo = 0, hi; u32 *e, *names, *fn; u16 *ord;
+    if (!d) return 0; e = (u32*)(b + d); fn = (u32*)(b + e[7]); names = (u32*)(b + e[8]); ord = (u16*)(b + e[9]); hi = e[6];
+    while (lo < hi) { u32 m = (lo + hi) / 2; const char *x = (char*)b + names[m], *y = n; while (*x && *x == *y) { x++; y++; } if (*(u8*)x == *(u8*)y) { u32 r = fn[ord[m]]; return r >= d && r < d + z ? 0 : b + r; } if (*(u8*)x < *(u8*)y) lo = m + 1; else hi = m; }
+    return 0;                                                    /* (not there, or in another DLL: GetProcAddress) */
+}
 int api_there(API *a)
 {
     char f[32]; HMODULE h; u32 n;
@@ -104,7 +114,8 @@ int api_there(API *a)
     if (*a->sig == '!') { a->proc = (void*)1; return 0; }
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
-    if (r64_lacks(f, a->name) && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (h && !a->proc && (GetVersion() & 0xff) >= 5) a->proc = own_proc(h, a->name);
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
         char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_rex); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
@@ -112,13 +123,23 @@ int api_there(API *a)
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
     if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
+    if (r64_trace) { MEMORY_BASIC_INFORMATION m; char p[MAX_PATH]; u32 k; if (VirtualQuery(a->proc, &m, sizeof m) && GetModuleFileNameA(m.AllocationBase, p, MAX_PATH)) { for (k = xlen(p); k && p[k - 1] != '\\'; k--) ; if ((p[k] | 32) == 'r') trace("%s!%s is %s's", f, a->name, p + k); } }
     return 1;
+}
+/* "not there" in the language of the function: an error number, a status or an HRESULT where 0 would say that all went well */
+static u32 refusal(API *a)
+{
+    const char *d = r64_dlls[a->dll], *n = a->name; if (!xicmp(d, "IPHLPAPI.DLL") || !xicmp(d, "MPR.DLL") || !xicmp(d, "TDH.DLL")) return !xcmp(n, "Icmp", 4) ? 0 : ERROR_CALL_NOT_IMPLEMENTED;
+    if (!xicmp(d, "GDIPLUS.DLL")) return 6; if (!xicmp(d, "OLEACC.DLL") || !xicmp(d, "DWMAPI.DLL") || !xicmp(d, "UXTHEME.DLL")) return 0x80004001u; if (!xicmp(d, "SETUPAPI.DLL")) return !xcmp(n, "CM_", 3) ? 0x20 : 0;
+    if (!xicmp(d, "WS2_32.DLL")) return 0xffffffffu;
+    if (!xicmp(d, "NTDLL.DLL") && (n[0] == 'N' || n[0] == 'Z') && (n[1] == 't' || n[1] == 'w')) return 0xC0000002u; if (!xicmp(d, "ADVAPI32.DLL") && !xcmp(n, "Reg", 3) && n[3] >= 'A' && n[3] <= 'Z' && xcmp(n, "RegisterEv", 10) && xcmp(n, "RegisterSe", 10)) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!xicmp(d, "SHELL32.DLL") && (!xcmp(n, "SHCreate", 8) || !xcmp(n, "SHGetKnown", 10) || !xcmp(n, "SHGetMalloc", 12) || !xcmp(n, "SHGetDesktopFolder", 19) || !xcmp(n, "SHBind", 6) || !xcmp(n, "SHParse", 7) || !xcmp(n, "DllGetClass", 11))) return 0x80004001u; return 0;
 }
 void generic(CPU *c, API *a)
 {
     u32 v[40]; int n = 0, i, k, no = 0; const char *s = a->sig; u64 x, r; THR *t = thr_cur(); u32 buf[400], used = 0, tmp[8];
     struct { const char *f; u32 at64; u8 *at32; char how; } o[8]; float ff; double fd;
-    if (!api_there(a)) { trace("%s: not there on this Windows", a->name); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; RET(0); return; }
+    if (!api_there(a)) { trace("%s: not there on this Windows", a->name); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; { u32 e = refusal(a); if (e >> 31) RETS(e); else RET(e); } return; }
     for (i = 0; *s && *s != '>' && *s != '~'; s++, i++) {
         if (*s == '-') break;
         if (*s == 'f' || *s == 'd') { x = i < 4 ? c->x[i].q[0] : ARG(c, i); v[n++] = (u32)x; if (*s == 'd') v[n++] = (u32)(x >> 32); continue; }
@@ -128,6 +149,7 @@ void generic(CPU *c, API *a)
         case 'z': v[n++] = (u32)(x >> 32) ? 0xFFFFFFFFu : (u32)x; break;
         case 'q': v[n++] = (u32)x; v[n++] = (u32)(x >> 32); break;
         case 'm': v[n++] = mod_h32(x); break;
+        case 'M': v[n++] = x ? mod_h32(x) : 0; break;
         case 'W': v[n++] = cb_make(x, 'W'); break;
         case 'F': v[n++] = cb_make(x, *++s - '0'); break;
         case 'H': if (!x) { v[n++] = 0; break; } tmp[no] = h32(*(u64*)h32(x)); o[no].f = 0; o[no].how = '='; o[no].at64 = h32(x); o[no].at32 = (u8*)&tmp[no]; v[n++] = (u32)&tmp[no]; no++; break;
@@ -143,10 +165,16 @@ void generic(CPU *c, API *a)
         default: die("%s: %c in its description", a->name, *s);
         }
     }
-    if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); trace("%s)", b); }
+    if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); { u32 z = 0; WCHAR *w = (WCHAR*)v[0]; char *q = (char*)w; k = xlen(a->name); if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'W' && !IsBadReadPtr(w, 4)) { while (z < 160 && !IsBadReadPtr(w + z, 2) && w[z] >= 32) z++; if (z > 1 && !w[z]) { trace("%s) \"%S\"", b, w); b[0] = 0; } } else if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'A' && !IsBadReadPtr(q, 2)) { while (z < 160 && !IsBadReadPtr(q + z, 1) && (u8)q[z] >= 32) z++; if (z > 1 && !q[z]) { trace("%s) \"%s\"", b, q); b[0] = 0; } } if (b[0]) trace("%s)", b); } }
     while (*s && *s != '>') s++;
     SetLastError(TEB64(t, 0x68, u32));
     r = call32(a->proc, v, n);
+    if ((u32)r == 0xffffffffu && a->name[0] == 'C' && !xcmp(a->name, "CreateFile", 11 - 1) && (a->name[10] == 'A' || a->name[10] == 'W') && !a->name[11] && v[0] && ((u8*)v[0])[0] == '\\') {      /* a device of an x64 driver? (r64dev.c) */
+        u32 e = GetLastError(); WCHAR wn[300]; const WCHAR *w = (WCHAR*)v[0]; HANDLE h; if (a->name[10] == 'A') { wn[0] = 0; MultiByteToWideChar(CP_ACP, 0, (char*)v[0], -1, wn, 300); w = wn; }
+        h = dev_open(w, v[1], v[2], v[5], &e); if (h) r = (u32)h; SetLastError(e); }
+    if (a->name[0] == 'D' && r && !xcmp(a->name, "DuplicateHandle", 16)) dev_dup((HANDLE)v[1], (HANDLE)tmp[0], v[6]);
+    if (!(u32)r && a->name[0] == 'L' && (!xcmp(a->name, "LoadImage", 9) || !xcmp(a->name, "LoadIcon", 8)) && shim()) {      /* Windows before Vista knows no icon that is a PNG picture (seen on XP: Notepad++ ended with "501") */
+        void *p = (void*)GetProcAddress(shim(), a->name); if (p && p != a->proc) { r = call32(p, v, n); if ((u32)r) trace("%s(%x, %x): by RetroExtender", a->name, v[0], v[1]); } }
     if (*s == '>') {
         if (s[1] == 'f') { __asm__ __volatile__("fstps %0" : "=m"(ff) : : "st"); c->x[0].f[0] = ff; c->x[0].d[1] = 0; c->x[0].q[1] = 0; }
         else if (s[1] == 'd') { __asm__ __volatile__("fstpl %0" : "=m"(fd) : : "st"); c->x[0].g[0] = fd; c->x[0].q[1] = 0; }

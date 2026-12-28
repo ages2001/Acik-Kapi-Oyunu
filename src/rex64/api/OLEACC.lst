@@ -1,0 +1,20 @@
+; OLEACC.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+AccessibleChildren pllpp
+AccessibleObjectFromEvent pllpp
+AccessibleObjectFromPoint qpp
+AccessibleObjectFromWindow plpp
+CreateStdAccessibleObject plpp
+CreateStdAccessibleProxyA ?
+CreateStdAccessibleProxyW ?
+DllGetClassObject ppp
+DllRegisterServer -
+DllUnregisterServer -
+GetOleaccVersionInfo pp
+GetProcessHandleFromHwnd p
+GetRoleTextA lpl
+GetRoleTextW lpl
+GetStateTextA lpl
+GetStateTextW lpl
+LresultFromObject plp
+ObjectFromLresult lplp
+WindowFromAccessibleObject pp

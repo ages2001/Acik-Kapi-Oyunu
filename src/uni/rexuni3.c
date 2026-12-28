@@ -291,6 +291,7 @@ U BOOL WINAPI rexu_GetDiskFreeSpaceExW(LPCWSTR r, PULARGE_INTEGER avail, PULARGE
  * "at the next restart" case through WININIT.INI */
 static BOOL move_a(const char *s, const char *d, DWORD f)
 {
+    DWORD e;
     if (!d) {                                   /* delete at restart */
         if (f & 4 /* DELAY_UNTIL_REBOOT */) {
             char sh[MAX_PATH];
@@ -299,12 +300,27 @@ static BOOL move_a(const char *s, const char *d, DWORD f)
         }
         return DeleteFileA(s);
     }
-    if (f & 1 /* REPLACE_EXISTING */) {
-        SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL);
-        DeleteFileA(d);
-    }
+    if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return FALSE;
     if (MoveFileA(s, d)) return TRUE;
-    if ((f & 2 /* COPY_ALLOWED */) && CopyFileA(s, d, !(f & 1))) return DeleteFileA(s);
+    e = GetLastError();
+    if (f & 1 /* REPLACE_EXISTING */) {
+        DWORD at = GetFileAttributesA(d);
+        if (at != 0xFFFFFFFFUL) {
+            char keep[MAX_PATH], dir[MAX_PATH]; int i, n = lstrlenA(d);
+            if ((at & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) || n >= MAX_PATH || !lstrcmpiA(s, d)) { SetLastError(ERROR_ACCESS_DENIED); return !lstrcmpiA(s, d); }
+            /* the file that is there gets another name first, and it back when nothing comes in its place */
+            for (i = n; i > 0 && d[i - 1] != '\\' && d[i - 1] != '/' && d[i - 1] != ':'; i--) ;
+            for (n = 0; n < i; n++) dir[n] = d[n]; dir[n] = 0;
+            if (!GetTempFileNameA(n ? dir : ".", "mfx", 0, keep)) return FALSE;
+            DeleteFileA(keep);
+            if (!MoveFileA(d, keep)) return FALSE;                 /* in use */
+            if (MoveFileA(s, d) || ((f & 2) && CopyFileA(s, d, FALSE) && (DeleteFileA(s), 1))) { DeleteFileA(keep); return TRUE; }
+            e = GetLastError(); DeleteFileA(d); MoveFileA(keep, d); SetLastError(e);
+            return FALSE;
+        }
+    }
+    if ((f & 2 /* COPY_ALLOWED */) && CopyFileA(s, d, TRUE)) { DeleteFileA(s); return TRUE; }
+    SetLastError(e);
     return FALSE;
 }
 

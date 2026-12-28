@@ -29,7 +29,7 @@ void rexsh_few9(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, in
 static int few333(HDC dc)                                         /* a display of 16 colours, or a bitmap in its format */
 {
     static int n9 = -1; DWORD t; BITMAP b;
-    if (n9 < 0) n9 = (GetVersion() & 0x80000000UL) != 0;
+    if (n9 < 0) { t = GetVersion(); n9 = (t & 0x80000000UL) != 0 || LOBYTE(LOWORD(t)) < 5; }
     if (!n9) return 0;
     if (GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) != 4 || GetDeviceCaps(dc, TECHNOLOGY) != DT_RASDISPLAY) return 0;
     t = GetObjectType(dc);
@@ -75,7 +75,8 @@ const BITMAPINFO *rexsh_few9dib(HDC dc, HBITMAP bm, const BITMAPINFO *bi, const 
     static const DWORD V[16] = { 0, 0x800000UL, 0x008000UL, 0x808000UL, 0x000080UL, 0x800080UL, 0x008080UL, 0x808080UL, 0xC0C0C0UL, 0xFF0000UL, 0x00FF00UL, 0xFFFF00UL, 0x0000FFUL, 0xFF00FFUL, 0x00FFFFUL, 0xFFFFFFUL };
     const BITMAPINFOHEADER *b; const DWORD *c, *rgb; int w, x, i, k, bpp; DWORD y, n, st, ost, cn, *t; BYTE *o; BITMAP ob;
     f->mem = NULL;
-    if (!(GetVersion() & 0x80000000UL) || !bi || !bits || !*bits || use != DIB_RGB_COLORS) return NULL;
+    if (!bi || !bits || !*bits || use != DIB_RGB_COLORS) return NULL;
+    if (!(GetVersion() & 0x80000000UL) && bi->bmiHeader.biBitCount < 24) return NULL;       /* NT 3.5 - 4.0 choose well, but do not mix: a photograph becomes black and grey (FurMark's title) */
     if (bm) { HDC s; if (!GetObjectA(bm, sizeof ob, &ob) || ob.bmPlanes * ob.bmBitsPixel != 4 || ob.bmBits) return NULL; s = GetDC(NULL); i = few333(s); ReleaseDC(NULL, s); if (!i) return NULL; }
     else if (!few333(dc)) return NULL;
     b = &bi->bmiHeader; if (b->biSize < sizeof *b || b->biCompression != BI_RGB) return NULL;

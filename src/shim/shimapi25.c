@@ -647,7 +647,7 @@ static int ml25(const void *tmpl)
         t = st & 0x0F;
         if (*(const WORD *)c == 0xFFFF && *(const WORD *)(c + 2) == 0x0080) {
             int check = t == 2 || t == 3 || t == 4 || t == 5 || t == 6 || t == 9;
-            if (check ? (st & 0x10C0) || (((st & 0x2000) || (st & 0xC00) == 0x400 || (st & 0xC00) == 0x800 /* BS_TOP, BS_BOTTOM */) && !(st & 0x20)) : t <= 1 && (st & 0xC0)) return 1;
+            if (check ? (st & 0x10C0) || (((st & 0x2000) || (st & 0xC00) == 0x400 || (st & 0xC00) == 0x800 /* BS_TOP, BS_BOTTOM */) && !(st & 0x20)) : t <= 1 && (st & 0x20C0)) return 1;
         }
         p = skipsz25(p); p = skipsz25(p);
         p += 2 + *(const WORD *)p;

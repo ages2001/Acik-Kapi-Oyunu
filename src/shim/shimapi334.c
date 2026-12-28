@@ -204,6 +204,108 @@ REXAPI void WINAPI rex_RunFileDlg(HWND own, HICON ico, LPCWSTR dir, LPCWSTR titl
 
 /* ---- _chkstk: EAX bytes of stack, a page at a time ---- */
 #ifndef _WIN64
+/* ---- _allshl _allshr _aullshr: EDX:EAX by CL; _alldvrm _aulldvrm: quotient in EDX:EAX, remainder in EBX:ECX, the four words
+ * taken off the stack.  NTDLL has them since Windows XP or 2000; Inno Setup's programs of today import them. ---- */
+__declspec(naked) void __cdecl rex_ntshl(void)
+{
+    __asm {
+        cmp cl, 64
+        jae none
+        cmp cl, 32
+        jae high
+        shld edx, eax, cl
+        shl eax, cl
+        ret
+    high:
+        mov edx, eax
+        xor eax, eax
+        and cl, 31
+        shl edx, cl
+        ret
+    none:
+        xor eax, eax
+        xor edx, edx
+        ret
+    }
+}
+__declspec(naked) void __cdecl rex_ntushr(void)
+{
+    __asm {
+        cmp cl, 64
+        jae none
+        cmp cl, 32
+        jae high
+        shrd eax, edx, cl
+        shr edx, cl
+        ret
+    high:
+        mov eax, edx
+        xor edx, edx
+        and cl, 31
+        shr eax, cl
+        ret
+    none:
+        xor eax, eax
+        xor edx, edx
+        ret
+    }
+}
+__declspec(naked) void __cdecl rex_ntshr(void)
+{
+    __asm {
+        cmp cl, 64
+        jae none
+        cmp cl, 32
+        jae high
+        shrd eax, edx, cl
+        sar edx, cl
+        ret
+    high:
+        mov eax, edx
+        sar edx, 31
+        and cl, 31
+        sar eax, cl
+        ret
+    none:
+        sar edx, 31
+        mov eax, edx
+        ret
+    }
+}
+static LONGLONG WINAPI dv334(LONGLONG a, LONGLONG b, LONGLONG *r) { *r = a % b; return a / b; }
+static ULONGLONG WINAPI udv334(ULONGLONG a, ULONGLONG b, ULONGLONG *r) { *r = a % b; return a / b; }
+LONGLONG (WINAPI *rexsh_dv334)(LONGLONG, LONGLONG, LONGLONG *) = dv334;
+ULONGLONG (WINAPI *rexsh_udv334)(ULONGLONG, ULONGLONG, ULONGLONG *) = udv334;
+__declspec(naked) void __cdecl rex_ntdvrm(void)
+{
+    __asm {
+        sub esp, 8
+        push esp
+        push dword ptr [esp + 28]
+        push dword ptr [esp + 28]
+        push dword ptr [esp + 28]
+        push dword ptr [esp + 28]
+        call dword ptr rexsh_dv334
+        pop ecx
+        pop ebx
+        ret 16
+    }
+}
+__declspec(naked) void __cdecl rex_ntudvrm(void)
+{
+    __asm {
+        sub esp, 8
+        push esp
+        push dword ptr [esp + 28]
+        push dword ptr [esp + 28]
+        push dword ptr [esp + 28]
+        push dword ptr [esp + 28]
+        call dword ptr rexsh_udv334
+        pop ecx
+        pop ebx
+        ret 16
+    }
+}
 __declspec(naked) void __cdecl rex_ntchkstk(void)
 {
     __asm {
@@ -229,4 +331,5 @@ __declspec(naked) void __cdecl rex_ntchkstk(void)
 }
 #else
 void rex_ntchkstk(void) { }                                       /* (64-bit code calls __chkstk; the name is there for the list of exports) */
+void rex_ntshl(void) { } void rex_ntshr(void) { } void rex_ntushr(void) { } void rex_ntdvrm(void) { } void rex_ntudvrm(void) { }
 #endif

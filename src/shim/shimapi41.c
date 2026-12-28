@@ -596,13 +596,13 @@ static HBITMAP loadbm41(HINSTANCE hi, LPCSTR nm, HBITMAP b)
     if (!b) SetLastError(e);
     return b;
 }
-/* Windows 9x at 16 colours: a bitmap of 256 colours or more gets REXSHIM's choice of them (shimapi333.c) */
+/* Windows 9x at 16 colours: a bitmap of 256 colours or more (NT 3.5 - 4.0: of 24 bits or more) gets REXSHIM's choice of them (shimapi333.c) */
 static HBITMAP few41(HINSTANCE hi, LPCSTR nm, int cx, int cy, UINT fl)
 {
     HRSRC rs; HGLOBAL g; const BITMAPINFOHEADER *h; HBITMAP b; DWORD e;
-    if (!(GetVersion() & 0x80000000UL) || !hi || (fl & 0x2010) /* a section, from a file */ || !rexsh_fewscreen9()) return NULL;
+    if (!hi || (fl & 0x2010) /* a section, from a file */ || !rexsh_fewscreen9()) return NULL;
     e = GetLastError(); rs = find41(hi, nm, 2); g = rs ? LoadResource(hi, rs) : NULL; h = g ? (const BITMAPINFOHEADER *)LockResource(g) : NULL;
-    b = h && SizeofResource(hi, rs) > sizeof *h && h->biSize >= sizeof *h && h->biBitCount >= 8 && h->biCompression == BI_RGB ? (HBITMAP)load41(hi, nm, IMAGE_BITMAP, cx, cy, fl) : NULL;
+    b = h && SizeofResource(hi, rs) > sizeof *h && h->biSize >= sizeof *h && h->biBitCount >= (GetVersion() & 0x80000000UL ? 8 : 24) && h->biCompression == BI_RGB ? (HBITMAP)load41(hi, nm, IMAGE_BITMAP, cx, cy, fl) : NULL;
     SetLastError(e);
     return b;
 }

@@ -1,4 +1,4 @@
-SYSTEM64\MSVCRT.DLL, UCRTBASE.DLL, VCRT140.DLL, COMCTL32.DLL, SHLWAPI.DLL - for x64 programs on 32-bit Windows
+SYSTEM64\MSVCRT.DLL, UCRTBASE.DLL, VCRT140.DLL, COMCTL32.DLL, SHLWAPI.DLL, SHCORE.DLL - for x64 programs on 32-bit Windows
 (RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
 
 Built by tools/mkrex64.sh from:

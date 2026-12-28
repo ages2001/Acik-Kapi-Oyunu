@@ -292,7 +292,7 @@ build_core() {
         local co; co=$(common_objs x86)
         mg_cc x86 "${REX_MINGW32}-gcc" "$dir/rexcore.c" >/dev/null
         "${REX_MINGW32}-gcc" -shared -Wl,--kill-at "$OBJ/x86-rexcore.o" $co "$(REXV=32 ver_res REXCORE DLL "RetroExtender: run-time layer")" $MG_OSVER \
-            -o "$MGX86/REXCORE.dll" -lkernel32 -luser32 \
+            -o "$MGX86/REXCORE.dll" -lkernel32 -luser32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x86"; }
         say mgx86 dll "REXCORE.dll"
     fi
@@ -300,7 +300,7 @@ build_core() {
         local co; co=$(common_objs x64)
         mg_cc x64 "${REX_MINGW64}-gcc" "$dir/rexcore.c" >/dev/null
         "${REX_MINGW64}-gcc" -shared -Wl,--kill-at "$OBJ/x64-rexcore.o" $co "$(REXV=64 ver_res REXCORE DLL "RetroExtender: run-time layer")" \
-            -o "$BIN/x64/REXCORE.dll" -lkernel32 -luser32 \
+            -o "$BIN/x64/REXCORE.dll" -lkernel32 -luser32 -lgdi32 \
             2>"$OBJ/err" || { cat "$OBJ/err"; fail "REXCORE x64"; }
         say x64 dll "REXCORE.dll"
     fi
@@ -624,11 +624,14 @@ build_kernel() {
     "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
         -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables \
         -fno-tree-loop-distribute-patterns -Wall -c src/kernel/rexkx.c -o "$K/rexkx.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexkx.c"; }
+    "${REX_MINGW32}-gcc" -O2 -std=gnu99 -I/usr/share/mingw-w64/include/ddk -I"$(dirname "$(${REX_MINGW32}-gcc -print-file-name=include)")/../../../../${REX_MINGW32}/include/ddk" \
+        -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-asynchronous-unwind-tables \
+        -fno-tree-loop-distribute-patterns -Wall -c src/kernel/rexksp.c -o "$K/rexksp.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexksp.c"; }
     "${REX_MINGW32}-gcc" -c src/kernel/rexka.S -o "$K/rexka.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexka.S"; }
     "${REX_MINGW32}-gcc" -c "$K/rexk_tab.S" -o "$K/rexk_tab.o" 2>"$OBJ/err" || { cat "$OBJ/err"; fail "rexk_tab.S"; }
     "${REX_MINGW32}-gcc" -nostdlib -shared -Wl,--subsystem,native:3.10 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 \
         -Wl,--entry,_DriverEntry@8 -Wl,--image-base,0x10000 -Wl,--disable-auto-import -Wl,--enable-stdcall-fixup \
-        -o "$BIN/x86/REXK.SYS" "$K/rexk.o" "$K/rexkx.o" "$K/rexka.o" "$K/rexk_tab.o" "$K/rexk.def" "$K/libnt31k.a" "$K/libnt31h.a" -lgcc \
+        -o "$BIN/x86/REXK.SYS" "$K/rexk.o" "$K/rexkx.o" "$K/rexksp.o" "$K/rexka.o" "$K/rexk_tab.o" "$K/rexk.def" "$K/libnt31k.a" "$K/libnt31h.a" -lgcc \
         2>"$OBJ/err" || { cat "$OBJ/err"; fail "link REXK.SYS"; }
     python3 -I -c "import pefile,sys; pe=pefile.PE(sys.argv[1]); pe.OPTIONAL_HEADER.CheckSum=pe.generate_checksum(); pe.write(sys.argv[1])" "$BIN/x86/REXK.SYS" \
         || fail "REXK.SYS checksum"

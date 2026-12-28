@@ -172,9 +172,9 @@ int rexsh_screen_dc(HDC dc)
 /* does the code at ra belong to one of REX's own libraries that know planes? */
 int rexsh_knows_planes(const void *ra)
 {
-    static const char *const own[2] = { "OPENGL32.DLL", "REXDX.DLL" };
+    static const char *const own[3] = { "OPENGL32.DLL", "REXDX.DLL", "RXOPENGL.DLL" /* (the first's name where the system has one of its own) */ };
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < 3; i++) {
         const BYTE *b = (const BYTE *)GetModuleHandleA(own[i]);
         if (b && (const BYTE *)ra >= b && (DWORD)((const BYTE *)ra - b) < ((const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew))->OptionalHeader.SizeOfImage) return 1;
     }

@@ -2466,7 +2466,14 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
     } else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
     tok[n] = 0;
     if (!n) return 0;
-    if (!lfn_a(tok, sh)) {
+    n = lfn_a(tok, sh);
+    if (n && GetFileAttributesA(sh) == 0xFFFFFFFFUL && lstrlenA(sh) + 5 < (int)sizeof sh) {
+        /* no program: the line's first argument, the program is given apart (measured: InstallShield 6 starts its copy
+         * with -clone_of"C:\Program Files\...\" -uninst; that became C:\users\default\-CLONE~1\Program Files\..., and
+         * the uninstaller said "The InstallShield Engine (iKernel.exe) could not be installed") */
+        char x[MAX_PATH * 2]; lstrcpyA(x, sh); lstrcatA(x, ".exe"); if (GetFileAttributesA(x) == 0xFFFFFFFFUL) n = 0;
+    }
+    if (!n) {
         n = (int)(rest - cmd);
         if (n + 1 >= cap || !lfn_args_a(tok, rest, out + n, cap - n)) return 0;
         memcpy(out, cmd, (size_t)n);
@@ -4254,6 +4261,20 @@ static int foreign_sys(const char *full)
     if (n < 96) { lstrcpyA(seen[n], b); is[n] = (signed char)r; n++; }
     return r;
 }
+/* The file of the Windows folder is another one now than the one SHADOW's copy
+ * was made from (SHADOW\_REX\ keeps that): an update of the product (measured:
+ * Edgeport 3.60 over the USB stack 4.06 went on with IONUSB.EXE of 4.06). */
+static int other_orig(const char *full, const char *sd)
+{
+    char bk[MAX_PATH]; WIN32_FIND_DATAA a, b; HANDLE h;
+    if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 7 >= MAX_PATH) return 0;
+    wsprintfA(bk, "%s\\_REX\\%s", sd, rex_basename(full));
+    h = FindFirstFileA(bk, &b); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    h = FindFirstFileA(full, &a); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    return !rexl_same_file(&a, &b);
+}
 /* A file of the Windows folder that RetroExtender has a prepared copy of in
  * its SHADOW folder (REXLDR /SHADOW - files of the Windows folder are never
  * prepared in place): that copy is the one loaded or started.  The files an
@@ -4282,12 +4303,33 @@ static const char *winshadow2_a(const char *name, char *out, int force)
     if (!have) return name;
     if (has_dir_a(name)) { if (!GetFullPathNameA(name, MAX_PATH, full, &fp)) return name; }
     else if (!SearchPathA(NULL, name, ".dll", MAX_PATH, full, &fp)) { SetLastError(e); return name; }
+    n = lstrlenA(sd);
+    if (!rexl_strnicmp(full, sd, n) && full[n] == '\\' && !strchr(full + n + 1, '\\')) {
+        /* a program that runs from SHADOW finds the copy itself: still made from the file the Windows folder has now?
+         * (USBTRAY.EXE of Edgeport 3.60 got the USBSHARE.DLL of 4.06) */
+        char b[MAX_PATH]; int k;
+        lstrcpyA(b, full + n + 1);
+        for (k = 0; k < 2; k++) {
+            int l = (int)(k ? GetWindowsDirectoryA(win, MAX_PATH) : GetSystemDirectoryA(win, MAX_PATH));
+            if (l <= 0 || l + lstrlenA(b) + 2 >= MAX_PATH) continue;
+            if (win[l - 1] != '\\') lstrcatA(win, "\\");
+            lstrcatA(win, b);
+            if (GetFileAttributesA(win) != 0xFFFFFFFFUL) break;
+        }
+        if (k == 2 || GetModuleHandleA(b) || !other_orig(win, sd)) { SetLastError(e); return name; }
+        lstrcpyA(full, win);
+    }
     if (!rexl_windows_file(full)) return name;            /* a program's: prepared in place */
     if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
     lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
     miss = GetFileAttributesA(out) == 0xFFFFFFFFUL;
-    if (miss || older_rex(out)) {
-        static char tried[8][16]; static int nt; int i; const char *b = rex_basename(full);
+    if (miss || older_rex(out) || (!cpl_standin(full) && other_orig(full, sd))) {
+        static char tried[8][16], again[8][16]; static int nt, na; int i; const char *b = rex_basename(full);
+        if (!miss) {                                          /* (once in a process: REXLDR may not get it done) */
+            for (i = 0; i < na && i < 8; i++) if (!lstrcmpiA(again[i], b)) break;
+            if (i < na && i < 8) goto have_it;
+            if (lstrlenA(b) < 16) lstrcpyA(again[na++ & 7], b);
+        }
         if (miss) {
             if (!force && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3)) { SetLastError(e); return name; }
             if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || (!foreign_sys(full) && !cpl_standin(full))) { SetLastError(e); return name; }
@@ -4299,6 +4341,7 @@ static const char *winshadow2_a(const char *name, char *out, int force)
         rexc_trace("REXLDR /SHADOW", full, (DWORD)n, 0);
         if (GetFileAttributesA(out) == 0xFFFFFFFFUL) { SetLastError(e); return name; }
     }
+have_it:
     alt_path(out);
     rexc_trace("the prepared copy of a Windows folder file", out, 0, 0);
     SetLastError(e);
@@ -4744,7 +4787,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
     pre.n = 0;
-    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; pre_deps(name, &pre, 0); } }
+    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = ros_alias_a(name, f, shb) == shb ? name : winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; pre_deps(name, &pre, 0); } }
     {
         DWORD f2; HMODULE r; char abuf[MAX_PATH], lb[MAX_PATH * 2];
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
@@ -5051,7 +5094,8 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
         char an[MAX_PATH], shb[MAX_PATH]; int i;
         for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
         an[i] = 0;
-        if (!name[i] && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; pre_deps(shb, &pre, 0); }
+        /* (first RetroExtender's own beside the program: its MSFTEDIT.DLL asked for "riched20.dll", got NT 3.51's 2.0 and had no class RICHEDIT50W - Inno Setup's licence was empty) */
+        if (!name[i] && ros_alias_a(an, f, shb) != shb && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; pre_deps(shb, &pre, 0); }
     }
     if (name && !has_dir_w(name) && lstrlenW(name) < 40) {   /* the ReactOS alias (see ros_alias_a) */
         char an[48], ab[MAX_PATH]; const char *r2; int i;
@@ -6519,6 +6563,31 @@ static int is_library(const void *n, int wide)
     for (i = 0; i < 8; i++) { int c = wide ? ((const WCHAR *)n)[i] : ((const BYTE *)n)[i]; if ((l[i] ? c | 32 : c) != l[i]) return 0; }
     return 1;
 }
+/* Env=REX_MAXMHZ=999 in a profile: a program that takes a faster processor for an error (VMware 1.0: 10 to 999 or it ends) */
+static void max_mhz(const void *n, int wide, LONG r, const DWORD *t, LPBYTE d)
+{
+    char a[6], v[12]; int i; DWORD m, l; if (r || !d || !n || (wide ? ((const WCHAR *)n)[0] : (WCHAR)((const char *)n)[0]) != '~') return;
+    for (i = 0; i < 5; i++) { a[i] = (char)(wide ? ((const WCHAR *)n)[i] : ((const char *)n)[i]); if (!a[i]) break; }
+    if (i != 4 || lstrcmpiA(a, "~MHz") || (t && *t != REG_DWORD)) return;
+    l = GetEnvironmentVariableA("REX_MAXMHZ", v, sizeof v); if (!l || l >= sizeof v) return;
+    m = (DWORD)atoi(v); if (m && *(DWORD *)d > m) *(DWORD *)d = m;
+}
+/* values of a processor's key that this system does not write (shimapi35.c); a key is such a one by its other values */
+static int cpu_value(HKEY k, const char *n, char *s, DWORD *v)
+{
+    static REX_RQV q; typedef int (WINAPI *PV)(const char *, char *, DWORD *); PV f; char id[40]; DWORD c = sizeof id - 1, t = 0, e = GetLastError(); int r = 0;
+    if (lstrcmpiA(n, "~MHz") && lstrcmpiA(n, "ProcessorNameString") && lstrcmpiA(n, "VendorIdentifier")) return 0;
+    if (!q) q = (REX_RQV)adv_fn("RegQueryValueExA", 0);
+    id[0] = 0;
+    if (q && q(k, "Identifier", NULL, &t, (LPBYTE)id, &c) == ERROR_SUCCESS && t == REG_SZ && c >= 5 && (!rexl_strnicmp(id, "x86 ", 4) || !rexl_strnicmp(id, "80", 2))) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        f = g_shim ? (PV)p_GetProcAddress(g_shim, "RexCpuValue") : NULL;
+        if (f) r = f(n, s, v);
+        if (r) rexc_trace("a processor's value the system does not have", n, r == 2 ? *v : 0, 0);
+    }
+    SetLastError(e);
+    return r;
+}
 LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cb)
 {
     DWORD cap = cb ? *cb : 0;
@@ -6538,8 +6607,15 @@ LONG WINAPI rexc_RegQueryValueExW(HKEY k, LPCWSTR n, LPDWORD res, LPDWORD t, LPB
     {
         LONG r = reg_qval(real, k, n, res, t, d, cb);
         if (!r && k == HKEY_PERFORMANCE_DATA) return rpd_add(n, d, cb, cap);
+        if (r == ERROR_FILE_NOT_FOUND && n && (n[0] == '~' || (n[0] | 32) == 'p' || (n[0] | 32) == 'v')) {
+            char a[32], s[72]; DWORD v = 0; int i, w;
+            for (i = 0; i < 31 && n[i]; i++) a[i] = (char)(n[i] < 128 ? n[i] : '?');
+            a[i] = 0;
+            if (!n[i] && (w = cpu_value(k, a, s, &v)) != 0) { if (cb) *cb = cap; w = ver_answer(w, s, v, 1, t, d, cb); max_mhz(n, 1, w, t, d); return w; }
+        }
         if (r == ERROR_FILE_NOT_FOUND && n && is_library(n, 1)) { if (cb) *cb = cap; return reg_qval(real, k, L"RexLibrary", res, t, d, cb); }
         if (!r && nt3_host()) fot_value(1, d, cb);
+        max_mhz(n, 1, r, t, d);
         return r;
     }
 }
@@ -6555,8 +6631,13 @@ LONG WINAPI rexc_RegQueryValueExA(HKEY k, LPCSTR n, LPDWORD res, LPDWORD t, LPBY
     {
         LONG r = reg_qval(real, k, n, res, t, d, cb);
         if (!r && k == HKEY_PERFORMANCE_DATA) { WCHAR w[512]; int i; for (i = 0; n && n[i] && i < 511; i++) w[i] = (WCHAR)(BYTE)n[i]; w[i] = 0; return rpd_add(w, d, cb, cap); }
+        if (r == ERROR_FILE_NOT_FOUND && n && (n[0] == '~' || (n[0] | 32) == 'p' || (n[0] | 32) == 'v')) {
+            char s[72]; DWORD v = 0; int w = cpu_value(k, n, s, &v);
+            if (w) { if (cb) *cb = cap; w = ver_answer(w, s, v, 0, t, d, cb); max_mhz(n, 0, w, t, d); return w; }
+        }
         if (r == ERROR_FILE_NOT_FOUND && n && is_library(n, 0)) { if (cb) *cb = cap; return reg_qval(real, k, "RexLibrary", res, t, d, cb); }
         if (!r && nt3_host()) fot_value(0, d, cb);
+        max_mhz(n, 0, r, t, d);
         return r;
     }
 }
