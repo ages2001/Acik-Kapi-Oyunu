@@ -1213,6 +1213,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SetGraphicsMode", "GetGraphicsMode",
     /* batch 428: names of packages */
     "ParseApplicationUserModelId", "FormatApplicationUserModelId", "VerifyApplicationUserModelId", "VerifyPackageFamilyName", "PackageNameAndPublisherIdFromFamilyName", "PackageFullNameFromId", "PackageFamilyNameFromId",
+    /* batch 120: DirectSound of DirectX 8 */
+    "DSoundGetDeviceID", "DirectSoundFullDuplexCreate",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

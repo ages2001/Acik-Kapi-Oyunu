@@ -14,6 +14,7 @@
  * include/rexdlls.h).
  */
 #include <windows.h>
+#include <string.h>
 #include "rex.h"
 #include "shimhost.h"
 #define REXAPI
@@ -55,6 +56,26 @@ FWD(DirectSoundEnumerateA, (void *cb, void *c), (cb, c), (void)0, RX_DSERR_NODRI
 FWD(DirectSoundEnumerateW, (void *cb, void *c), (cb, c), (void)0, RX_DSERR_NODRIVER)
 FWD(DirectSoundCaptureEnumerateA, (void *cb, void *c), (cb, c), (void)0, RX_DSERR_NODRIVER)
 FWD(DirectSoundCaptureEnumerateW, (void *cb, void *c), (cb, c), (void)0, RX_DSERR_NODRIVER)
+FWD(DirectSoundFullDuplexCreate, (const GUID *a, const GUID *b, void *c, void *e, HWND w, DWORD l, void **f, void **g, void **h, void *u), (a, b, c, e, w, l, f, g, h, u), if (f) *f = NULL; if (g) *g = NULL; NUL(h), RX_DSERR_NODRIVER)
+/* GetDeviceID (DirectX 8; GoldWave 5.70 on Windows 2000): the devices are those of whoever creates them - playing (DirectSoundCreate8)
+ * REXDX, recording the system's DSOUND.DLL where it has recording: its first device with a number of its own */
+typedef struct { GUID g; int have; } CAP120;
+static BOOL CALLBACK cap120(GUID *g, LPCSTR a, LPCSTR m, void *x) { CAP120 *c = (CAP120 *)x; (void)a; (void)m; if (!g) return TRUE; c->g = *g; c->have = 1; return FALSE; }
+REXAPI HRESULT WINAPI rex_GetDeviceID(const GUID *s, GUID *d)
+{
+    typedef HRESULT (WINAPI *P)(const GUID *, GUID *); typedef HRESULT (WINAPI *PE)(void *, void *);
+    static const BYTE rest[8] = { 0xAA, 0xF1, 0x4D, 0xDA, 0x8F, 0x2B, 0x5C, 0x03 };        /* {DEF0000n-9C6D-47ED-AAF1-4DDA8F2B5C03}: 0 play, 1 record, 2 and 3 the same for speech */
+    P f; PE e; HMODULE m; CAP120 c;
+    if (!s || !d) return (HRESULT)0x80070057L;
+    if ((s->Data1 == 0xDEF00001UL || s->Data1 == 0xDEF00003UL) && s->Data2 == 0x9C6D && s->Data3 == 0x47ED && !memcmp(s->Data4, rest, 8)) {
+        c.have = 0;
+        if ((m = GetModuleHandleA("DSOUND.DLL")) != NULL && (e = (PE)GetProcAddress(m, "DirectSoundCaptureEnumerateA")) != NULL) e(cap120, &c);
+        if (!c.have) return RX_DSERR_NODRIVER;
+        *d = c.g; return S_OK;
+    }
+    f = (P)dx("GetDeviceID");
+    return f ? f(s, d) : RX_DSERR_NODRIVER;
+}
 FWD(DirectDrawCreate, (GUID *g, void **o, void *u), (g, o, u), NUL(o), RX_DDERR_NODD)
 FWD(DirectDrawCreateEx, (GUID *g, void **o, const GUID *i, void *u), (g, o, i, u), NUL(o), RX_DDERR_NODD)
 FWD(DirectDrawCreateClipper, (DWORD f, void **o, void *u), (f, o, u), NUL(o), RX_DDERR_NODD)
