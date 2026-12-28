@@ -186,4 +186,10 @@ erasedc user32.lib gdi32.lib
 gobtst
 sttrans user32.lib gdi32.lib
 farres
+<<<<<<< HEAD
 dibzero user32.lib gdi32.lib
+=======
+acltst advapi32.lib
+lcmtst
+pfptst
+>>>>>>> wk-me

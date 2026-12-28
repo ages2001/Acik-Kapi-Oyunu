@@ -81,6 +81,9 @@ Consortium; its initial development was done by ages2001.
   - Classes registered for the user alone are found when a program opens them below HKEY_CLASSES_ROOT.
   - A runtime DLL that a running program holds is no longer deleted when another program is prepared.
   - WiX bundles made for Windows 10 are told that system.
+- **Windows NT 4.0: "requires a processor with SSE2 support"** (a tester's report, Firefox 115's set-up, with WINSIMD running): the system's own
+  IsProcessorFeaturePresent does not know SSE2 and says no on every processor. What a system denies is looked up in the processor
+  now, together with the question whether its registers are kept (WINSIMD or the system); SSE3 to AVX2 on 98 to XP as well.
 - Before Windows 2000: a program that catches its exceptions without the processor's SSE state being switched on is no longer ended.
 - Windows 95, 98, ME: a listening pipe no longer holds up the thread (NtFsControlFile with an
   event). COM's calls between threads and processes never became ready on Windows 95; Firefox 13
