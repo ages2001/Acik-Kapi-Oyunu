@@ -12,8 +12,8 @@ NT (console programs; `REX64W` for windowed ones, without a console).
 | SYSTEM64\\*.DLL | the system DLLs the program sees: own code, calls into REX64.EXE, and Wine 11.0 (C runtime, COMCTL32, SHLWAPI) |
 
 ## Two engines, one program
-* **Processor with long mode:** REX64.EXE installs REX64.SYS as a service (needs an
-  administrator the first time) and the program's code runs directly.
+* **Processor with long mode:** REXSETUP puts REX64.SYS into SYSTEM32\DRIVERS; every user
+  may start it. Without REXSETUP REX64.EXE does it itself (an administrator the first time) and the program's code runs directly.
 * **Without it, without the driver, or with `/I`:** the interpreter (`r64cpu.c`). It is plain
   i586 code, needs CPUID and CMPXCHG8B, no SSE. A program sees the same system; only CPUID
   tells another processor, and it is slower (about 50 times in the tests).
@@ -57,15 +57,32 @@ IRETQ to ring 3. Back the same way at every interrupt, fault or `INT 2Eh`.
 * PAE or not is read from CR4 of the running system.
 
 ## Seen (QEMU 8.2.2, TCG; no real machine yet)
-| System | HAL | Processors | Engine | What |
-|---|---|---|---|---|
-| NT 3.1 | Standard PC (8259) | 1 | direct | TEST64, 7-Zip 23.01 x64 (7z, File Manager), PuTTY x64; Notepad++ 8.6.9 x64 with the restriction in STATUS |
-| NT 3.1 | Standard PC | 1, Core Duo | interpreter | HELLO64, 7z (unpack, SHA-256), Notepad++ (drawn, slow) |
-| XP SP3 x86, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | TEST64, 7z, File Manager, Notepad++ 8.6.9 |
-| XP SP3 x86, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64 (8 threads, locks, exceptions) under disk load |
-| XP SP3 x86 | ACPI multiprocessor | 1, Core Duo | interpreter | HELLO64 |
+Only what was seen on a virtual machine. *Direct*: REX64.SYS runs the code on the processor (`-cpu core2duo`).
+*Interpreter*: `-cpu coreduo`, no long mode. TEST64: exceptions, 8 threads, locks, TLS. STATE32: a 32-bit
+program that watches registers, x87, MMX, XMM, segments, FS, TLS, the GDT and IDT, hardware breakpoints,
+heap and memory before, beside and after x64 programs.
 
-Not tried: NT 3.5 - 4.0, 2000, the other HALs, 95 / 98 / ME, a real machine.
+| System | HAL | Processors | Engine | What was seen |
+|---|---|---|---|---|
+| NT 3.1 | Standard PC (8259) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip 23.01, 7-Zip File Manager, PuTTY, Notepad++ 8.6.9 |
+| NT 3.1 | Standard PC | 1 | interpreter | HELLO64, 7-Zip (unpack, SHA-256), Notepad++ 8.6.9 (typed text drawn; slow) |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 1 | direct | HELLO64, TEST64 |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 2 | direct | TEST64, both processors ran x64 code; 7-Zip with 2 threads, 7-Zip File Manager, Notepad++ 8.6.9 (typed); STATE32 (0 wrong in the state, see 1) |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 4 | direct | HELLO64, TEST64, all four processors ran x64 code - only with a key pressed every second (see 3) |
+| NT 3.51 | MPS (HALMPS) | 1 (see 2) | direct | TEST64 24 times, STATE32 (0 wrong) |
+| 2000 | as set up in the test image (kind not looked up) | 1 | direct | HELLO64, TEST64, a window |
+| 2000 | as set up in the test image (kind not looked up) | 1 | interpreter (`/I`) | TEST64 |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip, File Manager, Notepad++ 8.6.9 |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256) |
+| XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
+
+1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
+2. NT 3.51's own multiprocessor kernel and HALMPS start one processor only in this QEMU.
+3. NT 3.1 with 4 processors comes to a stand under disk load until an interrupt arrives, also when
+   REX64 has never been started (3 of 3 control runs).
+
+Not tried: NT 3.5, NT 4.0, 2000 with other HALs or 2 processors, XP without PAE or
+with other HALs, 95 / 98 / ME, a real machine.
 
 ## PSE36NT (memory above 4 GB as a disk)
 1. REX64.SYS takes no memory above 4 GB by itself: its own pages come from Windows and are

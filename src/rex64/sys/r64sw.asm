@@ -83,8 +83,11 @@ enter:  pushad
 .a:     pop ebx
         sub ebx, .a             ; ebx = K
         mov [ebx+hESP], esp
-        sgdt [ebx+hGDT]
         sidt [ebx+hIDT]
+        lidt [ebx+kIDT]         ; first of all: from here to the end an NMI is only remembered (selector 08h is flat code in Windows' GDT
+                                ; as well).  Windows' own handler, or a driver's in front of it (WINSIMD sends NMIs from processor to
+                                ; processor), would find half of its registers, or change a CR0 / CR4 that is put back below
+        sgdt [ebx+hGDT]
         str [ebx+hTR]
         sldt [ebx+hLDT]
         mov [ebx+hDS], ds
@@ -124,7 +127,6 @@ enter:  pushad
         or eax, 100h            ; LME
         mov [ebx+nEFER], eax
         lgdt [ebx+kGDT]
-        lidt [ebx+kIDT]
         lea esp, [ebx+STK]
         lea eax, [ebx+T32]      ; root of the 32-bit tables of the way (physical)
         mov edx, [ebx+baP]
@@ -297,7 +299,6 @@ isr: cmp byte [rsp], 2
         mov eax, [ebx+hCR3]
         mov cr3, eax
         lgdt [ebx+hGDT]
-        lidt [ebx+hIDT]
         mov ss, [ebx+hSS]
         mov esp, [ebx+hESP]
         mov ds, [ebx+hDS]
@@ -324,6 +325,7 @@ isr: cmp byte [rsp], 2
         mov dr7, eax
         mov eax, [ebx+hCR0]
         mov cr0, eax
+        lidt [ebx+hIDT]         ; last of all: every register is Windows' own again
         popfd
         popad
         ret

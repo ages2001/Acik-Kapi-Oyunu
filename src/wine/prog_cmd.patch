@@ -1,0 +1,44 @@
+diff -ruN a/directory.c b/directory.c
+--- a/directory.c	2026-12-28 12:03:32.984109481 +0300
++++ b/directory.c	2026-12-28 12:03:33.019000324 +0300
+@@ -244,7 +244,11 @@
+     WCHAR *path;
+     DWORD size;
+ 
+-    PathAllocCombine(dir, filename, PATHCCH_ALLOW_LONG_PATHS, &path);
++    path = LocalAlloc(LMEM_FIXED, (wcslen(dir) + wcslen(filename) + 2) * sizeof(WCHAR)); /* (PathAllocCombine is Windows 8's) */
++    if (!path) return;
++    wcscpy(path, dir);
++    if (*path && path[wcslen(path) - 1] != L'\\') wcscat(path, L"\\");
++    wcscat(path, filename);
+     file = CreateFileW(path, GENERIC_READ, 0, NULL, OPEN_EXISTING,
+             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+     if (file == INVALID_HANDLE_VALUE)
+diff -ruN a/wcmdmain.c b/wcmdmain.c
+--- a/wcmdmain.c	2026-12-28 12:03:32.984138012 +0300
++++ b/wcmdmain.c	2026-12-28 12:04:20.641617805 +0300
+@@ -2008,6 +2008,16 @@
+         len = GetEnvironmentVariableW(L"PATH", &pathtosearch[2], ARRAY_SIZE(pathtosearch)-2);
+         if (len == 0 || len >= ARRAY_SIZE(pathtosearch) - 2)
+             wcscpy(pathtosearch, L".");
++        /* RetroExtender: at last the tools beside this program (TIMEOUT, TASKKILL, REG ...), which old systems have not */
++        len = wcslen(pathtosearch);
++        if (len < ARRAY_SIZE(pathtosearch) - MAX_PATH - 2)
++        {
++            WCHAR *own = pathtosearch + len;
++            *own = L';';
++            len = GetModuleFileNameW(NULL, own + 1, MAX_PATH);
++            if (len && len < MAX_PATH && wcsrchr(own + 1, L'\\')) *wcsrchr(own + 1, L'\\') = 0;
++            else *own = 0;
++        }
+         sc->has_extension = wcschr(firstParam, L'.') != NULL;
+         if (wcslen(firstParam) >= MAX_PATH)
+         {
+@@ -2817,6 +2827,7 @@
+ #define ERROR_IF(x) if (x) {bogus_line = __LINE__; goto error_handling;}
+     do
+     {
++        done = FALSE; /* RetroExtender: it was not set for '@', '(' and redirections - "@echo off" ended with a syntax error */
+         tkn = node_builder_peek_next_token(builder, &pmt);
+         TRACE("\t%u/%u) %s\n", builder->pos, builder->num, debugstr_token(tkn, pmt));
+ 

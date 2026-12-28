@@ -217,7 +217,7 @@ static BOOL cur_mode14(DWORD i, void *dmv)
     HDC dc;
     WORD sz;
     if (!dm || (i != (DWORD)-1 && i != (DWORD)-2 && i != 0)) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
-    sz = dm->dmSize >= sizeof *dm ? dm->dmSize : (WORD)sizeof *dm;
+    sz = dm->dmSize >= sizeof *dm && dm->dmSize <= 220 ? dm->dmSize : (WORD)sizeof *dm;
     dc = GetDC(NULL);
     if (!dc) return FALSE;
     memset(dm, 0, sizeof *dm);
@@ -233,11 +233,14 @@ static BOOL cur_mode14(DWORD i, void *dmv)
     ReleaseDC(NULL, dc);
     return TRUE;
 }
+/* Windows NT 3.51 lists the modes and does not know ENUM_CURRENT_SETTINGS yet (VMware 1.0: "Couldn't get current display mode") */
+static void deep14(DWORD *bpp) { if (*bpp < 15 && rexsh_deep_view()) *bpp = 32; }              /* the display's modes in the true-colour view (shimapi261.c) */
+static int nt351_14(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 REXAPI BOOL WINAPI rex_EnumDisplaySettingsW(LPCWSTR dev, DWORD i, void *dm)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, DWORD, void *);
     P h = (P)U14("EnumDisplaySettingsW");
-    if (h) return h(dev, i, dm);
+    if (h) { BOOL r = h(dev, i, dm); if (r) deep14(&((RX14_DEVMODEW *)dm)->dmBitsPerPel); if (r || (i && i < (DWORD)-2) || !nt351_14()) return r; }
     return cur_mode14(i, dm);
 }
 REXAPI BOOL WINAPI rex_EnumDisplaySettingsExW(LPCWSTR dev, DWORD i, void *dm, DWORD fl)
@@ -247,7 +250,7 @@ REXAPI BOOL WINAPI rex_EnumDisplaySettingsExW(LPCWSTR dev, DWORD i, void *dm, DW
     P h = (P)U14("EnumDisplaySettingsExW");
     P2 h2 = (P2)U14("EnumDisplaySettingsW");
     if (h) return h(dev, i, dm, fl);
-    if (h2) return h2(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
+    if (h2) return rex_EnumDisplaySettingsW(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
     return cur_mode14(i, dm);
 }
 
@@ -268,7 +271,7 @@ static BOOL cur_mode14a(DWORD i, void *dmv)
     if (!dm) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     w.dmSize = sizeof w;
     if (!cur_mode14(i, &w)) return FALSE;
-    sz = dm->dmSize >= sizeof *dm ? dm->dmSize : (WORD)sizeof *dm;
+    sz = dm->dmSize >= sizeof *dm && dm->dmSize <= 220 ? dm->dmSize : (WORD)sizeof *dm;
     memset(dm, 0, sizeof *dm);
     dm->dmSize = sz; dm->dmSpecVersion = w.dmSpecVersion;
     lstrcpyA(dm->dmDeviceName, "DISPLAY");
@@ -283,7 +286,7 @@ REXAPI BOOL WINAPI rex_EnumDisplaySettingsA(LPCSTR dev, DWORD i, void *dm)
 {
     typedef BOOL (WINAPI *P)(LPCSTR, DWORD, void *);
     P h = (P)U14("EnumDisplaySettingsA");
-    if (h) return h(dev, i, dm);
+    if (h) { BOOL r = h(dev, i, dm); if (r) deep14(&((RX14_DEVMODEA *)dm)->dmBitsPerPel); if (r || (i && i < (DWORD)-2) || !nt351_14()) return r; }
     return cur_mode14a(i, dm);
 }
 REXAPI BOOL WINAPI rex_EnumDisplaySettingsExA(LPCSTR dev, DWORD i, void *dm, DWORD fl)
@@ -293,7 +296,7 @@ REXAPI BOOL WINAPI rex_EnumDisplaySettingsExA(LPCSTR dev, DWORD i, void *dm, DWO
     P h = (P)U14("EnumDisplaySettingsExA");
     P2 h2 = (P2)U14("EnumDisplaySettingsA");
     if (h) return h(dev, i, dm, fl);
-    if (h2) return h2(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
+    if (h2) return rex_EnumDisplaySettingsA(dev, i == (DWORD)-2 ? (DWORD)-1 : i, dm);
     return cur_mode14a(i, dm);
 }
 /* ChangeDisplaySettings where the host cannot switch modes at run time
@@ -316,7 +319,7 @@ REXAPI LONG WINAPI rex_ChangeDisplaySettingsA(void *dmv, DWORD fl)
     typedef LONG (WINAPI *P)(void *, DWORD);
     P h = (P)U14("ChangeDisplaySettingsA");
     RX14_DEVMODEA *dm = (RX14_DEVMODEA *)dmv;
-    if (h) return h(dmv, fl);
+    if (h && !(dm && rexsh_deep_view() && !chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1))) return h(dmv, fl);     /* (the mode it is shown is there already) */
     return dm ? chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1) : chg14(0, 0, 0, 0, 0);
 }
 REXAPI LONG WINAPI rex_ChangeDisplaySettingsW(void *dmv, DWORD fl)
@@ -324,7 +327,7 @@ REXAPI LONG WINAPI rex_ChangeDisplaySettingsW(void *dmv, DWORD fl)
     typedef LONG (WINAPI *P)(void *, DWORD);
     P h = (P)U14("ChangeDisplaySettingsW");
     RX14_DEVMODEW *dm = (RX14_DEVMODEW *)dmv;
-    if (h) return h(dmv, fl);
+    if (h && !(dm && rexsh_deep_view() && !chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1))) return h(dmv, fl);     /* (the mode it is shown is there already) */
     return dm ? chg14(dm->dmBitsPerPel, dm->dmPelsWidth, dm->dmPelsHeight, dm->dmFields, 1) : chg14(0, 0, 0, 0, 0);
 }
 REXAPI LONG WINAPI rex_ChangeDisplaySettingsExA(LPCSTR dev, void *dmv, HWND w, DWORD fl, LPVOID p)

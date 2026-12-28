@@ -52,6 +52,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
     { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
+    { "EnumDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "EnumDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },
+    { "ChangeDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "ChangeDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },                      /* the current mode (shimapi14.c) */
     { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
     { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },

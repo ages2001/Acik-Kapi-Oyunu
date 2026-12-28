@@ -2612,12 +2612,32 @@ again:
  * the other still wrote it, ended in a crashed process (measured: Firefox
  * started by its installer on NT 3.1 - "Gah. Your tab just crashed", while
  * the second start, with everything prepared, was fine). */
+/* A large DLL that was not prepared because the drive is full: the program says something else then, or nothing
+ * (Firefox 115 on a drive with 116 MB free: "Couldn't load XPCOM", its XUL.DLL has 112).  Said in plain words, once. */
+static void say_full(const char *path)
+{
+    static int said; char rt[4], m[MAX_PATH + 200]; DWORD a, b, c, e, k, need; WIN32_FIND_DATAA fd; HANDLE h; DWORD err = GetLastError();
+    if (said || path[1] != ':' || (h = FindFirstFileA(path, &fd)) == INVALID_HANDLE_VALUE) return;
+    FindClose(h); rt[0] = path[0]; rt[1] = ':'; rt[2] = '\\'; rt[3] = 0;
+    need = fd.nFileSizeLow / 1024 + 1024;
+    if (GetDiskFreeSpaceA(rt, &a, &b, &c, &e) && a && b) {
+        k = (DWORD)((double)a * b * c / 1024.0);
+        if (k < need) {
+            said = 1;
+            wsprintfA(m, "There is not enough free space on drive %c: to prepare\n%s\nfor this version of Windows: %lu MB are free, %lu MB are needed.\n\nThe program cannot work without this file. Free some space and start it again.", rt[0], path, k / 1024, need / 1024 + 1);
+            ldr_trace("REXLDR: drive full", path, k, need);
+            MessageBoxA(NULL, m, "RetroExtender", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+        }
+    }
+    SetLastError(err);
+}
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
     r = prep_locked(instdir, arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
+    if (r == 2) say_full(arg);
     return r;
 }
 
@@ -3357,7 +3377,7 @@ static int msi_control_panel(void) { DWORD v = GetVersion(); return !(v & 0x8000
 static int msi_own_entry(HKEY root, const char *code, const char *self, const char *tool)
 {
     HKEY k, n; char sub[64], name[300], cmd[MAX_PATH * 2 + 80]; BYTE *v; DWORD i, cn, cb, ty, one = 1, sys = 0; int had;
-    lstrcpynA(sub, code, 40); lstrcatA(sub, ".REX");
+    rex_strlcpy(sub, code, 40); lstrcatA(sub, ".REX");
     had = RegOpenKeyExA(root, sub, 0, KEY_READ, &n) == ERROR_SUCCESS; if (had) RegCloseKey(n);
     if (RegOpenKeyExA(root, code, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) return 0;
     cb = sizeof sys; if (RegQueryValueExA(k, "SystemComponent", NULL, &ty, (BYTE *)&sys, &cb) == ERROR_SUCCESS && sys && !had) { RegCloseKey(k); return 0; }     /* hidden by its maker */
@@ -3788,6 +3808,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
         if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
             if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
+            /* Windows NT 3.x, and .CMD files on 95, 98 and ME: RetroExtender's interpreter, which knows today's scripts and has what they call
+             * prepared (rexcore.c, shell_line) */
+            rex_path_join(instdir, "CMD\\RXCMD.EXE", sh, MAX_PATH);
+            if ((!(GetVersion() & 0x80000000UL) ? LOBYTE(LOWORD(GetVersion())) == 3 : !lstrcmpiA(target + n - 4, ".cmd")) && GetFileAttributesA(sh) != 0xFFFFFFFFUL && !(GetEnvironmentVariableA("REX_CMD", bc, 8) == 1 && bc[0] == '0')) {
+                wsprintfA(bc, "/c \"\"%s\"%s%s\"", target, *args ? " " : "", args);
+                rex_strlcpy(target, sh, MAX_PATH); args = bc;
+                ldr_trace("REXLDR batch file -> RetroExtender's command interpreter", bc, 0, 0);
+                goto shell_ready;
+            }
             if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
             { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
             wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
@@ -3797,6 +3826,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             return 0;
         }
     }
+shell_ready:
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where
          * there is one, else ReactOS's in MSI\ through RetroExtender

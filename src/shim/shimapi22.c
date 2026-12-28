@@ -546,12 +546,41 @@ static int erase22(UINT m, WPARAM w)
  * (measured on NT 3.1: HxD's toolbars, Delphi's Toolbar2000, draw into a
  * memory DC when they change size and copy that; the menu bar stayed empty
  * after the window was maximized).  A window of the sender's own thread gets
- * the message directly, as SendMessage does on later systems. */
+ * the message directly, as SendMessage does on later systems.
+ * WM_ERASEBKGND the same way: the DC arrives, but as another handle, made by
+ * the server for the same bitmap.  Where that is one of REXSHIM's DIB sections
+ * (shimapi17.c) it is not known by that handle, and what the window painted
+ * never came into the section's bits (measured on NT 3.1: a control paints
+ * into a memory DC and has its parent erase that first - black corners round
+ * the buttons and black lines along the progress bar of Google's updater). */
+/* The dialog's own procedure, asked without DefDlgProc: that is the server's on NT 3.1, and the DC it brings is another one.
+ * 1: it painted.  (From shimapi80.c, too: a procedure put before DefDlgProc hands the message on with CallWindowProc.) */
+int rexsh_dlgerase(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
+{
+    char c[16]; DWORD v = GetVersion(); LONG d; BOOL k;
+    if ((m != WM_ERASEBKGND && m != WM_ICONERASEBKGND) || !w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    if (!GetClassNameA(h, c, sizeof c) || lstrcmpA(c, "#32770") || GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId()) return 0;
+    d = IsWindowUnicode(h) ? GetWindowLongW(h, 4) : GetWindowLongA(h, 4);          /* DWL_DLGPROC */
+    if (!d || (ULONG_PTR)d >= 0xFFFF0000UL) d = IsWindowUnicode(h) ? GetWindowLongA(h, 4) : GetWindowLongW(h, 4);
+    if (!d || (ULONG_PTR)d >= 0xFFFF0000UL) return 0;
+    k = ((DLGPROC)(LONG_PTR)d)(h, m, w, l);
+    if (!k) return 0;                                    /* (DefDlgProc fills with the dialog's brush: it asks once more) */
+    *r = (LRESULT)k;
+    return 1;
+}
+int rexsh_sysproc(ULONG_PTR a);                                     /* shimapi80.c */
 static int paint22(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r)
 {
     DWORD v = GetVersion(); LONG p;
-    if (m != WM_PAINT || !w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
+    if ((m != WM_PAINT && m != WM_ERASEBKGND && m != WM_ICONERASEBKGND) || !w || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     if (!IsWindow(h) || GetWindowThreadProcessId(h, NULL) != GetCurrentThreadId()) return 0;
+    if (m != WM_PAINT) {                                 /* in the window's own character set: the other gives a handle that leads through the server */
+        wide = IsWindowUnicode(h); p = wide ? GetWindowLongW(h, -4) : GetWindowLongA(h, -4);
+        if (!p) return 0;
+        if ((ULONG_PTR)p >= 0xFFFF0000UL || rexsh_sysproc((ULONG_PTR)p)) return rexsh_dlgerase(h, m, w, l, r);      /* a window of the system's: its way */
+        *r = ((WNDPROC)(LONG_PTR)p)(h, m, w, l);
+        return 1;
+    }
     p = wide ? GetWindowLongW(h, -4) : GetWindowLongA(h, -4);      /* GWL_WNDPROC */
     if (!p) return 0;
     *r = wide ? CallWindowProcW((WNDPROC)(LONG_PTR)p, h, m, w, l) : CallWindowProcA((WNDPROC)(LONG_PTR)p, h, m, w, l);
@@ -588,8 +617,8 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
-    if (m == WM_PAINT && paint22(h, m, w, l, 0, &r)) return r;
     sv = erase22(m, w);
+    if (paint22(h, m, w, l, 0, &r)) { if (sv) RestoreDC((HDC)w, sv); return r; }
     r = SendMessageA(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
@@ -662,8 +691,8 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
-    if (m == WM_PAINT && paint22(h, m, w, l, 1, &r)) return r;
     sv = erase22(m, w);
+    if (paint22(h, m, w, l, 1, &r)) { if (sv) RestoreDC((HDC)w, sv); return r; }
     r = SendMessageW(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;

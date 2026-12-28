@@ -36,6 +36,7 @@ int main(int argc, char **argv)
     h = CreateWindowA("STATIC", "proptst", WS_POPUP, 0, 0, 10, 10, NULL, NULL, GetModuleHandleA(NULL), NULL); a = GlobalAddAtomA("RexPropAtom");
     SetPropW(h, L"RexPropWide", (HANDLE)0x1234); SetPropA(h, "RexPropAnsi", (HANDLE)0x5678); SetPropA(h, (LPCSTR)(ULONG_PTR)a, (HANDLE)0x9ABC); SetPropA(h, (LPCSTR)77, (HANDLE)0x77);
     is("own: by name", GetPropW(h, L"RexPropWide"), 0x1234); is("own: by atom", GetPropA(h, (LPCSTR)(ULONG_PTR)a), 0x9ABC);
+    is("own: set by name, got by its global atom", GetPropW(h, (LPCWSTR)(ULONG_PTR)GlobalFindAtomA("RexPropWide")), 0x1234); is("own: set by atom, got by name", GetPropW(h, L"RexPropAtom"), 0x9ABC);
     start(h, 1);
     SetPropW(h, L"RexPropWide", (HANDLE)0x4321); is("own: RemoveProp", RemovePropA(h, "RexPropAnsi"), 0x5678); start(h, 2);
     printf("  what EnumProps shows:\n"); EnumPropsA(h, each); is("own: three properties are left", (HANDLE)seen, 3); is("own: none with a name of REX's", (HANDLE)odd, 0);

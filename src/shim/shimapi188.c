@@ -13,9 +13,14 @@
  * Firefox 115's main window they got Firefox's own pointer instead, walked it
  * as that list and faulted.  Later Windows make both from the global table.
  *
- * On NT 3.x an atom from C000h on is therefore given to the system as a string
- * made of its number, so every name comes from the one local table.  Smaller
- * numbers cannot be mistaken and stay.
+ * On NT 3.x a global atom is therefore given to the system as its name, so
+ * every name comes from the one local table and a property set under a string is
+ * found under the string's global atom, as on later Windows.  (COMCTL32 5.81
+ * itself does that: SetProp "CC32SubclassInfo", GetProp with the atom.  It did
+ * not find what it had set, and every window it subclassed was given to
+ * DefWindowProc: wizards had no Back and Next - seen with VMware 1.0 on NT
+ * 3.51.)  A number without a name becomes a string made of the number.
+ * Numbers below C000h cannot be mistaken and stay.
  *
  * Another process has a local table of its own and found no property by its name
  * (src/test/proptst.c).  Chrome 159 sets "Chrome.WindowTranslucent" in the
@@ -46,6 +51,7 @@ static LPCWSTR keyw188(LPCWSTR n, WCHAR *b)
 {
     static const WCHAR P[] = L"#RexAtom"; int i, k;
     if (!atom188(n)) return n;
+    if (GlobalGetAtomNameW((ATOM)(ULONG_PTR)n, b, 256) && b[0]) return b;
     for (i = 0; P[i]; i++) b[i] = P[i];
     for (k = 12; k >= 0; k -= 4) b[i++] = (WCHAR)L"0123456789ABCDEF"[((ULONG_PTR)n >> k) & 15];
     b[i] = 0;
@@ -53,10 +59,9 @@ static LPCWSTR keyw188(LPCWSTR n, WCHAR *b)
 }
 static LPCSTR keya188(LPCSTR n, char *b)
 {
-    WCHAR w[16]; int i;
+    WCHAR w[260];
     if (!atom188(n)) return n;
-    keyw188((LPCWSTR)n, w);
-    for (i = 0; (b[i] = (char)w[i]) != 0; i++) ;
+    b[0] = 0; WideCharToMultiByte(CP_ACP, 0, keyw188((LPCWSTR)n, w), -1, b, 2 * 256, NULL, NULL); b[2 * 256 - 1] = 0;
     return b;
 }
 /* the second entry's number for a name or an atom: 0 = none.  make: the name gets into the global table */
@@ -91,12 +96,12 @@ static HANDLE other188(HWND h, const void *n, int wide, HANDLE got)
     t = twin188(n, wide, 0);
     return t ? GetPropW(h, NUM188(t)) : NULL;
 }
-REXAPI BOOL   WINAPI rex_SetPropW(HWND h, LPCWSTR n, HANDLE v) { WCHAR b[16]; BOOL r = SetPropW(h, keyw188(n, b), v); if (r) set188(h, n, 1, v); return r; }
-REXAPI BOOL   WINAPI rex_SetPropA(HWND h, LPCSTR n, HANDLE v)  { char b[16];  BOOL r = SetPropA(h, keya188(n, b), v); if (r) set188(h, n, 0, v); return r; }
-REXAPI HANDLE WINAPI rex_GetPropW(HWND h, LPCWSTR n)    { WCHAR b[16]; return other188(h, n, 1, GetPropW(h, keyw188(n, b))); }
-REXAPI HANDLE WINAPI rex_GetPropA(HWND h, LPCSTR n)     { char b[16];  return other188(h, n, 0, GetPropA(h, keya188(n, b))); }
-REXAPI HANDLE WINAPI rex_RemovePropW(HWND h, LPCWSTR n) { WCHAR b[16]; HANDLE r = RemovePropW(h, keyw188(n, b)); drop188(h, n, 1); return r; }
-REXAPI HANDLE WINAPI rex_RemovePropA(HWND h, LPCSTR n)  { char b[16];  HANDLE r = RemovePropA(h, keya188(n, b)); drop188(h, n, 0); return r; }
+REXAPI BOOL   WINAPI rex_SetPropW(HWND h, LPCWSTR n, HANDLE v) { WCHAR b[260]; BOOL r = SetPropW(h, keyw188(n, b), v); if (r) set188(h, n, 1, v); return r; }
+REXAPI BOOL   WINAPI rex_SetPropA(HWND h, LPCSTR n, HANDLE v)  { char b[2 * 256];  BOOL r = SetPropA(h, keya188(n, b), v); if (r) set188(h, n, 0, v); return r; }
+REXAPI HANDLE WINAPI rex_GetPropW(HWND h, LPCWSTR n)    { WCHAR b[260]; return other188(h, n, 1, GetPropW(h, keyw188(n, b))); }
+REXAPI HANDLE WINAPI rex_GetPropA(HWND h, LPCSTR n)     { char b[2 * 256];  return other188(h, n, 0, GetPropA(h, keya188(n, b))); }
+REXAPI HANDLE WINAPI rex_RemovePropW(HWND h, LPCWSTR n) { WCHAR b[260]; HANDLE r = RemovePropW(h, keyw188(n, b)); drop188(h, n, 1); return r; }
+REXAPI HANDLE WINAPI rex_RemovePropA(HWND h, LPCSTR n)  { char b[2 * 256];  HANDLE r = RemovePropA(h, keya188(n, b)); drop188(h, n, 0); return r; }
 
 /* EnumProps: without the second entries, atoms with their number */
 typedef struct { void *fn; LPARAM lp; int ex, wide; } EN188;

@@ -2,7 +2,7 @@
 # mkwine.sh - build runtime DLLs of runtime/rosrt/ from Wine's sources
 # by the Retro Driver Consortium (initial development: ages2001)
 #
-#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...; rexnls; rxrpcss)
+#   tools/mkwine.sh MODULE...            (gdiplus, msi, mspatcha, msvcrt, riched20, windowscodecs; DirectShow: quartz, devenum, msdmo, qedit ...; rexnls; rxrpcss; prog_cmd, prog_findstr ... for runtime/cmd)
 #   RN_TRACE=1 tools/mkwine.sh MODULE    with Wine's TRACE lines (REX_TRACE and REX_WINETRACE=1)
 #
 # runtime/rosrt/ has the DLLs a Windows before 2000 / XP lacks, from ReactOS
@@ -24,7 +24,7 @@ CPU="${CPU--march=i586 -mtune=generic}"
 G="$HERE/src/wine"
 W="$SRC/wine-$WV"
 mkdir -p "$SRC"
-NEED=""; for M in "$@"; do case "$M" in rxrpcss|*.tlb) continue;; esac; [ "$M" != rxstg ] || { M=ole32; [ -d "$W/dlls/coml2" ] || NEED=1; }; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
+NEED=""; for M in "$@"; do case "$M" in rxrpcss|*.tlb|prog_*) continue;; esac; [ "$M" != rxstg ] || { M=ole32; [ -d "$W/dlls/coml2" ] || NEED=1; }; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
 if [ -n "$NEED" ] || [ ! -d "$W/libs/musl" ]; then
     [ -s "$SRC/wine-$WV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/wine-$WV.tar.xz" "https://dl.winehq.org/wine/source/${WV%.*}.0/wine-$WV.tar.xz"
     tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/nls" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
@@ -224,6 +224,25 @@ mkstg() {
         -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxstg.map" -s -lole32 -loleaut32 -luuid -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
     ls -l "$OUT/rxstg.dll"
 }
+# prog_NAME: a program of the command line (Wine's programs/NAME): runtime/cmd/x86, CMD.EXE as RXCMD.EXE
+mkprog() {
+    local n="$1" d="$B/prog_$1" o="${OUTCMD:-$HERE/runtime/cmd/x86}" f="$FL -DWDLL=\"$1\"" s O="" L x
+    [ -s "$SRC/programs/wine-$WV/programs/$n/Makefile.in" ] || { mkdir -p "$SRC/programs"; tar -C "$SRC/programs" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/programs/$n"; }
+    mkdir -p "$d" "$o"; [ ! -d "$d/s" ] || find "$d/s" -type f -delete
+    mkdir -p "$d/s"; find "$SRC/programs/wine-$WV/programs/$n" -maxdepth 1 -type f -exec cp {} "$d/s/" \;
+    sed -i '/DebugInfo->Spare\[0\] *=/d' "$d/s"/*.c
+    [ ! -f "$G/prog_$n.patch" ] || (cd "$d/s" && patch -s -p1 < "$G/prog_$n.patch")
+    for s in "$d/s"/*.c "$G/prog_${n}"_*.c; do [ -f "$s" ] || continue; x="$d/$(basename "$s" .c).o"; compile $f -include "$G/wprog.h" -I"$d/s" $WINC -o "$x" "$s"; O="$O $x"; done
+    for s in "$d/s"/*.rc; do [ -f "$s" ] || continue; x="$d/$(basename "$s" .rc).res.o"; (cd "$d/s" && "$T-windres" --preprocessor-arg=-w -I . -I "$GEN" -I "$W/include" -O coff -o "$x" "$s"); O="$O $x"; done
+    compile $f $WINC -o "$d/wdbg.o" "$G/wdbg.c"; compile $f $WINC -o "$d/wprog.o" "$G/wprog.c"; "$T-gcc" -c $CPU -O2 -Wall -fno-builtin -o "$d/wcrt.o" "$G/wcrt.c"
+    for s in exception setjmp; do compile $f $WINC -o "$d/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    "$T-ar" rc "$d/libwx.a" "$d"/we_*.o "$d/wcrt.o"
+    L="$(sed -n 's/^\(DELAY\)\{0,1\}IMPORTS *= *//p' "$d/s/Makefile.in" | tr ' ' '\n' | grep -v '^$\|^kernelbase$\|^msvcrt\|^ntdll$' | sed 's/^/-l/' | tr '\n' ' ')"
+    x="$n"; [ "$n" != cmd ] || x=rxcmd
+    "$T-gcc" -nostdlib -mconsole -o "$o/$x.exe" $O "$d/wprog.o" "$d/wdbg.o" -Wl,--start-group "$d/libwx.a" $L -Wl,--end-group -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" $MUSL "$CRT" -lgcc \
+        -Wl,-e,_prog_entry -Wl,--subsystem,console:3.10 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/$n.map" -s
+    ls -l "$o/$x.exe"
+}
 # a type library by itself (dlls/mshtml.tlb)
 mktlb() {
     local n="${1%.tlb}"
@@ -237,7 +256,7 @@ for M in "$@"; do
     if [ "$M" = rexnls ]; then mknls; continue; fi
     if [ "$M" = rxrpcss ]; then mkrpcss; continue; fi
     if [ "$M" = rxstg ]; then mkstg; continue; fi
-    case "$M" in *.tlb) mktlb "$M"; continue;; esac
+    case "$M" in *.tlb) mktlb "$M"; continue;; prog_*) mkprog "${M#prog_}"; continue;; esac
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete
         mkdir -p "$N"

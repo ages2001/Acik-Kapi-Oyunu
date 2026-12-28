@@ -31,6 +31,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 int rexsh_cc6(void);                                             /* shimapi74.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -132,9 +133,9 @@ static LRESULT CALLBACK par331(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_DESTROY) EnumChildWindows(h, drop331, 0);
     if (m == WM_NCDESTROY) {
         if ((WNDPROC)GetWindowLongPtrA(h, GWLP_WNDPROC) == par331 || (WNDPROC)GetWindowLongPtrW(h, GWLP_WNDPROC) == par331) { if (wide) SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)old); else SetWindowLongPtrA(h, GWLP_WNDPROC, (LONG_PTR)old); RemovePropA(h, P_OLD); }
-        return wide ? CallWindowProcW(old, h, m, w, l) : CallWindowProcA(old, h, m, w, l);
+        return wide ? rex_CallWindowProcW(old, h, m, w, l) : rex_CallWindowProcA(old, h, m, w, l);
     }
-    r = wide ? CallWindowProcW(old, h, m, w, l) : CallWindowProcA(old, h, m, w, l);
+    r = wide ? rex_CallWindowProcW(old, h, m, w, l) : rex_CallWindowProcA(old, h, m, w, l);
     if (r && (m == WM_CTLCOLOREDIT || m == WM_CTLCOLORSTATIC) && edit331((HWND)l) && GetParent((HWND)l) == h) r = (LRESULT)shift331(h, (HWND)l, (HDC)w, (HBRUSH)r);
     return r;
 }

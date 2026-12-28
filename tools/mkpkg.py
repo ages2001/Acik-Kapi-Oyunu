@@ -382,6 +382,17 @@ def main(argv):
             md = os.path.join(out, "MSI")
             os.makedirs(md, exist_ok=True)
             shutil.copy(os.path.join(rosrt, "msiexec.exe"), os.path.join(md, "MSIEXEC.EXE"))
+        # the command interpreter for systems whose CMD.EXE knows no script of today, and what scripts call
+        # (REXCORE starts CMD\RXCMD.EXE there, shell_line; tools/mkwine.sh prog_cmd ...)
+        cm = os.path.join(rosrt, "..", "cmd")
+        if base.upper() == "REX":
+            if not os.path.exists(os.path.join(cm, "x86", "rxcmd.exe")):
+                sys.exit("mkpkg: runtime/cmd/x86/rxcmd.exe is missing")
+            md = os.path.join(out, "CMD")
+            os.makedirs(md, exist_ok=True)
+            for f in os.listdir(os.path.join(cm, "x86")):
+                shutil.copy(os.path.join(cm, "x86", f), os.path.join(md, f.upper()))
+            shutil.copy(os.path.join(cm, "SOURCES.TXT"), os.path.join(md, "SOURCES.TXT"))
         for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
                 shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, ROSRT_83.get(dll, dll).upper()))

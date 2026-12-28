@@ -101,6 +101,7 @@ static int system80(ULONG_PTR a)
     f[n] = 0;
     return !lstrcmpiA(f, s);
 }
+int rexsh_sysproc(ULONG_PTR a) { return system80(a); }              /* shimapi22.c */
 
 /* WM_PAINT's DC on its way through CallWindowProc, one per thread that paints */
 static struct { HWND h; HDC dc; DWORD tid; } g_pdc80[8];
@@ -195,10 +196,12 @@ static void *dibmsg80(UINT m, WPARAM w)
 {
     return w && (m == WM_ERASEBKGND || m == WM_PAINT || m == 0x0317 || m == 0x0318 || m == WM_ICONERASEBKGND) ? rexsh_dib_pre((HDC)w) : NULL;
 }
+int rexsh_dlgerase(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi22.c: a dialog paints into the DC that was sent */
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8;
     p = again80(p);
+    if ((m == WM_ERASEBKGND || m == WM_ICONERASEBKGND) && w && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && rexsh_dlgerase(h, m, w, l, &r)) return r;
     if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {
         lock80();
         for (i = 0; i < 8 && g_pdc80[i].h; i++) ;
