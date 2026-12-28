@@ -368,14 +368,15 @@ K(void, IofCompleteRequest, IRP *i, CCHAR boost)
         IO_STACK_LOCATION *s = i->Tail.Overlay.CurrentStackLocation; UCHAR c = s->Control; i->CurrentLocation++; i->Tail.Overlay.CurrentStackLocation++; i->PendingReturned = !!(c & SL_PENDING_RETURNED);
         if (s->CompletionRoutine && (((i->IoStatus.Status >= 0) && (c & SL_INVOKE_ON_SUCCESS)) || ((i->IoStatus.Status < 0) && (c & SL_INVOKE_ON_ERROR)) || (i->Cancel && (c & SL_INVOKE_ON_CANCEL)))) { NTSTATUS r = s->CompletionRoutine(i->CurrentLocation <= i->StackCount ? i->Tail.Overlay.CurrentStackLocation->DeviceObject : 0, i, s->Context); if (r == STATUS_MORE_PROCESSING_REQUIRED) return; }
     }
-    if (i->UserIosb && !IRPX(i)[0]) *i->UserIosb = i->IoStatus; if (i->UserEvent) k_KeSetEvent(i->UserEvent, 0, 0); IRPX(i)[1] = 1; if (IRPX(i)[0]) SetEvent((HANDLE)IRPX(i)[0]);
+    if (i->UserIosb && !IRPX(i)[0]) *i->UserIosb = i->IoStatus; if (i->UserEvent) k_KeSetEvent(i->UserEvent, 0, 0); dl(); IRPX(i)[1] = 1; if (IRPX(i)[0]) SetEvent((HANDLE)IRPX(i)[0]); du();
 } KA(IoCompleteRequest, IofCompleteRequest);
 K(BOOLEAN, IoCancelIrp, IRP *i) { KIRQL o; PDRIVER_CANCEL f; k_IoAcquireCancelSpinLock(&o); i->Cancel = 1; f = InterlockedExchangePointer((void**)&i->CancelRoutine, 0); if (!f) { k_IoReleaseCancelSpinLock(o); return 0; } i->CancelIrql = o; f(i->Tail.Overlay.CurrentStackLocation->DeviceObject, i); return 1; }
 NTSTATUS irp_run(DEVICE_OBJECT *d, IRP *i, HANDLE pipe)         /* a request of a program: given to the driver, waited for */
 {
-    NTSTATUS st; IRPX(i)[0] = (u64)CreateEventW(0, 1, 0, 0); if (!d->DriverObject) return STATUS_DELETE_PENDING; st = k_IofCallDriver(d, i);
+    NTSTATUS st; if (!d->DriverObject) return STATUS_DELETE_PENDING; st = k_IofCallDriver(d, i);
     if (st == STATUS_PENDING || !IRPX(i)[1]) { if (st != STATUS_PENDING) { say("DRIVER %S returned %x without completing the request", svc, st); return st < 0 ? st : STATUS_UNSUCCESSFUL; }
-        while (WaitForSingleObject((HANDLE)IRPX(i)[0], 100)) { u32 n; if (pipe && !PeekNamedPipe(pipe, 0, 0, 0, &n, 0)) { k_IoCancelIrp(i); pipe = 0; } } }
+        dl(); if (!IRPX(i)[1]) IRPX(i)[0] = (u64)CreateEventW(0, 1, 0, 0); du();        /* (only for a request that waits) */
+        while (IRPX(i)[0] && WaitForSingleObject((HANDLE)IRPX(i)[0], 100)) { u32 n; if (pipe && !PeekNamedPipe(pipe, 0, 0, 0, &n, 0)) { k_IoCancelIrp(i); pipe = 0; } } }
     return i->IoStatus.Status;
 }
 K(NTSTATUS, invalid, DEVICE_OBJECT *d, IRP *i) { (void)d; if (i->Tail.Overlay.CurrentStackLocation->MajorFunction == IRP_MJ_CLEANUP || i->Tail.Overlay.CurrentStackLocation->MajorFunction == IRP_MJ_CLOSE) i->IoStatus.Status = 0; else i->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST; i->IoStatus.Information = 0; { NTSTATUS st = i->IoStatus.Status; k_IofCompleteRequest(i, 0); return st; } } static const KSYM e_inv __attribute__((section(".ktab$m"), used)) = { "+invalid", (void*)k_invalid };

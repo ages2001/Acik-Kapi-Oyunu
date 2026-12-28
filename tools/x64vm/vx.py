@@ -168,6 +168,7 @@ def run(n, a, more=False):
         kill(n); r = rd(n) + '/run.qcow2'
         over(r, D + '/base.qcow2', 'qcow2')
         if cfg(n).get('d'): over(rd(n) + '/rund.qcow2', D + '/based.qcow2', 'qcow2')
+        f = open(D + '/job.raw', 'r+b'); f.write(b'RJOB' + struct.pack('<I', int(open(D + '/seq0').read()))); f.seek(8192); f.write(bytes(512)); f.close()      # (the number the saved agent knows: else it does the last job of the run before once more)
         start(n, r, ['-incoming', 'exec:gzip -dc %s/state.gz' % D]); t = time.time()
         while time.time() - t < 240:                                        # the state was saved from a stopped machine: it has to be started when it is all there
             st = qmp(n, 'hmp', 'info status')

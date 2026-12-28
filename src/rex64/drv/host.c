@@ -234,6 +234,11 @@ static HANDLE pipe(const WCHAR *pre, const WCHAR *name)
 }
 static int get(HANDLE h, void *p, u32 n) { u32 k; while (n) { if (!ReadFile(h, p, n, &k, 0) || !k) return 0; p = (u8*)p + k; n -= k; } return 1; }
 static int put(HANDLE h, const void *p, u32 n) { u32 k; while (n) { if (!WriteFile(h, p, n > 32768 ? 32768 : n, &k, 0) || !k) return 0; p = (u8*)p + k; n -= k; } return 1; }
+/* a small request comes in one piece, a small answer goes in one */
+typedef struct { u8 b[4096]; u32 n, at; } PRE;
+static int first(HANDLE h, DVREQ *q, PRE *p) { u32 k; p->n = p->at = 0; while (p->n < sizeof *q) { if (!ReadFile(h, p->b + p->n, sizeof p->b - p->n, &k, 0) || !k) return 0; p->n += k; } memcpy(q, p->b, sizeof *q); p->at = sizeof *q; return 1; }
+static int more(HANDLE h, PRE *p, u8 *d, u32 n) { u32 k = p->n - p->at; if (k > n) k = n; memcpy(d, p->b + p->at, k); p->at += k; return get(h, d + k, n - k); }
+static int answer(HANDLE h, DVREP *r, u8 *out) { u8 b[2048]; if (sizeof *r + r->out > sizeof b) return put(h, r, sizeof *r) && put(h, out, r->out); memcpy(b, r, sizeof *r); memcpy(b + sizeof *r, out, r->out); return put(h, b, sizeof *r + r->out); }
 typedef struct { IRP irp; IO_STACK_LOCATION st[9]; HANDLE ev; volatile LONG done; } RIRP;
 extern IRP *irp_new(CCHAR n); extern void irp_free(IRP *i); extern NTSTATUS irp_run(DEVICE_OBJECT *d, IRP *i, HANDLE pipe);
 static NTSTATUS major(DEVICE_OBJECT *d, FILE_OBJECT *f, u32 mj, HANDLE h, DVREQ *q, u8 *in, u8 *out, u64 *info)
@@ -257,12 +262,12 @@ static NTSTATUS major(DEVICE_OBJECT *d, FILE_OBJECT *f, u32 mj, HANDLE h, DVREQ 
 }
 static u32 __stdcall serve(void *x)                             /* one open device */
 {
-    void **a = x; HANDLE h = a[0]; LINK *l = a[1]; DVREQ q; DVREP r; FILE_OBJECT *f = zalloc(sizeof *f + 64); HT *t = ht(); int opened = 0; DEVICE_OBJECT *d = l->dev; zfree(a);
+    void **a = x; HANDLE h = a[0]; LINK *l = a[1]; DVREQ q; DVREP r; FILE_OBJECT *f = zalloc(sizeof *f + 64); HT *t = ht(); int opened = 0; DEVICE_OBJECT *d = l->dev; PRE pre; zfree(a);
     f->Type = 5; f->Size = sizeof *f; f->DeviceObject = d;
-    while (get(h, &q, sizeof q) && q.magic == DV_MAGIC && q.in <= DV_MAX && q.out <= DV_MAX && q.outin <= q.out) {
+    while (first(h, &q, &pre) && q.magic == DV_MAGIC && q.in <= DV_MAX && q.out <= DV_MAX && q.outin <= q.out) {
         u8 *in, *out; u32 n = q.in > q.out ? q.in : q.out; memset(&r, 0, sizeof r); r.magic = DV_MAGIC; t->pid = q.pid; t->ctid = q.tid;
         in = zalloc((q.same ? n : q.in) + 32); out = q.same ? in : zalloc(q.out + 32); if (!in || !out) break;
-        if (!get(h, in, q.in) || !get(h, out, q.same ? 0 : q.outin)) break;
+        if (!more(h, &pre, in, q.in) || !more(h, &pre, out, q.same ? 0 : q.outin)) break;
         if (l->gone || stopping) r.status = STATUS_DELETE_PENDING;
         else switch (q.op) {
         case DV_CREATE: if (q.in) { f->FileName.Buffer = zalloc(q.in + 2); memcpy(f->FileName.Buffer, in, q.in); f->FileName.Length = f->FileName.MaximumLength = (USHORT)q.in; }
@@ -273,7 +278,7 @@ static u32 __stdcall serve(void *x)                             /* one open devi
         case DV_FLUSH: r.status = major(d, f, IRP_MJ_FLUSH_BUFFERS, h, &q, in, out, &r.info); break;
         default: r.status = STATUS_INVALID_DEVICE_REQUEST;
         }
-        if (!put(h, &r, sizeof r) || !put(h, out, r.out)) { zfree(in); if (!q.same) zfree(out); break; }
+        if (!answer(h, &r, out)) { zfree(in); if (!q.same) zfree(out); break; }
         zfree(in); if (!q.same) zfree(out); if (q.op == DV_CREATE && !opened) break;
     }
     if (opened) { u64 i; memset(&q, 0, sizeof q); major(d, f, IRP_MJ_CLEANUP, 0, &q, 0, 0, &i); major(d, f, IRP_MJ_CLOSE, 0, &q, 0, 0, &i); InterlockedDecrement(&d->ReferenceCount); }

@@ -57,7 +57,12 @@ static u32 talk(HANDLE h, int lock, DVREQ *q, const void *in, void *out, u64 *in
 {
     DVREP r; u32 st = 0xC000009Du; q->magic = DV_MAGIC; q->pid = GetCurrentProcessId(); q->tid = GetCurrentThreadId(); *info = 0; if (q->in > DV_MAX || q->out > DV_MAX) return 0xC000009Au;
     if (lock >= 0) EnterCriticalSection(&pcs[lock]);
-    if (wr(h, q, sizeof *q) && wr(h, in, q->in) && (q->same || wr(h, out, q->outin)) && rd(h, &r, sizeof r) && r.magic == DV_MAGIC && r.out <= q->out && rd(h, out, r.out)) { st = r.status; *info = r.info; }
+{   /* small ones go in one piece each way: a request then costs one change of the process there and one back */
+        u8 b[4096 + 16]; u32 n = sizeof *q, k; int ok; DWORD g = 0; xcpy(b, q, n); r.out = 0;
+        if (n + q->in + (q->same ? 0 : q->outin) <= 4096) { xcpy(b + n, in, q->in); n += q->in; if (!q->same) { xcpy(b + n, out, q->outin); n += q->outin; } ok = wr(h, b, n); } else ok = wr(h, b, n) && wr(h, in, q->in) && (q->same || wr(h, out, q->outin));
+        for (n = 0; ok && n < sizeof r; n += g) ok = ReadFile(h, b + n, 4096 - n, &g, 0) && g;
+        if (ok) { xcpy(&r, b, sizeof r); if (r.magic == DV_MAGIC && r.out <= q->out) { k = n - sizeof r; if (k > r.out) k = r.out; xcpy(out, b + sizeof r, k); if (rd(h, (u8*)out + k, r.out - k)) { st = r.status; *info = r.info; } } }
+    }
     if (lock >= 0) LeaveCriticalSection(&pcs[lock]); return st;
 }
 static void up(WCHAR *d, const WCHAR *s, u32 max) { u32 n = wlen(d); for (; *s && n < max - 1; s++) d[n++] = *s >= 'a' && *s <= 'z' ? *s - 32 : *s == '\\' ? '/' : *s; d[n] = 0; }
