@@ -15,8 +15,45 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      wcex.lpszMenuName   = NULL;
      wcex.lpszClassName  = L"HH SizeBar";
      wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
-@@ -1080,21 +1080,18 @@
+@@ -1078,23 +1078,56 @@
+     pButtons[dwIndex].iString = 0;
+ }
  
++/* RetroExtender: where the common controls have Microsoft's pictures (16 colours; REXSHIM takes them from the machine's own
++ * COMCTL32.DLL), back, forward, properties and print are those */
++static void TB_SystemPictures(HIMAGELIST images)
++{
++    static const struct { int id, index, slot; } pics[] =
++    {
++        { 131 /* IDB_HIST_LARGE */, HIST_BACK, HHTB_BACK }, { 131, HIST_FORWARD, HHTB_FORWARD },
++        { 121 /* IDB_STD_LARGE */, STD_PROPERTIES, HHTB_OPTIONS }, { 121, STD_PRINT, HHTB_PRINT },
++    };
++    HMODULE controls = GetModuleHandleW(L"comctl32.dll");
++    int i;
++
++    for (i = 0; controls && i < ARRAY_SIZE(pics); i++)
++    {
++        HBITMAP bmp = LoadImageW(controls, MAKEINTRESOURCEW(pics[i].id), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
++        BITMAP info;
++
++        if (!bmp) continue;
++        if (GetObjectW(bmp, sizeof(info), &info) && info.bmBitsPixel <= 8 && info.bmHeight == 24)
++        {
++            HIMAGELIST set = ImageList_Create(24, 24, ILC_COLOR32 | ILC_MASK, 16, 1);
++            HICON icon;
++
++            ImageList_AddMasked(set, bmp, GetSysColor(COLOR_BTNFACE));
++            if ((icon = ImageList_GetIcon(set, pics[i].index, ILD_NORMAL)))
++            {
++                ImageList_ReplaceIcon(images, pics[i].slot, icon);
++                DestroyIcon(icon);
++            }
++            ImageList_Destroy(set);
++        }
++        DeleteObject(bmp);
++    }
++}
++
  static void TB_AddButtonsFromFlags(HHInfo *pHHInfo, TBBUTTON *pButtons, DWORD dwButtonFlags, LPDWORD pdwNumButtons)
  {
 -    int nHistBitmaps = 0, nStdBitmaps = 0, nHHBitmaps = 0;
@@ -41,12 +78,13 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
 +        images = ImageList_Create(24, 24, ILC_COLOR32 | ILC_MASK, HHTB_PRINT + 1, 1);
 +        ImageList_AddMasked(images, bmp, RGB(255, 0, 255));
 +        DeleteObject(bmp);
++        TB_SystemPictures(images);
 +    }
 +    SendMessageW(hToolbar, TB_SETIMAGELIST, 0, (LPARAM)images);
  
      *pdwNumButtons = 0;
  
-@@ -1108,8 +1105,8 @@
+@@ -1108,8 +1141,8 @@
  
      if (dwButtonFlags & HHWIN_BUTTON_EXPAND)
      {
@@ -57,7 +95,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
  
          if (pHHInfo->WinType.fNotExpanded)
              pButtons[1].fsState |= TBSTATE_HIDDEN;
-@@ -1118,28 +1115,28 @@
+@@ -1118,28 +1151,28 @@
      }
  
      if (dwButtonFlags & HHWIN_BUTTON_BACK)
@@ -94,7 +132,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
  }
  
  static BOOL HH_AddToolbar(HHInfo *pHHInfo)
-@@ -1349,9 +1346,9 @@
+@@ -1349,9 +1382,9 @@
          return FALSE;
      }
  
@@ -107,7 +145,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      SendMessageW(hWnd, TVM_SETIMAGELIST, TVSIL_NORMAL, (LPARAM)hImageList);
  
      info->contents.hImageList = hImageList;
-@@ -1584,7 +1581,7 @@
+@@ -1584,7 +1617,7 @@
      wcex.hInstance      = hhctrl_hinstance;
      wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
      wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
@@ -116,7 +154,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      wcex.lpszMenuName   = NULL;
      wcex.lpszClassName  = L"HH Popup";
      wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
-@@ -1780,7 +1777,7 @@
+@@ -1780,7 +1813,7 @@
      wcex.hInstance      = hhctrl_hinstance;
      wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
      wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
@@ -125,7 +163,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      wcex.lpszMenuName   = NULL;
      wcex.lpszClassName  = L"HH Parent";
      wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
-@@ -1834,6 +1831,18 @@
+@@ -1834,6 +1867,18 @@
  
      caption = info->WinType.pszCaption;
      if (!*caption) caption = info->pCHMInfo->defTitle;

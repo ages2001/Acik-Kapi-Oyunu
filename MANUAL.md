@@ -18,7 +18,7 @@ the `docs` folder.
 5. [Microsoft Store programs (.appx, .msix)](#5-microsoft-store-programs-appx-msix)
 6. [Choose the Windows version a program sees](#6-choose-the-windows-version-a-program-sees)
 7. [Programs with a driver of their own](#7-programs-with-a-driver-of-their-own)
-8. [Fonts of Windows 10 and 11](#8-fonts-of-windows-10-and-11)
+8. [Fonts and pictures of Windows](#8-fonts-and-pictures-of-windows)
 9. [Remove a program, or RetroExtender](#9-remove-a-program-or-retroextender)
 10. [When something does not work](#10-when-something-does-not-work)
 11. [For the command line](#11-for-the-command-line)
@@ -209,7 +209,7 @@ reports. If it cannot be asked for S.M.A.R.T. data, they say so.
 
 ---
 
-## 8. Fonts of Windows 10 and 11
+## 8. Fonts and pictures of Windows
 
 Newer programs ask for the font **Segoe UI**. Microsoft does not allow it to be
 passed on, so RetroExtender brings **RexUI**, a free font of the same widths
@@ -218,6 +218,13 @@ made from Microsoft's open *Selawik*. You need to do nothing.
 If you own a Windows 10 or 11, you may copy its `segoeui.ttf`, `segoeuib.ttf`,
 `segoeuil.ttf` and `seguisb.ttf` into `C:\REXAPPS\REX\REXFONTS`. RetroExtender
 is made to prefer them; this has not been tested yet.
+
+**Microsoft's own toolbar pictures:** cut, copy, paste, "parent folder" and the
+like come from Windows' file `COMCTL32.DLL`. Windows NT 3.1 has none, so
+RetroExtender shows Wine's pictures. If you own a Windows 98, 2000 or XP, copy
+its `COMCTL32.DLL` into `C:\REXAPPS\REX\ORIG`: programs show Microsoft's
+pictures from their next start on. The file is only read. (Seen on NT 3.1 with
+the file of Windows 98.)
 
 **More colours on Windows NT 3.1:** the standard VGA driver has 16 colours. A
 display driver with more colours (for example WINVBE by the same author) makes
