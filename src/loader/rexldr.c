@@ -379,6 +379,9 @@ static int ldr_lacks(const char *dll, const char *fn, void *ctx)
     /* (the runtime's OLE32 knows drops of OLE programs only; REXSHIM tells it, and File Manager's drops the target as well: shimapi93.c.
      * 7-Zip took no files any more on NT 3.1 since programs get that OLE32) */
     if (ex && fn[0] != '#' && rexh_dnd(fn) && !rex_stricmp(dll, "OLE32.DLL")) return 1;
+    /* type libraries of RetroExtender's web browser control (shimapi388.c): on 98 the control has the runtime's OLEAUT32, RXOLEAUT.DLL,
+     * and got Internet Explorer 4's library from the registry (measured: Java 8's set-up ended in MSHTML) */
+    if (ex && (!rex_stricmp(fn, "LoadRegTypeLib") || !strcmp(fn, "#162")) && (!rex_stricmp(dll, "OLEAUT32.DLL") || !rex_stricmp(dll, "RXOLEAUT.DLL")) && rexfix("LoadRegTypeLib")) return 1;
     if (!ex) return rexh_lacks(dll, fn, ctx);
     if (!rexpe_export_find(ex, fn, &fwd)) return 1;
     return fwd ? fwd_lacks(fwd, ctx) : 0;
