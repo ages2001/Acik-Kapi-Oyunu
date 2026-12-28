@@ -1187,6 +1187,13 @@ static int rosrt_there(const char *dir, const char *k, const char *rini)
     }
     return 0;
 }
+/* The program was prepared on another Windows (a disk two of them share).  What
+ * lies beside it from there is not looked for by the system's loader where the
+ * system has a DLL of the name - but was looked at when the imports were given
+ * out.  Measured: Falcon32.exe after NT 3.1 on NT 3.51: "CoInitializeEx could
+ * not be located in ole32.dll" - the OLE32.DLL beside it has it, NT 3.51's own
+ * has not. */
+static int g_othersys;
 static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, int is9x, const char *file)
 {
     char err[200];
@@ -1228,7 +1235,13 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 as[ik][0] = 0;
                 /* (not wanted, not there: the system is not asked for it - that means loading it, sixty DLLs at each start) */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) && !rosrt_there(dir, k, rini)) continue;
-                if (!rosrt_use((int)ik, k, rini, &old)) continue;
+                if (!rosrt_use((int)ik, k, rini, &old)) {
+                    if (g_othersys && file) {                    /* the copy the other Windows needed */
+                        rosrt_name(rini, k, s, MAX_PATH); rex_path_join(dir, s, d, MAX_PATH);
+                        if (has_rex_section(d) && !own_dll(dir, s, d)) { SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL); if (DeleteFileA(d)) ldr_trace("REXLDR: runtime DLL of the other system, this one has its own", d, 0, 0); }
+                    }
+                    continue;
+                }
                 rex_strlcpy(dn, k, 16);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one
@@ -2288,7 +2301,7 @@ static int prep_locked(const char *instdir, const char *arg)
         /* prepared on another system (a disk two Windows versions share):
          * the imports were redirected for that system's DLLs - the original
          * comes back and is prepared for this one */
-        if (restore_orig(backup, path, bdir)) ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0);
+        if (restore_orig(backup, path, bdir)) { ldr_trace("REXLDR prepares again for this system", path, (DWORD)tier, 0); g_othersys = 1; }
     }
     if (!renew && has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFF && older_than_shim(path, instdir)) {
         /* prepared by an older RetroExtender: functions REXSHIM has taken over
