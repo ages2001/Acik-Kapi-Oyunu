@@ -3595,7 +3595,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int rc = patch_one(target, twin, ini, instdir, twindir, force_core, auto_redir, uni_redir, tier, err, sizeof err);
         if (rc != REXPE_OK && rc != REXPE_ERR_NOTFOUND) {
             char m[300 + MAX_PATH];
+            DWORD sc, bs, fc = 1, tc; char rt[4];
             wsprintfA(m, "Could not prepare %s:\n%s\n(%s)", target, rexpe_strerror(rc), err);
+            if (rc == REXPE_ERR_WRITE) {                      /* the usual reason, in plain words (C runtime functions keep no Windows error) */
+                rt[0] = instdir[0]; rt[1] = ':'; rt[2] = '\\'; rt[3] = 0;
+                if (instdir[1] == ':' && GetDiskFreeSpaceA(rt, &sc, &bs, &fc, &tc) && (fc / 2) * ((sc * bs) / 512) < 40UL * 1024) wsprintfA(m, "There is not enough free space on drive %s to prepare\n%s.\n\nFree some space (at least 40 MB) and start the program again.", rt, target);
+            }
             die(m);
         }
         if (rc == REXPE_ERR_NOTFOUND)       /* nothing to redirect: run as-is */

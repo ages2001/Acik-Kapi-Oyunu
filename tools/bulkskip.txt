@@ -2203,7 +2203,6 @@ kernel32.dll   ExpungeConsoleCommandHistoryW                returns void
 kernel32.dll   ExtendVirtualBuffer                          no prototype in the headers
 kernel32.dll   FindActCtxSectionGuidWorker                  no prototype in the headers
 kernel32.dll   FindActCtxSectionStringWWorker               no prototype in the headers
-kernel32.dll   FormatApplicationUserModelId                 no prototype in the headers
 kernel32.dll   FreeMemoryJobObject                          no prototype in the headers
 kernel32.dll   FreeVirtualBuffer                            no prototype in the headers
 kernel32.dll   GetAppContainerNamedObjectPath               no prototype in the headers
@@ -2285,10 +2284,6 @@ kernel32.dll   OpenConsoleW                                 no prototype in the 
 kernel32.dll   OpenConsoleWStub                             no prototype in the headers
 kernel32.dll   OpenState                                    no prototype in the headers
 kernel32.dll   OpenStateExplicit                            no prototype in the headers
-kernel32.dll   PackageFamilyNameFromId                      no prototype in the headers
-kernel32.dll   PackageFullNameFromId                        no prototype in the headers
-kernel32.dll   PackageNameAndPublisherIdFromFamilyName      no prototype in the headers
-kernel32.dll   ParseApplicationUserModelId                  no prototype in the headers
 kernel32.dll   PrivMoveFileIdentityW                        no prototype in the headers
 kernel32.dll   PssDuplicateSnapshot                         no prototype in the headers
 kernel32.dll   PssWalkMarkerCreate                          no prototype in the headers

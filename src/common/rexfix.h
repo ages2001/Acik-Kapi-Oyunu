@@ -58,6 +58,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
     { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
+    /* compound files with sectors of 4096 bytes (shimapi440.c) */
+    { "StgOpenStorage", FX_NT35 | FX_NT351 | FX_NT4 | FX_9X }, { "StgOpenStorageOnILockBytes", FX_NT35 | FX_NT351 | FX_NT4 | FX_9X },
     { "CoInitializeEx", FX_NT31 }, { "CoInitialize", FX_NT31 }, { "CoUninitialize", FX_NT31 }, { "OleInitialize", FX_NT31 }, { "OleUninitialize", FX_NT31 },
     /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
     { "GetCurrentPackageFullName", FX_ALLNT }, { "GetCurrentPackageFamilyName", FX_ALLNT }, { "GetCurrentPackageId", FX_ALLNT }, { "GetCurrentPackageInfo", FX_ALLNT }, { "GetCurrentApplicationUserModelId", FX_ALLNT },

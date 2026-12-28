@@ -99,8 +99,9 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
              ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", ""),
-             # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser), without the pages themselves
-             ("ieframe.dll", ""),
+             # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser, set-ups made of HTML), the pages
+             # (MSHTML, shown by the Gecko in GECKO\\: tools/mkgecko.sh) and their scripts
+             ("ieframe.dll", ""), ("mshtml.dll", ""), ("jscript.dll", ""), ("vbscript.dll", ""),
              # Wine's (FAudio): the sound of DirectX's last issue, June 2010 (XAudio 2.7 and XACT 3.7 are COM classes), and Windows 8's XAudio 2.8
              ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("xaudio2_9.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
              # Wine's: DirectMusic (GameMaker 8 plays its music with it, and calls a system without it one without sound)
@@ -111,7 +112,9 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # one file for all versions (ROSRT_FROM)
              ("d3dx9_43.dll", ""), ("d3dcompiler_47.dll", ""), ("d3dxof.dll", ""),
              # the running object table's server (REXSHIM batch 360 starts it)
-             ("rxrpcss.dll", ""), ("rxmscor.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
+             ("rxrpcss.dll", ""), ("rxmscor.dll", ""),
+             # compound files with sectors of 4096 bytes, for an OLE32 that refuses them (REXSHIM batch 440)
+             ("rxstg.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
 ROSRT_OWN = ["rexnls.dll"]
 # copied only beside a program that imports them, directly or through another
@@ -122,7 +125,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll", "rxmscor.dll",
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
                 "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll",
                 "d3dx9_43.dll", "d3dcompiler_47.dll", "d3dxof.dll"]
@@ -134,7 +137,8 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
              ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name"),
              ("actxprxy.dll", "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"),
-             ("ieframe.dll", "{8856F961-340A-11D0-A96B-00C04FD705A2}"),
+             ("ieframe.dll", "{8856F961-340A-11D0-A96B-00C04FD705A2}"), ("mshtml.dll", "{25336920-03F9-11CF-8FD0-00AA00686F13}"),
+             ("jscript.dll", "{F414C260-6AC0-11CF-B6D1-00AA00BBBB58}"), ("vbscript.dll", "{B54F3741-5B07-11CF-A4B0-00AA004A55E8}"),
              ("xaudio2_7.dll", "{5A508685-A254-4FBA-9B82-9A24B00306AF}"),
              ("xactengine3_7.dll", "{BCC782BC-6492-4C22-8C35-F5D72FE73C6E}"),
              ("dmusic.dll", "{636B9F10-0C7D-11D1-95B2-0020AFDC7421}"), ("dmsynth.dll", "{58C2B4D0-46E7-11D1-89AC-00A0C9054129}"),
@@ -144,7 +148,8 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("dswave.dll", "{8A667154-F9CB-11D2-AD8A-0060B0575ABC}"), ("dxdiagn.dll", "{A65B8071-3BFE-4213-9A5B-491DA4461CA7}")]
 # type libraries a system may lack: registered by REXLDR from <REX>\COM\
 ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE Automation"),
-                 ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation")]
+                 ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation"),
+                 ("mshtml.tlb", "{3050F1C5-98B5-11CF-BB82-00AA00BDCE0B},4.0,Microsoft HTML Object Library")]
 # servers whose registration only their own DllRegisterServer can write: the
 # registry key (below HKEY_CLASSES_ROOT) that shows they are registered;
 # REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+

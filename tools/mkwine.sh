@@ -24,7 +24,7 @@ CPU="${CPU--march=i586 -mtune=generic}"
 G="$HERE/src/wine"
 W="$SRC/wine-$WV"
 mkdir -p "$SRC"
-NEED=""; for M in "$@"; do [ "$M" != rxrpcss ] || continue; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
+NEED=""; for M in "$@"; do case "$M" in rxrpcss|*.tlb) continue;; esac; [ "$M" != rxstg ] || { M=ole32; [ -d "$W/dlls/coml2" ] || NEED=1; }; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
 if [ -n "$NEED" ] || [ ! -d "$W/libs/musl" ]; then
     [ -s "$SRC/wine-$WV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/wine-$WV.tar.xz" "https://dl.winehq.org/wine/source/${WV%.*}.0/wine-$WV.tar.xz"
     tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/nls" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
@@ -205,11 +205,39 @@ mkrpcss() {
         -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxrpcss.map" -s -lrpcrt4 -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
     ls -l "$OUT/rxrpcss.dll"
 }
+# RXSTG.DLL: compound files (Wine's OLE32 and COML2, the storage part alone) beside the system's own OLE32, for files that one
+# refuses as too new: sectors of 4096 bytes, which OLE32 before Windows 2000 does not know (src/shim/shimapi58.c)
+mkstg() {
+    local d="$B/rxstg" f="$FL -DWINOLE32API= -DWDLL=\"rxstg\"" s o O=""
+    mkdir -p "$d"
+    "$T-widl" --win32 -Oicf -h -I "$W/dlls/ole32" -I "$GEN" -I "$W/include" -o "$d/dcom.h" "$W/dlls/ole32/dcom.idl"
+    for s in ole32/storage32 ole32/filelockbytes ole32/stg_stream coml2/storage32 coml2/stg_prop coml2/memlockbytes ole32/stg_prop ole32/dictionary; do
+        [ -f "$W/dlls/$s.c" ] || continue
+        o="$d/$(echo $s | tr / _)"; sed '/DebugInfo->Spare\[0\] *=/d' "$W/dlls/$s.c" > "$o.c"; O="$O $o.o"
+        compile $f -I"$W/dlls/$(dirname $s)" -I"$d" -I"$W/dlls/ole32" -I"$G" $WINC -o "$o.o" "$o.c"
+    done
+    compile $f $WINC -o "$d/own.o" "$G/rxstg.c"; compile $f $WINC -o "$d/wdbg.o" "$G/wdbg.c"
+    for s in exception setjmp; do compile $f $WINC -o "$d/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    printf 'LIBRARY RXSTG.DLL\nEXPORTS\n' > "$d/rxstg.def"
+    "$T-nm" $O | sed -n 's/^.* T _\(Stg[A-Za-z]*\)\(@[0-9]*\)$/\1 = \1\2/p' | sort -u >> "$d/rxstg.def"
+    "$T-gcc" -shared -nostdlib -o "$OUT/rxstg.dll" $O "$d/own.o" "$d/wdbg.o" "$d/we_exception.o" "$d/we_setjmp.o" "$d/rxstg.def" \
+        -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxstg.map" -s -lole32 -loleaut32 -luuid -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
+    ls -l "$OUT/rxstg.dll"
+}
+# a type library by itself (dlls/mshtml.tlb)
+mktlb() {
+    local n="${1%.tlb}"
+    [ -d "$W/dlls/$1" ] || tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls/$1"
+    "$T-widl" --win32 --nostdinc -t -I "$GEN" -I "$W/include" -L "$HERE/runtime/rosrt" -o "$OUT/$1" "$W/dlls/$1/${n}_tlb.idl"
+    ls -l "$OUT/$1"
+}
 for M in "$@"; do
     P="$B/$M"; O="$B/$M.obj${RN_TRACE:+t}"
     echo "[*] $M"
     if [ "$M" = rexnls ]; then mknls; continue; fi
     if [ "$M" = rxrpcss ]; then mkrpcss; continue; fi
+    if [ "$M" = rxstg ]; then mkstg; continue; fi
+    case "$M" in *.tlb) mktlb "$M"; continue;; esac
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete
         mkdir -p "$N"
@@ -247,6 +275,7 @@ for M in "$@"; do
               CF="$CF -DDllMain=ole32_DllMain -DDllGetClassObject=ole32_DllGetClassObject";;
     combase)  CF="$CF -DDllMain=combase_DllMain -DDllGetClassObject=combase_DllGetClassObject -DhProxyDll=combase_hProxyDll -DIID_IRemUnknown=combase_IID_IRemUnknown -DMIDL_user_allocate=combase_midl_alloc -DMIDL_user_free=combase_midl_free"; OWNLIB="";;
     msi)      ilib mspatcha; OWNLIB="";;
+    mshtml)   LIBS="$LIBS -lwininet"; OWNLIB="";;                  # (WININET at the first call in Wine; INETCOMM is not wanted, src/wine/mshtml_late.c)
     uiautomationcore)                                          # (the numbers stand in a module of the IDL, which an older widl leaves out of the header)
               sed -n 's/^.*const *[A-Za-z]* *\(UIA_[A-Za-z0-9_]*\) *= *\([0-9]*\) *;.*$/#define \1 \2/p' "$W/include/uiautomationclient.idl" > "$P/uia_ids.h"; CF="$CF -include $P/uia_ids.h"; OWNLIB="";;
     xaudio2_*|xactengine*|xapofx*|x3daudio*)                   # (FAudio, libs/faudio: what it wants of Media Foundation at the first use)
@@ -281,7 +310,7 @@ for M in "$@"; do
         *.y)  o="$o.tab.o"
               [ -f "$o" ] && [ "$o" -nt "$P/$s" ] || compile $CF -DWDLL="\"$M\"" -I"$P" -I"$G" $WINC -o "$o" "$P/${s%.y}.tab.c";;
         *.rc) o="$o.res.o"
-              (cd "$P" && "$T-windres" --preprocessor-arg=-w -I . -I "$GEN" -I "$W/include" -O coff -o "$o" "$s");;
+              (cd "$P" && "$T-windres" --preprocessor-arg=-w -I . -I "$G" -I "$GEN" -I "$W/include" -O coff -o "$o" "$s");;
         *.idl)                                                       # COM: registration scripts, type libraries, proxies
               i="$o"; o=""
               for k in "register _r" "regtypelib _t" "typelib _l"; do

@@ -34,6 +34,7 @@ if [ -s "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" ] && { [ ! -s "$RT/vcrt/V
 fi
 
 echo "[*] OpenGL 3.x for OPENGL32.DLL (Mesa 24, MSYS2's 32-bit build)"
+"$(dirname "$0")/mkgecko.sh" "$RT" >/dev/null || echo "  FAILED gecko" >&2
 [ -s "$RT/gl3/rexgal3.dll" ] && echo "  have gl3/" || "$(dirname "$0")/mkgl3.sh" "$RT" >/dev/null || echo "  FAILED gl3" >&2
 
 echo "[*] .NET Framework 2.0-3.5 for Windows 9x (itsmattkc/dotnet9x)"
