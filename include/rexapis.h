@@ -1225,6 +1225,8 @@ static const char *const REX_SHIM_APIS[] = {
     "LoadRegTypeLib",
     /* batch 389: FDICopy without a path, for the CABINET.DLL of older systems */
     "FDICopy",
+    /* batch 391: GetRandomRgn counted from the corner of the screen on 9x */
+    "GetRandomRgn",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

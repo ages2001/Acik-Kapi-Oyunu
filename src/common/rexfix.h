@@ -108,6 +108,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
     { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
     { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
+    { "GetRandomRgn", FX_9X },                                             /* the paint region counted from the corner of the DC (shimapi391.c) */
     { "FDICopy", 0xFF },                                                  /* no path (NULL): the older CABINET.DLL faults (shimapi389.c) */
     { "ConvertStringSidToSidW", FX_W2K | FX_XP }, { "ConvertStringSidToSidA", FX_W2K | FX_XP },     /* names of SIDs the system does not know (shimapi38.c) */
     { "ConvertStringSecurityDescriptorToSecurityDescriptorW", FX_W2K | FX_XP }, { "ConvertStringSecurityDescriptorToSecurityDescriptorA", FX_W2K | FX_XP },
