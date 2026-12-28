@@ -470,16 +470,14 @@ void rexsh_lfn_dirs(const WCHAR *p)
  * failed because it could not make it.) */
 int rexsh_lfn_emptied(const WCHAR *dir)
 {
-    WCHAR f[DIR90 + 16], full[DIR90], *fp; WIN32_FIND_DATAW fd; HANDLE h; int only = 1, map = 0; DWORD n;
+    WCHAR f[DIR90 + 16], full[DIR90], *fp; WIN32_FIND_DATAW fd; REXDIR h; int only = 1, map = 0; DWORD n;
     if (!dir || !nt31_90() || (n = GetFullPathNameW(dir, DIR90, full, &fp)) == 0 || n >= DIR90 || full[1] != ':' || !short_drive90(full[0])) return 0;
-    in90(full, L"*.*", f);
-    h = FindFirstFileW(f, &fd);
-    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!rexsh_dir_first(full, &fd, &h)) return 0;
     do {
         if (!lstrcmpW(fd.cFileName, L".") || !lstrcmpW(fd.cFileName, L"..")) continue;
         if (!lstrcmpiW(fd.cFileName, MAPNAME)) map = 1; else only = 0;
-    } while (only && FindNextFileW(h, &fd));
-    FindClose(h);
+    } while (only && rexsh_dir_next(&h, &fd));
+    rexsh_dir_close(&h);
     if (!only || !map) return 0;
     in90(full, MAPNAME, f);
     SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL);

@@ -165,14 +165,52 @@ static int aside167(const WCHAR *f)
     return 1;
 }
 
+/* FindFirstFile / FindNextFile for "folder\*.*", also when a program has the folder open for deletion: before Windows
+ * NT 4.0 the system lists a folder without sharing that, and gets a sharing violation.  Then through a handle that
+ * shares everything (names and attributes only). */
+typedef struct { USHORT len, max; WCHAR *s; } US167;
+typedef struct { ULONG len; HANDLE root; US167 *name; ULONG attr; void *sd, *qos; } OA167;
+typedef struct { LONG st; ULONG_PTR info; } IOSB167;
+typedef LONG (NTAPI *PQD167)(HANDLE, HANDLE, void *, void *, IOSB167 *, void *, ULONG, int, BOOLEAN, US167 *, BOOLEAN);
+static HANDLE raw167(const WCHAR *dir)
+{
+    typedef BOOLEAN (NTAPI *PD)(const WCHAR *, US167 *, WCHAR **, void *); typedef LONG (NTAPI *PO)(HANDLE *, ULONG, OA167 *, IOSB167 *, ULONG, ULONG); typedef void (NTAPI *PF)(US167 *);
+    PD d = (PD)rexl_proc("NTDLL.DLL", "RtlDosPathNameToNtPathName_U"); PO o = (PO)rexl_proc("NTDLL.DLL", "NtOpenFile"); PF r = (PF)rexl_proc("NTDLL.DLL", "RtlFreeUnicodeString");
+    US167 n; OA167 oa; IOSB167 io; HANDLE h = NULL; LONG st;
+    if (!d || !o || !d(dir, &n, NULL, NULL)) return NULL;
+    memset(&oa, 0, sizeof oa); oa.len = sizeof oa; oa.name = &n; oa.attr = 0x40;      /* OBJ_CASE_INSENSITIVE */
+    st = o(&h, 0x00100001UL /* SYNCHRONIZE | FILE_LIST_DIRECTORY */, &oa, &io, 7, 0x21 /* FILE_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT */);
+    if (r) r(&n);
+    return st >= 0 ? h : NULL;
+}
+static int rawnext167(HANDLE h, WIN32_FIND_DATAW *fd)
+{
+    PQD167 q = (PQD167)rexl_proc("NTDLL.DLL", "NtQueryDirectoryFile"); LONGLONG buf[(64 + MAX_PATH * 2) / 8 + 1]; BYTE *b = (BYTE *)buf; IOSB167 io; ULONG n;
+    if (!q || q(h, NULL, NULL, NULL, &io, b, sizeof buf, 1 /* FileDirectoryInformation */, TRUE, NULL, FALSE) < 0) return 0;
+    n = *(ULONG *)(b + 60) / 2; if (n >= MAX_PATH) return 0;
+    fd->dwFileAttributes = *(ULONG *)(b + 56); memcpy(fd->cFileName, b + 64, n * 2); fd->cFileName[n] = 0;
+    return 1;
+}
+int rexsh_dir_first(const WCHAR *dir, WIN32_FIND_DATAW *fd, REXDIR *l)
+{
+    WCHAR f[CAP167]; l->find = INVALID_HANDLE_VALUE; l->raw = NULL;
+    if (lstrlenW(dir) + 5 >= CAP167) return 0;
+    lstrcpyW(f, dir); lstrcatW(f, L"\\*.*");
+    l->find = FindFirstFileW(f, fd); if (l->find != INVALID_HANDLE_VALUE) return 1;
+    if (GetLastError() != ERROR_SHARING_VIOLATION || (GetVersion() & 0x80000000UL)) return 0;
+    l->raw = raw167(dir); if (!l->raw) { SetLastError(ERROR_SHARING_VIOLATION); return 0; }
+    if (rawnext167(l->raw, fd)) return 1;
+    CloseHandle(l->raw); l->raw = NULL; return 0;
+}
+int rexsh_dir_next(REXDIR *l, WIN32_FIND_DATAW *fd) { return l->raw ? rawnext167(l->raw, fd) : FindNextFileW(l->find, fd) != 0; }
+void rexsh_dir_close(REXDIR *l) { if (l->raw) CloseHandle(l->raw); else if (l->find != INVALID_HANDLE_VALUE) FindClose(l->find); l->raw = NULL; l->find = INVALID_HANDLE_VALUE; }
+
 /* Is all that is left in a folder REX's?  Then it goes (1), so that the folder can be removed. */
 static int drop167(const WCHAR *dir, int any)            /* any: every file in it, and the folder; else only look */
 {
-    WCHAR f[CAP167]; WIN32_FIND_DATAW fd; HANDLE h; int ok = 1;
+    WCHAR f[CAP167]; WIN32_FIND_DATAW fd; REXDIR h; int ok = 1;
     if (lstrlenW(dir) + 20 >= CAP167) return 0;
-    lstrcpyW(f, dir); lstrcatW(f, L"\\*.*");
-    h = FindFirstFileW(f, &fd);
-    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!rexsh_dir_first(dir, &fd, &h)) { tr167("a folder that is to go cannot be listed:", dir); return 0; }
     do {
         WCHAR *n = fd.cFileName; int l = lstrlenW(n);
         if (!lstrcmpW(n, L".") || !lstrcmpW(n, L"..")) continue;
@@ -190,8 +228,8 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
             /* a runtime DLL: REX's section, and no original (the program's own files have one) */
             if ((kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) || has167(f) != 1) { ok = 0; break; }
         } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f) && !aside167(f)) ok = 0; }
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
+    } while (rexsh_dir_next(&h, &fd));
+    rexsh_dir_close(&h);
     if (any && lstrlenW(dir) > 5) { int k = base167(dir); if (!lstrcmpiW(dir + k, L"_REX") || !lstrcmpiW(dir + k, L"INUSE")) RemoveDirectoryW(dir); }
     return ok;
 }

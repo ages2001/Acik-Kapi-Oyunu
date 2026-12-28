@@ -18,5 +18,14 @@ int main(void)
     put("C:\\UDIR\\MINE.TXT"); is("the inner folder goes", RemoveDirectoryA("C:\\UDIR\\SUB")); is("... and is not there any more", GetFileAttributesA("C:\\UDIR\\SUB") == 0xFFFFFFFFUL);
     is("the outer one has a file of its own: it stays", !RemoveDirectoryA("C:\\UDIR") && GetLastError() == ERROR_DIR_NOT_EMPTY); is("... with REX's folder", GetFileAttributesA("C:\\UDIR\\_REX") != 0xFFFFFFFFUL);
     DeleteFileA("C:\\UDIR\\MINE.TXT"); is("without that file it goes", RemoveDirectoryW(L"C:\\UDIR")); if (m) is("the DLL still works", GetProcAddress(m, "VerQueryValueA") != NULL);
+    {   /* the same by the folder's handle (SetFileInformationByHandle, FileDispositionInfo) */
+        typedef BOOL (WINAPI *P)(HANDLE, int, void *, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "SetFileInformationByHandle"); HANDLE h; BYTE yes = 1;
+        CreateDirectoryA("C:\\UDIR", NULL); CreateDirectoryA("C:\\UDIR\\_REX", NULL); put("C:\\UDIR\\_REX\\OLD.EXE"); put("C:\\UDIR\\GONE.EXE"); put("C:\\UDIR\\_REX\\GONE.EXE");
+        h = CreateFileA("C:\\UDIR\\GONE.EXE", DELETE | GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); is("a file marked for deletion", h != INVALID_HANDLE_VALUE && f && f(h, 4, &yes, 1)); CloseHandle(h);
+        is("... it is gone", GetFileAttributesA("C:\\UDIR\\GONE.EXE") == 0xFFFFFFFFUL); is("... and what REX kept of it", GetFileAttributesA("C:\\UDIR\\_REX\\GONE.EXE") == 0xFFFFFFFFUL);
+        put("C:\\UDIR\\MINE.TXT"); h = CreateFileA("C:\\UDIR", DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0x02000000, NULL); is("with a file of its own the folder stays", f && !f(h, 4, &yes, 1) && GetLastError() == ERROR_DIR_NOT_EMPTY); CloseHandle(h); is("... and the file", DeleteFileA("C:\\UDIR\\MINE.TXT")); is("a DLL again", CopyFileA(s, "C:\\UDIR\\REXWRT.DLL", FALSE));
+        h = CreateFileA("C:\\UDIR", DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0x02000000 /* FILE_FLAG_BACKUP_SEMANTICS */, NULL); is("the folder is opened", h != INVALID_HANDLE_VALUE);
+        is("removed by its handle", f && f(h, 4, &yes, 1)); CloseHandle(h); is("... and is not there any more", GetFileAttributesA("C:\\UDIR") == 0xFFFFFFFFUL);
+    }
     printf("%d wrong\n", bad); return bad;
 }

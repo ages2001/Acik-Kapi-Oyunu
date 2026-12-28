@@ -1061,17 +1061,21 @@ void rexsh_mask_closed(HANDLE h);
 void rexsh_afd_close(HANDLE h);
 void rexsh_usb_closed(HANDLE h);
 int rexsh_kept(HANDLE h);
-void rexsh_delmark_close(HANDLE h);                      /* shimapi207.c */
+WCHAR *rexsh_delmark_close(HANDLE h);                    /* shimapi207.c */
 REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
-    BOOL r;
+    BOOL r; WCHAR *dm;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends - while the port it reports to is still known (VS Code waited for that for ever when it was closed) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
     rexsh_job_close(h);                                 /* a job's handle: kill-on-close, then the event goes */
     rexsh_afd_close(h);                                 /* \Device\Afd (shimapi264.c): its polls end */
-    ap26_drop(h); rexsh_delmark_close(h);
+    ap26_drop(h);
+    if ((dm = rexsh_delmark_close(h)) != NULL) {        /* (NT 3.x) a file that was marked for deletion: with it goes what REX kept of it */
+        rexsh_usb_closed(h); rexsh_mask_closed(h); r = (CloseHandle)(h);
+        rexsh_orig_deleted(dm); rexsh_lfn_gone(dm, 1); HeapFree(GetProcessHeap(), 0, dm); return r;
+    }
     rexsh_usb_closed(h);                                /* a USB hub (shimapi323.c) */
     rexsh_mask_closed(h);                               /* a folder read natively with a mask (shimapi220.c) */
     if (is9x26()) {

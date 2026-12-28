@@ -169,4 +169,7 @@ HANDLE rexsh_prop_remove(HWND h, LPCSTR k);
 #endif
 
 HMODULE rexsh_host_lib(const char *dll);                         /* shimapi4.c: a DLL of the system, "not there" remembered */
+/* a folder's entries (names and attributes), also while a program holds it open for deletion (shimapi167.c) */
+typedef struct { HANDLE find, raw; } REXDIR;
+int rexsh_dir_first(const WCHAR *dir, WIN32_FIND_DATAW *fd, REXDIR *l); int rexsh_dir_next(REXDIR *l, WIN32_FIND_DATAW *fd); void rexsh_dir_close(REXDIR *l);
 #endif
