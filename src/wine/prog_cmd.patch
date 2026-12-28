@@ -21,7 +21,7 @@ diff -ruN a/wcmdmain.c b/wcmdmain.c
          len = GetEnvironmentVariableW(L"PATH", &pathtosearch[2], ARRAY_SIZE(pathtosearch)-2);
          if (len == 0 || len >= ARRAY_SIZE(pathtosearch) - 2)
              wcscpy(pathtosearch, L".");
-+        /* RetroExtender: at last the tools beside this program (FINDSTR, TIMEOUT ...), which old systems have not */
++        /* RetroExtender: at last the tools beside this program (TIMEOUT, TASKKILL, REG ...), which old systems have not */
 +        len = wcslen(pathtosearch);
 +        if (len < ARRAY_SIZE(pathtosearch) - MAX_PATH - 2)
 +        {

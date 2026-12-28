@@ -3260,7 +3260,7 @@ static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd)          /* the command line th
     SetLastError(e);
     return r;
 }
-/* CMD.EXE of Windows NT 3.x knows no FOR /L, IF ... NEQ, RMDIR /S, %~dp0 or CALL :label, and has no FINDSTR: scripts of
+/* CMD.EXE of Windows NT 3.x knows no FOR /L, IF ... NEQ, RMDIR /S, %~dp0 or CALL :label: scripts of
  * today do nothing there or worse (the updater of Google Chrome removes itself with one, npm starts everything through
  * them); 95, 98 and ME have no CMD.EXE at all.  A program that starts it gets RetroExtender's instead, CMD\RXCMD.EXE
  * (Wine's, tools/mkwine.sh prog_cmd), and so does one that starts a .CMD or .BAT file by itself.  It knows the long names,

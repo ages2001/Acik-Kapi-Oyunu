@@ -3635,6 +3635,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
         if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
             if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
+            /* Windows NT 3.x, and .CMD files on 95, 98 and ME: RetroExtender's interpreter, which knows today's scripts and has what they call
+             * prepared (rexcore.c, shell_line) */
+            rex_path_join(instdir, "CMD\\RXCMD.EXE", sh, MAX_PATH);
+            if ((!(GetVersion() & 0x80000000UL) ? LOBYTE(LOWORD(GetVersion())) == 3 : !lstrcmpiA(target + n - 4, ".cmd")) && GetFileAttributesA(sh) != 0xFFFFFFFFUL && !(GetEnvironmentVariableA("REX_CMD", bc, 8) == 1 && bc[0] == '0')) {
+                wsprintfA(bc, "/c \"\"%s\"%s%s\"", target, *args ? " " : "", args);
+                rex_strlcpy(target, sh, MAX_PATH); args = bc;
+                ldr_trace("REXLDR batch file -> RetroExtender's command interpreter", bc, 0, 0);
+                goto shell_ready;
+            }
             if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
             { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
             wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
@@ -3644,6 +3653,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             return 0;
         }
     }
+shell_ready:
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where
          * there is one, else ReactOS's in MSI\ through RetroExtender
