@@ -9,6 +9,7 @@
 static int bad;
 static void is(const char *t, int ok) { DWORD e = GetLastError(); if (!ok) bad++; printf("  %-60s %s (%lu)\n", t, ok ? "right" : "WRONG", ok ? 0 : e); }
 static void put(const char *f) { HANDLE h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); DWORD n; WriteFile(h, "x", 1, &n, NULL); CloseHandle(h); }
+static DWORD WINAPI letgo(LPVOID h) { Sleep(1000); CloseHandle((HANDLE)h); return 0; }
 int main(void)
 {
     char s[MAX_PATH]; HMODULE m;
@@ -32,6 +33,13 @@ int main(void)
         d = LoadLibraryA("C:\\UDIR\\REXWRT.DLL"); m = LoadLibraryA("C:\\UDIR\\MINE.DLL"); is("two DLLs, loaded", d && m);
         is("REX's is deleted all the same", DeleteFileW(L"C:\\UDIR\\REXWRT.DLL")); is("... and is not there any more", GetFileAttributesA("C:\\UDIR\\REXWRT.DLL") == 0xFFFFFFFFUL);
         is("the program's own is not", !DeleteFileW(L"C:\\UDIR\\MINE.DLL") && GetLastError() == ERROR_ACCESS_DENIED); if (m) FreeLibrary(m); is("... only when it is free", DeleteFileA("C:\\UDIR\\MINE.DLL")); RemoveDirectoryA("C:\\UDIR");
+    }
+    {   /* REX's DLL that is being copied there at this moment (nobody else may open it); a file of the program's own is refused at once */
+        HANDLE h; DWORD id, t; CreateDirectoryA("C:\\UDIR", NULL); CopyFileA(s, "C:\\UDIR\\REXWRT.DLL", FALSE); put("C:\\UDIR\\MINE.TXT");
+        h = CreateFileA("C:\\UDIR\\REXWRT.DLL", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL); CloseHandle(CreateThread(NULL, 0, letgo, (LPVOID)h, 0, &id));
+        t = GetTickCount(); is("REX's DLL, still being written: deleted when that is done", DeleteFileA("C:\\UDIR\\REXWRT.DLL")); printf("  after %lu ms\n", GetTickCount() - t);
+        h = CreateFileA("C:\\UDIR\\MINE.TXT", GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL); t = GetTickCount();
+        is("the program's own, open: refused at once (32)", !DeleteFileA("C:\\UDIR\\MINE.TXT") && GetLastError() == ERROR_SHARING_VIOLATION && GetTickCount() - t < 900); CloseHandle(h); DeleteFileA("C:\\UDIR\\MINE.TXT"); RemoveDirectoryA("C:\\UDIR");
     }
     printf("%d wrong\n", bad); return bad;
 }

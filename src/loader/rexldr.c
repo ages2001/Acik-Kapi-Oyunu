@@ -2261,6 +2261,24 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
 }
 /* ---- a folder that cannot be written (rexcd.h) ---- */
 static int prep_locked(const char *instdir, const char *arg);
+/* The program was deleted while it was being prepared (an uninstaller that clears the folder at that moment; Chrome's helper):
+ * REX's own files beside it go too, when nothing else is in the folder any more. */
+static void gone_meanwhile(const char *dir, const char *bdir)
+{
+    char p[MAX_PATH], b[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int pass, n;
+    for (pass = 0; pass < 2; pass++) {
+        rex_path_join(dir, "*.*", p, MAX_PATH); h = FindFirstFileA(p, &fd); if (h == INVALID_HANDLE_VALUE) return;
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (fd.cFileName[0] != '.' && rex_stricmp(fd.cFileName, "_REX")) { FindClose(h); return; } continue; }
+            rex_path_join(dir, fd.cFileName, p, MAX_PATH); rex_path_join(bdir, fd.cFileName, b, MAX_PATH); n = lstrlenA(fd.cFileName);
+            if (!pass && !(n > 4 && !rex_stricmp(fd.cFileName + n - 4, REX_PROFILE_EXT)) && rex_stricmp(fd.cFileName, "REXSHIM.DLL") && rex_stricmp(fd.cFileName, "REXCORE.DLL") && rex_stricmp(fd.cFileName, "REXUNI.DLL") && (GetFileAttributesA(b) != 0xFFFFFFFFUL || !has_rex_section(p))) { FindClose(h); return; }
+            if (pass) DeleteFileA(p);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    rex_path_join(bdir, "REXBASE.INI", b, MAX_PATH); DeleteFileA(b); RemoveDirectoryA(bdir);
+    ldr_trace("REXLDR: the program is gone, so are RetroExtender's files beside it", dir, 0, 0);
+}
 static const char *other_machine(const char *f);         /* "x64" ...: not for this Windows */
 /* what is free on a file's drive, in megabytes (-1: not known) */
 static long room_mb(const char *path)
@@ -2607,6 +2625,7 @@ again:
         if ((e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED) && in_use(bdir, base, tmp, path)) return 4;
         DeleteFileA(tmp);
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
+        if (!rc && (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) && GetFileAttributesA(path) == 0xFFFFFFFFUL) { gone_meanwhile(dir, bdir); return 2; }
         /* a program somebody keeps open: its prepared copy runs from RetroExtender's folder, as one on a CD (the set-up
          * of .NET 4.8 holds its SetupUtility.exe open from the check of its signature on, and then starts it) */
         return rexpe_is_dll(path) == 1 ? 2 : prep_cd(instdir, path, dir);

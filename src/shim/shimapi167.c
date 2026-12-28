@@ -228,7 +228,11 @@ int rexsh_own_deleted(const WCHAR *p)
     DWORD e = GetLastError(), a; WCHAR w[CAP167], *part; int r = 0;
     if ((GetVersion() & 0x80000000UL) || !p || (e != ERROR_ACCESS_DENIED && e != ERROR_SHARING_VIOLATION)) return 0;
     a = GetFileAttributesW(p);
-    if (a != 0xFFFFFFFFUL && !(a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) && (a = GetFullPathNameW(p, CAP167, w, &part)) != 0 && a < CAP167 && !home167(w) && own167(w)) r = aside167(w);
+    if (a != 0xFFFFFFFFUL && !(a & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_READONLY)) && (a = GetFullPathNameW(p, CAP167, w, &part)) != 0 && a < CAP167 && !home167(w) && own167(w)) {
+        /* (error 32: REXLDR is copying it there at this moment, for a program that has just been started) */
+        for (a = 0; e == ERROR_SHARING_VIOLATION && a < 30 && !r; a++) { Sleep(100); if (DeleteFileW(w)) r = 1; else if (GetLastError() != ERROR_SHARING_VIOLATION) break; }
+        if (!r) r = aside167(w);
+    }
     SetLastError(e);
     return r;
 }
