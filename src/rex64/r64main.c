@@ -145,10 +145,11 @@ void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1)
     u32 sp; u8 *x; int i; THR *t = thr_cur();
     if (!disp_fn) { MOD *m = mod_find("NTDLL.DLL"); disp_fn = m ? mod_proc(m, "KiUserExceptionDispatcher", 0, 0) : 0; }
     if (!disp_fn) die("fault %x at %I (%I)", code, c->rip, i1);
-    sp = ((u32)c->r[RSP] - 0x80 - 0x4D0 - 0xA0) & ~15u;
+    sp = (((u32)c->r[RSP] - 0x80 - 0x5B8) & ~15u) + 0x20;       /* the call area, CONTEXT, record, machine frame (NTDLL knows the distances) */
     if (sp < t->stk + 0x2000 || (u32)(c->r[RSP] >> 32) || (u32)c->r[RSP] > t->stktop) die("the program's stack is gone: fault %x at %I (address %I)", code, c->rip, i1);
     while (sp - 0x1000 < t->stklim) { t->stklim -= 0x1000; if (!VirtualAlloc((void*)t->stklim, 0x1000, MEM_COMMIT, PAGE_READWRITE)) die("no memory for the program's stack"); TEB64(t, 0x10, u64) = t->stklim; }
-    x = (u8*)sp; xset(x, 0, 0x4D0 + 0x98);
+    x = (u8*)sp; xset(x, 0, 0x598);
+    { u64 *f = (u64*)(x + 0x570); f[0] = c->rip; f[1] = 0x33; f[2] = c->rflags; f[3] = c->r[RSP]; f[4] = 0x2B; }
     *(u32*)(x + 0x30) = 0x10000F; *(u32*)(x + 0x34) = c->mxcsr; *(u16*)(x + 0x38) = 0x33; *(u16*)(x + 0x3A) = 0x2B; *(u16*)(x + 0x3C) = 0x2B; *(u16*)(x + 0x3E) = 0x53; *(u16*)(x + 0x40) = 0x2B; *(u16*)(x + 0x42) = 0x2B;
     *(u32*)(x + 0x44) = (u32)c->rflags;
     for (i = 0; i < 16; i++) *(u64*)(x + 0x78 + 8 * i) = c->r[i];
@@ -156,8 +157,7 @@ void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1)
     *(u16*)(x + 0x100) = (u16)c->fpu[0]; *(u16*)(x + 0x102) = (u16)c->fpu[1]; *(u32*)(x + 0x118) = c->mxcsr; *(u32*)(x + 0x11C) = 0xFFFF;
     xcpy(x + 0x1A0, c->x, 256);
     x += 0x4D0; *(u32*)x = code; *(u32*)(x + 4) = flags; *(u64*)(x + 16) = c->rip; *(u32*)(x + 24) = n; *(u64*)(x + 32) = i0; *(u64*)(x + 40) = i1;
-    c->r[RSP] = sp - 0x28; c->r[RCX] = sp + 0x4D0; c->r[RDX] = sp; c->rip = disp_fn; c->rflags = 0x202;       /* (as after a call: rsp + 8 is a multiple of 16) */
-    TEB64(t, 0x68, u32) = TEB64(t, 0x68, u32);
+    c->r[RSP] = sp - 0x20; c->rip = disp_fn; c->rflags = 0x202;
 }
 /* a CONTEXT of the program becomes the processor's state (RtlRestoreContext, NtContinue) */
 SYS(RexContinue)

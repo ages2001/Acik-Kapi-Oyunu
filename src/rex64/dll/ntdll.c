@@ -197,8 +197,12 @@ static void unhandled(EXCEPTION_RECORD *r, CONTEXT *c)
     if (f) { LONG q; top = 0; q = f(&p); top = f; if (q == EXCEPTION_CONTINUE_EXECUTION) RexContinue(c); }
     RexUnhandled(r, c);
 }
-EXP void WINAPI KiUserExceptionDispatcher(EXCEPTION_RECORD *r, CONTEXT *c) { if (!RtlDispatchException(r, c)) unhandled(r, c); RexContinue(c); }
+/* REX64.EXE has put a CONTEXT, the record and a machine frame on the stack (r64main.c, raise64): the unwinder finds the way
+   from here into the function that was interrupted, with all its registers */
+void rx_user(EXCEPTION_RECORD *r, CONTEXT *c) { if (!RtlDispatchException(r, c)) unhandled(r, c); RexContinue(c); }
 
+__asm__(".text\n.globl KiUserExceptionDispatcher\n.def KiUserExceptionDispatcher; .scl 2; .type 32; .endef\n.seh_proc KiUserExceptionDispatcher\nKiUserExceptionDispatcher:\n"
+    " .seh_pushframe\n .seh_stackalloc 0x590\n .seh_savereg %rbx,0xb0\n .seh_savereg %rbp,0xc0\n .seh_savereg %rsi,0xc8\n .seh_savereg %rdi,0xd0\n .seh_savereg %r12,0xf8\n .seh_savereg %r13,0x100\n .seh_savereg %r14,0x108\n .seh_savereg %r15,0x110\n .seh_savexmm %xmm6,0x220\n .seh_savexmm %xmm7,0x230\n .seh_savexmm %xmm8,0x240\n .seh_savexmm %xmm9,0x250\n .seh_savexmm %xmm10,0x260\n .seh_savexmm %xmm11,0x270\n .seh_savexmm %xmm12,0x280\n .seh_savexmm %xmm13,0x290\n .seh_savexmm %xmm14,0x2a0\n .seh_savexmm %xmm15,0x2b0\n .seh_endprologue\n leaq 0x4F0(%rsp),%rcx\n leaq 0x20(%rsp),%rdx\n call rx_user\n int3\n .seh_endproc\n");
 /* RtlCaptureContext: the caller's registers */
 __asm__(".text\n.globl RtlCaptureContext\nRtlCaptureContext:\n"
     " pushfq\n popq %rax\n movl %eax,0x44(%rcx)\n movq %rcx,0x80(%rcx)\n movq %rdx,0x88(%rcx)\n movq %rbx,0x90(%rcx)\n leaq 8(%rsp),%rax\n movq %rax,0x98(%rcx)\n"
@@ -383,4 +387,4 @@ __asm__(".text\n.globl __chkstk\n__chkstk:\n pushq %r10\n pushq %r11\n leaq 0x18
 EXP const u32 RexBuild = REX64_BUILD;
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) RtlInitializeCriticalSection(&veh_cs); return 1; }
 /* what is written in assembly above */
-__asm__(".section .drectve\n .ascii \" -export:RtlCaptureContext -export:RtlRaiseException -export:__chkstk\"\n .text\n");
+__asm__(".section .drectve\n .ascii \" -export:RtlCaptureContext -export:RtlRaiseException -export:__chkstk -export:KiUserExceptionDispatcher\"\n .text\n");
