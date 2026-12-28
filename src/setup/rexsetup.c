@@ -1852,6 +1852,10 @@ bind:
         /* AssocUnless=msiexec.exe: the files stay the system's where it has that program */
         if (*unless && SearchPathA(NULL, unless, NULL, MAX_PATH, probe, &fp)) assoc = "";
         if (lstrlenA(assoc) + lstrlenA(more) < 250) { wsprintfA(all, "%s %s", assoc, more); assoc = *more ? all : assoc; }
+        {   /* AssocHelp=.chm: help files, where the system has no HH.EXE */
+            static char allh[300]; const char *hh = rex_ini_get(pkg, "Package", "AssocHelp", "");
+            if (*hh && !SearchPathA(NULL, "hh.exe", NULL, MAX_PATH, probe, &fp) && lstrlenA(assoc) + lstrlenA(hh) < 290) { wsprintfA(allh, "%s %s", assoc, hh); assoc = allh; }
+        }
         if (*assoc) {
             typedef void (WINAPI *PFN)(LONG, UINT, LPCVOID, LPCVOID);
             HMODULE sh;

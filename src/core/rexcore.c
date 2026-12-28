@@ -1174,12 +1174,8 @@ static void nt31_pin(int all)
  * subsystem version at 4.0 and its SHELL32 imports on SHELL32). */
 static int rex_own_tool(void)
 {
-    static const char *const tools[] = { "REXLDR.EXE", "REXSETUP.EXE", "REXUNINS.EXE", "REXCFG.EXE", "REXPATCH.EXE" };
-    char f[MAX_PATH]; const char *b, *q; int i;
-    if (!GetModuleFileNameA(NULL, f, MAX_PATH)) return 0;
-    for (b = q = f; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
-    for (i = 0; i < (int)(sizeof tools / sizeof tools[0]); i++) if (!lstrcmpiA(b, tools[i])) return 1;
-    return 0;
+    char f[MAX_PATH];
+    return GetModuleFileNameA(NULL, f, MAX_PATH) && rexl_own_exe(f);
 }
 /* A program REX prepared reads its own file: the original's bytes.
  * Installers check or unpack themselves - NSIS computes a CRC over its whole
@@ -2209,6 +2205,7 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
     /* what scripts call (runtime/cmd: Wine's); CMD itself: shell_line */
     { L"findstr", "CMD\\FINDSTR.EXE", 0 }, { L"taskkill", "CMD\\TASKKILL.EXE", 0 }, { L"tasklist", "CMD\\TASKLIST.EXE", 0 },
     { L"timeout", "CMD\\TIMEOUT.EXE", 0 }, { L"where", "CMD\\WHERE.EXE", 0 }, { L"reg", "CMD\\REG.EXE", 0 },
+    { L"hh", "HH\\HH.EXE", 0 },                                      /* compiled HTML help files (7-Zip's F1) */
     { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
 /* do the arguments of RUNDLL32 / REGSVR32 name a DLL of a program, not of Windows? */
@@ -3147,7 +3144,7 @@ static void follow_prep_a(const char *file)
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     {   /* RetroExtender's own files are never prepared (REXLDR: rex_runtime) */
         const char *bn = rex_basename(file);
-        if (!lstrcmpiA(bn, "REX64.EXE") || !lstrcmpiA(bn, "REX64W.EXE") || !lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
+        if (!lstrcmpiA(bn, "REX64.EXE") || !lstrcmpiA(bn, "REX64W.EXE") || rexl_own_exe(bn) || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
     }
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
     fresh_to_disk(file); SetLastError(e);

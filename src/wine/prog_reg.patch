@@ -1,0 +1,44 @@
+diff -ruN a/import.c b/import.c
+--- a/import.c	2026-12-28 22:07:30.964819106 +0300
++++ b/import.c	2026-12-28 22:07:31.011618802 +0300
+@@ -77,6 +77,14 @@
+     NB_PARSER_STATES
+ };
+ 
++enum reg_versions {
++    REG_VERSION_31,
++    REG_VERSION_40,
++    REG_VERSION_50,
++    REG_VERSION_FUZZY,
++    REG_VERSION_INVALID
++};
++
+ struct parser
+ {
+     FILE              *file;           /* pointer to a registry file */
+@@ -398,7 +406,9 @@
+     if (parser->data_type == REG_EXPAND_SZ || parser->data_type == REG_MULTI_SZ ||
+         parser->data_type == REG_SZ)
+     {
+-        if (parser->is_unicode)
++        /* RetroExtender: "Version 5.00" means UTF-16 in the bytes, however the file itself is stored (most of the files
++         * people hand on are ANSI text): hex(7):54,00,63,00,... came out as one character for each byte */
++        if (parser->is_unicode || (parser->reg_version == REG_VERSION_50 && parser->data_size >= sizeof(WCHAR) && !(parser->data_size & 1)))
+         {
+             WCHAR *data = parser->data;
+             DWORD len = parser->data_size / sizeof(WCHAR);
+@@ -426,14 +436,6 @@
+     }
+ }
+ 
+-enum reg_versions {
+-    REG_VERSION_31,
+-    REG_VERSION_40,
+-    REG_VERSION_50,
+-    REG_VERSION_FUZZY,
+-    REG_VERSION_INVALID
+-};
+-
+ static enum reg_versions parse_file_header(const WCHAR *s)
+ {
+     static const WCHAR *header_31 = L"REGEDIT";

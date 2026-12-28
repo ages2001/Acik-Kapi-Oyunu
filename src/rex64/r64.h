@@ -22,7 +22,7 @@ typedef struct THR {
     struct FRAME *frame;
     u64 start, param; u32 tlsn; int foreign; u32 calls;
     u32 ctx;                                                    /* RUNCTX of the driver */
-    struct HF *hooks;
+    struct HF *hooks; u32 ncw;                                   /* ncw: the window whose frame the program paints now (WM_NCPAINT ... in its procedure) */
     const API *api;                                             /* the call being done (trace, faults) */
 } THR;
 typedef struct FRAME { struct FRAME *up; u64 rsp; void *jb[5]; } FRAME;
@@ -69,7 +69,7 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v); int fmt(char *d, u
 
 u64 g64s(u32 v); u32 cb_make(u64 fn, int n); u64 cb_orig(u32 p); u32 wnd_call(u64 fn, u32 *a); int api_there(API *a); u32 hook_call(u64 fn, int id, u32 *a); u32 proc32(u64 fn); u64 proc64(u32 p);
 void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f, const u8 *s, u8 *d); void str_to64(const char *f, const u8 *s, u8 *d);
-extern int r64_direct; int drv_start(void); int drv_service(int what); int long_mode(void); extern char r64_rex[]; int drv_run(CPU *c); void drv_stats(void);
+extern int r64_direct; int drv_start(void); int drv_service(int what); int long_mode(void); extern char r64_rex[]; int drv_run(CPU *c); void drv_stats(void); void drv_gone(u32 a);
 int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void big_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at, u32 h); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
 
 void *own_proc(HMODULE h, const char *n); extern int r64_host; int priv_fast(CPU *c); HANDLE dev_open(const WCHAR *name, u32 acc, u32 share, u32 flags, u32 *err); int dev_ioctl(CPU *c); int pass_ioctl(CPU *c); int dev_rw(CPU *c, int write); void dev_dup(HANDLE from, HANDLE to, u32 opt); int dev_of(HANDLE h);

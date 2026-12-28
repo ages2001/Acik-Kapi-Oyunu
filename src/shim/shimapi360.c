@@ -12,6 +12,7 @@
  * handle for it, StartService starts it, QueryServiceStatusEx says "starting"
  * until its event is set and "running" as long as the event is there.  Nothing
  * else is answered: a control code goes to the service controller and fails.
+ * The same on NT 3.5 and 3.51 for a program that has REX's OLE32 beside it: their own RpcSs answers at neither endpoint.
  */
 #include <windows.h>
 #include "rex.h"
@@ -21,7 +22,7 @@
 int rexsh_ldrpath(char *out);                                   /* shimapi95.c */
 static SC_HANDLE g_h[8]; static int g_n; static HANDLE g_proc; static DWORD g_t0;
 
-static int nt31_360(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) < 50; }
+static int nt31_360(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && (HIBYTE(LOWORD(v)) < 50 || GetModuleHandleA("RXOLE32.DLL") != NULL || GetModuleHandleA("RXRPCRT4.DLL") != NULL); }
 static int running(void)
 {
     HANDLE e = OpenEventA(SYNCHRONIZE, FALSE, "RexRpcssReady"); int r = e && WaitForSingleObject(e, 0) == WAIT_OBJECT_0;
@@ -44,6 +45,26 @@ SC_HANDLE rexsh_rpcss_open(SC_HANDLE h, const WCHAR *n)
 }
 static int ours(SC_HANDLE h) { int i; if (h) for (i = 0; i < 8; i++) if (g_h[i] == h) return 1; return 0; }
 
+/* After an update of RetroExtender REXRUND.EXE is prepared first, longer than the 30 seconds OLE32 waits for its service
+ * (NT 3.51, Chrome's updater: it asked three times, 30 seconds each, "failed to start", and three servers came at last).  So
+ * StartService comes back when the server can be asked, as long as REXLDR works on it - or 30 seconds after REXLDR has ended,
+ * three minutes at most.  It is not started a second time while one is coming (mutex RexRpcssOne, or this process' own). */
+static int coming(void)
+{
+    HANDLE m = OpenMutexA(SYNCHRONIZE, FALSE, "RexRpcssOne");
+    if (m) { CloseHandle(m); return 1; }
+    return g_proc && (WaitForSingleObject(g_proc, 0) == WAIT_TIMEOUT || GetTickCount() - g_t0 < 5000);
+}
+static void wait_up(void)
+{
+    DWORD t0 = GetTickCount(), t1 = t0;
+    while (!running() && GetTickCount() - t0 < 180000) {
+        if (g_proc && WaitForSingleObject(g_proc, 0) == WAIT_TIMEOUT) t1 = GetTickCount();
+        if (GetTickCount() - t1 > 30000) break;
+        Sleep(100);
+    }
+    rexsh_trace(running() ? "RpcSs: can be asked" : "RpcSs: does not answer", NULL, GetTickCount() - t0, 0);
+}
 /* 1: done, *r is the answer */
 int rexsh_rpcss_start(SC_HANDLE h, BOOL *r)
 {
@@ -51,6 +72,7 @@ int rexsh_rpcss_start(SC_HANDLE h, BOOL *r)
     if (!ours(h)) return 0;
     *r = FALSE;
     if (running()) { SetLastError(1056 /* ERROR_SERVICE_ALREADY_RUNNING */); return 1; }
+    if (coming()) { wait_up(); if (running()) { SetLastError(1056); return 1; } }
     if (!rexsh_ldrpath(ldr)) { SetLastError(ERROR_FILE_NOT_FOUND); return 1; }
     for (k = lstrlenA(ldr); k > 0 && ldr[k - 1] != '\\'; k--) ;
     ldr[k] = 0;
@@ -62,6 +84,7 @@ int rexsh_rpcss_start(SC_HANDLE h, BOOL *r)
     if (g_proc) CloseHandle(g_proc);
     g_proc = pi.hProcess; g_t0 = GetTickCount();
     rexsh_trace("RpcSs: started", cmd, pi.dwProcessId, 0);
+    wait_up();
     *r = TRUE;
     return 1;
 }

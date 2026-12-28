@@ -186,5 +186,13 @@ erasedc user32.lib gdi32.lib
 gobtst
 sttrans user32.lib gdi32.lib
 farres
+dlgunit user32.lib gdi32.lib
+frontgo user32.lib gdi32.lib
+dibzero user32.lib gdi32.lib
+acltst advapi32.lib
+lcmtst
+pfptst
+alftst comctl32.lib user32.lib gdi32.lib
+cmdtst user32.lib gdi32.lib
 stdinh
 rmfind

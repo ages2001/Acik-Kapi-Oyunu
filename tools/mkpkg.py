@@ -102,6 +102,8 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser, set-ups made of HTML), the pages
              # (MSHTML, shown by the Gecko in GECKO\\: tools/mkgecko.sh) and their scripts
              ("ieframe.dll", ""), ("mshtml.dll", ""), ("jscript.dll", ""), ("vbscript.dll", ""),
+             # Wine's: compiled HTML help files (.CHM): the window and HtmlHelp(), the file's inside for MSHTML (ms-its:)
+             ("hhctrl.ocx", ""), ("itss.dll", ""),
              # Wine's (FAudio): the sound of DirectX's last issue, June 2010 (XAudio 2.7 and XACT 3.7 are COM classes), and Windows 8's XAudio 2.8
              ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("xaudio2_9.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
              # Wine's: DirectMusic (GameMaker 8 plays its music with it, and calls a system without it one without sound)
@@ -125,7 +127,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexgla.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "hhctrl.ocx", "itss.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
                 "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll",
                 "d3dx9_43.dll", "d3dcompiler_47.dll", "d3dxof.dll"]
@@ -139,6 +141,7 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("actxprxy.dll", "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"),
              ("ieframe.dll", "{8856F961-340A-11D0-A96B-00C04FD705A2}"), ("mshtml.dll", "{25336920-03F9-11CF-8FD0-00AA00686F13}"),
              ("jscript.dll", "{F414C260-6AC0-11CF-B6D1-00AA00BBBB58}"), ("vbscript.dll", "{B54F3741-5B07-11CF-A4B0-00AA004A55E8}"),
+             ("hhctrl.ocx", "{ADB880A6-D8FF-11CF-9377-00AA003B7A11}"), ("itss.dll", "{9D148291-B9C8-11D0-A4CC-0000F80149F6}"),
              ("xaudio2_7.dll", "{5A508685-A254-4FBA-9B82-9A24B00306AF}"),
              ("xactengine3_7.dll", "{BCC782BC-6492-4C22-8C35-F5D72FE73C6E}"),
              ("dmusic.dll", "{636B9F10-0C7D-11D1-95B2-0020AFDC7421}"), ("dmsynth.dll", "{58C2B4D0-46E7-11D1-89AC-00A0C9054129}"),
@@ -400,7 +403,7 @@ def main(argv):
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
                 shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
         if base.upper() == "REX":                         # nothing of runtime/rosrt may be left out without a word
-            lost = [f for f in os.listdir(rosrt) if f.lower().endswith((".dll", ".tlb")) and f.lower() != "msiexec.exe"
+            lost = [f for f in os.listdir(rosrt) if f.lower().endswith((".dll", ".tlb", ".ocx")) and f.lower() != "msiexec.exe"
                     and not os.path.exists(os.path.join(rd, ROSRT_83.get(f.lower(), f).upper()))]
             if lost:
                 sys.exit("mkpkg: in runtime/rosrt but in no list of this script: " + " ".join(sorted(lost)))

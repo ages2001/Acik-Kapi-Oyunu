@@ -731,6 +731,10 @@ static HMODULE rexh_probe_load(const char *dll, int sysonly)
     if (n && n + (UINT)lstrlenA(dll) + 2 < MAX_PATH) {
         p[n] = '\\'; lstrcpyA(p + n + 1, dll);
         if (GetFileAttributesA(p) != 0xFFFFFFFFUL) m = LoadLibraryA(p);
+        /* COMCTL32 of Windows NT 3.1 can be loaded once in a process only: freed and loaded again it refuses (measured: the first
+         * question found it, the second not, and programs got the common controls under the wrong name at their first start).
+         * It stays loaded. */
+        if (m && !(GetVersion() & 0x80000000UL) && LOWORD(GetVersion()) == 0x0A03 && !lstrcmpiA(dll, "COMCTL32.DLL")) { static int kept; if (!kept) { kept = 1; LoadLibraryA(p); } }
     }
     if (!m && (!sysonly || sep)) m = LoadLibraryA(dll);
     SetErrorMode(em);

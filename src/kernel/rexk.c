@@ -445,6 +445,10 @@ static void read_services(void)
 #define IOCTL_REXK_PCILIST   CTL_CODE(FILE_DEVICE_UNKNOWN, 0x902, METHOD_BUFFERED, FILE_ANY_ACCESS)
 /* REXCORE at the end of a process: process-notify routines are told (rexkx.c) */
 #define IOCTL_REXK_PROCEXIT  CTL_CODE(FILE_DEVICE_UNKNOWN, 0x903, METHOD_BUFFERED, FILE_ANY_ACCESS)
+/* REXSHIM: the user allowed this program its device driver (NT 3.1; in = ULONG 1,
+ * 0 takes it back): rx_drvright, rexkx.c */
+#define IOCTL_REXK_DRVRIGHT  CTL_CODE(FILE_DEVICE_UNKNOWN, 0x904, METHOD_BUFFERED, FILE_ANY_ACCESS)
+extern NTSTATUS rkx_drvright(int on);
 extern void rkx_pn_exit(void);
 static ULONG pci_list(PULONG out, ULONG cap)
 {
@@ -506,7 +510,10 @@ static NTSTATUS NTAPI rk_dispatch(PDEVICE_OBJECT d, PIRP irp)
             if (s->Parameters.DeviceIoControl.OutputBufferLength >= 4) { buf[0] = (ULONG)g_pidoff; info = 4; }
         } else if (code == IOCTL_REXK_VERSION && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
             buf[0] = 0x00010000UL; info = 4;
+        } else if (code == IOCTL_REXK_DRVRIGHT && buf && s->Parameters.DeviceIoControl.InputBufferLength >= 4) {
+            st = rkx_drvright(buf[0] != 0);
         } else if (code == IOCTL_REXK_PROCEXIT) {
+            rkx_drvright(0);
             rkx_pn_exit();
         } else if (code == IOCTL_REXK_PCILIST && buf && s->Parameters.DeviceIoControl.OutputBufferLength >= 4) {
             ULONG cap = s->Parameters.DeviceIoControl.OutputBufferLength, need = pci_list(buf, cap);

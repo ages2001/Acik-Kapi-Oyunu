@@ -59,6 +59,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetObjectA", FX_NT35 | FX_NT351 | FX_NT4 }, { "GetObjectW", FX_NT35 | FX_NT351 | FX_NT4 },          /* a section of 16 or 32 bits without masks (shimapi17.c) */
     { "SetNamedSecurityInfoW", FX_NT4 }, { "SetNamedSecurityInfoA", FX_NT4 },                     /* UNPROTECTED_DACL_SECURITY_INFORMATION (shimapi24.c) */
     { "IsWindowVisible", FX_NT3 },                                                                /* a window that lost its parent (shimapi441.c) */
+    { "IsProcessorFeaturePresent", FX_9X | FX_NT4 | FX_W2K | FX_XP },                              /* SSE2 on NT 4.0, later ones everywhere (shimapi8.c) */
     { "RaiseException", FX_9X },                                                                  /* a thread's name (shimapi12.c) */
     { "SHAutoComplete", FX_NT3 | FX_NT4 | FX_9X },                                                /* without BROWSEUI (shimapi79.c) */
     { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
@@ -115,6 +116,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
     { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
     { "VirtualQuery", FX_9X }, { "VirtualQueryEx", FX_9X },                /* a module's memory is MEM_IMAGE (shimapi391.c) */
+    { "CreateDIBSection", FX_9X },                                         /* new sections up to some 10 KB hold what lay there before (shimapi17.c) */
     { "GetRandomRgn", FX_9X },                                             /* the paint region counted from the corner of the DC (shimapi391.c) */
     { "FDICopy", 0xFF },                                                  /* no path (NULL): the older CABINET.DLL faults (shimapi389.c) */
     { "ConvertStringSidToSidW", FX_W2K | FX_XP }, { "ConvertStringSidToSidA", FX_W2K | FX_XP },     /* names of SIDs the system does not know (shimapi38.c) */

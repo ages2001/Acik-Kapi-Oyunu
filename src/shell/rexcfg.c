@@ -11,6 +11,9 @@
  *       version) or, for a program, "default".  Exit code 0 = stored,
  *       1 = no such mode, 2 = could not be written.
  *
+ *   REXCFG <program.exe> /DRIVER=<yes|no|ask>         no dialog: may the program use a
+ *       device driver of its own (Windows NT 3.1 only, see rexdrvr.h)
+ *
  * A portable, shell-independent editor - the same compatibility knobs the
  * REXPROP.DLL property-sheet page exposes, but usable on every tier including
  * the Program Manager hosts.  The Windows version a program
@@ -25,9 +28,42 @@
 #include "rex.h"
 #include "rexstr.h"
 #include "rexcompat.h"
+#include "rexdrvr.h"
 
 static char g_profile[MAX_PATH];
 static HINSTANCE g_inst;
+
+/* the program a profile belongs to */
+static void exe_of(char *exe) { rex_replace_ext(g_profile, ".EXE", exe, MAX_PATH); }
+
+/* Windows NT 3.1: what the user answered when the program asked for its device driver (REXSHIM, shimapi490.c) */
+static void driver_load(HWND dlg)
+{
+    static const char *const T[] = { "Ask me", "Allowed", "Not allowed" };
+    char exe[MAX_PATH]; int i, r;
+    if (!drvr_host()) {                                          /* no such line on other systems: what is below it moves up */
+        static const int below[] = { IDC_PATH, IDOK, IDCANCEL }; RECT a, b; int d;
+        GetWindowRect(GetDlgItem(dlg, IDC_DRIVER), &a); GetWindowRect(GetDlgItem(dlg, IDC_NETWORK), &b); d = a.top - b.top;
+        ShowWindow(GetDlgItem(dlg, IDC_DRIVER), SW_HIDE); ShowWindow(GetDlgItem(dlg, IDC_DRVNOTE), SW_HIDE);
+        for (i = 0; i < 3; i++) {
+            HWND h = GetDlgItem(dlg, below[i]); POINT p; GetWindowRect(h, &a); p.x = a.left; p.y = a.top - d; ScreenToClient(dlg, &p);
+            SetWindowPos(h, NULL, p.x, p.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        GetWindowRect(dlg, &a); SetWindowPos(dlg, NULL, 0, 0, a.right - a.left, a.bottom - a.top - d, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return;
+    }
+    exe_of(exe); r = drvr_get(exe, NULL);
+    for (i = 0; i < 3; i++) SendDlgItemMessageA(dlg, IDC_DRIVER, CB_ADDSTRING, 0, (LPARAM)T[i]);
+    SendDlgItemMessageA(dlg, IDC_DRIVER, CB_SETCURSEL, r < 0 ? 0 : r ? 1 : 2, 0);
+}
+static int driver_save(HWND dlg)
+{
+    char exe[MAX_PATH]; int sel, now;
+    if (!drvr_host()) return 1;
+    sel = (int)SendDlgItemMessageA(dlg, IDC_DRIVER, CB_GETCURSEL, 0, 0); now = sel == 1 ? 1 : sel == 2 ? 0 : -1;
+    exe_of(exe);
+    return drvr_get(exe, NULL) == now || drvr_set(exe, now);
+}
 
 static INT_PTR CALLBACK dlgproc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -35,11 +71,16 @@ static INT_PTR CALLBACK dlgproc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG:
         rex_compat_load(dlg, g_profile);
+        driver_load(dlg);
         return TRUE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDOK) {
             if (!rex_compat_save(dlg, g_profile))
                 MessageBoxA(dlg, "Could not write the profile.", REX_NAME, MB_ICONERROR);
+            if (!driver_save(dlg)) {
+                MessageBoxA(dlg, "The setting for the program's device driver could not be stored.\nThis needs an administrator account.", REX_NAME, MB_ICONERROR);
+                return TRUE;
+            }
             EndDialog(dlg, 1); return TRUE;
         }
         if (LOWORD(wp) == IDC_GLOBAL) { rex_compat_global(g_inst, dlg); return TRUE; }
@@ -102,6 +143,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 rex_strlcpy(g_profile, tmp, MAX_PATH);
             }
             return rex_compat_setmode(g_profile, mode);
+        }
+    }
+    {   /* ... /DRIVER=yes|no|ask */
+        char *m = g_profile; int a;
+        for (; *m; m++) if (m[0] == '/' && !_strnicmp(m, "/DRIVER=", 8)) break;
+        if (*m) {
+            a = !lstrcmpiA(m + 8, "yes") ? 1 : !lstrcmpiA(m + 8, "no") ? 0 : !lstrcmpiA(m + 8, "ask") ? -1 : 2;
+            while (m > g_profile && m[-1] == ' ') m--;
+            *m = 0;
+            if (a == 2 || !g_profile[0] || !drvr_host()) return 1;
+            return drvr_set(g_profile, a) ? 0 : 2;
         }
     }
     /* /G: the system-wide default mode */

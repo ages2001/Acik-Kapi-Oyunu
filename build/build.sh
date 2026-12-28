@@ -404,6 +404,12 @@ build_setup() {
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 op resource="$OBJ/nt31-REXNONE.res" name "$BIN/x86/REXNONE.exe" \
             file {"$OBJ/nt31-rexnone.obj" "$OBJ/nt31-rexpty.obj"} library user32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 REXNONE link issue"
         [ -f "$BIN/x86/REXNONE.exe" ] && say x86 exe "REXNONE.exe"
+        # HH.EXE: compiled HTML help files (src/loader/rexhh.c)
+        wc_cc "src/loader/rexhh.c" >/dev/null
+        cp "$(ver_res HH EXE "RetroExtender: HTML Help" rexhh.rc)" "$OBJ/nt31-HH.res" || fail "nt31 wrc HH"
+        wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-HH.res" name "$BIN/x86/HH.exe" \
+            file {"$OBJ/nt31-rexhh.obj"} library user32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 HH link issue"
+        [ -f "$BIN/x86/HH.exe" ] && say x86 exe "HH.exe"
     fi
 }
 
@@ -581,6 +587,7 @@ build_test() {
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \
             name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} $cl \
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        [ ! -f "src/test/$t.rc" ] || (cd src/test && wrc -q -bt=nt -fo="$OBJ/nt31-$t.res" "$t.rc" "$OBJ/test/$(echo $t | tr a-z A-Z).exe") || fail "wrc $t"
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
     for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest unitest fdtest pstest; do

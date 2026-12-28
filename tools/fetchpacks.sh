@@ -77,7 +77,7 @@ else
 fi
 
 echo "[*] ReactOS runtime DLLs (reactos/reactos 0.4.15 release; LGPL / GPL)"
-# comctl32 6 / gdiplus / msimg32 / usp10 / shlwapi / msvcrt / imm32 / riched20 / msftedit for the
+# comctl32 6 / gdiplus / msimg32 / usp10 / shlwapi / imm32 / riched20 / msftedit for the
 # systems that lack them (NT 3.x, Windows 95): tools/mkpkg.py --rosrt runtime/rosrt
 ROS_TAG="${ROS_TAG:-0.4.15-release}"
 ROS_ZIP="${ROS_ZIP:-ReactOS-0.4.15-release-1-gdbb43bbaeb2-x86-iso.zip}"
@@ -88,7 +88,7 @@ if [ ! -s "$RT/rosrt/comctl32.dll" ] || [ ! -s "$RT/rosrt/riched20.dll" ] || [ !
         Z="$(command -v 7zz || command -v 7z)"
         "$Z" x -y -o"$T/iso" "$T/ros.zip" >/dev/null && "$Z" x -y -o"$T/x" "$T"/iso/*.iso reactos/reactos.cab >/dev/null &&
         "$Z" x -y -o"$T/cab" "$T/x/reactos/reactos.cab" comctl32.dll gdiplus.dll msimg32.dll usp10.dll \
-             shlwapi.dll msvcrt.dll imm32.dll riched20.dll msftedit.dll \
+             shlwapi.dll imm32.dll riched20.dll msftedit.dll \
              rpcrt4.dll ole32.dll oleaut32.dll cabinet.dll sxs.dll msi.dll msiexec.exe hlink.dll msxml3.dll \
              setupapi.dll atl.dll atl80.dll atl100.dll glu32.dll actxprxy.dll stdole2.tlb stdole32.tlb >/dev/null &&
         mv "$T/cab/setupapi.dll" "$T/cab/rxsetup.dll" &&   # (loaded by REXSHIM only, tools/mkrosdoor.py)

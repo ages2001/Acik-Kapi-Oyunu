@@ -1274,7 +1274,9 @@ RXW_REAL(IoDeleteSymbolicLink); NTSTATUS NTAPI rk_w_IoDeleteSymbolicLink(PUNICOD
 /* Windows NT 3.1 gives its administrators no SeLoadDriverPrivilege, although they load drivers through the service
  * controller there; from NT 3.5 on they have it.  A driver that lets only its loader in asks for that privilege
  * (HWiNFO32: "Cannot install the HWiNFO driver", its device answered "access denied").  On NT 3.1 this one question, and no
- * other, is answered with yes when the caller is an administrator: SeAccessCheck against a list that names nobody else.
+ * other, is answered with yes when
+ *   - the user has allowed it for the program that runs (REXSHIM's box, shimapi490.c; told with IOCTL_REXK_DRVRIGHT), and
+ *   - the caller is an administrator: SeAccessCheck against a list that names nobody else.
  * (The project's owner agreed to this, 28 Dec 2026.) */
 static int rx_caller_is_admin(void)
 {
@@ -1293,10 +1295,37 @@ static int rx_caller_is_admin(void)
     rel(subj);
     return ok && (got & 1);
 }
+HANDLE NTAPI rk_impl_PsGetCurrentProcessId(VOID); PEPROCESS NTAPI rk_impl_PsGetCurrentProcess(VOID);      /* rexk.c */
+/* the processes the user has said Yes for: EPROCESS and process id (0 while REXK does not know where that is) */
+static struct { PVOID ep; ULONG pid; } s_dr[64]; static KSPIN_LOCK s_drlock; static int s_drn;
+static ULONG rx_pid(void) { return rkx_pidoff >= 0 ? (ULONG)(ULONG_PTR)rk_impl_PsGetCurrentProcessId() : 0; }
+NTSTATUS rkx_drvright(int on)
+{
+    PVOID ep = (PVOID)rk_impl_PsGetCurrentProcess(); ULONG pid = rx_pid(); KIRQL o; int i;
+    if (!(s_major == 3 && s_minor < 50)) return STATUS_INVALID_DEVICE_REQUEST;
+    if (on && !rx_caller_is_admin()) return STATUS_ACCESS_DENIED;
+    o = rx_lock(&s_drlock);
+    for (i = 0; i < 64; i++) if (s_dr[i].ep == ep) s_dr[i].ep = NULL;
+    if (on) {
+        for (i = 0; i < 64 && s_dr[i].ep; i++) ;
+        if (i == 64) i = s_drn++ & 63;                           /* the oldest ones ended without a word */
+        s_dr[i].ep = ep; s_dr[i].pid = pid;
+    }
+    rx_unlock(&s_drlock, o);
+    return STATUS_SUCCESS;
+}
+static int rx_drv_allowed(void)
+{
+    PVOID ep = (PVOID)rk_impl_PsGetCurrentProcess(); ULONG pid = rx_pid(); KIRQL o; int i, r = 0;
+    o = rx_lock(&s_drlock);
+    for (i = 0; i < 64; i++) if (s_dr[i].ep == ep && (!s_dr[i].pid || !pid || s_dr[i].pid == pid)) r = 1;
+    rx_unlock(&s_drlock, o);
+    return r;
+}
 RXW_REAL(SeSinglePrivilegeCheck); BOOLEAN NTAPI rk_w_SeSinglePrivilegeCheck(LUID l, KPROCESSOR_MODE m)
 {
     if (((t_SeSinglePrivilegeCheck)rw_SeSinglePrivilegeCheck)(l, m)) return TRUE;
-    return m == UserMode && s_major == 3 && s_minor < 50 && l.LowPart == SE_LOAD_DRIVER_PRIVILEGE && !l.HighPart && rx_caller_is_admin();
+    return m == UserMode && s_major == 3 && s_minor < 50 && l.LowPart == SE_LOAD_DRIVER_PRIVILEGE && !l.HighPart && rx_drv_allowed() && rx_caller_is_admin();
 }
 
 typedef struct { const char *n; PVOID w; PVOID *real; } RX_WRAP;
