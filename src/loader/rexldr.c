@@ -995,9 +995,31 @@ static int rosrt_add(char (*set)[40], int n, const char *q, const char *rini)
  * CoInitialize and CoCreateInstance, got ReactOS's OLE32 because the system's
  * has no CoInitializeEx, and with it an RPCRT4 that wants NtCancelIoFile.)
  * 1: file can do with the system's */
+static int file_major(const char *path);
+static int sys_msiexec(char *out);
+static int msi_schema(const char *pkg);
+/* Windows Installer of the system, from before version 3 (98, NT 4.0 and 2000 as they came, XP's first): its main number, else 0 */
+static int old_installer(void)
+{
+    static int r = -1; char x[MAX_PATH], d[MAX_PATH], f[MAX_PATH]; int v;
+    if (r < 0) { r = 0; if (sys_msiexec(x) && GetSystemDirectoryA(d, MAX_PATH)) { rex_path_join(d, "MSI.DLL", f, MAX_PATH); v = file_major(f); if (v > 0 && v < 3) r = v; } }
+    return r;
+}
+static int young_file(const char *f)                                          /* (rexlegacy.h; a prepared file keeps what is asked about) */
+{
+    BYTE b[1024]; DWORD n = 0, pe; int r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n && pe + sizeof(IMAGE_NT_HEADERS) <= n && *(DWORD *)(b + pe) == IMAGE_NT_SIGNATURE)
+        r = rexl_young_image((const IMAGE_NT_HEADERS *)(b + pe));
+    CloseHandle(h);
+    return r;
+}
 static int system_will_do(const char *file, const char *dll, const char *rini)
 {
     char *n, *q; HMODULE m; int i, r = 1;
+    /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
+     * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
+    if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }
     if (!ini_has("demand", dll, rini)) return 0;
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 1);
@@ -1178,6 +1200,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
             b = e;
         }
     }
+    if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
@@ -3230,11 +3253,35 @@ static int sys_msiexec(char *out)
  * (UninstallString, ModifyPath).  Where the system has no MSIEXEC that runs
  * nothing from Add/Remove Programs; after ReactOS's has installed, such
  * entries name RetroExtender's: "<REXLDR>" "<REX>\MSI\MSIEXEC.EXE" /X{...}. */
+static int msi_schema(const char *pkg)                                       /* the version a package wants: 200, 500 ... ; 0: not known */
+{
+    typedef UINT (WINAPI *PS_)(ULONG, LPCSTR, UINT, ULONG *); typedef UINT (WINAPI *PG_)(ULONG, UINT, UINT *, INT *, FILETIME *, LPSTR, LPDWORD); typedef UINT (WINAPI *PC_)(ULONG);
+    char d[MAX_PATH], f[MAX_PATH]; HMODULE m; PS_ ps; PG_ pg; PC_ pc; DWORD cb = MAX_PATH; ULONG h = 0; UINT ty = 0; INT n = 0; FILETIME ft;
+    if (!GetSystemDirectoryA(d, MAX_PATH)) return 0;
+    rex_path_join(d, "MSI.DLL", f, MAX_PATH); m = LoadLibraryA(f); if (!m) return 0;
+    ps = (PS_)GetProcAddress(m, "MsiGetSummaryInformationA"); pg = (PG_)GetProcAddress(m, "MsiSummaryInfoGetPropertyA"); pc = (PC_)GetProcAddress(m, "MsiCloseHandle");
+    if (ps && pg && pc && !ps(0, pkg, 0, &h)) { if (pg(h, 14 /* PID_PAGECOUNT */, &ty, &n, &ft, d, &cb)) n = 0; pc(h); }
+    FreeLibrary(m);
+    return n;
+}
+/* 1: the product was installed from a package the system's older Windows Installer cannot open (its schema, "200", "500") */
+static int msi_not_for_system(const char *code)
+{
+    typedef UINT (WINAPI *PI_)(LPCSTR, LPCSTR, LPSTR, LPDWORD); char d[MAX_PATH], f[MAX_PATH], g[40]; HMODULE m; PI_ pi; DWORD cb = MAX_PATH; int r = 0;
+    if (code[0] != '{' || lstrlenA(code) < 38 || !GetSystemDirectoryA(d, MAX_PATH)) return 0;
+    memcpy(g, code, 38); g[38] = 0;
+    rex_path_join(d, "MSI.DLL", f, MAX_PATH); m = LoadLibraryA(f); if (!m) return 0;
+    pi = (PI_)GetProcAddress(m, "MsiGetProductInfoA");
+    if (pi && !pi(g, "LocalPackage", f, &cb) && f[0]) r = msi_schema(f) >= (old_installer() + 1) * 100;
+    FreeLibrary(m);
+    return r;
+}
 static void msi_uninst_fix(const char *self, const char *instdir)
 {
     static const char *vals[] = { "UninstallString", "ModifyPath" };
     HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
-    if (sys_msiexec(tool)) return;                   /* the system's runs them */
+    int old = old_installer();
+    if (sys_msiexec(tool) && !old) return;           /* the system's runs them */
     rex_path_join(instdir, "MSI\\MSIEXEC.EXE", tool, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
                       KEY_READ, &root) != ERROR_SUCCESS) return;
@@ -3244,7 +3291,7 @@ static void msi_uninst_fix(const char *self, const char *instdir)
             cb = sizeof v - 1; ty = 0;               /* (REG_EXPAND_SZ, written without its end mark) */
             if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
             v[cb] = 0;
-            if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0) continue;
+            if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0 || (old && !msi_not_for_system(sub))) continue;
             wsprintfA(nv, "\"%s\" \"%s\" %s", self, tool, v + 12);
             RegSetValueExA(k, vals[j], 0, REG_SZ, (const BYTE *)nv, (DWORD)lstrlenA(nv) + 1);
             ldr_trace("REXLDR Windows Installer entry", sub, j, 0);
@@ -3499,6 +3546,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /MSIFIX: a program that used RetroExtender's Windows Installer has ended (REXCORE) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/MSIFIX", 7) == 0) { Sleep(500); msi_uninst_fix(self, instdir); ExitProcess(0); }
+    }
     {   /* REXLDR /FRESH <file>: called by REXCORE, see fresh_copy() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -3602,7 +3654,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             char sys[MAX_PATH];
             if ((int)(lstrlenA(target) + lstrlenA(args)) + 16 > (int)sizeof margs) die("The command line is too long.");
             wsprintfA(margs, "%s \"%s\"%s%s", patch ? "/p" : "/i", target, *args ? " " : "", args);
-            if (sys_msiexec(sys)) {
+            if (sys_msiexec(sys) && !(old_installer() && msi_schema(target) >= (old_installer() + 1) * 100)) {
                 wsprintfA(cmd, "\"%s\" %s", sys, margs);
                 ZeroMemory(&si, sizeof si); si.cb = sizeof si;
                 if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) die("Windows Installer did not start.");
