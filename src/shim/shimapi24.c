@@ -831,6 +831,60 @@ static DWORD sec_get(HANDLE h, const WCHAR *name, int type, DWORD si, PSID *o, P
     if (psd) *psd = sd; else LocalFree(sd);
     return ERROR_SUCCESS;
 }
+/* "Give this object what its parent hands down": SetNamedSecurityInfo with
+ * UNPROTECTED_DACL_SECURITY_INFORMATION (Windows 2000).  Before that nothing is handed down
+ * after an object is made, and an empty list means that nobody has access.  The list of the
+ * caller is put before the one the system itself works out for a new object in that parent
+ * (CreatePrivateObjectSecurity, there since NT 3.1).  A caller's list of zeros is taken as an
+ * empty one, as the later systems do: Burn (WiX) gives such a list for its per-user cache
+ * (measured with Python 3.15.3's set-up on NT 3.51: ERROR_INVALID_ACL).
+ * -> a LocalAlloc'ed list; *null: the parent has none (no security there). */
+#define SI_UNPROTECTED 0x20000000UL
+static DWORD inherited24(const WCHAR *name, int type, const RX_ACL *mine, RX_ACL **out, int *null)
+{
+    typedef BOOL (WINAPI *CPO)(PSECURITY_DESCRIPTOR, PSECURITY_DESCRIPTOR, PSECURITY_DESCRIPTOR *, BOOL, HANDLE, PGENERIC_MAPPING);
+    typedef BOOL (WINAPI *DPO)(PSECURITY_DESCRIPTOR *); typedef BOOL (WINAPI *OPT)(HANDLE, DWORD, PHANDLE);
+    CPO cp = (CPO)adv24("CreatePrivateObjectSecurity"); DPO dp = (DPO)adv24("DestroyPrivateObjectSecurity"); OPT ot = (OPT)adv24("OpenProcessToken");
+    static const GENERIC_MAPPING gfile = { 0x120089, 0x120116, 0x1200A0, 0x1F01FF }, gkey = { 0x20019, 0x20006, 0x20019, 0xF003F };
+    WCHAR up[MAX_PATH * 2]; int i, cut = -1; PVOID psd = NULL; PSECURITY_DESCRIPTOR nsd = NULL; PACL pd = NULL, nd = NULL; BOOL pr = FALSE, df, dir = TRUE;
+    HANDLE tok = NULL; DWORD err, a = 0, b = 0; BYTE *e; GENERIC_MAPPING gm;
+    *out = NULL; *null = 0;
+    if (!cp || !dp || !ot) return ERROR_CALL_NOT_IMPLEMENTED;
+    for (i = 0; name[i] && i < MAX_PATH * 2 - 1; i++) { up[i] = name[i]; if ((name[i] == '\\' || name[i] == '/') && name[i + 1]) cut = i; }
+    if (name[i] || cut < 0) return ERROR_INVALID_NAME;
+    up[type == SE_FILE && cut == 2 && up[1] == ':' ? 3 : cut] = 0;
+    if (type == SE_FILE) { DWORD at = GetFileAttributesW(name); if (at == 0xFFFFFFFFUL) return GetLastError(); dir = (at & FILE_ATTRIBUTE_DIRECTORY) != 0; }
+    err = sd_get(NULL, up, type, 7, &psd);
+    if (err) return err;
+    if (!GetSecurityDescriptorDacl(psd, &pr, &pd, &df)) err = GetLastError();
+    else if (!pr || !pd) *null = 1;
+    else if (!ot(GetCurrentProcess(), TOKEN_QUERY, &tok)) err = GetLastError();
+    else {
+        gm = type == SE_REGKEY ? gkey : gfile;
+        if (!cp(psd, NULL, &nsd, dir, tok, &gm)) { err = GetLastError(); nsd = NULL; }
+        else if (!GetSecurityDescriptorDacl(nsd, &pr, &nd, &df)) err = GetLastError();
+        else if (!pr || !nd) *null = 1;
+        else {
+            RX_ACL *n;
+            if (mine && mine->AceCount) { e = (BYTE *)end24((RX_ACL *)mine); if (e) a = (DWORD)(e - (const BYTE *)(mine + 1)); else err = ERROR_INVALID_ACL; }
+            e = (BYTE *)end24((RX_ACL *)nd); if (e) b = (DWORD)(e - (BYTE *)((RX_ACL *)nd + 1)); else err = ERROR_INVALID_ACL;
+            if (!err && sizeof(RX_ACL) + a + b > 0xFFFC) err = ERROR_ALLOTTED_SPACE_EXCEEDED;
+            n = err ? NULL : (RX_ACL *)LocalAlloc(LPTR, sizeof(RX_ACL) + a + b);
+            if (!err && !n) err = ERROR_NOT_ENOUGH_MEMORY;
+            if (n) {
+                n->AclRevision = 2; n->AclSize = (WORD)(sizeof(RX_ACL) + a + b);
+                n->AceCount = (WORD)((a ? mine->AceCount : 0) + ((RX_ACL *)nd)->AceCount);
+                if (a) memcpy(n + 1, mine + 1, a);
+                memcpy((BYTE *)(n + 1) + a, (RX_ACL *)nd + 1, b);
+                *out = n;
+            }
+        }
+    }
+    if (nsd) dp(&nsd);
+    if (tok) CloseHandle(tok);
+    LocalFree(psd);
+    return err;
+}
 static DWORD sec_set(HANDLE h, const WCHAR *name, int type, DWORD si, PSID o, PSID g, PACL d, PACL s)
 {
     typedef BOOL (WINAPI *SFS)(LPCWSTR, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR);
@@ -840,6 +894,17 @@ static DWORD sec_set(HANDLE h, const WCHAR *name, int type, DWORD si, PSID o, PS
     SECURITY_DESCRIPTOR sd; HKEY key = NULL; BOOL ok = FALSE; DWORD err = ERROR_SUCCESS; WCHAR pb[MAX_PATH * 2];
     if (is9x24()) return ERROR_SUCCESS;                   /* nothing is protected there, before or after */
     if (type == SE_FILE && name) name = rexsh_devpath(name, pb, MAX_PATH * 2);
+    if ((si & 4) && (si & SI_UNPROTECTED) && name && (type == SE_FILE || type == SE_REGKEY)) {
+        RX_ACL *full; int null; const RX_ACL *m = (const RX_ACL *)d;
+        if (m && !m->AclRevision && !m->AclSize && !m->AceCount) m = NULL;
+        if (m || d) {                                     /* (no list at all: everybody, nothing to hand down) */
+            err = inherited24(name, type, m, &full, &null);
+            if (err) return err;
+            err = sec_set(h, name, type, si & 0xF, o, g, null ? NULL : (PACL)full, s);
+            if (full) LocalFree(full);
+            return err;
+        }
+    }
     si &= 0xF;                                            /* (the protected / unprotected bits came with Windows 2000) */
     if (!InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION)) return GetLastError();
     if ((si & 1) && !SetSecurityDescriptorOwner(&sd, o, FALSE)) return GetLastError();
@@ -879,8 +944,14 @@ REXAPI DWORD WINAPI rex_SetSecurityInfo(HANDLE h, int t, DWORD si, PSID o, PSID 
 REXAPI DWORD WINAPI rex_GetNamedSecurityInfoW(LPCWSTR n, int t, DWORD si, PSID *o, PSID *g, PACL *d, PACL *s, PVOID *sd)
 { if (!n) return ERROR_INVALID_PARAMETER; return sec_get(NULL, n, t, si, o, g, d, s, sd); }
 REXAPI DWORD WINAPI rex_SetNamedSecurityInfoW(LPWSTR n, int t, DWORD si, PSID o, PSID g, PACL d, PACL s)
-{ if (!n) return ERROR_INVALID_PARAMETER; return sec_set(NULL, n, t, si, o, g, d, s); }
+{
+    /* Windows NT 4.0 has its own, which knows more kinds of objects but not UNPROTECTED_* */
+    typedef DWORD (WINAPI *SNS)(LPWSTR, int, DWORD, PSID, PSID, PACL, PACL);
+    SNS f = (si & SI_UNPROTECTED) ? NULL : (SNS)adv24("SetNamedSecurityInfoW");
+    if (!n) return ERROR_INVALID_PARAMETER;
+    return f ? f(n, t, si, o, g, d, s) : sec_set(NULL, n, t, si, o, g, d, s);
+}
 REXAPI DWORD WINAPI rex_GetNamedSecurityInfoA(LPCSTR n, int t, DWORD si, PSID *o, PSID *g, PACL *d, PACL *s, PVOID *sd)
 { WCHAR w[MAX_PATH * 2]; if (!n) return ERROR_INVALID_PARAMETER; return sec_get(NULL, name_w24(n, w, MAX_PATH * 2), t, si, o, g, d, s, sd); }
 REXAPI DWORD WINAPI rex_SetNamedSecurityInfoA(LPSTR n, int t, DWORD si, PSID o, PSID g, PACL d, PACL s)
-{ WCHAR w[MAX_PATH * 2]; if (!n) return ERROR_INVALID_PARAMETER; return sec_set(NULL, name_w24(n, w, MAX_PATH * 2), t, si, o, g, d, s); }
+{ WCHAR w[MAX_PATH * 2]; if (!n) return ERROR_INVALID_PARAMETER; return rex_SetNamedSecurityInfoW(name_w24(n, w, MAX_PATH * 2), t, si, o, g, d, s); }
