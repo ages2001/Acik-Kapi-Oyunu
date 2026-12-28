@@ -1230,18 +1230,18 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
              * with the names of the others, also of those that come after it (measured
              * on NT 3.1: AVIFIL32.DLL kept its import of MSVFW32.DLL, the system's old
              * one, because that one's copy RXMSVFW3.DLL was only made after it) */
+            for (ik = 0, k = keys; g_othersys && file && !under_dir(dir, instdir) && *k && ik < 160; k += lstrlenA(k) + 1, ik++) {      /* (this system has one of the name: a copy of ours would be RX...) */
+                char s[MAX_PATH], d[MAX_PATH]; int old;
+                rosrt_name(rini, k, s, MAX_PATH); rex_path_join(dir, s, d, MAX_PATH);
+                if (GetFileAttributesA(d) == 0xFFFFFFFF || !has_rex_section(d) || own_dll(dir, s, d) || (rosrt_use((int)ik, k, rini, &old) && !old)) continue;
+                SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL); if (DeleteFileA(d)) ldr_trace("REXLDR: runtime DLL of the other system, this one has its own", d, 0, 0);
+            }
             for (ik = 0, k = keys; *k && ik < 160; k += lstrlenA(k) + 1, ik++) {
                 char s[MAX_PATH], d[MAX_PATH], *dn = as[ik]; int old, nal = g_nal;
                 as[ik][0] = 0;
                 /* (not wanted, not there: the system is not asked for it - that means loading it, sixty DLLs at each start) */
                 if (nset >= 0 && !rosrt_in(set, nset, k) && (g_rt_want[0] || dllonly || ini_has("demand", k, rini)) && !rosrt_there(dir, k, rini)) continue;
-                if (!rosrt_use((int)ik, k, rini, &old)) {
-                    if (g_othersys && file) {                    /* the copy the other Windows needed */
-                        rosrt_name(rini, k, s, MAX_PATH); rex_path_join(dir, s, d, MAX_PATH);
-                        if (has_rex_section(d) && !own_dll(dir, s, d)) { SetFileAttributesA(d, FILE_ATTRIBUTE_NORMAL); if (DeleteFileA(d)) ldr_trace("REXLDR: runtime DLL of the other system, this one has its own", d, 0, 0); }
-                    }
-                    continue;
-                }
+                if (!rosrt_use((int)ik, k, rini, &old)) continue;
                 rex_strlcpy(dn, k, 16);
                 if (old && lstrlenA(k) < 16) {
                     /* the system has an older DLL of that name, which (a known DLL, or one
