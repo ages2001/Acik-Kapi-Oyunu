@@ -82,6 +82,7 @@ int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPI
 #ifndef SPI_GETWORKAREA
 #define SPI_GETWORKAREA 0x0030
 #endif
+int rexsh_work_get(RECT *r);                                            /* shimapi445.c */
 #ifndef COLOR_BTNHIGHLIGHT
 #define COLOR_BTNHIGHLIGHT 20
 #endif
@@ -542,7 +543,7 @@ typedef struct { UINT cbSize, fMask, fType, fState, wID; HMENU hSubMenu; HBITMAP
 #define MIIM_TYPE_ 0x10
 #define MIIM_STRING_ 0x40
 #define MIIM_FTYPE_ 0x100
-int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);   /* shimapi154.c */
+int rexsh_mi_get(HMENU m, int pos, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);   /* shimapi154.c */
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s);                       /* shimapi88.c */
 BOOL rexsh_mii_put(FARPROC fn, HMENU h, UINT item, BOOL bypos, const void *m, int wide, int insert);           /* shimapi332.c */
 BOOL rexsh_mii_get(FARPROC fn, HMENU h, UINT item, BOOL bypos, void *m, int wide);
@@ -577,7 +578,7 @@ REXAPI BOOL WINAPI rex_InsertMenuItemW(HMENU h, UINT item, BOOL bypos, const RX1
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_)) text = m->dwTypeData;
     if (f & (MF_BITMAP | MF_OWNERDRAW)) text = m->dwTypeData;
     if (f & MF_OWNERDRAW) text = (m->fMask & 0x20 /* MIIM_DATA */) ? (LPCWSTR)m->dwItemData : NULL;      /* what WM_MEASUREITEM and WM_DRAWITEM hand on */
-    if (f & MF_SEPARATOR) text = NULL;
+    if ((f & (MF_SEPARATOR | MF_OWNERDRAW)) == MF_SEPARATOR) text = NULL;
     if (!InsertMenuW(h, item, f, id, text)) return FALSE;
     if ((m->fMask & MIIM_STATE_) && (m->fState & 0x1000 /* MFS_DEFAULT */) && id) { int i, c = GetMenuItemCount(h); for (i = 0; i < c; i++) if ((f & MF_POPUP) ? (UINT_PTR)GetSubMenu(h, i) == id : GetMenuItemID(h, i) == (UINT)id) { rex_SetMenuDefaultItem(h, (UINT)i, TRUE); break; } }
     return TRUE;
@@ -602,7 +603,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     sub = GetSubMenu(h, pos);
     if (sub) st = (st & 0xFF) | MF_POPUP;          /* (the high byte counts the submenu's items) */
     kid = sub ? (UINT)(UINT_PTR)sub : GetMenuItemID(h, pos); kdata = 0;
-    if (rexsh_mi_get(h, sub, kid, &kid, &kdata, &own, NULL, 0) && own) st |= MF_OWNERDRAW;     /* shimapi154.c */
+    if (rexsh_mi_get(h, pos, &kid, &kdata, &own, NULL, 0) && own) st |= MF_OWNERDRAW;     /* shimapi154.c */
     if ((m->fMask & MIIM_STATE_) && rex_GetMenuDefaultItem(h, TRUE, 1) == (UINT)pos) st |= MF_DEFAULT;
     if (m->fMask & MIIM_STATE_) m->fState = st & (MF_GRAYED | MF_CHECKED | MF_HILITE | MF_DEFAULT);
     if (m->fMask & (MIIM_TYPE_ | MIIM_FTYPE_)) m->fType = st & (MF_SEPARATOR | MF_MENUBREAK | MF_MENUBARBREAK | MF_OWNERDRAW | MF_BITMAP | MF_RIGHTJUSTIFY);
@@ -612,7 +613,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
         if (st & MF_SEPARATOR) { if (m->dwTypeData && m->cch) m->dwTypeData[0] = 0; m->cch = 0; }      /* (without room the pointer may be anything: SHELL32 of NT 4.0) */
         else if (own && (m->fMask & MIIM_STRING_)) {      /* an owner-drawn item's text is still there (shimapi88.c) */
             WCHAR t[256]; UINT i;
-            rexsh_mi_get(h, sub, sub ? 0 : GetMenuItemID(h, pos), NULL, NULL, NULL, t, 256);
+            rexsh_mi_get(h, pos, NULL, NULL, NULL, t, 256);
             if (m->dwTypeData && m->cch) { for (i = 0; i + 1 < m->cch && t[i]; i++) m->dwTypeData[i] = t[i]; m->dwTypeData[i] = 0; m->cch = i; } else m->cch = (UINT)lstrlenW(t);
         }
         else if (m->dwTypeData && m->cch) m->cch = (UINT)GetMenuStringW(h, (UINT)pos, m->dwTypeData, (int)m->cch, MF_BYPOSITION);
@@ -649,7 +650,7 @@ REXAPI BOOL WINAPI rex_SetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, const RX
         {
             UINT f = mflags12(&cur);
             UINT_PTR id = (f & MF_POPUP) ? (UINT_PTR)cur.hSubMenu : cur.wID;
-            if (!rex88_ModifyMenuW(h, item, by | f, id, (f & MF_SEPARATOR) ? NULL : (f & MF_OWNERDRAW) ? (LPCWSTR)cur.dwItemData : cur.dwTypeData)) return FALSE;
+            if (!rex88_ModifyMenuW(h, item, by | f, id, (f & MF_OWNERDRAW) ? (LPCWSTR)cur.dwItemData : (f & MF_SEPARATOR) ? NULL : cur.dwTypeData)) return FALSE;
         }
         return TRUE;
     }
@@ -1339,6 +1340,7 @@ REXAPI BOOL WINAPI rex_GetMonitorInfoW(HANDLE mon, RX12_MIW *mi)
     mi->rcMonitor.right = GetSystemMetrics(SM_CXSCREEN);
     mi->rcMonitor.bottom = GetSystemMetrics(SM_CYSCREEN);
     if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &mi->rcWork, 0) || mi->rcWork.right <= mi->rcWork.left || mi->rcWork.bottom <= mi->rcWork.top) mi->rcWork = mi->rcMonitor;
+    { DWORD v = GetVersion(); if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3) rexsh_work_get(&mi->rcWork); }
     mi->dwFlags = 1;                               /* MONITORINFOF_PRIMARY */
     if (mi->cbSize >= sizeof(RX12_MIW)) {
         static const WCHAR dn[] = { '\\','\\','.','\\','D','I','S','P','L','A','Y','1',0 };

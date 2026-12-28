@@ -87,6 +87,7 @@ static int get23(UINT a, int def)
     return SystemParametersInfoA(a, 0, &v, 0) ? v : def;
 }
 
+int rexsh_work_get(RECT *r); int rexsh_work_set(const RECT *r);
 /* the answer to a query the system failed; FALSE: not one of ours */
 static BOOL answer23(UINT a, UINT par, PVOID pv, int wide)
 {
@@ -135,7 +136,9 @@ static BOOL answer23(UINT a, UINT par, PVOID pv, int wide)
     case 0x0030: {                                       /* SPI_GETWORKAREA */
         RECT *r = (RECT *)pv;
         r->left = 0; r->top = 0; r->right = GetSystemMetrics(SM_CXSCREEN); r->bottom = GetSystemMetrics(SM_CYSCREEN);
+        rexsh_work_get(r);
         return TRUE; }
+    case 0x002F: return rexsh_work_set((const RECT *)pv);           /* SPI_SETWORKAREA: a taskbar (shimapi445.c) */
     case 0x0048: if (cb < 8) return FALSE; ((int *)pv)[1] = 0; return TRUE;                 /* SPI_GETANIMATION */
     /* the accessibility options: none of them exists, every flag is clear */
     case 0x0032: if (cb < 24) return FALSE; memset((BYTE *)pv + 4, 0, 20); return TRUE;      /* FILTERKEYS */

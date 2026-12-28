@@ -211,3 +211,4 @@ rodata user32.lib gdi32.lib
 regsec advapi32.lib
 lbpt user32.lib
 glymask user32.lib gdi32.lib
+midup user32.lib
