@@ -53,3 +53,9 @@ __pycache__/
 *.err
 /*.o
 /*.ppm
+# OpenGL for x64 programs (Mesa 24, 54 MB): fetched at package time by tools/mkgl64.sh, copied by src/rex64/build64.sh
+/runtime/gl64/
+/bin/x86/SYSTEM64/OPENGL32.DLL
+/bin/x86/SYSTEM64/REXGAL3.DLL
+/bin/x86/SYSTEM64/REXGLA.DLL
+/build/gl3src/
