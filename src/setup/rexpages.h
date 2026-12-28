@@ -30,8 +30,11 @@ static void pg_kb(unsigned long kb, char *s)
 /* free space of the drive a folder is (or will be) on, in KB; 0xFFFFFFFF: not known */
 static unsigned long pg_free(const char *dir)
 {
-    char r[4]; DWORD sc, bs, fc, tc; double kb;
+    typedef BOOL (WINAPI *EX)(LPCSTR, ULARGE_INTEGER *, ULARGE_INTEGER *, ULARGE_INTEGER *);
+    char r[4]; DWORD sc, bs, fc, tc; double kb; ULARGE_INTEGER a, t, f; EX ex = (EX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetDiskFreeSpaceExA");
     if (dir[0] && dir[1] == ':') { r[0] = dir[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0; } else return 0xFFFFFFFFUL;
+    /* (the older function counts to 2 GB on Windows 95 and 98: "2048 MB" of 9.7 GB) */
+    if (ex && ex(r, &a, &t, &f)) { kb = a.HighPart * 4194304.0 + a.LowPart / 1024.0; return kb > 4000000000.0 ? 4000000000UL : (unsigned long)kb; }
     if (!GetDiskFreeSpaceA(r, &sc, &bs, &fc, &tc)) return 0xFFFFFFFFUL;
     kb = (double)sc * bs / 1024.0 * fc;
     return kb > 4000000000.0 ? 4000000000UL : (unsigned long)kb;
