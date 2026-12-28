@@ -2092,6 +2092,9 @@ static const struct { const WCHAR *name; const char *tool; int none; } g_tools[]
      * whoever starts it is told so (src/shim/shimapi140.c, rexnone.c) */
     { L"bcdboot", "REXNONE.EXE", 1 },
     { L"regsvr32", "REXRUND.EXE", 2 },               /* its /REGSVR32 mode */
+    /* what scripts call (runtime/cmd: Wine's); CMD itself: shell_line */
+    { L"findstr", "CMD\\FINDSTR.EXE", 0 }, { L"taskkill", "CMD\\TASKKILL.EXE", 0 }, { L"tasklist", "CMD\\TASKLIST.EXE", 0 },
+    { L"timeout", "CMD\\TIMEOUT.EXE", 0 }, { L"where", "CMD\\WHERE.EXE", 0 }, { L"reg", "CMD\\REG.EXE", 0 },
     { L"lodctr", "REXRUND.EXE", 3 }, { L"unlodctr", "REXRUND.EXE", 4 }       /* counter names (shimapi115.c): .NET's installer runs it */
 };
 /* do the arguments of RUNDLL32 / REGSVR32 name a DLL of a program, not of Windows? */
@@ -2615,7 +2618,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
-static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd);
+static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd), shell_line(LPCWSTR app, LPCWSTR cmd);
 static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                   LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2623,13 +2626,20 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
 {   /* NT 3.1 FAT: long names in their short form, a command line of any length (as in the W form below) */
     int cap = cmd ? lstrlenA(cmd) + 4096 : 1; char *b, *x = NULL; BOOL ok; DWORD e;
     if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if (follow_on() && (GetVersion() & 0x800000FFUL) != 4) {               /* CMD.EXE, .CMD, .BAT (shell_line; NT 4.0 and later have what is needed) */
+        WCHAR wa[MAX_PATH]; int n = cmd ? lstrlenA(cmd) + 1 : 1; LPWSTR wc = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR)), l = NULL;
+        if (wc && (!app || MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH)) && (!cmd || MultiByteToWideChar(CP_ACP, 0, cmd, -1, wc, n))) l = shell_line(app ? wa : NULL, cmd ? wc : NULL);
+        if (l) { n = WideCharToMultiByte(CP_ACP, 0, l, -1, NULL, 0, NULL, NULL); x = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n + 1); if (x && !WideCharToMultiByte(CP_ACP, 0, l, -1, x, n, NULL, NULL)) { HeapFree(GetProcessHeap(), 0, x); x = NULL; } HeapFree(GetProcessHeap(), 0, l); }
+        if (wc) HeapFree(GetProcessHeap(), 0, wc);
+    }
     b = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(cap + 4096));
     if (b) {
-        if (app && lfn_a(app, b)) app = b;
+        if (app && !x && lfn_a(app, b)) app = b;
         if (dir && lfn_a(dir, b + 2048)) dir = b + 2048;
-        if (cmd && lfn_cmd_a(cmd, b + 4096, cap)) cmd = b + 4096;
+        if (cmd && !x && lfn_cmd_a(cmd, b + 4096, cap)) cmd = b + 4096;
     }
-    if (follow_on()) {                                   /* an x64 program: by REX64.EXE */
+    if (x) { app = NULL; cmd = x; }
+    else if (follow_on()) {                              /* an x64 program: by REX64.EXE */
         WCHAR wa[MAX_PATH]; int n = cmd ? lstrlenA(cmd) + 1 : 1; LPWSTR wc = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR)), l = NULL;
         if (wc && (!app || MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH)) && (!cmd || MultiByteToWideChar(CP_ACP, 0, cmd, -1, wc, n))) l = x64_line(app ? wa : NULL, cmd ? wc : NULL);
         if (l) { n = WideCharToMultiByte(CP_ACP, 0, l, -1, NULL, 0, NULL, NULL); x = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n + 1); if (x && WideCharToMultiByte(CP_ACP, 0, l, -1, x, n, NULL, NULL)) { app = NULL; cmd = x; } HeapFree(GetProcessHeap(), 0, l); }
@@ -3250,6 +3260,51 @@ static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd)          /* the command line th
     SetLastError(e);
     return r;
 }
+/* CMD.EXE of Windows NT 3.x knows no FOR /L, IF ... NEQ, RMDIR /S, %~dp0 or CALL :label, and has no FINDSTR: scripts of
+ * today do nothing there or worse (the updater of Google Chrome removes itself with one, npm starts everything through
+ * them); 95, 98 and ME have no CMD.EXE at all.  A program that starts it gets RetroExtender's instead, CMD\RXCMD.EXE
+ * (Wine's, tools/mkwine.sh prog_cmd), and so does one that starts a .CMD or .BAT file by itself.  It knows the long names,
+ * so the command line stays as it is.  REX_CMD=0: the system's.  NULL: something else; else from the process heap */
+static LPWSTR shell_line(LPCWSTR app, LPCWSTR cmd)
+{
+    DWORD v = GetVersion(), e = GetLastError(); WCHAR n[MAX_PATH], w[MAX_PATH]; char x[MAX_PATH], o[8]; LPCWSTR p, rest; LPWSTR r; int i = 0, k, kind = 0, w9 = (v & 0x80000000UL) != 0;
+    if ((!w9 && LOBYTE(LOWORD(v)) != 3) || !follow_on()) return NULL;
+    p = app ? app : cmd; if (!p) return NULL;
+    if (app) while (*p && i < MAX_PATH - 1) n[i++] = *p++;
+    else {
+        while (*p == ' ' || *p == '\t') p++;
+        if (*p == '"') { p++; while (*p && *p != '"' && i < MAX_PATH - 1) n[i++] = *p++; }
+        else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 1) n[i++] = *p++;
+    }
+    n[i] = 0;
+    for (k = i; k > 0 && n[k - 1] != '\\' && n[k - 1] != '/' && n[k - 1] != ':'; k--) ;
+    if (!lstrcmpiW(n + k, L"cmd") || !lstrcmpiW(n + k, L"cmd.exe")) {
+        UINT d;
+        n[k] = 0; kind = 1;
+        if (k > 1) {                                       /* the system's only: a program may bring one of its own */
+            d = w9 ? 0 : GetSystemDirectoryW(w, MAX_PATH);
+            if (!w9 && (!d || (int)d != k - 1 || (n[k - 1] = 0, lstrcmpiW(w, n)))) return NULL;
+            if (w9) { WideCharToMultiByte(CP_ACP, 0, app ? app : n, -1, x, MAX_PATH, NULL, NULL); if (app && GetFileAttributesA(x) != 0xFFFFFFFFUL) return NULL; }
+        }
+    } else if (i > 4 && (!lstrcmpiW(n + i - 4, L".cmd") || (!w9 && !lstrcmpiW(n + i - 4, L".bat")))) kind = 2;
+    if (!kind) return NULL;
+    if (GetEnvironmentVariableA("REX_CMD", o, sizeof o) == 1 && o[0] == '0') { SetLastError(e); return NULL; }
+    k = (int)GetEnvironmentVariableA("REX_LDR", x, MAX_PATH - 20);
+    if (k <= 0 || k >= MAX_PATH - 20) return NULL;
+    while (k > 0 && x[k - 1] != '\\') k--;
+    lstrcpyA(x + k, "CMD\\RXCMD.EXE");
+    if (GetFileAttributesA(x) == 0xFFFFFFFFUL) { SetLastError(e); return NULL; }
+    rest = kind == 2 && !app ? cmd : cmd ? behind_name(cmd) : L"";
+    r = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(lstrlenW(rest) + (app ? lstrlenW(app) : 0) + MAX_PATH + 24) * sizeof(WCHAR));
+    if (r) {
+        r[0] = '"'; k = MultiByteToWideChar(CP_ACP, 0, x, -1, r + 1, MAX_PATH); lstrcpyW(r + k, kind == 2 ? L"\" /c \"" : L"\"");
+        if (kind == 2 && app) { lstrcatW(r, L"\""); lstrcatW(r, app); lstrcatW(r, L"\""); }       /* (the first word of the line is only what it is called) */
+        lstrcatW(r, rest); if (kind == 2) lstrcatW(r, L"\"");
+        rexc_trace("CreateProcess: a command interpreter that knows today's scripts", x, (DWORD)kind, 0);
+    }
+    SetLastError(e);
+    return r;
+}
 static int verb_runs_a(LPCSTR v) { return !v || !v[0] || !lstrcmpiA(v, "open") || !lstrcmpiA(v, "runas"); }
 static char g_sh64[MAX_PATH], g_sh64x[MAX_PATH];         /* the x64 program that ShellExecute is to start, and what runs it */
 static char g_shcd[MAX_PATH];                             /* the copy of the program on a CD that ShellExecute is to start (shl_a, shl_w) */
@@ -3508,13 +3563,14 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
 {
     CPLFN *b; LPWSTR hc = NULL, x; BOOL ok; DWORD e;
     if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    x = shell_line(app, cmd); if (x) { app = NULL; cmd = NULL; }
     b = (CPLFN *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
     if (b) {
         if (app && WideCharToMultiByte(CP_ACP, 0, app, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->app, MAX_PATH * 2)) app = b->app;
         if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->dir, MAX_PATH * 2)) dir = b->dir;
         if (cmd && (hc = lfn_cmd_w(cmd)) != NULL) cmd = hc;
     }
-    if ((x = x64_line(app, cmd)) != NULL) { app = NULL; cmd = x; }      /* by REX64.EXE */
+    if (x || (x = x64_line(app, cmd)) != NULL) { app = NULL; cmd = x; }      /* by REX64.EXE */
     ok = cp2_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (x) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, x); SetLastError(e); }
     e = GetLastError(); if (hc) HeapFree(GetProcessHeap(), 0, hc); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
