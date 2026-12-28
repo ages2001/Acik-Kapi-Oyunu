@@ -77,7 +77,13 @@ U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
     char a[MAX_PATH*2]; w2a(fn,a,sizeof a);
     if ((a[0] == '\\' && a[1] == '\\' && (a[2] == '.' || a[2] == '?') && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS)) {   /* + device interfaces ("\\?\usbstor#disk..."), directories */
         P f = (P)shim_fn("CreateFileA");
-        if (f) return f(a,acc,sh & ~4UL,sa,disp,fl,tpl);
+        if (f) {
+            HANDLE d_ = f(a,acc,sh & ~4UL,sa,disp,fl,tpl);
+            if (d_ != INVALID_HANDLE_VALUE || a[0] == '\\' || GetLastError() != ERROR_INVALID_PARAMETER) return d_;
+        }
+        /* a file, opened the way stat() of the Universal C Runtime does it (FILE_READ_ATTRIBUTES,
+         * backup semantics): as any other file, below (src/test/ucstat.c) */
+        if (a[0] != '\\') fl &= ~FILE_FLAG_BACKUP_SEMANTICS;
     }
     { HANDLE h_ = CreateFileA(a,acc,sh & ~4UL,sa,disp,fl,tpl);
       DWORD g = 0;
