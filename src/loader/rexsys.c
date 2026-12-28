@@ -463,11 +463,60 @@ typedef SC_HANDLE (WINAPI *OSVC)(SC_HANDLE, LPCSTR, DWORD);
 typedef SC_HANDLE (WINAPI *CSVC)(SC_HANDLE, LPCSTR, LPCSTR, DWORD, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR);
 typedef BOOL (WINAPI *SSVC)(SC_HANDLE, DWORD, LPCSTR *);
 typedef BOOL (WINAPI *CLSV)(SC_HANDLE);
+/* Is a REXK.SYS in memory - as a service or as the import of a driver?  From the kernel's list of loaded modules
+ * (NtQuerySystemInformation, class 11); its entries differ between the versions, the file name is looked for as it is. */
+static int rexk_loaded(void)
+{
+    typedef LONG (NTAPI *Q)(ULONG, PVOID, ULONG, PULONG); static const char w[] = "REXK.SYS";
+    Q q = (Q)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQuerySystemInformation"); DWORD n = 65536, i, got; int k, r = 0; char *b; LONG st = -1;
+    if (!q) return 0;
+    for (b = NULL; n <= 1048576UL; n *= 2) {
+        b = (char *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n); if (!b) return 0;
+        got = 0; st = q(11, b, n, &got);
+        if (st >= 0) break;
+        HeapFree(GetProcessHeap(), 0, b); b = NULL;
+        if (st != (LONG)0xC0000004L) break;                          /* STATUS_INFO_LENGTH_MISMATCH: a larger one */
+    }
+    if (!b) { rexsys_trace("PREPSYS: the list of loaded drivers was not read", "", (DWORD)st, 0); return 0; }
+    for (i = 0; !r && i + sizeof w <= n; i++) {
+        for (k = 0; w[k] && (b[i + k] >= 'a' && b[i + k] <= 'z' ? b[i + k] - 32 : b[i + k]) == w[k]; k++) ;
+        r = !w[k] && !b[i + k];
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+    return r;
+}
+/* A newer REXK.SYS is taken at the next start of Windows and never loaded beside the one that runs.  The file under the
+ * running one cannot be written but can be renamed; so the new file has its name at once.  (MoveFileEx "at the next start" is
+ * too late: that is done after the system-start drivers are loaded.  Measured on NT 3.1: the old one in memory, the file
+ * replaced, the service started - a second REXK, and STOP 0A.)  1: the new file is in its place */
+static int rexk_swap(const char *src, const char *dst)
+{
+    typedef BOOL (WINAPI *MFX)(LPCSTR, LPCSTR, DWORD); MFX mfx = (MFX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
+    char nw[MAX_PATH], old[MAX_PATH]; int i, n = lstrlenA(dst) - 3;
+    lstrcpyA(nw, dst); lstrcpyA(nw + n, "NEW"); SetFileAttributesA(nw, FILE_ATTRIBUTE_NORMAL);
+    if (!CopyFileA(src, nw, FALSE)) { rexsys_trace("REXK.SYS in use and not replaced", nw, GetLastError(), 0); return 0; }
+    for (i = 0; i < 10; i++) {                                       /* (several updates between two starts) */
+        lstrcpyA(old, dst); wsprintfA(old + n, "OL%d", i);
+        SetFileAttributesA(old, FILE_ATTRIBUTE_NORMAL); DeleteFileA(old);
+        if (GetFileAttributesA(old) == 0xFFFFFFFFUL) break;
+    }
+    if (i < 10 && MoveFileA(dst, old)) {
+        if (MoveFileA(nw, dst)) {
+            if (mfx) mfx(old, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+            rexsys_trace("REXK.SYS in use: renamed, the new one runs from the next start of Windows", old, 0, 0);
+            return 1;
+        }
+        MoveFileA(old, dst);
+    }
+    rexsys_trace("REXK.SYS in use and not renamed", dst, GetLastError(), 0);
+    if (mfx && mfx(nw, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT)) rexsys_trace("REXK.SYS: the new one replaces it when Windows starts again", nw, 0, 0);
+    return 0;
+}
 static int rexk_running(const char *instdir)
 {
     char src[MAX_PATH], dst[MAX_PATH]; HMODULE a = LoadLibraryA("ADVAPI32.DLL");
     OSCM oscm; OSVC osvc; CSVC csvc; SSVC ssvc; CLSV clsv; SC_HANDLE m, s; int ok = 0;
-    WIN32_FIND_DATAA fs, fd; HANDLE h1, h2;
+    WIN32_FIND_DATAA fs, fd; HANDLE h1, h2; int loaded = rexk_loaded();
     if (!a) return 0;
     oscm = (OSCM)GetProcAddress(a, "OpenSCManagerA"); osvc = (OSVC)GetProcAddress(a, "OpenServiceA");
     csvc = (CSVC)GetProcAddress(a, "CreateServiceA"); ssvc = (SSVC)GetProcAddress(a, "StartServiceA");
@@ -482,21 +531,10 @@ static int rexk_running(const char *instdir)
     if (h2 != INVALID_HANDLE_VALUE) FindClose(h2);
     if (h2 == INVALID_HANDLE_VALUE || fd.nFileSizeLow != fs.nFileSizeLow ||
         CompareFileTime(&fd.ftLastWriteTime, &fs.ftLastWriteTime) < 0) {
-        /* (a running REXK keeps its file open: the copy waits for the next start of Windows) */
-        if (!CopyFileA(src, dst, FALSE)) {
+        if (h2 != INVALID_HANDLE_VALUE && loaded) rexk_swap(src, dst);
+        else if (!CopyFileA(src, dst, FALSE)) {
             if (h2 == INVALID_HANDLE_VALUE) { rexsys_trace("REXK.SYS copy failed", dst, GetLastError(), 0); return 0; }
-            /* the REXK running since the system started keeps its file: the new
-             * one waits beside it and takes its place when Windows next starts
-             * (MoveFileEx, before any driver loads) */
-            {
-                typedef BOOL (WINAPI *MFX)(LPCSTR, LPCSTR, DWORD);
-                MFX mfx = (MFX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA");
-                char nw[MAX_PATH];
-                lstrcpyA(nw, dst); lstrcpyA(nw + lstrlenA(nw) - 3, "NEW");
-                if (mfx && CopyFileA(src, nw, FALSE) && mfx(nw, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT))
-                    rexsys_trace("REXK.SYS in use: the new one replaces it when Windows starts again", nw, 0, 0);
-                else rexsys_trace("REXK.SYS in use and not replaced", dst, GetLastError(), 0);
-            }
+            rexk_swap(src, dst);
         }
     }
     {   /* the device class key drivers built with the WDK's IoCreateDeviceSecure
@@ -536,7 +574,8 @@ static int rexk_running(const char *instdir)
     if (s) {
         /* a REXK the kernel already loaded as a driver's import refuses to
          * start as a service - it runs all the same: not an error */
-        if (ssvc(s, 0, NULL) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) ok = 1;
+        if (loaded) ok = 1;                              /* (never a second one beside it: the file may be a newer one by now) */
+        else if (ssvc(s, 0, NULL) || GetLastError() == ERROR_SERVICE_ALREADY_RUNNING) ok = 1;
         else { rexsys_trace("RexK did not start as a service (in use as an import, or an error)", "", GetLastError(), 0); ok = 1; }
         clsv(s);
     } else rexsys_trace("RexK service not made", "", GetLastError(), 0);
