@@ -3,7 +3,7 @@
 All notable changes to RetroExtender are recorded here.
 Format loosely follows Keep a Changelog; versions follow SemVer.
 
-## [1.0-prerelease2] - 2026-12-28
+## [1.0] - not released yet
 
 Reports of the first testers. The project now belongs to the Retro Driver
 Consortium; its initial development was done by ages2001.
@@ -38,6 +38,21 @@ Consortium; its initial development was done by ages2001.
 - NT 3.51: the threads of programs written in Rust (Firefox 115 and later) ended the program (0x80000003).
 - **Error 193 for a program that was just copied or prepared**, until Windows was restarted (NT 3.1 with FATNT or FATWIN):
   files are read back past the cache before they are started, and a refused one is replaced by a fresh copy.
+- **NT 3.51: STOP c0000034 after a set-up** (VMware 1.0): it had put Windows NT 4.0's CDAUDIO.SYS over the system's own, and
+  that one needs a driver NT 3.51 does not have. Windows' own drivers are kept (DRIVERS\_REX\*.WIN) and come back in such a
+  case; a new driver waits in DRIVERS\_REX until what it needs is there.
+- **NT 3.51: a set-up stopped at "Copying help files", 100 %** (HHCTRL.OCX 4.73, VMware 1.0): a class that is not registered is
+  no longer asked of the COM service.
+- **NT 3.x: buttons of wizards and other controls were missing** (Back and Next), and Java's windows were never shown: what a
+  program - the common controls themselves - keeps with a window under a name is found under the name's global atom.
+- NT 3.51: the current display mode (EnumDisplaySettings).
+- InstallShield programs of the time before 2001 are told the truth about Windows (Windows NT 4.0 on NT 3.x), not Windows 7.
+- InstallShield 5 set-ups with a 16-bit SETUP.EXE start on NT 3.1 and 3.5, and 16-bit programs whose name is quoted on NT 3.1.
+- NT 3.1: programs ended with 0xC0000005 in NTDLL when an import of theirs leads to another DLL.
+- Windows 2000, XP: programs that start others as a user without a token (Windows Installer 5 waited for ever).
+- NT 3.x: new windows show their own colour and not what was on the screen before.
+- NT 4.0 to XP: a program that reads its own files or a folder gets them as they were before RetroExtender prepared them.
+- Java 8's set-up has no more errors on NT 3.51 (seen: installed to the end, Java Control Panel, Swing windows).
 - Windows 95, 98: Firefox 4 and later had no text (SetGraphicsMode), and other faults of Firefox 13.
 - Setup says what is missing when REXSETUP.EXE was copied alone, and finds the SETUP folder from bin\x86.
 - REXLDR says "not enough free space" instead of "write failed".
@@ -46,6 +61,16 @@ Consortium; its initial development was done by ages2001.
 
 ### Added
 
+- **x64 programs on 32-bit Windows (REX64)**: directly on the processor when it has x64, by an interpreter when it has not. No HAL
+  or kernel is changed. docs/REX64.md says what was seen on which system, HAL and number of processors, and what is missing.
+- **RetroExtender's Windows Installer on Windows 2000 and XP** for packages newer than the system's own can open.
+- **A command interpreter for scripts of today** on NT 3.x, 95, 98 and ME, with WHERE, FINDSTR, TASKLIST, TASKKILL, REG and
+  TIMEOUT (from Wine).
+- **REXNET.DLL**: today's Internet functions (TLS 1.2 and 1.3) for programs that need them; Compatibility says who gets which.
+- Drivers on Windows NT 3.1 (REXK.SYS): PCI cards, Plug and Play and power requests, a SCSI port for USB disks. Drivers on NT 3.x:
+  NdisFreePacket and NdisFreePacketPool.
+- The values of the processor in the registry that a system does not write (~MHz, ProcessorNameString, VendorIdentifier).
+- A description for VMware 1.0.
 - **HTML pages in programs** (the browser control of Internet Explorer: set-ups, help, Delphi's TWebBrowser) on systems without
   Internet Explorer: Wine 11's MSHTML, JScript and VBScript with Wine Gecko 2.47.4.
 - **Setup and the uninstaller have pages**: welcome, licence, folder (with free space), summary, progress, end. /Q installs
