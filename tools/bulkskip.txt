@@ -2380,7 +2380,6 @@ kernel32.dll   UnregisterWaitUntilOOBECompleted             no prototype in the 
 kernel32.dll   UpdateCalendarDayOfWeek                      no prototype in the headers
 kernel32.dll   VDMConsoleOperation                          no prototype in the headers
 kernel32.dll   VDMOperationStarted                          no prototype in the headers
-kernel32.dll   VerifyConsoleIoHandle                        no prototype in the headers
 kernel32.dll   VirtualAllocVlm                              no prototype in the headers
 kernel32.dll   VirtualBufferExceptionHandler                no prototype in the headers
 kernel32.dll   VirtualFreeVlm                               no prototype in the headers
