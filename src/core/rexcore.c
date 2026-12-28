@@ -2657,6 +2657,11 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         }
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
+    {   /* the prepared copy of a program of the Windows folder, as in the W form below (measured on NT 3.51: InstallShield 5
+         * runs SYSTEM32\\IONUSB.EXE, which makes a service of itself - "CancelIo could not be located in KERNEL32.dll") */
+        char f[MAX_PATH], sb[MAX_PATH];
+        if (app != found && child_exe_a(app, cmd, f) && winshadow_a(f, sb) == sb) { lstrcpyA(found, sb); app = found; }
+    }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
