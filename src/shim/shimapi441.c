@@ -49,7 +49,7 @@ static void behind441(HWND h, HDC m, const RECT *rc)             /* what the win
     HWND p = GetParent(h); HBRUSH b = p ? (HBRUSH)SendMessageA(p, WM_CTLCOLORBTN, (WPARAM)m, (LPARAM)h) : NULL; POINT o; HBRUSH f = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
     FillRect(m, rc, f); DeleteObject(f);
     if (b && b != (HBRUSH)GetStockObject(NULL_BRUSH) && b != (HBRUSH)(ULONG_PTR)(COLOR_BTNFACE + 1)) FillRect(m, rc, b);
-    if (p && (!b || b == (HBRUSH)GetStockObject(NULL_BRUSH) || b == (HBRUSH)(ULONG_PTR)(COLOR_BTNFACE + 1) || b == (HBRUSH)GetClassLongA(h, GCL_HBRBACKGROUND))) {
+    if (p && (!b || b == (HBRUSH)GetStockObject(NULL_BRUSH) || b == (HBRUSH)(ULONG_PTR)(COLOR_BTNFACE + 1) || b == (HBRUSH)(ULONG_PTR)GetClassLongA(h, -10 /* GCL_HBRBACKGROUND; the headers for x64 do not have the name */))) {
         int sv = SaveDC(m); o.x = o.y = 0; MapWindowPoints(h, p, &o, 1); SetWindowOrgEx(m, o.x, o.y, NULL); SendMessageA(p, WM_ERASEBKGND, (WPARAM)m, 0); RestoreDC(m, sv);
     }
 }

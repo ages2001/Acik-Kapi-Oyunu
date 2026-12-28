@@ -779,8 +779,7 @@ static void global_mode(void)
     if (key[0]) parse_mode(key);
 }
 
-/* No profile at all.  Chrome's setup.exe, unpacked and started by its updater's service, saw Windows NT 3.10 twice in five
- * runs and refused; the profile REXLDR had written was not found or not read, why is not known.  No Windows starts a
+/* No profile at all (taken away, or not to be read): it would be told this Windows.  No Windows starts a
  * program that asks for a newer one, so it is told of the one its file asks for (the original in _REX\, the prepared
  * file asks for this Windows). */
 static void asked_self(const char *exe)
@@ -835,7 +834,7 @@ static void load_profile(HINSTANCE self)
         rex_ini_free(ini);
     }
     if (GetFileAttributesA(prof) == 0xFFFFFFFFUL || *v) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && GetFileAttributesA(envp) != 0xFFFFFFFFUL) rex_strlcpy(prof, envp, MAX_PATH); }
-    else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
+    else if (lstrcmpiA(rex_basename(exe), "REXLDR.EXE") && lstrcmpiA(rex_basename(exe), "REXLDR.COM")) SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
     {   /* it is there but cannot be read, or says nothing yet: somebody has it open at this moment - looked at again, 3 seconds at most */
@@ -6783,7 +6782,7 @@ static LONG class_folder(LONG r, HKEY k, const void *sub, int wide, REGSAM sam, 
     if (!sub || !out || !rexl_pre2k()) return r;
     if (k == HKEY_CLASSES_ROOT) {
         if (r != ERROR_SUCCESS) return r;
-        if (wide) { for (i = 0; i < 12 && ((const WCHAR *)sub)[i]; i++) a[i] = (char)((const WCHAR *)sub)[i]; a[i] = 0; } else { lstrcpynA(a, (const char *)sub, 13); }
+        if (wide) { for (i = 0; i < 12 && ((const WCHAR *)sub)[i]; i++) a[i] = (char)((const WCHAR *)sub)[i]; a[i] = 0; } else { rex_strlcpy(a, (const char *)sub, 13); }
         i = rexl_class_folder(a);
         if (i) { int j; for (j = 0; j < g_cfn && g_cf[j].k != *out; j++) ; if (j == g_cfn) { j = g_cfn < 32 ? g_cfn++ : (int)(GetTickCount() & 31); } g_cf[j].k = *out; g_cf[j].n = (char)(i - 1); }
         return r;
