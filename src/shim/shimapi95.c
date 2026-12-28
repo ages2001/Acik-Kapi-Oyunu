@@ -169,6 +169,12 @@ static int foreign95(const char *f)
     CloseHandle(h);
     return r;
 }
+/* f lies in the Windows folder and is made for a later Windows: a product's program among the system's (links to it: shimapi51.c) */
+int rexsh_foreign_win(const char *f)
+{
+    char win[MAX_PATH]; int wl = (int)GetWindowsDirectoryA(win, MAX_PATH);
+    return nt3x95() && wl > 0 && wl < MAX_PATH && lstrlenA(f) > wl && f[wl] == '\\' && !nicmpa95(f, win, wl) && foreign95(f);
+}
 static int shadow95(const char *f, char *out)                    /* out: MAX_PATH */
 {
     char ldr[MAX_PATH]; const char *b; char *q; DWORD code;
@@ -279,9 +285,10 @@ static int drvcopy95(const WCHAR *img, WCHAR *nb);
  * its old driver, which then read no chipset).  The image the program now
  * installs, prepared now, becomes the service's; the earlier copy goes. */
 static int nicmpa95(const char *a, const char *b, int n);
+static void kimg95(const WCHAR *img, WCHAR *nb);
 static void exists95(const WCHAR *n, const WCHAR *img, int copied)
 {
-    HKEY k; WCHAR key[300], old[MAX_PATH + 16]; DWORD t, sz = sizeof old - sizeof(WCHAR), one = 0, osz = sizeof one; char fo[MAX_PATH], fn[MAX_PATH];
+    HKEY k; WCHAR key[300], old[MAX_PATH + 16], kn[MAX_PATH + 16]; DWORD t, sz = sizeof old - sizeof(WCHAR), one = 0, osz = sizeof one; char fo[MAX_PATH], fn[MAX_PATH];
     DWORD e = GetLastError();
     if (!nt3x95() || !n || !img || lstrlenW(n) >= 200) return;
     lstrcpyW(key, L"SYSTEM\\CurrentControlSet\\Services\\"); lstrcatW(key, n);
@@ -290,6 +297,9 @@ static void exists95(const WCHAR *n, const WCHAR *img, int copied)
     if (RegQueryValueExW(k, L"ImagePath", NULL, &t, (BYTE *)old, &sz) == ERROR_SUCCESS) old[sz / sizeof(WCHAR)] = 0;
     else old[0] = 0;
     RegQueryValueExW(k, L"RexCopy", NULL, &t, (BYTE *)&one, &osz);
+    /* written past the service controller, the path must be the kernel's: CreateService makes one of "C:\\X.SYS", the start of a service
+     * reads what stands in the registry (NT 3.51, Edgeport 3.60 over 4.06: USBD.SYS did not start any more, error 123) */
+    kimg95(img, kn); if (kn[0]) img = kn;
     if (lstrcmpiW(old, img)) {
         RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)img, (DWORD)(lstrlenW(img) + 1) * sizeof(WCHAR));
         one = copied ? 1 : 0;

@@ -349,6 +349,7 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
         if (g_cancel) break;
         if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
         if (!inplace && g_tier != REX_TIER_NT31 && rex_stricmp(fd.cFileName, "FATWIN") == 0) continue;   /* (Windows NT 3.1's only) */
+        if (!inplace && g_tier == REX_TIER_WIN9X && rex_stricmp(fd.cFileName, "REX64") == 0) continue;   /* (x64 programs: Windows NT only) */
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
@@ -1765,6 +1766,9 @@ bind:
                     }
                 }
                 rex_progman_additem(pmuncmd, unname, pu, 0);
+                /* the item made last is the one that is chosen, and Enter starts it: not the uninstaller, but the
+                 * program (made once more it takes its old place, "ReplaceItem") */
+                rex_progman_additem(appcmd, scName, pa, 0);
                 rex_progman_end();
                 logline("PROGMAN", group);
             }

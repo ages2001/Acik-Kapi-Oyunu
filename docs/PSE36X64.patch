@@ -1,0 +1,65 @@
+--- a/src/NT/pse36nt.c	2026-12-28 07:36:32.927335728 +0300
++++ b/src/NT/pse36nt.c	2026-12-28 07:36:33.003728543 +0300
+@@ -57,6 +57,8 @@
+  *                           a letter in use is skipped
+  *   DiskSizeMB   REG_DWORD  SingleVolume = 0: size of each disk in MB (16 - 2047, default 2047)
+  *   MaxDisks     REG_DWORD  SingleVolume = 0: at most this many disks (1 - 8, default 8)
++ *   X64MB        REG_DWORD  this many MB at the end of the memory are left out of the disks for x64
++ *                           programs (REX64.SYS of RetroExtender); default 0: none
+  *   Status       REG_SZ     written by the driver: what it found and made
+  *   TotalMB      REG_DWORD  written by the driver: MB in the disks (0 if it did not start);
+  *                           PSE36UI shows it next to the RAM size in System Properties
+@@ -121,6 +123,13 @@
+ static ULONGLONG g_meta;                 /* end of the FAT32 format's metadata on X: */
+ 
+ typedef struct { ULONGLONG lo, hi; } P36_RANGE;
++
++/* What REX64.SYS asks before it uses anything above 4 GB: which memory this driver leaves alone.
++   Any handle to a PSE36 disk will do, no input. A PSE36NT that does not know the code answers
++   STATUS_INVALID_DEVICE_REQUEST: then nothing above 4 GB is free. */
++#define IOCTL_PSE36_QUERY_FREE CTL_CODE(FILE_DEVICE_DISK, 0xE36, METHOD_BUFFERED, FILE_ANY_ACCESS)
++typedef struct { ULONG size, version, count, reserved; P36_RANGE free[4]; } P36_FREE;
++static P36_FREE g_free;
+ #define P36_MAXRNG 32
+ static P36_RANGE g_rng[P36_MAXRNG];
+ static ULONG     g_nrng;
+@@ -366,6 +375,19 @@
+     return found;
+ }
+ 
++/* X64MB: whole 4 MB pages from the end of the last ranges; they are in no disk and are never written */
++static void x64_leave(ULONG mb)
++{
++    ULONGLONG want = ((ULONGLONG)mb << 20) & ~(ULONGLONG)(P36_4M - 1);
++    g_free.size = sizeof(g_free); g_free.version = 1; g_free.count = 0;
++    while (want && g_nrng && g_free.count < 4) {
++        P36_RANGE *r = &g_rng[g_nrng - 1], *f = &g_free.free[g_free.count++];
++        ULONGLONG n = r->hi - r->lo < want ? r->hi - r->lo : want;
++        f->hi = r->hi; f->lo = r->hi -= n; want -= n;
++        if (r->hi == r->lo) g_nrng--;
++    }
++}
++
+ /* Two dwords in each 4 MB page: written everywhere first, then read back, so a page that
+    does not exist, does not keep data or shows another page's data ends its range. */
+ static ULONGLONG p36_probe(void)
+@@ -699,6 +721,10 @@
+         m_zero(h, sizeof(*h)); h->Size = sizeof(*h);
+         return done(irp, STATUS_SUCCESS, sizeof(*h));
+     }
++    case IOCTL_PSE36_QUERY_FREE:
++        if (out < sizeof(g_free)) return done(irp, STATUS_BUFFER_TOO_SMALL, 0);
++        m_copy(b, &g_free, sizeof(g_free));
++        return done(irp, STATUS_SUCCESS, sizeof(g_free));
+     case IOCTL_DISK_CHECK_VERIFY:
+     case IOCTL_STORAGE_CHECK_VERIFY:
+     case IOCTL_STORAGE_CHECK_VERIFY2:
+@@ -835,6 +861,8 @@
+         }
+     }
+     cut = p36_probe();
++    x64_leave(reg_dword(L"X64MB", 0));                  /* (checked memory, so REX64.SYS can rely on it) */
++    if (!g_nrng) { m_scat(g_status, "X64MB leaves nothing for a disk"); goto fail; }
+ 
+     /* disks */
+     single = reg_dword(L"SingleVolume", 1) != 0;

@@ -472,11 +472,30 @@ static BOOL unlinked26(BOOL r, const WCHAR *w, const char *a, int link)
     return r;
 }
 static BOOL relinked26(BOOL r, const WCHAR *a, const WCHAR *b, int link) { if (r && link && b) rexsh_junc_moved(a, b); return r; }
-REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d) { int l = rexsh_junc_is(d); PW(b, d); return unlinked26(rmdir26(b_), d, NULL, l); }
+void rexsh_group_deleted_w(const WCHAR *dir);                              /* shimapi51.c */
+REXAPI DWORD WINAPI rex_GetLongPathNameW(LPCWSTR s, LPWSTR l, DWORD n);
+/* a folder's whole name, asked before it goes: a relative or an 8.3 one says nothing about whose it was */
+static void whole26(const WCHAR *d, WCHAR *w)
+{
+    WCHAR f[MAX_PATH], *x; DWORD n;
+    w[0] = 0; if (!d || !d[0] || !old26()) return;
+    n = GetFullPathNameW(d, MAX_PATH, f, &x); if (!n || n >= MAX_PATH) return;
+    n = rex_GetLongPathNameW(f, w, MAX_PATH); if (!n || n >= MAX_PATH) lstrcpyW(w, f);
+}
+static BOOL gonedir26(BOOL r, const WCHAR *o) { if (r && o[0]) { DWORD e = GetLastError(); rexsh_group_deleted_w(o); SetLastError(e); } return r; }
+REXAPI BOOL WINAPI rex_RemoveDirectoryW(LPCWSTR d)
+{
+    int l = rexsh_junc_is(d); WCHAR o[MAX_PATH]; PW(b, d);
+    whole26(b_, o);
+    return gonedir26(unlinked26(rmdir26(b_), d, NULL, l), o);
+}
 REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d)
 {
-    WCHAR w[MAX_PATH * 2]; int l = rexsh_junc_is_a(d); PA(b, d);
-    return unlinked26(rexsh_lfn_active() && b_ && MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2) ? rmdir26(w) : RemoveDirectoryA(b_), NULL, d, l);
+    WCHAR w[MAX_PATH * 2], o[MAX_PATH]; int l = rexsh_junc_is_a(d); PA(b, d); BOOL r;
+    if (!b_ || !MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) w[0] = 0;
+    whole26(w, o);
+    r = unlinked26(rexsh_lfn_active() && w[0] ? rmdir26(w) : RemoveDirectoryA(b_), NULL, d, l);
+    return gonedir26(r, o);
 }
 void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
 REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)

@@ -96,7 +96,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
     /* the web browser control of programs of today beside Internet Explorer 4 and 5 (shimapi388.c, shimapi49.c) */
-    { "CoCreateInstance", FX_NT4 | FX_9X | FX_W2K }, { "CoCreateInstanceEx", FX_NT4 | FX_9X | FX_W2K }, { "CoGetClassObject", FX_NT4 | FX_9X | FX_W2K }, { "LoadRegTypeLib", FX_NT4 | FX_9X | FX_W2K },
+    { "CoCreateInstance", FX_NT4 | FX_9X | FX_W2K }, { "CoCreateInstanceEx", FX_NT4 | FX_9X | FX_W2K }, { "CoGetClassObject", FX_NT4 | FX_9X | FX_W2K }, { "CoRegisterClassObject", FX_NT35 | FX_NT351 }, { "LoadRegTypeLib", FX_NT4 | FX_9X | FX_W2K },
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
     { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_W2K | FX_XP },
     /* access lists with an integrity level (shimapi38.c) */
@@ -187,6 +187,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
     { "ShowWindow", FX_NT3 }, { "DestroyWindow", FX_NT3 }, { "SetWindowPlacement", FX_NT3 },                          /* and the next window to the front (shimapi345.c) */
     /* a length of 0: the string's address (shimapi343.c) */
+    /* before the event log service listens (shimapi430.c) */
+    { "RegisterEventSourceW", FX_NT3 }, { "RegisterEventSourceA", FX_NT3 }, { "DeregisterEventSource", FX_NT3 }, { "ReportEventW", FX_NT3 }, { "ReportEventA", FX_NT3 },
     { "LoadStringW", FX_NT3 },
     /* threads that starve (shimapi365.c) */
     { "SetThreadPriority", FX_NT3 },

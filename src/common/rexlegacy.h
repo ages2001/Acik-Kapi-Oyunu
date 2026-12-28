@@ -128,7 +128,8 @@ static DWORD rexl_window_pid(HWND w)
 {
     static HWND bad[8]; static int n; DWORD pid = 0; int i;
     for (i = 0; i < 8; i++) if (w && bad[i] == w) return 0;
-    if (w && GetWindowThreadProcessId(w, &pid) && !pid) { bad[n & 7] = w; n++; }
+    if (w) GetWindowThreadProcessId(w, &pid);
+    if (w && !pid && IsWindow(w)) { bad[n & 7] = w; n++; }
     return pid;
 }
 static void rexl_disable_thread_calls(HINSTANCE h)
@@ -177,6 +178,25 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     while (--n > 0 && *s) *d++ = *s++;
     *d = '\0';
     return r;
+}
+
+/* A library of the system for RetroExtender's own programs.  They stand in the
+ * folder that holds the runtime for other programs (COMCTL32.DLL, SHLWAPI.DLL,
+ * MSVCRT.DLL: made for later systems, prepared only when REXLDR puts them
+ * beside a program), and Windows looks for the imports of its own libraries
+ * there first.  Seen on NT 3.51: REXCFG, COMDLG32 -> that COMCTL32 ->
+ * "vDbgPrintExWithPrefix could not be located in ntdll.dll".  The system's own
+ * are loaded first, by their full names. */
+static HMODULE rexl_syslib(const char *name)
+{
+    static const char *first[] = { "\\MSVCRT.DLL", "\\SHLWAPI.DLL", "\\COMCTL32.DLL" }; char b[MAX_PATH + 16]; int i; UINT n;
+    for (i = 0; i < 3; i++) {
+        n = GetSystemDirectoryA(b, MAX_PATH);
+        if (!n || n >= MAX_PATH) break;
+        lstrcpyA(b + n, first[i]);
+        if (GetFileAttributesA(b) != 0xFFFFFFFFUL) LoadLibraryA(b);
+    }
+    return LoadLibraryA(name);
 }
 
 /* An export of Windows 95 / 98 / ME that only says "not implemented".  KERNEL32, USER32, GDI32 and ADVAPI32: xor eax,eax / mov cl,n /
@@ -242,6 +262,16 @@ static int rexl_shell680(HMODULE m)
     typedef HRESULT (WINAPI *V)(DWORD *); static int old = -1; DWORD d[5]; V v;
     if (old < 0) { d[0] = sizeof d; d[1] = 0; v = m ? (V)GetProcAddress(m, "DllGetVersion") : NULL; old = !v || FAILED(v(d)) || d[1] < 5; }
     return old;
+}
+
+/* COMCTL32's 410 - 413 (SetWindowSubclass, Get..., Remove..., DefSubclassProc) before Windows XP: all four are REXSHIM's, or
+ * none.  Its chain (shimapi19.c) and the system's do not know each other, so a program with one of them from here and one from
+ * there loses the subclassing (Java 8's frames on NT 3.51 with COMCTL32 5.81: created, and never shown). */
+static int rexl_own_subclass(const char *dll, unsigned long o)
+{
+    DWORD v = GetVersion();
+    if (o < 410 || o > 413 || (lstrcmpiA(dll, "COMCTL32.DLL") && lstrcmpiA(dll, "COMCTL32"))) return 0;
+    return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)));
 }
 
 /* Numbers of SHELL32 and SHLWAPI are not the same function in every version.

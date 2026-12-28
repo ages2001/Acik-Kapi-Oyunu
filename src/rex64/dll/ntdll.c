@@ -39,7 +39,8 @@ typedef EXCEPTION_DISPOSITION (*HND)(EXCEPTION_RECORD*, void*, CONTEXT*, DISPATC
 /* tables a program registers itself (translators of other languages) */
 typedef struct DYN { struct DYN *next; u64 key, base, end; RF *tab; u32 n; PGET_RUNTIME_FUNCTION_CALLBACK cb; void *ctx; } DYN;
 static DYN *volatile dyns;
-void *WINAPI HeapAlloc(HANDLE, DWORD, SIZE_T);
+void *WINAPI RexHeapAlloc(HANDLE, DWORD, SIZE_T);
+#define HeapAlloc RexHeapAlloc
 #define HEAP ((HANDLE)gs64_peb(0x30))
 static u64 gs64_peb(u32 o) { return *(u64*)(PEBP + o); }
 static void dyn_add(DYN *d) { DYN *o; do { o = dyns; d->next = o; } while (InterlockedCompareExchangePointer((void**)&dyns, d, o) != o); }

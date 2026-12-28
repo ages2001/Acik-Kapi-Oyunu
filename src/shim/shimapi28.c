@@ -317,6 +317,23 @@ static void attr28(LW28 *e, int whole)
 }
 
 /* ---- a shape --------------------------------------------------------------- */
+/* A parent that paints its background in WM_PAINT does nothing when it is asked to erase (the window of Google's updater
+ * had black corners round its buttons).  So each quarter gets the colour the parent has beside that corner first; one
+ * that does erase paints over it. */
+static void corner28(HDC dc, HRGN out, HWND par, int px, int py, int w, int h)
+{
+    HDC pd = GetDC(par); int k;
+    if (!pd) return;
+    for (k = 0; k < 4; k++) {
+        int r = k & 1, b = k >> 1; COLORREF c = GetPixel(pd, r ? px + w : px - 1, b ? py + h : py - 1); HRGN q; HBRUSH br;
+        if (c == CLR_INVALID) continue;
+        q = CreateRectRgn(r ? w / 2 : 0, b ? h / 2 : 0, r ? w : w / 2, b ? h : h / 2); br = CreateSolidBrush(c);
+        if (q && br && CombineRgn(q, q, out, RGN_AND) != NULLREGION) FillRgn(dc, q, br);
+        if (q) DeleteObject(q);
+        if (br) DeleteObject(br);
+    }
+    ReleaseDC(par, pd);
+}
 /* What lies outside of the region gets what is behind the window.  The parent
  * of a child is asked with the lock given back: its procedure may do anything. */
 static void shape28(HWND h)
@@ -337,6 +354,7 @@ static void shape28(HWND h)
     unlock28();
     if (dc && child && (par = GetParent(h)) != NULL) {
         POINT o; o.x = wr.left; o.y = wr.top; ScreenToClient(par, &o);
+        corner28(dc, out, par, o.x, o.y, w, x);
         k = SaveDC(dc);
         if (k) { SelectClipRgn(dc, out); SetWindowOrgEx(dc, o.x, o.y, NULL); SetBrushOrgEx(dc, -o.x & 7, -o.y & 7, NULL); SendMessageA(par, WM_ERASEBKGND, (WPARAM)dc, 0); RestoreDC(dc, k); }
     }
