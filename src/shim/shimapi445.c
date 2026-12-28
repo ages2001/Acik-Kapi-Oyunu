@@ -102,7 +102,13 @@ REXAPI BOOL WINAPI rex_DrawCaptionTempW(HWND h, HDC dc, const RECT *r, HFONT fon
     if (fl & 4 /* DC_ICON */) {
         k = GetSystemMetrics(49 /* SM_CXSMICON */); if (k < 8) k = 16;
         if (k > t.bottom - t.top) k = t.bottom - t.top;
-        if (!ic && h) { ic = (HICON)SendMessageA(h, 0x7F /* WM_GETICON */, 0, 0); if (!ic) ic = (HICON)(ULONG_PTR)GetClassLongA(h, GCL_HICON); }
+        if (!ic && h) { ic = (HICON)SendMessageA(h, 0x7F /* WM_GETICON */, 0, 0);
+#ifdef _WIN64
+            if (!ic) ic = (HICON)GetClassLongPtrA(h, GCLP_HICON);
+#else
+            if (!ic) ic = (HICON)GetClassLongA(h, GCL_HICON);
+#endif
+        }
         if (ic && k > 0) { rex_DrawIconEx(dc, t.left + 2, t.top + (t.bottom - t.top - k) / 2, ic, k, k, 0, NULL, 3); t.left += k + 2; }
     }
     if (fl & 8 /* DC_TEXT */) {
