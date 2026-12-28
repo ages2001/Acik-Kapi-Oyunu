@@ -29,7 +29,10 @@ void rexsh_few9(const BYTE *top, long step, int w, int h, BYTE *o, DWORD ost, in
 static int few333(HDC dc)                                         /* a display of 16 colours, or a bitmap in its format */
 {
     static int n9 = -1; DWORD t; BITMAP b;
-    if (n9 < 0) { t = GetVersion(); n9 = (t & 0x80000000UL) != 0 || LOBYTE(LOWORD(t)) < 5; }
+    /* Windows 9x, NT 3.5 - 4.0.  Not NT 3.1: its sections are REXSHIM's own (shimapi17.c), a bitmap of the display to GDI. What a
+     * program put into one of 32 bits went to that bitmap alone, its pixels stayed 0 - every image list of 32 bits was empty (HWiNFO32's
+     * toolbar and tree, ALPTEST); shimapi17.c chooses the colours there itself. */
+    if (n9 < 0) { t = GetVersion(); n9 = (t & 0x80000000UL) != 0 || LOBYTE(LOWORD(t)) == 4 || (LOBYTE(LOWORD(t)) == 3 && HIBYTE(LOWORD(t)) >= 50); }
     if (!n9) return 0;
     if (GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) != 4 || GetDeviceCaps(dc, TECHNOLOGY) != DT_RASDISPLAY) return 0;
     t = GetObjectType(dc);
