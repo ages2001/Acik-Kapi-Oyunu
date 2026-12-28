@@ -1,0 +1,19 @@
+/*
+ * comsrv.idl - the type library of the probe COMSRV (a resource of it)
+ * by the Retro Driver Consortium (initial development: ages2001)
+ */
+import "oaidl.idl";
+[uuid(52455853-1351-4355-8A01-020304050607), version(1.0)]
+library RexT
+{
+    importlib("stdole2.tlb");
+    [object, oleautomation, uuid(52455853-1351-4354-8A01-020304050607), pointer_default(unique)]
+    interface IRexT : IUnknown
+    {
+        HRESULT Add([in] long a, [out, retval] long *b);
+        HRESULT Text([in] BSTR a, [out, retval] BSTR *b);
+        HRESULT Back([in] IUnknown *a, [out, retval] long *b);
+        HRESULT Self([out, retval] IUnknown **a);
+        HRESULT Fail();
+    };
+};
