@@ -5702,6 +5702,8 @@ GetRandomRgn                             rex_GetRandomRgn
 # shimapi391.c: a module's memory is MEM_IMAGE on 9x too
 VirtualQuery                             rex_VirtualQuery
 VirtualQueryEx                           rex_VirtualQueryEx
+# shimapi98.c: INF installation
+RexInfReady                              rex_RexInfReady
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

@@ -406,6 +406,11 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR unused, int show)
     /* RUNDLL32's owner window: hidden */
     owner = CreateWindowA("STATIC", "RunDLL", WS_POPUP, 0, 0, 0, 0, NULL, NULL, hi, NULL);
     run_entry(fw ? fw : fa, owner, hi, fw ? (const void *)args : (const void *)argsa, show ? show : SW_SHOWNORMAL);
+    if (same_name(enta, "InstallHinfSection") || same_name(enta, "InstallHinfSectionA") || same_name(enta, "InstallHinfSectionW")) {
+        /* the system's own INF installation: then the drivers it copied are made ready (shimapi98.c) */
+        HMODULE s = LoadLibraryA("REXSHIM.DLL"); typedef void (WINAPI *P)(LPCWSTR); P f = s && s != h ? (P)GetProcAddress(s, "RexInfReady") : NULL;
+        if (f) f(args);
+    }
     if (owner) DestroyWindow(owner);
     return 0;
 }

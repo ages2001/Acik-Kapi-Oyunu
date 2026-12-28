@@ -62,6 +62,7 @@ BOOL rexsh_mii_get(FARPROC fn, HMENU h, UINT item, BOOL bypos, void *pm, int wid
     memcpy(&c, m, OLD332); c.cb = OLD332; mask = m->mask; cap = m->cch;
     c.mask &= ~(UINT)M_NEW; if (mask & M_NEW) c.mask |= M_TYPE;
     if (!(mask & (M_TYPE | M_STRING))) { none[0] = 0; c.text = none; c.cch = 1; }
+    if (!c.text) c.cch = 0;          /* later systems tell the length then; NT 4.0 SP1 writes to address 0 (Process Explorer 17 leaves the count as it was) */
     r = f(h, item, bypos, &c); if (!r) return FALSE;
     if (mask & 1) m->state = c.state;
     if (mask & 2) m->id = c.id;

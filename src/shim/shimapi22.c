@@ -605,6 +605,7 @@ static void preerase22(LPARAM l)
 int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);  /* shimapi404.c: an edit field's limit and places */
 void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);          /* the same: no rectangle is the whole field */
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
+void rexsh_editrect(HWND h, UINT m, LPARAM l);                    /* shimapi404.c: a field too low for a line */
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv; RECT er;
@@ -623,6 +624,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (paint22(h, m, w, l, 0, &r)) { if (sv) RestoreDC((HDC)w, sv); return r; }
     r = SendMessageA(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
+    if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -698,6 +700,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (paint22(h, m, w, l, 1, &r)) { if (sv) RestoreDC((HDC)w, sv); return r; }
     r = SendMessageW(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
+    if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
 }
 
