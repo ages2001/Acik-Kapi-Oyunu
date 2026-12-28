@@ -14,6 +14,7 @@
 
         bits 32
         org 0
+base:
 %define PAGE 1000h
 IDT64   equ 1*PAGE
 D       equ 2*PAGE              ; data
@@ -216,25 +217,25 @@ isr: cmp byte [rsp], 2
         jne .n
         test byte [rsp+24], 3   ; an NMI in ring 0 is on its way in or out: remember it, go on
         jnz .n
-        mov byte [rel nmi], 1
+        mov byte [rel base + nmi], 1
         add rsp, 16
         iretq
-.n:     mov [rel gR+0*8], rax
-        mov [rel gR+1*8], rcx
-        mov [rel gR+2*8], rdx
-        mov [rel gR+3*8], rbx
-        mov [rel gR+5*8], rbp
-        mov [rel gR+6*8], rsi
-        mov [rel gR+7*8], rdi
-        mov [rel gR+8*8], r8
-        mov [rel gR+9*8], r9
-        mov [rel gR+10*8], r10
-        mov [rel gR+11*8], r11
-        mov [rel gR+12*8], r12
-        mov [rel gR+13*8], r13
-        mov [rel gR+14*8], r14
-        mov [rel gR+15*8], r15
-        lea rbx, [rel 0]
+.n:     mov [rel base + gR+0*8], rax
+        mov [rel base + gR+1*8], rcx
+        mov [rel base + gR+2*8], rdx
+        mov [rel base + gR+3*8], rbx
+        mov [rel base + gR+5*8], rbp
+        mov [rel base + gR+6*8], rsi
+        mov [rel base + gR+7*8], rdi
+        mov [rel base + gR+8*8], r8
+        mov [rel base + gR+9*8], r9
+        mov [rel base + gR+10*8], r10
+        mov [rel base + gR+11*8], r11
+        mov [rel base + gR+12*8], r12
+        mov [rel base + gR+13*8], r13
+        mov [rel base + gR+14*8], r14
+        mov [rel base + gR+15*8], r15
+        lea rbx, [rel base]
         pop rax
         pop rcx
         mov [rbx+gERR], ecx
@@ -337,7 +338,7 @@ nmi32p: push eax
         pop eax
         iretd
         bits 64
-nmi64p: mov byte [rel nmi], 1
+nmi64p: mov byte [rel base + nmi], 1
         iretq
 codeend:
         times PAGE-($-$$) db 0CCh

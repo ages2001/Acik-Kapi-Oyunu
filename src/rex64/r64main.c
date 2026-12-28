@@ -12,7 +12,7 @@
 #include "r64.h"
 
 CRITICAL_SECTION r64_cs; THR *r64_thrs; int r64_trace; char r64_dir[MAX_PATH]; u32 r64_peb, r64_retstub;
-static DWORD tls_thr; static HANDLE tr_file; static u32 xmem; static int opt_flat;
+static DWORD tls_thr; static HANDLE tr_file; static int opt_flat;
 static const WCHAR *prog_cmd; static WCHAR prog_path[MAX_PATH];
 void __stdcall r64_yield(void) { Sleep(0); }
 
@@ -188,7 +188,7 @@ static void run(THR *t, u64 *ret)
 {
     CPU *c = t->c; u32 n; API *a;
     for (;;) {
-        switch (cpu_run(c)) {
+        switch (r64_direct ? drv_run(c) : cpu_run(c)) {
         case EV_CALL:
             n = (u32)c->r[RAX];
             if (n == N_RETURN) { *ret = c->r[R10]; return; }
@@ -255,7 +255,7 @@ SYS(ExitProcess)
 {
     static LONG once; MOD *m; u32 code = (u32)ARG(c, 0);
     if (!InterlockedExchange(&once, 1)) for (m = r64_mods; m; m = m->next) if (m->inited && m->entry && m != r64_main) gcall(m->entry, m->base, DLL_PROCESS_DETACH, 1, 0);
-    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); ExitProcess(code);
+    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); drv_stats(); ExitProcess(code);
 }
 SYS(RexUnhandled)                                               /* nobody wanted the exception: say it and end */
 {
@@ -311,7 +311,8 @@ void __cdecl r64_start(void)
     { WCHAR full[MAX_PATH], *fp; DWORD n = SearchPathW(0, prog_path, L".exe", MAX_PATH, full, &fp); if (n && n < MAX_PATH) { full[n] = 0; xcpy(prog_path, full, 2 * n + 2); } }
     if (GetFileAttributesW(prog_path) == 0xffffffff) { w2a(v, prog_path, MAX_PATH); die("%s: the program was not found", v); }
     { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); if (!(a & 0x200000)) die("this processor has no CPUID instruction (a Pentium or later is needed)"); }
-    xmem = 0; make_peb();
+    if (!opt_flat) drv_start();
+    make_peb();
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
     r64_main = 0;

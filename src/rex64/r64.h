@@ -21,6 +21,7 @@ typedef struct THR {
     u32 depth;                                                  /* calls from Windows back into the program */
     struct FRAME *frame;
     u64 start, param; u32 tlsn; int foreign; u32 calls;
+    u32 ctx;                                                    /* RUNCTX of the driver */
     const API *api;                                             /* the call being done (trace, faults) */
 } THR;
 typedef struct FRAME { struct FRAME *up; u64 rsp; void *jb[5]; } FRAME;
@@ -63,6 +64,7 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v); int fmt(char *d, u
 
 u64 g64s(u32 v); u32 cb_make(u64 fn, int n); u64 cb_orig(u32 p); u32 wnd_call(u64 fn, u32 *a); int api_there(API *a);
 void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f, const u8 *s, u8 *d); void str_to64(const char *f, const u8 *s, u8 *d);
+extern int r64_direct; int drv_start(void); int drv_run(CPU *c); void drv_stats(void);
 void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
 
 /* the arguments of a call of the 64-bit DLLs */

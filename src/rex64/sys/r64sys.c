@@ -42,7 +42,7 @@ VOID     NTAPI x_KeInitializeEvent(PRKEVENT, EVENT_TYPE, BOOLEAN) __asm__("_KeIn
 LONG     NTAPI x_KeSetEvent(PRKEVENT, KPRIORITY, BOOLEAN) __asm__("_KeSetEvent@12");
 NTSTATUS NTAPI x_KeWaitForSingleObject(PVOID, KWAIT_REASON, KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER) __asm__("_KeWaitForSingleObject@20");
 NTSTATUS NTAPI x_KeDelayExecutionThread(KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER) __asm__("_KeDelayExecutionThread@12");
-extern CCHAR **x_KeNumberProcessors __asm__("__imp__KeNumberProcessors");
+extern CCHAR *x_KeNumberProcessors __asm__("__imp__KeNumberProcessors");
 
 typedef struct { u32 k, p; void (__cdecl *enter)(void); u32 gdt; } CPUB;
 typedef struct CL { struct CL *next; u64 guest; u32 host; u16 n, wr; PMDL mdl; } CL;       /* pages mapped together */
@@ -207,8 +207,8 @@ static u32 run(PROC *p, u32 at)
     /* nothing the processor would refuse */
     if ((long long)(c->rip << 16) >> 16 != (long long)c->rip || (long long)(c->gsbase << 16) >> 16 != (long long)c->gsbase || (long long)(c->fsbase << 16) >> 16 != (long long)c->fsbase) return 0xC000000Du;
     c->rflags = (c->rflags & 0x240DD5) | 0x202; *(u32*)(c->fx + 24) &= 0xffff;
-    __asm__ __volatile__("cli");
-    i = here(); if (i == ~0u) { __asm__ __volatile__("sti"); return 0xC00000BBu; }
+    __asm__ __volatile__("cli" : : : "memory");
+    i = here(); if (i == ~0u) { __asm__ __volatile__("sti" : : : "memory"); return 0xC00000BBu; }
     d = (u8*)cb[i].k + 2 * PG; copy(d, c, sizeof *c); *(u32*)(d + 0x518) = p->root; *(u32*)(d + 0x51C) = 0;
     inside[i].p = p; __sync_synchronize();
     cb[i].enter();
@@ -217,7 +217,7 @@ static u32 run(PROC *p, u32 at)
     if ((v >= 32 && v < 256 && v != 0x2E) || v == 2 || v == 18) {       /* the hardware's: Windows' handler does it now, on this processor */
         void (*f)(void) = (void (*)(void))(raise_code + 4 * v); f(); c->vec = R64_TICK;
     }
-    __asm__ __volatile__("sti");
+    __asm__ __volatile__("sti" : : : "memory");
     if (pend) { void (*f)(void) = (void (*)(void))(raise_code + 8); f(); }
     return to_user(q.ctx, c, sizeof *c);
 }
@@ -246,7 +246,7 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
     __asm__ __volatile__("pushfl; popl %0; movl %0,%1; xorl $0x200000,%0; pushl %0; popfl; pushfl; popl %0; pushl %1; popfl" : "=&r"(f1), "=&r"(f2));
     if (!((f1 ^ f2) & 0x200000)) why = 1; else { cpuid(0x80000000u, o); if (o[0] < 0x80000001u) why = 1; else { cpuid(0x80000001u, o); if (!(o[3] >> 29 & 1)) why = 1; } }
     if (!why) {
-        u32 cr4; __asm__ __volatile__("movl %%cr4,%0" : "=r"(cr4)); is_pae = (cr4 >> 5) & 1; ncpu = (u32)(u8)**x_KeNumberProcessors; if (!ncpu || ncpu > MAXCPU) why = 2;
+        u32 cr4; __asm__ __volatile__("movl %%cr4,%0" : "=r"(cr4)); is_pae = (cr4 >> 5) & 1; ncpu = (u32)(u8)*x_KeNumberProcessors; if (!ncpu || ncpu > MAXCPU) why = 2;
         if (!why && !tb_new(&hmap, 0)) why = 3;
         for (i = 0; !why && i < ncpu; i++) if (!block(i) && !why) why = 3;
         if (!why) { raise_code = x_ExAllocatePool(NonPagedPool, 1024); if (!raise_code) why = 3; else for (i = 0; i < 256; i++) *(u32*)(raise_code + 4 * i) = 0xC300CDFBu | i << 16; }       /* sti ; int n ; ret: the interrupt sees interrupts on */

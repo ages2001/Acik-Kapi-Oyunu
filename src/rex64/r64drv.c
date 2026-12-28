@@ -1,0 +1,132 @@
+/*
+ * RetroExtender - REX64.EXE: the engine for processors with long mode: the
+ * driver REX64.SYS runs the program's code, this part finds its memory.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ *
+ * The driver starts with an empty address space.  At each page fault the
+ * page is looked up in this process and handed to the driver, 64 KB at a
+ * time where the memory goes on that far.  When Windows gives memory back or
+ * changes its protection - also inside its own heap functions - the driver
+ * has to forget it: three functions of the 32-bit NTDLL are watched for that
+ * in this process.
+ */
+#include "r64.h"
+#include "sys/r64sys.h"
+#include <winsvc.h>
+
+static HANDLE drv; static u32 bits[1024];                       /* 64 KB pieces the driver has */
+int r64_direct;
+
+static u32 ctl(u32 code, void *in, u32 n, void *out, u32 on) { DWORD k; return DeviceIoControl(drv, code, in, n, out, on, &k, 0) ? 0 : GetLastError(); }
+void drv_forget(u32 host, u32 n)                                /* [host, host + n) of this process */
+{
+    u64 r[2]; u32 i, any = 0; int k; DWORD e;
+    if (!r64_direct || !n || host >= 0x7fff0000u) return;
+    if (n > 0x7fff0000u - host) n = 0x7fff0000u - host;
+    for (i = host >> 16; i <= (host + n - 1) >> 16; i++) if (bits[i >> 5] >> (i & 31) & 1) { any = 1; break; }
+    if (!any) return;
+    e = GetLastError();
+    r[0] = host & ~0xfffu; r[1] = (u64)host + n; ctl(R64_UNMAP, r, 16, 0, 0);
+    for (k = 0; k < r64_nwin; k++) { u32 a = r64_win[k].host, z = (u32)(r64_win[k].hi - r64_win[k].lo); if (host < a + z && host + n > a) { u32 lo = host > a ? host : a, hi = host + n < a + z ? host + n : a + z; r[0] = r64_win[k].lo + (lo - a); r[1] = r64_win[k].lo + (hi - a); ctl(R64_UNMAP, r, 16, 0, 0); } }
+    SetLastError(e);
+}
+
+/* ---- NtFreeVirtualMemory, NtUnmapViewOfSection, NtProtectVirtualMemory of this process ---- */
+static u32 tramp[3]; static u8 *trp;
+typedef LONG (__stdcall *F4)(HANDLE, void**, u32*, u32); typedef LONG (__stdcall *F2)(HANDLE, void*); typedef LONG (__stdcall *F5)(HANDLE, void**, u32*, u32, u32*);
+static u32 region(u32 a) { MEMORY_BASIC_INFORMATION m; u32 b = a, n = 0; while (VirtualQuery((void*)b, &m, sizeof m) && (u32)m.AllocationBase == a) { n += m.RegionSize; b += m.RegionSize; } return n; }
+static LONG __stdcall h_free(HANDLE p, void **b, u32 *n, u32 t) { if (p == (HANDLE)-1) { u32 a = (u32)*b, z = *n; if (!z || (t & MEM_RELEASE)) z = region(a); drv_forget(a, z); } return ((F4)tramp[0])(p, b, n, t); }
+static LONG __stdcall h_unmap(HANDLE p, void *b) { if (p == (HANDLE)-1) { MEMORY_BASIC_INFORMATION m; if (VirtualQuery(b, &m, sizeof m)) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase)); } return ((F2)tramp[1])(p, b); }
+static LONG __stdcall h_prot(HANDLE p, void **b, u32 *n, u32 w, u32 *o) { LONG r = ((F5)tramp[2])(p, b, n, w, o); if (p == (HANDLE)-1 && r >= 0) drv_forget((u32)*b, *n); return r; }
+static int hook(int i, const char *name, void *to)
+{
+    u8 *f = (u8*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), name); DWORD o; if (!f || f[0] != 0xB8) return 0;                  /* mov eax, service number: every NT for x86 */
+    xcpy(trp, f, 5); trp[5] = 0xE9; *(u32*)(trp + 6) = (u32)(f + 5) - (u32)(trp + 10); tramp[i] = (u32)trp; trp += 16;
+    if (!VirtualProtect(f, 5, PAGE_EXECUTE_READWRITE, &o)) return 0;
+    f[0] = 0xE9; *(u32*)(f + 1) = (u32)to - (u32)(f + 5); VirtualProtect(f, 5, o, &o); return 1;
+}
+
+/* ---- the service ---- */
+static int install(void)                                        /* REX64.SYS beside this program becomes a service, started now */
+{
+    HMODULE a = LoadLibraryA("ADVAPI32.DLL"); SC_HANDLE m, s; char p[MAX_PATH]; int r = 0;
+    SC_HANDLE (WINAPI *open)(LPCSTR, LPCSTR, DWORD) = (void*)GetProcAddress(a, "OpenSCManagerA"); SC_HANDLE (WINAPI *mk)(SC_HANDLE, LPCSTR, LPCSTR, DWORD, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR) = (void*)GetProcAddress(a, "CreateServiceA");
+    SC_HANDLE (WINAPI *os)(SC_HANDLE, LPCSTR, DWORD) = (void*)GetProcAddress(a, "OpenServiceA"); BOOL (WINAPI *st)(SC_HANDLE, DWORD, LPCSTR*) = (void*)GetProcAddress(a, "StartServiceA"); BOOL (WINAPI *cl)(SC_HANDLE) = (void*)GetProcAddress(a, "CloseServiceHandle");
+    fmt(p, MAX_PATH, "%sREX64.SYS", r64_dir); if (GetFileAttributesA(p) == 0xffffffff || !open || !mk || !os || !st || !cl) return 0;
+    m = open(0, 0, SC_MANAGER_CREATE_SERVICE | SC_MANAGER_CONNECT); if (!m) { trace("REX64.SYS: no right to install it (error %d)", GetLastError()); return 0; }
+    s = os(m, "REX64", SERVICE_START | DELETE); if (!s) s = mk(m, "REX64", "RetroExtender: x64 programs", SERVICE_START | DELETE, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, p, 0, 0, 0, 0, 0);          /* (a plain path: the service manager makes the kernel's name of it) */
+    if (!s) trace("REX64.SYS: service not made (error %d)", GetLastError()); else { r = st(s, 0, 0); if (!r) { trace("REX64.SYS: not started (error %d)", GetLastError()); r = GetLastError() == ERROR_SERVICE_ALREADY_RUNNING; } cl(s); } cl(m); return r;
+}
+int drv_start(void)                                             /* 1: programs run on the processor itself */
+{
+    u32 a, b, c, d, e, most; R64QUERY q; MEMORYSTATUS ms; int i;
+    static const char *const why[] = { "", "the processor has no long mode", "too many processors", "no memory for its tables", "no contiguous memory" };
+    __asm__ __volatile__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "0"(0x80000000u)); if (a < 0x80000001u) return 0;
+    __asm__ __volatile__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "0"(0x80000001u)); if (!(d >> 29 & 1)) { trace("the processor has no long mode: interpreter"); return 0; }
+    for (i = 0; i < 2; i++) { drv = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0); if (drv != INVALID_HANDLE_VALUE || i || !install()) break; }
+    if (drv == INVALID_HANDLE_VALUE) { trace("no driver REX64.SYS (error %d): interpreter", GetLastError()); return 0; }
+    if ((e = ctl(R64_QUERY, 0, 0, &q, sizeof q)) || q.version != R64_VERSION || !q.longmode) { trace("REX64.SYS cannot work here: %s (error %d): interpreter", e ? "no answer" : q.version != R64_VERSION ? "another version" : why[q.why < 5 ? q.why : 0], e); CloseHandle(drv); return 0; }
+    ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); most = (u32)(ms.dwTotalPhys >> 12) / 3;
+    if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.SYS: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
+    trp = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+    if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
+    r64_direct = 1; trace("REX64.SYS: long mode, %d processors%s, at most %d pages", q.cpus, q.pae ? ", PAE" : "", most); return 1;
+}
+void drv_stats(void) { R64QUERY q; if (r64_direct && !ctl(R64_QUERY, 0, 0, &q, sizeof q)) trace("REX64.SYS: %d pages held, %d switches", q.held, q.switches); }
+
+static int flt(CPU *c, u32 code, u64 a, u64 b) { c->code = code; c->info[0] = a; c->info[1] = b; return EV_FAULT; }
+/* which pages to hand over for the address of a page fault; 0: the access is wrong */
+static u32 want(R64RUN *q, u64 at, u32 err)
+{
+    MEMORY_BASIC_INFORMATION m; u32 h, lo, hi, p; int i;
+    if (!(u32)(at >> 32)) { h = (u32)at; if (h >= 0x7fff0000u) return 0xC0000005u; }
+    else { h = 0; for (i = 0; i < r64_nwin; i++) if (at >= r64_win[i].lo && at < r64_win[i].hi) h = r64_win[i].host + (u32)(at - r64_win[i].lo); if (!h) return 0xC0000005u; }
+    if (!VirtualQuery((void*)h, &m, sizeof m) || m.State != MEM_COMMIT) return 0xC0000005u;
+    p = m.Protect;
+    if (p & PAGE_GUARD) { DWORD o; VirtualProtect((void*)(h & ~0xfffu), 0x1000, p & ~PAGE_GUARD, &o); return 0x80000001u; }
+    p &= 0xff; if (p == PAGE_NOACCESS) return 0xC0000005u;
+    q->write = p == PAGE_READWRITE || p == PAGE_EXECUTE_READWRITE || p == PAGE_WRITECOPY || p == PAGE_EXECUTE_WRITECOPY;
+    if ((err & 2) && !q->write) return 0xC0000005u;
+    lo = h & ~0xffffu; hi = lo + 0x10000; if (lo < (u32)m.BaseAddress) lo = (u32)m.BaseAddress; if (hi > (u32)m.BaseAddress + m.RegionSize) hi = (u32)m.BaseAddress + m.RegionSize;
+    q->host = lo; q->guest = at - (h - lo); q->npages = (hi - lo) >> 12; bits[lo >> 21] |= 1u << (lo >> 16 & 31); return 0;
+}
+int drv_run(CPU *c)
+{
+    THR *t = thr_cur(); RUNCTX *x = (RUNCTX*)t->ctx; R64RUN q; u32 e, i, v;
+    if (!x) { u32 r = (u32)xalloc(sizeof(RUNCTX) + 16); if (!r) die("no memory"); t->ctx = r = (r + 15) & ~15u; x = (RUNCTX*)r; *(u16*)x->fx = 0x27F; }
+    xcpy(x->r, c->r, 128); x->rip = c->rip; x->rflags = c->rflags; x->gsbase = c->gsbase; x->fsbase = 0; *(u32*)(x->fx + 24) = c->mxcsr; xcpy(x->fx + 160, c->x, 256);
+    q.ctx = (u32)x; q.npages = 0;
+    for (;;) {
+        q.result = 0; e = ctl(R64_RUN, &q, sizeof q, 0, 0); if (e) die("REX64.SYS: error %d at %I", e, x->rip);
+        if (q.npages && q.result) {
+            if (q.npages > 1) { u64 a = x->cr2 & ~0xfffull; q.host += (u32)(a - q.guest); q.guest = a; q.npages = 1; continue; }        /* not the whole piece: the one page */
+            trace("REX64.SYS: page %I (%x): %x", q.guest, q.host, q.result); v = 14; q.npages = 0; e = q.result == 0xC00000A1u || q.result == 0xC000009Au ? 0xC0000017u : q.result == 0x80000001u ? q.result : 0xC0000005u; goto back;
+        }
+        q.npages = 0; v = x->vec;
+        if (v == R64_TICK) continue;
+        if (v == 14) { e = want(&q, x->cr2, x->err); if (!e) continue; }
+        break;
+    }
+back:
+    xcpy(c->r, x->r, 128); c->rip = x->rip; c->rflags = x->rflags; c->mxcsr = *(u32*)(x->fx + 24); xcpy(c->x, x->fx + 160, 256); c->vec = v; c->err = x->err;
+    switch (v) {
+    case 0x2E: return EV_CALL;
+    case 14: return flt(c, e, x->err & 16 ? 8 : x->err & 2 ? 1 : 0, x->cr2);
+    case 0: return flt(c, 0xC0000094u, 0, 0);
+    case 1: return flt(c, 0x80000004u, 0, 0);
+    case 3: c->rip--; return flt(c, 0x80000003u, 0, 0);
+    case 4: return flt(c, 0xC0000095u, 0, 0);
+    case 5: return flt(c, 0xC000008Cu, 0, 0);
+    case 6: return flt(c, 0xC000001Du, 0, 0);
+    case 13: i = x->err >> 3;
+        if (x->err & 2) { if (i == 0x29) return flt(c, 0xC0000409u, c->r[RCX], 0); if (i == 0x2C) return flt(c, 0xC0000420u, 0, 0); if (i == 0x2D) { c->rip += 2; return flt(c, 0x80000003u, 0, 0); } }
+        if (!x->err) { u32 h = h32(c->rip); u8 op; if (!IsBadReadPtr((void*)h, 1)) { op = *(u8*)h; if (op == 0xF4 || op == 0xFA || op == 0xFB || (op >= 0xE4 && op <= 0xE7) || (op >= 0xEC && op <= 0xEF) || (op >= 0x6C && op <= 0x6F)) return flt(c, 0xC0000096u, 0, 0); } }
+        return flt(c, 0xC0000005u, 0, ~0ull);
+    case 12: return flt(c, 0xC0000005u, 0, ~0ull);
+    case 16: case 19: i = v == 16 ? *(u16*)(x->fx + 2) & ~*(u16*)x->fx : c->mxcsr & ~(c->mxcsr >> 7); return flt(c, i & 1 ? 0xC0000090u : i & 4 ? 0xC000008Eu : i & 2 ? 0xC000008Du : i & 8 ? 0xC0000091u : i & 16 ? 0xC0000093u : 0xC000008Fu, 0, 0);
+    case 17: return flt(c, 0x80000002u, 0, 0);
+    }
+    die("REX64.SYS: vector %x at %I", v, c->rip); return 0;
+}
