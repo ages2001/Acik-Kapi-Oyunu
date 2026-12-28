@@ -95,3 +95,21 @@ X64 PROGRAMS ON 32-BIT WINDOWS (REX64)
 OPENGL
   SEEN  2.1 and 3.3 in software, slow (31)
   NOW   a fast one (llvmpipe), for every system without a graphics driver
+
+ADDED 29 DEC (00:25)
+  OPEN  Regedit of 98 / 2000 / XP (own installations, test machines only),
+        RegScanner, Registry Workshop, Registrar (free / trial editions)
+  OPEN  Explorer++, Double Commander, FreeCommander, Q-Dir, Total Commander,
+        ReactOS's Explorer, RetroBar
+  OPEN  NT 4.0's EXPLORER.EXE on NT 3.51, then 3.5 / 3.1 (files from the
+        user's own NT 4.0, never in the package)
+  NO    ExplorerEx: made from Windows Server 2003's source tree (its own
+        README), which Microsoft never published
+  STOPS DiskGenius 6.3.0 and 5.6.0 Lite on NT 3.1, at their protectors
+
+ADDED 29 DEC (00:33)  disk tools, free or official trial editions only
+  OPEN  DiskGenius (all editions; see STOPS above), AOMEI Partition Assistant
+        and Backupper, MiniTool Partition Wizard and ShadowMaker, EaseUS
+        Partition Master, Paragon, Macrium Reflect, Acronis (trial) and alike
+  OPEN  NTFS to FAT32 converter (AOMEI's first): counts as working only after
+        a real conversion on a copy of a test disk, all files compared

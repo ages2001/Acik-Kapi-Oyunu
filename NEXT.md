@@ -178,3 +178,16 @@ Notes for the common layer:
 - Drivers that programs bring with them: x86 through REXK (usb agent), x64 through a driver host in REX64 (x64 agent).
 - OpenGL: llvmpipe (Mesa 24.3.3, tools/mkgl3.sh) instead of softpipe; REX's OpenGL on every system without a hardware ICD; 64-bit OPENGL32 in SYSTEM64; batching bridge to a 32-bit ICD (GPUWIN / Velocity) for x64 programs; Vulkan (lavapipe) later.
 - Chat programs: Discord (official x86 / x64), Rust-based clients (Dorion, oxicord and others), Vesktop, Legcord, Abaddon, Ripcord, discordo; Telegram, Signal, WhatsApp, Slack, Teams, Element, Mattermost, Mumble, TeamSpeak, Zoom. No account data typed in: stop at the log-in page; tell the user that Discord does not allow third-party clients in its terms.
+
+### D. Windows' own set-up started from an old Windows (user, 28 Dec 23:33) - nothing tried yet
+1. XP and 2000: setup.exe of Windows 7 and Windows 10 (x86) through REX, "Custom" (clean) installation, up to the restart and through it.
+2. The same from NT 4.0 and NT 3.x.
+3. x64 media (Windows 10 x64, Windows 11) through REX64: clean installation only.
+4. XP to Windows 10 x86 keeping programs: an experiment on a copy of a disk, no promise.
+Not possible: a 32-bit Windows (NT 3.1 ...) to Windows 11 keeping programs (Microsoft's set-up does not go from 32 to 64 bits).
+Needs: Microsoft's own evaluation media (no keys), some GB of free disk space on the host.
+
+### E. x64 programs on Windows 95 / 98 / ME (user, 29 Dec 00:14)
+1. REX64's interpreter (no driver) on 98: memory, threads, exceptions, SYSTEM64 on REXSHIM's functions instead of NT's own; own tests, then 7-Zip and Notepad++ x64.
+2. A VxD (REX64.VXD) that does what REX64.SYS does on NT: to long mode and back, interrupts handed to Windows in its own mode; one processor.
+3. Limits to state: address space 2 GB shared with 16-bit parts, RAM of 9x, one processor.
