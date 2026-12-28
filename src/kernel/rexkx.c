@@ -1298,6 +1298,32 @@ PVOID rkx_seexports(void)
  * DriverEntry runs (RexKDriverEntry in rexka.S calls this). */
 typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; ULONG spare[8]; } RX_DRVEXT;
 typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
+/* Since NT 3.5 a driver's DriverEntry runs in the System process, whoever
+ * asked for the driver; on NT 3.1 in the caller's - the service controller -
+ * and the handles it opens and closes are that program's.  (Measured with
+ * IONPNP.SYS of Inside Out Networks: right after its start the controller's
+ * connection to its caller was gone, error 1726.)  A system thread runs it. */
+#define IS_NT31() (s_major == 3 && s_minor < 50)                          /* Windows NT 3.1 */
+typedef struct { RX_ENTRY entry; PDRIVER_OBJECT drv; PUNICODE_STRING reg; NTSTATUS st; KEVENT done; } RX_RUN;
+static VOID NTAPI run_entry(PVOID c)
+{
+    RX_RUN *r = (RX_RUN *)c; NTSTATUS (NTAPI *end)(NTSTATUS) = (NTSTATUS (NTAPI *)(NTSTATUS))s_host("PsTerminateSystemThread");
+    r->st = r->entry(r->drv, r->reg);
+    s_KeSetEvent(&r->done, 0, FALSE);
+    end(STATUS_SUCCESS);
+}
+static NTSTATUS in_system(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
+{
+    NTSTATUS (NTAPI *ct)(PHANDLE, ULONG, PVOID, HANDLE, PVOID, PKSTART_ROUTINE, PVOID) = (NTSTATUS (NTAPI *)(PHANDLE, ULONG, PVOID, HANDLE, PVOID, PKSTART_ROUTINE, PVOID))s_host("PsCreateSystemThread");
+    NTSTATUS (NTAPI *cl)(HANDLE) = (NTSTATUS (NTAPI *)(HANDLE))s_host("ZwClose"); PVOID (NTAPI *cur)(VOID) = (PVOID (NTAPI *)(VOID))s_host("IoGetCurrentProcess");
+    PVOID *sys = (PVOID *)s_host("PsInitialSystemProcess"); RX_RUN r; HANDLE h;
+    if (!IS_NT31() || !ct || !cl || !cur || !s_host("PsTerminateSystemThread") || (sys && cur() == *sys) || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return entry(drv, reg);
+    r.entry = entry; r.drv = drv; r.reg = reg; r.st = STATUS_UNSUCCESSFUL; s_KeInitializeEvent(&r.done, NotificationEvent, FALSE);
+    if (!NT_SUCCESS(ct(&h, 0x1F03FF, NULL, NULL, NULL, (PKSTART_ROUTINE)run_entry, &r))) return entry(drv, reg);
+    s_KeWaitForSingleObject(&r.done, Executive, KernelMode, FALSE, NULL);
+    cl(h);
+    return r.st;
+}
 NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 {
     RX_DRVEXT **slot = (RX_DRVEXT **)((PUCHAR)drv + 0x18);
@@ -1319,7 +1345,7 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
             x->service.Buffer = name; x->service.Length = (USHORT)((n - at) * 2); x->service.MaximumLength = x->service.Length + 2;
         }
     }
-    return entry(drv, reg);
+    return in_system(entry, drv, reg);
 }
 extern void rk_impl_RexKDriverEntry(void);
 
@@ -1379,7 +1405,6 @@ LARGE_INTEGER NTAPI rk_impl_KeQueryPerformanceCounter(PLARGE_INTEGER freq)
  * of Inside Out Networks).  On a PC the bus addresses of a PCI card are the
  * processor's, and its interrupt line is an input of the interrupt
  * controllers like one of ISA. */
-#define OLD_PCI() (s_major == 3 && s_minor < 50)
 typedef BOOLEAN (NTAPI *t_HalTranslateBusAddress)(INTERFACE_TYPE, ULONG, PHYSICAL_ADDRESS, PULONG, PPHYSICAL_ADDRESS);
 typedef ULONG (NTAPI *t_HalGetInterruptVector)(INTERFACE_TYPE, ULONG, ULONG, ULONG, PKIRQL, PKAFFINITY);
 typedef PVOID (NTAPI *t_HalGetAdapter)(PDEVICE_DESCRIPTION, PULONG);
@@ -1502,7 +1527,7 @@ const struct { const char *n; PVOID f; } rkx_over[] = {
     { "HalGetInterruptVector", (PVOID)rk_impl_HalGetInterruptVector }, { "HalGetAdapter", (PVOID)rk_impl_HalGetAdapter },
     { NULL, NULL }
 };
-int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : n[0] == 'H' ? OLD_PCI() : 0; }
+int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : n[0] == 'H' ? IS_NT31() : 0; }
 
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
