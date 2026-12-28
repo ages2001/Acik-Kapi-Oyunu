@@ -215,3 +215,4 @@ midup user32.lib
 ldbmp user32.lib gdi32.lib
 picdib user32.lib gdi32.lib
 alphacut user32.lib gdi32.lib
+dbcptest
