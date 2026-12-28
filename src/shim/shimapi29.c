@@ -107,7 +107,11 @@ typedef struct { DWORD magic, flags, pid, nproc, nthr, nmod, nheap, oproc, othr,
 static FARPROC k32_29(const char *name)
 {
     HMODULE k = GetModuleHandleA("KERNEL32.DLL");
-    FARPROC f = k ? GetProcAddress(k, name) : NULL;
+    FARPROC f;
+    /* Windows 9x has none of the *W forms; REXUNI's, which the lookup would give, ask here again and again
+     * (Java 8's JAVAWS.EXE on 98: the stack ended) */
+    if ((GetVersion() & 0x80000000UL) && name[lstrlenA(name) - 1] == 'W') return NULL;
+    f = k ? GetProcAddress(k, name) : NULL;
     if (f && (GetVersion() & 0x80000000UL)) {            /* a "not implemented" stub of the 9x kernel */
         const BYTE *c = (const BYTE *)f;
         if (c[0] == 0x33 && c[1] == 0xC0 && c[2] == 0xB1 && c[4] == 0xE9) f = NULL;
