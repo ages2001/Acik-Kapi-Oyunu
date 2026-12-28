@@ -1373,12 +1373,136 @@ LARGE_INTEGER NTAPI rk_impl_KeQueryPerformanceCounter(PLARGE_INTEGER freq)
     r.QuadPart = (LONGLONG)rdtsc97();
     return r;
 }
+/* ===================== the PCI bus of Windows NT 3.1 ===================== */
+/* NT 3.1's HAL knows Isa, Eisa and Internal; PCIBus came with NT 3.5.  A
+ * driver for a PCI card asks it with InterfaceType 5 (measured with USBD.SYS
+ * of Inside Out Networks).  On a PC the bus addresses of a PCI card are the
+ * processor's, and its interrupt line is an input of the interrupt
+ * controllers like one of ISA. */
+#define OLD_PCI() (s_major == 3 && s_minor < 50)
+typedef BOOLEAN (NTAPI *t_HalTranslateBusAddress)(INTERFACE_TYPE, ULONG, PHYSICAL_ADDRESS, PULONG, PPHYSICAL_ADDRESS);
+typedef ULONG (NTAPI *t_HalGetInterruptVector)(INTERFACE_TYPE, ULONG, ULONG, ULONG, PKIRQL, PKAFFINITY);
+typedef PVOID (NTAPI *t_HalGetAdapter)(PDEVICE_DESCRIPTION, PULONG);
+ULONG NTAPI rk_impl_HalGetBusDataByOffset(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG, ULONG);       /* rexk.c */
+ULONG NTAPI rk_impl_HalSetBusDataByOffset(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG, ULONG);
+ULONG NTAPI rk_impl_HalGetBusData(BUS_DATA_TYPE t, ULONG bus, ULONG slot, PVOID buf, ULONG len)
+{
+    static ULONG (NTAPI *f)(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG);
+    if (t == PCIConfiguration) return rk_impl_HalGetBusDataByOffset(t, bus, slot, buf, 0, len);
+    if (!f) f = (ULONG (NTAPI *)(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG))s_host("HalGetBusData");
+    return f(t, bus, slot, buf, len);
+}
+BOOLEAN NTAPI rk_impl_HalTranslateBusAddress(INTERFACE_TYPE t, ULONG bus, PHYSICAL_ADDRESS a, PULONG space, PPHYSICAL_ADDRESS out)
+{
+    static t_HalTranslateBusAddress f;
+    if (t == PCIBus) { *out = a; return TRUE; }                /* (the kind of address stays: 1 ports, 0 memory) */
+    if (!f) f = (t_HalTranslateBusAddress)s_host("HalTranslateBusAddress");
+    return f(t, bus, a, space, out);
+}
+ULONG NTAPI rk_impl_HalGetInterruptVector(INTERFACE_TYPE t, ULONG bus, ULONG level, ULONG vec, PKIRQL irql, PKAFFINITY aff)
+{
+    static t_HalGetInterruptVector f;
+    if (!f) f = (t_HalGetInterruptVector)s_host("HalGetInterruptVector");
+    return t == PCIBus ? f(Isa, 0, level, level, irql, aff) : f(t, bus, level, vec, irql, aff);
+}
+PVOID NTAPI rk_impl_HalGetAdapter(PDEVICE_DESCRIPTION d, PULONG regs)
+{
+    static t_HalGetAdapter f; DEVICE_DESCRIPTION c; PVOID a;
+    if (!f) f = (t_HalGetAdapter)s_host("HalGetAdapter");
+    if (d->InterfaceType != PCIBus) return f(d, regs);
+    /* a bus master with 32 address lines: as one of EISA, else of ISA */
+    c = *d; c.Version = 0; c.InterfaceType = Eisa; c.BusNumber = 0; c.DmaWidth = Width32Bits;
+    a = f(&c, regs);
+    if (!a) { c.InterfaceType = Isa; a = f(&c, regs); }
+    return a;
+}
+/* HalAssignSlotResources (NT 3.5): what the BIOS gave the card, read from its
+ * configuration space - the interrupt first, then the address ranges, as NT's
+ * own list has them.  The card's decoders are switched on.  Nothing is moved,
+ * and nothing is written into the registry's list of used resources. */
+NTSTATUS NTAPI rk_impl_HalAssignSlotResources(PUNICODE_STRING reg, PUNICODE_STRING cls, PDRIVER_OBJECT drv, PDEVICE_OBJECT dev,
+                                              INTERFACE_TYPE t, ULONG bus, ULONG slot, PCM_RESOURCE_LIST *out)
+{
+    ULONG id = 0, v, m, n = 0, i, bars; USHORT cmd = 0, on = 0; UCHAR hdr = 0, irq[2]; PCM_RESOURCE_LIST l; PCM_PARTIAL_RESOURCE_DESCRIPTOR p; PHYSICAL_ADDRESS z;
+    (void)reg; (void)cls; (void)drv; (void)dev; *out = NULL;
+    if (t != PCIBus) return STATUS_NOT_SUPPORTED;
+    if (rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &id, 0, 4) != 4 || (id & 0xFFFF) == 0xFFFF) return STATUS_NO_SUCH_DEVICE;
+    l = (PCM_RESOURCE_LIST)s_ExAllocatePool(PagedPool, sizeof(CM_RESOURCE_LIST) + 8 * sizeof(CM_PARTIAL_RESOURCE_DESCRIPTOR));
+    if (!l) return STATUS_INSUFFICIENT_RESOURCES;
+    l->Count = 1; l->List[0].InterfaceType = PCIBus; l->List[0].BusNumber = bus;
+    l->List[0].PartialResourceList.Version = l->List[0].PartialResourceList.Revision = 1;
+    p = l->List[0].PartialResourceList.PartialDescriptors;
+    rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, irq, 0x3C, 2);          /* line, pin */
+    if (irq[1] && irq[0] && irq[0] != 0xFF) {
+        p[n].Type = CmResourceTypeInterrupt; p[n].ShareDisposition = CmResourceShareShared; p[n].Flags = CM_RESOURCE_INTERRUPT_LEVEL_SENSITIVE;
+        p[n].u.Interrupt.Level = p[n].u.Interrupt.Vector = irq[0]; p[n].u.Interrupt.Affinity = 0xFFFFFFFFUL; n++;
+    }
+    rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &hdr, 0x0E, 1);
+    bars = (hdr & 0x7F) == 0 ? 6 : (hdr & 0x7F) == 1 ? 2 : 0;
+    rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &cmd, 4, 2);
+    on = cmd & ~3; rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &on, 4, 2);              /* (not decoding while the sizes are asked) */
+    on = cmd;
+    for (i = 0; i < bars; i++) {
+        ULONG o = 0x10 + 4 * i, all = 0xFFFFFFFFUL; int wide = 0;
+        rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &v, o, 4);
+        rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &all, o, 4);
+        rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &m, o, 4);
+        rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &v, o, 4);
+        if (!m) continue;
+        z.QuadPart = 0;
+        if (m & 1) {
+            m = (m & 0xFFFC) | 0xFFFF0000UL; if (!(v & 0xFFFC)) continue;
+            z.LowPart = v & 0xFFFC; p[n].Type = CmResourceTypePort; p[n].Flags = CM_RESOURCE_PORT_IO; p[n].u.Port.Start = z; p[n].u.Port.Length = ~m + 1; on |= 1;
+        } else {
+            wide = (m & 6) == 4; m &= ~15UL; if (!(v & ~15UL)) { i += wide; continue; }
+            z.LowPart = v & ~15UL; p[n].Type = CmResourceTypeMemory; p[n].Flags = 0; p[n].u.Memory.Start = z; p[n].u.Memory.Length = ~m + 1; on |= 2;
+        }
+        p[n].ShareDisposition = CmResourceShareDeviceExclusive; n++; i += wide;
+    }
+    rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &on, 4, 2);
+    l->List[0].PartialResourceList.Count = n;
+    if (!n) { s_ExFreePool(l); return STATUS_INSUFFICIENT_RESOURCES; }
+    *out = l;
+    return STATUS_SUCCESS;
+}
+/* IoAssignResources (NT 3.5): the first choice of every requirement, where it
+ * begins.  NT 3.1 has no arbiter to ask whether somebody else has it. */
+NTSTATUS NTAPI rk_impl_IoAssignResources(PUNICODE_STRING reg, PUNICODE_STRING cls, PDRIVER_OBJECT drv, PDEVICE_OBJECT dev,
+                                         PIO_RESOURCE_REQUIREMENTS_LIST q, PCM_RESOURCE_LIST *out)
+{
+    PCM_RESOURCE_LIST l; PCM_PARTIAL_RESOURCE_DESCRIPTOR p; PIO_RESOURCE_DESCRIPTOR d; ULONG i, n = 0, c;
+    (void)reg; (void)cls; (void)drv; (void)dev;
+    if (!q) return STATUS_SUCCESS;                             /* (the driver gives back what it had) */
+    if (!out || !q->AlternativeLists) return STATUS_INVALID_PARAMETER;
+    *out = NULL; c = q->List[0].Count; d = q->List[0].Descriptors;
+    l = (PCM_RESOURCE_LIST)s_ExAllocatePool(PagedPool, sizeof(CM_RESOURCE_LIST) + c * sizeof(CM_PARTIAL_RESOURCE_DESCRIPTOR));
+    if (!l) return STATUS_INSUFFICIENT_RESOURCES;
+    l->Count = 1; l->List[0].InterfaceType = q->InterfaceType; l->List[0].BusNumber = q->BusNumber;
+    l->List[0].PartialResourceList.Version = l->List[0].PartialResourceList.Revision = 1;
+    p = l->List[0].PartialResourceList.PartialDescriptors;
+    for (i = 0; i < c; i++) {
+        if (d[i].Option & IO_RESOURCE_ALTERNATIVE) continue;
+        p[n].Type = d[i].Type; p[n].ShareDisposition = d[i].ShareDisposition; p[n].Flags = d[i].Flags;
+        switch (d[i].Type) {
+            case CmResourceTypePort: p[n].u.Port.Start = d[i].u.Port.MinimumAddress; p[n].u.Port.Length = d[i].u.Port.Length; break;
+            case CmResourceTypeMemory: p[n].u.Memory.Start = d[i].u.Memory.MinimumAddress; p[n].u.Memory.Length = d[i].u.Memory.Length; break;
+            case CmResourceTypeInterrupt: p[n].u.Interrupt.Level = p[n].u.Interrupt.Vector = d[i].u.Interrupt.MinimumVector; p[n].u.Interrupt.Affinity = 0xFFFFFFFFUL; break;
+            case CmResourceTypeDma: p[n].u.Dma.Channel = d[i].u.Dma.MinimumChannel; p[n].u.Dma.Port = 0; p[n].u.Dma.Reserved1 = 0; break;
+            default: continue;
+        }
+        n++;
+    }
+    l->List[0].PartialResourceList.Count = n; *out = l;
+    return STATUS_SUCCESS;
+}
 /* functions REXK answers itself even where the system has them */
 const struct { const char *n; PVOID f; } rkx_over[] = {
     { "KeQueryPerformanceCounter", (PVOID)rk_impl_KeQueryPerformanceCounter },
+    { "HalGetBusData", (PVOID)rk_impl_HalGetBusData }, { "HalTranslateBusAddress", (PVOID)rk_impl_HalTranslateBusAddress },
+    { "HalGetInterruptVector", (PVOID)rk_impl_HalGetInterruptVector }, { "HalGetAdapter", (PVOID)rk_impl_HalGetAdapter },
     { NULL, NULL }
 };
-int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : 0; }
+int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : n[0] == 'H' ? OLD_PCI() : 0; }
 
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
@@ -1587,7 +1711,7 @@ const RX_IMPL rkx_impl[] = {
     I(KeRestoreFloatingPointState), I(ExIsProcessorFeaturePresent), I(ExSetTimerResolution),
     I(PsGetCurrentThread), I(PsGetProcessId), I(PsGetCurrentThreadId), I(PsGetThreadId), I(PsGetThreadProcessId),
     I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess), I(KePulseEvent), I(MmAllocatePagesForMdl), I(MmFreePagesFromMdl),
-    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(strncpy_s),
+    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(IoAssignResources), I(HalAssignSlotResources), I(strncpy_s),
     I(RtlGetVersion), I(VerSetConditionMask), I(RtlVerifyVersionInfo), I(RtlTestBit), I(RtlSetBit), I(RtlClearBit),
     I(RtlFindMostSignificantBit), I(RtlFindLeastSignificantBit), I(RtlCreateUnicodeString), I(RtlDowncaseUnicodeString),
     I(RtlUnicodeStringToInteger), I(RtlInt64ToUnicodeString), I(RtlStringFromGUID), I(RtlGUIDFromString), I(RtlHashUnicodeString),

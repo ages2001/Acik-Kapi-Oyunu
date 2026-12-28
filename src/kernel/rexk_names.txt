@@ -331,7 +331,7 @@ F HalAllocateAdapterChannel
 F HalAllocateCommonBuffer
 F HalAllocateCrashDumpRegisters
 F HalAllProcessorsStarted
-F HalAssignSlotResources
+I HalAssignSlotResources
 F HalBeginSystemInterrupt
 F HalCalibratePerformanceCounter
 F HalClearSoftwareInterrupt
@@ -406,7 +406,7 @@ F IoAllocateIrp
 F IoAllocateMdl
 I IoAllocateWorkItem
 F IoAssignDriveLetters
-F IoAssignResources
+I IoAssignResources
 F IoAttachDevice
 F IoAttachDeviceByPointer
 I IoAttachDeviceToDeviceStack

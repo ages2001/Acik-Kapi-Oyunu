@@ -789,6 +789,14 @@ static void load_profile(HINSTANCE self)
      * COM, whose service has nothing of the set-up's environment - the first
      * leaves the set-up's answer in the profile for the second. */
     for (v = exe; *v && rexl_strnicmp(v, "\\InstallShield\\", 15); v++) ;
+    /* ... and the engine of version 5, TEMP\_ISTMPn.DIR\_INS5576._MP: the set-up's profile said Windows NT 4.0, the engine asked NT 3.1
+     * itself for its Service Pack ("Service Pack 3 or higher should be installed") */
+    if (!*v) {
+        const char *b = exe + lstrlenA(exe); int L;
+        while (b > exe && b[-1] != '\\') b--;
+        L = lstrlenA(b);
+        if (L > 8 && !rexl_strnicmp(b, "_INS", 4) && !lstrcmpiA(b + L - 4, "._MP")) v = b;
+    }
     if (*v && GetFileAttributesA(prof) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && lstrcmpiA(envp, prof) && (ini = rex_ini_load(envp)) != NULL) {
         const char *m = rex_ini_get(ini, REX_PROFILE_SECTION, "CompatMode", NULL);
         if (m && *m) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", m, prof);
