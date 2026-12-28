@@ -522,6 +522,17 @@ static int rexk_running(const char *instdir)
     } else s = csvc(m, "RexK", "RetroExtender kernel layer", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER,
                     SERVICE_SYSTEM_START, SERVICE_ERROR_IGNORE, "\\SystemRoot\\System32\\drivers\\REXK.SYS",
                     NULL, NULL, NULL, NULL, NULL);
+    {   /* the first of the groups: a system-start driver bound to REXK (UsbHid of Inside Out Networks, group "Keyboard Port") else
+         * brings it in as its import, the service itself fails (exit 31) and there is no \\.\RexK to calibrate it by (measured on
+         * NT 3.1: running from the next start on with the group, not without).  Written into the key: ChangeServiceConfig ends
+         * NT 3.1's controller. */
+        HKEY gk; static const char grp[] = "SCSI miniport"; char have[40]; DWORD gt, gn = sizeof have;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\RexK", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &gk) == ERROR_SUCCESS) {
+            have[0] = 0; if (RegQueryValueExA(gk, "Group", NULL, &gt, (BYTE *)have, &gn) != ERROR_SUCCESS) have[0] = 0;
+            if (lstrcmpiA(have, grp)) RegSetValueExA(gk, "Group", 0, REG_SZ, (const BYTE *)grp, sizeof grp);
+            RegCloseKey(gk);
+        }
+    }
     if (s) {
         /* a REXK the kernel already loaded as a driver's import refuses to
          * start as a service - it runs all the same: not an error */
