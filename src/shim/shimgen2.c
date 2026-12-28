@@ -1367,7 +1367,6 @@ DWORD WINAPI rexb_FlushIpNetTable2(DWORD a0, DWORD a1) { (void)a0; (void)a1; ret
 DWORD WINAPI rexb_FlushIpPathTable(DWORD a0) { (void)a0; return 50; }
 PVOID WINAPI rexb_GetAdapterOrderMap(void) { rexsh_ni((const void *)rexb_GetAdapterOrderMap); return NULL; }
 DWORD WINAPI rexb_GetAnycastIpAddressEntry(DWORD a0) { (void)a0; return 50; }
-DWORD WINAPI rexb_GetAnycastIpAddressTable(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_GetExtendedTcpTable(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 50; }
 DWORD WINAPI rexb_GetExtendedUdpTable(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return 50; }
 DWORD WINAPI rexb_GetFriendlyIfIndex(DWORD a0) { (void)a0; return 50; }

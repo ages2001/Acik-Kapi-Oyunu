@@ -5714,6 +5714,8 @@ getprotobyname                           rex_getprotobyname
 getprotobynumber                         rex_getprotobynumber
 # shimapi441.c: windows in destruction (NT 3.x)
 IsWindowVisible                          rex_IsWindowVisible
+# shimapi511.c: anycast addresses
+GetAnycastIpAddressTable                 rex_GetAnycastIpAddressTable
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -7042,7 +7044,6 @@ FlushIpNetTable2                                 rexb_FlushIpNetTable2
 FlushIpPathTable                                 rexb_FlushIpPathTable
 GetAdapterOrderMap                               rexb_GetAdapterOrderMap
 GetAnycastIpAddressEntry                         rexb_GetAnycastIpAddressEntry
-GetAnycastIpAddressTable                         rexb_GetAnycastIpAddressTable
 GetExtendedTcpTable                              rexb_GetExtendedTcpTable
 GetExtendedUdpTable                              rexb_GetExtendedUdpTable
 GetFriendlyIfIndex                               rexb_GetFriendlyIfIndex
