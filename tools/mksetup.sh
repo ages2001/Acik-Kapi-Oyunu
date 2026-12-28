@@ -30,6 +30,8 @@ python3 "$HERE/tools/mkapps.py" "$PAY/APPS" "$HERE/packages"
 # the manual and the licence as text files with DOS line ends (Notepad of every Windows shows them)
 sed 's/\r$//; /^!\[/d; s/$/\r/' "$HERE/MANUAL.md" > "$PAY/MANUAL.TXT"   # (without the lines of pictures)
 sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
+# the engine for HTML pages (tools/mkgecko.sh)
+[ ! -s "$HERE/runtime/gecko/XUL.DLL" ] || { mkdir "$PAY/GECKO"; cp "$HERE"/runtime/gecko/* "$PAY/GECKO/"; }
 python3 "$HERE/tools/mkpkg.py" "$HERE/packages/REX" "$PAY" "$OUT" REXLDR.EXE REX \
     --rosrt "$HERE/runtime/rosrt" --winsimd "$HERE/runtime/winsimd" --fatwin "$HERE/runtime/fatwin" \
     --fonts "$HERE/runtime/fonts" --dwrite "$HERE/runtime/dwrite" --net "$HERE/runtime/net" \

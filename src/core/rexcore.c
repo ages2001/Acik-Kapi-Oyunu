@@ -39,6 +39,7 @@ static void add_args(const char *args);
 static DWORD first_flags(const char *f, DWORD flags);
 static void first_init(void);
 static int has_rex_sec(const char *path);
+static int fresh_again(const char *file);
 static void follow_prep_a(const char *file);
 static const char *cd_twin(const char *file);
 static const char *winshadow_a(const char *name, char *out);
@@ -2642,6 +2643,7 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
         if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
         ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+        if (!ok && !pty) { char ce[MAX_PATH]; DWORD e = GetLastError(); int again = e == ERROR_BAD_EXE_FORMAT && child_exe_a(app, cmd, ce); SetLastError(e); if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi); }
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
@@ -2781,6 +2783,7 @@ static void prep_file(const char *ldr, char *out)
 /* A file a program (an installer) has just written and now starts or loads:
  * to the disk with it first, see to_disk in src/loader/rexldr.c.  Only NT 3.x,
  * only what was written in the last two minutes, once for each file. */
+#include "../common/rexfresh.h"
 static void fresh_to_disk(const char *file)
 {
     static int nt3 = -1; static char seen[8][MAX_PATH]; static int ns; WIN32_FIND_DATAA a; HANDLE h; SYSTEMTIME st; FILETIME ft; int i; DWORD hi;
@@ -2793,8 +2796,20 @@ static void fresh_to_disk(const char *file)
     hi = ft.dwHighDateTime - a.ftLastWriteTime.dwHighDateTime;                        /* (one step: 429 seconds) */
     if (hi > 1 || (hi == 1 && ft.dwLowDateTime >= a.ftLastWriteTime.dwLowDateTime) || ft.dwLowDateTime - a.ftLastWriteTime.dwLowDateTime > 1200000000UL) return;
     if (lstrlenA(file) < MAX_PATH) { lstrcpyA(seen[ns & 7], file); ns++; }
-    h = CreateFileA(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-    if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
+    i = rexfr_to_disk(file);
+    if (i) rexc_trace("the disk had something older than the cache", file, (DWORD)i, 0);
+}
+/* refused with error 193: a prepared file is right, NT's image of it may not
+ * be (rexfresh.h).  Once for each file; 1: worth another try */
+static int fresh_again(const char *file)
+{
+    static char seen[8][MAX_PATH]; static int ns; int i, r; DWORD e = GetLastError();
+    if (e != ERROR_BAD_EXE_FORMAT || !file || !file[0] || lstrlenA(file) >= MAX_PATH || !follow_on() || (GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < 8; i++) if (!lstrcmpiA(seen[i], file)) return 0;
+    r = has_rex_sec(file) == 1;
+    if (r) { lstrcpyA(seen[ns & 7], file); ns++; r = run_ldr("/FRESH", file) == 0; rexc_trace("REXLDR /FRESH", file, (DWORD)r, 0); }
+    SetLastError(e);
+    return r;
 }
 /* files of a folder that cannot be written, and their prepared copies (rexcd.h) */
 static struct { char file[MAX_PATH], twin[MAX_PATH]; } g_cdt[16]; static int g_ncdt;
@@ -3480,6 +3495,13 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
                 if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
                 ea = env_nt31(env, &flags);
                 ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                if (!ok && !pty && GetLastError() == ERROR_BAD_EXE_FORMAT) {
+                    char ca[MAX_PATH], cc[1024], ce[MAX_PATH]; int again; ca[0] = cc[0] = 0;
+                    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+                    if (cmd) cmd_head(cmd, cc, sizeof cc);
+                    again = child_exe_a(app ? ca : NULL, cc, ce); SetLastError(ERROR_BAD_EXE_FORMAT);
+                    if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                }
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
             if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
@@ -4129,8 +4151,33 @@ static void em_off(UINT o)
     SetLastError(e);
 }
 #include "rexdata.h"
-static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
-static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
+/* (error 193 for a prepared DLL: fresh_again, once) */
+static int dll_again(LPCSTR name)
+{
+    char p[MAX_PATH], *fp; int r;
+    if (GetLastError() != ERROR_BAD_EXE_FORMAT || !name) return 0;
+    r = SearchPathA(NULL, name, ".dll", MAX_PATH, p, &fp) != 0; SetLastError(ERROR_BAD_EXE_FORMAT);
+    return r && fresh_again(p);
+}
+static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
+{
+    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
+    if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); } }
+    return m;
+}
+static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
+{
+    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
+    if (!m) {
+        ldr_sweep(mk);
+        if (GetLastError() == ERROR_BAD_EXE_FORMAT && name) {
+            char a[MAX_PATH]; int n = WideCharToMultiByte(CP_ACP, 0, name, -1, a, MAX_PATH, NULL, NULL);
+            SetLastError(ERROR_BAD_EXE_FORMAT);
+            if (n && dll_again(a)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); }
+        }
+    }
+    return m;
+}
 static LONG fcx_now(void);        /* below: the exception a DLL's start ended in (REX_TRACE) */
 static void fcx_tell(LONG since);
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
@@ -6364,6 +6411,9 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
         *out = NULL;
     }
     hr = g_cci ? g_cci(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
+    /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
+     * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
+    if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
         if (!outer) h2 = g_cciown(clsid, iid, out);
@@ -6385,6 +6435,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     HRESULT hr;
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
+    if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;

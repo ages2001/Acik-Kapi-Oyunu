@@ -1217,6 +1217,8 @@ static const char *const REX_SHIM_APIS[] = {
     "DSoundGetDeviceID", "DirectSoundFullDuplexCreate",
     /* batch 383: multimedia timers that set an event */
     "timeSetEvent",
+    /* batch 440: compound files newer than the system's OLE32 */
+    "StgOpenStorage", "StgOpenStorageOnILockBytes",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

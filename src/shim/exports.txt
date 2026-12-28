@@ -5670,6 +5670,9 @@ DSoundGetDeviceID                        rex_GetDeviceID
 DirectSoundFullDuplexCreate              rex_DirectSoundFullDuplexCreate
 # shimapi383.c: multimedia timers that set an event
 timeSetEvent                             rex_timeSetEvent
+# shimapi440.c: compound files newer than the system's OLE32
+StgOpenStorage                           rex_StgOpenStorage
+StgOpenStorageOnILockBytes               rex_StgOpenStorageOnILockBytes
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -8462,8 +8465,6 @@ StgIsStorageFile                                 rexb_StgIsStorageFile
 StgIsStorageILockBytes                           rexb_StgIsStorageILockBytes
 StgOpenAsyncDocfileOnIFillLockBytes              rexb_StgOpenAsyncDocfileOnIFillLockBytes
 StgOpenPropStg                                   rexb_StgOpenPropStg
-StgOpenStorage                                   rexb_StgOpenStorage
-StgOpenStorageOnILockBytes                       rexb_StgOpenStorageOnILockBytes
 StgSetTimes                                      rexb_StgSetTimes
 WriteClassStg                                    rexb_WriteClassStg
 WriteClassStm                                    rexb_WriteClassStm
