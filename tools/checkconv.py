@@ -28,6 +28,9 @@ UNMARKED = {"CoIncrementMTAUsage", "CoDecrementMTAUsage"}
 # mingw-w64's import library contradicts its own header and the SDK's (four arguments)
 SIZES = {"GetPackagePath": {16}}
 
+# written in assembly language ("naked"): the C declaration says cdecl, the code itself ends with "ret 16" (shimapi334.c)
+NAKED = {"_alldvrm", "_aulldvrm"}
+
 # where the import library is wrong: rtutils.h declares four arguments, and
 # MDIINK.DLL of Office 2007 pushes four and leaves them to the function
 CORRECT = {"TraceVprintfExA": 16, "TraceVprintfExW": 16}
@@ -76,7 +79,7 @@ def main():
             if sym not in have:
                 continue
             n = have[sym]
-            if (name in VARARGS and n < 0) or CORRECT.get(name) == n:
+            if (name in VARARGS and n < 0) or (name in NAKED and n < 0) or CORRECT.get(name) == n:
                 continue
             if name in std and n not in std[name]:
                 print("%s: %s is %s, the system's takes %s bytes" % (tag, name, "cdecl" if n < 0 else "stdcall@%d" % n, "/".join(map(str, sorted(std[name])))))
