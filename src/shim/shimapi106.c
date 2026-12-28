@@ -53,7 +53,7 @@ static FARPROC host106(const char *dll, const char *fn)
  * (none on this system) yields nothing rather than these same functions. */
 static FARPROC load106(const char *dll, const char *fn)
 {
-    if (!GetModuleHandleA(dll) && !LoadLibraryA(dll)) return NULL;
+    if (!GetModuleHandleA(dll) && !rexsh_host_lib(dll)) return NULL;
     return host106(dll, fn);
 }
 

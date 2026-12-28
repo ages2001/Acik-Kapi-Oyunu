@@ -7,6 +7,7 @@ IoCompleteRequest@8
 IoCreateDevice@28
 IoCreateSymbolicLink@8
 IoDeleteDevice@4
+IoDeleteSymbolicLink@4
 IoGetCurrentProcess@0
 KeDelayExecutionThread@12
 KeInitializeEvent@12

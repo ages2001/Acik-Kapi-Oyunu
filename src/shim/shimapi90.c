@@ -610,9 +610,11 @@ static int fonts90(const WCHAR *in, WCHAR *out, int cap)
 /* "<Windows>\\FONTS\\x" as it is there (shimapi123.c): 1 = OUT has it */
 int rexsh_fonts_path(const WCHAR *in, WCHAR *out, int cap) { return fonts90(in, out, cap); }
 /* ---- for shimapi26.c and the other path-taking batches ---- */
+int rexsh_junc_w(const WCHAR *in, WCHAR *out, int cap, int self); int rexsh_junc_a(const char *in, char *out, int cap, int self);
 const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create)
 {
     WCHAR tmp[MAX_PATH * 2]; const WCHAR *r; int k;
+    if (in && rexsh_junc_w(in, tmp, MAX_PATH * 2, 0) && lstrlenW(tmp) < cap) in = lstrcpyW(out, tmp);       /* below a junction (shimjunc.c) */
     if (in && fonts90(in, out, cap)) in = out;
     if (in && nt31_90() && !create && in != out && vsys90(in, out, cap)) return out;
     if (!in || !nt31_90()) return in;
@@ -625,6 +627,7 @@ const char *rexsh_lfn_a(const char *in, char *out, int cap, int create)
 {
     WCHAR w[MAX_PATH * 2], o[MAX_PATH * 2]; const WCHAR *r; DWORD v = GetVersion();
     if (!in || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return in;
+    {   char j[MAX_PATH * 2]; if (rexsh_junc_a(in, j, MAX_PATH * 2, 0) && lstrlenA(j) < cap) in = lstrcpyA(out, j); }
     if (!nt31_90() && (in[1] != ':' || (in[0] && !in[2]))) return in;
     if (!MultiByteToWideChar(CP_ACP, 0, in, -1, w, MAX_PATH * 2)) return in;
     if (fonts90(w, w, MAX_PATH * 2)) { if (!WideCharToMultiByte(CP_ACP, 0, w, -1, out, cap, NULL, NULL)) return in; in = out; }

@@ -101,7 +101,7 @@ BOOL WINAPI rex_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int 
 static FARPROC p12(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 static FARPROC host12(const char *dll, const char *fn)
@@ -255,12 +255,12 @@ REXAPI DWORD WINAPI rex_GetCompressedFileSizeW(LPCWSTR path, LPDWORD hi)
     CloseHandle(f);
     return lo;
 }
-void rexsh_find_flags(int *lvl, DWORD *fl);                   /* shimapi11.c */
+void rexsh_find_begun_a(HANDLE h, LPCSTR f, WIN32_FIND_DATAA *d); void rexsh_find_flags(int *lvl, DWORD *fl);                   /* shimapi11.c */
 REXAPI HANDLE WINAPI rex_FindFirstFileExA(LPCSTR name, int lvl, LPVOID data, int op, LPVOID filt, DWORD fl)
 {
     typedef HANDLE (WINAPI *P)(LPCSTR, int, LPVOID, int, LPVOID, DWORD);
     P h = (P)K32("FindFirstFileExA");
-    if (h) { rexsh_find_flags(&lvl, &fl); return h(name, lvl, data, op, filt, fl); }
+    if (h) { HANDLE r; rexsh_find_flags(&lvl, &fl); r = h(name, lvl, data, op, filt, fl); rexsh_find_begun_a(r, name, (WIN32_FIND_DATAA *)data); return r; }
     return FindFirstFileA(name, (LPWIN32_FIND_DATAA)data);
 }
 REXAPI BOOL WINAPI rex_GetPhysicallyInstalledSystemMemory(ULONGLONG *kb)

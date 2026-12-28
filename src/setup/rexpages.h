@@ -161,6 +161,33 @@ static char *pg_text(const char *file)
     b[j] = 0; free(a);
     return b;
 }
+/* The program is there already: 1 install over it, 0 leave, 2 the uninstaller has been started */
+static int pg_there(const char *dir, const char *name)
+{
+    char lg[MAX_PATH], un[MAX_PATH], s[400], cmd[2 * MAX_PATH + 8]; int r; HWND a, b; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    rex_path_join(dir, UNINST_LOG, lg, MAX_PATH); rex_path_join(dir, "REXUNINS.EXE", un, MAX_PATH);
+    if (!wiz.w || GetFileAttributesA(lg) == 0xFFFFFFFFUL || GetFileAttributesA(un) == 0xFFFFFFFFUL) return 1;
+    for (;;) {
+        wsprintfA(s, "%.70s is installed on this computer.", name);
+        wiz_page(WIZ_INNER, "Program Maintenance", s);
+        wsprintfA(s, "Folder: %s", dir);
+        wiz_ctl("STATIC", s, SS_LEFT | SS_NOPREFIX, 0, 16, 74, 471, 16);
+        a = wiz_ctl("BUTTON", "&Update or repair", WS_TABSTOP | WS_GROUP | BS_AUTORADIOBUTTON, PG_YES, 16, 108, 460, 18);
+        wiz_ctl("STATIC", "Installs all files anew. Settings and programs stay as they are.", SS_LEFT, 0, 34, 128, 440, 16);
+        b = wiz_ctl("BUTTON", "&Remove", BS_AUTORADIOBUTTON, PG_NO, 16, 162, 460, 18);
+        wiz_ctl("STATIC", "Starts the uninstaller.", SS_LEFT, 0, 34, 182, 440, 16);
+        SendMessageA(a, BM_SETCHECK, 1, 0);
+        wiz_buttons(NULL, "&Next >", "Cancel");
+        r = wiz_run(a, NULL);
+        if (r == 0) { if (pg_sure()) return 0; continue; }
+        if (!(SendMessageA(b, BM_GETCHECK, 0, 0) & 1)) return 1;
+        wsprintfA(cmd, "\"%s\" \"%s\"", un, lg);
+        ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+        if (!CreateProcessA(un, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { MessageBoxA(wiz.w, "The uninstaller could not be started.", REX_NAME " - Setup", MB_OK | MB_ICONERROR); continue; }
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+        return 2;
+    }
+}
 /* welcome and licence.  1: go on, 0: leave */
 static int pg_first(const char *srcdir, const char *name, const char *ver, int at)
 {
@@ -258,9 +285,9 @@ static void pg_last(const char *name, const char *text, const char *manual)
     wiz_run(NULL, NULL);
     if (c && (SendMessageA(c, BM_GETCHECK, 0, 0) & 1)) {
         char cmd[MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi;
-        wsprintfA(cmd, "WRITE.EXE \"%s\"", manual);                      /* (NOTEPAD of Windows 95 and NT 3.x takes no file over 64 KB) */
+        const char *q = strchr(manual, ' ') ? "\"" : "";                 /* (Notepad of Windows 9x takes no file over 64 KB; Write of NT 3.x asks about a conversion) */
+        wsprintfA(cmd, "%s %s%s%s", (GetVersion() & 0x80000000UL) ? "WRITE.EXE" : "NOTEPAD.EXE", q, manual, q);
         ZeroMemory(&si, sizeof si); si.cb = sizeof si;
-        if (strchr(manual, ' ') == NULL) wsprintfA(cmd, "WRITE.EXE %s", manual);
         if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     }
     wiz_close();

@@ -122,6 +122,16 @@ static FARPROC rexl_proc(const char *dll, const char *fn)       /* the last erro
     return f;
 }
 
+/* GetWindowThreadProcessId for what is asked again and again.  NT 3.51 has windows whose thread it tells and whose process it cannot:
+ * USER32 meets an access violation of its own, handled, that every debugger and Dr. Watson shows.  Each of them is asked once. */
+static DWORD rexl_window_pid(HWND w)
+{
+    static HWND bad[8]; static int n; DWORD pid = 0; int i;
+    for (i = 0; i < 8; i++) if (w && bad[i] == w) return 0;
+    if (w) GetWindowThreadProcessId(w, &pid);
+    if (w && !pid && IsWindow(w)) { bad[n & 7] = w; n++; }
+    return pid;
+}
 static void rexl_disable_thread_calls(HINSTANCE h)
 {
     typedef BOOL (WINAPI *PFN)(HMODULE);
@@ -254,6 +264,16 @@ static int rexl_shell680(HMODULE m)
     return old;
 }
 
+/* COMCTL32's 410 - 413 (SetWindowSubclass, Get..., Remove..., DefSubclassProc) before Windows XP: all four are REXSHIM's, or
+ * none.  Its chain (shimapi19.c) and the system's do not know each other, so a program with one of them from here and one from
+ * there loses the subclassing (Java 8's frames on NT 3.51 with COMCTL32 5.81: created, and never shown). */
+static int rexl_own_subclass(const char *dll, unsigned long o)
+{
+    DWORD v = GetVersion();
+    if (o < 410 || o > 413 || (lstrcmpiA(dll, "COMCTL32.DLL") && lstrcmpiA(dll, "COMCTL32"))) return 0;
+    return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)));
+}
+
 /* Numbers of SHELL32 and SHLWAPI are not the same function in every version.
  * Windows 98's SHELL32 has InternalExtractIconListW at 245, where Windows 2000
  * and later have SHTestTokenMembership: three arguments taken off the stack
@@ -300,5 +320,17 @@ static int rexl_soft_gl(const char *dll)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; n[i]; i++) if ((dll[i] >= 'a' && dll[i] <= 'z' ? dll[i] - 32 : dll[i]) != n[i]) return 0;
     return !dll[i] && !GetEnvironmentVariableA("REX_SYSTEM_GL", e, sizeof e);
+}
+/* Was this image made for something newer than the Windows it runs on?  The linkers write the wanted version twice, as that of
+ * the operating system too, and REXLDR lowers only the subsystem's; or it was linked with Visual C++ 2015 or later (LLVM's
+ * linker says the same), or in 2016 or later. */
+static int rexl_young_image(const IMAGE_NT_HEADERS *n)
+{
+    DWORD v = GetVersion(), host = (DWORD)LOBYTE(LOWORD(v)) << 16 | HIBYTE(LOWORD(v)), t = n->FileHeader.TimeDateStamp;
+    DWORD os = (DWORD)n->OptionalHeader.MajorOperatingSystemVersion << 16 | n->OptionalHeader.MinorOperatingSystemVersion, sub = (DWORD)n->OptionalHeader.MajorSubsystemVersion << 16 | n->OptionalHeader.MinorSubsystemVersion;
+    if (os > host && os < 0x00100000UL) return 1;
+    if (sub > host && sub < 0x00100000UL) return 1;
+    if (n->OptionalHeader.MajorLinkerVersion >= 14 && n->OptionalHeader.MajorLinkerVersion < 48) return 1;
+    return t >= 0x5685C180UL /* 1 January 2016 */ && t < 0x80000000UL;
 }
 #endif /* REXLEGACY_H */

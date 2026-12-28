@@ -352,6 +352,7 @@ static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Crea
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;
+    if (rexh_isos(dll, fn)) return 1;                 /* (its copy is the program's own SHLWAPI.DLL, no alias) */
     for (i = 0; i < g_nal; i++) {
         if (rex_stricmp(dll, g_al[i][0]) && rex_stricmp(dll, g_al[i][1])) continue;
         if (rex_stricmp(g_al[i][1], "RXCOMCTL.DLL")) return 0;
@@ -663,6 +664,16 @@ static void prep_ref(const char *instdir, char *out)
  * Windows 95 in QEMU after 22 o'clock, which reads the hour wrongly - kept everything an older REX had prepared: WinRAR
  * went on with the old copy of OLE32.)  1: written / read */
 #define WAY_AT 0x2C
+/* Setup is copying RetroExtender's files, or was cut off while it did (REXSETUP writes SETUP.RUN first and deletes it when
+ * all files are there).  A program prepared in that time gets the number 0: some of the runtime may have been missing
+ * ("The procedure entry point ImageList_GetImageCount could not be located", and it stayed so after Setup had been
+ * repeated).  It is prepared once more as soon as Setup has come to its end. */
+static int unfinished(void)
+{
+    static int r = -1; char p[MAX_PATH], d[MAX_PATH];
+    if (r < 0) { p[0] = 0; GetModuleFileNameA(NULL, p, MAX_PATH); rex_dirname(p, d, MAX_PATH); rex_path_join(d, "SETUP.RUN", p, MAX_PATH); r = GetFileAttributesA(p) != 0xFFFFFFFFUL; }
+    return r;
+}
 static DWORD way_no(void) { const char *c = REX_PREPNO; DWORD v = 0; for (; *c; c++) v = (v << 4) | (DWORD)(*c <= '9' ? *c - '0' : *c - 'A' + 10); return v; }
 static int way_header(const char *file, DWORD access, DWORD *w, int put)
 {
@@ -671,7 +682,7 @@ static int way_header(const char *file, DWORD access, DWORD *w, int put)
     if (ReadFile(h, b, sizeof b, &n, NULL) && n == sizeof b && b[0] == 'M' && b[1] == 'Z' && *(DWORD *)(b + 0x3C) >= WAY_AT + 8) {
         w[0] = *(DWORD *)(b + WAY_AT); w[1] = *(DWORD *)(b + WAY_AT + 4); ok = 1;
         if (put && (w[0] == 0x4E584552UL || (!w[0] && !w[1]))) {
-            w[0] = 0x4E584552UL /* "REXN" */; w[1] = way_no();
+            w[0] = 0x4E584552UL /* "REXN" */; w[1] = unfinished() ? 0 : way_no();
             ok = SetFilePointer(h, WAY_AT, NULL, FILE_BEGIN) == WAY_AT && WriteFile(h, w, 8, &n, NULL) && n == 8;
         }
     }
@@ -684,7 +695,7 @@ static int older_than_shim(const char *file, const char *instdir)
 {
     char sh[MAX_PATH]; WIN32_FIND_DATAA fa, fb; HANDLE h1, h2; int older = 0; DWORD w[2];
     prep_ref(instdir, sh);
-    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] != way_no();
+    if (way_header(file, GENERIC_READ, w, 0) && w[0] == 0x4E584552UL) return w[1] ? w[1] != way_no() : !unfinished();
     h1 = FindFirstFileA(file, &fa); h2 = FindFirstFileA(sh, &fb);
     if (h1 != INVALID_HANDLE_VALUE && h2 != INVALID_HANDLE_VALUE &&
         CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) < 0) older = 1;
@@ -820,7 +831,8 @@ static int under_dir(const char *path, const char *dir)
 static int rex_runtime(const char *path)
 {
     const char *b = rex_basename(path);
-    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL") || !rex_stricmp(b, "REXWRT.DLL");
+    return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL") || !rex_stricmp(b, "REXWRT.DLL") ||
+           !rex_stricmp(b, "REX64.EXE") || !rex_stricmp(b, "REX64W.EXE");
 }
 /* (a copy that was cut off - the machine stopped in the middle - is newer than its original, but no copy) */
 static int same_size(const char *a, const char *b)
@@ -985,9 +997,31 @@ static int rosrt_add(char (*set)[40], int n, const char *q, const char *rini)
  * CoInitialize and CoCreateInstance, got ReactOS's OLE32 because the system's
  * has no CoInitializeEx, and with it an RPCRT4 that wants NtCancelIoFile.)
  * 1: file can do with the system's */
+static int file_major(const char *path);
+static int sys_msiexec(char *out);
+static int msi_schema(const char *pkg);
+/* Windows Installer of the system, from before version 3 (98, NT 4.0 and 2000 as they came, XP's first): its main number, else 0 */
+static int old_installer(void)
+{
+    static int r = -1; char x[MAX_PATH], d[MAX_PATH], f[MAX_PATH]; int v;
+    if (r < 0) { r = 0; if (sys_msiexec(x) && GetSystemDirectoryA(d, MAX_PATH)) { rex_path_join(d, "MSI.DLL", f, MAX_PATH); v = file_major(f); if (v > 0 && v < 3) r = v; } }
+    return r;
+}
+static int young_file(const char *f)                                          /* (rexlegacy.h; a prepared file keeps what is asked about) */
+{
+    BYTE b[1024]; DWORD n = 0, pe; int r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n && pe + sizeof(IMAGE_NT_HEADERS) <= n && *(DWORD *)(b + pe) == IMAGE_NT_SIGNATURE)
+        r = rexl_young_image((const IMAGE_NT_HEADERS *)(b + pe));
+    CloseHandle(h);
+    return r;
+}
 static int system_will_do(const char *file, const char *dll, const char *rini)
 {
     char *n, *q; HMODULE m; int i, r = 1;
+    /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
+     * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
+    if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }
     if (!ini_has("demand", dll, rini)) return 0;
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 1);
@@ -1168,6 +1202,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
             b = e;
         }
     }
+    if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (HIBYTE(LOWORD(GetVersion())) < 50) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
@@ -1742,7 +1777,13 @@ static void known_neuter(const char *app, const char *path, const char *name, re
  * every other version, a later one too.  Measured: i4usb406.exe, the USB stack
  * of Inside Out Networks, "USB Peripheral Drivers for Windows NT4." - "This
  * installation package is for Windows NT 4.0 only!".  The programs it starts
- * inherit the answer (make_profile). */
+ * inherit the answer (make_profile).
+ * 2: InstallShield's own program, linked before 2001 (versions 3 to 6).  Its
+ * scripts know the versions up to 4.0, a few 5.0, and refuse the later ones
+ * (VMware 1.0: "This product must be run on Windows NT 4.0", told 6.1), and
+ * what they do to the system is what that version wants.  They are told the
+ * truth; on NT 3.x that is too early for them, they are told 4.0, whose
+ * services and network settings are where NT 3.x has its. */
 static int for_nt4(HANDLE h)
 {
     static const char *const nt4[] = { "Windows NT4", "Windows NT 4", "WinNT4", "WinNT 4" }, *const other[] = { "Windows 9", "Windows 2", "Windows XP", "Windows M", "Windows V", "2000", "/XP", "Win9", "Win2", "WinXP", "NT 3", "NT3" };
@@ -1760,6 +1801,7 @@ static int for_nt4(HANDLE h)
             t[k] = 0;
             for (j = 0; j < 4 && !r; j++) r = strstr(t, nt4[j]) != NULL;
             for (j = 0; j < (int)(sizeof other / sizeof other[0]) && r; j++) if (strstr(t, other[j])) r = 0;
+            if (!r && *(DWORD *)(hd + pe + 8) > 757382400UL /* 1994 */ && *(DWORD *)(hd + pe + 8) < 978307200UL /* 2001 */ && strstr(t, "InstallShield")) r = 2;
             free(t);
         }
     }
@@ -1779,16 +1821,30 @@ static const char *asked_mode(const char *exe)
         if (v < 500) nt4 = for_nt4(h);
         CloseHandle(h);
     }
-    if (nt4) { ldr_trace("REXLDR: made for Windows NT 4.0 only, by its own words", exe, 0, 0); return "NT40"; }
+    if (nt4 == 1) { ldr_trace("REXLDR: made for Windows NT 4.0 only, by its own words", exe, 0, 0); return "NT40"; }
+    if (nt4) {
+        DWORD w = GetVersion();
+        ldr_trace("REXLDR: an InstallShield of the time before 2001", exe, 0, 0);
+        return !(w & 0x80000000UL) && LOBYTE(LOWORD(w)) < 4 ? "NT40" : "default";
+    }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
+}
+/* 1: a mode for a program of an older time than Windows 7, which its starter's Windows 7 does not take the place of */
+static int before_seven(const char *am) { return !lstrcmpA(am, "NT40") || !lstrcmpA(am, "default"); }
+/* a profile that an older RetroExtender wrote, which gave every program Windows 7 */
+static void old_mode(const char *exe, const char *prof)
+{
+    char md[16]; const char *am;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, prof);
+    if (!lstrcmpiA(md, "WIN7") && before_seven(am = asked_mode(exe))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
 }
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
-    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
+    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40]; int known;
     rex_dirname(exe, dir, MAX_PATH);
     known_app(instdir, dir, exe, app);
     mode[0] = env[0] = ca[0] = 0;
-    known_get(app, "CompatMode", mode, sizeof mode);
+    known_get(app, "CompatMode", mode, sizeof mode); known = mode[0] != 0;
     known_get(app, "ChildArgs", ca, sizeof ca);
     known_get(app, "Env", env, sizeof env);
     wsprintfA(key, "Env.%s", tier_key(tier));
@@ -1802,7 +1858,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     if (mode[0] && par[0]) {
         static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = 0, b = -1;
         for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
-        if (b >= 0 && a > b) lstrcpyA(mode, am);
+        if ((b >= 0 && a > b) || (b == 0 && !known && before_seven(am))) lstrcpyA(mode, am);
     }
     if (!mode[0]) {
         /* Today's programs and their installers refuse a Windows older than
@@ -1827,6 +1883,11 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
+    {   /* whose Internet functions: rex, system, or nothing (by the program's age, shimapi385.c); a description says, else the starting program's profile */
+        char nw[16]; known_get(app, "Network", nw, sizeof nw);
+        if (!nw[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", nw, sizeof nw, par);
+        if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Network", nw, prof);
+    }
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
     if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
         char ip[MAX_PATH], aa[1024];
@@ -2200,6 +2261,7 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
 }
 /* ---- a folder that cannot be written (rexcd.h) ---- */
 static int prep_locked(const char *instdir, const char *arg);
+static const char *other_machine(const char *f);         /* "x64" ...: not for this Windows */
 /* what is free on a file's drive, in megabytes (-1: not known) */
 static long room_mb(const char *path)
 {
@@ -2330,6 +2392,12 @@ static int prep_locked(const char *instdir, const char *arg)
         rex_dirname(dir, up, MAX_PATH); rex_path_join(up, rex_basename(path), q, MAX_PATH);
         if (GetFileAttributesA(q) != 0xFFFFFFFF) return 1;
     }
+    if (other_machine(path)) {                       /* a program or DLL this Windows cannot run at all, 64-bit ones on a 32-bit system: */
+        char o[MAX_PATH];                            /* never touched - and put right where an older RetroExtender did prepare it (Steam found its */
+        rex_path_join(dir, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(path), backup, MAX_PATH);       /* gldriverquery64.exe changed and loaded everything again) */
+        if (has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && !has_rex_section(backup) && other_machine(backup) && CopyFileA(backup, path, FALSE)) { DeleteFileA(backup); ldr_trace("REXLDR: not for this machine, as it was again", path, 0, 0); }
+        return 1;
+    }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
     if (!under_dir(dir, instdir) && !rex_runtime(path) && ro_folder(dir, instdir)) return prep_cd(instdir, path, dir);
@@ -2352,8 +2420,12 @@ static int prep_locked(const char *instdir, const char *arg)
     rex_path_join(dir, "_REX", bdir, MAX_PATH);
     rex_path_join(bdir, base, backup, MAX_PATH);
     if (alt[0] && GetFileAttributesA(backup) == 0xFFFFFFFFUL) {                     /* prepared under its short name once */
+        /* (really named so: "GLDRIV~1.EXE" in _REX can be the short name the system gave to the original of another program,
+         * gldriverquery64.exe - that one became gldriverquery.exe's, and both were wrong: Steam on XP) */
+        WIN32_FIND_DATAA sd; HANDLE sh;
         rex_path_join(bdir, alt, busy, MAX_PATH);
-        if (GetFileAttributesA(busy) != 0xFFFFFFFFUL && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
+        sh = FindFirstFileA(busy, &sd); if (sh != INVALID_HANDLE_VALUE) FindClose(sh);
+        if (sh != INVALID_HANDLE_VALUE && !rex_stricmp(sd.cFileName, alt) && MoveFileA(busy, backup)) ldr_trace("REXLDR: the original gets its long name", backup, 0, 0);
     }
     rexl_mark83(backup, "UP", busy, MAX_PATH);
     if (busy[0] && GetFileAttributesA(busy) != 0xFFFFFFFFUL && GetFileAttributesA(backup) != 0xFFFFFFFFUL) {
@@ -2767,7 +2839,7 @@ typedef struct { DWORD pid; HWND found; } FRONT_FIND;
 static BOOL CALLBACK front_enum(HWND w, LPARAM l)
 {
     FRONT_FIND *f = (FRONT_FIND *)l; DWORD pid = 0; HWND own;
-    GetWindowThreadProcessId(w, &pid);
+    pid = rexl_window_pid(w);
     /* (a dialog owned by a window nobody sees counts: REXRUND's, a Control Panel item) */
     if (pid == f->pid && IsWindowVisible(w) && ((own = GetWindow(w, GW_OWNER)) == NULL || !IsWindowVisible(own))) { f->found = w; return FALSE; }
     return TRUE;
@@ -2790,7 +2862,7 @@ static HWND front_first(const PROCESS_INFORMATION *pi)
     }
     return NULL;
 }
-static int front_ours(DWORD me) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == me; }
+static int front_ours(DWORD me) { HWND w = GetForegroundWindow(); return w && rexl_window_pid(w) == me; }
 /* a picture without a title bar shown while the program starts: when it goes, the
  * window behind it follows, if the program was in front until then (front_thread in rexcore.c) */
 static void bring_front(const PROCESS_INFORMATION *pi)
@@ -2947,6 +3019,12 @@ static int other_source(const char *src, const char *cdir, const char *fn)
     d = (LONG)((x.dwLowDateTime >> 8) - (y.dwLowDateTime >> 8)) + (d << 24);
     return d > 30000000L >> 8 || d < -(30000000L >> 8);
 }
+static int old_browser(void)
+{
+    static int r = -1; char p[MAX_PATH], f[MAX_PATH]; UINT n; int v;
+    if (r < 0) { n = GetSystemDirectoryA(p, MAX_PATH - 16); r = 0; if (n && n < MAX_PATH - 16) { rex_path_join(p, "MSHTML.DLL", f, MAX_PATH); v = file_major(f); r = v > 0 && v < 6; } }
+    return r;
+}
 static void com_servers(const char *instdir)
 {
     char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
@@ -2956,7 +3034,7 @@ static void com_servers(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
     prep_window("", 1);
     for (k = keys; *k; k += lstrlenA(k) + 1) {
-        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0, spare;
         int byname;
         if (ini_str("com", k, "", cls, sizeof cls, ini) < 38) continue;
         byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
@@ -2970,7 +3048,9 @@ static void com_servers(const char *instdir)
             have = RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)cur, &cb) == ERROR_SUCCESS && cur[0];
             RegCloseKey(h);
         }
-        if (have && rex_stricmp(cur, dst)) {                     /* the system's, or another product's */
+        /* the web browser control where the system's is Internet Explorer 4's or 5's: prepared, not registered (shimapi388.c takes it for programs of today) */
+        spare = have && rex_stricmp(cur, dst) && old_browser() && (!rex_stricmp(k, "IEFRAME.DLL") || !rex_stricmp(k, "MSHTML.DLL") || !rex_stricmp(k, "JSCRIPT.DLL") || !rex_stricmp(k, "VBSCRIPT.DLL"));
+        if (have && !spare && rex_stricmp(cur, dst)) {           /* the system's, or another product's */
             if (byname || ty == REG_EXPAND_SZ || cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL) continue;
             have = 0;
         }
@@ -3171,6 +3251,7 @@ static void com_unregister(const char *instdir)
  * every program (kept in ROSRT\_C).  Measured on Windows 95: more than half of
  * the minutes before the first window of the first program. */
 static int prep_inplace(const char *instdir, const char *arg);
+static void rex64_driver(const char *instdir, const char *verb);
 static int prep_shared(const char *instdir)
 {
     char t[MAX_PATH], f[MAX_PATH], g[MAX_PATH]; WIN32_FIND_DATAA d; HANDLE h, m; int is9x = (GetVersion() & 0x80000000UL) != 0;
@@ -3204,6 +3285,7 @@ static int prep_shared(const char *instdir)
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
         for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }
     }
+    rex64_driver(instdir, "/SETUP");
     rexg_end();
     ldr_trace("REXLDR: prepared what all programs share", instdir, 0, 0);
     return 0;
@@ -3222,11 +3304,35 @@ static int sys_msiexec(char *out)
  * (UninstallString, ModifyPath).  Where the system has no MSIEXEC that runs
  * nothing from Add/Remove Programs; after ReactOS's has installed, such
  * entries name RetroExtender's: "<REXLDR>" "<REX>\MSI\MSIEXEC.EXE" /X{...}. */
+static int msi_schema(const char *pkg)                                       /* the version a package wants: 200, 500 ... ; 0: not known */
+{
+    typedef UINT (WINAPI *PS_)(ULONG, LPCSTR, UINT, ULONG *); typedef UINT (WINAPI *PG_)(ULONG, UINT, UINT *, INT *, FILETIME *, LPSTR, LPDWORD); typedef UINT (WINAPI *PC_)(ULONG);
+    char d[MAX_PATH], f[MAX_PATH]; HMODULE m; PS_ ps; PG_ pg; PC_ pc; DWORD cb = MAX_PATH; ULONG h = 0; UINT ty = 0; INT n = 0; FILETIME ft;
+    if (!GetSystemDirectoryA(d, MAX_PATH)) return 0;
+    rex_path_join(d, "MSI.DLL", f, MAX_PATH); m = LoadLibraryA(f); if (!m) return 0;
+    ps = (PS_)GetProcAddress(m, "MsiGetSummaryInformationA"); pg = (PG_)GetProcAddress(m, "MsiSummaryInfoGetPropertyA"); pc = (PC_)GetProcAddress(m, "MsiCloseHandle");
+    if (ps && pg && pc && !ps(0, pkg, 0, &h)) { if (pg(h, 14 /* PID_PAGECOUNT */, &ty, &n, &ft, d, &cb)) n = 0; pc(h); }
+    FreeLibrary(m);
+    return n;
+}
+/* 1: the product was installed from a package the system's older Windows Installer cannot open (its schema, "200", "500") */
+static int msi_not_for_system(const char *code)
+{
+    typedef UINT (WINAPI *PI_)(LPCSTR, LPCSTR, LPSTR, LPDWORD); char d[MAX_PATH], f[MAX_PATH], g[40]; HMODULE m; PI_ pi; DWORD cb = MAX_PATH; int r = 0;
+    if (code[0] != '{' || lstrlenA(code) < 38 || !GetSystemDirectoryA(d, MAX_PATH)) return 0;
+    memcpy(g, code, 38); g[38] = 0;
+    rex_path_join(d, "MSI.DLL", f, MAX_PATH); m = LoadLibraryA(f); if (!m) return 0;
+    pi = (PI_)GetProcAddress(m, "MsiGetProductInfoA");
+    if (pi && !pi(g, "LocalPackage", f, &cb) && f[0]) r = msi_schema(f) >= (old_installer() + 1) * 100;
+    FreeLibrary(m);
+    return r;
+}
 static void msi_uninst_fix(const char *self, const char *instdir)
 {
     static const char *vals[] = { "UninstallString", "ModifyPath" };
     HKEY root, k; char sub[260], v[1024], nv[1500], tool[MAX_PATH]; DWORD i, j, cb, ty;
-    if (sys_msiexec(tool)) return;                   /* the system's runs them */
+    int old = old_installer();
+    if (sys_msiexec(tool) && !old) return;           /* the system's runs them */
     rex_path_join(instdir, "MSI\\MSIEXEC.EXE", tool, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0,
                       KEY_READ, &root) != ERROR_SUCCESS) return;
@@ -3236,7 +3342,7 @@ static void msi_uninst_fix(const char *self, const char *instdir)
             cb = sizeof v - 1; ty = 0;               /* (REG_EXPAND_SZ, written without its end mark) */
             if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
             v[cb] = 0;
-            if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0) continue;
+            if (rexl_strnicmp(v, "MsiExec.exe ", 12) != 0 || (old && !msi_not_for_system(sub))) continue;
             wsprintfA(nv, "\"%s\" \"%s\" %s", self, tool, v + 12);
             RegSetValueExA(k, vals[j], 0, REG_SZ, (const BYTE *)nv, (DWORD)lstrlenA(nv) + 1);
             ldr_trace("REXLDR Windows Installer entry", sub, j, 0);
@@ -3287,6 +3393,54 @@ static BOOL std_handles(STARTUPINFOA *si)
     if (!any) return FALSE;
     si->dwFlags |= STARTF_USESTDHANDLES; si->hStdInput = h[0]; si->hStdOutput = h[1]; si->hStdError = h[2];
     return TRUE;
+}
+
+/* An x64 program on a 32-bit Windows NT: REX64\ runs it (src/rex64, docs/REX64.md) - its code on the processor itself where that has
+ * long mode and REX64.SYS could be started, else in an interpreter.  Nothing is written beside the program.  Returns its exit code. */
+static DWORD rex64_run(const char *self, const char *instdir, const char *target, const char *targdir, const char *args, int nested)
+{
+    char x[MAX_PATH], d[MAX_PATH], cur[MAX_PATH], own[MAX_PATH], m[MAX_PATH + 300], *cmd; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0; int con = console_exe(target), inh = 0, k;
+    if (GetVersion() & 0x80000000UL) {
+        wsprintfA(m, "%s is a 64-bit program (x64).\n\nRetroExtender runs such programs on Windows NT, 2000 and XP, not on Windows 95, 98 and ME. Look for the program's 32-bit (x86) version.", rex_basename(target));
+        die(m);
+    }
+    rex_path_join(instdir, "REX64\\SYSTEM64\\NTDLL.DLL", x, MAX_PATH);
+    rex_path_join(instdir, con ? "REX64\\REX64.EXE" : "REX64\\REX64W.EXE", d, MAX_PATH);
+    if (GetFileAttributesA(x) == 0xFFFFFFFFUL || GetFileAttributesA(d) == 0xFFFFFFFFUL) {
+        wsprintfA(m, "%s is a 64-bit program (x64).\n\nRetroExtender's part for such programs, the folder REX64, is not there. Install RetroExtender again.", rex_basename(target));
+        die(m);
+    }
+    k = lstrlenA(d) + lstrlenA(target) + (args ? lstrlenA(args) : 0) + 16;
+    cmd = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)k); if (!cmd) die("Not enough memory.");
+    lstrcpyA(cmd, "\""); lstrcatA(cmd, d); lstrcatA(cmd, "\" \""); lstrcatA(cmd, target); lstrcatA(cmd, "\""); if (args && *args) { lstrcatA(cmd, " "); lstrcatA(cmd, args); }
+    rex_strlcpy(own, instdir, MAX_PATH); k = lstrlenA(own); if (k > 3 && own[k - 1] == '\\') own[k - 1] = 0;
+    if (!nested && GetCurrentDirectoryA(MAX_PATH, cur) && !lstrcmpiA(cur, own) && targdir[0]) SetCurrentDirectoryA(targdir);     /* (as for every program, see WinMain) */
+    SetEnvironmentVariableA("REX_LDR", self); SetEnvironmentVariableA("REX_PROFILE", NULL);
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
+#ifdef REX_CONSOLE
+    if (con) { SetConsoleCtrlHandler(ctrl_c, TRUE); inh = 1; } else
+#endif
+    inh = std_handles(&si);
+    ldr_trace("REXLDR: an x64 program, by REX64", target, (DWORD)con, 0);
+    if (!CreateProcessA(d, cmd, NULL, NULL, inh, 0, NULL, NULL, &si, &pi)) no_start(target);
+    CloseHandle(pi.hThread);
+    if (!con) bring_front(&pi);
+    if (nested || con || inh) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
+    CloseHandle(pi.hProcess);
+    return code;
+}
+/* REX64.SYS put in place (Setup) or taken away (Uninstall): REX64W /SETUP, /UNSETUP */
+static void rex64_driver(const char *instdir, const char *verb)
+{
+    char x[MAX_PATH], c[MAX_PATH + 16]; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
+    if (GetVersion() & 0x80000000UL) return;
+    rex_path_join(instdir, "REX64\\REX64W.EXE", x, MAX_PATH);
+    if (GetFileAttributesA(x) == 0xFFFFFFFFUL) return;
+    wsprintfA(c, "\"%s\" %s", x, verb); ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    if (!CreateProcessA(x, c, NULL, NULL, FALSE, 0, NULL, instdir, &si, &pi)) return;
+    if (WaitForSingleObject(pi.hProcess, 60000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    ldr_trace("REXLDR: the driver for x64 programs (0: ready, 1: the processor has no long mode, 2: not in place)", verb, code, 0);
 }
 
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
@@ -3491,6 +3645,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /MSIFIX: a program that used RetroExtender's Windows Installer has ended (REXCORE) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/MSIFIX", 7) == 0) { Sleep(500); msi_uninst_fix(self, instdir); ExitProcess(0); }
+    }
     {   /* REXLDR /FRESH <file>: called by REXCORE, see fresh_copy() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -3516,7 +3675,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     {
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
-        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); rex64_driver(instdir, "/UNSETUP"); ExitProcess(0); }
         if (rexl_strnicmp(p, "/SETUP", 6) == 0) { int r = prep_shared(instdir); shadow_renew(instdir); ExitProcess((UINT)r); }
     }
 
@@ -3594,7 +3753,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             char sys[MAX_PATH];
             if ((int)(lstrlenA(target) + lstrlenA(args)) + 16 > (int)sizeof margs) die("The command line is too long.");
             wsprintfA(margs, "%s \"%s\"%s%s", patch ? "/p" : "/i", target, *args ? " " : "", args);
-            if (sys_msiexec(sys)) {
+            if (sys_msiexec(sys) && !(old_installer() && msi_schema(target) >= (old_installer() + 1) * 100)) {
                 wsprintfA(cmd, "\"%s\" %s", sys, margs);
                 ZeroMemory(&si, sizeof si); si.cb = sizeof si;
                 if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) die("Windows Installer did not start.");
@@ -3637,6 +3796,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_strlcpy(base, rex_basename(target), MAX_PATH);
     {
         const char *om = other_machine(target);
+        if (om && !lstrcmpA(om, "x64")) return (int)rex64_run(self, instdir, target, targdir, args, nested);
         if (om) {
             char t[MAX_PATH + 256];
             wsprintfA(t, "%s is a 64-bit program (%s).\n\nThis Windows is a 32-bit one and cannot run it, with or without RetroExtender. Look for the program's 32-bit (x86) version.", base, om);
@@ -3674,9 +3834,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         SetEnvironmentVariableA("REX_PROFILE", NULL);
         make_profile(instdir, target, profile, rex_detect_tier());
     } else {
-        /* one that an older RetroExtender wrote, which gave every program Windows 7 */
-        char md[16]; GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, profile);
-        if (!lstrcmpiA(md, "WIN7") && !lstrcmpA(asked_mode(target), "NT40")) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "NT40", profile);
+        old_mode(target, profile);
     }
     system_again(instdir, profile);
     ini = rex_ini_load(profile);
@@ -3709,7 +3867,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 rex_path_join(cd, base, twin, MAX_PATH);
                 if (GetFileAttributesA(twin) != 0xFFFFFFFFUL) {
                     if (ini) rex_ini_free(ini);
-                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); ini = rex_ini_load(profile);
+                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); old_mode(twin, profile); ini = rex_ini_load(profile);
                     g_prep_ini = ini;                         /* (what is prepared later asks it too) */
                     inplace = 2; goto launch;
                 }

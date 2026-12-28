@@ -131,7 +131,9 @@ static int runldr95(const char *verb, const char *file, DWORD *code)
     return 1;
 }
 static void prepsys95(const WCHAR *img);
-void rexsh_prepsys(const WCHAR *file) { prepsys95(file); }                      /* shimapi159.c: a program wrote a driver into the system folder */
+static DWORD g_rc95;
+void rexsh_prepsys(const WCHAR *file) { prepsys95(file); }
+DWORD rexsh_prepsys_rc(const WCHAR *file) { g_rc95 = 0; prepsys95(file); return g_rc95; }                      /* shimapi159.c: a program wrote a driver into the system folder */
 static void prepsys95(const WCHAR *img)
 {
     char f[MAX_PATH]; DWORD code, e = GetLastError();
@@ -141,7 +143,7 @@ static void prepsys95(const WCHAR *img)
         if (sp != f) lstrcpyA(f, sp);
     }
     if (!runldr95("/PREPSYS", f, &code)) { rexsh_trace("kernel driver not prepared (no REXLDR)", f, 0, 0); return; }
-    rexsh_trace("kernel driver: REXLDR /PREPSYS", f, code, 0);
+    rexsh_trace("kernel driver: REXLDR /PREPSYS", f, code, 0); g_rc95 = code;
     if (code == 0) {                                  /* a second process id for REXK's calibration */
         HANDLE d = CreateFileA("\\\\.\\RexK", GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (d != INVALID_HANDLE_VALUE) {

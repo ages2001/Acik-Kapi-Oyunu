@@ -41,7 +41,7 @@ typedef VOID (WINAPI *RX13_FIBERFN)(LPVOID);
 static FARPROC p13(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 static FARPROC host13(const char *dll, const char *fn)

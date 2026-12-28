@@ -349,6 +349,7 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
         if (g_cancel) break;
         if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
         if (!inplace && g_tier != REX_TIER_NT31 && rex_stricmp(fd.cFileName, "FATWIN") == 0) continue;   /* (Windows NT 3.1's only) */
+        if (!inplace && g_tier == REX_TIER_WIN9X && rex_stricmp(fd.cFileName, "REX64") == 0) continue;   /* (x64 programs: Windows NT only) */
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
@@ -459,6 +460,17 @@ static int fat_drive(void)
             rexl_strnicmp(fs, "FAT", 3) == 0) return 1;
     }
     return 0;
+}
+/* SETUP.RUN in RetroExtender's folder: its files are being copied.  When Setup is cut off - the power, a restart - it stays,
+ * and REXLDR knows that what it prepared in between has to be prepared again (unfinished(), rexldr.c) */
+static void setup_mark(const char *instdir, int on)
+{
+    char p[MAX_PATH]; HANDLE h; DWORD n;
+    rex_path_join(instdir, "SETUP.RUN", p, MAX_PATH);
+    if (!on) { SetFileAttributesA(p, FILE_ATTRIBUTE_NORMAL); DeleteFileA(p); return; }
+    h = CreateFileA(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    WriteFile(h, "RetroExtender's Setup did not come to its end. Please start it again.\r\n", 71, &n, NULL); FlushFileBuffers(h); CloseHandle(h);
 }
 static int fatwin_step(const char *srcdir, const char *name, int consent)
 {
@@ -1265,7 +1277,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_ini *pkg;
     rex_tier_t tier; rex_shell_t shell;
     char buf[1024];
-    int longnames, fw = 0, pages, back = 0;
+    int longnames, fw = 0, pages, back = 0, there = 0;
     (void)prev; (void)show; (void)inst;
 
     self_path(self);
@@ -1371,8 +1383,24 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
     if (patchone[0]) pages = 0;
+    if (pages) {                                      /* there already?  the folder it was put in, or would be put in */
+        char d[MAX_PATH], t[96]; int r; HKEY k; DWORD cb = sizeof d, ty = 0;
+        rex_strlcpy(d, instdir, MAX_PATH);
+        if (!d[0]) {
+            wsprintfA(buf, "%s%s", REGBASE, appId);
+            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, buf, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+                if (RegQueryValueExA(k, "InstallLocation", NULL, &ty, (BYTE *)d, &cb) != ERROR_SUCCESS || ty != REG_SZ) d[0] = 0;
+                RegCloseKey(k);
+            }
+        }
+        if (!d[0]) { GetWindowsDirectoryA(d, MAX_PATH); wsprintfA(d + 3, "REXAPPS\\%s", appId); }
+        wsprintfA(t, "%.70s - Setup", name);
+        r = GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
+        if (r != 1) { wiz_close(); rex_ini_free(pkg); return r ? 0 : 8; }
+        {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH); if (GetFileAttributesA(lg) != 0xFFFFFFFFUL) { there = wiz.w != NULL; if (!instdir[0]) rex_strlcpy(instdir, d, MAX_PATH); } }
+    }
 again:
-    if (pages && !pg_first(srcdir, name, ver, back)) { wiz_close(); rex_ini_free(pkg); return 8; }
+    if (pages && !pg_first(srcdir, name, ver, back | there)) { wiz_close(); rex_ini_free(pkg); return 8; }
 
     /* Windows NT 3.1 only: the driver for long file names on FAT */
     if (tier == REX_TIER_NT31 && !patchone[0] && !back) fw = fatwin_step(srcdir, name, has_flag(cmdline, "/FATWIN"));
@@ -1441,6 +1469,8 @@ again:
     logline("NAME", name);
     logline("APPID", appId);
     logline("DIR", instdir);     /* first: the reversed walk removes it last */
+
+    if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) setup_mark(instdir, 1);      /* (until all files are there) */
 
     /* copy the package payload (app files + REX runtime shipped in srcdir) */
     {
@@ -1677,6 +1707,7 @@ bind:
      * is prepared for this system now, not when the first program starts */
     if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) {
         char ldr[MAX_PATH];
+        setup_mark(instdir, 0);
         rex_path_join(instdir, "REXLDR.EXE", ldr, MAX_PATH);
         if (GetFileAttributesA(ldr) != 0xFFFFFFFFUL) {
             rexg_end();                          /* (it has a window of its own) */
@@ -1735,6 +1766,9 @@ bind:
                     }
                 }
                 rex_progman_additem(pmuncmd, unname, pu, 0);
+                /* the item made last is the one that is chosen, and Enter starts it: not the uninstaller, but the
+                 * program (made once more it takes its old place, "ReplaceItem") */
+                rex_progman_additem(appcmd, scName, pa, 0);
                 rex_progman_end();
                 logline("PROGMAN", group);
             }

@@ -22,6 +22,7 @@
 #define IDC_GLOBAL     1012
 #define IDC_GMODE      1013
 #define IDC_GNOTE      1014
+#define IDC_NETWORK    1015
 #define IDI_APP        1
 
 #ifndef RC_INVOKED

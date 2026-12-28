@@ -27,9 +27,59 @@ How it gets into a program: REXSHIM exports the functions as doors
 (`src/shim/shimapi180.c`, written by `tools/mknetshim.py`).  The first call
 loads REXNET.DLL - from the program's folder, else from RetroExtender's own,
 where REXCORE binds it to the running system on first use - and asks it for
-the function.  A DLL that the system has stays the system's, whole: handles
-of the two would not mix.  Only ADVAPI32, which every system has, is
-completed function by function.
+the function.
+
+## Whose functions a program gets
+
+Windows 98, NT 4.0, 2000 and XP have these DLLs of their own, too old for
+today's servers: no TLS 1.2, no signatures with elliptic curves, roots of
+2001, and the WININET of Internet Explorer 3 refuses every newer flag with
+error 87.  The two sides cannot be mixed: a handle, a certificate, a session
+of one means nothing to the other.  So a process gets the group WININET,
+WINHTTP, CRYPT32, CRYPTNET, CRYPTUI, WINTRUST and SChannel from one side, and
+that is decided once, at the first call (`src/shim/shimapi385.c`):
+
+| The program | gets |
+|---|---|
+| has `Network=rex` in its profile (.RXP) | REXNET.DLL's |
+| has `Network=system` | the system's |
+| runs where the web browser control is RetroExtender's (no Internet Explorer, or one before 4.0) | REXNET.DLL's |
+| its file asks for a newer Windows than the running one | REXNET.DLL's |
+| was linked by Visual C++ 2015 or later, or in 2016 or later | REXNET.DLL's |
+| anything else: programs of the system's own time | the system's |
+
+`Network=` is "Internet and TLS functions" on the Compatibility page; a
+program's description (REXPKG.INI, `[Package]`) can have the line, and the
+programs a program starts inherit it.  Windows Vista and later always keep
+their own.  `REX_TRACE` says which side it was ("network functions: ...").
+
+What goes its own way, because the system or the user owns it:
+
+* **SSPI**: only SChannel is REXNET's.  NTLM, Kerberos and Negotiate are the
+  system's; every credential and context goes back to where it came from.
+* **URLMON**: `URLDownloadToFile`, `URLOpenStream` and their like are
+  REXNET's.  Monikers, zones, protocols of a program's own and the user agent
+  belong to the browser control: they are the system's when the control is,
+  REXNET's when the control is RetroExtender's.  What the system's URLMON
+  lacks (`CreateUri` ...) is REXNET's.
+* **Cookies and options for all connections** are set on both sides, so that
+  a control of Internet Explorer in the program's window sees them.
+* **The user's proxy** (`WinHttpGetIEProxyConfigForCurrentUser`) is what the
+  system says; without such a function, `DefaultConnectionSettings`, then
+  `ProxyEnable` / `ProxyServer`.
+* **ADVAPI32's CryptoAPI**: containers of keys stay the system's; a provider
+  without one (`CRYPT_VERIFYCONTEXT`) is REXNET's in a program of the REXNET
+  group.  Each handle finds its owner (`src/shim/shimapi328.c`).
+
+A program that keeps the system's CRYPT32 gets a second opinion on
+certificates (`src/shim/shimapi384.c`): when the system finds a bad signature,
+an unknown root or an incomplete chain, REXNET checks the same certificates
+from the start, and its answer counts, good or bad.  What the system calls
+revoked, what lies in its store "Disallowed", and what a program asks with a
+chain engine of its own is not asked again.
+
+Not covered: Internet Explorer itself and the system's own COM objects
+(MSXML's `ServerXMLHTTP`, `WinHttpRequest`) go on with the system's DLLs.
 
 Certificates are checked the way Windows does it: the chain up to a root of
 the "Root" store (Mozilla's list plus what the user or the machine added),
@@ -47,6 +97,19 @@ only for certificates issued before a date are treated so.
 * Proxy auto-configuration scripts (PAC).
 * Certificate revocation is checked only when the program asks for it.
 * The x64 build has not been made yet.
+
+## Flags newer than the system
+
+Programs of today pass flags that Windows 7 brought to functions XP has; XP
+refuses the whole call.  REXSHIM takes them out where they only save time, or
+does what they ask by other means (`src/test/win7flg.c`):
+
+* `WSASocket` with `WSA_FLAG_NO_HANDLE_INHERIT`: the socket is made without it
+  and then taken from the program's children.
+* `FindFirstFileEx` with `FindExInfoBasic` and `FIND_FIRST_EX_LARGE_FETCH`.
+* `SetFileCompletionNotificationModes`, looked for at run time, is missing on
+  systems with completion ports of their own before Vista: it could only say
+  no there, and programs take its being there for a yes.
 
 ## Winsock 2 on Winsock 1.1
 
@@ -80,6 +143,17 @@ Seen on Windows NT 3.1 (QEMU, through an HTTP proxy with CONNECT):
 * `NCTEST -l`: the root store, PFX files (current and old encryption) with
   their private keys, signatures, signed messages, chains, AES through the
   CryptoAPI, SHA-256 / AES-GCM / ECDSA through CNG, `CryptProtectData`.
+
+Seen on Windows XP SP3 (28 December 2026, through an HTTP proxy):
+
+* `HSTEST` with REXNET's side: pages over TLS 1.2 and 1.3 through WinINet and
+  WinHTTP; expired, wrong host name and self-signed certificates refused.
+  With `Network=system` the same servers refuse the connection.
+* `CHAINTST` with the certificates of Steam's servers (elliptic curves and
+  RSA, Let's Encrypt), as an old and as a new program: good chains good,
+  another host's name 800B010F, one changed byte 80096004, natively all
+  refused.
+* Internet Explorer 6 through REXLDR, untouched.
 
 Seen under Wine only: a proxy that asks for a password (WinINet and
 WinHTTP), POST with `HttpSendRequestEx`.

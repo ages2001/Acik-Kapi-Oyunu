@@ -78,6 +78,51 @@ for f in REQUIRED:
 print("loadability: %d x86 binaries checked on %s"
       % (len(X86), ", ".join(tiercheck.NAMES[o] for o in tiercheck.MAXSUB)))
 
+# REX64 (docs/REX64.md): the 32-bit part loads on every Windows NT, the DLLs for x64 programs are all there and
+# find every function they take from each other, the driver takes nothing NT 3.1's kernel has not
+R64 = "bin/x86/SYSTEM64/"
+R64_DLLS = ("NTDLL KERNEL32 USER32 GDI32 ADVAPI32 SHELL32 COMCTL32 COMDLG32 OLE32 OLEAUT32 SHLWAPI VERSION WINMM WS2_32 WININET CRYPT32 WINTRUST "
+            "IMM32 MSIMG32 PSAPI UXTHEME DWMAPI DBGHELP SENSAPI MSVCRT UCRTBASE VCRT140").split()
+r64_missing = [f for f in ["bin/x86/REX64.EXE", "bin/x86/REX64W.EXE", "bin/x86/REX64.SYS"] + [R64 + d + ".DLL" for d in R64_DLLS] if not os.path.isfile(f)]
+if r64_missing:
+    bad += 1
+    print("MISSING (REX64): " + " ".join(r64_missing))
+else:
+    was = bad
+    NT_ONLY = {o for o in tiercheck.NAMES if not o.startswith("w9")}         # (it is not installed on Windows 9x)
+    for f, sub in (("bin/x86/REX64.EXE", 3), ("bin/x86/REX64W.EXE", 2)):
+        _, res = tiercheck.check(f, db, {})
+        for o, p in res.items():
+            if p and o in NT_ONLY:
+                bad += 1
+                print("LOAD FAIL %s on %s: %s" % (f, tiercheck.NAMES.get(o, o), "; ".join(p)))
+        if pefile.PE(f, fast_load=True).OPTIONAL_HEADER.Subsystem != sub:
+            bad += 1
+            print("WRONG SUBSYSTEM:", f)
+    have64, need64 = {}, []
+    for f in sorted(os.listdir(R64)):
+        pe = pefile.PE(R64 + f, fast_load=True)
+        pe.parse_data_directories([0, 1])
+        if pe.FILE_HEADER.Machine != 0x8664:
+            bad += 1
+            print("NOT x64:", R64 + f)
+        have64[f.upper()] = {e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name} if hasattr(pe, "DIRECTORY_ENTRY_EXPORT") else set()
+        need64 += [(f, d.dll.decode().upper(), i.name.decode()) for d in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []) for i in d.imports if i.name]
+    for f, d, n in need64:
+        if n not in have64.get(d, ()):
+            bad += 1
+            print("REX64: %s wants %s of %s, which is not there" % (f, n, d))
+    pe = pefile.PE("bin/x86/REX64.SYS", fast_load=True)
+    pe.parse_data_directories([1])
+    kern = {ln.split("@")[0].split()[0] for ln in open("src/rex64/sys/r64sys.def") if ln[:1].isalpha() and not ln.startswith(("LIBRARY", "EXPORTS"))}
+    for d in pe.DIRECTORY_ENTRY_IMPORT:
+        for i in d.imports:
+            if d.dll.lower() != b"ntoskrnl.exe" or i.name.decode() not in kern:
+                bad += 1
+                print("REX64.SYS wants %s of %s" % (i.name.decode(), d.dll.decode()))
+    if bad == was:
+        print("REX64: 2 programs, the driver, %d DLLs for x64 programs (%d functions they take from each other)" % (len(have64), len(need64)))
+
 # 4. the guest probes (build/obj/test, built by "build.sh test").  Most run
 #    unpatched on the oldest systems and must import nothing those lack; the
 #    ones named here are meant to be installed through REX (they probe what

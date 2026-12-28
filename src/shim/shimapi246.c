@@ -51,7 +51,7 @@ int rexsh_oldcrypt(const char *fn); HMODULE rexsh_net_module(void); void rexsh_t
 #define MSG_BAD    0x8009200DUL /* CRYPT_E_BAD_MSG */
 #define ENC246     0x10001UL    /* X509_ASN_ENCODING | PKCS_7_ASN_ENCODING */
 static int xp246(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) >= 1 && !rexsh_oldcrypt("CryptQueryObject"); }
-static FARPROC f246(const char *dll, const char *fn) { HMODULE m = GetModuleHandleA(dll); if (!m) m = LoadLibraryA(dll); return m ? GetProcAddress(m, fn) : NULL; }
+static FARPROC f246(const char *dll, const char *fn) { HMODULE m = GetModuleHandleA(dll); if (!m) m = rexsh_host_lib(dll); return m ? GetProcAddress(m, fn) : NULL; }
 static ULONG_PTR aes246(void)                                   /* (one for the process, as the system keeps its own) */
 {
     typedef BOOL (WINAPI *P)(ULONG_PTR *, LPCSTR, LPCSTR, DWORD, DWORD); static ULONG_PTR volatile prov; static int tried; ULONG_PTR h = 0; P p; DWORD e = GetLastError();

@@ -5,7 +5,7 @@ by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
     vx.py base NAME                    start the system from its disk (overlay), log on, start the agent, keep the state
     vx.py run NAME [opts] CMD          from the state: files to C:\\J, run CMD there, print its output
        -R        REX64.EXE and SYSTEM64      -f FILE   a file for C:\\J (several; FILE=NAME8.3)      -t SECS  -s PNG  picture at the end   -S SECS PNG  picture after SECS   -w  visible window (no output)   -k  leave the machine on
-       -K "keys"  qmp.py arguments before the picture
+       -D DIR=C:\\DEST  a folder      -K "keys"  qmp.py arguments before the picture
     vx.py more NAME [opts] CMD         the same in the machine left on with -k
     vx.py q NAME ...                   qmp.py arguments ; vx.py kill NAME
 Systems: see T.  The environment VX_CPU / VX_SMP / VX_ARGS changes the machine (needs its own base: NAME_TAG).
@@ -16,9 +16,17 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt31': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'nt31c': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='coreduo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'xp': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='core2duo', kind='xp'),
+ 'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
+ 'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS (VX_SMP=2: nt351_2)
+ 'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
+ 'w2k': dict(disk='/home/claude/vm/nt/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
 def d(n): p = VM + '/' + n; os.makedirs(p, exist_ok=True); return p
+def rd(n): p = '/dev/shm/x64/' + n; os.makedirs(p, exist_ok=True); return p      # what a test writes: in memory
+def drop(n):
+    for x in ('run.qcow2', 'rund.qcow2'):
+        if os.path.exists(rd(n) + '/' + x): os.unlink(rd(n) + '/' + x)
 def cfg(n): return T[n.split('_')[0]]
 def qmp(n, *a): r = subprocess.run(['python3', SR + '/qmp.py', d(n) + '/q.sock'] + [str(x) for x in a], capture_output=True, text=True); return r.stdout + r.stderr
 def pids(n): return subprocess.run(['pgrep', '-f', 'qemu-system.*%s/q.sock' % d(n)], capture_output=True, text=True).stdout.split()
@@ -27,13 +35,14 @@ def kill(n):
     t = time.time()
     while pids(n) and time.time() - t < 8: time.sleep(0.2)
     for p in pids(n): os.kill(int(p), 9)
+    drop(n)
 def start(n, cdisk, extra=()):
     c = cfg(n); D = d(n)
     if os.path.exists(D + '/q.sock'): os.unlink(D + '/q.sock')
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
-    cmd = ['/opt/qemu-fpu/run64.sh', '-M', 'pc', '-accel', 'tcg,thread=multi,tb-size=64' if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime', '-nic', 'none',
+    cmd = ['/opt/qemu-fpu/run64.sh', '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=64' % os.environ.get('VX_THREAD', 'multi') if os.environ.get('VX_SMP') else 'tcg,tb-size=64', '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', 'std', '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', 'none',
            '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
-           '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + os.environ.get('VX_ARGS', '').split() + list(extra)
+           '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
     if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
     subprocess.Popen(cmd, stdout=open(D + '/qemu.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     t = time.time()
@@ -86,25 +95,37 @@ def base(n):
     if c['kind'] == 'nt31':
         from PIL import Image
         r = Image.open(SR + '/ref/logon31.png').convert('RGB').crop((150, 150, 490, 330))
+        r5 = Image.open(SR + '/ref/logon35.png').convert('RGB').crop((187, 126, 453, 224))
         while time.time() - t0 < 400:
             im = grab(n)
+            if im is not None and im.size == (640, 480) and diff(im.crop((187, 126, 453, 224)), r5) < 0.02: break
             if im is not None and im.size == (640, 480) and diff(im.crop((150, 150, 490, 330)), r) < 0.03: break
             if im is not None and im.size == (720, 400) and time.time() - t0 > 25 and im.getpixel((2, 380)) == (0, 0, 168) and b'STOP' in open(D + '/serial.txt', 'rb').read()[-60000:]: qmp(n, 'shot', D + '/boot.png'); sys.exit('STOP screen: %s/boot.png' % D)
             time.sleep(2)
         else: qmp(n, 'shot', D + '/boot.png'); sys.exit('no logon screen: %s/boot.png' % D)
         qmp(n, 'key', 'ctrl-alt-delete', 'wait', 4, 'type', 'rex', 'wait', 1, 'key', 'ret'); time.sleep(8); settle(n, 6, 90)
         qmp(n, 'key', 'alt-f', 'wait', 2, 'key', 'r', 'wait', 2, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+    elif c['kind'] in ('nt4', 'w2k'):                                       # a grey task bar
+        def bar():
+            im = grab(n); g = [im.getpixel((x, im.size[1] - 12)) for x in (330, 420)] if im is not None and im.size[1] >= 480 else []
+            return len(g) == 2 and all(min(v) > 180 and max(v) - min(v) < 14 for v in g) and max(im.getpixel((330, im.size[1] - 60))) - min(im.getpixel((330, im.size[1] - 60))) > 20
+        if c['kind'] == 'nt4':
+            time.sleep(45); settle(n, 12, 300); qmp(n, 'shot', D + '/logon.png', 'key', 'ctrl-alt-delete', 'wait', 6, 'key', 'ret')      # (no password)
+        while time.time() - t0 < 520 and not bar(): time.sleep(3)
+        settle(n, 15, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'ctrl-esc', 'wait', 3, 'key', 'r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else:
         while time.time() - t0 < 520:                                      # the task bar with its green button
             im = grab(n)
             if im is not None and im.size[1] >= 480: g = im.getpixel((10, im.size[1] - 10)); bl = im.getpixel((230, im.size[1] - 15))
             if im is not None and im.size[1] >= 480 and g[1] > 100 > g[0] and bl[2] > 180 and bl[0] < 90: break
             time.sleep(3)
-        time.sleep(20); settle(n, 12, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+        time.sleep(20); settle(n, 12, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'meta_l-r', 'wait', 15 if os.environ.get('VX_SMP') else 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     for k in range(3):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
-        if r[0] == 0: break
-        qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r']), 'wait', 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+        if r[0] == 0:
+            if os.environ.get('VX_FIRST'): x = os.environ['VX_FIRST']; print(result(n, post(n, 'C:\\J\\' + os.path.basename(x).upper(), [x], wait=60), 90)[1].decode('latin1'))      # a program on the freshly started system
+            break
+        qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r'] if c['kind'] == 'xp' else ['key', 'ctrl-esc', 'wait', 3, 'key', 'r']), 'wait', 15 if os.environ.get('VX_SMP') else 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else: qmp(n, 'shot', D + '/boot.png'); kill(n); sys.exit('the agent does not answer: %s/boot.png' % D)
     qmp(n, 'shot', D + '/boot.png')
     qmp(n, 'hmp', 'change floppy0 %s/flop.img raw' % D); time.sleep(1)
@@ -115,12 +136,16 @@ def base(n):
     open(D + '/backing', 'w').write(st0)
     print('base ready after %.0f s: ' % (time.time() - t0), os.path.getsize(D + '/state.gz') >> 20, 'MB state,', os.path.getsize(b) >> 20, 'MB disk')
 def run(n, a, more=False):
-    files, tmo, pics, show, keep, keys = [], 60, [], 0, more, None
+    files, tmo, pics, show, keep, keys, trees = [], 60, [], 0, more, None, []
     while a and a[0][0] == '-':
         o = a.pop(0)
         if o == '-f': files.append(a.pop(0))
         elif o == '-R':                                                  # into the folder of the RetroExtender the disk has
-            r = 'C:\\REXAPPS\\REX\\'; files += ['%s/%s=%s%s' % (B, x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sSYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + ['%s/%s.dll=%s%s.DLL' % (B if os.path.exists(B + '/REXSHIM.dll') else '/home/claude/RetroExtender/bin/x86', x, r, x) for x in ('REXSHIM', 'REXCORE')]
+            r = 'C:\\REXAPPS\\REX\\'; M = '/home/claude/RetroExtender/bin/x86'
+            files += ['%s/%s=%sREX64\\%s' % (B, x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sREX64\\SYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))]
+            files += ['%s/%s=%s%s' % (B if os.path.exists(B + '/' + x) else M, x, r, x.upper()) for x in ('REXSHIM.dll', 'REXCORE.dll', 'REXLDR.exe', 'REXLDR.com')]
+        elif o == '-D':                                                  # a whole folder: DIR=C:\\DEST
+            p, _, q = a.pop(0).partition('='); trees += [(os.path.join(w, x), q + os.path.join(w, x)[len(p):].replace('/', '\\')) for w, _, fs in sorted(os.walk(p)) for x in sorted(fs)]
         elif o == '-t': tmo = int(a.pop(0))
         elif o == '-s': pics.append((None, a.pop(0)))
         elif o == '-S': pics.append((float(a.pop(0)), a.pop(0)))
@@ -130,13 +155,18 @@ def run(n, a, more=False):
     D = d(n)
     if not more:
         if not os.path.exists(D + '/backing') or open(D + '/backing').read() != stamp(n): sys.exit('REFUSED: the disk under %s has changed since its base was made (vx.py base %s)' % (n, n))
-        kill(n); r = D + '/run.qcow2'
+        kill(n); r = rd(n) + '/run.qcow2'
         over(r, D + '/base.qcow2', 'qcow2')
-        if cfg(n).get('d'): over(D + '/rund.qcow2', D + '/based.qcow2', 'qcow2')
+        if cfg(n).get('d'): over(rd(n) + '/rund.qcow2', D + '/based.qcow2', 'qcow2')
         start(n, r, ['-incoming', 'exec:gzip -dc %s/state.gz' % D]); t = time.time()
         while time.time() - t < 60 and 'running' not in qmp(n, 'hmp', 'info status'): time.sleep(0.3)
         if 'running' not in qmp(n, 'hmp', 'info status'): qmp(n, 'hmp', 'cont')
-    s = post(n, ' '.join(a).replace('REX64W ', 'C:\\REXAPPS\\REX\\REX64W ').replace('REX64 ', 'C:\\REXAPPS\\REX\\REX64 '), files, show, tmo); t = time.time()
+    while trees:                                                         # in portions of at most 100 files or 28 MB
+        k = z = 0
+        while k < len(trees) and k < 100 and (not k or z + os.path.getsize(trees[k][0]) < 28 << 20): z += os.path.getsize(trees[k][0]) + 511; k += 1
+        c, o = result(n, post(n, 'cmd /c ver', ['%s=%s' % x for x in trees[:k]]), 200); trees = trees[k:]
+        if c != 0: print('the files did not arrive', o); break
+    s = post(n, ' '.join(a).replace('REX64W ', 'C:\\REXAPPS\\REX\\REX64\\REX64W ').replace('REX64 ', 'C:\\REXAPPS\\REX\\REX64\\REX64 '), files, show, tmo); t = time.time()
     for at, p in [x for x in pics if x[0] is not None]:
         while time.time() - t < at: time.sleep(0.2)
         if keys: qmp(n, *keys.split()); keys = None
@@ -145,7 +175,7 @@ def run(n, a, more=False):
     for at, p in pics:
         if at is None: qmp(n, 'shot', p)
     if not keep: kill(n)
-    if not keep and os.path.exists(D + '/run.qcow2'): os.unlink(D + '/run.qcow2')
+    if not keep: drop(n)
     return c
 def main():
     c, a = sys.argv[1], sys.argv[2:]

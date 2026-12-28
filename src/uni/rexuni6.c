@@ -510,6 +510,7 @@ U BOOL WINAPI rexu_CallNamedPipeW(LPCWSTR n, LPVOID in, DWORD nin, LPVOID out, D
 U HWND WINAPI rexu_FindWindowExW(HWND p, HWND after, LPCWSTR cls, LPCWSTR title)
 {
     char c[256], t[512];
+    if (p == (HWND)(LONG_PTR)-3) p = NULL;                /* HWND_MESSAGE: REXCORE makes such windows hidden ones of their own */
     return FindWindowExA(p, after, rname(cls, c, sizeof c), wa6(title, t, sizeof t));
 }
 U HANDLE WINAPI rexu_GetPropW(HWND h, LPCWSTR s) { char a[256]; return GetPropA(h, rname(s, a, sizeof a)); }

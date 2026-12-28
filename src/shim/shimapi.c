@@ -93,9 +93,21 @@ rex_TryEnterCriticalSection(LPCRITICAL_SECTION cs)
     return FALSE;                        /* owned elsewhere: report busy      */
 }
 
+/* The processor goes to any other thread that could run, also to one of a lower
+ * priority.  Sleep(0), all there is before NT 4.0, passes it on to threads of
+ * the same priority or a higher one only: a program that waits in a loop for a
+ * thread below its own ("while (!done) SwitchToThread();") waited for ever on
+ * one processor (Chrome's pages: the new tab stood still, and with it
+ * everything else).  So a thread that keeps asking sleeps for a moment. */
 REXAPI BOOL WINAPI rex_SwitchToThread(void)
 {
-    Sleep(0);
+    typedef BOOL (WINAPI *P)(void); static P f; static int asked; static struct { DWORD tid, t; int n; } g[64];
+    DWORD me = GetCurrentThreadId(), t = GetTickCount(); int k = (int)((me ^ me >> 6) & 63);
+    if (!asked) { f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "SwitchToThread"); asked = 1; }
+    if (f) return f();
+    if (g[k].tid != me || t - g[k].t > 50) { g[k].tid = me; g[k].n = 0; }
+    g[k].t = t;
+    if (++g[k].n >= 8) { g[k].n = 0; Sleep(1); } else Sleep(0);
     return TRUE;
 }
 

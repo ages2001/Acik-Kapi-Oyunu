@@ -8,4 +8,10 @@
 #include <windows.h>
 #include "rexuniapis.h"
 #include "rexhost.h"
-int r64_lacks(const char *dll, const char *fn) { return rexh_lacks(dll, fn, 0); }
+/* (REX64_OWN=ab: only for functions whose first letter is a to b - to find out which one a program does not bear.) */
+int r64_lacks(const char *dll, const char *fn)
+{
+    static char b[4]; static int asked; if (!asked) { asked = 1; if (GetEnvironmentVariableA("REX64_OWN", b, 4) != 2) b[0] = 0; }
+    if (b[0] && ((fn[0] | 32) < b[0] || (fn[0] | 32) > b[1])) return 0;
+    return rexh_lacks(dll, fn, 0);
+}

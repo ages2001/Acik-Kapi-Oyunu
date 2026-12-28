@@ -107,6 +107,7 @@ build_component() {
     if [ "$name" = kernel ]; then build_kernel; return; fi
     if [ "$name" = dx ]; then build_dx; return; fi
     if [ "$name" = winrt ]; then build_winrt; return; fi
+    if [ "$name" = rex64 ]; then build_rex64; return; fi
     [ -f "$dir/sources.mk" ] || { echo "    (skip $name: no sources.mk yet)"; return 0; }
     local SRC="" KIND="exe" LIBS="" GUI="1" OUT="$name" RC=""
     . "$dir/sources.mk"
@@ -646,7 +647,21 @@ build_kernel() {
     say test sys "DRVPROBE.SYS"
 }
 
-COMPONENTS="shim core loader setup shell uni kernel dx winrt"
+# --------------------------------------------------------------------------
+# REX64 - x64 programs on 32-bit Windows (src/rex64, docs/REX64.md): REX64.EXE, REX64W.EXE, REX64.SYS and
+# bin/x86/SYSTEM64/.  The DLLs made from Wine's sources come from runtime/rex64 (tools/mkrex64.sh)
+# --------------------------------------------------------------------------
+build_rex64() {
+    { [ "$REX_MINGW32_THERE" = 1 ] && command -v "${REX_MINGW64:-x86_64-w64-mingw32}-gcc" >/dev/null && command -v nasm >/dev/null; } || { echo "    (skip rex64: it needs mingw for x86 and x64, and nasm)"; return 0; }
+    echo "[*] REX64 (x64 programs on 32-bit Windows)"
+    rm -rf "$BIN/x86/SYSTEM64"
+    bash src/rex64/build64.sh >"$OBJ/err" 2>&1 || { tail -40 "$OBJ/err"; fail "REX64"; }
+    say x86 exe "REX64.EXE"; say x86 exe "REX64W.EXE"; say x86 sys "REX64.SYS"
+    say x86 dll "SYSTEM64 ($(ls "$BIN/x86/SYSTEM64" | wc -l) files)"
+    [ -s "$BIN/x86/SYSTEM64/UCRTBASE.DLL" ] || fail "runtime/rex64 is not complete (tools/mkrex64.sh)"
+}
+
+COMPONENTS="shim core loader setup shell uni kernel dx winrt rex64"
 
 case "${1:-all}" in
     clean)  rm -rf "$OBJ" "$BIN/x86" "$MGX86" "$BIN/x64"; echo "cleaned"; exit 0;;

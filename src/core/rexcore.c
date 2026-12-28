@@ -535,7 +535,13 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
  * for imports (rexldr.c, ros_over); its DllGetVersion too (shimapi153.c) */
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
-    const char *n;
+    const char *n; DWORD v;
+    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's (rexhost.h, rexh_isos) */
+    if ((((ULONG_PTR)name >> 16) == 0 ? (unsigned)(ULONG_PTR)name == 437 : !rexl_ncmp(name, "IsOS")) && mod && mod == GetModuleHandleA("SHLWAPI.DLL") &&
+        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
+    }
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
     else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") ? name :
              !rexl_ncmp(name, "DllGetVersion") ? "RexCcVersion" : NULL;
@@ -713,10 +719,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                      * SHCloneSpecialIDList - NT 3.51's 89 is ShellExecuteW).
                      * The ordinal stands only when the system's function of
                      * that name is the same one. */
-                    if (r && !lstrcmpiA(b, "COMCTL32.DLL") && g_ordmap[i].ord == 413) {   /* DefSubclassProc: REXSHIM's (WM_PRINT) */
-                        DWORD v = GetVersion();
-                        if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4) r = NULL;
-                    }
+                    if (r && rexl_own_subclass(b, g_ordmap[i].ord)) r = NULL;
                     if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
                         DWORD v = GetVersion();
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;
@@ -1557,6 +1560,7 @@ static void ldr_from_registry(void)
  * process it started), and so is Windows 9x, where this was not tried. */
 static int older_rex(const char *f);
 static DWORD run_ldr(const char *verb, const char *arg);
+static int own_msi(void);
 static int service_exe(const char *base)
 {
     HKEY k, s; char name[128], img[2 * MAX_PATH]; DWORD i, cb, ty; FILETIME ft; int r = 0, a, n = lstrlenA(base);
@@ -1869,6 +1873,13 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
     } else if (reason == DLL_PROCESS_DETACH) {
         rexc_trace("process end", reserved ? "ExitProcess" : "FreeLibrary", GetCurrentProcessId(), 0);
+        if (own_msi()) {                              /* what it installed is removed by RetroExtender's MSIEXEC (REXLDR, msi_uninst_fix) */
+            char c[MAX_PATH + 16]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
+            if (n > 0 && n < MAX_PATH) {
+                c[0] = '"'; lstrcpyA(c + n + 1, "\" /MSIFIX"); memset(&si, 0, sizeof si); si.cb = sizeof si;
+                if ((CreateProcessA)(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+            }
+        }
         if (reserved && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
             /* NT 3.x: REXK tells drivers' process-notify routines, here, in this
              * process (PsSetCreateProcessNotifyRoutine, rexkx.c) */
@@ -2159,6 +2170,13 @@ static int program_dll(const WCHAR *p)
     if (!SearchPathA(NULL, a, ".dll", MAX_PATH, full, &fp)) return 0;
     return !rexl_windows_file(full);
 }
+/* is RetroExtender's Windows Installer in this process - beside the program, not the system's MSI.DLL? */
+static int own_msi(void)
+{
+    char f[MAX_PATH]; HMODULE m = GetModuleHandleA("RXMSI.DLL");       /* (its name where the system has an older one) */
+    if (!m) m = GetModuleHandleA("MSI.DLL");
+    return m && GetModuleFileNameA(m, f, MAX_PATH) && !rexl_windows_file(f);
+}
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; WCHAR name[MAX_PATH], base[MAX_PATH]; int n = 0, k; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
@@ -2195,7 +2213,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
          * runs with RetroExtender (measured on NT 4.0 SP1: Winamp's setup,
          * "RUNDLL: Error loading ...\\ShellDispatch.dll") */
         if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa) && rexl_strnicmp(probe, rund, n) &&
-            !((k == 0 || g_tools[k].none == 2) && program_dll(p))) return 0;
+            !((k == 0 || g_tools[k].none == 2) && program_dll(p)) && !(k == 1 && own_msi())) return 0;      /* (MSIEXEC goes with the MSI.DLL that asks for it) */
     }
     if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
         rexc_trace("CreateProcess: system tool asked for, RetroExtender's not found", rund, 0, 0);
@@ -2472,11 +2490,11 @@ typedef struct { HANDLE proc, par; DWORD pid; HWND found; } FRONT1;
 static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
 {
     FRONT1 *f = (FRONT1 *)l; DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
+    pid = rexl_window_pid(w);
     if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
     return TRUE;
 }
-static int front_ours(const FRONT1 *f) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == f->pid; }
+static int front_ours(const FRONT1 *f) { HWND w = GetForegroundWindow(); return w && rexl_window_pid(w) == f->pid; }
 /* 1: the program is over or the user has gone on to something else */
 static int front_first(FRONT1 *f)
 {
@@ -2663,12 +2681,13 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     if (pty) pty_set(NULL);
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
+static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd);
 static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                   LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {   /* NT 3.1 FAT: long names in their short form, a command line of any length (as in the W form below) */
-    int cap = cmd ? lstrlenA(cmd) + 4096 : 1; char *b; BOOL ok; DWORD e;
+    int cap = cmd ? lstrlenA(cmd) + 4096 : 1; char *b, *x = NULL; BOOL ok; DWORD e;
     if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     b = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(cap + 4096));
     if (b) {
@@ -2676,7 +2695,14 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
         if (dir && lfn_a(dir, b + 2048)) dir = b + 2048;
         if (cmd && lfn_cmd_a(cmd, b + 4096, cap)) cmd = b + 4096;
     }
+    if (follow_on()) {                                   /* an x64 program: by REX64.EXE */
+        WCHAR wa[MAX_PATH]; int n = cmd ? lstrlenA(cmd) + 1 : 1; LPWSTR wc = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR)), l = NULL;
+        if (wc && (!app || MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH)) && (!cmd || MultiByteToWideChar(CP_ACP, 0, cmd, -1, wc, n))) l = x64_line(app ? wa : NULL, cmd ? wc : NULL);
+        if (l) { n = WideCharToMultiByte(CP_ACP, 0, l, -1, NULL, 0, NULL, NULL); x = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n + 1); if (x && WideCharToMultiByte(CP_ACP, 0, l, -1, x, n, NULL, NULL)) { app = NULL; cmd = x; } HeapFree(GetProcessHeap(), 0, l); }
+        if (wc) HeapFree(GetProcessHeap(), 0, wc);
+    }
     ok = cp2_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    if (x) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, x); SetLastError(e); }
     e = GetLastError(); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
     return ok;
 }
@@ -2819,6 +2845,9 @@ static DWORD run_ldr(const char *verb, const char *arg)
     char ldr[MAX_PATH], cmd[2 * MAX_PATH + 32];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return code;
+    {   /* a DLL prepared for a process that has RetroExtender's Windows Installer gets the same one (custom actions) */
+        static int msi; int now = own_msi();
+        if (now != msi) { msi = now; SetEnvironmentVariableA("REX_MSI", now ? "1" : NULL); } }
     {   /* the folder of this program: a DLL of another folder finds what it imports there */
         static int said; int k;
         if (!said) {
@@ -2922,7 +2951,7 @@ static void follow_prep_a(const char *file)
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     {   /* RetroExtender's own files are never prepared (REXLDR: rex_runtime) */
         const char *bn = rex_basename(file);
-        if (!lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
+        if (!lstrcmpiA(bn, "REX64.EXE") || !lstrcmpiA(bn, "REX64W.EXE") || !lstrcmpiA(bn, "REXLDR.EXE") || !lstrcmpiA(bn, "REXSHIM.DLL") || !lstrcmpiA(bn, "REXCORE.DLL") || !lstrcmpiA(bn, "REXUNI.DLL") || !lstrcmpiA(bn, "REXDX.DLL") || !lstrcmpiA(bn, "REXWRT.DLL")) return;
     }
     if (GetFileAttributesA(file) == 0xFFFFFFFFUL) return;
     fresh_to_disk(file); SetLastError(e);
@@ -3227,12 +3256,77 @@ typedef struct { DWORD cb, mask; HWND hwnd; LPCSTR verb, file, params, dir; } RE
 typedef struct { REX_SEIW w; int show; HINSTANCE inst; void *idl; LPCWSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIWX;       /* SHELLEXECUTEINFO */
 typedef struct { REX_SEIA a; int show; HINSTANCE inst; void *idl; LPCSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIAX;
 static int has_dir_a(LPCSTR p);
+/* ---- x64 programs on a 32-bit Windows NT (REX64\\, docs/REX64.md) ----------
+ * A program here starts one: the system would say "not a valid Windows NT
+ * application".  REX64.EXE (REX64W.EXE for a program with windows) runs it. */
+static int is_x64(const char *f)                         /* its subsystem, 0: no x64 program, or this system needs no help with it */
+{
+#ifdef _WIN64
+    (void)f; return 0;
+#else
+    BYTE b[0x400]; DWORD n = 0, o; int r = 0; HANDLE h; static int wow = -1;
+    if (GetVersion() & 0x80000000UL) return 0;
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, 0x40, &n, NULL) && n == 0x40 && *(WORD *)b == 0x5A4D && (o = *(DWORD *)(b + 0x3C)) < 0x10000000UL && SetFilePointer(h, (LONG)o, NULL, FILE_BEGIN) == o &&
+        ReadFile(h, b, 0x60, &n, NULL) && n == 0x60 && *(DWORD *)b == 0x4550 && *(WORD *)(b + 4) == 0x8664 && !(*(WORD *)(b + 22) & 0x2000)) r = *(WORD *)(b + 24 + 68);
+    CloseHandle(h);
+    if (r && wow < 0) {
+        typedef BOOL (WINAPI *W)(HANDLE, BOOL *); BOOL on = FALSE; W w = (W)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "IsWow64Process");
+        wow = w && w(GetCurrentProcess(), &on) && on;
+    }
+    return wow > 0 ? 0 : r;
+#endif
+}
+static int rex64_exe(int sub, char *out)                 /* what runs it; out: MAX_PATH */
+{
+    int k = (int)GetEnvironmentVariableA("REX_LDR", out, MAX_PATH - 20);
+    if (k <= 0 || k >= MAX_PATH - 20) return 0;
+    while (k > 0 && out[k - 1] != '\\') k--;
+    lstrcpyA(out + k, sub == 3 ? "REX64\\REX64.EXE" : "REX64\\REX64W.EXE");
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;
+}
+/* the arguments of a command line, behind the program's name */
+static LPCWSTR behind_name(LPCWSTR p)
+{
+    char c[1024], f[MAX_PATH * 2 + 8]; int k;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '"') { p++; while (*p && *p != '"') p++; return *p ? p + 1 : p; }
+    cmd_head(p, c, sizeof c);
+    if ((k = bare_prog_a(c, f)) > 0) {                   /* (a path with blanks and no quotation marks: K bytes of the code page) */
+        c[k] = 0; k = MultiByteToWideChar(CP_ACP, 0, c, -1, NULL, 0) - 1; return p + (k > 0 ? k : 0);
+    }
+    while (*p && *p != ' ' && *p != '\t') p++;
+    return p;
+}
+static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd)          /* the command line that runs it (process heap), NULL: something else */
+{
+    char a[MAX_PATH], c[1024], f[MAX_PATH], x[MAX_PATH]; int sub; LPWSTR r; LPCWSTR rest; DWORD e = GetLastError();
+    if (!follow_on() || (GetVersion() & 0x80000000UL)) return NULL;
+    a[0] = c[0] = 0;
+    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
+    if (cmd) cmd_head(cmd, c, sizeof c);
+    r = NULL;
+    if (child_exe_a(app ? a : NULL, c, f) && (sub = is_x64(f)) != 0 && rex64_exe(sub, x)) {
+        rest = cmd ? behind_name(cmd) : L"";
+        r = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)(lstrlenW(rest) + 2 * MAX_PATH + 16) * sizeof(WCHAR));
+        if (r) {
+            int n; r[0] = '"'; n = 1 + MultiByteToWideChar(CP_ACP, 0, x, -1, r + 1, MAX_PATH) - 1;
+            lstrcpyW(r + n, L"\" \""); n += 3; n += MultiByteToWideChar(CP_ACP, 0, f, -1, r + n, MAX_PATH) - 1;
+            lstrcpyW(r + n, L"\""); lstrcatW(r, rest);
+            rexc_trace("CreateProcess: an x64 program, by REX64", f, (DWORD)sub, 0);
+        }
+    }
+    SetLastError(e);
+    return r;
+}
 static int verb_runs_a(LPCSTR v) { return !v || !v[0] || !lstrcmpiA(v, "open") || !lstrcmpiA(v, "runas"); }
+static char g_sh64[MAX_PATH], g_sh64x[MAX_PATH];         /* the x64 program that ShellExecute is to start, and what runs it */
 static char g_shcd[MAX_PATH];                             /* the copy of the program on a CD that ShellExecute is to start (shl_a, shl_w) */
 static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
 {
     char full[MAX_PATH], f[MAX_PATH]; int n;
-    g_shcd[0] = 0;
+    g_shcd[0] = g_sh64[0] = 0;
     if (!follow_on() || !file || !file[0] || !verb_runs_a(verb)) return;
     if (dir && dir[0] && !has_dir_a(file) && (n = lstrlenA(dir)) + lstrlenA(file) + 2 < MAX_PATH) {
         lstrcpyA(full, dir);
@@ -3241,6 +3335,7 @@ static void follow_shell_a(LPCSTR verb, LPCSTR file, LPCSTR dir)
         if (GetFileAttributesA(full) != 0xFFFFFFFFUL || child_exe_a(full, NULL, f)) file = full;
     }
     if (child_exe_a(file, NULL, f)) {
+        if ((n = is_x64(f)) != 0 && rex64_exe(n, g_sh64x)) { lstrcpyA(g_sh64, f); return; }
         n = lstrlenA(f);
         if (n > 4 && (!lstrcmpiA(f + n - 4, ".exe") || !lstrcmpiA(f + n - 4, ".com"))) { const char *t; follow_prep_a(f); t = cd_twin(f); if (t) lstrcpyA(g_shcd, t); }
     }
@@ -3295,6 +3390,12 @@ typedef struct { WCHAR f[MAX_PATH * 2], d[MAX_PATH * 2], p[2048]; } SHL_W;
 static void shl_a(SHL_A *b, LPCSTR *file, LPCSTR *dir, LPCSTR *params)
 {
     LPCSTR prog = *file;
+    if (g_sh64[0] && *params && lstrlenA(*params) >= 1700) g_sh64[0] = 0;      /* (longer than this has room for: the system says it cannot) */
+    if (g_sh64[0]) {                                     /* "<REX>\\REX64\\REX64W.EXE" "program" arguments */
+        lstrcpyA(b->f, g_sh64x); wsprintfA(b->p, "\"%s\"", g_sh64); if (*params) { lstrcatA(b->p, " "); lstrcatA(b->p, *params); }
+        *file = b->f; *params = b->p; g_sh64[0] = 0; if (*dir && lfn_a(*dir, b->d)) *dir = b->d;
+        return;
+    }
     if (g_shcd[0]) { lstrcpyA(b->f, g_shcd); *file = b->f; g_shcd[0] = 0; if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p; return; }
     if (*params && lfn_args_a(prog, *params, b->p, sizeof b->p)) *params = b->p;
     if (*file && lfn_a(*file, b->f)) *file = b->f;
@@ -3304,7 +3405,7 @@ static void shl_w(SHL_W *b, LPCWSTR *file, LPCWSTR *dir, LPCWSTR *params)
 {
     SHL_A *a; char f[MAX_PATH * 2], d[MAX_PATH * 2], *p; LPCSTR pf = NULL, pd = NULL, pp = NULL; DWORD v = GetVersion();
     if (g_shcd[0] && MultiByteToWideChar(CP_ACP, 0, g_shcd, -1, b->f, MAX_PATH * 2)) { *file = b->f; g_shcd[0] = 0; return; }
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return;
+    if (!g_sh64[0] && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50)) return;
     a = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *a); p = (char *)HeapAlloc(GetProcessHeap(), 0, 4096);
     if (a && p) {
         if (*file && WideCharToMultiByte(CP_ACP, 0, *file, -1, f, sizeof f, NULL, NULL)) pf = f;
@@ -3475,7 +3576,7 @@ static LPWSTR lfn_cmd_w(LPCWSTR cmd)                       /* NULL: as it is; el
 static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    CPLFN *b; LPWSTR hc = NULL; BOOL ok; DWORD e;
+    CPLFN *b; LPWSTR hc = NULL, x; BOOL ok; DWORD e;
     if (!app && cmd && noprog(cmd, NULL)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     b = (CPLFN *)HeapAlloc(GetProcessHeap(), 0, sizeof *b);
     if (b) {
@@ -3483,7 +3584,9 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
         if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->dir, MAX_PATH * 2)) dir = b->dir;
         if (cmd && (hc = lfn_cmd_w(cmd)) != NULL) cmd = hc;
     }
+    if ((x = x64_line(app, cmd)) != NULL) { app = NULL; cmd = x; }      /* by REX64.EXE */
     ok = cp2_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+    if (x) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, x); SetLastError(e); }
     e = GetLastError(); if (hc) HeapFree(GetProcessHeap(), 0, hc); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
     return ok;
 }
@@ -6484,6 +6587,8 @@ static void com_init(void)
     o = GetModuleHandleA("OLE32.DLL");
     if (!o) o = LoadLibraryA("OLE32.DLL");
     if (LOBYTE(LOWORD(GetVersion())) == 3 && HIBYTE(LOWORD(GetVersion())) >= 50) o = NULL;             /* Windows NT 3.5x: OLE32 without threading models, asked by REXSHIM (shimapi49.c, own49) */
+    {   /* 98, NT 4.0, 2000: the same, REXSHIM may have the web browser control for this program (shimapi388.c) */
+        DWORD v = GetVersion(); if (LOBYTE(LOWORD(v)) == 4 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) o = NULL; }
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {

@@ -35,7 +35,8 @@ void __stdcall start(void)
         d->magic[0] = 'R'; d->magic[1] = 'D'; d->magic[2] = 'O'; d->magic[3] = 'N'; d->seq = last; d->state = 1; io(16, d, SEC, 1);
         for (i = 0; i < sizeof s; i++) ((BYTE*)&s)[i] = 0;
         s.cb = sizeof s; sa.nLength = sizeof sa; sa.lpSecurityDescriptor = 0; sa.bInheritHandle = 1; f = CreateFileA("C:\\J\\OUT.TXT", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, CREATE_ALWAYS, 0, 0);
-        if (!j->show) { s.dwFlags = STARTF_USESTDHANDLES; s.hStdOutput = s.hStdError = f; s.hStdInput = GetStdHandle(STD_INPUT_HANDLE); }
+        { static HANDLE nul; if (!nul) nul = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, 0);      /* (XP's FIND.EXE crashes without a standard input) */
+        if (!j->show) { s.dwFlags = STARTF_USESTDHANDLES; s.hStdOutput = s.hStdError = f; s.hStdInput = nul; } }
         d->code = 0xDEAD0000; if (CreateProcessA(0, j->cmd, 0, 0, 1, j->show ? CREATE_NEW_CONSOLE : j->show == 2 ? 0 : CREATE_NEW_CONSOLE, 0, "C:\\J", &s, &q)) {
             if (WaitForSingleObject(q.hProcess, j->wait) == WAIT_TIMEOUT) d->code = 0xDEAD0102; else GetExitCodeProcess(q.hProcess, &d->code); if (d->code == 0xDEAD0102 && !(j->show & 4)) TerminateProcess(q.hProcess, 1); CloseHandle(q.hProcess); CloseHandle(q.hThread); } else d->code |= GetLastError() & 0xffff;
         SetFilePointer(f, 0, 0, FILE_BEGIN); d->size = 0;

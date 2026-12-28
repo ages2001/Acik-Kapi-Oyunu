@@ -1,3 +1,92 @@
+--- a/analyzer.c	2026-12-28 10:44:14.324457155 +0300
++++ b/analyzer.c	2026-12-28 10:44:14.382783172 +0300
+@@ -2500,6 +2500,39 @@
+     return mapped;
+ }
+ 
++/* RetroExtender: the table above names the Noto fonts alone and has nothing for
++ * arrows, mathematical and technical signs or emoji.  What it has no font for is
++ * looked for in the fonts that Windows and its programs bring for the purpose,
++ * and in RetroExtender's own (runtime/fonts), in this order. */
++static HRESULT fallback_map_present(const struct dwrite_fontfallback *fallback, IDWriteTextAnalysisSource *source,
++        UINT32 position, UINT32 length, DWRITE_FONT_WEIGHT weight, DWRITE_FONT_STYLE style,
++        DWRITE_FONT_STRETCH stretch, IDWriteFont **ret_font, UINT32 *ret_length)
++{
++    static const WCHAR *const families[] =
++    {
++        L"Segoe UI Symbol", L"DejaVu Sans", L"Lucida Sans Unicode", L"Tahoma",
++        L"Meiryo", L"MS Gothic", L"Microsoft YaHei", L"SimSun", L"Microsoft JhengHei", L"PMingLiU", L"Malgun Gothic", L"Gulim",
++        L"WenQuanYi Zen Hei", L"Arial Unicode MS", L"FreeSerif", L"Cambria Math", L"Segoe UI Emoji",
++    };
++    IDWriteFont3 *font;
++    UINT32 i, mapped;
++
++    for (i = 0; i < ARRAY_SIZE(families); ++i)
++    {
++        if (FAILED(create_matching_font(fallback->systemcollection, families[i], weight, style, stretch,
++                &IID_IDWriteFont3, (void **)&font)))
++            continue;
++        if ((mapped = fallback_font_get_supported_length(font, source, position, length)))
++        {
++            *ret_font = (IDWriteFont *)font;
++            *ret_length = mapped;
++            return S_OK;
++        }
++        IDWriteFont3_Release(font);
++    }
++    return S_FALSE;
++}
++
+ static HRESULT fallback_map_characters(const struct dwrite_fontfallback *fallback, IDWriteTextAnalysisSource *source,
+         UINT32 position, UINT32 text_length, DWRITE_FONT_WEIGHT weight, DWRITE_FONT_STYLE style,
+         DWRITE_FONT_STRETCH stretch, IDWriteFont **ret_font, UINT32 *ret_length, float *scale)
+@@ -2509,7 +2542,7 @@
+     const struct fallback_data *data;
+     const WCHAR *locale_name = NULL;
+     struct fallback_locale *locale;
+-    UINT32 i, length = 0, mapped;
++    UINT32 i, length = 0, mapped, supported;
+     IDWriteFont3 *font;
+     HRESULT hr;
+ 
+@@ -2541,6 +2574,10 @@
+ 
+     if (!mapping)
+     {
++        if (data == &system_fallback && fallback_map_present(fallback, source, position, mapped, weight, style, stretch,
++                ret_font, ret_length) == S_OK)
++            return S_OK;
++
+         *ret_font = NULL;
+         *ret_length = mapped;
+ 
+@@ -2553,20 +2590,24 @@
+         if (SUCCEEDED(create_matching_font(mapping->collection ? mapping->collection : fallback->systemcollection,
+                 mapping->families[i], weight, style, stretch, &IID_IDWriteFont3, (void **)&font)))
+         {
+-            if (!(mapped = fallback_font_get_supported_length(font, source, position, mapped)))
++            if (!(supported = fallback_font_get_supported_length(font, source, position, mapped)))
+             {
+                 IDWriteFont3_Release(font);
+                 continue;
+             }
+ 
+             *ret_font = (IDWriteFont *)font;
+-            *ret_length = mapped;
++            *ret_length = supported;
+             *scale = mapping->scale;
+ 
+             return S_OK;
+         }
+     }
+ 
++    if (data == &system_fallback && fallback_map_present(fallback, source, position, mapped, weight, style, stretch,
++            ret_font, ret_length) == S_OK)
++        return S_OK;
++
+     /* Mapping was found, but either font couldn't be created or there's no font that supports given input. */
+     *ret_font = NULL;
+     *ret_length = length;
 diff -ruN a/font.c b/font.c
 --- a/font.c	2026-12-23 22:36:16.557944448 +0300
 +++ b/font.c	2026-12-23 22:36:16.622064458 +0300
