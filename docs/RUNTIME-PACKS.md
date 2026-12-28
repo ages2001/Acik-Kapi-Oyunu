@@ -29,16 +29,31 @@ and not supported as packs.
 
 ## OPENGL32: two Mesas
 
+Every system before Windows Vista whose display driver brings no OpenGL of its
+own (an ICD, or an MCD) gets RetroExtender's. Nothing is replaced: where the
+system has an OPENGL32.DLL, ours stands beside the program as RXOPENGL.DLL.
+
 `runtime/rosrt/opengl32.dll` (`tools/mkgl.sh`, 3 MB) is Mesa 8.0.5's software
-OpenGL 2.1 with RetroExtender's own triangle rasteriser (`src/opengl`); a
-program that imports OPENGL32.DLL gets it where the system has none. When a
-program asks `wglCreateContextAttribsARB` for version 3 or later, it loads
-`REXGL3.DLL` and `REXGAL3.DLL` (`tools/mkgl3.sh`, 18 MB): Mesa 24.3.3 with the
-softpipe driver, OpenGL 3.3, core profile included. Both can be in use in one
-process. The second set is fetched at package time from MSYS2's repository and
-is not part of this one. softpipe interprets shaders: about two million pixels
-a second on a 2 GHz processor, which is enough to run a program that insists
-on OpenGL 3.2, not to play with it.
+OpenGL 2.1 with RetroExtender's own triangle rasteriser (`src/opengl`).
+`REXGL3.DLL`, `REXGAL3.DLL` and `REXGLA.DLL` (`tools/mkgl3.sh`, 45 MB) are Mesa
+24.3.3 with the driver llvmpipe: OpenGL 4.5, core and compatibility profile,
+shaders made into machine code. They are fetched at package time from the
+mesa-dist-win project and are not part of this repository.
+
+- A processor with SSE2, a system that keeps its registers (WINSIMD does that
+  for old Windows) and 120 MB of memory: every context comes from the second
+  set, as a display driver gives its highest version to a plain
+  `wglCreateContext`.
+- Otherwise the second set is loaded only when a program asks
+  `wglCreateContextAttribsARB` for version 3 or later; without SSE2 it
+  interprets shaders (OpenGL 3.3) and is slow.
+- `REX_OPENGL=2` or `4` in a description's `Env=` line decides for one program.
+- Programs made before 2008 are told only the extensions of their time; some
+  copy the list into a small buffer.
+
+All of it is drawn by the processor. Programs that need a 3-D card start and
+draw correctly, they do not become fast. Seen: FurMark 1.39.4 on NT 3.51.
+x64 programs have a 64-bit build of the same (`tools/mkgl64.sh`).
 
 ## REXDW: DirectWrite
 

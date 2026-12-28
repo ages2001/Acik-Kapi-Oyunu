@@ -59,8 +59,22 @@ Consortium; its initial development was done by ages2001.
 - Program Manager showed the MS-DOS icon for "RetroExtender Compatibility" on displays with
   many colours.
 
+- **NT 3.51: set-ups made with Inno Setup 6.7 crashed, or came up without texts and buttons** (FurMark 1.39.4): the system
+  answered "with masks" for every picture of 16 and 32 bits (Delphi drew the same place for ever), its edit field cannot be
+  told "the whole field" (EM_SETRECT), its NTDLL has no 64-bit shifts, and its older RichEdit was taken for the newer one.
+- NT 3.x: push buttons with a text of several lines (BS_MULTILINE).
+- NT 3.5 to 4.0 on 16 colours: photographs a program loads are mixed from the colours there are.
+- NT 4.0: the list of displays (EnumDisplayDevices) and folder links. Java 8u513's own set-up, Swing and the Java Control Panel.
+- Windows 95, 98, ME: MoveFileEx, by name and without losing the target when the move fails.
+- NT 3.1: programs larger than 256 MB; InstallShield 6's uninstaller; links in programs open with the registered browser.
+- A drive that is too full to prepare a program is named in a message.
+
 ### Added
 
+- **OpenGL 4.5** (Mesa 24.3.3, llvmpipe) on every system before Vista whose display driver has none of its own, for programs
+  that ask for an old version, too, when the processor has SSE2. docs/RUNTIME-PACKS.md. For x64 programs as well.
+- **Drivers of x64 programs** run in a host of their own on 32-bit Windows (HWMonitor x64 with its driver, Windows XP);
+  docs/REX64.md says what cannot work that way.
 - **x64 programs on 32-bit Windows (REX64)**: directly on the processor when it has x64, by an interpreter when it has not. No HAL
   or kernel is changed. docs/REX64.md says what was seen on which system, HAL and number of processors, and what is missing.
 - **RetroExtender's Windows Installer on Windows 2000 and XP** for packages newer than the system's own can open.
