@@ -49,9 +49,10 @@ def start(n, cdisk, extra=()):
     if os.path.exists(D + '/q.sock'): os.unlink(D + '/q.sock')
     if not os.path.exists(D + '/job.raw'): open(D + '/job.raw', 'wb').truncate(48 << 20)
     cmd = [os.environ.get('VX_QEMU', '/home/claude/vm/x64/qemu/run64.sh' if os.path.exists('/home/claude/vm/x64/qemu/run64.sh') else '/opt/qemu-fpu/run64.sh'), '-M', 'pc', '-accel', 'tcg,thread=%s,tb-size=%s' % (os.environ.get('VX_THREAD', 'multi'), os.environ.get('VX_TB', '64')) if os.environ.get('VX_SMP') else 'tcg,tb-size=' + os.environ.get('VX_TB', '64'), '-m', os.environ.get('VX_MEM', str(c['mem'])), '-cpu', os.environ.get('VX_CPU', c['cpu']), '-smp', os.environ.get('VX_SMP', '1'), '-vga', os.environ.get('VX_VGA', 'std'), '-display', 'none', '-rtc', 'base=localtime' + (',driftfix=slew' if os.environ.get('VX_SMP') else ''), '-nic', nic(),
-           '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe,aio=io_uring' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe,aio=io_uring' % (D, 2 if c.get('d') else 1),
+           '-qmp', 'unix:%s/q.sock,server,nowait' % D, '-drive', 'file=%s,format=qcow2,if=ide,index=0,cache=unsafe' % cdisk, '-drive', 'file=%s/job.raw,format=raw,if=ide,index=%d,cache=unsafe' % (D, 2 if c.get('d') else 1),
            '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
-    if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe,aio=io_uring' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
+    if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
+    if '/opt/qemu-fpu/' in cmd[0]: cmd = [x + ',aio=io_uring' if x.endswith('cache=unsafe') else x for x in cmd]      # (faster; not every build of QEMU has it)
     subprocess.Popen(cmd, stdout=open(D + '/qemu.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     t = time.time()
     while not os.path.exists(D + '/q.sock') and time.time() - t < 20: time.sleep(0.1)

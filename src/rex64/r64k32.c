@@ -218,6 +218,11 @@ SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = 
 SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
 SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
 SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
+SYS(ReadDirectoryChangesW)
+{
+    u64 ovarg = ARG(c, 6); static BOOL (WINAPI *p)(HANDLE, void*, DWORD, BOOL, DWORD, DWORD*, OVERLAPPED*, void*); if (!p) p = k32("ReadDirectoryChangesW"); if (!p || ARG(c, 7)) { if (p) trace("ReadDirectoryChangesW with a function at its end: refused"); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    IO(p((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4), PA(DWORD, 5), ov, 0));
+}
 SYS(LockFileEx) { u64 ovarg = ARG(c, 5); typedef BOOL (WINAPI *P)(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED*); P p = (P)k32("LockFileEx"); if (!p) { u8 *o = PA(u8, 5); BOOL r = LockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 3), (u32)ARG(c, 4)); LE(GetLastError()); RET(r); return; } IO(p((HANDLE)A32(0), (u32)ARG(c, 1), 0, (u32)ARG(c, 3), (u32)ARG(c, 4), ov)); }
 SYS(UnlockFileEx) { u64 ovarg = ARG(c, 4); u8 *o = PA(u8, 4); BOOL r = UnlockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 2), (u32)ARG(c, 3)); (void)ovarg; LE(GetLastError()); RET(r); }
 SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0), ov)); }
