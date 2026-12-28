@@ -34,7 +34,7 @@
 static FARPROC p19(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 /* the host's function, never REXSHIM's own */

@@ -60,7 +60,7 @@ DWORD WINAPI rex_GetShortPathNameW(LPCWSTR, LPWSTR, DWORD);
 static FARPROC host141(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 #define SH141(fn) host141("SHELL32.DLL", fn)

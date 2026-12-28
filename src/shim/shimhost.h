@@ -168,4 +168,5 @@ HANDLE rexsh_prop_remove(HWND h, LPCSTR k);
 #define RemovePropA rexsh_prop_remove
 #endif
 
+HMODULE rexsh_host_lib(const char *dll);                         /* shimapi4.c: a DLL of the system, "not there" remembered */
 #endif
