@@ -753,6 +753,11 @@ REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 {
     WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
     if (WIDE26(ws, s) && (!d || WIDE26(wd, d))) return rex_MoveFileExW(ws, d ? wd : NULL, fl);
+    /* Windows 9x has a stub under this name ("not implemented", 120: Java 8's set-up); the wide one is REXUNI's there and does it */
+    if (is9x_26()) {
+        if (!s || !MultiByteToWideChar(CP_ACP, 0, s, -1, ws, MAX_PATH * 2) || (d && !MultiByteToWideChar(CP_ACP, 0, d, -1, wd, MAX_PATH * 2))) { SetLastError(ERROR_PATH_NOT_FOUND); return FALSE; }
+        return MoveFileExW(ws, d ? wd : NULL, fl);
+    }
     { char k[MAX_PATH]; PA(a, s); NA(b, d); return MoveFileExA(a_, (fl & 5) == 1 && keep26a(b_, k, MAX_PATH) ? k : b_, fl); }
 }
 REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
