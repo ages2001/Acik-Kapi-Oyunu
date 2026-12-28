@@ -867,9 +867,34 @@ static LPCWSTR sys16n(LPCWSTR f, WCHAR *b)
     for (k = 0; k < 3; k++) if (!lstrcmpiW(p, n16[k])) { lstrcpyW(b, s); lstrcatW(b, L"\\"); lstrcatW(b, n32[k]); return b; }
     return NULL;
 }
+/* The version of a C runtime that RetroExtender itself hands to programs (REXAPPS\\REX\\VCRT: UCRTBASE,
+ * VCRUNTIME140, MSVCP140 ...) and the system has not, asked for by its name alone or in the system folder.
+ * (Measured: Python 3.15's set-up asks for "ucrtbase.dll", wants 10.0.10137 or later, and otherwise
+ * fetches ucrt.msi from the internet.) */
+static LPCWSTR vcrt90(LPCWSTR f, WCHAR *b)
+{
+    WCHAR sd[MAX_PATH]; char a[MAX_PATH]; LPCWSTR p = f; int k, n; DWORD e = GetLastError();
+    if (!f) return NULL;
+    for (k = 0; f[k]; k++) if (f[k] == '\\' || f[k] == '/' || f[k] == ':') p = f + k + 1;
+    if (p != f) {
+        n = (int)GetSystemDirectoryW(sd, MAX_PATH);
+        if (n <= 0 || p - f != n + 1) return NULL;
+        for (k = 0; k < n; k++) if (CharUpperW((LPWSTR)(ULONG_PTR)f[k]) != CharUpperW((LPWSTR)(ULONG_PTR)sd[k])) return NULL;
+    }
+    n = lstrlenW(p); if (n < 5 || n > 24 || lstrcmpiW(p + n - 4, L".dll")) return NULL;
+    k = (int)GetEnvironmentVariableA("REX_LDR", a, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH - 40) return NULL;
+    while (k > 0 && a[k - 1] != '\\') k--;
+    lstrcpyA(a + k, "VCRT\\"); k += 5;
+    if (!WideCharToMultiByte(CP_ACP, 0, p, -1, a + k, MAX_PATH - k, NULL, NULL) || GetFileAttributesA(a) == 0xFFFFFFFFUL || !MultiByteToWideChar(CP_ACP, 0, a, -1, b, MAX_PATH)) b = NULL;
+    else rexsh_trace("version of a runtime DLL", a, 0, 0);
+    SetLastError(e);
+    return b;
+}
 static LPCWSTR sys16w(LPCWSTR f, WCHAR *b)
 {
     if (!nt31_90() && vsys90(f, b, MAX_PATH)) return b;        /* (NT 3.1: rexsh_lfn has done it) */
+    if (vcrt90(f, b)) return b;
     if ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) != 3) return NULL;
     return sys16n(f, b);
 }
