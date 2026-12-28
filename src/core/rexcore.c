@@ -2418,11 +2418,11 @@ typedef struct { HANDLE proc, par; DWORD pid; HWND found; } FRONT1;
 static BOOL CALLBACK front_enum1(HWND w, LPARAM l)
 {
     FRONT1 *f = (FRONT1 *)l; DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
+    pid = rexl_window_pid(w);
     if (pid == f->pid && IsWindowVisible(w) && !GetParent(w)) { f->found = w; return FALSE; }
     return TRUE;
 }
-static int front_ours(const FRONT1 *f) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == f->pid; }
+static int front_ours(const FRONT1 *f) { HWND w = GetForegroundWindow(); return w && rexl_window_pid(w) == f->pid; }
 /* 1: the program is over or the user has gone on to something else */
 static int front_first(FRONT1 *f)
 {

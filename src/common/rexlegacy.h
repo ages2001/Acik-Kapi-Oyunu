@@ -122,6 +122,15 @@ static FARPROC rexl_proc(const char *dll, const char *fn)       /* the last erro
     return f;
 }
 
+/* GetWindowThreadProcessId for what is asked again and again.  NT 3.51 has windows whose thread it tells and whose process it cannot:
+ * USER32 meets an access violation of its own, handled, that every debugger and Dr. Watson shows.  Each of them is asked once. */
+static DWORD rexl_window_pid(HWND w)
+{
+    static HWND bad[8]; static int n; DWORD pid = 0; int i;
+    for (i = 0; i < 8; i++) if (w && bad[i] == w) return 0;
+    if (w && GetWindowThreadProcessId(w, &pid) && !pid) { bad[n & 7] = w; n++; }
+    return pid;
+}
 static void rexl_disable_thread_calls(HINSTANCE h)
 {
     typedef BOOL (WINAPI *PFN)(HMODULE);

@@ -1276,7 +1276,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_ini *pkg;
     rex_tier_t tier; rex_shell_t shell;
     char buf[1024];
-    int longnames, fw = 0, pages, back = 0;
+    int longnames, fw = 0, pages, back = 0, there = 0;
     (void)prev; (void)show; (void)inst;
 
     self_path(self);
@@ -1382,8 +1382,24 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
     if (patchone[0]) pages = 0;
+    if (pages) {                                      /* there already?  the folder it was put in, or would be put in */
+        char d[MAX_PATH], t[96]; int r; HKEY k; DWORD cb = sizeof d, ty = 0;
+        rex_strlcpy(d, instdir, MAX_PATH);
+        if (!d[0]) {
+            wsprintfA(buf, "%s%s", REGBASE, appId);
+            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, buf, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+                if (RegQueryValueExA(k, "InstallLocation", NULL, &ty, (BYTE *)d, &cb) != ERROR_SUCCESS || ty != REG_SZ) d[0] = 0;
+                RegCloseKey(k);
+            }
+        }
+        if (!d[0]) { GetWindowsDirectoryA(d, MAX_PATH); wsprintfA(d + 3, "REXAPPS\\%s", appId); }
+        wsprintfA(t, "%.70s - Setup", name);
+        r = GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
+        if (r != 1) { wiz_close(); rex_ini_free(pkg); return r ? 0 : 8; }
+        {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH); if (GetFileAttributesA(lg) != 0xFFFFFFFFUL) { there = wiz.w != NULL; if (!instdir[0]) rex_strlcpy(instdir, d, MAX_PATH); } }
+    }
 again:
-    if (pages && !pg_first(srcdir, name, ver, back)) { wiz_close(); rex_ini_free(pkg); return 8; }
+    if (pages && !pg_first(srcdir, name, ver, back | there)) { wiz_close(); rex_ini_free(pkg); return 8; }
 
     /* Windows NT 3.1 only: the driver for long file names on FAT */
     if (tier == REX_TIER_NT31 && !patchone[0] && !back) fw = fatwin_step(srcdir, name, has_flag(cmdline, "/FATWIN"));
