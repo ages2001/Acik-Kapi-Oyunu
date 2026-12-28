@@ -2049,6 +2049,32 @@ static int sys_gone(const char *dir, const char *q, const char *dep)
     ldr_trace("REXLDR: the system no longer has this DLL, its copy is removed", dep, 0, 0);
     return 1;
 }
+/* The system folder's DLL is another one than the copy beside the program was made from: SHADOW\_REX\ has that one, or
+ * <name>.DSY its size and time.  "Newer than the DLL" is no answer: a set-up's files bear the day they were built (measured on
+ * NT 3.1: Edgeport 3.60 brings USBTRAY.EXE and USBSHARE.DLL of 2006, the copy of the 4.06 DLL stayed beside the new
+ * program - "Failed to retrieve information on Root Hub instance ()"). */
+static int sys_other(const char *s, const char *dir, const char *name)
+{
+    WIN32_FIND_DATAA a, b; HANDLE h; char bd[MAX_PATH], bk[MAX_PATH], m[MAX_PATH]; DWORD w[3], n = 0;
+    h = FindFirstFileA(s, &a); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h);
+    rex_path_join(dir, "_REX", bd, MAX_PATH); rex_path_join(bd, name, bk, MAX_PATH);
+    h = FindFirstFileA(bk, &b);
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    else {
+        sys_mark(dir, name, m); if (!m[0]) return 0;
+        h = CreateFileA(m, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+        if (!ReadFile(h, w, sizeof w, &n, NULL)) n = 0;
+        CloseHandle(h);
+        if (n != sizeof w) return 0;                               /* (made by an earlier RetroExtender: not known) */
+        b.nFileSizeLow = w[0]; b.ftLastWriteTime.dwLowDateTime = w[1]; b.ftLastWriteTime.dwHighDateTime = w[2];
+    }
+    if (rexl_same_file(&a, &b)) return 0;
+    ldr_trace("REXLDR: the system folder has another DLL than its copy was made from", s, 0, 0);
+    SetFileAttributesA(bk, FILE_ATTRIBUTE_NORMAL); DeleteFileA(bk);
+    rex_path_join(dir, name, m, MAX_PATH); free_busy(m, bd);
+    return 1;
+}
 static int prep_sysdll(const char *instdir, const char *dir, const char *name, const char *as, rex_tier_t tier, int is9x)
 {
     char s[MAX_PATH], d[MAX_PATH], sd[MAX_PATH], err[200]; int rc;
@@ -2056,7 +2082,7 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
     rex_path_join(sd, name, s, MAX_PATH);
     rex_path_join(dir, as ? as : name, d, MAX_PATH);
     if (GetFileAttributesA(s) == 0xFFFFFFFFUL) return 0;
-    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir)))) {
+    if (GetFileAttributesA(d) != 0xFFFFFFFFUL && (!has_rex_section(d) || (file_newer(d, s) && !older_than_shim(d, instdir) && (as || !sys_other(s, dir, name))))) {
         if (has_rex_section(d)) deploy_rex(instdir, dir, is9x);        /* (REX's own DLLs beside it follow every update: a .NET program has nothing else to renew) */
         return 1;
     }
@@ -2070,7 +2096,11 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
     if (!as) {
         char m[MAX_PATH]; HANDLE t; sys_mark(dir, name, m);
         t = m[0] ? CreateFileA(m, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
-        if (t != INVALID_HANDLE_VALUE) CloseHandle(t);
+        if (t != INVALID_HANDLE_VALUE) {
+            WIN32_FIND_DATAA fd; HANDLE h = FindFirstFileA(s, &fd); DWORD w[3], n;       /* which one it was made from (sys_other) */
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); w[0] = fd.nFileSizeLow; w[1] = fd.ftLastWriteTime.dwLowDateTime; w[2] = fd.ftLastWriteTime.dwHighDateTime; WriteFile(t, w, sizeof w, &n, NULL); }
+            CloseHandle(t);
+        }
     }
     {   HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (t != INVALID_HANDLE_VALUE) {
@@ -2776,7 +2806,7 @@ static int shadow_file(const char *instdir, const char *arg)
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h);
             if (rexl_same_file(&a, &b) && GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
-                if (!older_than_shim(copy, instdir)) return 0;           /* up to date */
+                if (!older_than_shim(copy, instdir)) { prep_deps(instdir, copy, copy, sd); return 0; }      /* up to date */
                 r = prep_inplace(instdir, copy); ldr_trace("REXLDR /SHADOW: renewed for this REX", copy, (DWORD)r, 0);
                 return r <= 1 ? 0 : r;
             }

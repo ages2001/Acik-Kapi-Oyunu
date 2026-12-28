@@ -4199,6 +4199,22 @@ static const char *winshadow2_a(const char *name, char *out, int force)
     if (!have) return name;
     if (has_dir_a(name)) { if (!GetFullPathNameA(name, MAX_PATH, full, &fp)) return name; }
     else if (!SearchPathA(NULL, name, ".dll", MAX_PATH, full, &fp)) { SetLastError(e); return name; }
+    n = lstrlenA(sd);
+    if (!rexl_strnicmp(full, sd, n) && full[n] == '\\' && !strchr(full + n + 1, '\\')) {
+        /* a program that runs from SHADOW finds the copy itself: still made from the file the Windows folder has now?
+         * (USBTRAY.EXE of Edgeport 3.60 got the USBSHARE.DLL of 4.06) */
+        char b[MAX_PATH]; int k;
+        lstrcpyA(b, full + n + 1);
+        for (k = 0; k < 2; k++) {
+            int l = (int)(k ? GetWindowsDirectoryA(win, MAX_PATH) : GetSystemDirectoryA(win, MAX_PATH));
+            if (l <= 0 || l + lstrlenA(b) + 2 >= MAX_PATH) continue;
+            if (win[l - 1] != '\\') lstrcatA(win, "\\");
+            lstrcatA(win, b);
+            if (GetFileAttributesA(win) != 0xFFFFFFFFUL) break;
+        }
+        if (k == 2 || GetModuleHandleA(b) || !other_orig(win, sd)) { SetLastError(e); return name; }
+        lstrcpyA(full, win);
+    }
     if (!rexl_windows_file(full)) return name;            /* a program's: prepared in place */
     if (lstrlenA(sd) + lstrlenA(rex_basename(full)) + 2 >= MAX_PATH) return name;
     lstrcpyA(out, sd); lstrcatA(out, "\\"); lstrcatA(out, rex_basename(full));
