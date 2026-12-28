@@ -1,9 +1,4 @@
 #!/bin/bash
-# wc31.sh FILE.C [OUT.EXE] : console test program for NT 3.1 (Open Watcom, subsystem 3.10)
+# wc31.sh SRC.C OUT.EXE : a small window program for NT 3.1 and later (Open Watcom, version 3.10, linear)
 export WATCOM=/opt/watcom PATH=/opt/watcom/binl64:$PATH INCLUDE=/opt/watcom/h:/opt/watcom/h/nt
-o=${2:-$(basename "${1%.*}").EXE}; wcl386 -q -bt=nt -l=nt -fe="$o" "$1" advapi32.lib user32.lib gdi32.lib 2>&1 | grep -v "^$" | head -20
-python3 -I - "$o" <<'PY'
-import sys,struct
-f=open(sys.argv[1],'r+b'); d=f.read(); pe=struct.unpack_from('<I',d,0x3c)[0]
-f.seek(pe+24+48); f.write(struct.pack('<HH',3,10)); f.close()
-PY
+T=$(mktemp -d); wcc386 -bt=nt -q -s -fo=$T/a.obj "$1" && wlink op quiet sys nt_win op nodefaultlibs runtime windows=3.10 name "$2" file $T/a.obj libpath /opt/watcom/lib386/nt libpath /opt/watcom/lib386 library kernel32,user32,gdi32,clib3r ; r=$?; rm -r $T; exit $r

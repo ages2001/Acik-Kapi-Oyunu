@@ -247,3 +247,82 @@ Commits 3c8930d8, e910c3fe, bc6e3324 (merge), and the one of 22:20.
 - **CLB.EXE on 98**: 1-29 right, 30 and 31 gave the brush instead of the number -> mended in rexuni8.c, to be seen again. 95, NT 4.0, 2000 to come.
 - **Windows 7's games** (order 3): all nine are unpacked from Microsoft's evaluation ISO (97 MB, /home/claude/dl/w7games; 79 MB read by ranges in 5 s, wimr.py). Each asks SLC.DLL `SLGetWindowsInformationDWORD("Shell-InBoxGames-<name>-EnableGame")` and ends when Windows' licensing service does not say 1 (FreeCell.exe 0102f197). That is a licence check: no answer is made up for it, so they stop there. REXSHIM's stand-in for that function takes the wrong number of arguments (mingw's import library is wrong): to be mended, it has to fail cleanly.
 Next: the task list on 98, then the games and 2000's programs there, 7-Zip and Notepad++ once on 98 and NT 4.0 (new OLE32), CLB on 95 / NT 4.0 / 2000, Internet Games' /RegServer.
+
+## 28 Dec, 03:00 - three tasks of the coordinator (bugs of 1.0-prerelease1)
+- **REXPKG.INI (2000)**: done, seen on 2000 SP4: EXE alone in a folder -> clear message; bin\x86\REXSETUP.EXE on a read-only CD -> finds SETUP\, installs to the end; path with blanks and no quotation marks; folder with Cyrillic letters. Not seen: UNC path, a path near 260 letters.
+- **FATWIN (NT 3.1)**: done, seen: question, No -> list of what will not work; Yes -> installed, restart, long names written and listed, 7-Zip (new) and HxD (installed before) run; with FATWIN there and with FATNT there no question, driver file untouched; /S alone nothing, /S /FATWIN installs. Pictures 85 - 88.
+- **Firefox 13.0.1**: 98: text everywhere, both search boxes, menus, About (89, 90). 95: the same (91), after two more repairs (pipe listen, folder numbers). All at 16 colours; not seen in high colour.
+- wk-me 2acd7f8e merged.
+- 03:20: wk-me a8be4aa3 merged, full build with x64, verify_build 2 problems (EDGETST, ICNTEST as ever), checkconv 0. Firefox 13 on 98 seen again with this build (92); the merged Setup seen on 2000 (from bin\x86 to the end) and on NT 3.1 (question). Those two were with 2acd7f8e, before a8be4aa3.
+- Firefox's set-up on 95: with a nearly full disk it leaves no desktop icon (no fault of REX); with room both icons are there.
+
+## 28 Dec, 04:35 - second list
+- **(1a) GoldWave 5.70**: done. Installed and a WAV opened on 2000 (93), NT 4.0 (94, 95), NT 3.1 (96). Eight generic faults repaired (commits 14e6e48c .. ). No sound card in these VMs: playing not tried. At 16 colours on NT 4.0 the pale pictures of disabled buttons lose their shape (nearest colour, no dithering there).
+- **(1b) Pianoteq 6.7.3**: its graphical fault is repaired, but seen only with a probe (src/test/shadewin.c) that draws shadow windows as JUCE does: the tester's black strips and stale corners were there with the old build on NT 4.0 and are gone with the new one (97; also clean on NT 3.1). Pianoteq itself not run: its maker only offers 9.x. Not seen on NT 3.51 (no guest of my own). Normal layered windows unharmed (lyrtst: 0 wrong).
+- **(1c) Steam on XP / REXNET rule (coordinator's addition), in work, 05:55**: cause measured with the real chains of Steam's servers: XP's CRYPT32 refuses all of them (ECDSA: 80096004; RSA up to Let's Encrypt's root: 800b0109). Two repairs: (a) batch 384: a second, complete check by REXNET when the system says "signature / root / chain" (old programs too), (b) batch 385: programs of today get WININET, WINHTTP, URLMON's downloads, CRYPT32 and SChannel from REXNET.DLL as one group, decided once per process (`Network=rex|system` in the profile forces it). Seen on XP: HSTEST 200 over TLS 1.2 / 1.3, expired, wrong host, self-signed refused (98-xp-hstest-rexnet.txt). Not yet: Steam itself, 2000, NT 4.0 + IE 3, Internet Explorer, an old program, the page's switch, docs/NETWORK.md.
+- My mistake at 04:51: "deploy" wrote into vm/nt/xp/xp.raw while the x64 worker's overlays were built on it (told to the coordinator at once). ntvm.py refuses now when an overlay depends on the disk; my XP is an overlay of its own (vm/os/xps).
+- **(1c) Steam on XP, 09:05**: the tester's "Could not connect" has several causes, all found by measuring and repaired in the common layer:
+  1. certificates (above); 2. `SetFileCompletionNotificationModes` was there and could only say no: Steam went over to Vista's completion ports and not one packet left the machine; 3. `WSASocket` with WSA_FLAG_NO_HANDLE_INHERIT refused by XP; 4. `FindFirstFileEx` with Windows 7's flags refused: the update was "installed" without a file and loaded again for ever; 5. prepared files shown with REX's size and content (stat, read, folder lists): Steam repaired itself at each start; 6. pipes with an integrity level refused; 7. 64-bit helper programs were prepared on a 32-bit system; 8. the original of another program with a similar short name was taken.
+  Seen: the official installer to the end, the update over TLS (3 x 200 MB, 100-xp-steam-downloads.png), installation, Valve's own client for old systems (steam_client_legacy_win32, 7 Nov 2024) starts and passes its self-check. **Not seen: the login page.** steamwebhelper (Chromium) does not come up ("Steamwebhelper is not responding"); the first reason was my guest's Pentium III without SSE2, with SSE2 it starts and still fails, not yet looked into. So the connection to Steam's connection servers itself (after the login page) is not seen either.
+  Test network: no DNS (names in the guest's hosts file), plain http is refused by the proxy (Steam's own connectivity test says "failed" there).
+  Steam's crash reporter sent one dump (300 KB, test guest only) to crash.steampowered.com before I kept that back in my relay.
+
+### (2) Java 8 (8u513, Oracle's own installer), Windows 2000: DONE, 28 Dec 12:20
+Seen on the VM: every page of the set-up to "You have successfully installed Java" (102, 103, 104), `java -version` 1.8.0_513,
+a Swing window with drawing, menu and Turkish letters (105), removal by Add/Remove Programs (106).  Repaired on the way:
+- batch 387 CSIDL_*X86 on 32-bit 2000/XP; batch 388 RetroExtender's web browser control for programs of today (system's MSHTML < 6, SSE2)
+- RetroExtender's Windows Installer (RXMSI.DLL) for programs of today where the system's is < 3.0
+- CreateProcessAsUserW without a token (2000/XP): the custom action server was never started, waited for ever
+- ConvertStringSidToSid: "BA" and later names on 2000/XP; batch 389 FDICopy without a path
+- msi.patch: each opening of a cabinet has its own position (Windows' CABINET.DLL opens it twice); server that does not start = error;
+  disk full while unpacking is an error, not a crash
+- Add/Remove Programs of 2000/XP asks the system's own Installer: such products get an entry "{...}.REX" with commands that work
+Remains after removal: an empty jre1.8.0_513\bin.  Java's own icon in the list: a generic one (not looked into).
+Not seen: XP.  Next: Java on NT 4.0 and 98; Steam's login page.
+w95.raw is packed: cd /home/claude/vm/os; zstd -d w95.raw.zst && fallocate -d w95.raw
+2000's and other disks of mine may be packed: bash /tmp/os/pack.sh -u RAW unpacks (…raw.zst, …raw.sha; zstd -d)
+
+### (1c) Steam on XP, 28 Dec 14:05: three more causes repaired, login window still NOT seen
+- steamwebhelper ended in 1 s each time: REX asked CRYPT32 for SHA-256 before the loader had started CRYPT32 -> looked for in the image (rexfix.h)
+- Chromium 126's crash reporter: CreateNamedPipe refused (1314) because of an EMPTY audit list (XP's BuildSecurityDescriptor) -> shimapi194.c, probe PIPELBL 0 wrong
+- "GPU process launch failed: error_code=53" = Chromium's sandbox -> programs that import libcef.dll get packages\CHROMIUM (switches), all CEF programs
+Seen in the logs: browser, GPU (software), network and storage processes run, TLS works, "SP Shared JS Context" made, Steam says BrowserReady, SetLoginState: WelcomeDialog.
+Open: no window yet; the renderer process is launched but not in the process list.  Valve's own decoder test (winh264.dll) faults without Media Foundation:
+XP shows "Steam Client WebHelper has encountered a problem" for it (Valve's null pointer; harmless).  512 MB is little for it (page file +500 MB).
+Continue: pack.sh -u /home/claude/vm/os/xps/xps.qcow2, boot net, /tmp/os/ch/AE.BAT, trace with an argument (steam.exe restarts itself without REX_TRACE otherwise).
+
+### (2) Java 8 (8u513), Windows NT 4.0 SP1: DONE, 28 Dec 15:45
+Seen: set-up to "You have successfully installed Java" (107), java -version, Swing window with menu (108; 16-colour VGA screen, hence the coarse colours), Java Control Panel, page General (109).
+Repaired: EnumDisplayDevices of NT 4.0 (three arguments, "ret 12"; gaps in its numbers; garbage behind StateFlags) - Gecko returned into nothing, probe EDDTST 0 wrong;
+junctions on NT 4.0 (shimjunc.c, path functions through rexfix.h), JUNCTEST 0 failures.  NT 4.0's C: is a 2 GB disk now (nt4.raw; the small one is nt4-small.raw.zst).
+CPU for the NT 4.0 guest: the default (coreduo,level=2); core2duo ends QEMU itself with an assertion.
+Not seen: removal on NT 4.0; Java Control Panel on 2000.
+
+### (2) Java 8 (8u513), Windows 98: NOT finished, 28 Dec 18:30
+Seen: Setup of RetroExtender on 98 (110, 111), Oracle's welcome page (112), installing (113), `java -version` = 1.8.0_513 in a console (114).
+Not seen: the set-up's last page, a Swing window, the Java Control Panel.
+Repaired on the way (each measured on the VM):
+- UCRT stat() failed for every file on 9x (CreateFileW with backup semantics) - probe UCSTAT
+- MSXML3 stream length on 9x; MSIEXEC on 9x is RetroExtender's; MoveFileExA on 9x
+- MSI: a helper program copied the whole 60 MB package first (70 to 200 s each time) - one reader beside the one writer now
+- MSI: second package in one process (removal, then installation) ended with 1603 (RPC endpoint is there already)
+- GetRandomRgn(SYSRGN) counts from the DC on 9x: Gecko pages did not repaint what was uncovered - batch 391, probe RGNTST (repair not yet seen in a page)
+- JAVAWS.EXE: Process32FirstW <-> REXUNI for ever, stack fault
+Open: the set-up takes everything back because "Java\latest\jre-1.8" (a junction) cannot be made on 98 (error 87); shimjunc.c has them for NT 3.x / 4.0 only.
+Known limit: 98 has no guard pages in a thread's stack: java.exe prints "Attempt to allocate stack guard pages failed" in its console.
+
+### Pale Moon on 98 (user's video, exception 406D1388): cause found, 28 Dec 18:55
+_except_handler3 of Visual C++ 2005 and later takes a frame for broken unless its table lies in MEM_IMAGE memory (9x says MEM_PRIVATE) and in a
+section that cannot be written to (REX opened all of .rdata for the import addresses).  Nothing was caught in any DLL built with /GS-, whatever the exception.
+Repaired: VirtualQuery (batch 391), rexpe.c opens the pages of the address table only.  Probe SEHTST: 98 before: ended at the first old frame; after: 0 wrong (3 runtimes, 6 threads).
+Seen after both repairs (28 Dec 19:40), maker's set-up of 35.1.1: 98 (window 117, About 118), Windows 95 RTM (window 119, About 120).
+Open: the close button of a tab has coloured dots around it (strong on 95, two dots on 98): memory not cleared, cause not known.
+Open: in the first start of a new profile on 98 no second window came (About, error console, Ctrl+N); after a restart all three did.  Not on 95.
+
+## List of 28 Dec, 20:15 (TASK5.md), new worker
+
+### 1. GitHub issue 1 (NT 4.0, Java AWT window ends after 3 s, call to address 0): DONE, 28 Dec 20:25
+- BEFORE: prerelease1's own files (D:\PRE1) on NT 4.0 SP1, a plain AWT window: ends with eip 0, thread AWT-Windows, WToolkit.eventLoop, DISPLAY_DEVICEW (cb 348h) zeroed on the stack - line by line as in the tester's log (modes WIN7 and XP).
+- AFTER: today's build, SP1: window stays open 140 s, button counts (121, 122); **SP6a** (Microsoft's own sp6i386.exe, signature's digest checked, installed on an overlay disk): window stays open, button counts (123), EDDTST 0 wrong.
+- Not tested: exactly 8u51 of Oracle and IE 6 (the tester's machine); the JRE here is 1.8.0_153 / _514 of Azul with the same call.
+- "Cannot find the file C:\Program" after the logon of my NT 4.0 guest: written by Java's own Control Panel (deploy.dll, Run entry without quotation marks), not by REX.

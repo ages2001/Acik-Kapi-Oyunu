@@ -60,8 +60,11 @@ def like(ref, box, mx, tol=0.02, every=2):
     from PIL import Image
     r = Image.open(os.path.join(REF, ref)).convert('RGB'); t0 = time.time()
     if box: r = r.crop(box)
+    r35 = None; b35 = {'logon31.png': (187, 126, 453, 224), 'off31.png': (171, 122, 468, 236)}.get(ref); f35 = os.path.join(REF, ref.replace('31', '35'))      # the same two screens of NT 3.51
+    if b35 and os.path.exists(f35): r35 = Image.open(f35).convert('RGB').crop(b35)
     while time.time() - t0 < mx:
         im = grab()
+        if r35 is not None and im is not None and im.size == (640, 480) and diff(im.crop(b35), r35) < 0.02: return time.time() - t0
         if im is not None and im.size != (640, 480) and box:                  # a larger screen (WINVBE): the logon box is in its middle, colours are a little different
             dx, dy = ((im.size[0] - 640) // 2, (im.size[1] - 480) // 2) if 'logon' in ref else (0, 0)
             if diff(im.crop((box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)), r) < max(tol * 4, 0.3): return time.time() - t0
@@ -91,7 +94,7 @@ def shutdown():
     print('off' if not running() else 'STILL RUNNING', '' if ok else '(the "safe to turn off" screen was not seen)')
 def deploy():
     need_off(); os.environ['TZ'] = 'Europe/Istanbul'
-    img, _ = disk('C:/'); b = REPO + '/bin/x86'; m = lambda s, d: subprocess.run(['mcopy', '-o', '-i', img, s, '::/REXAPPS/REX/' + d], check=True)
+    img, _ = disk('C:/'); b = REPO + '/bin/x86'; m = lambda s, d: subprocess.run(['mcopy', '-o', '-m', '-i', img, s, '::/REXAPPS/REX/' + d], check=True)
     for f in ('REXCORE.dll', 'REXSHIM.dll', 'REXLDR.exe', 'REXLDR.com', 'REXUNI.dll', 'REXK.SYS', 'REXRUND.exe', 'REXDX.dll', 'REXWRT.dll', 'REXNONE.exe'):
         if os.path.exists(b + '/' + f): m(b + '/' + f, f.upper())
     if os.path.exists(REPO + '/runtime/net/x86/REXNET.DLL'): m(REPO + '/runtime/net/x86/REXNET.DLL', 'REXNET.DLL')
@@ -104,7 +107,7 @@ def deploy():
     here = {n83.get(f.lower(), f.upper()) for f in os.listdir(r)}           # runtime DLLs REX no longer has
     for l in subprocess.run(['mdir', '-b', '-i', img, '::/REXAPPS/REX/ROSRT'], capture_output=True, text=True).stdout.split():
         g = l.split('/')[-1]
-        if g.upper().endswith(('.DLL', '.PEM')) and g.upper() not in here: subprocess.run(['mdel', '-i', img, '::/REXAPPS/REX/ROSRT/' + g], capture_output=True); print('gone from ROSRT:', g)
+        if g.upper().endswith(('.DLL', '.PEM')) and g.upper() not in here and not g.upper().startswith('REXG'): subprocess.run(['mdel', '-i', img, '::/REXAPPS/REX/ROSRT/' + g], capture_output=True); print('gone from ROSRT:', g)
     o = subprocess.run(['python3', REPO + '/tools/mkpkg.py', '--rosrt-ini', r], capture_output=True)
     if o.returncode == 0 and b'[copy]' in o.stdout:
         t = tempfile.NamedTemporaryFile(delete=False); t.write(o.stdout.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')); t.close(); m(t.name, 'ROSRT/ROSRT.INI'); os.unlink(t.name)
@@ -141,7 +144,7 @@ def boot(a):
     if 'nologon' in a: return
     t = like('logon31.png', (150, 150, 490, 330), 400, 0.03)
     if t is None: qmp('shot', VM + '/boot.png'); sys.exit('no logon screen after 400 s - see %s/boot.png' % VM)
-    qmp('key', 'ctrl-alt-delete', 'wait', 4, 'type', 'rex', 'wait', 1, 'key', 'ret')
+    qmp('key', 'ctrl-alt-delete', 'wait', int(os.environ.get('LOGONWAIT', '4')), 'type', 'rex', 'wait', 1, 'key', 'ret')
     t2 = like('desk31.png', (330, 245, 640, 262), 60, 0.12); settle(4, 60)
     if t2 is None: qmp('shot', VM + '/boot.png')
     print('booted: logon screen %.0f s, desktop %s' % (t, 'after %.0f s more' % t2 if t2 is not None else 'NOT SEEN - look at a screenshot'))

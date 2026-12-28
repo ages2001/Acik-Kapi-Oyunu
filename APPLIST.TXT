@@ -1,0 +1,97 @@
+RetroExtender (REX) - everything on the list, with its state
+by the Retro Driver Consortium (initial development: ages2001)
+State of: 2026-12-28, 14:40
+
+SEEN  = seen working in a virtual machine (QEMU) on the systems named; not
+        necessarily with the build of today, and not on a real computer yet
+PART  = starts or installs, something is still missing (said behind it)
+NOW   = somebody works on it today
+OPEN  = not tried yet, or not working yet
+Systems: 31 = NT 3.1, 351 = NT 3.51, 95, 98, N4 = NT 4.0, 2K = 2000, XP
+
+FILES AND DISCS
+  SEEN  7-Zip (31, 351, 95), WinRAR, PeaZip, UltraISO, ImDisk (31)
+  SEEN  Rufus 4.16 (31, 95, 98, N4, 2K), BOOTICE (31, 98, N4, 2K)
+  PART  balenaEtcher: its list of drives (31)
+  OPEN  Daemon Tools, StarWind, DiskGenius, EasyBCD, ISOtoUSB
+SYSTEM TOOLS
+  SEEN  CPU-Z, GPU-Z, HxD, Process Explorer, Everything (31),
+        CrystalDiskInfo (31, 98, N4, 2K)
+  OPEN  CrystalDiskMark, AIDA64, IDM, HWiNFO, other benchmarks
+EDITORS, PDF, PICTURES
+  SEEN  Notepad++ (31, 351), IrfanView (31), PuTTY (31)
+  OPEN  SumatraPDF, Acrobat, Foxit, newest PDF readers
+LANGUAGES AND THEIR TOOLS
+  SEEN  Python 3.8 (31, inside VS Code), Node.js 14 - 18 (31)
+  SEEN  Java 8u513: original set-up and windows (351, 2K); ZIP editions of
+        7, 8, 10, 11, 17, 21 and 1.3.1's own set-up (31)
+  NOW   Java 8's set-up on N4 and 98
+  OPEN  newest Python with its own installer, newest Java (JRE / JDK
+        installers), Rust (rustup, cargo), Go, C / C++ tool chains, Ruby,
+        PHP, Perl, all others
+DEVELOPMENT ENVIRONMENTS
+  SEEN  Visual Studio Code 1.83.1 (31), Visual C# 2008 Express with a few
+        faults (31), Eclipse 4.9, NetBeans 9 (31)
+  PART  VS Code: F5 and tasks
+  OPEN  newest VS Code, Visual Studio 2008 / 2012 and later, Blox7 Studio7,
+        Lazarus, Code::Blocks, PyCharm, IntelliJ, CLion, Qt Creator, Android
+        Studio, Dev-C++
+RUNTIMES
+  SEEN  .NET 2.0 SP1, 3.5 SP1, 4.0, 4.8 (31), VC++ runtimes
+  OPEN  .NET on the other systems, today's .NET (6 and later)
+  OPEN  Qt 1, 2, 3, 4, 5, 6 programs as a set
+BROWSERS
+  SEEN  Firefox 115 ESR (31, 351, 95, 2K), Firefox 52 (2K), Falcon (351)
+  PART  Chrome 159 (31): offline set-up complete; online set-up NOW
+  PART  Falcon32.exe (31, 351): starts, no Minecraft files are fetched
+  NOW   Longboard, Aura, New Moon / UXP, r3dfox
+  OPEN  newest Firefox, MyPal, Supermium, Chromium for Windows 2000,
+        Opera, Edge, all Internet Explorers, others
+OFFICE
+  SEEN  Office 2007 Enterprise (31): Word, Excel, PowerPoint
+  OPEN  Office 2007 SP3, newest official Office that is no Store app,
+        WordPad and similar
+MEDIA
+  SEEN  Winamp, Media Player Classic (31), Flash Player 32 (95)
+  OPEN  OBS, VLC, K-Lite, Pianoteq 6, all Flash versions with the wished
+        games, Shockwave
+  PART  GoldWave 5.70 (N4)
+VIRTUAL MACHINES AND EMULATORS
+  SEEN  DOSBox, QEMU 7.2, 86Box 4.3, Snes9x, BlastEm, ePSXe (31)
+  PART  86Box 7.0, our 32-bit build (31): ends now and then
+  PART  VMware 1.0.1 (351): set-up, wizard, main window; a virtual machine
+        needs a licence, which only the user can give
+  OPEN  VirtualBox, newer VMware, Virtual PC 2007, Hyper-V (cannot run
+        here), PCem, Bochs, other console emulators
+GAMES
+  SEEN  Undertale demo, Mario Forever, Cave Story, Plants vs. Zombies, GTA 2
+        demo, Asterix XXL 2 demo, Chocolate Doom, Hill Climb Racing 1.41.1,
+        the card games and Pinball of Windows 2000 / XP (31)
+  PART  Minecraft Java 1.16.5 demo world, slow (31)
+  NEXT  Blox7
+  OPEN  GTA Vice City / San Andreas / IV (from the user's own discs), GTA V
+        (x64), Deltarune, other Minecraft versions, Bedrock, launchers,
+        games of Vista and 7, Unity, Unreal, Unigine, GameMaker, 3DMark
+SHOPS AND CHAT
+  NOW   Steam (XP): connects, updates; no log-in page yet
+  NEXT  Telegram, Discord, Discord clients in Rust (Dorion, oxicord ...),
+        Vesktop, Legcord, Abaddon, Ripcord, discordo
+  OPEN  Epic, WhatsApp, Teams, Zoom, AnyDesk, Signal, Slack, Element,
+        Mattermost, Mumble, TeamSpeak
+STORE PROGRAMS (UWP) AND AI PROGRAMS
+  SEEN  Calculator of Windows 10 and 11 (31)
+  PART  Notepad of Windows 11 (31)
+  OPEN  Microsoft Store itself, Paint, Claude / ChatGPT / Gemini desktop
+VPN AND ANTIVIRUS
+  OPEN  several of each
+DRIVERS
+  SEEN  Inside Out Networks USB: 2.70, 3.10, 4.04, 4.06, 4.10 install (351)
+  NOW   the same on 31, then N4
+  NOW   drivers that programs bring with them: x86 (REXK), x64 (plan)
+X64 PROGRAMS ON 32-BIT WINDOWS (REX64)
+  SEEN  7-Zip, PuTTY, Notepad++ (31 with 1 and 2 processors); Notepad++,
+        7-Zip (XP)
+  OPEN  the other systems, more programs, OpenGL and Direct3D for them
+OPENGL
+  SEEN  2.1 and 3.3 in software, slow (31)
+  NOW   a fast one (llvmpipe), for every system without a graphics driver

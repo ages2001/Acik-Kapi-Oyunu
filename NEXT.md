@@ -1,4 +1,13 @@
-# RetroExtender - where the work stands, and what comes next
+# RetroExtender - where the work stands (28 December 2026, 20:55)
+
+- Everything reviewed is in branch `retroextender` of the backup (wk-me): full build and verify clean at 20:10, later merges built.
+- STATUS.TXT in it is the list of what was seen, what is open, what is missing; CHANGELOG.md "1.0" the changes since prerelease1.
+- Five workers (os, apps, usb, x64, lang): task lists out/NAME/TASK5.md, rules sr/BRIEF.md (last part), notes out/NAME/STATUS.md.
+- Package: `bash tools/mkgecko.sh; bash tools/mkgl64.sh; bash build/build.sh all; REX_VERSION=1.0 bash tools/mkrelease.sh OUT.zip` (237 MB),
+  then its own SETUP on a clean NT 3.1: the first start of a program right after the installation, too (7-Zip's set-up found a fault that way).
+- The user's answers of today: REXK may answer yes for SeLoadDriverPrivilege on NT 3.1 for administrators; five workers.
+
+# Older notes: 24 December
 
 Written 24 December 2026 for the next session (Monday, 28 December 2026).
 by ages2001
@@ -163,3 +172,9 @@ Notes for the common layer:
   account data typed in.
 - BIOS and ROM files, product keys, Microsoft's Segoe fonts and WINVBE never go
   into a repository or a package.
+
+## Added 28 December (14:04 - 14:27)
+- Blox7 / Studio7: right after Chrome (apps agent). Run only.
+- Drivers that programs bring with them: x86 through REXK (usb agent), x64 through a driver host in REX64 (x64 agent).
+- OpenGL: llvmpipe (Mesa 24.3.3, tools/mkgl3.sh) instead of softpipe; REX's OpenGL on every system without a hardware ICD; 64-bit OPENGL32 in SYSTEM64; batching bridge to a 32-bit ICD (GPUWIN / Velocity) for x64 programs; Vulkan (lavapipe) later.
+- Chat programs: Discord (official x86 / x64), Rust-based clients (Dorion, oxicord and others), Vesktop, Legcord, Abaddon, Ripcord, discordo; Telegram, Signal, WhatsApp, Slack, Teams, Element, Mattermost, Mumble, TeamSpeak, Zoom. No account data typed in: stop at the log-in page; tell the user that Discord does not allow third-party clients in its terms.

@@ -52,7 +52,7 @@ $V put file... D:/APPS ;  $V tree hostdir D:/PROG ;  $V get D:/APPS/TR.TXT ;  $V
 Small commits on your branch: `git add src include tools packages build docs catalog runtime` - **never `bin/`**, never `build/obj`, no user files, no program payloads. English messages that say what was measured and what was verified (and what was NOT).
 End each message with these two lines:
 ```
-Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01XPLMLg1dkVTfMDTLcPG2qr
 ```
 `/home/claude/sr/sync.sh` takes in master's newest state (others' fixes): run it before each new item. Do not push and do not merge into master; the coordinator does. Do not edit CHANGELOG.md, STATUS.TXT, MANUAL.md, README.md: put the lines into `$OUTDIR/CHANGELOG.part`.
@@ -209,3 +209,24 @@ games: lstrcpynA (shimapi149.c, REX_TRACE_FONT) is not in NT 3.1's KERNEL32 - to
 ## 16:55, 23 Dec - the user again: every GUI completely as in the original (texts, icons, everything)
 * Before a program counts as done, look at each of its windows closely (enlarged): cut texts or icons, wrong places, wrong grounds behind texts, white or grey blocks, missing boxes or pictures, wrong fonts. What is wrong goes on the list in STATUS.md and is repaired in the common layer first; a picture for the user never hides it.
 * Compare with the same program on XP / 2000 (vm/nt) or in Wine where possible. With WINVBE (see 16:25) the same window can be looked at in 24/32-bit colour: what is wrong there too is no matter of 16 colours.
+
+# STATE OF 28 DEC, 20:15 - this part replaces what differs above (five workers, started at the user's own word)
+* The project belongs to the **Retro Driver Consortium (RDC)**; initial development by ages2001: that is how files are credited. Version: plain 1.0.
+* Master of everybody is the branch **wk-me** (/home/claude/RetroExtender, never edited by you): `cd $REPO; git merge wk-me`, then a full build. The coordinator merges the wk-* branches about every hour.
+* Workers, trees, VMs, new batch numbers (src/shim/shimapiN.c):
+  | you | tree / branch | VM | notes in | batches |
+  |---|---|---|---|---|
+  | os (95, 98, ME, NT 4.0, 2000, XP) | wt/os, wk-os | vm/os98, vm/nt/nt4, vm/os, vm/nt | out/os | 450-469 |
+  | apps (Chrome, Blox7, Setup; NT 3.1, 3.51) | wt/apps, wk-apps | vm/A, vm/A35, vm/apps | out/apps | 470-489 |
+  | usb (Inside Out USB, REXK, x86 programs' own drivers, browsers list) | wt/usb, wk-usb | vm/usb, vm/usb/nt4 | out/usb | 490-509 |
+  | x64 (REX64) | wt/x64, wk-x64 | vm/xp_ff, vm/x64 (tools/x64vm/vx.py) | out/x64 | 530-539 |
+  | lang (Java, Rust, Python, IEs, IDEs, languages; NT 3.51 first) | wt/lang, wk-lang | vm/T35 | out/lang | 510-529 |
+  The workers before you with the same names were stopped at 19:49; their STATUS.md, scripts and disks are yours. Their VMs may still run (ps, q.sock): look at the screen, go on with it or turn it off cleanly.
+* Memory: 8 GB for all, no swap: ONE VM each, 512 MB (640 when the program needs it), only when `free -m` shows 1000 MB available. Disk: ~3 GB free for all, never below 1.5 GB: delete your OWN downloads and temporary files after use, nobody else's.
+* `/home/claude/sr/punch.py IMG` (VM off) gives free clusters back to the host; packed disks: `zstd -d --sparse --rm FILE.zst`.
+* `python3 /home/claude/sr/sym.py build/obj/REXSHIM.map OFFSET...` names a place in REXSHIM out of a CRASH line of REX_TRACE.
+* The clock is UTC+3 (the user's).
+* Rules that came later, all binding: no leaked or otherwise illegitimate source code anywhere in the project; code of GPL-3 or Apache projects (Velocity, WINVBE, Blox7/Studio7) is never copied into REX (GPL-2.0), only run; no commercial ROMs, no console BIOS files; no copy-protection, anti-cheat or anti-tamper circumvention; no account data typed anywhere: stop at the sign-in page; free editions and official trials only, no keys; no Minecraft launchers that give the game away without an account; the user's drivers (FATWIN, NVMEWIN, NTCPUPAE ...) are not changed: proposals as TXT; signing keys (/home/claude/keep/up/keys) are not your business: never open, copy or name their contents; pictures are never edited; mtools never on the disk of a running guest; a program whose licence forbids disassembly is not disassembled: observe what it calls.
+* Sites that answer 403 or a refusal are not gone around. Release downloads (github.com/OWNER/REPO/releases/download/TAG/FILE) work when the exact name is known; WebSearch often shows it.
+* New today in wk-me (0ce29815 and before), for everybody: LCMapString in place (NT 3.x), SetNamedSecurityInfo with UNPROTECTED_DACL before 2000, command links and split buttons (shimapi441.c), MSI looks at the disk space first (error 1601 with the numbers), texts for later errors, versions of the C runtimes REX supplies, IsWindowVisible for windows in destruction (NT 3.x), VirtualQuery on 9x for old exception frames, no second REXLDR out of REXLDR, REXK updates only at the next start.
+* While you work: a short interim report to the coordinator (SendMessage to "main") when an item is finished or something concerns everybody. Pictures: one good one per program. End with your report; do not stop while items of your list are open and possible.

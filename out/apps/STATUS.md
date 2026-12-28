@@ -1,3 +1,54 @@
+## 28 Dec 18:55 - Chrome on NT 3.1: installs and uninstalls cleanly
+SEEN on NT 3.1, merged build (838c0932): package of the online set-up installed directly, code 0, no CR_*.tmp left; uninstall by Chrome's own
+uninstaller: code 19 (successful, was 20), folder Google\Chrome, icon and browsing data gone (94, 95). GoogleUpdater stays (Google's own way: it
+removes itself later; that was not waited for).
+CAUSE of "requires Windows 10": the first program prepared after an update of REX got REXLDR's own profile (CompatMode=none). 838c0932.
+NOT complete with the merged build: ChromeStandaloneSetup.exe through the updater's window. With 640 MB on this loaded host unpacking takes longer
+than the updater's 15 minutes (0x80040904); it was seen complete with 1024 MB this morning (80). ChromeSetup.exe (online) complete: 91.
+Seen once, not reproduced: gap in the frame of the progress bar after NT's own "low on virtual memory" message (probe uncover: 0 wrong).
+NEXT: NT 3.51 (/home/claude/vm/A35, CD and second disk are ready).
+
+## 28 Dec 17:20 - Chrome on NT 3.1: uninstall and repeats
+* Uninstall at 16:01 with 830c5167: icon, entry and browsing data gone, REX's DLLs no obstacle any more, but Chrome still returned 20: its
+  helper was being prepared by REXLDR at that moment (race). Repaired in 464cac2d (probe usedir 1 wrong -> 0). NOT yet repeated with Chrome.
+* Offline set-up at 16:16: setup.exe saw Windows NT 3.10 and refused (the online run at 15:12 too, it tried again by itself). Cause NOT known
+  (40 of 40 in probe profrace were right). 5164028c: without a readable profile a program is told the Windows its file asks for (310 -> 1000).
+* Offline set-up at 16:33: error 0x80040904 (15 minutes) - my own load probe ran beside it, no REX fault.
+* Offline set-up at 17:02: the VM (1024 MB) was ended by the kernel at 17:09 for lack of memory. Disks checked: one log file, else clean.
+  The VM has 640 MB from now on. NEXT: merge of wk-me, full build, this run again, uninstall, then NT 3.51.
+
+## 28 Dec 16:00 - ChromeSetup.exe (online) installs on NT 3.1
+SEEN on NT 3.1 (1024 MB): ChromeSetup.exe from the start: "Downloading..." (90), "Installation complete" (91), Chrome's log "returning: 0",
+icon (92), no CR_*.tmp or GoogleNNN_ folder left; first start by the icon, first-run page, "Stay signed out", https://www.example.com/ (93).
+First tries to open the page timed out: Chrome's certificate check answered after 2-39 s in its first minutes (its limit is 30 s) with four
+VMs on two cores; minutes later the same page came at once. Not a wrong check: the network log says valid path, status 0.
+Repaired: 01a91c98 ... 9c7d2c0a, f49362c5 (folders deleted by handle), 830c5167 (REX's loaded DLLs deleted one by one, links, known folders).
+Uninstall before 830c5167: icon and entry gone, but code 20 (failed) and folders left. Repeating it with the repaired build now.
+NEXT: result of that uninstall; NT 3.51 (/home/claude/vm/A35/c351.raw); Blox7/Studio7 (/tmp/apps/bx/rel, from the project's release page).
+
+## 28 Dec 11:55 - Chrome's own set-ups (NT 3.1)
+SEEN on NT 3.1 (1024 MB; with 512 MB the set-up passes the updater's 15 minutes on this loaded host):
+* ChromeStandaloneSetup.exe through REXLDR: "Installation complete" (80), exit code 0, icon with Chrome's picture (81), start by it, menu (79),
+  https://www.example.com/ (78), new tab page (82). First-run page without "managed by your organization" (83); new tab page zoomed out (84).
+* Picture 80, grey corner: Google's own background picture has a green glow there, (192,222,203) at the corner; in 16 colours that is C0C0C0. Not a REX fault.
+* Picture 82, arc at "hrome": Google's search box lies over its "Customize Chrome" button at 480 lines; 84 shows both whole. The frame at the
+  lower edge is Chrome's window frame of NT 3.1.
+* Second start opens the page in the running Chrome (was: ended with code 21).
+Repaired since: 9399ddf5..d3d246a3 (see git log), probes lyrtst rgnbtn basetst dwfall msgwfind yieldtst starvtst isostst.
+OPEN: Close button's corners in the updater's own window (probe only so far); splash specks; Chrome fills its window black itself until its first
+picture is ready; uninstall; ChromeSetup.exe (online); NT 3.51; 95/98.
+To be decided by the coordinator: the bar "unsupported command-line flag: --disable-gpu-sandbox" is Chrome's own, true warning; not hidden.
+
+## 28 Dec 06:20 - Chrome's own set-ups (NT 3.1), in progress
+Seen on the VM (NT 3.1, 512 MB): ChromeStandaloneSetup.exe -> updater + services installed, "Installing..." (75), Chrome 159.0.8154.113
+unpacked and copied to C:\Program Files\Google\Chrome; installed chrome.exe opens its first-run page (76) and its main window (77).
+NOT yet: the updater's own window ended with "Install error: 0x80040904" (its limit of 15 minutes; setup.exe needed 18 here, paging);
+no icons in Program Manager in that run (deadlock, fixed afterwards in 33707e9b, not re-run yet); setup.exe did not end by itself in that run;
+page loading, uninstall, ChromeSetup.exe (online), NT 3.51, 95/98.
+Open faults: bar "unsupported command-line flag" (REX's switches); "Your device is managed by your organization"; corners of the
+updater's buttons black; splash with specks.
+Commits: 91b9809a a3d071df 8fe9cd18 b5dee2d7 2af7e563 3496b137 9399ddf5 c85e0dfb b3c3811d 33707e9b b1c78eec b7195594
+
 # apps worker - status (branch wk-apps; since 22 Dec 22:10 with the programs of office, net, media)
 
 ## 23 Dec, 21:45 - VS Code on NT 3.1: closes completely with a folder open; an extension installed from a .vsix; three faults of the common layer repaired
