@@ -701,7 +701,7 @@ static HANDLE il50[4]; static IE50 *ie50; static int nie50, cie50; static KY50 *
 static CRITICAL_SECTION ilcs50; static LONG volatile ilci50;
 static HICON pic50(const IE50 *e, int sz)
 {
-    HICON ic = e->path ? typeicon50(e->path, sz, e->nofile) : NULL;
+    HICON ic = !e->path ? NULL : e->nofile == 2 ? one50(e->path, e->res, sz) : typeicon50(e->path, sz, e->nofile);      /* 2: icon number res of the file */
     return ic ? ic : (HICON)rex_LoadImageA((HINSTANCE)GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)(e->path ? res50[I50_DOC] : e->res), IMAGE_ICON, sz, sz, 0);
 }
 static int ilput50(int k, int i, HICON ic)               /* the next picture of list k is number i */
@@ -783,6 +783,30 @@ static int sysidx50(const WCHAR *path, int nofile, int sm)
     LeaveCriticalSection(&ilcs50);
     return r;
 }
+/* shell32 #71, #72, #660: the lists themselves, and the number of one icon of a file */
+REXAPI BOOL WINAPI rex_FileIconInit(BOOL all) { (void)all; return rexsh_sys_list(0) != NULL && rexsh_sys_list(1) != NULL; }
+REXAPI BOOL WINAPI rex_Shell_GetImageLists(HANDLE *big, HANDLE *sm)
+{
+    HANDLE b = rexsh_sys_list(0), s = rexsh_sys_list(1);
+    if (big) *big = b;
+    if (sm) *sm = s;
+    return b && s;
+}
+REXAPI int WINAPI rex_Shell_GetCachedImageIndexW(LPCWSTR file, int idx, UINT doc)
+{
+    int i, r = -1; HICON ic; (void)doc;
+    if (!file) return -1;
+    rexl_cs_once(&ilci50, &ilcs50); EnterCriticalSection(&ilcs50);
+    if (ilget50(0)) {
+        for (i = 0; i < nie50 && r < 0; i++) if (ie50[i].path && ie50[i].nofile == 2 && ie50[i].res == idx && wieq50(ie50[i].path, file)) r = i;
+        if (r < 0 && (ic = one50(file, idx, 32)) != NULL) { r = ieadd50(idx, file, 2, ic, 32); DestroyIcon(ic); }
+    }
+    LeaveCriticalSection(&ilcs50);
+    return r;
+}
+REXAPI int WINAPI rex_Shell_GetCachedImageIndexA(LPCSTR file, int idx, UINT doc) { WCHAR w[MAX_PATH]; if (!file) return -1; a2w50(file, w, MAX_PATH); return rex_Shell_GetCachedImageIndexW(w, idx, doc); }
+REXAPI int WINAPI rex_Shell_GetCachedImageIndex(LPCVOID file, int idx, UINT doc)       /* #72: the character set of the system */
+{ return GetVersion() & 0x80000000UL ? rex_Shell_GetCachedImageIndexA((LPCSTR)file, idx, doc) : rex_Shell_GetCachedImageIndexW((LPCWSTR)file, idx, doc); }
 void rexsh_sys_stale(void)                               /* the file types have changed: their pictures are looked up anew */
 {
     int i; KY50 *k, *n;
@@ -880,7 +904,7 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
                 if (fl & F50_ICONLOC) { char mp[MAX_PATH]; sfi->szDisplayName[0] = 0; if (GetModuleFileNameA(GetModuleHandleA("REXSHIM.DLL"), mp, MAX_PATH)) a2w50(mp, sfi->szDisplayName, MAX_PATH); }
                 sfi->iIcon = fl & F50_ICONLOC ? res - 1 : 0;
             }
-            if (fl & F50_SYSINDEX) { HANDLE il = NULL; int i = rexsh_sys_icon(res, sm, &il); if (sfi && cb >= sizeof *sfi) sfi->iIcon = i < 0 ? 0 : i; return (DWORD_PTR)il; }
+            if (fl & (F50_SYSINDEX | F50_ICON)) { HANDLE il = NULL; int i = rexsh_sys_icon(res, sm, &il); if (sfi && cb >= sizeof *sfi && !(fl & F50_ICONLOC)) sfi->iIcon = i < 0 ? 0 : i; if (fl & F50_SYSINDEX) return (DWORD_PTR)il; }
             return 1;
         }
         if (!topath50((const BYTE *)in, path, MAX_PATH)) {
@@ -961,10 +985,10 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
         }
         sfi->hIcon = NULL;
     }
-    if (fl & F50_SYSINDEX) {
+    if (fl & (F50_SYSINDEX | F50_ICON)) {                  /* (the number comes with the icon as well: Explorer++ asks for nothing else) */
         int idx = isroot || isdir ? stock : sysidx50(path, (fl & F50_USEATTR) != 0, sm);
-        if (sfi) sfi->iIcon = idx < 0 ? 0 : idx;
-        ret = (DWORD_PTR)rexsh_sys_list(sm);
+        if (sfi && !(fl & F50_ICONLOC)) sfi->iIcon = idx < 0 ? 0 : idx;
+        if (fl & F50_SYSINDEX) ret = (DWORD_PTR)rexsh_sys_list(sm);
     }
     if (sfi && (fl & F50_ICON)) sfi->hIcon = ic ? ic : CopyIcon(stock50(stock, sm));
     else if (ic) DestroyIcon(ic);

@@ -197,6 +197,7 @@ cmdtst user32.lib gdi32.lib
 stdinh
 rmfind
 gptabt user32.lib gdi32.lib
+pgradt user32.lib gdi32.lib
 trsib
 waitall
 recommit

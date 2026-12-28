@@ -1000,7 +1000,7 @@ static const char *const REX_BULK_APIS[] = {
     "SHPropStgReadMultiple", "SHPropStgWriteMultiple", "SHRemoveLocalizedName", "SHResolveLibrary",
     "SHSetDefaultProperties", "SHSetFolderPathA", "SHSetFolderPathW", "SHSetKnownFolderPath",
     "SHSetLocalizedName", "SHSetTemporaryPropertyForItem", "SHSetUnreadMailCountW", "SHShowManageLibraryUI",
-    "SHStartNetConnectionDialogW", "SHValidateUNC", "Shell_GetImageLists", "SignalFileOpen",
+    "SHStartNetConnectionDialogW", "SHValidateUNC", "SignalFileOpen",
     "StgMakeUniqueName", "WriteCabinetState", "SLGetGenuineInformation",
     "SLGetInstalledSAMLicenseApplications", "SLGetSAMLicense", "SLGetWindowsInformation",
     "SLGetWindowsInformationDWORD", "SLInstallSAMLicense", "SLSetGenuineInformation", "SLUninstallSAMLicense",
