@@ -31,6 +31,7 @@
 #include "rexprog.h"
 #include "rexcd.h"
 #include "rexosver.h"
+#include "rexbat.h"
 #include "rexinno.h"
 #include "rexkeep.h"
 #include "rexsimd.h"
@@ -4044,10 +4045,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
         if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
             if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
-            /* Windows NT 3.x, and .CMD files on 95, 98 and ME: RetroExtender's interpreter, which knows today's scripts and has what they call
+            /* Windows NT 3.x, scripts that NT 4.0's CMD.EXE does not know all of (rexbat.h), and .CMD files on 95, 98 and ME: RetroExtender's interpreter, which knows today's scripts and has what they call
              * prepared (rexcore.c, shell_line) */
             rex_path_join(instdir, "CMD\\RXCMD.EXE", sh, MAX_PATH);
-            if ((!(GetVersion() & 0x80000000UL) ? LOBYTE(LOWORD(GetVersion())) == 3 : !lstrcmpiA(target + n - 4, ".cmd")) && GetFileAttributesA(sh) != 0xFFFFFFFFUL && !(GetEnvironmentVariableA("REX_CMD", bc, 8) == 1 && bc[0] == '0')) {
+            if ((!(GetVersion() & 0x80000000UL) ? LOBYTE(LOWORD(GetVersion())) == 3 || (LOBYTE(LOWORD(GetVersion())) == 4 && bat_newer(target)) : !lstrcmpiA(target + n - 4, ".cmd")) && GetFileAttributesA(sh) != 0xFFFFFFFFUL && !(GetEnvironmentVariableA("REX_CMD", bc, 8) == 1 && bc[0] == '0')) {
                 wsprintfA(bc, "/c \"\"%s\"%s%s\"", target, *args ? " " : "", args);
                 rex_strlcpy(target, sh, MAX_PATH); args = bc;
                 ldr_trace("REXLDR batch file -> RetroExtender's command interpreter", bc, 0, 0);
