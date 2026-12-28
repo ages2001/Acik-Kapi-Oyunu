@@ -727,10 +727,21 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
     return TRUE;
 }
 
+/* FindExInfoBasic (no short names) and FIND_FIRST_EX_LARGE_FETCH are of Windows 7: the systems from NT 4.0 on that have the
+ * function refuse them (ERROR_INVALID_PARAMETER), and the folder looks empty.  Both only save time: without them the same
+ * is found.  (Measured on XP: Steam unpacked its update, "installed" no file of it, and loaded it again, for ever.) */
+void rexsh_find_flags(int *lvl, DWORD *fl)
+{
+    DWORD v = GetVersion();
+    if (LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1)) return;
+    if (*lvl == 1) *lvl = 0;
+    *fl &= ~2UL;
+}
 REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op, LPVOID filt, DWORD fl)
 {
-    typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW);
-    P u;
+    typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW); typedef HANDLE (WINAPI *PX)(LPCWSTR, int, LPVOID, int, LPVOID, DWORD);
+    P u; PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "FindFirstFileExW") : NULL;
+    if (x) { rexsh_find_flags(&lvl, &fl); return x(p, lvl, fd, op, filt, fl); }
     (void)lvl; (void)op; (void)filt; (void)fl;
     if (is_nt11()) return FindFirstFileW(p, (LPWIN32_FIND_DATAW)fd);
     u = (P)p11("REXUNI.DLL", "FindFirstFileW");
