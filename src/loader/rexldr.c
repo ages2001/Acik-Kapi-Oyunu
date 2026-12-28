@@ -835,7 +835,7 @@ static int rex_runtime(const char *path)
 {
     const char *b = rex_basename(path);
     return !rex_stricmp(b, "REXSHIM.DLL") || !rex_stricmp(b, "REXCORE.DLL") || !rex_stricmp(b, "REXUNI.DLL") || !rex_stricmp(b, "REXDX.DLL") || !rex_stricmp(b, "REXWRT.DLL") ||
-           !rex_stricmp(b, "REX64.EXE") || !rex_stricmp(b, "REX64W.EXE");
+           !rex_stricmp(b, "REX64.EXE") || !rex_stricmp(b, "REX64W.EXE") || rexl_own_exe(b);
 }
 /* (a copy that was cut off - the machine stopped in the middle - is newer than its original, but no copy) */
 static int same_size(const char *a, const char *b)
