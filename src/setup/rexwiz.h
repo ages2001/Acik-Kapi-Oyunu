@@ -111,6 +111,7 @@ static LRESULT CALLBACK wiz_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
         if (!br) br = CreateSolidBrush(wiz.face);
         SetBkColor((HDC)wp, wiz.face); SetTextColor((HDC)wp, GetSysColor(COLOR_BTNTEXT)); return (LRESULT)(ULONG_PTR)br;
     case DM_GETDEFID: return MAKELONG(IDOK, DC_HASDEFID);
+    case WM_SETCURSOR: if (wiz.busy && LOWORD(lp) == HTCLIENT) { SetCursor(LoadCursorA(NULL, IDC_WAIT)); return 1; } break;
     case WM_CLOSE: if (!wiz.busy && IsWindowEnabled(wiz.cancel)) wiz.ret = 0; else MessageBeep(0); return 0;
     case WM_COMMAND: {
         int id = LOWORD(wp), code = HIWORD(wp);

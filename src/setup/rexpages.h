@@ -50,7 +50,7 @@ static void pg_roomline(void)
     GetWindowTextA(pg_dir, d, MAX_PATH);
     f = pg_free(d); pg_kb(pg_need, a);
     if (f == 0xFFFFFFFFUL) lstrcpyA(b, "-"); else pg_kb(f, b);
-    wsprintfA(s, "Space required:\t%s\nSpace available:\t%s", a, b);
+    wsprintfA(s, "%s\n%s", a, b);
     SetWindowTextA(pg_room, s);
 }
 
@@ -209,7 +209,8 @@ static int pg_second(char *instdir, const char *name, const char *group, unsigne
             pg_dir = wiz_ctl("EDIT", instdir, WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, PG_DIR, 16, 112, 380, 21);
             SendMessageA(pg_dir, EM_LIMITTEXT, MAX_PATH - 40, 0);
             wiz_ctl("BUTTON", "B&rowse...", WS_TABSTOP | BS_PUSHBUTTON, PG_BROWSE, 408, 111, 79, 23);
-            pg_room = wiz_ctl("STATIC", "", SS_LEFT, PG_ROOM, 16, 150, 300, 34); pg_roomline();
+            wiz_ctl("STATIC", "Space required:\nSpace available:", SS_LEFT, 0, 16, 150, 110, 34);
+            pg_room = wiz_ctl("STATIC", "", SS_LEFT, PG_ROOM, 128, 150, 200, 34); pg_roomline();
             pg_desk = NULL;
             if (explorer) {
                 pg_desk = wiz_ctl("BUTTON", "Create a &shortcut on the Desktop", WS_TABSTOP | BS_AUTOCHECKBOX, PG_DESK, 16, 206, 400, 18);

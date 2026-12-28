@@ -385,6 +385,14 @@ def main(argv):
         for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
                 shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
+        for dll, cls in ROSRT_TYPELIB:                    # (their lines in ROSRT.INI come from the files that are there)
+            if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
+                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
+        if base.upper() == "REX":                         # nothing of runtime/rosrt may be left out without a word
+            lost = [f for f in os.listdir(rosrt) if f.lower().endswith((".dll", ".tlb")) and f.lower() != "msiexec.exe"
+                    and not os.path.exists(os.path.join(rd, ROSRT_83.get(f.lower(), f).upper()))]
+            if lost:
+                sys.exit("mkpkg: in runtime/rosrt but in no list of this script: " + " ".join(sorted(lost)))
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="") as fh:
             fh.write(rosrt_ini(rd, base.upper() == "REX", need_over))
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):
