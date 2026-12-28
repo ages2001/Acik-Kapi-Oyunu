@@ -66,7 +66,8 @@ heap and memory before, beside and after x64 programs.
 |---|---|---|---|---|
 | NT 3.1 | Standard PC (8259) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip 23.01, 7-Zip File Manager, PuTTY, Notepad++ 8.6.9 |
 | NT 3.1 | Standard PC | 1 | interpreter | HELLO64, 7-Zip (unpack, SHA-256), Notepad++ 8.6.9 (typed text drawn; slow) |
-| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 2 | direct | TEST64, both processors ran x64 code; 7-Zip with 2 threads; STATE32 (0 wrong in the state, see 1) |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 1 | direct | HELLO64, TEST64 |
+| NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 2 | direct | TEST64, both processors ran x64 code; 7-Zip with 2 threads, 7-Zip File Manager, Notepad++ 8.6.9 (typed); STATE32 (0 wrong in the state, see 1) |
 | NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 4 | direct | HELLO64, TEST64, all four processors ran x64 code - only with a key pressed every second (see 3) |
 | NT 3.51 | MPS (HALMPS) | 1 (see 2) | direct | TEST64 24 times, STATE32 (0 wrong) |
 | 2000 | as set up in the test image (kind not looked up) | 1 | direct | HELLO64, TEST64, a window |
@@ -80,7 +81,7 @@ heap and memory before, beside and after x64 programs.
 3. NT 3.1 with 4 processors comes to a stand under disk load until an interrupt arrives, also when
    REX64 has never been started (3 of 3 control runs).
 
-Not tried: NT 3.1 MPS with 1 processor, NT 3.5, NT 4.0, 2000 with other HALs or 2 processors, XP without PAE or
+Not tried: NT 3.5, NT 4.0, 2000 with other HALs or 2 processors, XP without PAE or
 with other HALs, 95 / 98 / ME, a real machine.
 
 ## PSE36NT (memory above 4 GB as a disk)
