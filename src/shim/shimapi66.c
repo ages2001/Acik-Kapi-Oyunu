@@ -25,6 +25,7 @@
  * pipes know their ends.
  */
 #include <windows.h>
+#include "rexshare.h"
 #include <string.h>
 #include "rex.h"
 #define REXSH_NO_DEVPATH                                                /* the system's own CreateFile, not REXSHIM's: it calls this */
@@ -43,14 +44,14 @@ static E66 *tab66(void)
 {
     static E66 *t; static HANDLE m;
     if (t) return t;
-    if (!m) m = CreateFileMappingA((HANDLE)(LONG_PTR)-1, NULL, PAGE_READWRITE, 0, N66 * sizeof(E66), "REX_PIPES");
+    if (!m) m = rexl_share_map("REX_PIPES", N66 * sizeof(E66));
     if (m) t = (E66 *)MapViewOfFile(m, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 0);
     return t;
 }
 static HANDLE lock66(void)
 {
     static HANDLE m;
-    if (!m) m = CreateMutexA(NULL, FALSE, "REX_PIPES_M");
+    if (!m) m = rexl_share_mutex("REX_PIPES_M");
     if (!m) return NULL;
     return WaitForSingleObject(m, 5000) == WAIT_TIMEOUT ? NULL : m;
 }

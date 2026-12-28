@@ -12,6 +12,7 @@
  * it too (RexMfSetup, src/wine/mfplat_late.c).
  */
 #include <windows.h>
+#include "rexshare.h"
 #include "rex.h"
 #include "shimhost.h"
 #define REXAPI
@@ -78,7 +79,7 @@ REXAPI void WINAPI rex_RexMfSetup(void)
 {
     static LONG once; char p[MAX_PATH]; HKEY h = NULL; DWORD disp; int i; HANDLE mx;
     if (InterlockedExchange(&once, 1)) return;
-    mx = CreateMutexA(NULL, FALSE, "RetroExtenderMediaFoundation");
+    mx = rexl_share_mutex("RetroExtenderMediaFoundation");
     if (mx) WaitForSingleObject(mx, 120000);
     if (!have282()) {
         RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &disp);

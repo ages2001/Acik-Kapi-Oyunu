@@ -34,6 +34,7 @@
 #include "rexinno.h"
 #include "rexkeep.h"
 #include "rexsimd.h"
+#include "rexshare.h"
 #include "../setup/rexshort.h"
 #include "../setup/rexicon.h"
 #include <string.h>
@@ -2443,7 +2444,7 @@ again:
  * the second start, with everything prepared, was fine). */
 static int prep_inplace(const char *instdir, const char *arg)
 {
-    HANDLE m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare"); int r;
+    HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
     r = prep_locked(instdir, arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
@@ -2465,7 +2466,7 @@ static int runtime_dll(const char *instdir, const char *name)
     rex_path_join(rdir, "ROSRT.INI", rini, MAX_PATH);
     rosrt_file(rdir, rini, name, src);
     if (!ini_has("copy", name, rini) || GetFileAttributesA(src) == 0xFFFFFFFF) return 2;
-    m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+    m = rexl_share_mutex("RetroExtenderPrepare");
     if (m) WaitForSingleObject(m, 600000);
     rex_path_join(instdir, "RT", rt, MAX_PATH);
     CreateDirectoryA(rt, NULL);
@@ -2523,7 +2524,7 @@ static void cpl_standins(const char *instdir, const char *self)
         if (nr) RemoveDirectoryA(rx);                            /* (stays when there is something in it) */
     }
     if (!n) return;
-    m = CreateMutexA(NULL, FALSE, "RetroExtenderCpl");
+    m = rexl_share_mutex("RetroExtenderCpl");
     if (m) WaitForSingleObject(m, 600000);
     SetEnvironmentVariableA("REX_CPL", "1");
     outer = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) == 0;
@@ -3024,7 +3025,7 @@ static int prep_shared(const char *instdir)
     rex_path_join(instdir, "ROSRT\\_T", t, MAX_PATH);
     rex_path_join(instdir, "REXNONE.EXE", f, MAX_PATH);                 /* (a program that needs nothing by itself) */
     if (GetFileAttributesA(f) != 0xFFFFFFFFUL && CreateDirectoryA(t, NULL)) {
-        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        m = rexl_share_mutex("RetroExtenderPrepare");
         if (m) WaitForSingleObject(m, 600000);
         g_store_move = 1;
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, f);
@@ -3040,7 +3041,7 @@ static int prep_shared(const char *instdir)
     }
     rex_path_join(instdir, "RT", t, MAX_PATH);                          /* after an update: what was asked for at run time (runtime_dll) */
     if (GetFileAttributesA(t) != 0xFFFFFFFFUL) {
-        m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+        m = rexl_share_mutex("RetroExtenderPrepare");
         if (m) WaitForSingleObject(m, 600000);
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, NULL);
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
