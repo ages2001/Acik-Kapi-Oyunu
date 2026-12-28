@@ -11,11 +11,11 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"; OUT="${1:-$HERE/runtime/rex64}"; W="${
 mkdir -p "$OUT"
 bash "$HERE/src/rex64/build64.sh" >/dev/null
 bash "$HERE/tools/mkcrt64.sh" "$OUT"
-bash "$HERE/tools/mkwine64.sh" "$OUT" comctl32 shlwapi
+bash "$HERE/tools/mkwine64.sh" "$OUT" comctl32 shlwapi shcore
 crlf() { sed 's/\r$//; s/$/\r/' "$1" > "$2"; }
 crlf "$W/COPYING.LIB" "$OUT/LGPL.TXT"; crlf "$W/AUTHORS" "$OUT/AUTHORS.TXT"; crlf "$W/libs/musl/COPYRIGHT" "$OUT/MUSL.TXT"
 cat > "$OUT/SOURCES.tmp" <<'T'
-SYSTEM64\MSVCRT.DLL, UCRTBASE.DLL, VCRT140.DLL, COMCTL32.DLL, SHLWAPI.DLL - for x64 programs on 32-bit Windows
+SYSTEM64\MSVCRT.DLL, UCRTBASE.DLL, VCRT140.DLL, COMCTL32.DLL, SHLWAPI.DLL, SHCORE.DLL - for x64 programs on 32-bit Windows
 (RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
 
 Built by tools/mkrex64.sh from:

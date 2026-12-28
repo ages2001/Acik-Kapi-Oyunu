@@ -41,4 +41,20 @@ EXP int WINAPI StringFromGUID2(REFGUID g, LPOLESTR s, int n) { static const u8 o
 EXP HRESULT WINAPI StringFromCLSID(REFCLSID g, LPOLESTR *s) { *s = CoTaskMemAlloc(80); if (!*s) return E_OUTOFMEMORY; StringFromGUID2(g, *s, 40); return S_OK; }
 EXP HRESULT WINAPI StringFromIID(REFIID g, LPOLESTR *s) { return StringFromCLSID(g, s); }
 EXP BOOL WINAPI IsEqualGUID_(REFGUID a, REFGUID b) { return ((u64*)a)[0] == ((u64*)b)[0] && ((u64*)a)[1] == ((u64*)b)[1]; }
+EXP HRESULT WINAPI CoInitializeSecurity(PSECURITY_DESCRIPTOR s, LONG n, SOLE_AUTHENTICATION_SERVICE *a, void *r, DWORD l, DWORD i, void *q, DWORD c, void *t) { return E_NOTIMPL; }      /* (no servers: nothing that could be secured) */
+EXP HRESULT WINAPI CoSetProxyBlanket(IUnknown *p, DWORD a, DWORD z, OLECHAR *n, DWORD l, DWORD i, void *q, DWORD c) { return E_NOTIMPL; }
+EXP void WINAPI CoFreeUnusedLibraries(void) { }
+EXP HRESULT WINAPI CoRevokeClassObject(DWORD c) { return CO_E_OBJNOTREG; }
+EXP HRESULT WINAPI CoRegisterClassObject(REFCLSID c, IUnknown *u, DWORD x, DWORD f, DWORD *r) { if (r) *r = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI OleFlushClipboard(void) { return S_OK; }                  /* (OleSetClipboard is refused: there is nothing of the program's to write) */
+EXP HRESULT WINAPI OleIsCurrentClipboard(IDataObject *d) { return S_FALSE; }
+EXP HRESULT WINAPI OleSetClipboard(IDataObject *d) { return d ? E_NOTIMPL : S_OK; }
+EXP HRESULT WINAPI OleGetClipboard(IDataObject **d) { if (d) *d = 0; return E_NOTIMPL; }
+static LPMESSAGEFILTER mf; EXP HRESULT WINAPI CoRegisterMessageFilter(LPMESSAGEFILTER f, LPMESSAGEFILTER *o) { if (o) *o = mf; mf = f; return S_OK; }
+EXP HRESULT WINAPI CreateILockBytesOnHGlobal(HGLOBAL g, WINBOOL d, ILockBytes **o) { if (o) *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI StgCreateDocfileOnILockBytes(ILockBytes *l, DWORD m, DWORD r, IStorage **o) { if (o) *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI StgOpenStorageOnILockBytes(ILockBytes *l, IStorage *p, DWORD m, SNB e, DWORD r, IStorage **o) { if (o) *o = 0; return E_NOTIMPL; }
+/* a random number of version 4; from the clock, the counters and this process */
+EXP HRESULT WINAPI CoCreateGuid(GUID *g) { static volatile LONG n; FILETIME f; LARGE_INTEGER q; u64 a, b, *o = (u64*)g; int i; if (!g) return E_INVALIDARG; GetSystemTimeAsFileTime(&f); QueryPerformanceCounter(&q); a = ((u64)f.dwHighDateTime << 32 | f.dwLowDateTime) ^ (u64)GetCurrentThreadId() << 40; b = (u64)q.QuadPart ^ (u64)GetCurrentProcessId() << 32 ^ (u64)InterlockedIncrement(&n) << 17 ^ __builtin_ia32_rdtsc(); for (i = 0; i < 8; i++) { a = (a ^ b) * 0x9E3779B97F4A7C15ull; a ^= a >> 29; b = (b + a) * 0xBF58476D1CE4E5B9ull; b ^= b >> 32; } o[0] = a; o[1] = b; g->Data3 = (g->Data3 & 0xfff) | 0x4000; g->Data4[0] = (g->Data4[0] & 0x3f) | 0x80; return S_OK; }
+EXP HRESULT WINAPI CLSIDFromProgID(LPCOLESTR s, LPCLSID g) { HKEY k; WCHAR w[200], v[60]; DWORD n = 0, z = sizeof v - 2, t; int i; static const WCHAR c[] = L"\\CLSID"; if (!s || !g) return E_INVALIDARG; while (s[n] && n < 180) { w[n] = s[n]; n++; } for (i = 0; i < 7; i++) w[n + i] = c[i]; if (RegOpenKeyExW(HKEY_CLASSES_ROOT, w, 0, KEY_READ, &k)) return CO_E_CLASSSTRING; v[0] = 0; i = RegQueryValueExW(k, 0, 0, &t, (void*)v, &z); RegCloseKey(k); return i ? CO_E_CLASSSTRING : CLSIDFromString(v, g); }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }

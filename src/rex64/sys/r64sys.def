@@ -17,7 +17,13 @@ KeWaitForSingleObject@20
 MmAllocateContiguousMemory@12
 MmFreeContiguousMemory@4
 MmGetPhysicalAddress@4
+MmMapIoSpace@16
 MmProbeAndLockPages@12
 MmUnlockPages@4
+MmUnmapIoSpace@8
 RtlInitUnicodeString@8
 RtlUnwind@16
+SeSinglePrivilegeCheck@12
+ZwClose@4
+ZwOpenKey@12
+ZwQueryValueKey@24

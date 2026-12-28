@@ -56,7 +56,7 @@ void trace(const char *f, ...)
     if (!r64_trace) return;
     e = GetLastError(); n = fmt(b, 20, "%x ", GetCurrentThreadId());
     __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
-    WriteFile(tr_file, b, n, &w, 0); SetLastError(e);
+    SetFilePointer(tr_file, 0, 0, FILE_END); WriteFile(tr_file, b, n, &w, 0); SetLastError(e);      /* (several processes may write to it: a program and its driver) */
 }
 void die(const char *f, ...)
 {
@@ -199,8 +199,9 @@ static void run(THR *t, u64 *ret)
             break;
         case EV_FAULT:
             if (fault(t, c)) break;
-            trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
-            if (r64_trace) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); }
+            if (r64_host && (c->code == 0xC0000096u || (c->code == 0xC0000005u && c->info[1] == ~0ull)) && priv_fast(c)) break;
+            if (!r64_host || c->code != 0xC0000005u || r64_trace > 1) trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
+            if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); { u32 i, n = 0, sp = h32(c->r[RSP]); for (i = 0; i < 400 && n < 8 && !IsBadReadPtr((void*)(sp + 8 * i), 8); i++) { u64 v = *(u64*)(sp + 8 * i); if ((m = mod_byaddr(v)) != 0 && v - m->base > 0x1000) { trace("  [%x] %s + %x", 8 * i, m->name, (u32)(v - m->base)); n++; } } } }
             raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
             break;
         }
@@ -246,7 +247,7 @@ SYS(CreateThread)
     t = thr_new(sz); if (!t) { RET(0); TEB64(thr_cur(), 0x68, u32) = ERROR_NOT_ENOUGH_MEMORY; return; }
     t->start = ARG(c, 2); t->param = ARG(c, 3);
     h = CreateThread(0, 0x20000, thr_main, t, fl & CREATE_SUSPENDED, &id);
-    if (!h) { TEB64(thr_cur(), 0x68, u32) = GetLastError(); RET(0); return; }
+    if (!h) { lasterr(GetLastError()); RET(0); return; }
     if (ARG(c, 5)) *PA(u32, 5) = id;
     RETS(h);
 }
@@ -295,7 +296,39 @@ static DWORD WINAPI watch(void *p)
     for (;;) { Sleep(10000); EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) { u32 *sp = (u32*)(u32)t->c->r[RSP], i, n = 0; char b[400]; int k = 0; b[0] = 0; for (i = 0; i < 1500 && n < 14 && (u32)(sp + i) < t->stktop; i += 2) { MOD *m = sp[i + 1] ? 0 : mod_byaddr(sp[i]); if (m && sp[i] - (u32)m->base > 0x1000 && sp[i] > 0x10000) { k += fmt(b + k, sizeof b - k, " %s+%x", m->name, sp[i] - (u32)m->base); n++; } } trace("WATCH thread %x: %d calls, in %s(%I, %I, %I), depth %d:%s", t->tid, t->calls, t->api ? t->api->name : "-", t->c->r[RCX], t->c->r[RDX], t->c->r[R8], t->depth, b); } LeaveCriticalSection(&r64_cs); }
 }
 static int cpu_id(void) { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); return a >> 21 & 1; }
+/* a fault in 32-bit code (Windows', RetroExtender's or this program's own) that nobody handles: the trace says where */
+static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
+{
+    CONTEXT *c = e->ContextRecord; EXCEPTION_RECORD *r = e->ExceptionRecord; u32 *sp = (u32*)c->Esp, i, k = 0; char nm[MAX_PATH]; MEMORY_BASIC_INFORMATION m; static LONG times;
+    if (r->ExceptionCode < 0x80000000u || InterlockedIncrement(&times) > 6) return EXCEPTION_CONTINUE_SEARCH;
+    trace("32-bit fault %x at %x (%x %x) eax %x ebx %x ecx %x edx %x esi %x edi %x ebp %x esp %x", r->ExceptionCode, c->Eip, (u32)r->ExceptionInformation[0], (u32)r->ExceptionInformation[1], c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    if (VirtualQuery((void*)c->Eip, &m, sizeof m) && m.AllocationBase && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) trace("  in %s + %x", nm, c->Eip - (u32)m.AllocationBase);
+    for (i = 0; i < 1500 && k < 40 && !IsBadReadPtr(sp + i, 4); i++) if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && (m.Protect & 0xF0) && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %s + %x", i * 4, nm, sp[i] - (u32)m.AllocationBase); k++; }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 /* ---- command line: REX64 [/T] [/I] PROGRAM.EXE arguments... ---- */
+/* The look: a program that asks for the Common Controls of version 6 in its manifest gets USER32's controls drawn by them (Windows XP and
+   later; before, there is no CreateActCtx).  Windows reads the manifest of the program it starts, and that is REX64. */
+static void look(void)
+{
+    static const char want[] = "Microsoft.Windows.Common-Controls"; HANDLE (WINAPI *mk)(const ACTCTXW*) = (void*)k32("CreateActCtxW"); BOOL (WINAPI *on)(HANDLE, ULONG_PTR*) = (void*)k32("ActivateActCtx");
+    HANDLE f, m, a; const u8 *b, *q, *e; DWORD n, pe, i; int hit = 0; ULONG_PTR ck; ACTCTXW x; WCHAR me[MAX_PATH];
+    if (!mk || !on || (f = CreateFileW(prog_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
+    n = GetFileSize(f, 0); m = CreateFileMappingW(f, 0, PAGE_READONLY, 0, 0, 0); CloseHandle(f); if (!m) return;
+    b = MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0); CloseHandle(m); if (!b) return;
+    if (n > 0x400 && *(u16*)b == 0x5A4D && (pe = *(u32*)(b + 0x3C)) < n - 0x200) {
+        const u8 *s = b + pe + 24 + *(u16*)(b + pe + 20);
+        for (i = 0; i < *(u16*)(b + pe + 6) && s + 40 <= b + n && !hit; i++, s += 40) if (*(u32*)s == 0x7273722E) {      /* .rsrc */
+            u32 o = *(u32*)(s + 20), z = *(u32*)(s + 16); if (o >= n || z > n - o || z < sizeof want) break;
+            for (q = b + o, e = q + z - sizeof want; q < e && !hit; q++) if (*q == 'M') { for (i = 1; want[i] && q[i] == (u8)want[i]; i++) ; hit = !want[i]; }
+            break;
+        }
+    }
+    UnmapViewOfFile(b); if (!hit) return;
+    GetModuleFileNameW(0, me, MAX_PATH); xset(&x, 0, sizeof x); x.cbSize = sizeof x; x.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID; x.lpSource = me; x.lpResourceName = (LPCWSTR)64;
+    a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
+}
+
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
@@ -328,12 +361,13 @@ void __cdecl r64_start(void)
        program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXSHIM.DLL (error %d)", GetLastError()); }
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
+    if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
     if (!opt_flat) drv_start();
-    make_peb();
+    make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
     { u64 b = mod_proc(mod_find("NTDLL.DLL"), "RexBuild", 0, 0); if (!b || *(u32*)h32(b) != r64_build) die("SYSTEM64 belongs to another version of REX64.EXE"); }
-    r64_main = 0;
+    r64_main = 0; look();
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();

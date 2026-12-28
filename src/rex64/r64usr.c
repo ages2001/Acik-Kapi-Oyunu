@@ -66,7 +66,7 @@ static void cv_out(CV *k, u32 m)
     str_to64(k->f, (u8*)k->b, k->at64);
 }
 static void le_in(void) { SetLastError(TEB64(thr_cur(), 0x68, u32)); }
-static void le_out(void) { TEB64(thr_cur(), 0x68, u32) = GetLastError(); }
+static void le_out(void) { lasterr(GetLastError()); }
 static void snd(CPU *c, const char *fn)
 {
     SND p = u32f(fn); CV k; u32 m = (u32)ARG(c, 1), l, r; if (!p) die("USER32!%s", fn);

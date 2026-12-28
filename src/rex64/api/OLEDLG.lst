@@ -1,0 +1,24 @@
+; OLEDLG.DLL: tools/mk64api.py from the list of Wine 11.0 (LGPL)
+#1 OleUIAddVerbMenuA ppllllllp
+#14 OleUIAddVerbMenuW ppllllllp
+#8 OleUIBusyA p
+#15 OleUIBusyW p
+#2 OleUICanConvertOrActivateAs pll
+#6 OleUIChangeIconA p
+#16 OleUIChangeIconW p
+#12 OleUIChangeSourceA p
+#17 OleUIChangeSourceW p
+#7 OleUIConvertA p
+#18 OleUIConvertW p
+#5 OleUIEditLinksA p
+#19 OleUIEditLinksW p
+#3 OleUIInsertObjectA p
+#20 OleUIInsertObjectW p
+#11 OleUIObjectPropertiesA p
+#21 OleUIObjectPropertiesW p
+#4 OleUIPasteSpecialA p
+#22 OleUIPasteSpecialW p
+#10 OleUIPromptUserA ll~
+#13 OleUIPromptUserW ll~
+#9 OleUIUpdateLinksA plpl
+#23 OleUIUpdateLinksW plpl

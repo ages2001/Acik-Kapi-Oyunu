@@ -134,9 +134,9 @@ void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after t
 }
 u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->at; if (a) ov_out(o); } LeaveCriticalSection(&ov_cs); return a ? a : (u32)p; }
 #define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
-SYS(ReadFile)  { u64 ovarg = ARG(c, 4); IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
-SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
-SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
+SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
+SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
+SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
 SYS(LockFileEx) { u64 ovarg = ARG(c, 5); typedef BOOL (WINAPI *P)(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED*); P p = (P)k32("LockFileEx"); if (!p) { u8 *o = PA(u8, 5); BOOL r = LockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 3), (u32)ARG(c, 4)); LE(GetLastError()); RET(r); return; } IO(p((HANDLE)A32(0), (u32)ARG(c, 1), 0, (u32)ARG(c, 3), (u32)ARG(c, 4), ov)); }
 SYS(UnlockFileEx) { u64 ovarg = ARG(c, 4); u8 *o = PA(u8, 4); BOOL r = UnlockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 2), (u32)ARG(c, 3)); (void)ovarg; LE(GetLastError()); RET(r); }
 SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0), ov)); }
@@ -261,3 +261,48 @@ SYS(NtQueryInformationFile)
 }
 SYS(RexMultiByteToWideChar) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), PA(char, 2), (int)ARG(c, 3), PA(WCHAR, 4), (int)ARG(c, 5)); LE(GetLastError()); RETS(r); }
 SYS(RexWideCharToMultiByte) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), PA(WCHAR, 2), (int)ARG(c, 3), PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); RETS(r); }
+/* what a token says: pointers inside the answer, so the layouts differ */
+SYS(GetTokenInformation)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, u32, void*, DWORD, DWORD*); P f = (P)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetTokenInformation"); u32 cl = (u32)ARG(c, 1), have = (u32)ARG(c, 3), n = 0, h32_, h64, k = 0, i, stp = 0; u8 *b, *o = PA(u8, 2); DWORD x; BOOL r;
+    if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (cl != 1 && cl != 2 && cl != 4 && cl != 5 && cl != 6 && cl != 11) { SetLastError(0); r = f((HANDLE)A32(0), cl, o, have, PA(DWORD, 4)); LE(GetLastError()); RET(r); return; }
+    f((HANDLE)A32(0), cl, 0, 0, (DWORD*)&n); if (!n) { LE(GetLastError()); RET(0); return; } b = xalloc(n + 16); if (!f((HANDLE)A32(0), cl, b, n, &x)) { LE(GetLastError()); xfree(b); RET(0); return; }
+    if (cl == 2 || cl == 11) { k = *(u32*)b; stp = 4; h32_ = 4 + 8 * k; h64 = 8 + 16 * k; } else if (cl == 1) { k = 1; h32_ = 8; h64 = 16; } else { h32_ = 4; h64 = 8; }
+    if (h32_ > n) h32_ = n; if (PA(DWORD, 4)) *PA(DWORD, 4) = h64 + n - h32_; if (have < h64 + n - h32_) { xfree(b); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+    xset(o, 0, h64); xcpy(o + h64, b + h32_, n - h32_);
+#define MV(p) ((p) ? (u32)(o + h64) + ((p) - (u32)b - h32_) : 0)
+    if (stp) *(u32*)o = k; if (cl == 1 || stp) for (i = 0; i < k; i++) { *(u64*)(o + 2 * stp + 16 * i) = MV(*(u32*)(b + stp + 8 * i)); *(u32*)(o + 2 * stp + 16 * i + 8) = *(u32*)(b + stp + 8 * i + 4); } else *(u64*)o = MV(*(u32*)b);
+    xfree(b); LE(0); RET(1);
+}
+/* the modules of a process: of our own, the x64 ones */
+static void *psapi(const char *n) { char k[60]; void *p = (void*)GetProcAddress(LoadLibraryA("PSAPI.DLL"), n); if (!p) { fmt(k, 60, "K32%s", n); p = k32(k); } return p; }
+static u32 pid_of(u32 h) { DWORD (WINAPI *f)(HANDLE) = k32("GetProcessId"); return f ? f((HANDLE)h) : 0; }
+static void enum_mods(CPU *c)
+{
+    u32 h = A32(0), have = (u32)ARG(c, 2) / 8, n = 0, i; u64 *o = PA(u64, 1); MOD *m; DWORD x; HMODULE t[512]; BOOL (WINAPI *f)(HANDLE, HMODULE*, DWORD, DWORD*);
+    if (h == 0xffffffffu || pid_of(h) == GetCurrentProcessId()) { EnterCriticalSection(&r64_cs); if (r64_main) { if (n < have) o[n] = r64_main->base; n++; } for (m = r64_mods; m; m = m->next) if (m != r64_main) { if (n < have) o[n] = m->base; n++; } LeaveCriticalSection(&r64_cs); if (PA(DWORD, 3)) *PA(DWORD, 3) = 8 * n; RET(1); return; }
+    f = psapi("EnumProcessModules"); if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } if (!f((HANDLE)h, t, sizeof t, &x)) { LE(GetLastError()); RET(0); return; } n = x / 4; for (i = 0; i < n && i < have && i < 512; i++) o[i] = (u32)t[i]; if (PA(DWORD, 3)) *PA(DWORD, 3) = 8 * n; RET(1);
+}
+SYS(K32EnumProcessModules) { enum_mods(c); }
+SYS(K32EnumProcessModulesEx) { enum_mods(c); }
+SYS(EnumProcessModules) { enum_mods(c); }
+SYS(EnumProcessModulesEx) { enum_mods(c); }
+static void mod_info(CPU *c)
+{
+    u64 b = ARG(c, 1); u8 *o = PA(u8, 2); MOD *m; u32 t[3]; BOOL (WINAPI *f)(HANDLE, HMODULE, void*, DWORD); if ((u32)ARG(c, 3) < 24) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+    if (A32(0) == 0xffffffffu) { for (m = r64_mods; m && m->base != b; m = m->next) ; if (!m) { LE(ERROR_INVALID_HANDLE); RET(0); return; } *(u64*)o = m->base; *(u64*)(o + 8) = m->size; *(u64*)(o + 16) = m->entry; RET(1); return; }
+    f = psapi("GetModuleInformation"); if (!f || !f((HANDLE)A32(0), (HMODULE)h32(b), t, 12)) { LE(f ? GetLastError() : ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } *(u64*)o = t[0]; *(u64*)(o + 8) = t[1]; *(u64*)(o + 16) = t[2]; RET(1);
+}
+SYS(K32GetModuleInformation) { mod_info(c); }
+SYS(GetModuleInformation) { mod_info(c); }
+#define VT_BSTR 8
+/* OLEAUT32's conversions for the variants of x64 programs (dll/oleaut32.c): numbers, dates, strings */
+SYS(RexVarChange)
+{
+    typedef HRESULT (WINAPI *CH)(void*, void*, u32, u16, u16); typedef u16 *(WINAPI *AL)(const void*, u32); typedef u32 (WINAPI *LN)(void*); typedef void (WINAPI *FR)(void*); static HMODULE l; CH ch; AL al; LN ln; FR fr;
+    u32 in[4], out[4], how = (u32)ARG(c, 2), lc = (u32)(ARG(c, 2) >> 32), *st = PA(u32, 3), n; u8 *s = PA(u8, 1), *d = PA(u8, 0); u16 t = (u16)how, v = *(u16*)s; HRESULT r;
+    if (!l) { UINT m = SetErrorMode(1); l = LoadLibraryA("OLEAUT32.DLL"); SetErrorMode(m); } ch = (CH)GetProcAddress(l, "VariantChangeTypeEx"); al = (AL)GetProcAddress(l, "SysAllocStringByteLen"); ln = (LN)GetProcAddress(l, "SysStringByteLen"); fr = (FR)GetProcAddress(l, "SysFreeString");
+    if (!l || !ch || !al || !ln || !fr) { RETS(0x80020005); return; } xcpy(in, s, 16); if (v == VT_BSTR) in[2] = (u32)al((void*)st[2], st[0]); xset(out, 0, 16); r = ch(out, in, lc, (u16)(how >> 16), t); if (v == VT_BSTR) fr((void*)in[2]);
+    xset(d, 0, 24); if (r >= 0) { if (t == VT_BSTR) { n = out[2] ? ln((void*)out[2]) : 0; if (n > 2000) r = 0x8002000A; else { st[1] = n; xcpy(st + 4, (void*)out[2], n); } fr((void*)out[2]); } else xcpy(d, out, 16); } RETS(r);
+}

@@ -1,0 +1,5 @@
+/* RetroExtender - REX64: the look of Windows XP and later for an x64 program that asks for it in its manifest (r64main.c, look())
+   by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
+   Number 64: Windows itself looks only at number 1, REX64.EXE as such is not touched by this. */
+LANGUAGE 0, 0
+64 24 "cc6.xml"

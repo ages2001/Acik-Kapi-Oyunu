@@ -12,7 +12,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(HERE, '..', 
 DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200000), ('USER32', 'USER32.DLL', 0x10400000), ('GDI32', 'GDI32.DLL', 0x10600000), ('ADVAPI32', 'ADVAPI32.DLL', 0x10700000),
         ('SHELL32', 'SHELL32.DLL', 0x10800000), ('VERSION', 'VERSION.DLL', 0x10900000), ('WINMM', 'WINMM.DLL', 0x10940000), ('COMDLG32', 'COMDLG32.DLL', 0x10980000), ('WS2_32', 'WS2_32.DLL', 0x109C0000),
         ('IMM32', 'IMM32.DLL', 0x10A00000), ('MSIMG32', 'MSIMG32.DLL', 0x10A40000), ('PSAPI', 'PSAPI.DLL', 0x10A80000), ('OLEAUT32', 'OLEAUT32.DLL', 0x10AC0000), ('OLE32', 'OLE32.DLL', 0x10AE0000),
-        ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000)]
+        ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000),
+        ('WINSPOOL', 'WINSPOOL.DLL', 0x10C40000), ('IPHLPAPI', 'IPHLPAPI.DLL', 0x10C80000), ('OLEACC', 'OLEACC.DLL', 0x10CC0000), ('SETUPAPI', 'SETUPAPI.DLL', 0x10D00000), ('MPR', 'MPR.DLL', 0x10D80000), ('GDIPLUS', 'GDIPLUS.DLL', 0x10DC0000), ('OLEDLG', 'OLEDLG.DLL', 0x10E40000), ('TDH', 'TDH.DLL', 0x10E80000)]
 OWN = {'OLEAUT32', 'OLE32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
@@ -21,6 +22,8 @@ FWD.update(InterlockedPushEntrySList='RtlInterlockedPushEntrySList', Interlocked
            QueryDepthSList='RtlQueryDepthSList', InitOnceInitialize='RtlRunOnceInitialize', WakeByAddressAll='RtlWakeAddressAll', WakeByAddressSingle='RtlWakeAddressSingle',
            AddVectoredExceptionHandler='RtlAddVectoredExceptionHandler', RemoveVectoredExceptionHandler='RtlRemoveVectoredExceptionHandler', AddVectoredContinueHandler='RtlAddVectoredContinueHandler', RemoveVectoredContinueHandler='RtlRemoveVectoredContinueHandler')
 for n in 'RtlCaptureContext RtlCaptureStackBackTrace RtlAddFunctionTable RtlDeleteFunctionTable RtlInstallFunctionTableCallback RtlLookupFunctionEntry RtlVirtualUnwind RtlUnwind RtlUnwindEx RtlRestoreContext RtlPcToFileHeader RtlRaiseException RtlMoveMemory RtlFillMemory RtlZeroMemory RtlCopyMemory RtlCompareMemory __C_specific_handler __chkstk'.split(): FWD[n] = n
+
+ORD = dict(OpenNcThemeData=49, RefreshImmersiveColorPolicyState=104, GetIsImmersiveColorUsingHighContrast=106, ShouldAppsUseDarkMode=132, AllowDarkModeForWindow=133, SetPreferredAppMode=135, FlushMenuThemes=136, IsDarkModeAllowedForWindow=137, ShouldSystemUseDarkMode=138, IsDarkModeAllowedForApp=139)      # UXTHEME's: Windows has them by number only
 
 def load():
     api = {}; strs = {}; cur = None
@@ -76,7 +79,7 @@ def main():
             for n in sysf:
                 if n.startswith(('Rex', 'Rtl', 'Nt', 'Ldr')) and n != 'RexMissing': lst[n] = ['-', 0]
         if d in OWN: lst = {n: lst[n] for n in lst if n in ex or n in sysf}
-        for n in ex: lst.setdefault(n, ['-', 0])
+        for n in ex: lst.setdefault(n, ['-', ORD.get(n, 0)])
         s = ['.text']; de = ['LIBRARY "%s"' % f, 'EXPORTS']; have = set()
         def thunk(n, k): s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k)); have.add(n)
         for n in sorted(lst):

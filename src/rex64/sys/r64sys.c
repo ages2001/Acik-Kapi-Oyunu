@@ -43,6 +43,12 @@ LONG     NTAPI x_KeSetEvent(PRKEVENT, KPRIORITY, BOOLEAN) __asm__("_KeSetEvent@1
 NTSTATUS NTAPI x_KeWaitForSingleObject(PVOID, KWAIT_REASON, KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER) __asm__("_KeWaitForSingleObject@20");
 NTSTATUS NTAPI x_KeDelayExecutionThread(KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER) __asm__("_KeDelayExecutionThread@12");
 NTSTATUS NTAPI x_IoDeleteSymbolicLink(PUNICODE_STRING) __asm__("_IoDeleteSymbolicLink@4");
+PVOID    NTAPI x_MmMapIoSpace(PHYSICAL_ADDRESS, ULONG, ULONG) __asm__("_MmMapIoSpace@16");
+VOID     NTAPI x_MmUnmapIoSpace(PVOID, ULONG) __asm__("_MmUnmapIoSpace@8");
+BOOLEAN  NTAPI x_SeSinglePrivilegeCheck(LUID, KPROCESSOR_MODE) __asm__("_SeSinglePrivilegeCheck@12");
+NTSTATUS NTAPI x_ZwOpenKey(PHANDLE, ACCESS_MASK, POBJECT_ATTRIBUTES) __asm__("_ZwOpenKey@12");
+NTSTATUS NTAPI x_ZwQueryValueKey(HANDLE, PUNICODE_STRING, KEY_VALUE_INFORMATION_CLASS, PVOID, ULONG, PULONG) __asm__("_ZwQueryValueKey@24");
+NTSTATUS NTAPI x_ZwClose(HANDLE) __asm__("_ZwClose@4");
 extern CCHAR *x_KeNumberProcessors __asm__("__imp__KeNumberProcessors");
 
 typedef struct { u32 k, p; void (__cdecl *enter)(void); u32 gdt; } CPUB;
@@ -180,7 +186,7 @@ static void unmap(PROC *p, u64 lo, u64 hi)                      /* lock is held;
 static u32 map(PROC *p, u64 guest, u32 host, u32 n, u32 wr)
 {
     CL *c; PMDL m; u32 i, st, *pf; guest &= ~4095ull; host &= ~4095u; wr = !!wr;
-    if (!n || n > 256 || host < 0x10000 || host + n * PG > 0x7FFF0000u || (guest >> 47) || !p->root) return 0xC000000Du;
+    if (!n || n > 256 || host < 0x10000 || host + n * PG > 0x7FFF0000u || ((guest >> 47) && (guest >> 47) != 0x1FFFF) || ((u32)(guest >> 39) & 511) == HIDX || !p->root) return 0xC000000Du;
     unmap(p, guest, guest + n * PG);
     if (p->held + n > p->most) unmap(p, 0, ~0ull);
     c = x_ExAllocatePool(NonPagedPool, sizeof *c); m = x_ExAllocatePool(NonPagedPool, sizeof(MDL) + n * 4); if (!c || !m) { if (c) x_ExFreePool(c); if (m) x_ExFreePool(m); return 0xC000009Au; }
@@ -228,6 +234,92 @@ static u32 run(PROC *p, u32 at)
     return to_user(q.ctx, c, sizeof *c);
 }
 
+/* ---- privileged steps for the drivers of x64 programs (driver host; docs/REX64.md) ---- */
+/* An instruction the processor may refuse: for its time the processor has a copy of Windows' IDT in which the vectors 6 and 13 are ours.
+ * Windows' own handler of the vector 13 would stop the system on NT 3.1 to 4.0.  An NMI finds Windows' handler as ever. */
+static u32 ptop, ptop_asked; static volatile LONG pci_lock;
+static u8 pidt[MAXCPU][0x800] __attribute__((aligned(8)));
+u32 __cdecl g_op(u32 op, u32 a, u32 *v) __asm__("_g_op"); void g_h13(void) __asm__("_g_h13"); void g_h6(void) __asm__("_g_h6");
+__asm__(".text\n_g_op:\n pushl %ebx\n pushl %esi\n movl 12(%esp),%ebx\n movl 16(%esp),%ecx\n movl 20(%esp),%esi\n movl (%esi),%eax\n movl 4(%esi),%edx\n"
+    " cmpl $1,%ebx\n jne 1f\n rdmsr\n jmp 8f\n1: cmpl $2,%ebx\n jne 2f\n wrmsr\n jmp 9f\n2: cmpl $9,%ebx\n jne 9f\n rdpmc\n"
+    "8: movl %eax,(%esi)\n movl %edx,4(%esi)\n9: xorl %eax,%eax\n popl %esi\n popl %ebx\n ret\n"
+    "_g_h13: addl $4,%esp\n_g_h6: movl $3f,(%esp)\n iret\n3: movl $0xC0000096,%eax\n popl %esi\n popl %ebx\n ret\n");
+static u32 guarded(u32 op, u32 a, u32 *v)
+{
+    struct { u16 l; u32 b; } __attribute__((packed)) o, n; u32 i, st, k; __asm__ __volatile__("cli" : : : "memory");
+    i = here(); if (i == ~0u) { __asm__ __volatile__("sti" : : : "memory"); return 0xC00000BBu; }
+    __asm__ __volatile__("sidt %0" : "=m"(o)); k = o.l + 1u; if (k > 0x800) k = 0x800; copy(pidt[i], (void*)o.b, k); n.l = (u16)(k - 1); n.b = (u32)pidt[i];
+    { u32 *g = (u32*)pidt[i]; g[12] = 0x80000 | ((u32)g_h6 & 0xffff); g[13] = ((u32)g_h6 & 0xffff0000u) | 0x8E00; g[26] = 0x80000 | ((u32)g_h13 & 0xffff); g[27] = ((u32)g_h13 & 0xffff0000u) | 0x8E00; }
+    __asm__ __volatile__("lidt %0" : : "m"(n)); st = g_op(op, a, v); __asm__ __volatile__("lidt %0" : : "m"(o)); __asm__ __volatile__("sti" : : : "memory"); return st;
+}
+static u32 pt_in(u32 p, u32 n) { u32 v = 0; if (n == 1) __asm__ __volatile__("inb %w1,%b0" : "=a"(v) : "d"(p), "0"(0)); else if (n == 2) __asm__ __volatile__("inw %w1,%w0" : "=a"(v) : "d"(p), "0"(0)); else __asm__ __volatile__("inl %w1,%0" : "=a"(v) : "d"(p)); return v; }
+static void pt_out(u32 p, u32 n, u32 v) { if (n == 1) __asm__ __volatile__("outb %b0,%w1" : : "a"(v), "d"(p)); else if (n == 2) __asm__ __volatile__("outw %w0,%w1" : : "a"(v), "d"(p)); else __asm__ __volatile__("outl %0,%w1" : : "a"(v), "d"(p)); }
+static u32 pci(u32 a, u32 n, u32 v, int w)                      /* address and data in one go; what was in CF8h comes back */
+{
+    u32 was, r = v; while (__sync_lock_test_and_set(&pci_lock, 1)) ; __asm__ __volatile__("cli" : : : "memory");
+    was = pt_in(0xCF8, 4); pt_out(0xCF8, 4, (a & ~3u) | 0x80000000u); if (w) pt_out(0xCFC + (a & 3), n, v); else r = pt_in(0xCFC + (a & 3), n); pt_out(0xCF8, 4, was);
+    __asm__ __volatile__("sti" : : : "memory"); __sync_lock_release(&pci_lock); return r;
+}
+/* the end of the RAM below 4 GB, from what the HAL and the kernel have told the registry (HARDWARE\RESOURCEMAP; every NT) */
+static u32 ram_top(void)
+{
+    static const u16 kn[] = L"\\Registry\\Machine\\HARDWARE\\RESOURCEMAP\\System Resources\\Physical Memory", vn[] = L".Translated";
+    UNICODE_STRING k, v; OBJECT_ATTRIBUTES o; HANDLE h; u8 *b; ULONG n; u32 i, j, top = 0; if (ptop_asked) return ptop;
+    RtlInitUnicodeString(&k, kn); RtlInitUnicodeString(&v, vn); zero(&o, sizeof o); o.Length = sizeof o; o.ObjectName = &k; o.Attributes = OBJ_CASE_INSENSITIVE;
+    if (x_ZwOpenKey(&h, KEY_READ, &o) >= 0) {
+        b = x_ExAllocatePool(PagedPool, PG); if (b) {
+            if (x_ZwQueryValueKey(h, &v, KeyValueFullInformation, b, PG, &n) >= 0) {
+                KEY_VALUE_FULL_INFORMATION *f = (void*)b; u32 at = f->DataOffset, end = f->DataOffset + f->DataLength, lists;
+                if (end <= PG && f->DataLength >= 20) { lists = *(u32*)(b + at); at += 4;
+                    for (i = 0; i < lists && at + 16 <= end; i++) { u32 c = *(u32*)(b + at + 12); at += 16; for (j = 0; j < c && at + 16 <= end; j++, at += 16) if (b[at] == 3 && !*(u32*)(b + at + 8)) { u32 e = *(u32*)(b + at + 4) + *(u32*)(b + at + 12); if (e < *(u32*)(b + at + 4)) e = 0xFFFFF000u; if (e > top) top = e; } }
+                }
+            }
+            x_ExFreePool(b);
+        }
+        x_ZwClose(h);
+    }
+    ptop = top; ptop_asked = 1; return top;
+}
+static u32 mem_ok(u64 at, u32 n, int w)
+{
+    u32 a = (u32)at; if ((at >> 32) && (w || !is_pae || (at >> 36))) return 0xC0000022u;       /* (above 4 GB: nothing is written, PSE36NT may live there) */
+    if (at + n > 0x100000000ull && !(at >> 32)) return 0xC000000Du;
+    if (w && !(a >= 0xA0000 && a + n <= 0xC0000) && (!ram_top() || a < ram_top())) return 0xC0000022u;
+    return 0;
+}
+static u32 msr_ok(u32 m)                                        /* may a driver write it?  Not what this Windows and this driver stand on */
+{
+    if (m == 0x1B || (m >= 0x174 && m <= 0x176) || (m >= 0xC0000080u && m <= 0xC0000084u) || (m >= 0xC0000100u && m <= 0xC0000103u) || m == 0x277 || (m >= 0x200 && m <= 0x2FF) || m == 0x3A || (m >= 0x480 && m <= 0x4FF) || (m >= 0x800 && m <= 0x8FF) || m == 0xC0010117u || m == 0xDA0 || m == 0x6A0 || m == 0x6A2) return 0;
+    return 1;
+}
+static u32 priv(R64PRIV *q)
+{
+    LUID l; u32 n = q->size, st; l.LowPart = 10; l.HighPart = 0;      /* SeLoadDriverPrivilege.  Administrators of NT 3.1 do not have it (seen; the service manager loads drivers there), but SeDebugPrivilege (20): who has that one can enter every process of the system already */
+    if (!x_SeSinglePrivilegeCheck(l, UserMode)) { l.LowPart = 20; if (!x_SeSinglePrivilegeCheck(l, UserMode)) return 0xC0000061u; }
+    if (q->op >= PV_IN && q->op <= PV_MEMW && n != 1 && n != 2 && n != 4 && !(q->op >= PV_MEMR && n == 8) && !(q->op == PV_MEMR && q->buf)) return 0xC000000Du;
+    q->st = 0;
+    switch (q->op) {
+    case PV_WRMSR: if (!msr_ok(q->a)) { q->st = 0xC0000022u; break; } /* fall through */
+    case PV_RDMSR: { u32 o[4]; cpuid(1, o); if (!(o[3] & 32)) { q->st = 0xC0000096u; break; } } /* fall through */
+    case PV_RDPMC: q->st = guarded(q->op, q->a, (u32*)&q->v); break;
+    case PV_IN: if (q->a > 0xffff) return 0xC000000Du; q->v = pt_in(q->a, n); break;
+    case PV_OUT: if (q->a > 0xffff) return 0xC000000Du; for (st = 0; st < n; st++) { u32 p = q->a + st; if (p == 0x20 || p == 0x21 || p == 0xA0 || p == 0xA1 || p == 0x40 || p == 0x43 || p == 0x4D0 || p == 0x4D1) q->st = 0xC0000022u; } if (!q->st) pt_out(q->a, n, (u32)q->v); break;
+    case PV_PCIR: case PV_PCIW: if ((q->a & 3) + n > 4) return 0xC000000Du; q->v = pci(q->a, n, (u32)q->v, q->op == PV_PCIW); break;
+    case PV_MEMR: case PV_MEMW: {
+        int w = q->op == PV_MEMW; u64 at = w ? (u64)q->pad << 32 | q->buf : q->v; PHYSICAL_ADDRESS pa; volatile u8 *m; u32 off = (u32)at & 4095, map = off + n; if (n > PG || off + n > PG) return 0xC000000Du;
+        if ((q->st = mem_ok(at, n, w)) != 0) break; pa.QuadPart = (LONGLONG)(at - off); m = x_MmMapIoSpace(pa, map, ram_top() && at + n <= ram_top() ? 1 : 0); if (!m) { q->st = 0xC000009Au; break; }
+        if (!w && q->buf) q->st = (n & 3) || (off & 3) ? 0xC000000Du : to_user(q->buf, (void*)(m + off), n);
+        else if (w) { if (n == 1) m[off] = (u8)q->v; else if (n == 2) *(volatile u16*)(m + off) = (u16)q->v; else { *(volatile u32*)(m + off) = (u32)q->v; if (n == 8) *(volatile u32*)(m + off + 4) = (u32)(q->v >> 32); } }
+        else q->v = n == 1 ? m[off] : n == 2 ? *(volatile u16*)(m + off) : n == 4 ? *(volatile u32*)(m + off) : *(volatile u32*)(m + off) | (u64)*(volatile u32*)(m + off + 4) << 32;
+        x_MmUnmapIoSpace((PVOID)m, map); break; }
+    case PV_CR: { u32 c; if (q->a == 0) __asm__ __volatile__("movl %%cr0,%0" : "=r"(c)); else if (q->a == 4) __asm__ __volatile__("movl %%cr4,%0" : "=r"(c)); else return 0xC000000Du; q->v = c; break; }
+    case PV_WBINV: __asm__ __volatile__("wbinvd" : : : "memory"); break;
+    case PV_RAM: q->v = ram_top(); break;
+    default: return 0xC000000Du;
+    }
+    return 0;
+}
+
 static NTSTATUS NTAPI ioctl(PDEVICE_OBJECT o, PIRP irp)
 {
     PIO_STACK_LOCATION s = irp->Tail.Overlay.CurrentStackLocation; u32 st = 0xC0000010u, n = 0, in = (u32)s->Parameters.DeviceIoControl.Type3InputBuffer, il = s->Parameters.DeviceIoControl.InputBufferLength, ol = s->Parameters.DeviceIoControl.OutputBufferLength; PROC *p = s->FileObject->FsContext; (void)o;
@@ -235,6 +327,7 @@ static NTSTATUS NTAPI ioctl(PDEVICE_OBJECT o, PIRP irp)
     case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; { u32 k; for (k = 0; k < 8; k++) q.by[k] = nby[k]; } if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
     case R64_OPEN: { u32 m; if (il < 4) { st = 0xC000000Du; break; } st = why ? 0xC00000BBu : from_user(&m, in, 4); if (!st) st = proc_new(s->FileObject, m); break; }
     case R64_RUN: if (il < sizeof(R64RUN) || !p) { st = 0xC000000Du; break; } st = run(p, in); break;
+    case R64_PRIV: { R64PRIV q; if (il < sizeof q) { st = 0xC000000Du; break; } st = from_user(&q, in, sizeof q); if (!st) st = priv(&q); if (!st) st = to_user(in, &q, sizeof q); break; }
     case R64_UNMAP: { u64 r[2]; if (il < 16 || !p) { st = 0xC000000Du; break; } st = from_user(r, in, 16); if (!st) { lock(&p->lock); unmap(p, r[0], r[1]); unlock(&p->lock); } break; }
     }
     irp->IoStatus.Status = st; irp->IoStatus.Information = st ? 0 : n; x_IoCompleteRequest(irp, 0); return st;
