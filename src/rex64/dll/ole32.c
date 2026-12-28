@@ -57,4 +57,14 @@ EXP HRESULT WINAPI StgOpenStorageOnILockBytes(ILockBytes *l, IStorage *p, DWORD 
 /* a random number of version 4; from the clock, the counters and this process */
 EXP HRESULT WINAPI CoCreateGuid(GUID *g) { static volatile LONG n; FILETIME f; LARGE_INTEGER q; u64 a, b, *o = (u64*)g; int i; if (!g) return E_INVALIDARG; GetSystemTimeAsFileTime(&f); QueryPerformanceCounter(&q); a = ((u64)f.dwHighDateTime << 32 | f.dwLowDateTime) ^ (u64)GetCurrentThreadId() << 40; b = (u64)q.QuadPart ^ (u64)GetCurrentProcessId() << 32 ^ (u64)InterlockedIncrement(&n) << 17 ^ __builtin_ia32_rdtsc(); for (i = 0; i < 8; i++) { a = (a ^ b) * 0x9E3779B97F4A7C15ull; a ^= a >> 29; b = (b + a) * 0xBF58476D1CE4E5B9ull; b ^= b >> 32; } o[0] = a; o[1] = b; g->Data3 = (g->Data3 & 0xfff) | 0x4000; g->Data4[0] = (g->Data4[0] & 0x3f) | 0x80; return S_OK; }
 EXP HRESULT WINAPI CLSIDFromProgID(LPCOLESTR s, LPCLSID g) { HKEY k; WCHAR w[200], v[60]; DWORD n = 0, z = sizeof v - 2, t; int i; static const WCHAR c[] = L"\\CLSID"; if (!s || !g) return E_INVALIDARG; while (s[n] && n < 180) { w[n] = s[n]; n++; } for (i = 0; i < 7; i++) w[n + i] = c[i]; if (RegOpenKeyExW(HKEY_CLASSES_ROOT, w, 0, KEY_READ, &k)) return CO_E_CLASSSTRING; v[0] = 0; i = RegQueryValueExW(k, 0, 0, &t, (void*)v, &z); RegCloseKey(k); return i ? CO_E_CLASSSTRING : CLSIDFromString(v, g); }
+/* PROPVARIANT: what CoTaskMemAlloc gave is given back; SysFreeString by OLEAUT32, only when there is a BSTR */
+static void bfree(BSTR b) { void (WINAPI *f)(BSTR); HMODULE m; if (b && (m = LoadLibraryA("OLEAUT32.DLL")) != 0 && (f = (void*)GetProcAddress(m, "SysFreeString")) != 0) f(b); }
+EXP HRESULT WINAPI PropVariantClear(PROPVARIANT *v)
+{
+    u32 i; if (!v) return S_OK; if (v->vt & VT_BYREF) return STG_E_INVALIDPARAMETER; if (v->vt & VT_ARRAY) return STG_E_INVALIDPARAMETER;
+    if (v->vt & VT_VECTOR) { switch (v->vt & VT_TYPEMASK) { case VT_BSTR: for (i = 0; i < v->cabstr.cElems; i++) bfree(v->cabstr.pElems[i]); break; case VT_LPSTR: case VT_LPWSTR: for (i = 0; i < v->calpwstr.cElems; i++) CoTaskMemFree(v->calpwstr.pElems[i]); break; case VT_VARIANT: for (i = 0; i < v->capropvar.cElems; i++) PropVariantClear(&v->capropvar.pElems[i]); break; } CoTaskMemFree(v->caub.pElems); }
+    else switch (v->vt) { case VT_BSTR: bfree(v->bstrVal); break; case VT_LPSTR: case VT_LPWSTR: case VT_CLSID: CoTaskMemFree(v->pwszVal); break; case VT_BLOB: case VT_BLOB_OBJECT: CoTaskMemFree(v->blob.pBlobData); break; case VT_UNKNOWN: case VT_DISPATCH: case VT_STREAM: case VT_STORAGE: case VT_STREAMED_OBJECT: case VT_STORED_OBJECT: if (v->punkVal) v->punkVal->lpVtbl->Release(v->punkVal); break; }
+    for (i = 0; i < sizeof *v; i++) ((u8*)v)[i] = 0; return S_OK;
+}
+EXP HRESULT WINAPI FreePropVariantArray(ULONG n, PROPVARIANT *v) { ULONG i; for (i = 0; i < n; i++) PropVariantClear(&v[i]); return S_OK; }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }

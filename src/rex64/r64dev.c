@@ -21,7 +21,7 @@ SYS(RexPriv)
 {
     HANDLE h = pdrv; R64PRIV *q = PA(R64PRIV, 0), t; DWORD n, e = 0;
     if (!h) { int i; for (i = 0; i < 2; i++) { HANDLE x = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0); if (x != INVALID_HANDLE_VALUE) { h = pdrv = x; r64_host = 1; break; } if (i || !drv_service(0)) { trace("no driver REX64.SYS for privileged work (error %d)", GetLastError()); RET(0xC0000034u); return; } } }
-    if (q->op == PV_RAM) { u32 b[11], n2; LONG (__stdcall *f)(u32, void*, u32, u32*) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQuerySystemInformation"); if (f && f(0, b, sizeof b, &n2) >= 0 && b[2] == 4096) q->a = b[5]; }       /* SystemBasicInformation: the highest page of memory */
+    if (q->op == PV_RAM) { u32 b[11], n2; LONG (__stdcall *f)(u32, void*, u32, u32*) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQuerySystemInformation"); LONG r = f ? f(0, b, sizeof b, &n2) : -1; MEMORYSTATUS ms; if (r >= 0 && b[2] == 4096) q->a = b[5]; else { ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); q->a = (u32)(ms.dwTotalPhys >> 12) + 0x200; } trace("RexPriv: highest page of memory %x (%x)", q->a, r); }       /* SystemBasicInformation: the highest page of memory */
     xcpy(&t, q, sizeof t); if (!DeviceIoControl(h, R64_PRIV, &t, sizeof t, 0, 0, &n, 0)) e = GetLastError(); else xcpy(q, &t, sizeof t);
     RET(!e ? 0 : e == ERROR_PRIVILEGE_NOT_HELD ? 0xC0000061u : e == ERROR_INVALID_FUNCTION ? 0xC0000010u : 0xC000000Du);
 }

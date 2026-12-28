@@ -82,8 +82,8 @@ print("loadability: %d x86 binaries checked on %s"
 # find every function they take from each other, the driver takes nothing NT 3.1's kernel has not
 R64 = "bin/x86/SYSTEM64/"
 R64_DLLS = ("NTDLL KERNEL32 USER32 GDI32 ADVAPI32 SHELL32 COMCTL32 COMDLG32 OLE32 OLEAUT32 SHLWAPI VERSION WINMM WS2_32 WININET CRYPT32 WINTRUST "
-            "IMM32 MSIMG32 PSAPI UXTHEME DWMAPI DBGHELP SENSAPI MSVCRT UCRTBASE VCRT140 WINSPOOL IPHLPAPI OLEACC SETUPAPI MPR GDIPLUS OLEDLG TDH").split()
-r64_missing = [f for f in ["bin/x86/REX64.EXE", "bin/x86/REX64W.EXE", "bin/x86/REX64.SYS"] + [R64 + "REX64DRV.EXE"] + [R64 + d + ".DLL" for d in R64_DLLS] if not os.path.isfile(f)]
+            "IMM32 MSIMG32 PSAPI UXTHEME DWMAPI DBGHELP SENSAPI MSVCRT UCRTBASE VCRT140 WINSPOOL IPHLPAPI OLEACC SETUPAPI MPR GDIPLUS OLEDLG TDH SHCORE").split()
+r64_missing = [f for f in ["bin/x86/REX64.EXE", "bin/x86/REX64W.EXE", "bin/x86/REX64.SYS"] + [R64 + "REX64DRV.EXE", R64 + "HHCTRL.OCX"] + [R64 + d + ".DLL" for d in R64_DLLS] if not os.path.isfile(f)]
 if r64_missing:
     bad += 1
     print("MISSING (REX64): " + " ".join(r64_missing))
