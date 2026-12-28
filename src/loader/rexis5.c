@@ -139,7 +139,7 @@ int rexis5_run(const char *self, const char *setup, const char *args, DWORD *rc)
         wsprintfA(cmd, "\"%s\" \"%s\" %s -f%s\\SETUP.INS -z1 -c -x%s\\ -x1%s\\", self, eng, args, src, tmp, src);
         rexsys_trace("32-bit engine of a 16-bit InstallShield set-up", cmd, 0, 0);
         memset(&si, 0, sizeof si); si.cb = sizeof si;
-        ok = CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, src, &si, &pi);
+        ok = CreateProcessA(self, cmd, NULL, NULL, FALSE, 0, NULL, src, &si, &pi);       /* (the program by name: NT 3.1 does not take a quoted one from the line) */
         if (ok) { WaitForSingleObject(pi.hProcess, INFINITE); GetExitCodeProcess(pi.hProcess, rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     } else { ok = 0; rexsys_trace("the engine of a 16-bit InstallShield set-up was not unpacked", f, 0, 0); }
     {   /* what we made and REXLDR put beside it goes again */
