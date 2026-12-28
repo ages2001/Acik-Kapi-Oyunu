@@ -217,6 +217,10 @@ static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8; RECT er;
     p = again80(p);
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && GetClassLongA(h, GCW_ATOM) != 32770) {
+        HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l);        /* a question the parent handed back to the control: its own procedure would give white (Windows Installer's dialogs) */
+        if (b) return (LRESULT)b;
+    }
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, (ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p));
     if ((m == WM_ERASEBKGND || m == WM_ICONERASEBKGND) && w && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && rexsh_dlgerase(h, m, w, l, &r)) return r;
     if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {

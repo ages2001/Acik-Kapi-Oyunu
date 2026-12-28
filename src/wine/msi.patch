@@ -12,6 +12,9 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
   it twice; Wine's once), a path that is not NULL and no complaint about fdintENUMERATE.
 * custom.c: a custom action server that cannot be started is an error, not a wait for ever.
 * action.c, files.c: the space on each drive is looked at before files are copied (error 1601 with the numbers, Retry).
+* dialog.c: the texts beside the tree of features (description, size with the UIText table, place) from the
+  first moment on and after a change in its menu; SelectionSize and SelectionPathOn, "Visible".
+* install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
 +++ b/action.c
@@ -407,6 +410,218 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      }
      else if( mode == MSI_OPEN_CREATE )
      {
+--- a/dialog.c
++++ b/dialog.c
+@@ -576,6 +576,10 @@
+         free( text_fmt );
+         msi_dialog_check_messages( NULL );
+     }
++    else if( !wcscmp( attribute, L"Visible" ) )
++    {
++        ShowWindow( ctrl->hwnd, MSI_RecordGetInteger( rec, 1 ) ? SW_SHOW : SW_HIDE );
++    }
+     else if( !wcscmp( attribute, L"Progress" ) )
+     {
+         DWORD func, val1, val2, units;
+@@ -2328,6 +2332,8 @@
+     while ((curr = (HTREEITEM)SendMessageW( hwnd, TVM_GETNEXTITEM, (WPARAM)TVGN_NEXT, (LPARAM)curr )));
+ }
+ 
++static void seltree_refresh( HWND hwnd );
++
+ static LRESULT seltree_menu( HWND hwnd, HTREEITEM hItem )
+ {
+     struct msi_selection_tree_info *info;
+@@ -2376,6 +2382,7 @@
+         break;
+     }
+ 
++    seltree_refresh( hwnd );
+     return 0;
+ }
+ 
+@@ -2500,60 +2507,123 @@
+     SendMessageW( hwnd, TVM_SETIMAGELIST, TVSIL_STATE, (LPARAM)himl );
+ }
+ 
+-static UINT dialog_seltree_handler( msi_dialog *dialog, struct control *control, WPARAM param )
++/* what the texts beside the tree say of the feature that is selected: a size in the units of the
++ * UIText table */
++static void cost_text( msi_dialog *dialog, INT cost, WCHAR *out )
++{
++    const WCHAR *unit = L"KB";
++    WCHAR *text;
++    INT n = (abs( cost ) + 1) / 2;
++
++    if (n >= 10240) { n = (n + 512) / 1024; unit = L"MB"; }
++    if (n >= 10240) { n = (n + 512) / 1024; unit = L"GB"; }
++    text = dialog_get_uitext( dialog, unit );
++    swprintf( out, 32, L"%d%.20s", n, text ? text : unit );
++    free( text );
++}
++
++static void subfeatures( MSIFEATURE *feature, INT *all, INT *selected, INT *cost )
+ {
+-    struct msi_selection_tree_info *info = GetPropW( control->hwnd, L"MSIDATA" );
+-    LPNMTREEVIEWW tv = (LPNMTREEVIEWW)param;
+-    MSIRECORD *row, *rec;
+-    MSIFOLDER *folder;
+-    MSIFEATURE *feature;
+-    LPCWSTR dir, title = NULL;
+-    UINT r = ERROR_SUCCESS;
++    FeatureList *fl;
++    ComponentList *cl;
+ 
+-    if (tv->hdr.code != TVN_SELCHANGINGW)
+-        return ERROR_SUCCESS;
++    LIST_FOR_EACH_ENTRY( fl, &feature->Children, FeatureList, entry )
++    {
++        MSIFEATURE *child = fl->feature;
+ 
+-    info->selected = tv->itemNew.hItem;
++        (*all)++;
++        if (child->ActionRequest == INSTALLSTATE_LOCAL || child->ActionRequest == INSTALLSTATE_SOURCE)
++        {
++            (*selected)++;
++            LIST_FOR_EACH_ENTRY( cl, &child->Components, ComponentList, entry ) *cost += cl->component->cost;
++        }
++        subfeatures( child, all, selected, cost );
++    }
++}
++
++static WCHAR *size_text( msi_dialog *dialog, MSIFEATURE *feature )
++{
++    INT own = 0, all = 0, selected = 0, cost = 0;
++    DWORD len = 0;
++    ComponentList *cl;
++    MSIRECORD *rec;
++    WCHAR *text, *ret = NULL, size[32], number[16];
++
++    if (feature->ActionRequest == INSTALLSTATE_LOCAL || feature->ActionRequest == INSTALLSTATE_SOURCE)
++        LIST_FOR_EACH_ENTRY( cl, &feature->Components, ComponentList, entry ) own += cl->component->cost;
++    subfeatures( feature, &all, &selected, &cost );
+ 
+-    if (!(tv->itemNew.mask & TVIF_TEXT))
++    if (!(text = dialog_get_uitext( dialog, all ? L"SelParentCostPosPos" : L"SelChildCostPos" ))) return NULL;
++    if ((rec = MSI_CreateRecord( 4 )))
+     {
+-        feature = seltree_feature_from_item( control->hwnd, tv->itemNew.hItem );
+-        if (feature)
+-            title = feature->Title;
++        MSI_RecordSetStringW( rec, 0, text );
++        cost_text( dialog, own, size ); MSI_RecordSetStringW( rec, 1, size );
++        swprintf( number, 16, L"%d", selected ); MSI_RecordSetStringW( rec, 2, number );
++        swprintf( number, 16, L"%d", all ); MSI_RecordSetStringW( rec, 3, number );
++        cost_text( dialog, cost, size ); MSI_RecordSetStringW( rec, 4, size );
++        MSI_FormatRecordW( dialog->package, rec, NULL, &len );
++        len++;
++        if ((ret = malloc( len * sizeof(WCHAR) ))) MSI_FormatRecordW( dialog->package, rec, ret, &len );
++        msiobj_release( &rec->hdr );
+     }
+-    else
+-        title = tv->itemNew.pszText;
++    free( text );
++    return ret;
++}
+ 
+-    row = MSI_QueryGetRecord( dialog->package->db, L"SELECT * FROM `Feature` WHERE `Title` = '%s'", title );
+-    if (!row)
+-        return ERROR_FUNCTION_FAILED;
++static UINT seltree_events( msi_dialog *dialog, MSIFEATURE *feature )
++{
++    MSIPACKAGE *package = dialog->package;
++    MSIFOLDER *folder = NULL;
++    MSIRECORD *rec;
++    WCHAR *text;
++
++    if (!(rec = MSI_CreateRecord( 1 ))) return ERROR_OUTOFMEMORY;
++
++    MSI_RecordSetStringW( rec, 1, feature->Description );
++    msi_event_fire( package, L"SelectionDescription", rec );
++
++    text = size_text( dialog, feature );
++    MSI_RecordSetStringW( rec, 1, text );
++    msi_event_fire( package, L"SelectionSize", rec );
++    free( text );
+ 
+-    rec = MSI_CreateRecord( 1 );
++    if (feature->Directory) folder = msi_get_loaded_folder( package, feature->Directory );
++    MSI_RecordSetStringW( rec, 1, folder ? folder->ResolvedTarget : NULL );
++    msi_event_fire( package, L"SelectionPath", rec );
++    MSI_RecordSetInteger( rec, 1, folder != NULL );
++    msi_event_fire( package, L"SelectionPathOn", rec );
+ 
+-    MSI_RecordSetStringW( rec, 1, MSI_RecordGetString( row, 4 ) );
+-    msi_event_fire( dialog->package, L"SelectionDescription", rec );
++    msiobj_release( &rec->hdr );
++    return ERROR_SUCCESS;
++}
+ 
+-    dir = MSI_RecordGetString( row, 7 );
+-    if (dir)
+-    {
+-        folder = msi_get_loaded_folder( dialog->package, dir );
+-        if (!folder)
+-        {
+-            r = ERROR_FUNCTION_FAILED;
+-            goto done;
+-        }
+-        MSI_RecordSetStringW( rec, 1, folder->ResolvedTarget );
+-    }
+-    else
+-        MSI_RecordSetStringW( rec, 1, NULL );
++/* the texts for what is selected in the trees of this dialog: when it opens, and when a feature was
++ * switched on or off (the tree itself only tells when another one is selected) */
++static void seltree_refresh( HWND hwnd )
++{
++    struct msi_selection_tree_info *info = GetPropW( hwnd, L"MSIDATA" );
++    HTREEITEM item = (HTREEITEM)SendMessageW( hwnd, TVM_GETNEXTITEM, TVGN_CARET, 0 );
++    MSIFEATURE *feature;
+ 
+-    msi_event_fire( dialog->package, L"SelectionPath", rec );
++    if (!item) item = (HTREEITEM)SendMessageW( hwnd, TVM_GETNEXTITEM, TVGN_ROOT, 0 );
++    if (!info || !item || !(feature = seltree_feature_from_item( hwnd, item ))) return;
++    info->selected = item;
++    seltree_events( info->dialog, feature );
++}
+ 
+-done:
+-    msiobj_release(&row->hdr);
+-    msiobj_release(&rec->hdr);
++static UINT dialog_seltree_handler( msi_dialog *dialog, struct control *control, WPARAM param )
++{
++    struct msi_selection_tree_info *info = GetPropW( control->hwnd, L"MSIDATA" );
++    LPNMTREEVIEWW tv = (LPNMTREEVIEWW)param;
++    MSIFEATURE *feature;
+ 
+-    return r;
++    if (tv->hdr.code != TVN_SELCHANGINGW)
++        return ERROR_SUCCESS;
++
++    info->selected = tv->itemNew.hItem;
++    if (!(feature = seltree_feature_from_item( control->hwnd, tv->itemNew.hItem )))
++        return ERROR_FUNCTION_FAILED;
++    return seltree_events( dialog, feature );
+ }
+ 
+ static UINT dialog_selection_tree( msi_dialog *dialog, MSIRECORD *rec )
+@@ -3655,6 +3725,7 @@
+ 
+ static LRESULT dialog_oncreate( HWND hwnd, CREATESTRUCTW *cs )
+ {
++    struct control *control;
+     msi_dialog *dialog = cs->lpCreateParams;
+     MSIRECORD *rec = NULL;
+     LPWSTR title = NULL;
+@@ -3699,6 +3770,8 @@
+ 
+     dialog_build_font_list( dialog );
+     dialog_fill_controls( dialog );
++    LIST_FOR_EACH_ENTRY( control, &dialog->controls, struct control, entry )
++        if (control->handler == dialog_seltree_handler) seltree_refresh( control->hwnd );
+     dialog_evaluate_control_conditions( dialog );
+     dialog_set_tab_order( dialog, MSI_RecordGetString( rec, 8 ) );
+     msiobj_release( &rec->hdr );
 --- a/files.c
 +++ b/files.c
 @@ -148,6 +148,33 @@
@@ -606,6 +821,25 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          msi_set_file_attributes( package, file->TargetPath, FILE_ATTRIBUTE_NORMAL );
          if (!msi_delete_file( package, file->TargetPath ))
          {
+--- a/install.c
++++ b/install.c
+@@ -1165,12 +1165,12 @@
+     {
+     case MSICOSTTREE_CHILDREN:
+     {
+-        MSIFEATURE *child;
++        FeatureList *fl; /* REX: the list has these, not the features themselves */
+ 
+-        LIST_FOR_EACH_ENTRY( child, &feature->Children, MSIFEATURE, entry )
++        LIST_FOR_EACH_ENTRY( fl, &feature->Children, FeatureList, entry )
+         {
+-            if (child->ActionRequest == state)
+-                *cost += feature_cost( child );
++            if (fl->feature->ActionRequest == state)
++                *cost += feature_cost( fl->feature );
+         }
+         break;
+     }
 --- a/media.c
 +++ b/media.c
 @@ -182,6 +182,31 @@
