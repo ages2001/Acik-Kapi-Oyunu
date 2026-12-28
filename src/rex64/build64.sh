@@ -9,7 +9,7 @@ python3 -I "$R/tools/mk64.py" "$O" "$CC64"
 F="-O2 -march=i586 -mtune=generic -mno-sse -mno-mmx -mfpmath=387 -fno-strict-aliasing -ffreestanding -fno-asynchronous-unwind-tables -mno-stack-arg-probe -fno-stack-protector -fno-tree-loop-distribute-patterns -Wall -Wno-misleading-indentation -Wno-implicit-fallthrough -Wno-format -Wno-array-bounds -Wno-unused-value -I$O -I$S -I$R/include -I$R/src/common"
 OBJ=""
 for f in "$S"/*.c "$O/r64tab.c"; do o="$O/$(basename "${f%.c}").obj"; "$CC32" -c $F "$f" -o "$o"; OBJ="$OBJ $o"; done
-L="-nostdlib -Wl,--image-base,0x6E000000 -Wl,--major-os-version,3,--minor-os-version,10 -Wl,-e,_r64_start -Wl,--enable-stdcall-fixup -Xlinker --stack -Xlinker 0x200000,0x40000 -Wl,--dynamicbase -Wl,--disable-nxcompat"
+L="-nostdlib -Wl,--image-base,0x6E000000 -Wl,--major-os-version,3,--minor-os-version,10 -Wl,-e,_r64_start -Wl,--enable-stdcall-fixup -Xlinker --stack -Xlinker 0x400000,0x180000 -Wl,--dynamicbase -Wl,--disable-nxcompat"
 "$CC32" $L -Wl,--subsystem,console:3.10 -o "$B/REX64.EXE" $OBJ -luser32 -lgdi32 -ladvapi32 -lkernel32 -lgcc
 "$CC32" $L -Wl,--subsystem,windows:3.10 -o "$B/REX64W.EXE" $OBJ -luser32 -lgdi32 -ladvapi32 -lkernel32 -lgcc
 # REX64.SYS: the driver for processors with long mode (nothing in it is newer than NT 3.1)
