@@ -88,6 +88,8 @@ def rexk():
     for l in open(os.path.join(HERE, 'src', 'kernel', 'rexk_names.txt')):
         w = l.split()
         if len(w) > 1 and w[0] in 'FIDJZ': r[w[1]] = w[0]
+    t = open(os.path.join(HERE, 'src', 'loader', 'rexsys.c'), encoding='latin-1').read(); t = t[t.index('rexk_data_made('):]      # data REXK makes itself
+    for n in t[:t.index('NULL')].split('"')[1::2]: r[n] = 'J'
     return r
 def missing(e, exp, rk, sysname):
     out = []
@@ -96,6 +98,7 @@ def missing(e, exp, rk, sysname):
         if m in ('ntoskrnl', 'hal'):
             if fn in have.get('ntoskrnl', ()) or fn in have.get('hal', ()) or rk.get(fn) in ('I', 'J', 'Z'): continue
             out.append(fn)
+        elif rk.get(fn) == 'I' or m == 'rexk': continue            # REXK puts its own in (rexsys.c, RXFX)
         elif m not in have: out.append(m.upper() + '!')
         elif fn not in have[m] and not fn.startswith('#'): out.append('%s!%s' % (m.upper(), fn))
     return sorted(set(out))
