@@ -1,5 +1,5 @@
 /* sizetst.c - RetroExtender (REX) by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
- * SIZETST FILE : how big is a program that REX prepared?  Five ways to ask, through REXLDR; all have to give the size
+ * SIZETST FILE : how big is a program that REX prepared?  Seven ways to ask, through REXLDR; all have to give the size
  * the file had before (the one of _REX\FILE). */
 #include <windows.h>
 #include <stdio.h>
@@ -17,5 +17,10 @@ int main(int c, char **v)
     h = CreateFileW(w, 0x80, 7, NULL, OPEN_EXISTING, 0, NULL); SAY("handle, attributes only", h != INVALID_HANDLE_VALUE && GetFileInformationByHandle(h, &i) ? i.nFileSizeLow : 0) CloseHandle(h);
     h = CreateFileW(lw, GENERIC_READ, 1, NULL, OPEN_EXISTING, 0, NULL); SAY("handle, read, \\\\?\\", h != INVALID_HANDLE_VALUE ? GetFileSize(h, NULL) : 0) CloseHandle(h);
     h = CreateFileA(v[1], GENERIC_READ, 1, NULL, OPEN_EXISTING, 0, NULL); SAY("handle, read, ANSI", h != INVALID_HANDLE_VALUE ? GetFileSize(h, NULL) : 0) CloseHandle(h);
+    if ((p = strrchr(v[1], '\\')) != NULL) {               /* in the list of its folder */
+        WIN32_FIND_DATAA da; WCHAR *q; DWORD s; lstrcpyW(lw + 4, w); for (q = lw + lstrlenW(lw); q[-1] != '\\'; q--) ; q[0] = '*'; q[1] = 0; s = 0;
+        h = f(lw, 1, &d, 0, NULL, 2); if (h != INVALID_HANDLE_VALUE) { do { WideCharToMultiByte(CP_ACP, 0, d.cFileName, -1, o, MAX_PATH, NULL, NULL); if (!lstrcmpiA(o, p + 1)) s = d.nFileSizeLow; } while (FindNextFileW(h, &d)); FindClose(h); } SAY("list, FindFirstFileExW", s)
+        lstrcpyA(o, v[1]); lstrcpyA(strrchr(o, '\\') + 1, "*.*"); s = 0; h = FindFirstFileA(o, &da); if (h != INVALID_HANDLE_VALUE) { do if (!lstrcmpiA(da.cFileName, p + 1)) s = da.nFileSizeLow; while (FindNextFileA(h, &da)); FindClose(h); } SAY("list, FindFirstFileA", s)
+    }
     printf("%d wrong\n", bad); return bad;
 }

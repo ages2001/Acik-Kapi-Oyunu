@@ -719,7 +719,7 @@ static const WCHAR *exe11(LPCWSTR f, WCHAR *b)                 /* the original o
     for (i = 0; i < 4; i++) { for (k = 0; k < 3 && (f[n - 3 + k] | 32) == X[i][k]; k++) ; if (k == 3) return rexsh_orig_w(f, b); }
     return f;
 }
-static int was11(LPCWSTR f, WIN32_FIND_DATAW *o)
+int rexsh_was(LPCWSTR f, WIN32_FIND_DATAW *o)                    /* 1: its original's entry (shimapi386.c asks too) */
 {
     WCHAR b[MAX_PATH * 2]; const WCHAR *q = exe11(f, b); HANDLE h; DWORD e;
     if (q == f) return 0;
@@ -754,7 +754,7 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
     typedef BOOL (WINAPI *PX)(LPCWSTR, int, LPVOID); PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "GetFileAttributesExW") : NULL;
     if (x) {
         WIN32_FIND_DATAW o; WIN32_FILE_ATTRIBUTE_DATA *a = (WIN32_FILE_ATTRIBUTE_DATA *)info; BOOL r = x(f, lvl, info);
-        if (r && !lvl && was11(f, &o)) { a->nFileSizeHigh = o.nFileSizeHigh; a->nFileSizeLow = o.nFileSizeLow; a->ftLastWriteTime = o.ftLastWriteTime; }
+        if (r && !lvl && rexsh_was(f, &o)) { a->nFileSizeHigh = o.nFileSizeHigh; a->nFileSizeLow = o.nFileSizeLow; a->ftLastWriteTime = o.ftLastWriteTime; }
         return r;
     }
     {
@@ -780,6 +780,7 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 /* FindExInfoBasic (no short names) and FIND_FIRST_EX_LARGE_FETCH are of Windows 7: the systems from NT 4.0 on that have the
  * function refuse them (ERROR_INVALID_PARAMETER), and the folder looks empty.  Both only save time: without them the same
  * is found.  (Measured on XP: Steam unpacked its update, "installed" no file of it, and loaded it again, for ever.) */
+void rexsh_find_begun_w(HANDLE h, LPCWSTR f, WIN32_FIND_DATAW *d);          /* shimapi386.c: the list shows prepared programs as they were */
 void rexsh_find_flags(int *lvl, DWORD *fl)
 {
     DWORD v = GetVersion();
@@ -792,9 +793,8 @@ REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op,
     typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW); typedef HANDLE (WINAPI *PX)(LPCWSTR, int, LPVOID, int, LPVOID, DWORD);
     P u; PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "FindFirstFileExW") : NULL;
     if (x) {
-        HANDLE h; WIN32_FIND_DATAW o, *d = (WIN32_FIND_DATAW *)fd;
-        rexsh_find_flags(&lvl, &fl); h = x(p, lvl, fd, op, filt, fl);
-        if (h != INVALID_HANDLE_VALUE && d && !(d->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && was11(p, &o)) { d->nFileSizeHigh = o.nFileSizeHigh; d->nFileSizeLow = o.nFileSizeLow; d->ftLastWriteTime = o.ftLastWriteTime; }
+        HANDLE h;
+        rexsh_find_flags(&lvl, &fl); h = x(p, lvl, fd, op, filt, fl); rexsh_find_begun_w(h, p, (WIN32_FIND_DATAW *)fd);
         return h;
     }
     (void)lvl; (void)op; (void)filt; (void)fl;

@@ -1174,8 +1174,8 @@ GetFileAttributesW                       rex_GetFileAttributesW
 GetFileAttributesA                       rex_GetFileAttributesA
 SetFileAttributesW                       rex_SetFileAttributesW
 SetFileAttributesA                       rex_SetFileAttributesA
-FindFirstFileW                           rex_FindFirstFileW
-FindFirstFileA                           rex_FindFirstFileA
+FindFirstFileW                           rexd_FindFirstFileW
+FindFirstFileA                           rexd_FindFirstFileA
 MoveFileW                                rex_MoveFileW
 MoveFileA                                rex_MoveFileA
 MoveFileExW                              rex_MoveFileExW
@@ -1911,9 +1911,9 @@ EnableMenuItem                           rex88_EnableMenuItem
 # shimapi25.c: 
 RexMenuFix                               rex_RexMenuFix
 # shimapi90.c: long file names on NT 3.1 FAT
-FindNextFileW                            rex_FindNextFileW
-FindNextFileA                            rex_FindNextFileA
-FindClose                                rex_FindClose
+FindNextFileW                            rexd_FindNextFileW
+FindNextFileA                            rexd_FindNextFileA
+FindClose                                rexd_FindClose
 SetCurrentDirectoryA                     rex_SetCurrentDirectoryA
 # shimapi90.c: 
 RexLfnPathA                              rex_RexLfnPathA

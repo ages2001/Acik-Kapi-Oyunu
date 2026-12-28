@@ -126,7 +126,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
     /* NT 4.0 has no names for device interfaces ("\\?\usbstor#disk...") and volumes ("\\?\Volume{...}\") either (shimapi26.c) */
     { "CloseHandle", FX_NT4 } /* (what REXSHIM knows of a handle goes with it, its number comes again) */, { "CreateFileA", FX_NT4 }, { "CreateFileW", FX_NT4 }, { "GetVolumeInformationA", FX_NT4 }, { "GetVolumeInformationW", FX_NT4 }, { "GetDriveTypeA", FX_NT4 }, { "GetDriveTypeW", FX_NT4 },
-    { "FindFirstFileA", FX_NT4 }, { "FindFirstFileW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "GetFileAttributesW", FX_NT4 },
+    { "FindFirstFileA", FX_NT4 | FX_W2K | FX_XP }, { "FindFirstFileW", FX_NT4 | FX_W2K | FX_XP }, { "FindNextFileA", FX_NT4 | FX_W2K | FX_XP }, { "FindNextFileW", FX_NT4 | FX_W2K | FX_XP }, { "FindClose", FX_NT4 | FX_W2K | FX_XP } /* (shimapi386.c) */, { "GetFileAttributesA", FX_NT4 }, { "GetFileAttributesW", FX_NT4 },
     { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 }, { "GetDiskFreeSpaceExA", FX_NT4 }, { "GetDiskFreeSpaceExW", FX_NT4 },
     /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
     { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
