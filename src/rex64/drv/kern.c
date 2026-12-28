@@ -131,7 +131,7 @@ static u8 mmcs[40]; static int mmcsi; static void mmlock(void) { if (!mmcsi) { I
 K(void*, MmMapIoSpace, PHYSICAL_ADDRESS at, size_t n, int cache)
 {
     u64 a = (u64)at.QuadPart, lo = a & ~4095ull, len = ((a + n + 4095) & ~4095ull) - lo, i; MMW *m; int ram; (void)cache; if (!n || len > (64u << 20)) { say("DRIVER %S: %I bytes at %I: too much to map", svc, (u64)n, a); return 0; }
-    ram = a + n <= ram_end() && !(a < 0xC0000 && a + n > 0xA0000) && len <= 0x200000; m = zalloc(sizeof *m); m->phys = lo; m->size = len; m->copy = ram; m->va = (u64)VirtualAlloc(0, len, ram ? 0x3000 : 0x2000, ram ? 4 : 1); if (!m->va) { zfree(m); return 0; }
+    ram = ((a + n <= ram_end() && !(a < 0xC0000 && a + n > 0xA0000)) || (a >= 0xC0000 && a + n <= 0x100000)) && len <= 0x200000;       /* (C0000h to FFFFFh: the BIOS) */ m = zalloc(sizeof *m); m->phys = lo; m->size = len; m->copy = ram; m->va = (u64)VirtualAlloc(0, len, ram ? 0x3000 : 0x2000, ram ? 4 : 1); if (!m->va) { zfree(m); return 0; }
     if (ram) { u32 o; for (i = 0; i < len; i += 4096) { R64PRIV q; memset(&q, 0, sizeof q); q.op = PV_MEMR; q.v = lo + i; q.size = 4096; q.buf = (u32)(m->va + i); if (pv(&q) || q.st) { say("DRIVER %S: memory at %I cannot be read (%x)", svc, lo + i, q.st); VirtualFree((void*)m->va, 0, 0x8000); zfree(m); return 0; } } VirtualProtect((void*)m->va, len, 2, &o); }
     mmlock(); m->next = mmws; mmws = m; LeaveCriticalSection(mmcs); say("DRIVER %S: %I bytes at %I: %s", svc, (u64)n, a, ram ? "a copy" : "each access by REX64.SYS"); return (void*)(m->va + (a - lo));
 }
