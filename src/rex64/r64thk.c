@@ -95,7 +95,7 @@ out: LeaveCriticalSection(&r64_cs); return (u32)b;
 u64 cb_orig(u32 p) { CB *b; for (b = cbs; b; b = b->next) if ((u32)b == p) return b->fn; return g64s(p); }
 
 /* ---- where the 32-bit function is ---- */
-static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_dir); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
+static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
 int api_there(API *a)
 {
     char f[32]; HMODULE h; u32 n;
@@ -107,7 +107,7 @@ int api_there(API *a)
     if (r64_lacks(f, a->name) && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);       /* RetroExtender's own takes its place, as for 32-bit programs */
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
-        char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_dir); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
+        char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_rex); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
         if (!a->proc && (n = LoadLibraryA("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
     if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */

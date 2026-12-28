@@ -1,0 +1,12 @@
+SYSTEM64\MSVCRT.DLL, UCRTBASE.DLL, VCRT140.DLL, COMCTL32.DLL, SHLWAPI.DLL - for x64 programs on 32-bit Windows
+(RetroExtender, by the Retro Driver Consortium (initial development: ages2001))
+
+Built by tools/mkrex64.sh from:
+
+  Wine 11.0: msvcrt, ucrtbase, comctl32, shlwapi, kernelbase (path.c, string.c), shcore (main.c), winecrt0
+      https://dl.winehq.org/wine/source/      GNU Lesser General Public License 2.1 or later (LGPL.TXT, AUTHORS.TXT), unchanged
+  musl's mathematics, as Wine 11.0 brings it (libs/musl)      MIT licence (MUSL.TXT)
+  src/rex64/crt/ and src/wine/comctl32_v6_late.c of the RetroExtender sources
+
+You may replace them with your own build: tools/mkrex64.sh makes them again from the sources named above.
+All other files of REX64\ are RetroExtender's own (GPL 2.0): src/rex64/.

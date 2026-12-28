@@ -349,18 +349,21 @@ REXAPI HRESULT WINAPI rex_CoGetTreatAsClass(REFCLSID old, LPCLSID out)
 }
 
 /* ---- activation ---------------------------------------------------------- */
-static HRESULT inproc49(const GUID *c, const GUID *iid, void **out)
+int rexsh_class_server(const GUID *c, char *path, DWORD cap)              /* 1: path is the class' server in this process */
 {
-    typedef HRESULT (WINAPI *DGCO)(const GUID *, const GUID *, void **);
-    char path[MAX_PATH];
-    HMODULE m; DGCO get; HRESULT hr;
-    if (!regval49(c, "InprocServer32", path, sizeof path)) return C49_NOTREG;
+    if (!regval49(c, "InprocServer32", path, cap)) return 0;
     /* a quoted path keeps its quotes in some registrations */
     if (path[0] == '"') {
         char *e = strchr(path + 1, '"');
         if (e) *e = 0;
         memmove(path, path + 1, strlen(path + 1) + 1);
     }
+    return 1;
+}
+HRESULT rexsh_class_from(const char *path, const GUID *c, const GUID *iid, void **out)
+{
+    typedef HRESULT (WINAPI *DGCO)(const GUID *, const GUID *, void **);
+    HMODULE m; DGCO get; HRESULT hr;
     m = strchr(path, '\\') ? LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH) : NULL;       /* what the server needs lies beside it (OLE32 loads it so, too) */
     if (!m) m = LoadLibraryA(path);
     if (!m) {
@@ -374,6 +377,13 @@ static HRESULT inproc49(const GUID *c, const GUID *iid, void **out)
     if (hr < 0) rexsh_trace("CoGetClassObject: DllGetClassObject failed", path, (DWORD)hr, 0);
     return hr;
 }
+static HRESULT inproc49(const GUID *c, const GUID *iid, void **out)
+{
+    char path[MAX_PATH];
+    return rexsh_class_server(c, path, sizeof path) ? rexsh_class_from(path, c, iid, out) : C49_NOTREG;
+}
+int rexsh_html_class(const GUID *c, const GUID *iid, void **out, HRESULT *hr);      /* shimapi388.c: the web browser control */
+int rexsh_html_own(void);
 
 /* The OLE32 of Windows NT 3.5 and 3.51 (its file does not even have the word) knows no "ThreadingModel": every object of a DLL
  * is made in the first apartment, and other threads get a proxy to it - or RPC_E_CANTCALLOUT_ININPUTSYNCCALL (measured: the
@@ -397,6 +407,7 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
     typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *);
     P h = (P)host49("OLE32.DLL", "CoGetClassObject");
     GUID real; int k; void *o = NULL; HRESULT hr;
+    if (h && c && iid && out && !info && (ctx & C49_INPROC) && rexsh_html_own() && (rex_CoGetTreatAsClass(c, &real), rexsh_html_class(&real, iid, out, &hr))) return hr;
     if (h && c && iid && out && !info && (ctx & C49_INPROC) && (rex_CoGetTreatAsClass(c, &real), own49(&real))) {
         *out = NULL; hr = inproc49(&real, iid, out);
         if (hr >= 0 || (hr != C49_NOTREG && hr != C49_DLLNF && hr != C49_ERRDLL)) return hr;
@@ -423,7 +434,14 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
     return hr == C49_NOTREG ? rexsh_class_object(&real, iid, out) : hr;                /* DirectX, DirectShow (shimapi280.c) */
 }
 
-int rexsh_com_here(const GUID *c) { GUID real; if (!c) return 0; rex_CoGetTreatAsClass(c, &real); return own49(&real); }
+int rexsh_com_here(const GUID *c)
+{
+    GUID real; void *f = NULL; HRESULT hr;
+    if (!c) return 0;
+    rex_CoGetTreatAsClass(c, &real);
+    if (rexsh_html_own() && rexsh_html_class(&real, &iid49_factory, &f, &hr)) { rel49(f); return 1; }
+    return own49(&real);
+}
 /* CoCreateInstance where the system has no OLE32 (shimapi11.c) */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out)
 {
@@ -447,7 +465,7 @@ REXAPI HRESULT WINAPI rex_CoCreateInstanceEx(REFCLSID c, LPUNKNOWN outer, DWORD 
     P h = (P)host49("OLE32.DLL", "CoCreateInstanceEx");
     CCI cci = (CCI)rex_CoCreateInstance;
     void *unk = NULL; HRESULT hr; DWORD k, got = 0;
-    if (h) return h(c, outer, ctx, server, n, res);
+    if (h && (server || !(ctx & C49_INPROC) || !rexsh_html_own() || !rexsh_com_here(c))) return h(c, outer, ctx, server, n, res);
     if (!n || !res) return E_INVALIDARG;
     if (server) return E_NOTIMPL;                      /* a remote machine: no DCOM here */
     for (k = 0; k < n; k++) { res[k].itf = NULL; res[k].hr = E_NOINTERFACE; }

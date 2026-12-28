@@ -499,7 +499,7 @@ TraceEvent                               rex_TraceEvent
 GetTraceLoggerHandle                     rex_GetTraceLoggerHandle
 NetApiBufferFree                         rex_NetApiBufferFree
 NetUserGetInfo                           rex_NetUserGetInfo
-SHGetFolderPathW                         rex_SHGetFolderPathW
+SHGetFolderPathW                         rexd_SHGetFolderPathW
 AssocQueryStringW                        rex_AssocQueryStringW
 AllowSetForegroundWindow                 rex_AllowSetForegroundWindow
 LockSetForegroundWindow                  rex_LockSetForegroundWindow
@@ -752,7 +752,7 @@ GetCharABCWidthsI                        rex_GetCharABCWidthsI
 AddFontMemResourceEx                     rex_AddFontMemResourceEx
 EnumFontFamiliesExW                      rex_EnumFontFamiliesExW
 GetTransform                             rex_GetTransform
-SHGetSpecialFolderPathW                  rex_SHGetSpecialFolderPathW
+SHGetSpecialFolderPathW                  rexd_SHGetSpecialFolderPathW
 ExtractIconExW                           rex_ExtractIconExW
 SHAddToRecentDocs                        rex_SHAddToRecentDocs
 SHAppBarMessage                          rex_SHAppBarMessage
@@ -827,7 +827,7 @@ GetUserObjectInformationW                rex_GetUserObjectInformationW
 
 # ===== batches 12 and later (shimapi12.c ...), in the order they were added =====
 CommandLineToArgvW                       rex_CommandLineToArgvW
-SHGetSpecialFolderPathA                  rex_SHGetSpecialFolderPathA
+SHGetSpecialFolderPathA                  rexd_SHGetSpecialFolderPathA
 ILFree                                   rex_ILFree
 ILCreateFromPathW                        rex_ILCreateFromPathW
 AnimateWindow                            rex_AnimateWindow
@@ -1161,8 +1161,8 @@ GetCharWidth32A                          rex_GetCharWidth32A
 GetDiskFreeSpaceExA                      rex_GetDiskFreeSpaceExA
 SHGetDiskFreeSpaceExA                    rex_SHGetDiskFreeSpaceExA
 SHGetDiskFreeSpaceExW                    rex_SHGetDiskFreeSpaceExW
-CreateFileW                              rex_CreateFileW
-CreateFileA                              rex_CreateFileA
+CreateFileW                              rexd_CreateFileW
+CreateFileA                              rexd_CreateFileA
 CreateDirectoryW                         rex_CreateDirectoryW
 CreateDirectoryA                         rex_CreateDirectoryA
 CreateDirectoryExW                       rex_CreateDirectoryExW
@@ -1174,8 +1174,8 @@ GetFileAttributesW                       rex_GetFileAttributesW
 GetFileAttributesA                       rex_GetFileAttributesA
 SetFileAttributesW                       rex_SetFileAttributesW
 SetFileAttributesA                       rex_SetFileAttributesA
-FindFirstFileW                           rex_FindFirstFileW
-FindFirstFileA                           rex_FindFirstFileA
+FindFirstFileW                           rexd_FindFirstFileW
+FindFirstFileA                           rexd_FindFirstFileA
 MoveFileW                                rex_MoveFileW
 MoveFileA                                rex_MoveFileA
 MoveFileExW                              rex_MoveFileExW
@@ -1498,7 +1498,7 @@ SHGetPathFromIDListEx                    rex_SHGetPathFromIDListEx
 SHCloneSpecialIDList                     rex_SHCloneSpecialIDList
 SHAlloc                                  rex_SHAlloc
 SHFree                                   rex_SHFree
-SHGetFolderPathA                         rex_SHGetFolderPathA
+SHGetFolderPathA                         rexd_SHGetFolderPathA
 SHGetFolderPathAndSubDirW                rex_SHGetFolderPathAndSubDirW
 SHGetFolderPathAndSubDirA                rex_SHGetFolderPathAndSubDirA
 SHBrowseForFolderA                       rex_SHBrowseForFolderA
@@ -1911,9 +1911,9 @@ EnableMenuItem                           rex88_EnableMenuItem
 # shimapi25.c: 
 RexMenuFix                               rex_RexMenuFix
 # shimapi90.c: long file names on NT 3.1 FAT
-FindNextFileW                            rex_FindNextFileW
-FindNextFileA                            rex_FindNextFileA
-FindClose                                rex_FindClose
+FindNextFileW                            rexd_FindNextFileW
+FindNextFileA                            rexd_FindNextFileA
+FindClose                                rexd_FindClose
 SetCurrentDirectoryA                     rex_SetCurrentDirectoryA
 # shimapi90.c: 
 RexLfnPathA                              rex_RexLfnPathA
@@ -5651,6 +5651,13 @@ RegLoadKeyA                              rex_RegLoadKeyA
 RegLoadKeyW                              rex_RegLoadKeyW
 RegSaveKeyA                              rex_RegSaveKeyA
 RegSaveKeyW                              rex_RegSaveKeyW
+# shimapi430.c: an event source before the event log is there (NT 3.x)
+RegisterEventSourceW                     rex_RegisterEventSourceW
+RegisterEventSourceA                     rex_RegisterEventSourceA
+DeregisterEventSource                    rex_DeregisterEventSource
+ReportEventW                             rex_ReportEventW
+ReportEventA                             rex_ReportEventA
+# shimapi420.c: application and package names of packaged programs
 # shimapi333.c: bitmaps of 32 bits on Windows 9x
 CreateBitmap                             rex_CreateBitmap
 CreateBitmapIndirect                     rex_CreateBitmapIndirect
@@ -5665,6 +5672,7 @@ VerifyPackageFamilyName                  rex_VerifyPackageFamilyName
 PackageNameAndPublisherIdFromFamilyName  rex_PackageNameAndPublisherIdFromFamilyName
 PackageFullNameFromId                    rex_PackageFullNameFromId
 PackageFamilyNameFromId                  rex_PackageFamilyNameFromId
+
 # shimapi120.c: DirectSound of DirectX 8
 DSoundGetDeviceID                        rex_GetDeviceID
 DirectSoundFullDuplexCreate              rex_DirectSoundFullDuplexCreate

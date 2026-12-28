@@ -122,6 +122,16 @@ static FARPROC rexl_proc(const char *dll, const char *fn)       /* the last erro
     return f;
 }
 
+/* GetWindowThreadProcessId for what is asked again and again.  NT 3.51 has windows whose thread it tells and whose process it cannot:
+ * USER32 meets an access violation of its own, handled, that every debugger and Dr. Watson shows.  Each of them is asked once. */
+static DWORD rexl_window_pid(HWND w)
+{
+    static HWND bad[8]; static int n; DWORD pid = 0; int i;
+    for (i = 0; i < 8; i++) if (w && bad[i] == w) return 0;
+    if (w) GetWindowThreadProcessId(w, &pid);
+    if (w && !pid && IsWindow(w)) { bad[n & 7] = w; n++; }
+    return pid;
+}
 static void rexl_disable_thread_calls(HINSTANCE h)
 {
     typedef BOOL (WINAPI *PFN)(HMODULE);
@@ -168,6 +178,25 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     while (--n > 0 && *s) *d++ = *s++;
     *d = '\0';
     return r;
+}
+
+/* A library of the system for RetroExtender's own programs.  They stand in the
+ * folder that holds the runtime for other programs (COMCTL32.DLL, SHLWAPI.DLL,
+ * MSVCRT.DLL: made for later systems, prepared only when REXLDR puts them
+ * beside a program), and Windows looks for the imports of its own libraries
+ * there first.  Seen on NT 3.51: REXCFG, COMDLG32 -> that COMCTL32 ->
+ * "vDbgPrintExWithPrefix could not be located in ntdll.dll".  The system's own
+ * are loaded first, by their full names. */
+static HMODULE rexl_syslib(const char *name)
+{
+    static const char *first[] = { "\\MSVCRT.DLL", "\\SHLWAPI.DLL", "\\COMCTL32.DLL" }; char b[MAX_PATH + 16]; int i; UINT n;
+    for (i = 0; i < 3; i++) {
+        n = GetSystemDirectoryA(b, MAX_PATH);
+        if (!n || n >= MAX_PATH) break;
+        lstrcpyA(b + n, first[i]);
+        if (GetFileAttributesA(b) != 0xFFFFFFFFUL) LoadLibraryA(b);
+    }
+    return LoadLibraryA(name);
 }
 
 /* An export of Windows 95 / 98 / ME that only says "not implemented".  KERNEL32, USER32, GDI32 and ADVAPI32: xor eax,eax / mov cl,n /

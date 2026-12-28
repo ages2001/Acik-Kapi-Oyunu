@@ -31,6 +31,10 @@ Consortium; its initial development was done by ages2001.
   OLE32). Java 8u513's own set-up installs on NT 3.51.
 - Windows Installer: a package that is being installed can be read by its helper programs.
 - After an update of RetroExtender, two DLLs that import each other were prepared twice, and one of them was lost.
+- The package lacked the type libraries (STDOLE2.TLB, STDOLE32.TLB): calls between programs that need them failed (80029C4A).
+- An update of RetroExtender renews the COM servers prepared before; the prepared copy of a system DLL that was removed goes too.
+- **NT 3.5 and 3.51: COM objects made in a second thread** (RPC_E_CANTCALLOUT_ININPUTSYNCCALL): made in the thread that asks.
+- Systems without Internet Explorer: programs' own HTML pages may use scripts and objects (rules of the security zones).
 - NT 3.51: the threads of programs written in Rust (Firefox 115 and later) ended the program (0x80000003).
 - **Error 193 for a program that was just copied or prepared**, until Windows was restarted (NT 3.1 with FATNT or FATWIN):
   files are read back past the cache before they are started, and a refused one is replaced by a fresh copy.
@@ -44,6 +48,10 @@ Consortium; its initial development was done by ages2001.
 
 - **HTML pages in programs** (the browser control of Internet Explorer: set-ups, help, Delphi's TWebBrowser) on systems without
   Internet Explorer: Wine 11's MSHTML, JScript and VBScript with Wine Gecko 2.47.4.
+- **Setup and the uninstaller have pages**: welcome, licence, folder (with free space), summary, progress, end. /Q installs
+  without questions, /S without any window.
+- **Junctions on Windows NT 3.x** (FSCTL_SET_REPARSE_POINT): kept in the registry, followed by every program that runs with
+  RetroExtender. Java 8's graphical set-up needs them.
 - **Windows NT 3.1 on FAT drives: Setup offers FATWIN 1.4** (long file names) when neither FATNT nor FATWIN is there.
 - Version information in every file; releases can be signed (tools/signrel.sh).
 - Icons that RetroExtender makes in Program Manager show the program's own picture.

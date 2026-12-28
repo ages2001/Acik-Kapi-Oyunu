@@ -170,6 +170,8 @@ apndtst
 delwrite
 tlstr ole32.lib oleaut32.lib uuid.lib
 bigmem
+junctest
+nccre user32.lib
 rgnbtn user32.lib gdi32.lib
 yieldtst
 starvtst

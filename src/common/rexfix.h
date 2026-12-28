@@ -95,7 +95,15 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    /* the web browser control of programs of today beside Internet Explorer 4 and 5 (shimapi388.c, shimapi49.c) */
+    { "CoCreateInstance", FX_NT4 | FX_9X | FX_W2K }, { "CoCreateInstanceEx", FX_NT4 | FX_9X | FX_W2K }, { "CoGetClassObject", FX_NT4 | FX_9X | FX_W2K }, { "LoadRegTypeLib", FX_NT4 | FX_9X | FX_W2K },
+    /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
+    { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_W2K | FX_XP },
+    /* access lists with an integrity level (shimapi38.c) */
+    { "ConvertStringSecurityDescriptorToSecurityDescriptorW", FX_W2K | FX_XP }, { "ConvertStringSecurityDescriptorToSecurityDescriptorA", FX_W2K | FX_XP },
     /* flags of Windows 7 for looking through a folder (shimapi11.c, shimapi12.c) */
+    { "CreateFileW", FX_W2K | FX_XP }, { "CreateFileA", FX_W2K | FX_XP },
+    { "GetFileAttributesExW", FX_NT4 | FX_W2K | FX_XP } /* (a prepared file's own size, shimapi11.c) */,
     { "FindFirstFileExW", FX_NT4 | FX_W2K | FX_XP }, { "FindFirstFileExA", FX_NT4 | FX_W98 | FX_W2K | FX_XP },
     /* a flag of Windows 7 for new sockets (shimapi183.c) */
     { "WSASocketA", FX_NT4 | FX_9X | FX_W2K | FX_XP }, { "WSASocketW", FX_NT4 | FX_9X | FX_W2K | FX_XP },
@@ -124,7 +132,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
     /* NT 4.0 has no names for device interfaces ("\\?\usbstor#disk...") and volumes ("\\?\Volume{...}\") either (shimapi26.c) */
     { "CloseHandle", FX_NT4 } /* (what REXSHIM knows of a handle goes with it, its number comes again) */, { "CreateFileA", FX_NT4 }, { "CreateFileW", FX_NT4 }, { "GetVolumeInformationA", FX_NT4 }, { "GetVolumeInformationW", FX_NT4 }, { "GetDriveTypeA", FX_NT4 }, { "GetDriveTypeW", FX_NT4 },
-    { "FindFirstFileA", FX_NT4 }, { "FindFirstFileW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "GetFileAttributesW", FX_NT4 },
+    { "FindFirstFileA", FX_NT4 | FX_W2K | FX_XP }, { "FindFirstFileW", FX_NT4 | FX_W2K | FX_XP }, { "FindNextFileA", FX_NT4 | FX_W2K | FX_XP }, { "FindNextFileW", FX_NT4 | FX_W2K | FX_XP }, { "FindClose", FX_NT4 | FX_W2K | FX_XP } /* (shimapi386.c) */, { "GetFileAttributesA", FX_NT4 }, { "GetFileAttributesW", FX_NT4 },
     { "GetDiskFreeSpaceA", FX_NT4 }, { "GetDiskFreeSpaceW", FX_NT4 }, { "GetDiskFreeSpaceExA", FX_NT4 }, { "GetDiskFreeSpaceExW", FX_NT4 },
     /* what later systems know about a thread, reading memory that is not there (shimapi232.c) */
     { "NtQueryInformationThread", FX_ALLNT }, { "NtSetInformationThread", FX_ALLNT }, { "ReadProcessMemory", FX_NT3 },
@@ -177,6 +185,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the WM_SIZE owed to a window that is shown for the first time (shimapi363.c) */
     { "ShowWindow", FX_NT3 }, { "DestroyWindow", FX_NT3 }, { "SetWindowPlacement", FX_NT3 },                          /* and the next window to the front (shimapi345.c) */
     /* a length of 0: the string's address (shimapi343.c) */
+    /* before the event log service listens (shimapi430.c) */
+    { "RegisterEventSourceW", FX_NT3 }, { "RegisterEventSourceA", FX_NT3 }, { "DeregisterEventSource", FX_NT3 }, { "ReportEventW", FX_NT3 }, { "ReportEventA", FX_NT3 },
     { "LoadStringW", FX_NT3 },
     /* threads that starve (shimapi365.c) */
     { "SetThreadPriority", FX_NT3 },

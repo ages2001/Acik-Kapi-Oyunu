@@ -42,6 +42,7 @@ VOID     NTAPI x_KeInitializeEvent(PRKEVENT, EVENT_TYPE, BOOLEAN) __asm__("_KeIn
 LONG     NTAPI x_KeSetEvent(PRKEVENT, KPRIORITY, BOOLEAN) __asm__("_KeSetEvent@12");
 NTSTATUS NTAPI x_KeWaitForSingleObject(PVOID, KWAIT_REASON, KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER) __asm__("_KeWaitForSingleObject@20");
 NTSTATUS NTAPI x_KeDelayExecutionThread(KPROCESSOR_MODE, BOOLEAN, PLARGE_INTEGER) __asm__("_KeDelayExecutionThread@12");
+NTSTATUS NTAPI x_IoDeleteSymbolicLink(PUNICODE_STRING) __asm__("_IoDeleteSymbolicLink@4");
 extern CCHAR *x_KeNumberProcessors __asm__("__imp__KeNumberProcessors");
 
 typedef struct { u32 k, p; void (__cdecl *enter)(void); u32 gdt; } CPUB;
@@ -52,7 +53,7 @@ typedef struct PROC {
     TB top; u32 root; KEVENT lock; u32 held, most, dead, squeezed; PVOID owner; CL *h[NH]; volatile LONG gen;
 } PROC;
 
-static CPUB cb[MAXCPU]; static u32 ncpu, is_pae, why; static volatile LONG nslot; static TB hmap; static u8 *raise_code; static volatile LONG nsw;
+static CPUB cb[MAXCPU]; static struct TB *low[MAXCPU]; static u32 ncpu, is_pae, why; static volatile LONG nslot; static TB hmap; static u8 *raise_code; static volatile LONG nsw;
 static PDEVICE_OBJECT dev; static KEVENT gate;
 static volatile struct { PROC *p; LONG gen; } inside[MAXCPU];
 
@@ -83,6 +84,8 @@ static int tb_new(TB *t, int leaf)
     return 1;
 }
 static u64 phys(void *p) { return (u64)x_MmGetPhysicalAddress(p).QuadPart; }
+/* what the driver holds until it goes: a list for unload() */
+static void *kept; static void *keep(u32 n) { void **p = x_ExAllocatePool(NonPagedPool, n), **l; if (!p) return 0; l = x_ExAllocatePool(NonPagedPool, 8); if (!l) { x_ExFreePool(p); return 0; } l[0] = kept; l[1] = p; kept = l; return p; }
 static void setpte(u64 *e, u64 v) { volatile u32 *w = (volatile u32*)e; if (v & 1) { w[0] = 0; w[1] = (u32)(v >> 32); w[0] = (u32)v; } else { w[0] = 0; w[1] = 0; } }
 static u64 *walk(TB *t, u64 va, int make)
 {
@@ -100,12 +103,12 @@ static int t32_map(u32 *root, u32 va, u32 pa)                   /* 32-bit tables
 {
     if (is_pae) {
         u64 *pd = (u64*)root, *t; static void *vt[4][512], *vd[4]; u32 a = va >> 30, b = (va >> 21) & 511;
-        if (!(pd[a] & 1)) { t = x_ExAllocatePool(NonPagedPool, PG); if (!t) return 0; zero(t, PG); vd[a] = t; pd[a] = phys(t) | 1; }
-        t = vd[a]; if (!(t[b] & 1)) { u64 *q = x_ExAllocatePool(NonPagedPool, PG); if (!q) return 0; zero(q, PG); vt[a][b] = q; t[b] = phys(q) | 3; }
+        if (!(pd[a] & 1)) { t = keep(PG); if (!t) return 0; zero(t, PG); vd[a] = t; pd[a] = phys(t) | 1; }
+        t = vd[a]; if (!(t[b] & 1)) { u64 *q = keep(PG); if (!q) return 0; zero(q, PG); vt[a][b] = q; t[b] = phys(q) | 3; }
         ((u64*)vt[a][b])[(va >> 12) & 511] = pa | 3; return 1;
     } else {
         u32 a = va >> 22, *t; static u32 *vt[1024];
-        if (!(root[a] & 1)) { t = x_ExAllocatePool(NonPagedPool, PG); if (!t) return 0; zero(t, PG); vt[a] = t; root[a] = (u32)phys(t) | 3; }
+        if (!(root[a] & 1)) { t = keep(PG); if (!t) return 0; zero(t, PG); vt[a] = t; root[a] = (u32)phys(t) | 3; }
         vt[a][(va >> 12) & 1023] = pa | 3; return 1;
     }
 }
@@ -116,6 +119,7 @@ static int block(u32 i)
 {
     CPUB *b = &cb[i]; u8 *k, *d; u32 p, j; u64 h = HBASE + (u64)i * BLK * PG, *g; const u32 *off; LARGE_INTEGER hi; static TB *own; TB *t;
     hi.QuadPart = 0xFFFFFFFFull; k = x_MmAllocateContiguousMemory(BLK * PG, hi); if (!k) { why = 4; return 0; }
+    b->k = (u32)k;                                               /* (unload gives it back, also when the rest fails) */
     zero(k, BLK * PG); p = (u32)phys(k); copy(k, r64sw, PG); off = (const u32*)k; d = k + 2 * PG;
     if (phys(k) >> 32) { why = 4; return 0; }
     /* GDT: the selectors of x64 Windows for ring 3 (33h, 2Bh, 53h) */
@@ -137,7 +141,7 @@ static int block(u32 i)
     dt(d + 0x590, 0x6F, h + 2 * PG + 0x700, 8); dt(d + 0x5A0, 0xFFF, h + PG, 8);
     { u32 o[4]; cpuid(1, o); *(u32*)(d + 0x524) = (o[3] >> 11) & 1; }
     /* tables of the way */
-    own = x_ExAllocatePool(NonPagedPool, sizeof(TB)); if (!own) return 0; t = own; t->sub = x_ExAllocatePool(NonPagedPool, 2048); if (!t->sub) return 0; zero(t->sub, 2048);
+    own = keep(sizeof(TB)); if (!own) return 0; own->e = 0; own->sub = 0; low[i] = own; t = own; t->sub = x_ExAllocatePool(NonPagedPool, 2048); if (!t->sub) return 0; zero(t->sub, 2048);
     for (j = 0; j < BLK; j++) {
         u64 *e = walk(&hmap, h + j * PG, 1); if (!e) return 0; setpte(e, (p + j * PG) | 3);
         if (!tl_map((u64*)(k + 5 * PG), t, p + j * PG)) return 0;
@@ -242,6 +246,17 @@ static NTSTATUS NTAPI create(PDEVICE_OBJECT o, PIRP irp)
     else if (s->MajorFunction == IRP_MJ_CLOSE && s->FileObject->FsContext) { PROC *p = s->FileObject->FsContext; p->top.e[HIDX] = 0; tb_free(&p->top, -1); x_ExFreePool(p); s->FileObject->FsContext = 0; }
     irp->IoStatus.Status = 0; irp->IoStatus.Information = 0; x_IoCompleteRequest(irp, 0); return 0;
 }
+/* No handle is open any more when Windows calls this (it waits for the last one), so no processor is on the way.
+ * REXSETUP puts a newer driver in place without a restart, and REXUNINS takes it away. */
+static void give_back(void)
+{
+    u32 i;
+    for (i = 0; i < MAXCPU; i++) if (low[i]) { low[i]->e = 0; tb_free(low[i], -1); }           /* (its top table is in the block) */
+    tb_free(&hmap, -1);
+    for (i = 0; i < MAXCPU; i++) if (cb[i].k) x_MmFreeContiguousMemory((PVOID)cb[i].k);
+    while (kept) { void **l = kept; kept = l[0]; x_ExFreePool(l[1]); x_ExFreePool(l); }
+}
+static VOID NTAPI unload(PDRIVER_OBJECT drv) { UNICODE_STRING b; (void)drv; RtlInitUnicodeString(&b, L"\\DosDevices\\REX64"); x_IoDeleteSymbolicLink(&b); IoDeleteDevice(dev); give_back(); }
 NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 {
     UNICODE_STRING a, b; NTSTATUS st; u32 o[4], f1, f2, i; (void)reg;
@@ -251,12 +266,12 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
         u32 cr4; __asm__ __volatile__("movl %%cr4,%0" : "=r"(cr4)); is_pae = (cr4 >> 5) & 1; ncpu = (u32)(u8)*x_KeNumberProcessors; if (!ncpu || ncpu > MAXCPU) why = 2;
         if (!why && !tb_new(&hmap, 0)) why = 3;
         for (i = 0; !why && i < ncpu; i++) if (!block(i) && !why) why = 3;
-        if (!why) { raise_code = x_ExAllocatePool(NonPagedPool, 1024); if (!raise_code) why = 3; else for (i = 0; i < 256; i++) *(u32*)(raise_code + 4 * i) = 0xC300CDFBu | i << 16; }       /* sti ; int n ; ret: the interrupt sees interrupts on */
+        if (!why) { raise_code = keep(1024); if (!raise_code) why = 3; else for (i = 0; i < 256; i++) *(u32*)(raise_code + 4 * i) = 0xC300CDFBu | i << 16; }       /* sti ; int n ; ret: the interrupt sees interrupts on */
     }
     x_KeInitializeEvent(&gate, SynchronizationEvent, TRUE);
     RtlInitUnicodeString(&a, L"\\Device\\REX64"); RtlInitUnicodeString(&b, L"\\DosDevices\\REX64");
-    st = IoCreateDevice(drv, 0, &a, 0x8064, 0, FALSE, &dev); if (st < 0) return st;
-    st = IoCreateSymbolicLink(&b, &a); if (st < 0) { IoDeleteDevice(dev); return st; }
+    st = IoCreateDevice(drv, 0, &a, 0x8064, 0, FALSE, &dev); if (st < 0) { give_back(); return st; }
+    st = IoCreateSymbolicLink(&b, &a); if (st < 0) { IoDeleteDevice(dev); give_back(); return st; }
     drv->MajorFunction[IRP_MJ_CREATE] = drv->MajorFunction[IRP_MJ_CLOSE] = drv->MajorFunction[IRP_MJ_CLEANUP] = create; drv->MajorFunction[IRP_MJ_DEVICE_CONTROL] = ioctl; dev->Flags &= ~DO_DEVICE_INITIALIZING;
-    return 0;                                                    /* (it stays loaded: no unload function) */
+    drv->DriverUnload = unload; return 0;
 }
