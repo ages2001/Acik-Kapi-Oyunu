@@ -451,9 +451,11 @@ REXAPI BOOL WINAPI rex_CreateDirectoryA(LPCSTR d, LPSECURITY_ATTRIBUTES sa) { BO
 REXAPI BOOL WINAPI rex_CreateDirectoryExW(LPCWSTR t, LPCWSTR d, LPSECURITY_ATTRIBUTES sa)
 { BOOL r; PW(a, t); NW(b, d); r = CreateDirectoryExW(a_, b_, sa); MADE26(r, b_); return r; }
 /* a folder whose files are all gone still holds the list of their long names */
+static int release26(const WCHAR *dir);
 static BOOL rmdir26(const WCHAR *p)
 {
     BOOL r = RemoveDirectoryW(p);
+    if (!r && old26() && GetLastError() == ERROR_SHARING_VIOLATION && release26(p)) r = RemoveDirectoryW(p);
     if (!r && rexsh_lfn_active()) { DWORD e = GetLastError(); if (rexsh_lfn_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(e); }
     if (!r && old26() && GetLastError() == ERROR_DIR_NOT_EMPTY) { if (rexsh_orig_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(ERROR_DIR_NOT_EMPTY); }
     if (r) { rexsh_lfn_gone(p, 0); rexsh_lfn_dirs(NULL); }
@@ -494,7 +496,7 @@ REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d)
     WCHAR w[MAX_PATH * 2], o[MAX_PATH]; int l = rexsh_junc_is_a(d); PA(b, d); BOOL r;
     if (!b_ || !MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) w[0] = 0;
     whole26(w, o);
-    r = unlinked26(rexsh_lfn_active() && w[0] ? rmdir26(w) : RemoveDirectoryA(b_), NULL, d, l);
+    r = unlinked26((old26() || rexsh_lfn_active()) && w[0] ? rmdir26(w) : RemoveDirectoryA(b_), NULL, d, l);
     return gonedir26(r, o);
 }
 void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
@@ -540,8 +542,7 @@ int rexsh_lfn_active(void);
  * file it finds; it found all of them twice, had every part twice and ended
  * when it took them down).  NTFS and the buffered searches of later systems do
  * not show this.  Each search remembers the names it has given. */
-typedef struct SEEN26 { struct SEEN26 *next; HANDLE h; DWORD *k; int n, cap; } SEEN26;
-static SEEN26 *g_seen26; static CRITICAL_SECTION g_cs26; static LONG volatile g_ci26;
+typedef struct SEEN26 { struct SEEN26 *next; HANDLE h; DWORD *k; int n, cap;  WCHAR dir[MAX_PATH]; } SEEN26;
 static int put26(SEEN26 *s, DWORD a, DWORD b)                    /* 1: it was there */
 {
     int i = (int)(a & (DWORD)(s->cap - 1));
@@ -550,6 +551,47 @@ static int put26(SEEN26 *s, DWORD a, DWORD b)                    /* 1: it was th
     return 0;
 }
 /* the name of a found file (exactly one of w, a); first: a new search with this pattern.  1: given already */
+/* the folder a search looks through, as a whole name without a '\' at its end */
+static void whole2_26(const WCHAR *in, WCHAR *out)
+{
+    WCHAR *x; DWORD n = GetFullPathNameW(in, MAX_PATH, out, &x);
+    if (!n || n >= MAX_PATH) { out[0] = 0; return; }
+    while (n > 3 && out[n - 1] == '\\') out[--n] = 0;
+}
+static void dir26(const WCHAR *pw, const char *pa, WCHAR *out)
+{
+    WCHAR b[MAX_PATH * 2]; int i, k = 0;
+    out[0] = 0;
+    if (pw) { if (lstrlenW(pw) >= MAX_PATH * 2) return; lstrcpyW(b, pw); } else if (!pa || !MultiByteToWideChar(CP_ACP, 0, pa, -1, b, MAX_PATH * 2)) return;
+    for (i = 0; b[i]; i++) if (b[i] == '\\' || b[i] == ':') k = i + 1;
+    b[k] = 0; whole2_26(k ? b : L".", out);
+}
+/* Windows NT 3.x does not remove a folder this program is still searching (error 32: FindFirstFile opens it without
+ * FILE_SHARE_DELETE; NT 4.0 and later let it go).  Set-ups made with WiX clear their folder that way, closing the search
+ * at the very end: Python's left both of its in %TEMP%.  The search gets another handle to close instead of the folder's;
+ * what it has read already is still given out.  1: there was one */
+static SEEN26 *g_seen26; static CRITICAL_SECTION g_cs26; static LONG volatile g_ci26;
+static int release26(const WCHAR *dir)
+{
+#ifndef _WIN64
+    typedef LONG (WINAPI *Q)(HANDLE, PVOID, PVOID, ULONG, int); Q q = (Q)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationFile");
+    SEEN26 *s; WCHAR w[MAX_PATH]; int n = 0; DWORD e = GetLastError(); HANDLE ev;
+    whole2_26(dir, w);
+    if (w[0] && q) {
+        rexl_cs_once(&g_ci26, &g_cs26); EnterCriticalSection(&g_cs26);
+        for (s = g_seen26; s; s = s->next) {
+            HANDLE *f = (HANDLE *)s->h; ULONG io[2], st[6];                    /* (its first word is the folder's handle: checked) */
+            if (lstrcmpiW(s->dir, w) || IsBadReadPtr(f, 4) || q(*f, io, st, 24, 5 /* FileStandardInformation */) < 0 || !((BYTE *)st)[21] /* Directory */) continue;
+            if ((ev = CreateEventA(NULL, TRUE, FALSE, NULL)) != NULL) { HANDLE o = *f; *f = ev; CloseHandle(o); s->dir[0] = 0; n = 1; }
+        }
+        LeaveCriticalSection(&g_cs26);
+    }
+    SetLastError(e);
+    return n;
+#else
+    (void)dir; return 0;
+#endif
+}
 static int seen26(HANDLE h, const WCHAR *w, const char *a, const WCHAR *pw, const char *pa)
 {
     SEEN26 *s; DWORD x = 5381, y = 0x811C9DC5UL, e = GetLastError(); int i, r = 0, c;
@@ -561,7 +603,7 @@ static int seen26(HANDLE h, const WCHAR *w, const char *a, const WCHAR *pw, cons
     for (s = g_seen26; s && s->h != h; s = s->next) ;
     if (!s && (pw || pa) && (s = (SEEN26 *)HeapAlloc(GetProcessHeap(), 0, sizeof *s)) != NULL) {
         s->h = h; s->n = 0; s->cap = 64; s->k = (DWORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 64 * 8);
-        if (s->k) { s->next = g_seen26; g_seen26 = s; } else { HeapFree(GetProcessHeap(), 0, s); s = NULL; }
+        if (s->k) { dir26(pw, pa, s->dir); s->next = g_seen26; g_seen26 = s; } else { HeapFree(GetProcessHeap(), 0, s); s = NULL; }
     }
     if (s) {
         if (s->n * 2 >= s->cap) {

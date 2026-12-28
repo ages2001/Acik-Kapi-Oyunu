@@ -375,9 +375,29 @@ static HBITMAP size1_41(HBITMAP r, int w, int h, int cx, int cy, const BITMAPINF
     return r;
 }
 void rexsh_loading_picture(int on);                      /* shimapi17.c */
+/* BI_RLE4 / BI_RLE8 unpacked, bottom row first */
+static BYTE *rle41(const BYTE *s, DWORD n, int w, int h, int bpp)
+{
+    DWORD st = ((DWORD)w * bpp + 31) / 32 * 4, i = 0; int x = 0, y = 0, c, v, k; BYTE *o = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, st * h);
+    if (!o) return NULL;
+    while (i + 2 <= n && y < h) {
+        c = s[i]; v = s[i + 1]; i += 2;
+        if (!c && v == 0) { x = 0; y++; continue; }
+        if (!c && v == 1) break;
+        if (!c && v == 2) { if (i + 2 > n) break; x += s[i]; y += s[i + 1]; i += 2; continue; }
+        for (k = 0; k < (c ? c : v); k++, x++) {
+            int b = c ? v : i + (DWORD)(bpp == 8 ? k : k / 2) < n ? s[i + (bpp == 8 ? k : k / 2)] : 0;
+            if (x >= w) continue;
+            if (bpp == 8) o[st * y + x] = (BYTE)b;
+            else { b = k & 1 ? b & 15 : b >> 4; o[st * y + x / 2] |= (BYTE)(x & 1 ? b : b << 4); }
+        }
+        if (!c) i += bpp == 8 ? (v + 1) & ~1 : ((v + 3) / 4) * 2;
+    }
+    return o;
+}
 static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy, UINT fl)
 {
-    struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } x; BITMAPINFO *bi = (BITMAPINFO *)&x; DWORD hs, off, len; int w, h, ah, bpp, nc = 0, i; HDC dc; HBITMAP r = NULL; void *pv = NULL;
+    struct { BITMAPINFOHEADER h; RGBQUAD c[256]; } x; BITMAPINFO *bi = (BITMAPINFO *)&x; DWORD hs, off, len; int w, h, ah, bpp, nc = 0, i; HDC dc; HBITMAP r = NULL; void *pv = NULL; BYTE *q = NULL;
     if (n < 12) return NULL;
     hs = *(const DWORD *)d; memset(&x, 0, sizeof x); x.h.biSize = 40; x.h.biPlanes = 1; x.h.biCompression = BI_RGB;
     if (hs == 12) {
@@ -398,6 +418,11 @@ static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy,
     if (w <= 0 || ah <= 0 || w > 32767 || ah > 32767 || (bpp != 1 && bpp != 4 && bpp != 8 && bpp != 24)) return NULL;
     if (!bits) bits = d + off;
     if (bits >= d + n) return NULL;
+    if ((bpp == 4 || bpp == 8) && x.h.biCompression == (bpp == 4 ? BI_RLE4 : BI_RLE8) && h > 0) {      /* (the pictures of Microsoft's common controls) */
+        q = rle41(bits, n - (DWORD)(bits - d), w, h, bpp);
+        if (!q) return NULL;
+        d = bits = (const BYTE *)q; n = (((DWORD)w * bpp + 31) / 32 * 4) * (DWORD)h; x.h.biCompression = BI_RGB; x.h.biSizeImage = 0;
+    }
     x.h.biWidth = w; x.h.biHeight = h; x.h.biBitCount = (WORD)bpp; x.h.biClrUsed = nc;
     if (bpp <= 8) {
         COLORREF to; int k = x.h.biCompression == BI_RGB ? bits[0] >> (8 - bpp) : nc;
@@ -420,9 +445,12 @@ static HBITMAP plain41(const BYTE *d, DWORD n, const BYTE *bits, int cx, int cy,
     } else if (fl & 1 /* LR_MONOCHROME */) { r = CreateBitmap(w, ah, 1, 1, NULL); if (r) SetDIBits(dc, r, 0, ah, bits, bi, DIB_RGB_COLORS); }
     if (!r) { rexsh_loading_picture(1); r = rex_CreateDIBitmap(dc, &x.h, CBM_INIT, bits, bi, DIB_RGB_COLORS); rexsh_loading_picture(0); }
     ReleaseDC(NULL, dc);
+    if (q) HeapFree(GetProcessHeap(), 0, q);
     return size1_41(r, w, ah, cx, cy, bi, fl);
 }
 
+HBITMAP rexsh_dib_bitmap(const BYTE *d, DWORD n, UINT fl) { return plain41(d, n, NULL, 0, 0, fl); }
+HBITMAP rexsh_orig_picture(HINSTANCE hi, UINT id, UINT fl);              /* shimapi443.c */
 /* a resource icon group: GRPICONDIR entries of 14 bytes, the image by id */
 static HANDLE icores41(HINSTANCE hi, LPCSTR name, UINT type, int cx, int cy)
 {
@@ -628,6 +656,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
 {
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCSTR, UINT, int, int, UINT);
     P f = (P)host41("USER32.DLL", "LoadImageA");
+    if (t == IMAGE_BITMAP && hi && !((ULONG_PTR)n >> 16) && !(fl & 0x10)) { HANDLE o = (HANDLE)rexsh_orig_picture(hi, (UINT)(ULONG_PTR)n, fl); if (o) return o; }
     if (f && !nt3x41()) {
         HANDLE r = !(fl & 0x10) && alpha41(hi, n, t, cx, cy) ? load41(hi, n, t, cx, cy, fl) : t == IMAGE_BITMAP ? (HANDLE)few41(hi, n, cx, cy, fl) : NULL;
         if (r) return r;
@@ -648,6 +677,7 @@ REXAPI HANDLE WINAPI rex_LoadImageW(HINSTANCE hi, LPCWSTR n, UINT t, int cx, int
     typedef HANDLE (WINAPI *P)(HINSTANCE, LPCWSTR, UINT, int, int, UINT);
     P f = (GetVersion() & 0x80000000UL) ? (P)rexsh_gpa(GetModuleHandleA("USER32.DLL"), "LoadImageW") : (P)host41("USER32.DLL", "LoadImageW");      /* (9x: REXUNI's) */
     char a[MAX_PATH * 2];
+    if (t == IMAGE_BITMAP && hi && !((ULONG_PTR)n >> 16) && !(fl & 0x10)) { HANDLE o = (HANDLE)rexsh_orig_picture(hi, (UINT)(ULONG_PTR)n, fl); if (o) return o; }
     if (f && !nt3x41() && !((ULONG_PTR)n >> 16) && !(fl & 0x10) && alpha41(hi, (LPCSTR)n, t, cx, cy)) {
         HANDLE r = load41(hi, (LPCSTR)n, t, cx, cy, fl);
         if (r) return r;

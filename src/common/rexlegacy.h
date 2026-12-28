@@ -180,6 +180,22 @@ static char *rexl_strcpyn(char *d, const char *s, int n)
     return r;
 }
 
+/* RetroExtender's own programs: never prepared, and none of them gets the
+ * program-side hooks.  REXLDR.COM was missing in REXCORE's and REXLDR's lists:
+ * a prepared program that started it (measured on NT 3.51, probe PROFRACE) got
+ * it prepared, its GetProcAddress was REXCORE's from then on and found every
+ * function of REXSHIM in the system's DLLs - the runtime DLLs of the next
+ * programs went to ROSRT\_C with imports the system does not have ("The
+ * procedure entry point vDbgPrintExWithPrefix could not be located in
+ * ntdll.dll", Chrome's set-up). */
+static int rexl_own_exe(const char *path)
+{
+    static const char *own[] = { "REXLDR.EXE", "REXLDR.COM", "REXSETUP.EXE", "REXUNINS.EXE", "REXCFG.EXE", "REXPATCH.EXE" }; const char *b = path; int i;
+    for (; *path; path++) if (*path == '\\' || *path == '/' || *path == ':') b = path + 1;
+    for (i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (!rexl_strnicmp(b, own[i], 260)) return 1;
+    return 0;
+}
+
 /* A library of the system for RetroExtender's own programs.  They stand in the
  * folder that holds the runtime for other programs (COMCTL32.DLL, SHLWAPI.DLL,
  * MSVCRT.DLL: made for later systems, prepared only when REXLDR puts them

@@ -203,12 +203,39 @@ static LRESULT CALLBACK grow404(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id,
     if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, grow404, 404);
     return r;
 }
+/* The same difference as below (rexsh_editlow) without any EM_SETRECT: a
+ * multi-line field that is too low for a line and the four pixels NT 3.x keeps
+ * free on every side has no line from the start.  Measured on NT 3.1 with
+ * HWiNFO32: its fields are multi-line ones, 18 pixels high inside, font 13 high
+ * - all of them empty, only the two lines high "L3" showed its text; Windows
+ * NT 4.0 shows them all.  Looked at when it is made and each time it gets
+ * another size or font. */
+void rexsh_editlow(HWND h, UINT m, LPARAM l);
+static LRESULT CALLBACK low404(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR data)
+{
+    LRESULT r = rex_DefSubclassProc(h, m, w, l); RECT c;
+    (void)id; (void)data;
+    if ((m == WM_SIZE || m == WM_SETFONT) && GetClientRect(h, &c) && c.bottom > 0) rexsh_editlow(h, EM_SETRECT, (LPARAM)&c);
+    if (m == WM_NCDESTROY) rex_RemoveWindowSubclass(h, low404, 405);
+    return r;
+}
 void rexsh_edit_new(HWND h)                                     /* RexCtlFix (shimapi143.c): NT 3.x, a control was made */
 {
     RECT c;
-    if ((GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) || !GetClientRect(h, &c) || c.right >= 12) return;
+    if (!GetClientRect(h, &c)) return;
+    if (GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) {
+        if (c.bottom >= 40) return;
+        rex_SetWindowSubclass(h, low404, 405, 0);
+        if (c.bottom > 0) rexsh_editlow(h, EM_SETRECT, (LPARAM)&c);
+        return;
+    }
+    if (c.right >= 12) return;
     rex_SetWindowSubclass(h, grow404, 404, 0);
 }
+
+static BOOL CALLBACK each404(HWND h, LPARAM l)
+{ char c[8]; (void)l; if ((GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) && GetClassNameA(h, c, sizeof c) == 4 && !lstrcmpiA(c, "Edit")) rexsh_edit_new(h); return TRUE; }
+void rexsh_dlgedits(HWND dlg) { DWORD v = GetVersion(); if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3) EnumChildWindows(dlg, each404, 0); }      /* the fields of a dialog template (shimapi25.c) */
 
 /* EM_SETRECT, EM_SETRECTNP: NT 3.x takes four pixels off every side of the
  * rectangle, and when less than one line of the font is left there is no line
