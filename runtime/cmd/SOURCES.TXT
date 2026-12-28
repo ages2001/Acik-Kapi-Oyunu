@@ -1,13 +1,13 @@
-RXCMD.EXE FINDSTR.EXE REG.EXE TASKKILL.EXE TASKLIST.EXE TIMEOUT.EXE WHERE.EXE
+RXCMD.EXE FINDSTR.EXE REG.EXE START.EXE TASKKILL.EXE TASKLIST.EXE TIMEOUT.EXE WHERE.EXE
 
 The command interpreter that RetroExtender (by the Retro Driver Consortium,
 initial development by ages2001) gives to programs on Windows NT 3.x, 95, 98
-and ME, and the tools that scripts of today call.
+and ME (on NT 4.0: scripts its own does not know all of), and the tools that scripts of today call.
 
-Built by tools/mkwine.sh prog_cmd prog_findstr prog_reg prog_taskkill
+Built by tools/mkwine.sh prog_cmd prog_findstr prog_reg prog_start prog_taskkill
 prog_tasklist prog_timeout prog_where from:
 
-  Wine 11.0, programs/cmd, findstr, reg, taskkill, tasklist, timeout, where
+  Wine 11.0, programs/cmd, findstr, reg, start, taskkill, tasklist, timeout, where
       https://dl.winehq.org/wine/source/
       GNU Lesser General Public License 2.1 or later
       changed by src/wine/prog_cmd.patch and prog_reg.patch of the RetroExtender sources

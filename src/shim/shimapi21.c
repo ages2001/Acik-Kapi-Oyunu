@@ -605,12 +605,17 @@ typedef struct { HWND hwnd; UINT func; LPCSTR from, to; WORD flags; BOOL aborted
 #define FOF_MULTIDEST 0x0001
 #define FOF_RENAMECOLL 0x0008
 #define FOF_NOCONFIRM 0x0010
+#define FOF_WANTMAP 0x0020
 #define FOF_FILESONLY 0x0080
 #define FOF_NOCONFMKDIR 0x0200
 #define FOF_NOERRORUI 0x0400
 #define FOF_NORECURSION 0x1000
 
-typedef struct { HWND hwnd; UINT func; WORD flags; int aborted, yesall; DWORD err; } FO21;
+/* what FOF_WANTMAPPINGHANDLE gives back: the names that had to change */
+typedef struct { LPVOID o, n; int co, cn; } NM21;
+typedef struct { UINT n; NM21 *m; DWORD magic; } NMS21;
+#define NM_MAGIC21 0x4D4E5852UL
+typedef struct { HWND hwnd; UINT func; WORD flags; int aborted, yesall; DWORD err; NMS21 *maps; } FO21;
 
 static int wlen21(LPCWSTR s) { int n = 0; while (s[n]) n++; return n; }
 static void wcpy21(LPWSTR d, LPCWSTR s, int cap) { int i = 0; while (s[i] && i < cap - 1) { d[i] = s[i]; i++; } d[i] = 0; }
@@ -675,6 +680,27 @@ static void fresh21(LPWSTR dst)
         if (!exists21(t)) { wcpy21(dst, t, MAX_PATH); return; }
     }
 }
+static LPVOID dup21(LPCWSTR s, int cb) { LPVOID p = HeapAlloc(GetProcessHeap(), 0, cb); if (p) memcpy(p, s, cb); return p; }
+static void free_maps21(NMS21 *q)
+{
+    UINT i;
+    if (!q) return;
+    for (i = 0; i < q->n; i++) { if (q->m[i].o) HeapFree(GetProcessHeap(), 0, q->m[i].o); if (q->m[i].n) HeapFree(GetProcessHeap(), 0, q->m[i].n); }
+    if (q->m) HeapFree(GetProcessHeap(), 0, q->m);
+    q->magic = 0; HeapFree(GetProcessHeap(), 0, q);
+}
+/* a free name instead of one that is taken, kept for the caller when he asked for it */
+static void newname21(FO21 *f, LPWSTR dst)
+{
+    WCHAR old[MAX_PATH]; NM21 *m; int co, cn;
+    wcpy21(old, dst, MAX_PATH); fresh21(dst);
+    if (!(f->flags & FOF_WANTMAP)) return;
+    if (!f->maps) { f->maps = (NMS21 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *f->maps); if (!f->maps) return; f->maps->magic = NM_MAGIC21; }
+    m = f->maps->m ? (NM21 *)HeapReAlloc(GetProcessHeap(), 0, f->maps->m, (f->maps->n + 1) * sizeof *m) : (NM21 *)HeapAlloc(GetProcessHeap(), 0, sizeof *m);
+    if (!m) return;
+    f->maps->m = m; m += f->maps->n; co = wlen21(old); cn = wlen21(dst);
+    m->o = dup21(old, (co + 1) * 2); m->n = dup21(dst, (cn + 1) * 2); m->co = co; m->cn = cn; f->maps->n++;
+}
 /* copy or move one file or folder to the exact name dst.  1 done, 0 failed, 2 skipped, -1 cancelled */
 static int put21(FO21 *f, LPCWSTR src, LPWSTR dst, int move)
 {
@@ -701,7 +727,7 @@ static int put21(FO21 *f, LPCWSTR src, LPWSTR dst, int move)
     }
     if (exists21(dst)) {
         int a;
-        if (f->flags & FOF_RENAMECOLL) fresh21(dst);
+        if (f->flags & FOF_RENAMECOLL) newname21(f, dst);
         else {
             a = ask21(f, L"Replace the existing file?\n\n", dst);
             if (a <= 0) return a < 0 ? -1 : 2;
@@ -746,6 +772,7 @@ static int one21(FO21 *f, LPCWSTR src, LPCWSTR to, int to_is_dir)
     case 1: case 2: /* FO_MOVE, FO_COPY */
         if (!to) return 0;
         if (to_is_dir) wjoin21(dst, to, wbase21(src), MAX_PATH); else wcpy21(dst, to, MAX_PATH);
+        if ((f->flags & FOF_RENAMECOLL) && isdir21(src) && exists21(dst)) newname21(f, dst);      /* a folder beside its copy, not into itself */
         return put21(f, src, dst, f->func == 1);
     }
     f->err = ERROR_INVALID_PARAMETER;
@@ -757,7 +784,7 @@ static int fop21(RX_FOPW *op)
     if (!op || !op->from || op->func < 1 || op->func > 4) return ERROR_INVALID_PARAMETER;
     memset(&f, 0, sizeof f);
     f.hwnd = op->hwnd; f.func = op->func; f.flags = op->flags;
-    op->aborted = FALSE;
+    op->aborted = FALSE; op->maps = NULL;
     for (s = op->from; *s; s += wlen21(s) + 1) nsrc++;
     to = (op->func == 3) ? NULL : op->to;
     if (to && (op->func == 1 || op->func == 2) && !(op->flags & FOF_MULTIDEST)) {
@@ -792,7 +819,7 @@ static int fop21(RX_FOPW *op)
         }
         if (to && (op->flags & FOF_MULTIDEST)) { to += wlen21(to) + 1; if (!*to) break; }
     }
-    op->aborted = f.aborted ? TRUE : FALSE;
+    op->aborted = f.aborted ? TRUE : FALSE; op->maps = f.maps;
     if (res == 0) {
         if (!(f.flags & FOF_NOERRORUI)) {
             WCHAR m[160];
@@ -809,6 +836,12 @@ REXAPI int WINAPI rex_SHFileOperationW(RX_FOPW *op)
     P h = (P)host21("SHELL32.DLL", "SHFileOperationW");
     if (h) return h(op);
     return fop21(op);
+}
+REXAPI void WINAPI rex_SHFreeNameMappings(HANDLE h)
+{
+    typedef void (WINAPI *P)(HANDLE); P f;
+    if (h && !IsBadReadPtr(h, sizeof(NMS21)) && ((NMS21 *)h)->magic == NM_MAGIC21) { free_maps21((NMS21 *)h); return; }
+    f = (P)host21("SHELL32.DLL", "SHFreeNameMappings"); if (h && f) f(h);
 }
 /* a double-NUL-terminated ANSI list as a wide one */
 static LPWSTR wlist21(LPCSTR a)
@@ -832,7 +865,17 @@ REXAPI int WINAPI rex_SHFileOperationA(RX_FOPA *op)
     w.hwnd = op->hwnd; w.func = op->func; w.flags = op->flags;
     w.from = wlist21(op->from); w.to = wlist21(op->to);
     r = fop21(&w);
-    op->aborted = w.aborted; op->maps = NULL;
+    op->aborted = w.aborted; op->maps = w.maps;
+    if (w.maps) {                                          /* the names in the caller's character set */
+        NMS21 *q = (NMS21 *)w.maps; UINT i; int k;
+        for (i = 0; i < q->n * 2; i++) {
+            NM21 *m = &q->m[i / 2]; LPVOID *v = i & 1 ? &m->n : &m->o; int *c = i & 1 ? &m->cn : &m->co, l; LPSTR a;
+            if (!*v) continue;
+            l = WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)*v, -1, NULL, 0, NULL, NULL); a = (LPSTR)HeapAlloc(GetProcessHeap(), 0, l + 1);
+            k = a ? WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)*v, -1, a, l, NULL, NULL) : 0;
+            HeapFree(GetProcessHeap(), 0, *v); *v = a; *c = k ? k - 1 : 0;
+        }
+    }
     if (w.from) HeapFree(GetProcessHeap(), 0, (LPVOID)w.from);
     if (w.to) HeapFree(GetProcessHeap(), 0, (LPVOID)w.to);
     return r;

@@ -131,7 +131,7 @@ void thr_free(THR *t)                                           /* its own stack
     EnterCriticalSection(&r64_cs); for (p = &r64_thrs; *p; p = &(*p)->next) if (*p == t) { *p = t->next; break; } LeaveCriticalSection(&r64_cs);
     if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { for (i = 0; i < 128; i++) if (a[256 + i]) xfree((void*)a[256 + i]); xfree(a); }
     if (TEB64(t, 0x1780, u32)) xfree((void*)TEB64(t, 0x1780, u32));
-    TlsSetValue(tls_thr, 0); CloseHandle(t->event); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
+    TlsSetValue(tls_thr, 0); CloseHandle(t->event); if (t->stk0 && t->stk0 != t->stk) VirtualFree((void*)t->stk0, 0, MEM_RELEASE); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
 }
 /* a thread Windows has made calls the program (timers, console control ...) */
 static THR *thr_need(void)
@@ -161,6 +161,11 @@ void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1)
     xcpy(x + 0x1A0, c->x, 256);
     x += 0x4D0; *(u32*)x = code; *(u32*)(x + 4) = flags; *(u64*)(x + 16) = c->rip; *(u32*)(x + 24) = n; *(u64*)(x + 32) = i0; *(u64*)(x + 40) = i1;
     c->r[RSP] = sp - 0x20; c->rip = disp_fn; c->rflags = 0x202;
+}
+/* a fibre: the stack this thread stands on from now on (dll/fiber.c); its own one is given back when it ends */
+SYS(RexStack)
+{
+    THR *t = thr_cur(); if (!t->stk0) t->stk0 = t->stk; t->stk = A32(0); t->stklim = A32(1); t->stktop = A32(2); TEB64(t, 0x08, u64) = t->stktop; TEB64(t, 0x10, u64) = t->stklim; TEB64(t, 0x1478, u64) = t->stk; RET(1);
 }
 /* a CONTEXT of the program becomes the processor's state (RtlRestoreContext, NtContinue) */
 SYS(RexContinue)
@@ -207,6 +212,7 @@ static void run(THR *t, u64 *ret)
                 const char *q = (const char*)h32(c->r[i]); u32 k = 0; if ((u32)q < 0x10000 || IsBadReadPtr(q, 4)) continue; while (k < 200 && !IsBadReadPtr(q + k, 1) && q[k] >= 32 && q[k] < 127) k++; if (k > 3 && !q[k]) trace("%s is a text: %s", rn[i], q); } }
             if (!r64_host || c->code != 0xC0000005u || r64_trace > 1) trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
             if (r64_trace && !r64_host) { trace("  rax %I rbx %I rcx %I rdx %I rsi %I rdi %I rbp %I", c->r[RAX], c->r[RBX], c->r[RCX], c->r[RDX], c->r[RSI], c->r[RDI], c->r[RBP]); trace("  r8 %I r9 %I r10 %I r11 %I r12 %I r13 %I r14 %I r15 %I", c->r[R8], c->r[R9], c->r[R10], c->r[R11], c->r[R12], c->r[R13], c->r[R14], c->r[R15]); }
+            if (r64_trace && !r64_host && c->code == 0xC0000005u && c->info[1] != ~0ull) { MEMORY_BASIC_INFORMATION q; u32 h = h32(c->info[1]); if ((c->info[1] >> 32) && h == (u32)c->info[1]) trace("  %I: no window", c->info[1]); else if (h > 0xffff && VirtualQuery((void*)h, &q, sizeof q)) trace("  memory at %x: base %x of %x, %x bytes, state %x protect %x type %x", h, q.BaseAddress, q.AllocationBase, q.RegionSize, q.State, q.Protect, q.Type); }
             if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); { u32 i, n = 0, sp = h32(c->r[RSP]); for (i = 0; i < 400 && n < 8 && !IsBadReadPtr((void*)(sp + 8 * i), 8); i++) { u64 v = *(u64*)(sp + 8 * i); if ((m = mod_byaddr(v)) != 0 && v - m->base > 0x1000) { trace("  [%x] %s + %x", 8 * i, m->name, (u32)(v - m->base)); n++; } } } }
             raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
             break;

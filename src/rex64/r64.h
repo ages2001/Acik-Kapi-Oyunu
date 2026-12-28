@@ -17,7 +17,7 @@ extern API r64_api[]; extern const int r64_napi; extern const char *const r64_dl
 typedef struct THR {
     CPU *c; struct THR *next; u32 tid; HANDLE event;            /* event: WaitOnAddress */
     u32 teb;                                                    /* the 64-bit thread block (below 4 GB) */
-    u32 stk, stklim, stktop;                                    /* reserved from, committed from, end */
+    u32 stk, stklim, stktop, stk0;                                   /* reserved from, committed from, end */
     u32 depth;                                                  /* calls from Windows back into the program */
     struct FRAME *frame;
     u64 start, param; u32 tlsn; int foreign; u32 calls;

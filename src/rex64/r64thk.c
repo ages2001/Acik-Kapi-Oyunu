@@ -145,7 +145,7 @@ static u32 refusal(API *a)
 static int invariant(const API *a)
 {
     static const char *const f[] = { "LCMapString", "CompareString", "GetLocaleInfo", "GetStringTypeA", "GetStringTypeExA", "GetStringTypeExW", "GetDateFormat", "GetTimeFormat", "GetNumberFormat", "GetCurrencyFormat", "GetCalendarInfo", "ConvertDefaultLocale", "IsValidLocale" }; static int there; int i;
-    if (!there) there = GetLocaleInfoA(0x7F, 3, 0, 0) ? 1 : 2; if (there == 1) return 0;
+    if (!there) there = GetLocaleInfoW(0x7F, 3, 0, 0) ? 1 : 2; if (there == 1) return 0;
     for (i = 0; i < (int)(sizeof f / sizeof *f); i++) if (!xcmp(a->name, f[i], xlen(f[i]))) return 1; return 0;
 }
 void generic(CPU *c, API *a)

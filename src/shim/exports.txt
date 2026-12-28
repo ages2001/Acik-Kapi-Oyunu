@@ -971,7 +971,7 @@ CreateIconFromResourceEx                 rex_CreateIconFromResourceEx
 SetWindowSubclass                        rex_SetWindowSubclass
 GetWindowSubclass                        rex_GetWindowSubclass
 RemoveWindowSubclass                     rex_RemoveWindowSubclass
-DefSubclassProc                          rex_DefSubclassProc
+DefSubclassProc                          rexp_DefSubclassProc
 EnumFontFamiliesExA                      rex_EnumFontFamiliesExA
 GetTextCharset                           rex_GetTextCharset
 CoFileTimeNow                            rex_CoFileTimeNow
@@ -5139,6 +5139,18 @@ EnableTrace                              rex_EnableTrace
 EnableTraceEx                            rex_EnableTraceEx
 EnableTraceEx2                           rex_EnableTraceEx2
 EncryptFileA                             rex_EncryptFileA
+SHFreeNameMappings                       rex_SHFreeNameMappings
+FileIconInit                             rex_FileIconInit
+Shell_GetImageLists                      rex_Shell_GetImageLists
+Shell_GetCachedImageIndex                rex_Shell_GetCachedImageIndex
+Shell_GetCachedImageIndexA               rex_Shell_GetCachedImageIndexA
+Shell_GetCachedImageIndexW               rex_Shell_GetCachedImageIndexW
+NtRaiseHardError                         rex_NtRaiseHardError
+OpenEncryptedFileRawA                    rex_OpenEncryptedFileRawA
+OpenEncryptedFileRawW                    rex_OpenEncryptedFileRawW
+ReadEncryptedFileRaw                     rex_ReadEncryptedFileRaw
+WriteEncryptedFileRaw                    rex_WriteEncryptedFileRaw
+CloseEncryptedFileRaw                    rex_CloseEncryptedFileRaw
 EncryptFileW                             rex_EncryptFileW
 EnumerateTraceGuids                      rex_EnumerateTraceGuids
 EnumerateTraceGuidsEx                    rex_EnumerateTraceGuidsEx
@@ -9525,7 +9537,6 @@ SHSetUnreadMailCountW                            rexb_SHSetUnreadMailCountW
 SHShowManageLibraryUI                            rexb_SHShowManageLibraryUI
 SHStartNetConnectionDialogW                      rexb_SHStartNetConnectionDialogW
 SHValidateUNC                                    rexb_SHValidateUNC
-Shell_GetImageLists                              rexb_Shell_GetImageLists
 SignalFileOpen                                   rexb_SignalFileOpen
 StgMakeUniqueName                                rexb_StgMakeUniqueName
 WriteCabinetState                                rexb_WriteCabinetState
