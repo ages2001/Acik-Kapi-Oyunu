@@ -201,6 +201,17 @@ static DWORD host_version(void)
     return hv ? hv() : GetVersion();
 }
 
+/* has this Windows a font with Chinese or Japanese signs of its own?  (2000 and XP: only when East Asian languages are installed) */
+static int has_cjk(const struct pathlist *l)
+{
+    static const WCHAR *const f[] = { L"SIMSUN", L"MSYH", L"MINGLIU", L"MSJH", L"MSGOTHIC", L"MSMINCHO", L"MEIRYO", L"GULIM", L"BATANG", L"MALGUN" }; unsigned i, k, n;
+    for (i = 0; i < l->n; i++) {
+        const WCHAR *p = l->v[i], *q = p; while (*p) if (*p++ == '\\') q = p;
+        for (k = 0; k < sizeof f / sizeof *f; k++) { for (n = 0; f[k][n] && (q[n] == f[k][n] || (q[n] >= 'a' && q[n] <= 'z' && q[n] - 32 == f[k][n])); n++) ; if (!f[k][n]) return 1; }
+    }
+    return 0;
+}
+
 static int begins(const char *s, const char *t) { while (*t) { char c = *s++; if (c >= 'a' && c <= 'z') c -= 32; if (c != *t++) return 0; } return 1; }
 static int rex_fontdir(char *dir)                              /* RetroExtender's REXFONTS folder, with \ at the end */
 {
@@ -243,13 +254,13 @@ HRESULT rexdw_system_font_paths(WCHAR ***ret, unsigned int *ret_count)
         RegCloseKey(k);
     }
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) {
-        char dir[MAX_PATH], pat[MAX_PATH], path[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE f; int few = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 && l.n >= 20;
+        char dir[MAX_PATH], pat[MAX_PATH], path[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE f; int few = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 && l.n >= 20, cjk = has_cjk(&l);
         if (rex_fontdir(dir)) {
             strcpy(pat, dir); strcat(pat, "*.TTF");
             f = FindFirstFileA(pat, &fd);
             if (f != INVALID_HANDLE_VALUE) {
                 do {
-                    if (few && !begins(fd.cFileName, "REXUI") && !begins(fd.cFileName, "REXSY") && !begins(fd.cFileName, "SEG")) continue;
+                    if (few && !begins(fd.cFileName, "REXUI") && !begins(fd.cFileName, "REXSY") && !begins(fd.cFileName, "SEG") && (cjk || !begins(fd.cFileName, "WQY"))) continue;
                     if (strlen(dir) + strlen(fd.cFileName) < MAX_PATH) {
                         strcpy(path, dir); strcat(path, fd.cFileName);
                         add_path(&l, path);
