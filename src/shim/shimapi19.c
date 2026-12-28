@@ -29,6 +29,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define REXAPI
 static FARPROC p19(const char *dll, const char *fn)
@@ -272,7 +273,7 @@ static int own19(void) { static int r = -1; DWORD v = GetVersion(); if (r < 0) r
 
 static LRESULT call_orig19(RX19_WIN *s, HWND w, UINT m, WPARAM wp, LPARAM lp)
 {
-    return s->unicode ? CallWindowProcW(s->orig, w, m, wp, lp) : CallWindowProcA(s->orig, w, m, wp, lp);
+    return s->unicode ? rex_CallWindowProcW(s->orig, w, m, wp, lp) : rex_CallWindowProcA(s->orig, w, m, wp, lp);
 }
 static LRESULT next19(RX19_WIN *s, HWND w, UINT m, WPARAM wp, LPARAM lp)
 {

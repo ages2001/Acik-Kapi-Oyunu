@@ -27,6 +27,7 @@
 #define RX_PRF_NONCLIENT    0x02
 #define RX_PRF_CLIENT       0x04
 #define RX_PRF_ERASEBKGND   0x08
+LRESULT WINAPI rex_SendMessageA(HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_SendMessageW(HWND, UINT, WPARAM, LPARAM);
 #define RX_PRF_CHILDREN     0x10
 #define RX_PRF_OWNED        0x20
 
@@ -83,6 +84,7 @@ LRESULT rexsh_print(HWND h, HDC dc, DWORD fl, RX87_SEND send)
 {
     RECT wr, cr; POINT co; int sv;
     if (!dc) return 0;
+    if (send == (RX87_SEND)SendMessageA) send = (RX87_SEND)rex_SendMessageA; else if (send == (RX87_SEND)SendMessageW) send = (RX87_SEND)rex_SendMessageW;      /* a DC goes with these (shimapi22.c, paint22) */
     if ((fl & RX_PRF_CHECKVISIBLE) && !IsWindowVisible(h)) return 0;
     GetWindowRect(h, &wr);
     GetClientRect(h, &cr);

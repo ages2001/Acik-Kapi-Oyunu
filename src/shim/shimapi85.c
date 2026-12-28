@@ -40,6 +40,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define RX_BS_MULTILINE 0x2000L
 #define RX_BS_PUSHLIKE  0x1000L
@@ -280,9 +281,9 @@ static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
         RemovePropA(h, g_old85);
         if (b) { RemovePropA(h, g_x85); HeapFree(GetProcessHeap(), 0, b); }
         SETPROC85(h, old);
-        return CallWindowProcA(old, h, m, w, l);
+        return rex_CallWindowProcA(old, h, m, w, l);
     }
-    r = CallWindowProcA(old, h, m, w, l);
+    r = rex_CallWindowProcA(old, h, m, w, l);
     switch (m) {
     case WM_PAINT:
         again85(h, b);
