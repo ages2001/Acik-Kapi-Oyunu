@@ -51,6 +51,17 @@ static void die(const char *msg)
     ExitProcess(1);
 }
 
+/* CreateProcess failed: which program, and Windows' own words for it */
+static void no_start(const char *prog)
+{
+    char m[MAX_PATH + 420], w[300]; DWORD e = GetLastError(), n;
+    n = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, e, 0, w, sizeof w - 1, NULL);
+    while (n > 0 && (w[n - 1] == '\r' || w[n - 1] == '\n' || w[n - 1] == ' ')) n--;
+    w[n] = 0;
+    wsprintfA(m, "%s\ncould not be started.\n\n%s (error %lu)", prog, w, e);
+    die(m);
+}
+
 /* What a program is started from has to be on the disk.  Windows NT 3.1 makes
  * an image from what lies there; FASTFAT has the cache write first what it
  * still holds of the file, but CcFlushCache does nothing at all while that
@@ -61,14 +72,19 @@ static void die(const char *msg)
  * loader), and kept it as long as the system ran; what lay on the disk and
  * what a program read from the file was right.  (Not seen again in 700 tries
  * with a test program, so this is what the code says, not a measurement.)
- * Written out before anybody can start it, there is nothing to go wrong. */
+ * Written out before anybody can start it, there is nothing to go wrong -
+ * and read back past the cache, because a flush can do nothing (above).  The
+ * user met the rest of it: Falcon32.exe, 16 MB, "error 193" until Windows was
+ * started again (rexfresh.h has the measurements). */
+#include "../common/rexfresh.h"
+static void ldr_trace(const char *what, const char *path, DWORD a, DWORD b);
 static void to_disk(const char *f)
 {
-    static int nt3 = -1; HANDLE h; DWORD e = GetLastError();
+    static int nt3 = -1; DWORD e = GetLastError();
     if (nt3 < 0) { DWORD v = GetVersion(); nt3 = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4; }
     if (nt3) {
-        h = CreateFileA(f, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-        if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
+        int n = rexfr_to_disk(f);
+        if (n) ldr_trace("REXLDR: the disk had something older than the cache", f, (DWORD)n, 0);
     }
     SetLastError(e);
 }
@@ -2434,6 +2450,24 @@ static int prep_inplace(const char *instdir, const char *arg)
     return r;
 }
 
+/* A prepared file this system refuses with error 193 although it is right:
+ * NT made its image before the file was on the disk and keeps it (rexfresh.h).
+ * 1: a fresh copy has its place, worth another try. */
+static int fresh_copy(const char *path)
+{
+    char dir[MAX_PATH], bdir[MAX_PATH], b[MAX_PATH], tmp[MAX_PATH], old[MAX_PATH]; HANDLE m; int r = 0;
+    if ((GetVersion() & 0x80000000UL) || !has_rex_section(path)) return 0;
+    rex_dirname(path, dir, MAX_PATH); rex_path_join(dir, "_REX", bdir, MAX_PATH); rex_path_join(bdir, rex_basename(path), b, MAX_PATH);
+    rexl_mark83(b, "NW", tmp, MAX_PATH); rexl_mark83(b, "OL", old, MAX_PATH);
+    if (!tmp[0] || !old[0]) return 0;
+    m = CreateMutexA(NULL, FALSE, "RetroExtenderPrepare");
+    if (m) WaitForSingleObject(m, 600000);
+    r = rexfr_renew(path, tmp, old);
+    ldr_trace("REXLDR: refused with error 193, replaced by a fresh copy", path, (DWORD)r, r ? 0 : GetLastError());
+    if (m) { ReleaseMutex(m); CloseHandle(m); }
+    return r;
+}
+
 /* REXLDR /RT <name.dll>: a DLL of ROSRT\ a program asks for at run time and
  * neither has nor finds in the system (GDI+ delay-loads windowscodecs.dll for
  * every picture, a setup msi.dll).  Copying it and what it needs beside every
@@ -3314,6 +3348,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /FRESH <file>: called by REXCORE, see fresh_copy() */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/FRESH ", 7) == 0) {
+            char f[MAX_PATH]; int n = 0;
+            for (p += 7; *p == ' ' || *p == '"'; p++) ;
+            while (*p && *p != '"' && n < MAX_PATH - 1) f[n++] = *p++;
+            f[n] = 0;
+            ExitProcess(fresh_copy(f) ? 0 : 2);
+        }
+    }
+
     {   /* packages (rexpkg.c): REXLDR /UNPKG <folder>, REXLDR /PKGQ <package> */
         char *p = cmdline; int un, i;
         while (*p == ' ' || *p == '\t') p++;
@@ -3566,7 +3612,8 @@ launch:
     {   /* a text program: in this console, with its input and output; its exit code is this program's */
         int con = is_console(twin), inh = !con && std_handles(&si); DWORD code = 0;     /* (a window program that writes into a file or a pipe: VS Code and other Electron programs as Node.js) */
         if (con) SetConsoleCtrlHandler(ctrl_c, TRUE);
-        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi)) die("The program did not start.");
+        if (!CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi) &&
+            (GetLastError() != ERROR_BAD_EXE_FORMAT || !fresh_copy(twin) || !CreateProcessA(twin, cmd, NULL, NULL, TRUE, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi))) no_start(twin);
         note_start(&pi);
         CloseHandle(pi.hThread);
         if (con || nested || inh) { WaitForSingleObject(pi.hProcess, INFINITE); if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0; }
@@ -3578,8 +3625,9 @@ launch:
     {
         BOOL inh = std_handles(&si);
         /* twin as lpApplicationName: NT 3.1's CreateProcess does not unquote argv[0] */
-        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi))
-            die("Failed to start the patched application.");
+        if (!CreateProcessA(twin, cmd, NULL, NULL, inh, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi) &&
+            (GetLastError() != ERROR_BAD_EXE_FORMAT || !fresh_copy(twin) || !CreateProcessA(twin, cmd, NULL, NULL, inh, rexpp_flags(0), NULL, inplace ? NULL : twindir, &si, &pi)))
+            no_start(twin);
         note_start(&pi);
         /* a command file that starts a console program goes on when that has
          * ended, and looks at its exit code */
