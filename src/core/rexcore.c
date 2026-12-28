@@ -796,6 +796,16 @@ static void asked_self(const char *exe)
     if (v >= 600) parse_mode(v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7");
     rexc_trace("no profile for this program; the Windows its file asks for", exe, (DWORD)v, (DWORD)g_spoof_on);
 }
+/* Is this process REXLDR?  It loads a DLL now and then (to look at it, or the system's own DLLs do) that brings REXCORE along.
+ * Nothing is prepared from here: REXLDR does that itself, and a second one started from it waits for the lock
+ * RetroExtenderPrepare that the first one holds - ten minutes, with the first one waiting for it (REXLDR.COM on NT 3.51: the
+ * prepared copy of COMCTL32.DLL). */
+static int in_rexldr(void)
+{
+    static int is = -1; char f[MAX_PATH];
+    if (is < 0) { f[0] = 0; GetModuleFileNameA(NULL, f, MAX_PATH); is = !lstrcmpiA(rex_basename(f), "REXLDR.EXE") || !lstrcmpiA(rex_basename(f), "REXLDR.COM"); }
+    return is;
+}
 static int g_exptab;          /* profile ExportTables=1: augment_exports() */
 static void load_profile(HINSTANCE self)
 {
@@ -834,7 +844,7 @@ static void load_profile(HINSTANCE self)
         rex_ini_free(ini);
     }
     if (GetFileAttributesA(prof) == 0xFFFFFFFFUL || *v) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && GetFileAttributesA(envp) != 0xFFFFFFFFUL) rex_strlcpy(prof, envp, MAX_PATH); }
-    else if (lstrcmpiA(rex_basename(exe), "REXLDR.EXE") && lstrcmpiA(rex_basename(exe), "REXLDR.COM")) SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
+    else if (!in_rexldr()) SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
     {   /* it is there but cannot be read, or says nothing yet: somebody has it open at this moment - looked at again, 3 seconds at most */
@@ -2875,7 +2885,7 @@ static int follow_on(void)
 {
     static int on = -1;
     char v[8];
-    if (on < 0) on = GetEnvironmentVariableA("REX_LDR", v, sizeof v) > 0;
+    if (on < 0) on = GetEnvironmentVariableA("REX_LDR", v, sizeof v) > 0 && !in_rexldr();
     return on;
 }
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -2921,7 +2931,7 @@ static DWORD run_ldr(const char *verb, const char *arg)
     static CPA cpa = NULL;
     char ldr[MAX_PATH], cmd[2 * MAX_PATH + 32];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
-    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return code;
+    if (in_rexldr() || !GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return code;
     {   /* a DLL prepared for a process that has RetroExtender's Windows Installer gets the same one (custom actions) */
         static int msi; int now = own_msi();
         if (now != msi) { msi = now; SetEnvironmentVariableA("REX_MSI", now ? "1" : NULL); } }
