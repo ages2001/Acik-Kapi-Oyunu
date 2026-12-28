@@ -128,7 +128,8 @@ static DWORD rexl_window_pid(HWND w)
 {
     static HWND bad[8]; static int n; DWORD pid = 0; int i;
     for (i = 0; i < 8; i++) if (w && bad[i] == w) return 0;
-    if (w && GetWindowThreadProcessId(w, &pid) && !pid) { bad[n & 7] = w; n++; }
+    if (w) GetWindowThreadProcessId(w, &pid);
+    if (w && !pid && IsWindow(w)) { bad[n & 7] = w; n++; }
     return pid;
 }
 static void rexl_disable_thread_calls(HINSTANCE h)

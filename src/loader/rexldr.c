@@ -2741,7 +2741,7 @@ typedef struct { DWORD pid; HWND found; } FRONT_FIND;
 static BOOL CALLBACK front_enum(HWND w, LPARAM l)
 {
     FRONT_FIND *f = (FRONT_FIND *)l; DWORD pid = 0; HWND own;
-    GetWindowThreadProcessId(w, &pid);
+    pid = rexl_window_pid(w);
     /* (a dialog owned by a window nobody sees counts: REXRUND's, a Control Panel item) */
     if (pid == f->pid && IsWindowVisible(w) && ((own = GetWindow(w, GW_OWNER)) == NULL || !IsWindowVisible(own))) { f->found = w; return FALSE; }
     return TRUE;
@@ -2764,7 +2764,7 @@ static HWND front_first(const PROCESS_INFORMATION *pi)
     }
     return NULL;
 }
-static int front_ours(DWORD me) { DWORD pid = 0; HWND w = GetForegroundWindow(); if (w) GetWindowThreadProcessId(w, &pid); return w && pid == me; }
+static int front_ours(DWORD me) { HWND w = GetForegroundWindow(); return w && rexl_window_pid(w) == me; }
 /* a picture without a title bar shown while the program starts: when it goes, the
  * window behind it follows, if the program was in front until then (front_thread in rexcore.c) */
 static void bring_front(const PROCESS_INFORMATION *pi)
