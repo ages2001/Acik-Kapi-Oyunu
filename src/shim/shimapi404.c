@@ -17,6 +17,10 @@
  *
  * Margins cannot be set there (EM_SETMARGINS is ignored and says nothing);
  * EM_GETMARGINS answers 0, which is what they are.
+ *
+ * EM_SETRECT and EM_SETRECTNP with no rectangle: the text fills the field
+ * again (Inno Setup 6.5 does it for each of its memos).  NT 3.x and 4.0 read
+ * from address 0 there (seen on NT 3.51), so the field gets the rectangle.
  */
 #include <windows.h>
 #include "rex.h"
@@ -144,6 +148,16 @@ static LRESULT chr404(HWND h, LPARAM l)
     }
     close404(h, &e);
     return MAKELONG((WORD)(li + i), (WORD)ln);
+}
+void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys)       /* sys: USER32's own procedure gets it (a "TRichEditViewer" can be one) */
+{
+    static int old = -1; DWORD v;
+    if (old < 0) { v = GetVersion(); old = LOBYTE(LOWORD(v)) < 5; }
+    if (*l || !old || (m != EM_SETRECT && m != EM_SETRECTNP) || !(GetWindowLongA(h, GWL_STYLE) & ES_MULTILINE) || (!sys && !edit404(h)) || !GetClientRect(h, r)) return;
+    if (GetWindowLongA(h, GWL_STYLE) & WS_BORDER) InflateRect(r, -GetSystemMetrics(SM_CXBORDER), -GetSystemMetrics(SM_CYBORDER));
+    if (r->right <= r->left) r->right = r->left + 1;
+    if (r->bottom <= r->top) r->bottom = r->top + 1;
+    *l = (LPARAM)r;
 }
 /* called for every message a program sends (shimapi22.c, Windows below 4.0); 1: answered */
 int rexsh_editmsg(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
