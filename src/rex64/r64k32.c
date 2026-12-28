@@ -10,18 +10,19 @@
 #define LE(e) lasterr(e)
 void *k32(const char *n) { HMODULE h = GetModuleHandleA("KERNEL32.DLL"); return (void*)GetProcAddress(h, n); }
 
-/* ---- heap: blocks of an x64 program begin at a multiple of 16, those of 32-bit Windows at one of 8 ----
+/* (KERNEL32.DLL's own 64-bit code gives out the small blocks and calls these for the others: dll/heap.c)
+   ---- heap: blocks of an x64 program begin at a multiple of 16, those of 32-bit Windows at one of 8 ----
    block = Windows' block + 8 or + 16; the 8 bytes before it: a mark and the distance */
 #define MARK 0x34365852u
 static void *hmake(u8 *p) { u8 *q; if (!p) return 0; q = (u8*)(((u32)p + 16) & ~15u); ((u32*)q)[-2] = MARK; ((u32*)q)[-1] = q - p; return q; }
 static u32 hdist(u32 q) { return (q & 15) == 0 && ((u32*)q)[-2] == MARK ? ((u32*)q)[-1] : 0; }
 static u32 hflags(u32 f) { return f & (HEAP_NO_SERIALIZE | HEAP_ZERO_MEMORY | HEAP_REALLOC_IN_PLACE_ONLY); }         /* (failure is reported by 0, not by an exception) */
-SYS(HeapAlloc)
+SYS(RexHeapAlloc)
 {
     u64 n = ARG(c, 2); void *p = n > 0x7ffe0000u ? 0 : HeapAlloc((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (u32)n + 16);
     if (!p) LE(ERROR_NOT_ENOUGH_MEMORY); RET((u32)hmake(p));
 }
-SYS(HeapReAlloc)
+SYS(RexHeapReAlloc)
 {
     u64 n = ARG(c, 3); u32 q = A32(2), d = q ? hdist(q) : 0, f = hflags((u32)ARG(c, 1)), old; HANDLE h = (HANDLE)A32(0); u8 *p, *r;
     if (!q || n > 0x7ffe0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
@@ -33,15 +34,16 @@ SYS(HeapReAlloc)
     if ((f & HEAP_ZERO_MEMORY) && (u32)n > old) xset(r + old, 0, (u32)n - old);
     ((u32*)r)[-2] = MARK; ((u32*)r)[-1] = r - p; RET((u32)r);
 }
-SYS(HeapFree)
+SYS(RexHeapFree)
 {
     u32 q = A32(2), d; if (!q) { RET(1); return; } d = hdist(q); if (d) ((u32*)q)[-2] = 0;
     if (HeapFree((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (void*)(q - d))) RET(1); else { LE(GetLastError()); RET(0); }
 }
-SYS(HeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 16 bytes more are ours */ RET(d ? n - 16 : n); } }
+SYS(RexHeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 16 bytes more are ours */ RET(d ? n - 16 : n); } }
 /* (NT 3.1 has none of the next three) */
-SYS(HeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; BOOL (WINAPI *p)(HANDLE, DWORD, const void*) = k32("HeapValidate"); RET(p ? p((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0) : 1); }
-SYS(HeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
+SYS(RexHeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; BOOL (WINAPI *p)(HANDLE, DWORD, const void*) = k32("HeapValidate"); RET(p ? p((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0) : 1); }
+SYS(RexHeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
+SYS(RexHeapDestroy) { BOOL r = HeapDestroy((HANDLE)A32(0)); if (!r) LE(GetLastError()); RET(r); }
 SYS(HeapSetInformation) { RET(1); }                             /* a hint: low fragmentation, end at corruption */
 SYS(HeapQueryInformation) { u32 *p = PA(u32, 2); if (ARG(c, 3) >= 4 && p) { *p = 0; if (ARG(c, 4)) *PA(u64, 4) = 4; RET(1); } else { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); } }
 static void hlock(CPU *c, const char *n) { BOOL (WINAPI *p)(HANDLE) = k32(n); if (p) { RET(p((HANDLE)A32(0))); } else { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); } }
@@ -155,8 +157,9 @@ SYS(GetQueuedCompletionStatus)
 SYS(WaitForSingleObject) { u32 r = WaitForSingleObject((HANDLE)A32(0), (u32)ARG(c, 1)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 SYS(WaitForSingleObjectEx) { u32 r = WaitForSingleObjectEx((HANDLE)A32(0), (u32)ARG(c, 1), (u32)ARG(c, 2)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 static int hlist(CPU *c, int ai, HANDLE *h, u32 n) { u64 *p = PA(u64, ai); u32 i; if (n > 64) { LE(ERROR_INVALID_PARAMETER); RET(0xffffffffu); return 0; } for (i = 0; i < n; i++) h[i] = (HANDLE)h32(p[i]); return 1; }
-SYS(WaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjects(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
-SYS(WaitForMultipleObjectsEx) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjectsEx(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+/* (waiting for all: 0, as x64 Windows says; Windows 2000 names the one that came last) */
+SYS(WaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjects(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3)); if (r == 0xffffffffu) LE(GetLastError()); if (r < n && (u32)ARG(c, 2)) r = 0; ov_sweep(); RET(r); }
+SYS(WaitForMultipleObjectsEx) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjectsEx(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); if (r < n && (u32)ARG(c, 2)) r = 0; ov_sweep(); RET(r); }
 SYS(MsgWaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; typedef DWORD (WINAPI *P)(DWORD, HANDLE*, BOOL, DWORD, DWORD); static P p; if (!p) p = (P)GetProcAddress(LoadLibraryA("USER32.DLL"), "MsgWaitForMultipleObjects"); if (!hlist(c, 1, h, n)) return; r = p(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 SYS(MsgWaitForMultipleObjectsEx)
 {
@@ -220,24 +223,25 @@ SYS(FormatMessageW) { RET(fmsg(c, 1)); }
 SYS(FormatMessageA) { RET(fmsg(c, 0)); }
 
 /* programs started by the program: x64 ones through REX64.EXE again */
-static int is64(const WCHAR *p)
+static int is64(const WCHAR *p)                                 /* its subsystem (3: console), 0: no x64 program */
 {
     HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0); u8 h[0x400]; DWORD n = 0; u32 pe;
-    if (f == INVALID_HANDLE_VALUE) return 0; ReadFile(f, h, sizeof h, &n, 0); CloseHandle(f); if (n < 0x100 || h[0] != 'M' || h[1] != 'Z') return 0; pe = *(u32*)(h + 0x3C); return pe < 0x3f0 && *(u32*)(h + pe) == 0x4550 && *(u16*)(h + pe + 4) == 0x8664;
+    if (f == INVALID_HANDLE_VALUE) return 0; ReadFile(f, h, sizeof h, &n, 0); CloseHandle(f); if (n < 0x100 || h[0] != 'M' || h[1] != 'Z') return 0; pe = *(u32*)(h + 0x3C); return pe < 0x3f0 && *(u32*)(h + pe) == 0x4550 && *(u16*)(h + pe + 4) == 0x8664 ? *(u16*)(h + pe + 24 + 68) : 0;
 }
 SYS(CreateProcessW)
 {
-    WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
+    BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");        /* (RetroExtender's: a 32-bit program is prepared first) */
+    WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, k, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
     xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
     if (app) { xcpy(exe, app, 2 * wlen(app) + 2); }
     else { WCHAR *p = cmd; if (*p == '"') { for (p++; *p && *p != '"' && i < MAX_PATH - 5; ) exe[i++] = *p++; } else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 5) exe[i++] = *p++; exe[i] = 0; }
     if (!SearchPathW(0, exe, L".exe", MAX_PATH, full, &fp)) full[0] = 0;
-    if (full[0] && is64(full)) {
-        u32 n = wlen(cmd ? cmd : full); line = xalloc(2 * (n + 2 * MAX_PATH + 20)); GetModuleFileNameW(0, me, MAX_PATH); wcat(line, L"\""); wcat(line, me); wcat(line, L"\" ");
+    if (full[0] && (k = is64(full)) != 0) {
+        u32 n = wlen(cmd ? cmd : full); line = xalloc(2 * (n + 2 * MAX_PATH + 20)); MultiByteToWideChar(CP_ACP, 0, r64_dir, -1, me, MAX_PATH - 14); wcat(me, k == 3 ? L"REX64.EXE" : L"REX64W.EXE"); wcat(line, L"\""); wcat(line, me); wcat(line, L"\" ");
         if (cmd && !app) wcat(line, cmd); else { WCHAR *p = cmd; wcat(line, L"\""); wcat(line, full); wcat(line, L"\""); if (p) { if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ') p++; wcat(line, p); } }
         app = 0;
     }
-    r = CreateProcessW(app, line, 0, 0, (u32)ARG(c, 4), fl, PA(void, 6), PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError());
+    r = create(app, line, 0, 0, (u32)ARG(c, 4), fl, PA(void, 6), PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError());
     trace("CreateProcess(%S) = %d", line ? line : app, r);
     if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; }
     if (line != cmd) xfree(line); RET(r);
@@ -255,3 +259,5 @@ SYS(NtQueryInformationFile)
     LONG (WINAPI *p)(HANDLE, void*, void*, u32, u32) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationFile"); u32 io[2] = { 0, 0 }; u64 *o = PA(u64, 1); LONG r;
     r = p((HANDLE)A32(0), io, PA(void, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (o) { *(u32*)o = io[0]; o[1] = io[1]; } RETS(r);
 }
+SYS(RexMultiByteToWideChar) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), PA(char, 2), (int)ARG(c, 3), PA(WCHAR, 4), (int)ARG(c, 5)); LE(GetLastError()); RETS(r); }
+SYS(RexWideCharToMultiByte) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), PA(WCHAR, 2), (int)ARG(c, 3), PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); RETS(r); }
