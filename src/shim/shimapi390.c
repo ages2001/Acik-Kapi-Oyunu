@@ -19,9 +19,10 @@
 #include "rexlegacy.h"
 #define REXAPI
 #define FAR390 0x40000000UL                               /* REXPE_FAR */
+DWORD WINAPI rex_GetShortPathNameW(LPCWSTR l, LPWSTR s, DWORD n);        /* shimapi90.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
-static struct { const void *e; void *p; } g_far390[16];
+static struct { const void *e; void *p, *v; } g_far390[16];
 static LONG g_lk390;
 /* the place in the file of an address in the image; the file's first bytes are at h */
 static DWORD place390(const BYTE *h, DWORD len, DWORD rva, DWORD size)
@@ -36,11 +37,26 @@ static DWORD place390(const BYTE *h, DWORD len, DWORD rva, DWORD size)
     }
     return 0;
 }
-static void *map390(HMODULE m, const DWORD *e)
+/* A module loaded as data has no name on these systems (measured on NT 3.1: error 126); REXCORE's LoadLibraryEx tells it. */
+static struct { HMODULE m; WCHAR f[MAX_PATH]; } g_dm390[8];
+void WINAPI RexDataModule(HMODULE m, LPCWSTR f)
+{
+    static LONG n; int i; WCHAR *x;
+    while (InterlockedExchange(&g_lk390, 1)) Sleep(1);
+    for (i = 0; i < 8 && g_dm390[i].m && g_dm390[i].m != m; i++) ;
+    if (i == 8) i = (int)(n++ & 7);
+    g_dm390[i].m = m; if (!GetFullPathNameW(f, MAX_PATH, g_dm390[i].f, &x)) g_dm390[i].m = NULL;
+    for (i = 0; i < 16; i++) if (g_far390[i].e && (const BYTE *)g_far390[i].e >= (const BYTE *)m && (const BYTE *)g_far390[i].e < (const BYTE *)m + 0x1000000) { g_far390[i].e = NULL; UnmapViewOfFile(g_far390[i].v); }      /* (another file was at this address before) */
+    InterlockedExchange(&g_lk390, 0);
+}
+static void *map390(HMODULE m, const DWORD *e, void **view)
 {
     WCHAR f[MAX_PATH], o[MAX_PATH + 8]; HANDLE h, s; int n, k; BYTE *v; DWORD at, low, len; void *p = NULL;
     n = (int)GetModuleFileNameW(m, f, MAX_PATH);
-    if (n <= 0 || n >= MAX_PATH) return NULL;
+    if (n <= 0) { for (k = 0; k < 8 && g_dm390[k].m != m; k++) ; if (k < 8) { lstrcpyW(f, g_dm390[k].f); n = lstrlenW(f); } }
+    if (n <= 0 || n >= MAX_PATH) { rexsh_trace("LoadResource: a large resource of a module without a name", NULL, (DWORD)(ULONG_PTR)m, GetLastError()); return NULL; }
+    k = (int)rex_GetShortPathNameW(f, o, MAX_PATH);         /* (the original has the short name on a FAT without long ones) */
+    if (k > 0 && k < MAX_PATH) { lstrcpyW(f, o); n = k; }
     for (k = n; k > 0 && f[k - 1] != '\\'; k--) ;
     for (n = 0; n < k; n++) o[n] = f[n];
     lstrcpyW(o + k, L"_REX\\"); lstrcatW(o, f + k);
@@ -55,7 +71,7 @@ static void *map390(HMODULE m, const DWORD *e)
         if (at) {
             low = at & ~0xFFFFUL;                         /* (a view begins at a multiple of 64 KB) */
             v = (BYTE *)MapViewOfFile(s, FILE_MAP_READ, 0, low, at - low + e[1]);
-            if (v) p = v + (at - low);
+            if (v) { p = v + (at - low); *view = v; }
         }
         n = (int)GetLastError(); CloseHandle(s);          /* (the view keeps the file) */
         rexsh_trace(p ? "LoadResource: a large resource, from the original" : "LoadResource: a large resource could not be mapped", NULL, e[1], p ? 0 : (DWORD)n);
@@ -65,11 +81,11 @@ static void *map390(HMODULE m, const DWORD *e)
 }
 REXAPI HGLOBAL WINAPI rex_LoadResource(HMODULE m, HRSRC r)
 {
-    const DWORD *e = (const DWORD *)r; int i; void *p; DWORD er;
+    const DWORD *e = (const DWORD *)r; int i; void *p, *v = NULL; DWORD er;
     if (!r || ((ULONG_PTR)r & 3) || (GetVersion() & 0x80000000UL) || IsBadReadPtr(e, 16) || !(e[0] & FAR390) || (e[0] & 0x80000000UL) || e[1] < 0x100000UL) return LoadResource(m, r);
     while (InterlockedExchange(&g_lk390, 1)) Sleep(1);
     for (i = 0, p = NULL; i < 16 && !p; i++) if (g_far390[i].e == e) p = g_far390[i].p;
-    if (!p && (p = map390(m, e)) != NULL) for (i = 0; i < 16; i++) if (!g_far390[i].e) { g_far390[i].e = e; g_far390[i].p = p; break; }
+    if (!p && (p = map390(m, e, &v)) != NULL) for (i = 0; i < 16; i++) if (!g_far390[i].e) { g_far390[i].e = e; g_far390[i].p = p; g_far390[i].v = v; break; }
     er = GetLastError(); InterlockedExchange(&g_lk390, 0);
     SetLastError(p ? 0 : er ? er : ERROR_RESOURCE_DATA_NOT_FOUND);
     return (HGLOBAL)p;

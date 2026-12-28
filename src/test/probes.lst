@@ -181,3 +181,4 @@ usedir
 shltst
 erasedc user32.lib gdi32.lib
 sttrans user32.lib gdi32.lib
+farres

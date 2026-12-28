@@ -4606,6 +4606,17 @@ static int rel_name(const char *n, char *out)
     }
     return 0;
 }
+/* A module that is only data has no name before Windows 2000: REXSHIM is told where it came from (shimapi390.c: large
+ * resources, which are read from the original file) */
+static void datamod(HMODULE m, LPCWSTR w, LPCSTR a, DWORD f)
+{
+    typedef void (WINAPI *P)(HMODULE, LPCWSTR); P p; WCHAR b[MAX_PATH]; DWORD v = GetVersion(), e = GetLastError();
+    if (!m || !(f & 0x62) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 5) return;
+    if (!w) { if (!a || !MultiByteToWideChar(CP_ACP, 0, a, -1, b, MAX_PATH)) return; w = b; }
+    p = g_shim || (g_shim = LoadLibraryA("REXSHIM.DLL")) != NULL ? (P)GetProcAddress(g_shim, "RexDataModule") : NULL;
+    if (p) p(m, w);
+    SetLastError(e);
+}
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
@@ -4616,7 +4627,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
     o = em_on(); want = name;
     if (rel_name(name, rn)) name = rn;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
-    asked_note(want, m, f0);
+    asked_note(want, m, f0); datamod(m, NULL, name, f0);
     return ll_done(m, e, o, name);
 }
 HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
@@ -4635,6 +4646,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
         rt_fresh_w(name); m = load_ex_w(name, h, f);
     }
     if (i) asked_note(an, m, f0);
+    datamod(m, name, NULL, f0);
     return ll_done(m, e, o, i ? a : NULL);
 }
 /* The file of an API set (api-ms-win-crt-runtime-l1-1-0.dll beside a program):

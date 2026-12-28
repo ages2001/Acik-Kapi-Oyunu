@@ -5687,6 +5687,7 @@ LoadRegTypeLib                           rexd_LoadRegTypeLib
 FDICopy                                  rexd_FDICopy
 # shimapi390.c: resources that are too large for the image
 LoadResource                             rex_LoadResource
+RexDataModule                            RexDataModule
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
