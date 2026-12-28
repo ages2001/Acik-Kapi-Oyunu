@@ -288,10 +288,13 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     return rexl_stub9xn(fn, p);
 }
 /* I/O completion ports do not exist on 9x (CreateIoCompletionPort is a stub),
- * so the three functions go to REXSHIM's user-mode ports together. */
+ * so the three functions go to REXSHIM's user-mode ports together.  On
+ * Windows NT 3.5x the packets of REXSHIM's overlapped sockets go into the
+ * system's port: it has to know which port a socket belongs to. */
 static int rexh_9x_ports(const char *fn)
 {
-    if (!(GetVersion() & 0x80000000UL)) return 0;
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL)) return LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) >= 50 && !rexl_ncmp(fn, "CreateIoCompletionPort");
     return !rexl_ncmp(fn, "CreateIoCompletionPort") || !rexl_ncmp(fn, "GetQueuedCompletionStatus") ||
            !rexl_ncmp(fn, "PostQueuedCompletionStatus");
 }
@@ -1065,13 +1068,16 @@ static void rexh_subsys_max(int *major, int *minor)
     if (*major == 3 && *minor < 10) *minor = 10;   /* NT 3.1 reports 3.10 */
 }
 
-/* Has this system common controls of its own that are too old for programs of
- * today, so that they get RetroExtender's beside them?  Windows 9x and NT 4.0
- * only: before them the system's own windows have no common controls. */
+/* Has this system common controls of its own, so that programs of today have
+ * RetroExtender's beside them - because the system's are too old, or because
+ * the program asks for version 6?  Both register the same window classes.
+ * Every system before Windows XP that has a COMCTL32.DLL: on NT 3.51 with
+ * version 5.81 in it (it comes with other products) IDLE's Save dialog got the
+ * system's list, which showed none of RetroExtender's pictures. */
 static int rexh_cc_split(void)
 {
     static int on = -1; DWORD v = GetVersion();
-    if (on < 0) on = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4) && rexh_has_dll("COMCTL32.DLL") && rexh_lacks("COMCTL32.DLL", REX_CC_NEEDS, NULL);
+    if (on < 0) on = ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)))) && rexh_has_dll("COMCTL32.DLL");
     return on;
 }
 #endif /* REXHOST_H */

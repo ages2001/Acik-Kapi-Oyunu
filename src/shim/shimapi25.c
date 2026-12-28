@@ -451,6 +451,12 @@ static HINSTANCE ccinst25(HINSTANCE hi, const WCHAR *c)
 }
 /* the module in whose name a class of RetroExtender's common controls is asked for (shimapi157.c) */
 HINSTANCE rexsh_ccinst(const WCHAR *c) { return ccinst25(GetModuleHandleA(NULL), c); }
+static int hascc25(void)            /* the same question as rexh_cc_split() in rexhost.h */
+{
+    static int on = -1; char p[MAX_PATH]; UINT n;
+    if (on < 0) { n = GetSystemDirectoryA(p, MAX_PATH - 14); if (n && n < MAX_PATH - 14) { lstrcpyA(p + n, "\\COMCTL32.DLL"); on = GetFileAttributesA(p) != 0xFFFFFFFFUL; } else on = 0; }
+    return on;
+}
 static void cc25(const void *tmpl, HINSTANCE *hi)
 {
     const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl), split; DWORD style;
@@ -464,7 +470,7 @@ static void cc25(const void *tmpl, HINSTANCE *hi)
         while (*(const WCHAR *)p) p += 2;
         p += 2;
     }
-    split = (v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4;
+    split = hascc25();
     for (i = 0; i < n && i < 512; i++) {
         p = al25(p, base);
         p += ex ? 24 : 18;

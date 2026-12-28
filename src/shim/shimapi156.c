@@ -82,7 +82,7 @@ typedef struct {
     LPWSTR *place; int nplace;        /* folders the program added to the list of "Look in" (IFileDialog::AddPlace) */
     int lent;                         /* height the list gave away (fit156) */
     int around, cw, ch;               /* the child dialog lies around the controls; the client size they are laid out for */
-    HWND dlg, view, list, bar, child;
+    HWND dlg, view, list, bar, child; HBITMAP barpic;
     HANDLE il;                        /* the system image list                  */
     WCHAR dir[MAX_PATH];              /* "" = My Computer; no '\' at the end but a root's */
     WCHAR spec[MAX_PATH], defext[16];
@@ -155,6 +155,7 @@ static int match156(const WCHAR *spec, const WCHAR *name)
 
 /* ---- the common controls ---- */
 static HMODULE g_cc156;
+HINSTANCE rexsh_ccinst(const WCHAR *c);              /* shimapi25.c: where the system has a COMCTL32 too, its list would not know our pictures (NT 3.51 with COMCTL32 5.81: a list without icons) */
 static LRESULT CALLBACK defview156(HWND h, UINT m, WPARAM w, LPARAM l);
 static FARPROC cc156(const char *fn) { return g_cc156 ? GetProcAddress(g_cc156, fn) : NULL; }
 static LRESULT CALLBACK nameproc156(HWND h, UINT m, WPARAM w, LPARAM l);
@@ -825,13 +826,40 @@ static LRESULT cdm156(FD156 *d, UINT m, WPARAM w, LPARAM l)
 
 /* ---- the dialog ---- */
 static HWND place156(HWND dlg, int id, RECT *r) { HWND w = GetDlgItem(dlg, id); GetWindowRect(w, r); MapWindowPoints(NULL, dlg, (POINT *)r, 2); return w; }
+/* The bar's pictures for a display of 16 colours, drawn for RetroExtender in
+ * its plain colours: those of the common controls are made for many, and look
+ * like switched off buttons in 16. */
+static const char *const BAR156[4][15] = {
+    { "................", "................", "..oooo..........", ".oyyyyo.........", ".oyyyyyooooooo..", ".oyyyyyyyyyyyo..", ".oyyyykyyyyyyo..", ".oyyykkkyyyyyo..", ".oyykkkkkyyyyo..", ".oyyyykyyyyyyo..", ".oyyyykyyyyyyo..", ".oyyyykkkkkyyo..", ".oyyyyyyyyyyyo..", ".ooooooooooooo..", "................" },
+    { "...........y....", "........y..y..y.", ".........y.y.y..", "..oooo....yyy...", ".oyyyyo.yyywyyy.", ".oyyyyyoooyyyo..", ".oyyyyyyyyyyyyo.", ".oyyyyyyyyyyyoo.", ".oyyyyyyyyyyyo..", ".oyyyyyyyyyyyo..", ".oyyyyyyyyyyyo..", ".oyyyyyyyyyyyo..", ".oyyyyyyyyyyyo..", ".ooooooooooooo..", "................" },
+    { "................", "................", "..bb.....bb.....", "..bb.kkk.bb.kkk.", "................", "................", "..bb.....bb.....", "..bb.kkk.bb.kkk.", "................", "................", "..bb.....bb.....", "..bb.kkk.bb.kkk.", "................", "................", "................" },
+    { "................", ".kkkkkkkkkkkkkk.", ".kwwwwkwwwkwwwk.", ".kkkkkkkkkkkkkk.", "................", ".bb.kkk.kkk.kkk.", "................", ".bb.kkk.kkk.kkk.", "................", ".bb.kkk.kkk.kkk.", "................", ".bb.kkk.kkk.kkk.", "................", "................", "................" },
+};
+static HBITMAP barpic156(void)
+{
+    HDC s = GetDC(NULL), m; HBITMAP b = NULL, o; RECT r; int i, x, y; HBRUSH bg; COLORREF c;
+    if (GetDeviceCaps(s, BITSPIXEL) * GetDeviceCaps(s, PLANES) <= 4 && (m = CreateCompatibleDC(s)) != NULL) {
+        if ((b = CreateCompatibleBitmap(s, 64, 15)) != NULL) {
+            o = (HBITMAP)SelectObject(m, b); SetRect(&r, 0, 0, 64, 15);
+            bg = CreateSolidBrush(GetSysColor(COLOR_BTNFACE)); FillRect(m, &r, bg); DeleteObject(bg);         /* (the control takes this colour out) */
+            for (i = 0; i < 4; i++) for (y = 0; y < 15; y++) for (x = 0; x < 16; x++) {
+                switch (BAR156[i][y][x]) { case 'k': c = 0; break; case 'y': c = RGB(255, 255, 0); break; case 'o': c = RGB(128, 128, 0); break; case 'b': c = RGB(0, 0, 128); break; case 'w': c = RGB(255, 255, 255); break; default: continue; }
+                SetPixel(m, i * 16 + x, y, c);
+            }
+            SelectObject(m, o);
+        }
+        DeleteDC(m);
+    }
+    ReleaseDC(NULL, s);
+    return b;
+}
 static void init156(FD156 *d)
 {
     OPENFILENAMEW *o = d->o; RECT r; HWND w; HFONT f = (HFONT)SendMessageW(d->dlg, WM_GETFONT, 0, 0); LVC156 c; TBB156 b[7]; int i, n = 0; WCHAR dir[MAX_PATH], name[MAX_PATH]; const WCHAR *s; DWORD a; struct { HINSTANCE hi; UINT_PTR id; } bm; HANDLE il;
     static const WCHAR *const cn[4] = { L"Name", L"Size", L"Type", L"Modified" }; static const int cw[4] = { 150, 60, 110, 110 };
     w = place156(d->dlg, L_OLD, &r); ShowWindow(w, SW_HIDE); EnableWindow(w, FALSE);
     d->view = CreateWindowExW(0, L"SHELLDLL_DefView", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | WS_CLIPCHILDREN, r.left, r.top, r.right - r.left, r.bottom - r.top, d->dlg, (HMENU)(ULONG_PTR)L_VIEW, GetModuleHandleA("REXSHIM.DLL"), NULL);
-    d->list = CreateWindowExW(0, L"SysListView32", L"", WS_CHILD | WS_VISIBLE | 0x0040 /* SHAREIMAGELISTS */ | 0x0008 /* SHOWSELALWAYS */ | 0x0200 /* EDITLABELS */ | (d->multi ? 0 : 4) | LVS_LIST156, 0, 0, r.right - r.left - 2, r.bottom - r.top - 2, d->view, (HMENU)1, GetModuleHandleA(NULL), NULL);
+    d->list = CreateWindowExW(0, L"SysListView32", L"", WS_CHILD | WS_VISIBLE | 0x0040 /* SHAREIMAGELISTS */ | 0x0008 /* SHOWSELALWAYS */ | 0x0200 /* EDITLABELS */ | (d->multi ? 0 : 4) | LVS_LIST156, 0, 0, r.right - r.left - 2, r.bottom - r.top - 2, d->view, (HMENU)1, rexsh_ccinst(L"SysListView32"), NULL);
     SETP156(d->view, d->list);
     SetWindowPos(d->view, GetDlgItem(d->dlg, S_BAR), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     SendMessageW(d->list, WM_SETFONT, (WPARAM)f, 0);
@@ -839,13 +867,14 @@ static void init156(FD156 *d)
     SendMessageW(d->list, LVM_SETIL156, 1 /* LVSIL_SMALL */, (LPARAM)il);
     for (i = 0; i < 4; i++) { memset(&c, 0, sizeof c); c.mask = 1 | 2 | 4 | 8; c.fmt = i == 1 ? 1 : 0; c.cx = cw[i]; c.pszText = (LPWSTR)cn[i]; c.iSubItem = i; SendMessageW(d->list, LVM_INSCOL156, i, (LPARAM)&c); }
     w = place156(d->dlg, S_BAR, &r); ShowWindow(w, SW_HIDE);
-    d->bar = CreateWindowExW(0, L"ToolbarWindow32", L"", WS_CHILD | WS_VISIBLE | 0x0004 | 0x0008 | 0x0040 | 0x0100 /* NORESIZE, NOPARENTALIGN, NODIVIDER, TOOLTIPS */ | 0x0800 /* FLAT */, r.left, r.top, r.right - r.left, r.bottom - r.top, d->dlg, (HMENU)(ULONG_PTR)T_BAR, GetModuleHandleA(NULL), NULL);
+    d->bar = CreateWindowExW(0, L"ToolbarWindow32", L"", WS_CHILD | WS_VISIBLE | 0x0004 | 0x0008 | 0x0040 | 0x0100 /* NORESIZE, NOPARENTALIGN, NODIVIDER, TOOLTIPS */ | 0x0800 /* FLAT */, r.left, r.top, r.right - r.left, r.bottom - r.top, d->dlg, (HMENU)(ULONG_PTR)T_BAR, rexsh_ccinst(L"ToolbarWindow32"), NULL);
     SendMessageW(d->bar, 0x41E /* TB_BUTTONSTRUCTSIZE */, sizeof(TBB156), 0);
     bm.hi = (HINSTANCE)(LONG_PTR)-1; bm.id = 4 /* IDB_VIEW_SMALL_COLOR */;
-    SendMessageW(d->bar, 0x413 /* TB_ADDBITMAP */, 12, (LPARAM)&bm);
+    if ((d->barpic = barpic156()) != NULL) { bm.hi = NULL; bm.id = (UINT_PTR)d->barpic; }
+    SendMessageW(d->bar, 0x413 /* TB_ADDBITMAP */, d->barpic ? 4 : 12, (LPARAM)&bm);
     memset(b, 0, sizeof b);
 #define BTN156(img, cmd, st) { b[n].iBitmap = img; b[n].idCommand = cmd; b[n].fsState = 4; b[n].fsStyle = st; n++; }
-    BTN156(8, TB_UP, 0) BTN156(6, 0, 1) BTN156(11, TB_NEW, 0) BTN156(6, 0, 1) BTN156(2, TB_LIST, 2 | 4) BTN156(3, TB_DETAILS, 2 | 4)
+    BTN156(d->barpic ? 0 : 8, TB_UP, 0) BTN156(6, 0, 1) BTN156(d->barpic ? 1 : 11, TB_NEW, 0) BTN156(6, 0, 1) BTN156(2, TB_LIST, 2 | 4) BTN156(3, TB_DETAILS, 2 | 4)
     b[4].fsState = 5;
     SendMessageW(d->bar, 0x444 /* TB_ADDBUTTONSW */, n, (LPARAM)b);
     /* texts and types */
@@ -937,7 +966,7 @@ static BOOL CALLBACK dlg156(HWND h, UINT m, WPARAM w, LPARAM l)
         init156(d);
         SetFocus(GetDlgItem(h, E_NAME)); SendDlgItemMessageW(h, E_NAME, EM_SETSEL, 0, -1);
         return FALSE;
-    case WM_NCDESTROY: RemovePropA(h, P156); return FALSE;
+    case WM_NCDESTROY: RemovePropA(h, P156); if (d && d->barpic) { DeleteObject(d->barpic); d->barpic = NULL; } return FALSE;
     case WM_SIZE: if (d->ready && w != SIZE_MINIMIZED) sized156(d); return FALSE;
     case WM_NOTIFY: RESULT156(h, note156(d, (NMHDR *)l)); return TRUE;
     case WM_MEASUREITEM: { MEASUREITEMSTRUCT *q = (MEASUREITEMSTRUCT *)l; if (q->CtlType != ODT_COMBOBOX) return FALSE; q->itemHeight = 17; return TRUE; }

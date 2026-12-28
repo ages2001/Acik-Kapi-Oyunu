@@ -60,6 +60,8 @@ int rexsh_afd_none(void)
 }
 static int isdev(HANDLE h) { int i; for (i = 0; i < g_ndev; i++) if (g_dev[i] == h && h) return 1; return 0; }
 
+int rexsh_afd_isdev(HANDLE h) { return g_ndev && isdev(h); }                            /* shimapi11.c */
+
 /* NtCreateFile: is it the device?  name: counted, UTF-16 */
 int rexsh_afd_open(const WCHAR *name, int len, HANDLE *h, LONG *st)
 {
@@ -138,7 +140,8 @@ static int named(const RQ *q, FDS *const *f)              /* did select() leave 
 
 /* ---- the thread ---- */
 typedef struct { USHORT fam; USHORT port; ULONG addr; char zero[8]; } SIN;
-static void *ws(const char *n) { HMODULE m = GetModuleHandleA("WSOCK32.DLL"); return m ? (void *)GetProcAddress(m, n) : NULL; }
+FARPROC rexsh_lo_proc(const char *n);                   /* shimapi510.c */
+static void *ws(const char *n) { FARPROC f = rexsh_lo_proc(n); HMODULE m = GetModuleHandleA("WSOCK32.DLL"); return f ? (void *)f : m ? (void *)GetProcAddress(m, n) : NULL; }
 static int wake_socket(void)
 {
     SOCK (WINAPI *mk)(int, int, int) = (SOCK (WINAPI *)(int, int, int))ws("socket"); int (WINAPI *bd)(SOCK, SIN *, int) = (int (WINAPI *)(SOCK, SIN *, int))ws("bind");
