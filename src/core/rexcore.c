@@ -2170,6 +2170,19 @@ static int program_dll(const WCHAR *p)
     if (!SearchPathA(NULL, a, ".dll", MAX_PATH, full, &fp)) return 0;
     return !rexl_windows_file(full);
 }
+/* RUNDLL32 is to install a driver package (setupapi.dll,InstallHinfSection): the system does it, and REXRUND makes the drivers
+ * ready after it (shimapi98.c RexInfReady) */
+static int inf_args(const WCHAR *p)
+{
+    static const char w[] = "InstallHinfSection"; int i;
+    for (; *p; p++) {
+        if (*p != ',') continue;
+        for (p++; *p == ' '; p++) ;
+        for (i = 0; w[i] && p[i] == (WCHAR)w[i]; i++) ;
+        return !w[i];
+    }
+    return 0;
+}
 /* is RetroExtender's Windows Installer in this process - beside the program, not the system's MSI.DLL? */
 static int own_msi(void)
 {
@@ -2213,7 +2226,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
          * runs with RetroExtender (measured on NT 4.0 SP1: Winamp's setup,
          * "RUNDLL: Error loading ...\\ShellDispatch.dll") */
         if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa) && rexl_strnicmp(probe, rund, n) &&
-            !((k == 0 || g_tools[k].none == 2) && program_dll(p)) && !(k == 1 && own_msi())) return 0;      /* (MSIEXEC goes with the MSI.DLL that asks for it) */
+            !((k == 0 || g_tools[k].none == 2) && program_dll(p)) && !(k == 0 && inf_args(p)) && !(k == 1 && own_msi())) return 0;      /* (MSIEXEC goes with the MSI.DLL that asks for it) */
     }
     if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
         rexc_trace("CreateProcess: system tool asked for, RetroExtender's not found", rund, 0, 0);
@@ -2259,11 +2272,13 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
  * ImDisk's RAM disk tool: "format.com R: /fs:NTFS /q /y" -> "the volume cannot
  * be formatted").  The switches are taken off here and the answers /Y stands
  * for are given on FORMAT's standard input: "Y" to go on, an empty volume
- * label.  1: OUT holds the new command line. */
+ * label.  NT 4.0's knows /C, but not /Y either (measured the same way).
+ * 1: OUT holds the new command line. */
 static int fmt31_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; WCHAR name[MAX_PATH]; int n = 0, o = 0, changed = 0;
-    if (!nt3x() || !cmd) return 0;
+    DWORD v = GetVersion(); int nt4 = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4;
+    if ((!nt3x() && !nt4) || !cmd) return 0;
     p = cmd;
     while (*p == ' ' || *p == '\t') p++;
     if (*p == '"') { p++; while (*p && *p != '"' && n < MAX_PATH - 1) name[n++] = *p++; if (*p == '"') p++; }
@@ -2275,7 +2290,7 @@ static int fmt31_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
     if ((int)(p - cmd) >= cap) return 0;
     for (o = 0; cmd + o < p; o++) out[o] = cmd[o];
     while (*p && o < cap - 2) {
-        if ((*p == '/' || *p == '-') && (p[1] == 'y' || p[1] == 'Y' || p[1] == 'c' || p[1] == 'C') &&
+        if ((*p == '/' || *p == '-') && (p[1] == 'y' || p[1] == 'Y' || (!nt4 && (p[1] == 'c' || p[1] == 'C'))) &&
             (p[2] == 0 || p[2] == ' ' || p[2] == '\t') && (p == cmd || p[-1] == ' ' || p[-1] == '\t')) {
             p += 2; changed = 1; continue;
         }
@@ -2689,6 +2704,36 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
     return st ? attr_after(st, ok, pi, flags) : ok;
 }
 static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd);
+/* A batch file that a program under RetroExtender starts (Windows NT): the system's command interpreter runs it, and what the
+ * script starts would be on its own again - ImDisk's set-up is a script, with "rundll32 setupapi.dll,InstallHinfSection" and
+ * its service program in it (measured on NT 4.0: the driver was copied and did not start).  A prepared copy of CMD.EXE in
+ * SHADOW\ runs it instead, so all of that comes through REXCORE.  NULL: no batch file; else the command line (process heap) */
+static void cmd_head(LPCWSTR cmd, char *c, int cap);
+static const char *winshadow2_a(const char *name, char *out, int force);
+static LPWSTR script_line(LPCWSTR app, LPCWSTR cmd)
+{
+    char ca[MAX_PATH], cc[1024], f[MAX_PATH], sys[MAX_PATH], sh[MAX_PATH]; const char *x; LPWSTR r; LPCWSTR p; int n, q = 0; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || !follow_on()) return NULL;
+    ca[0] = cc[0] = 0;
+    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+    if (cmd) cmd_head(cmd, cc, sizeof cc);
+    if (!child_exe_a(app ? ca : NULL, cc, f)) return NULL;
+    n = lstrlenA(f);
+    if (n < 5 || (lstrcmpiA(f + n - 4, ".cmd") && lstrcmpiA(f + n - 4, ".bat")) || rexl_windows_file(f)) return NULL;
+    n = (int)GetSystemDirectoryA(sys, MAX_PATH - 10); if (n <= 0 || n >= MAX_PATH - 10) return NULL;
+    lstrcatA(sys, "\\CMD.EXE");
+    x = winshadow2_a(sys, sh, 2);
+    if (x != sh || GetFileAttributesA(sh) == 0xFFFFFFFFUL) return NULL;
+    n = lstrlenA(sh) + (cmd ? lstrlenW(cmd) : lstrlenW(app)) + 16;
+    r = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR)); if (!r) return NULL;
+    r[0] = '"'; MultiByteToWideChar(CP_ACP, 0, sh, -1, r + 1, n - 1); lstrcatW(r, L"\" /c ");
+    if (cmd) { for (p = cmd; *p; p++) if (*p == '"') q = 1; q = q && LOBYTE(LOWORD(v)) >= 4; }      /* (CMD takes the outer pair away, from NT 4.0 on) */
+    if (q) lstrcatW(r, L"\"");
+    lstrcatW(r, cmd ? cmd : app);
+    if (q) lstrcatW(r, L"\"");
+    rexc_trace("batch file: by the prepared copy of CMD.EXE", f, 0, 0);
+    return r;
+}
 static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                   LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi);
 static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
@@ -2705,6 +2750,7 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
     if (follow_on()) {                                   /* an x64 program: by REX64.EXE */
         WCHAR wa[MAX_PATH]; int n = cmd ? lstrlenA(cmd) + 1 : 1; LPWSTR wc = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR)), l = NULL;
         if (wc && (!app || MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH)) && (!cmd || MultiByteToWideChar(CP_ACP, 0, cmd, -1, wc, n))) l = x64_line(app ? wa : NULL, cmd ? wc : NULL);
+        if (!l && wc) l = script_line(app ? wa : NULL, cmd ? wc : NULL);
         if (l) { n = WideCharToMultiByte(CP_ACP, 0, l, -1, NULL, 0, NULL, NULL); x = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n + 1); if (x && WideCharToMultiByte(CP_ACP, 0, l, -1, x, n, NULL, NULL)) { app = NULL; cmd = x; } HeapFree(GetProcessHeap(), 0, l); }
         if (wc) HeapFree(GetProcessHeap(), 0, wc);
     }
@@ -3591,7 +3637,7 @@ static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_A
         if (dir && WideCharToMultiByte(CP_ACP, 0, dir, -1, b->a, sizeof b->a, NULL, NULL) && lfn_a(b->a, b->o) && MultiByteToWideChar(CP_ACP, 0, b->o, -1, b->dir, MAX_PATH * 2)) dir = b->dir;
         if (cmd && (hc = lfn_cmd_w(cmd)) != NULL) cmd = hc;
     }
-    if ((x = x64_line(app, cmd)) != NULL) { app = NULL; cmd = x; }      /* by REX64.EXE */
+    if ((x = x64_line(app, cmd)) != NULL || (x = script_line(app, cmd)) != NULL) { app = NULL; cmd = x; }      /* by REX64.EXE; by CMD.EXE */
     ok = cp2_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (x) { e = GetLastError(); HeapFree(GetProcessHeap(), 0, x); SetLastError(e); }
     e = GetLastError(); if (hc) HeapFree(GetProcessHeap(), 0, hc); if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(e);
@@ -4235,7 +4281,7 @@ static const char *winshadow2_a(const char *name, char *out, int force)
         }
         if (miss) {
             if (!force && ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3)) { SetLastError(e); return name; }
-            if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || (!foreign_sys(full) && !cpl_standin(full))) { SetLastError(e); return name; }
+            if (!follow_on() || GetModuleHandleA(b) || lstrlenA(b) > 15 || (force != 2 && !foreign_sys(full) && !cpl_standin(full))) { SetLastError(e); return name; }
             for (i = 0; i < nt; i++) if (!lstrcmpiA(tried[i], b)) { SetLastError(e); return name; }
             if (nt < 8) lstrcpyA(tried[nt++], b);
         }

@@ -3818,11 +3818,19 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
         long_name(target, NULL);
     }
-    {   /* a batch file: the system's command interpreter runs it; what it calls is not prepared, "REXLDR name" in it does that */
+    {   /* a batch file: the system's command interpreter runs it - on Windows NT a prepared copy of it, so what it starts runs
+         * with RetroExtender too (rexcore.c script_line) */
         int n = lstrlenA(target); char sh[MAX_PATH]; static char bc[2048];
         if (n > 4 && (!lstrcmpiA(target + n - 4, ".bat") || !lstrcmpiA(target + n - 4, ".cmd"))) {
             if (n + lstrlenA(args) + MAX_PATH + 16 > (int)sizeof bc) die("The command line is too long.");
             if (!GetEnvironmentVariableA("COMSPEC", sh, MAX_PATH)) lstrcpyA(sh, GetVersion() & 0x80000000UL ? "COMMAND.COM" : "CMD.EXE");
+            if (!(GetVersion() & 0x80000000UL)) {
+                char sc[MAX_PATH], sd[MAX_PATH];
+                if (GetSystemDirectoryA(sc, MAX_PATH - 10)) {
+                    lstrcatA(sc, "\\CMD.EXE");
+                    if (!shadow_file(instdir, sc)) { rex_path_join(instdir, "SHADOW", sd, MAX_PATH); rex_path_join(sd, "CMD.EXE", sh, MAX_PATH); SetEnvironmentVariableA("REX_LDR", self); }
+                }
+            }
             { typedef DWORD (WINAPI *P)(LPCSTR, LPSTR, DWORD); P f = (P)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA"); char t[MAX_PATH]; DWORD k = f ? f(target, t, MAX_PATH) : 0; if (k && k < MAX_PATH) lstrcpyA(target, t); }      /* (COMMAND.COM: no quotes) */
             wsprintfA(bc, "%s /c %s%s%s", sh, target, *args ? " " : "", args);
             ZeroMemory(&si, sizeof si); si.cb = sizeof si;

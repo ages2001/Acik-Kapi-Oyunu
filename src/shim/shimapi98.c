@@ -41,6 +41,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "../common/rexlegacy.h"
 
 #define REXAPI
 
@@ -702,33 +703,80 @@ REXAPI INT WINAPI rex_SetupPromptReboot(PVOID queue, HWND owner, BOOL scanonly)
     return ExitWindowsEx(EWX_REBOOT, 0) ? 4 : -1;
 }
 
-/* InstallHinfSection(hwnd, hinst, "Section Mode Path", show).  Mode: 128 -
- * the INF's folder is the source; +4 asks about a restart when one is due
- * (+2 always). */
-REXAPI void WINAPI rex_InstallHinfSectionW(HWND w, HINSTANCE hi, LPCWSTR cmd, INT show)
+/* a program made for something newer than this Windows? */
+static int young98(const WCHAR *f)
 {
-    WCHAR sec[256], path[MAX_PATH * 2]; int i = 0, o = 0; DWORD mode = 0; INF98 f;
-    (void)hi; (void)show;
-    if (!cmd) return;
+    BYTE b[1024]; DWORD n = 0, pe; int r = 0; HANDLE h = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n && pe + sizeof(IMAGE_NT_HEADERS) <= n && *(DWORD *)(b + pe) == IMAGE_NT_SIGNATURE)
+        r = rexl_young_image((const IMAGE_NT_HEADERS *)(b + pe));
+    CloseHandle(h);
+    return r;
+}
+/* "Section Mode Path" and the INF's folder */
+static void args98(LPCWSTR cmd, WCHAR *sec, WCHAR *path, DWORD *mode, INF98 *f)
+{
+    int i = 0, o = 0;
+    *mode = 0;
     while (ws98(*cmd)) cmd++;
     while (cmd[i] && !ws98(cmd[i]) && o < 255) sec[o++] = cmd[i++];
     sec[o] = 0;
     while (ws98(cmd[i])) i++;
-    while (cmd[i] >= '0' && cmd[i] <= '9') mode = mode * 10 + (cmd[i++] - '0');
+    while (cmd[i] >= '0' && cmd[i] <= '9') *mode = *mode * 10 + (cmd[i++] - '0');
     while (ws98(cmd[i])) i++;
     o = 0;
     while (cmd[i] && o < MAX_PATH * 2 - 1) { if (cmd[i] != '"') path[o++] = cmd[i]; i++; }
     while (o > 0 && ws98(path[o - 1])) o--;
     path[o] = 0;
-    memset(&f, 0, sizeof f);
+    memset(f, 0, sizeof *f);
     {
         WCHAR full[MAX_PATH * 2], *fp = NULL; int n;
         if (GetFullPathNameW(path, MAX_PATH * 2, full, &fp)) lstrcpyW(path, full);
-        lstrcpyW(f.dir, path);
-        n = lstrlenW(f.dir);
-        while (n > 0 && f.dir[n - 1] != '\\') n--;
-        if (n > 0) f.dir[n - 1] = 0;
+        lstrcpyW(f->dir, path);
+        n = lstrlenW(f->dir);
+        while (n > 0 && f->dir[n - 1] != '\\') n--;
+        if (n > 0) f->dir[n - 1] = 0;
     }
+}
+/* Where Windows has an INF installation of its own (NT 4.0 and later; REXRUND
+ * runs it): the files are the ones of the package, for a later Windows, and
+ * nobody prepared the driver.  Measured on NT 4.0 with ImDisk's own set-up:
+ * "drivers or services could not start".  After the system's work the images
+ * of the services it made are made ready. */
+REXAPI void WINAPI rex_RexInfReady(LPCWSTR cmd)
+{
+    static WCHAR fl[F98_MAX][F98_LEN]; WCHAR sec[256], path[MAX_PATH * 2], real[300], bin[MAX_PATH * 2], v[64], in[256], nm[256], sh[MAX_PATH]; DWORD mode, type; INF98 f; int s, i, b;
+    if (!cmd || (GetVersion() & 0x80000000UL)) return;
+    args98(cmd, sec, path, &mode, &f);
+    if (!load98(&f, path)) return;
+    if (pick98(&f, sec, NULL, real) >= 0) {
+        lstrcatW(real, L".Services");
+        for (s = sect98(&f, real), i = 0; s >= 0 && i < f.nln; i++) {
+            if (f.ln[i].sect != s || !f.ln[i].key || !ieq98(f.ln[i].key, L"AddService") || fields98(&f, f.ln[i].val, fl, NULL) < 3) continue;
+            lstrcpyW(nm, fl[0]); lstrcpyW(in, fl[2]);
+            if ((b = sect98(&f, in)) < 0 || !sval98(&f, b, L"ServiceBinary", bin)) continue;
+            type = sval98(&f, b, L"ServiceType", v) ? num98(v) : SERVICE_KERNEL_DRIVER;
+            if (type & 0x0B) { tr98("INF: driver made ready", bin, 0); rexsh_prepsys_w(bin); }
+            else if (young98(bin) && shadow98(bin, sh)) {
+                HKEY k; WCHAR kp[300]; wsprintfW(kp, L"SYSTEM\\CurrentControlSet\\Services\\%s", nm);
+                if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, kp, 0, KEY_SET_VALUE, &k) == ERROR_SUCCESS) {
+                    RegSetValueExW(k, L"ImagePath", 0, REG_EXPAND_SZ, (const BYTE *)sh, (DWORD)(lstrlenW(sh) + 1) * 2); RegCloseKey(k); tr98("INF: service program made ready", sh, 0);
+                }
+            }
+        }
+    }
+    free98(&f);
+}
+
+/* InstallHinfSection(hwnd, hinst, "Section Mode Path", show).  Mode: 128 -
+ * the INF's folder is the source; +4 asks about a restart when one is due
+ * (+2 always). */
+REXAPI void WINAPI rex_InstallHinfSectionW(HWND w, HINSTANCE hi, LPCWSTR cmd, INT show)
+{
+    WCHAR sec[256], path[MAX_PATH * 2]; DWORD mode; INF98 f;
+    (void)hi; (void)show;
+    if (!cmd) return;
+    args98(cmd, sec, path, &mode, &f);
     tr98("INF: InstallHinfSection", path, mode);
     if (!load98(&f, path)) {
         tr98("INF: file not read", path, GetLastError());
