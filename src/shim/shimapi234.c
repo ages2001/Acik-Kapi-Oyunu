@@ -18,6 +18,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
 #ifndef REXAPI
 #define REXAPI
@@ -236,7 +237,15 @@ static BOOL keep234(PULONG sz)
         /* A stack that was given its memory from the start has its guard page at the lower end already: the kernel raises
          * the exception there, and what lies between is the handler's.  (.NET 4's finalizer thread, made with a stack of
          * 1 MB, all of it committed on Windows NT 3.1: told "no" it never ran, and NGEN waited for it for ever.) */
-        if (have < want + si.dwPageSize) return no234(ERROR_INVALID_PARAMETER);                                                 /* more than this stack still has */
+        if (have < want + si.dwPageSize) {
+            BYTE *top = *(BYTE **)(teb + 4);                                                                                    /* NT_TIB.StackBase */
+            if (want + si.dwPageSize >= (DWORD)(top - (BYTE *)mi.AllocationBase)) return no234(ERROR_INVALID_PARAMETER);        /* more than the whole stack */
+            /* A thread whose stack has all its memory from the start and no guard page (NT 3.x makes it so when the size asked
+             * for is the whole reserve; REXCORE's stack_res leaves room): nothing can be kept back there.  "Not on this system"
+             * is the answer programs know - Rust's threads end the program for every other one. */
+            rexsh_trace("SetThreadStackGuarantee: this thread's stack cannot keep a part back", "", have, want);
+            return no234(ERROR_CALL_NOT_IMPLEMENTED);
+        }
         if (have > 2 * si.dwPageSize && !VirtualAlloc((BYTE *)mi.AllocationBase + si.dwPageSize, have - 2 * si.dwPageSize, MEM_COMMIT, PAGE_READWRITE)) return FALSE;
         if (s) s->kept = want;
         return TRUE;
