@@ -85,13 +85,13 @@ SYS(GetWindowDC) { static API a = { "GetWindowDC", "l" }; HWND h = (HWND)A32(0);
 SYS(GetDCEx) { static API a = { "GetDCEx", "lll" }; HWND h = (HWND)A32(0); u32 f = A32(2); usr(c, &a); if (f & 1) own_dc(c, h); }
 static int defframe(HWND h, u32 m, SND p, u32 wp, u32 l, u32 *r)     /* 1: done here */
 {
-    RECT w, k; if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80 && m != 0xAE && m != 0xAF) return 0; if (framed(h, &w, &k) != 2) return 0;
-    if (m == 0xAE || m == 0xAF) { *r = 0; return 1; }              /* themes: caption, frame */
+    RECT w, k; if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80 && m != 0xAE && m != 0xAF && m != 0xA0 && m != 0x2A2) return 0; if (framed(h, &w, &k) != 2) return 0;
+    if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80) { *r = 0; return 1; }      /* themes: caption, frame, buttons under the mouse */
     if (m == 0x85) {
         HRGN a = CreateRectRgn(w.left, w.top, w.right, w.bottom), b = CreateRectRgn(k.left, k.top, k.right, k.bottom); int e; if (!a || !b) return 0; e = CombineRgn(a, a, b, RGN_DIFF); if (wp > 1) e = CombineRgn(a, a, (HRGN)wp, RGN_AND);
         *r = 0; if (e != NULLREGION && e != ERROR) *r = p(h, m, (WPARAM)a, l); DeleteObject(a); DeleteObject(b); return 1; }
-    if (m == 0x86) { *r = p(h, m, wp, -1); return 1; }
-    { LONG s = GetWindowLongA(h, GWL_STYLE); if (!(s & WS_VISIBLE)) return 0; SetWindowLongA(h, GWL_STYLE, s & ~WS_VISIBLE); *r = p(h, m, wp, l); s = GetWindowLongA(h, GWL_STYLE); SetWindowLongA(h, GWL_STYLE, s | WS_VISIBLE); return 1; }      /* text, icon: kept, not painted */
+    { LONG s = GetWindowLongA(h, GWL_STYLE); if (!(s & WS_VISIBLE)) return 0; SetWindowLongA(h, GWL_STYLE, s & ~WS_VISIBLE); *r = p(h, m, wp, l); s = GetWindowLongA(h, GWL_STYLE); SetWindowLongA(h, GWL_STYLE, s | WS_VISIBLE); }      /* text, icon, active or not: kept, not painted (themes of XP do not heed the -1 of WM_NCACTIVATE) */
+    if (m == 0x86) { u32 q; defframe(h, 0x85, p, 1, 0, &q); } return 1;
 }
 static void snd(CPU *c, const char *fn)
 {
