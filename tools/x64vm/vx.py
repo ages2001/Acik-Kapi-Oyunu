@@ -16,6 +16,8 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt31': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'nt31c': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='coreduo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'xp': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='core2duo', kind='xp'),
+ 'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
+ 'w2k': dict(disk='/home/claude/vm/nt/w2k/w2k.raw', fmt='raw', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw'),
  'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
 }
 def d(n): p = VM + '/' + n; os.makedirs(p, exist_ok=True); return p
@@ -99,6 +101,14 @@ def base(n):
         else: qmp(n, 'shot', D + '/boot.png'); sys.exit('no logon screen: %s/boot.png' % D)
         qmp(n, 'key', 'ctrl-alt-delete', 'wait', 4, 'type', 'rex', 'wait', 1, 'key', 'ret'); time.sleep(8); settle(n, 6, 90)
         qmp(n, 'key', 'alt-f', 'wait', 2, 'key', 'r', 'wait', 2, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+    elif c['kind'] in ('nt4', 'w2k'):                                       # a grey task bar
+        def bar():
+            im = grab(n); g = [im.getpixel((x, im.size[1] - 12)) for x in (330, 420)] if im is not None and im.size[1] >= 480 else []
+            return len(g) == 2 and all(min(v) > 180 and max(v) - min(v) < 14 for v in g) and max(im.getpixel((330, im.size[1] - 60))) - min(im.getpixel((330, im.size[1] - 60))) > 20
+        if c['kind'] == 'nt4':
+            time.sleep(45); settle(n, 12, 300); qmp(n, 'shot', D + '/logon.png', 'key', 'ctrl-alt-delete', 'wait', 6, 'key', 'ret')      # (no password)
+        while time.time() - t0 < 520 and not bar(): time.sleep(3)
+        settle(n, 15, 200); qmp(n, 'shot', D + '/boot.png'); qmp(n, 'key', 'ctrl-esc', 'wait', 3, 'key', 'r', 'wait', 4, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else:
         while time.time() - t0 < 520:                                      # the task bar with its green button
             im = grab(n)
@@ -109,7 +119,7 @@ def base(n):
     for k in range(3):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
         if r[0] == 0: break
-        qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r']), 'wait', 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
+        qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r'] if c['kind'] == 'xp' else ['key', 'ctrl-esc', 'wait', 3, 'key', 'r']), 'wait', 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
     else: qmp(n, 'shot', D + '/boot.png'); kill(n); sys.exit('the agent does not answer: %s/boot.png' % D)
     qmp(n, 'shot', D + '/boot.png')
     qmp(n, 'hmp', 'change floppy0 %s/flop.img raw' % D); time.sleep(1)

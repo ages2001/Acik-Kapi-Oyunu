@@ -34,12 +34,36 @@ void drv_forget(u32 host, u32 n)                                /* [host, host +
 }
 
 /* ---- NtFreeVirtualMemory, NtUnmapViewOfSection, NtProtectVirtualMemory of this process ---- */
-static u32 tramp[3]; static u8 *trp;
+static u32 tramp[5] __attribute__((used)); static u8 *trp;
 typedef LONG (__stdcall *F4)(HANDLE, void**, u32*, u32); typedef LONG (__stdcall *F2)(HANDLE, void*); typedef LONG (__stdcall *F5)(HANDLE, void**, u32*, u32, u32*);
 static u32 region(u32 a) { MEMORY_BASIC_INFORMATION m; u32 b = a, n = 0; while (VirtualQuery((void*)b, &m, sizeof m) && (u32)m.AllocationBase == a) { n += m.RegionSize; b += m.RegionSize; } return n; }
-static LONG __stdcall h_free(HANDLE p, void **b, u32 *n, u32 t) { if (p == (HANDLE)-1) { u32 a = (u32)*b, z = *n; if (!z || (t & MEM_RELEASE)) z = region(a); drv_forget(a, z); } return ((F4)tramp[0])(p, b, n, t); }
+/* A thread of Windows NT 3.1 to 2000 that ends frees its stack while it stands on some hundred bytes in its TEB: far too few for
+ * what is done here (measured on 2000 and NT 3.1: the process was gone without a word, exit code 80h, from CSRSS).  This one then
+ * works on a stack of its own, one thread at a time. */
+static volatile u32 slock __attribute__((used)), ssave __attribute__((used)); static u8 sstk[0x4000] __attribute__((aligned(16), used));
+static void __stdcall free_pre(HANDLE p, void **b, u32 *n, u32 t) __asm__("_r64_free_pre");
+static void __attribute__((used)) __stdcall free_pre(HANDLE p, void **b, u32 *n, u32 t) { if (p == (HANDLE)-1) { u32 a = (u32)*b, z = *n; if (!z || (t & MEM_RELEASE)) z = region(a); drv_forget(a, z); } }
+void h_free(void) __asm__("_r64_h_free");
+__asm__(".text\n.globl _r64_h_free\n_r64_h_free:\n cmpl %fs:4,%esp\n jae 1f\n cmpl %fs:8,%esp\n jb 1f\n"
+    " pushl 16(%esp)\n pushl 16(%esp)\n pushl 16(%esp)\n pushl 16(%esp)\n call _r64_free_pre\n jmp *_tramp\n"
+    "1: movl $1,%eax\n xchgl %eax,_slock\n testl %eax,%eax\n jz 2f\n pause\n jmp 1b\n"
+    "2: movl %esp,_ssave\n movl $_sstk+0x4000,%esp\n movl _ssave,%eax\n pushl 16(%eax)\n pushl 12(%eax)\n pushl 8(%eax)\n pushl 4(%eax)\n call _r64_free_pre\n"
+    " movl _ssave,%esp\n movl $0,_slock\n jmp *_tramp\n");
+/* XP has the kernel free the stack of a thread that ends: it is forgotten here, before */
+static LONG __stdcall h_tthr(HANDLE t, u32 code)
+{
+    MEMORY_BASIC_INFORMATION m; u32 sp = (u32)&t, lo, hi; __asm__ __volatile__("movl %%fs:4,%0\n movl %%fs:8,%1" : "=r"(hi), "=r"(lo));
+    if ((t == (HANDLE)-2 || !t) && sp >= lo && sp < hi && VirtualQuery((void*)sp, &m, sizeof m)) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase));
+    return ((F2)tramp[4])(t, (void*)code);
+}
 static LONG __stdcall h_unmap(HANDLE p, void *b) { if (p == (HANDLE)-1) { MEMORY_BASIC_INFORMATION m; if (VirtualQuery(b, &m, sizeof m)) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase)); } return ((F2)tramp[1])(p, b); }
 static LONG __stdcall h_prot(HANDLE p, void **b, u32 *n, u32 w, u32 *o) { LONG r = ((F5)tramp[2])(p, b, n, w, o); if (p == (HANDLE)-1 && r >= 0) drv_forget((u32)*b, *n); return r; }
+static LONG __stdcall h_term(HANDLE p, u32 code)                 /* (REX64_LEVEL=2: who ends the process) */
+{
+    u32 *sp = (u32*)&p - 1, i, k = 0; char nm[MAX_PATH]; if (p == 0 || p == (HANDLE)-1) { trace("NtTerminateProcess(%x, %x)", p, code);
+        for (i = 0; i < 700 && k < 24 && !IsBadReadPtr(sp + i, 4); i++) { MEMORY_BASIC_INFORMATION m; if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %x %s", i * 4, sp[i] - (u32)m.AllocationBase, nm); k++; } } }
+    return ((F2)tramp[3])(p, (void*)code);
+}
 static int hook(int i, const char *name, void *to)
 {
     u8 *f = (u8*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), name); DWORD o; if (!f || f[0] != 0xB8) return 0;                  /* mov eax, service number: every NT for x86 */
@@ -131,7 +155,8 @@ int drv_start(void)                                             /* 1: programs r
       if (!ws || !ws((HANDLE)-1, 50 * 4096, (most + 64) * 4096)) { if (qi && si && qi((HANDLE)-1, 1, l, 32, &n) >= 0) { l[2] = 50 * 4096; l[3] = (most + 64) * 4096; r = si((HANDLE)-1, 1, l, 32); } if (r < 0) trace("working set not raised (%x, error %d)", r, GetLastError()); } }
     if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.SYS: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
     trp = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
+    if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot) || !hook(4, "NtTerminateThread", (void*)h_tthr)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
+    if (r64_trace > 1) hook(3, "NtTerminateProcess", (void*)h_term);
     r64_direct = 1; trace("REX64.SYS: long mode, %d processors%s, at most %d pages", q.cpus, q.pae ? ", PAE" : "", most); return 1;
 }
 void drv_stats(void) { R64QUERY q; if (r64_direct && !ctl(R64_QUERY, 0, 0, &q, sizeof q)) trace("REX64.SYS: %d pages held, %d at most, %d switches, given back %d times", q.held, q.most, q.switches, q.squeezed); }

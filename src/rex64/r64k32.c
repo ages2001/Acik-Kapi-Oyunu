@@ -157,8 +157,9 @@ SYS(GetQueuedCompletionStatus)
 SYS(WaitForSingleObject) { u32 r = WaitForSingleObject((HANDLE)A32(0), (u32)ARG(c, 1)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 SYS(WaitForSingleObjectEx) { u32 r = WaitForSingleObjectEx((HANDLE)A32(0), (u32)ARG(c, 1), (u32)ARG(c, 2)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 static int hlist(CPU *c, int ai, HANDLE *h, u32 n) { u64 *p = PA(u64, ai); u32 i; if (n > 64) { LE(ERROR_INVALID_PARAMETER); RET(0xffffffffu); return 0; } for (i = 0; i < n; i++) h[i] = (HANDLE)h32(p[i]); return 1; }
-SYS(WaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjects(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
-SYS(WaitForMultipleObjectsEx) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjectsEx(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
+/* (waiting for all: 0, as x64 Windows says; Windows 2000 names the one that came last) */
+SYS(WaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjects(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3)); if (r == 0xffffffffu) LE(GetLastError()); if (r < n && (u32)ARG(c, 2)) r = 0; ov_sweep(); RET(r); }
+SYS(WaitForMultipleObjectsEx) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; if (!hlist(c, 1, h, n)) return; r = WaitForMultipleObjectsEx(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); if (r < n && (u32)ARG(c, 2)) r = 0; ov_sweep(); RET(r); }
 SYS(MsgWaitForMultipleObjects) { HANDLE h[64]; u32 n = (u32)ARG(c, 0), r; typedef DWORD (WINAPI *P)(DWORD, HANDLE*, BOOL, DWORD, DWORD); static P p; if (!p) p = (P)GetProcAddress(LoadLibraryA("USER32.DLL"), "MsgWaitForMultipleObjects"); if (!hlist(c, 1, h, n)) return; r = p(n, h, (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 SYS(MsgWaitForMultipleObjectsEx)
 {
