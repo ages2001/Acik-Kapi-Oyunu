@@ -110,6 +110,22 @@ static void paint441(HWND h, VB441 *v, HDC dc)
         DeleteObject(s); DeleteObject(w); DeleteObject(k);
     }
 }
+/* USER32 of NT 3.x goes up the parents without a look at the end of the chain: for a window that is being destroyed and has
+ * lost its parent already it reads through a null pointer (measured on NT 3.51: Python's set-up ended in it when its window
+ * was closed - a button told that it loses the focus). */
+BOOL WINAPI rex_IsWindowVisible(HWND h)
+{
+    LONG st; HWND p = h; DWORD v = GetVersion();
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return IsWindowVisible(h);
+    if (!h || !IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
+    for (;;) {
+        st = GetWindowLongA(p, GWL_STYLE);
+        if (!(st & WS_VISIBLE)) return FALSE;
+        if (!(st & WS_CHILD)) return TRUE;
+        p = GetParent(p);
+        if (!p || !IsWindow(p)) return FALSE;
+    }
+}
 static LRESULT CALLBACK vb441(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
     VB441 *v = (VB441 *)ref; LRESULT r; HDC dc; RECT rc; PAINTSTRUCT ps; POINT p; int n;
@@ -163,7 +179,7 @@ static LRESULT CALLBACK vb441(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
     case WM_MOUSEMOVE: if (!v->hot && v->link) { v->hot = 1; SetTimer(h, 441, 100, NULL); InvalidateRect(h, NULL, FALSE); } if (GetCapture() != h) break;      /* fall through */
     case WM_PAINT: case BM_SETSTATE: case BM_SETSTYLE: case WM_ENABLE: case WM_SETFOCUS: case WM_KILLFOCUS: case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK:
     case WM_KEYDOWN: case WM_KEYUP: case WM_SETTEXT: case WM_SETFONT: case WM_CAPTURECHANGED:
-        if (!IsWindow(h) || !IsWindowVisible(h)) break;
+        if (!rex_IsWindowVisible(h)) break;
         dc = GetDC(h); if (dc) { paint441(h, v, dc); ReleaseDC(h, dc); }
         break;
     }

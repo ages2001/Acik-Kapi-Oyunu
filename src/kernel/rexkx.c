@@ -1271,6 +1271,34 @@ RXW_REAL(IoCreateUnprotectedSymbolicLink); NTSTATUS NTAPI rk_w_IoCreateUnprotect
 RXW_REAL(IoDeleteSymbolicLink); NTSTATUS NTAPI rk_w_IoDeleteSymbolicLink(PUNICODE_STRING l)
 { RX_OAT a; if (rx_qq(l, &a.us, a.b, 300)) l = &a.us; return rw_IoDeleteSymbolicLink(l); }
 
+/* Windows NT 3.1 gives its administrators no SeLoadDriverPrivilege, although they load drivers through the service
+ * controller there; from NT 3.5 on they have it.  A driver that lets only its loader in asks for that privilege
+ * (HWiNFO32: "Cannot install the HWiNFO driver", its device answered "access denied").  On NT 3.1 this one question, and no
+ * other, is answered with yes when the caller is an administrator: SeAccessCheck against a list that names nobody else.
+ * (The project's owner agreed to this, 28 Dec 2026.) */
+static int rx_caller_is_admin(void)
+{
+    typedef VOID (NTAPI *CAP)(PVOID); typedef BOOLEAN (NTAPI *ACC)(PVOID, PVOID, BOOLEAN, ACCESS_MASK, ACCESS_MASK, PVOID *, PVOID, KPROCESSOR_MODE, ACCESS_MASK *, NTSTATUS *);
+    static const ULONG sd[] = {
+        0x80040001UL, 20, 20, 0, 36,                                              /* self-relative, a DACL; owner and group: the SID behind */
+        0x00000201UL, 0x05000000UL, 32, 544,                                      /* S-1-5-32-544 */
+        0x00200002UL, 1, 0x00180000UL, 1, 0x00000201UL, 0x05000000UL, 32, 544     /* one entry: Administrators, access 1 */
+    };
+    static const GENERIC_MAPPING gm = { 1, 1, 1, 1 };
+    CAP cap = (CAP)s_host("SeCaptureSubjectContext"), rel = (CAP)s_host("SeReleaseSubjectContext"); ACC acc = (ACC)s_host("SeAccessCheck");
+    ULONG subj[8]; ACCESS_MASK got = 0; NTSTATUS st = STATUS_ACCESS_DENIED; PVOID privs = NULL; BOOLEAN ok;
+    if (!cap || !rel || !acc || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return 0;
+    cap(subj);
+    ok = acc((PVOID)sd, subj, FALSE, 1, 0, &privs, (PVOID)&gm, UserMode, &got, &st);
+    rel(subj);
+    return ok && (got & 1);
+}
+RXW_REAL(SeSinglePrivilegeCheck); BOOLEAN NTAPI rk_w_SeSinglePrivilegeCheck(LUID l, KPROCESSOR_MODE m)
+{
+    if (((t_SeSinglePrivilegeCheck)rw_SeSinglePrivilegeCheck)(l, m)) return TRUE;
+    return m == UserMode && s_major == 3 && s_minor < 50 && l.LowPart == SE_LOAD_DRIVER_PRIVILEGE && !l.HighPart && rx_caller_is_admin();
+}
+
 typedef struct { const char *n; PVOID w; PVOID *real; } RX_WRAP;
 #define W(x) { #x, (PVOID)rk_w_##x, (PVOID *)&rw_##x }
 const RX_WRAP rkx_wrap[] = {
@@ -1279,7 +1307,7 @@ const RX_WRAP rkx_wrap[] = {
     W(ZwOpenEvent), W(ZwOpenProcess), W(ZwOpenThread), W(ZwOpenTimer), W(PsCreateSystemThread), W(IoCreateFile),
     W(ObOpenObjectByName), W(ZwCreateEvent), W(ZwCreateTimer), W(ZwDeleteFile), W(ZwQueryFullAttributesFile),
     W(ObOpenObjectByPointer), W(ObReferenceObjectByName),
-    W(IoCreateSymbolicLink), W(IoCreateUnprotectedSymbolicLink), W(IoDeleteSymbolicLink),
+    W(IoCreateSymbolicLink), W(IoCreateUnprotectedSymbolicLink), W(IoDeleteSymbolicLink), W(SeSinglePrivilegeCheck),
     { NULL, NULL, NULL }
 };
 /* whether this system needs the wrappers (before Windows 2000) */

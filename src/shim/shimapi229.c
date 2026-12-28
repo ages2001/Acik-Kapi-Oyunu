@@ -129,7 +129,7 @@ static int traced229(void) { static int on; char v[4]; if (!on) on = GetEnvironm
 static int mod229(DWORD a, char *o, DWORD *off)                                       /* "AWT.DLL" and the place in it */
 {
     MEMORY_BASIC_INFORMATION m; char f[MAX_PATH]; const char *q; const BYTE *b = (const BYTE *)(ULONG_PTR)a;
-    if (a < 0x10000 || !VirtualQuery((LPCVOID)(ULONG_PTR)a, &m, sizeof m) || m.State != MEM_COMMIT || !m.AllocationBase || IsBadReadPtr(b - 7, 8)) return 0;
+    if (a < 0x10000 || !VirtualQuery((LPCVOID)(ULONG_PTR)a, &m, sizeof m) || m.State != MEM_COMMIT || !m.AllocationBase || a - (DWORD)(ULONG_PTR)m.BaseAddress < 7 || (m.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return 0;
     if (b[-5] != 0xE8 && !(b[-2] == 0xFF && (b[-1] & 0x38) == 0x10) && !(b[-3] == 0xFF && (b[-2] & 0x38) == 0x10) && !(b[-6] == 0xFF && (b[-5] & 0x38) == 0x10)) return 0;      /* (no call before it) */
     if (!GetModuleFileNameA((HMODULE)m.AllocationBase, f, sizeof f)) return 0;
     for (q = f + lstrlenA(f); q > f && q[-1] != '\\'; q--) ;
@@ -160,7 +160,7 @@ static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
     EXCEPTION_POINTERS p; BYTE ok; static LONG n;
     if (n < 200) { char t[64]; n++; wsprintfA(t, "at %08lx, info %lx %lx", (DWORD)(ULONG_PTR)r->ExceptionAddress, r->NumberParameters ? (DWORD)r->ExceptionInformation[0] : 0, r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0); rexsh_trace("exception", t, r->ExceptionCode, c->Esp); }
-    if (n < 200) cxx229(r, c);
+    if (n < 200) { static LONG in; if (InterlockedIncrement(&in) == 1) cxx229(r, c); InterlockedDecrement(&in); }      /* (a fault in the look round is not looked round for) */
     p.ExceptionRecord = r; p.ContextRecord = c;
     ok = (BYTE)(ask229(0, &p) || g_dp229(r, c));
     if (ok) ask229(1, &p);

@@ -281,6 +281,7 @@ static void again85(HWND h, BX85 *b)
     else if (GetWindowLongA(h, GWL_STYLE) & (RX_BS_MULTILINE | 0xC00) && (GetWindowLongA(h, GWL_STYLE) & 0x0F) > 1) text85(h);
 }
 
+BOOL WINAPI rex_IsWindowVisible(HWND h);                         /* shimapi441.c: also while the window is being destroyed */
 static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     WNDPROC old = (WNDPROC)GetPropA(h, g_old85); BX85 *b = (BX85 *)GetPropA(h, g_x85);
@@ -313,7 +314,7 @@ static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
     case BM_SETCHECK: case BM_SETSTATE: case BM_SETSTYLE: case WM_ENABLE: case WM_SETFOCUS: case WM_KILLFOCUS:
     case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK: case WM_MOUSEMOVE:
     case WM_KEYDOWN: case WM_KEYUP: case WM_SETTEXT: case WM_SETFONT: case WM_CAPTURECHANGED:
-        if (IsWindowVisible(h)) again85(h, b);
+        if (rex_IsWindowVisible(h)) again85(h, b);
         break;
     }
     return r;
@@ -350,7 +351,7 @@ static BOOL sub85(HWND h, int pic)
     old = GETPROC85(h);
     if (!old || !SetPropA(h, g_old85, (HANDLE)old)) return FALSE;
     SETPROC85(h, ml85);
-    if (IsWindowVisible(h)) InvalidateRect(h, NULL, TRUE);
+    if (rex_IsWindowVisible(h)) InvalidateRect(h, NULL, TRUE);
     return TRUE;
 }
 

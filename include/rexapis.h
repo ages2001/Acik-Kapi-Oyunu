@@ -1177,7 +1177,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 26: the folder for temporary files */
     "GetTempPathW",
     /* batch 334: Windows 2000's and XP's own programs: GetSiteSidFromToken, VDMEnumTaskWOWEx, RunFileDlg, _chkstk */
-    "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk", "_alloca_probe", "RaiseException", "_allshl", "_allshr", "_aullshr", "_alldvrm", "_aulldvrm",
+    "GetSiteSidFromToken", "VDMEnumTaskWOWEx", "VDMTerminateTaskWOW", "RunFileDlg", "_chkstk", "_alloca_probe", "RaiseException", "IsWindowVisible", "_allshl", "_allshr", "_aullshr", "_alldvrm", "_aulldvrm",
     /* batch 335: Windows XP's own programs: SHRegGetValue, PrivCopyFileExW, SHTestToken..., UTILDLL */
     "SHRegGetValueA", "SHRegGetValueW", "PrivCopyFileExW", "SHTestTokenMembership", "SHTestTokenPrivilegeW", "SHGetUserDisplayName", "CachedGetUserFromSid", "CurrentDateTimeString", "NtInitiatePowerAction", "NhGetInterfaceNameFromDeviceGuid",
     /* batch 380: NTDLL for Task Manager of 2000 / XP on Windows 95, 98 and ME */

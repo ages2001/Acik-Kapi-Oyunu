@@ -95,6 +95,7 @@ static void paint337(HWND h, HDC dc)
     if (put) BitBlt(dc, 0, 0, rc.right, rc.bottom, m, 0, 0, SRCCOPY);
     SelectObject(m, of); SelectObject(m, ob); DeleteDC(m); DeleteObject(b);
 }
+BOOL WINAPI rex_IsWindowVisible(HWND h);                         /* shimapi441.c: also while the window is being destroyed */
 static LRESULT CALLBACK cd337(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR ref)
 {
     LRESULT r; HDC dc;
@@ -106,7 +107,7 @@ static LRESULT CALLBACK cd337(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, D
     case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_LBUTTONDBLCLK: case WM_MOUSEMOVE:
     case WM_KEYDOWN: case WM_KEYUP: case WM_SETTEXT: case WM_SETFONT: case WM_CAPTURECHANGED:
         if (m == WM_MOUSEMOVE && GetCapture() != h) break;                   /* (nothing changes) */
-        if (!IsWindow(h) || !IsWindowVisible(h) || (GetWindowLongA(h, GWL_STYLE) & 0x0F) > BS_DEFPUSHBUTTON) break;
+        if (!rex_IsWindowVisible(h) || (GetWindowLongA(h, GWL_STYLE) & 0x0F) > BS_DEFPUSHBUTTON) break;
         if (m == WM_PAINT && w) { paint337(h, (HDC)w); break; }
         dc = GetDC(h);
         if (dc) { paint337(h, dc); ReleaseDC(h, dc); }
