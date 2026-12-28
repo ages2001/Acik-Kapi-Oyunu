@@ -1,0 +1,13 @@
+; SECUR32.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+GetUserNameExA lpp
+GetUserNameExW lpp
+GetComputerObjectNameA lpp
+GetComputerObjectNameW lpp
+InitSecurityInterfaceA !-
+InitSecurityInterfaceW !-
+LsaConnectUntrusted !p
+LsaDeregisterLogonProcess !l
+LsaFreeReturnBuffer !p
+LsaLogonUser !lplllplpppppppp
+LsaLookupAuthenticationPackage !lpp
+LsaCallAuthenticationPackage !llplppp

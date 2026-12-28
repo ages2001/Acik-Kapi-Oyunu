@@ -27,4 +27,5 @@ DDK64="$(dirname "$(echo '#include <ntdef.h>' | "$CC64" -xc -E -M - | tr ' \\' '
 for f in host kern; do "$CC64" -c -O2 -w -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -fno-strict-aliasing -fno-tree-loop-distribute-patterns -I"$DDK64" "$S/drv/$f.c" -o "$O/drv_$f.o"; DO="$DO $O/drv_$f.o"; done
 "$CC64" -nostdlib -s -Wl,-e,start -Wl,--subsystem,windows -Wl,--dynamicbase -o "$B/SYSTEM64/REX64DRV.EXE" $DO "$O/libKERNEL32.a" "$O/libADVAPI32.a" "$O/libNTDLL.a"
 for f in "$O"/*.DLL "$O"/*.OCX "$R"/runtime/rex64/*.DLL "$R"/runtime/gl64/*.DLL; do [ ! -f "$f" ] || cp "$f" "$B/SYSTEM64/"; done      # (the second: from Wine, tools/mkrex64.sh; the third: Mesa, tools/mkgl64.sh)
+[ ! -f "$R/runtime/dwrite/x64/REXDW.DLL" ] || cp "$R/runtime/dwrite/x64/REXDW.DLL" "$B/SYSTEM64/DWRITE.DLL"        # DirectWrite: Wine's with FreeType (tools/mkdwrite.sh)
 ls -l "$B"/REX64* | awk '{print $5, $9}'

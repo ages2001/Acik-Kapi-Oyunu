@@ -52,11 +52,50 @@ SYS(HeapUnlock) { hlock(c, "HeapUnlock"); }
 SYS(HeapCompact) { RET(0x10000); }
 
 /* ---- memory ---- */
+#define MB 0x100000ull
+static CRITICAL_SECTION big_cs; void big_start(void) { InitializeCriticalSection(&big_cs); }
+static u32 big_piece(BIG *b, u64 a, int make)                   /* where this address is in our memory; 0: nowhere (yet) */
+{
+    u64 lo = b->lo + ((a - b->lo) & ~(MB - 1)); u32 h; int i;
+    for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == lo) return r64_win[i].host + (u32)(a - lo);
+    if (!make) return 0; h = (u32)VirtualAlloc(0, (u32)MB, MEM_RESERVE, PAGE_NOACCESS); if (!h) return 0; if (!add_window(lo, (u32)MB, h)) { VirtualFree((void*)h, 0, MEM_RELEASE); return 0; } return h + (u32)(a - lo);
+}
+static u64 big_new(u64 a, u64 n)
+{
+    static u64 next = 0x7A080000000ull; BIG *b, *o; int i; u64 lo; if (n > 1ull << 42) return 0; n = (n + 0xffff) & ~0xffffull; b = xalloc(sizeof *b); if (!b) return 0; EnterCriticalSection(&r64_cs); lo = a & ~0xffffull; if (!lo) { lo = next; next += (n + 0x1ffffffffull) & ~0xffffffffull; }
+    if (!(u32)(lo >> 32) || lo + n > 0x7fff00000000ull) goto no; for (o = r64_bigs; o; o = o->next) if (lo < o->hi && o->lo < lo + n) goto no; for (i = 0; i < r64_nwin; i++) if (lo < r64_win[i].hi && r64_win[i].lo < lo + n) goto no;
+    b->lo = lo; b->hi = lo + n; b->next = r64_bigs; r64_bigs = b; LeaveCriticalSection(&r64_cs); if (r64_trace) trace("%d MB reserved at %I (above 4 GB, real memory only for what is used)", (u32)(n >> 20), lo); return lo;
+no: LeaveCriticalSection(&r64_cs); xfree(b); return 0;
+}
+/* the same call for every piece of [a, a + n); what: 0 commit, 1 decommit, 2 protect */
+static BOOL big_do(BIG *b, u64 a, u64 n, int what, u32 pr, DWORD *was)
+{
+    u64 e = a + n; int first = 1; a &= ~0xfffull; e = (e + 0xfff) & ~0xfffull; if (!n || e > b->hi) { SetLastError(ERROR_INVALID_ADDRESS); return 0; } EnterCriticalSection(&big_cs);
+    while (a < e) {
+        u64 z = b->lo + ((a - b->lo) & ~(MB - 1)) + MB; u32 h, k; DWORD o = 0; BOOL r; if (z > e) z = e; k = (u32)(z - a); h = big_piece(b, a, what == 0);
+        if (!h) { if (what == 1) { a = z; continue; } SetLastError(what ? ERROR_INVALID_ADDRESS : ERROR_NOT_ENOUGH_MEMORY); LeaveCriticalSection(&big_cs); return 0; }
+        r = what == 0 ? VirtualAlloc((void*)h, k, MEM_COMMIT, pr) != 0 : what == 1 ? VirtualFree((void*)h, k, MEM_DECOMMIT) : VirtualProtect((void*)h, k, pr, &o); if (!r) { LeaveCriticalSection(&big_cs); return 0; }
+        if (first && was) *was = o; first = 0; a = z; }
+    LeaveCriticalSection(&big_cs); return 1;
+}
+static BOOL big_free(BIG *b)
+{
+    BIG **q; int i; EnterCriticalSection(&big_cs); EnterCriticalSection(&r64_cs); for (q = &r64_bigs; *q != b; q = &(*q)->next) ; *q = b->next;
+    for (i = 0; i < r64_nwin; ) if (r64_win[i].lo >= b->lo && r64_win[i].lo < b->hi) { u32 h = r64_win[i].host; VirtualFree((void*)h, 0, MEM_RELEASE); r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; } else i++;
+    LeaveCriticalSection(&r64_cs); LeaveCriticalSection(&big_cs); xfree(b); return 1;
+}
+SYS(VirtualProtect)
+{
+    u64 a = ARG(c, 0), n = ARG(c, 1); DWORD o = 0; BOOL r; BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (n >> 32) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
+    if (!ARG(c, 3)) { LE(ERROR_NOACCESS); RET(0); return; } r = b ? big_do(b, a, n, 2, (u32)ARG(c, 2), &o) : VirtualProtect((void*)h32(a), (u32)n, (u32)ARG(c, 2), &o); if (r) *PA(u32, 3) = o; else LE(GetLastError()); RET(r);
+}
 SYS(VirtualAlloc)
 {
     u64 a = ARG(c, 0), n = ARG(c, 1), lo; u32 ty = (u32)ARG(c, 2) & ~(MEM_TOP_DOWN | 0x20000000u | 0x200000u), pr = (u32)ARG(c, 3); void *p; u32 h = h32(a);
     if ((ty & 0x80000) && !(ty & (MEM_COMMIT | MEM_RESERVE))) { RET(a); return; }                                                  /* MEM_RESET: a hint */
     ty &= MEM_COMMIT | MEM_RESERVE;
+    { BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (b) { if (ty & MEM_RESERVE) { LE(ERROR_INVALID_ADDRESS); RET(0); return; } if (big_do(b, a, n, 0, pr, 0)) RET(a & ~0xfffull); else { LE(GetLastError()); RET(0); } return; } }
+    if (ty == MEM_RESERVE && n >= 0x18000000) { u64 r = big_new(a, n); if (!r) LE(ERROR_NOT_ENOUGH_MEMORY); RET(r); return; }
     if (n > 0x7fff0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
     if ((u32)(a >> 32) && h == (u32)a) {                         /* above 4 GB, asked for by address: a window there */
         lo = a & ~0xffffull; n = ((a + n + 0xfff) & ~0xfffull) - lo;
@@ -68,13 +107,15 @@ SYS(VirtualAlloc)
     if (ty == MEM_COMMIT && !a) ty |= MEM_RESERVE;
     if (a && (s32)h < 0) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
     p = VirtualAlloc((void*)h, (u32)n, ty, pr);
-    if (!p) LE(GetLastError()); 
+    if (!p && ty == MEM_RESERVE && !a && n >= 0x1000000) { u64 r = big_new(0, n); if (r) { RET(r); return; } SetLastError(ERROR_NOT_ENOUGH_MEMORY); }
+    if (!p) LE(GetLastError());
     if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
     RET(g64((u32)p));
 }
 SYS(VirtualAllocEx) { u64 s[4]; int i; if ((u32)ARG(c, 0) != 0xffffffffu) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } for (i = 0; i < 4; i++) s[i] = ARG(c, i + 1); c->r[RCX] = s[0]; c->r[RDX] = s[1]; c->r[R8] = s[2]; c->r[R9] = s[3]; sys_VirtualAlloc(c); }
 SYS(VirtualFree)
 {
+    { u64 at = ARG(c, 0), n = ARG(c, 1); BIG *b = (u32)(at >> 32) ? big_of(at) : 0; if (b) { BOOL r = (u32)ARG(c, 2) == MEM_RELEASE ? at == b->lo && !n && big_free(b) : big_do(b, at, n ? n : b->hi - at, 1, 0, 0); if (!r) LE((u32)ARG(c, 2) == MEM_RELEASE ? ERROR_INVALID_ADDRESS : GetLastError()); RET(r); return; } }
     u64 a = ARG(c, 0); u32 h = h32(a), t = (u32)ARG(c, 2); int i; BOOL r = VirtualFree((void*)h, (u32)ARG(c, 1), t);
     if (!r) LE(GetLastError()); else if (t == MEM_RELEASE && (u32)(a >> 32)) for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == a) { r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; break; }
     RET(r);
@@ -84,6 +125,11 @@ SYS(VirtualQuery)
     MEMORY_BASIC_INFORMATION m; u64 a = ARG(c, 0); u8 *d = PA(u8, 1); u32 h = h32(a);
     if (ARG(c, 2) < 48) { LE(ERROR_BAD_LENGTH); RET(0); return; }
     xset(d, 0, 48);
+    { BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (b) {
+        u32 at = big_piece(b, a, 0); u64 z = b->lo + ((a - b->lo) & ~(MB - 1)) + MB; *(u64*)(d + 8) = b->lo; *(u32*)(d + 16) = PAGE_NOACCESS; *(u64*)d = a & ~0xfffull;
+        if (!at) { while (z < b->hi && !big_piece(b, z, 0)) z += MB; if (z > b->hi) z = b->hi; *(u64*)(d + 24) = z - (a & ~0xfffull); *(u32*)(d + 32) = MEM_RESERVE; *(u32*)(d + 40) = MEM_PRIVATE; }
+        else { VirtualQuery((void*)at, &m, sizeof m); if (z > b->hi) z = b->hi; *(u64*)(d + 24) = m.RegionSize < z - (a & ~0xfffull) ? m.RegionSize : z - (a & ~0xfffull); *(u32*)(d + 32) = m.State; *(u32*)(d + 36) = m.State == MEM_COMMIT ? m.Protect : 0; *(u32*)(d + 40) = MEM_PRIVATE; }
+        RET(48); return; } }
     if (((u32)(a >> 32) && h == (u32)a) || h >= 0x7fff0000u) {   /* nothing there: free up to the next window or the end */
         u64 e = 0x7fffffff0000ull; int i; if (a >= e) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
         a &= ~0xfffull; for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo > a && r64_win[i].lo < e) e = r64_win[i].lo;
@@ -108,32 +154,55 @@ SYS(GetSystemInfo) { sysinfo(c); }
 SYS(GetNativeSystemInfo) { sysinfo(c); }
 
 /* ---- waiting ---- */
-typedef struct OV { struct OV *next; u64 at; OVERLAPPED o; int busy; } OV;
-static OV *ovs; static CRITICAL_SECTION ov_cs; static int ov_init;
+/* An OVERLAPPED of the program: Windows works with one of ours, which has to stay where it is until the operation is over and nobody will speak of it
+ * any more.  Three things happen in any order, on several threads: the call that began it returns (in), the operation ends and its result is written to
+ * the program's (busy; this may be the last moment the program's one exists), a completion port gives our address (pkt) and wants to know whose it was. */
+typedef struct OV { struct OV *next; u64 at, who; OVERLAPPED o; int busy, in, pkt; u32 since; } OV;
+static OV *ovs; static CRITICAL_SECTION ov_cs; static int ov_init; static u32 port_of[2048]; static int ports;       /* handles that belong to a completion port (by value / 4) */
 static void ov_lock(void) { if (!ov_init) { InitializeCriticalSection(&ov_cs); ov_init = 1; } EnterCriticalSection(&ov_cs); }
-/* an OVERLAPPED of the program: Windows works with one of ours, which has to stay where it is until the operation is over */
-OVERLAPPED *ov_begin(u64 at)
+static OVERLAPPED *ov_new(u64 at, u64 who, int whole, u32 h)
 {
-    OV *o; u8 *p = (u8*)h32(at); if (!at) return 0;
-    ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ;
-    if (!o) for (o = ovs; o && o->at; o = o->next) ;
+    OV *o; u8 *p = (u8*)h32(at); u32 now; if (!at) return 0; now = GetTickCount();
+    ov_lock(); for (o = ovs; o; o = o->next) if (!o->busy && !o->in && (!o->pkt || (o->pkt == 2 && now - o->since > 30000))) break;
     if (!o) { o = xalloc(sizeof *o); if (!o) { LeaveCriticalSection(&ov_cs); return 0; } o->next = ovs; ovs = o; }
-    o->at = at; o->o.Internal = 0x103; o->o.InternalHigh = 0; o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); o->busy = 1; *(u64*)p = 0x103; *(u64*)(p + 8) = 0;
-    LeaveCriticalSection(&ov_cs); return &o->o;
+    o->at = at; o->who = who; xset(&o->o, 0, sizeof o->o); o->o.Internal = 0x103; if (whole) { o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); } o->busy = o->in = 1; o->since = now;
+    o->pkt = !ports || ((u32)o->o.hEvent & 1) ? 0 : (h >> 2) < 65536 && (port_of[h >> 7] >> ((h >> 2) & 31) & 1) ? 1 : o->o.hEvent ? 0 : 2;       /* 2: perhaps (the same file by another handle) */
+    *(u64*)p = 0x103; *(u64*)(p + 8) = 0; LeaveCriticalSection(&ov_cs); return &o->o;
 }
-static void ov_out(OV *o) { u8 *p = (u8*)h32(o->at); *(u64*)(p + 8) = o->o.InternalHigh; *(u64*)p = (u32)o->o.Internal; o->busy = 0; o->at = 0; }
+static OV *ov_of(void *p) { return (OV*)((u8*)p - ((u32)&((OV*)0)->o)); }
+OVERLAPPED *ov_begin(u64 at, u32 h) { return ov_new(at, at, 1, h); }
+static void ov_out(OV *o) { u8 *p = (u8*)h32(o->at); if (o->busy && o->at) { *(u64*)(p + 8) = o->o.InternalHigh; *(u64*)p = (u32)o->o.Internal; } o->busy = 0; o->at = 0; }
 void ov_sweep(void)                                             /* what is finished becomes visible to the program */
 {
-    OV *o; if (!ovs) return; ov_lock(); for (o = ovs; o; o = o->next) if (o->busy && o->at && o->o.Internal != 0x103) ov_out(o); LeaveCriticalSection(&ov_cs);
+    OV *o; if (!ovs) return; ov_lock(); for (o = ovs; o; o = o->next) if (o->busy && o->o.Internal != 0x103) ov_out(o); LeaveCriticalSection(&ov_cs);
 }
-void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after the call: over, or not begun */
+void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after the call: over, under way, or not begun */
 {
-    OV *o; if (!p) return; o = (OV*)((u8*)p - ((u32)&((OV*)0)->o)); ov_lock();
-    if (!ok && GetLastError() == ERROR_IO_PENDING) ; else { if (!ok && o->o.Internal == 0x103) o->o.Internal = 0xC0000001u; ov_out(o); }
-    LeaveCriticalSection(&ov_cs);
+    OV *o; u32 e = GetLastError(); if (!p) return; o = ov_of(p); ov_lock(); o->in = 0;
+    if (ok || e != ERROR_IO_PENDING) { if (o->busy) { if (!ok && o->o.Internal == 0x103) o->o.Internal = 0xC0000001u; ov_out(o); } if (!ok && e != ERROR_MORE_DATA) o->pkt = 0; }
+    LeaveCriticalSection(&ov_cs); SetLastError(e);
 }
-u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->at; if (a) ov_out(o); } LeaveCriticalSection(&ov_cs); return a ? a : (u32)p; }
-#define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
+/* the same for an IO_STATUS_BLOCK of the native functions: its two fields are those an OVERLAPPED begins with */
+u32 *ov_iosb(u64 at, u64 who, u32 h) { u32 *r = (u32*)ov_new(at, who, 0, h); if (r && !who) ov_of(r)->pkt = 0; return r; }       /* (without an argument there is no packet) */
+void ov_status(u32 *io, u32 st) { OV *o; if (!io) return; o = ov_of(io); ov_lock(); o->in = 0; if (st != 0x103) { if (o->busy) { if (o->o.Internal == 0x103) o->o.Internal = st; ov_out(o); } if (st >> 30 == 3) o->pkt = 0; } LeaveCriticalSection(&ov_cs); }
+u32 *ov_find(u64 at) { OV *o; ov_lock(); for (o = ovs; o && !(o->busy && o->at == at); o = o->next) ; LeaveCriticalSection(&ov_cs); return o ? (u32*)&o->o : 0; }
+u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->who; ov_out(o); o->pkt = 0; break; } LeaveCriticalSection(&ov_cs); return a ? a : g64((u32)p); }
+/* keys of completion ports are 64 bits wide: the large ones have a number */
+static u64 *pkeys; static u32 npkeys, mpkeys;
+static u32 pkey(u64 k)
+{
+    u32 i; if (k < 0x80000000u) return (u32)k; ov_lock(); for (i = 0; i < npkeys; i++) if (pkeys[i] == k) goto out;
+    if (npkeys == mpkeys) { u64 *n = xalloc(8 * (mpkeys + 256)); if (!n) { LeaveCriticalSection(&ov_cs); return (u32)k; } if (pkeys) { xcpy(n, pkeys, 8 * npkeys); xfree(pkeys); } pkeys = n; mpkeys += 256; } pkeys[npkeys++] = k;
+out: LeaveCriticalSection(&ov_cs); return 0x80000000u | i;
+}
+static u64 pkey64(u32 k) { u64 r = k; if (!(k >> 31)) return k; ov_lock(); if ((k & 0x7fffffff) < npkeys) r = pkeys[k & 0x7fffffff]; LeaveCriticalSection(&ov_cs); return r; }
+SYS(CreateIoCompletionPort)
+{
+    HANDLE (WINAPI *f)(HANDLE, HANDLE, u32, u32) = k32("CreateIoCompletionPort"), r; u32 h = A32(0); if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (h != 0xffffffffu) { ov_lock(); ports = 1; if ((h >> 2) < 65536) port_of[h >> 7] |= 1u << ((h >> 2) & 31); LeaveCriticalSection(&ov_cs); } r = f((HANDLE)h, (HANDLE)A32(1), pkey(ARG(c, 2)), (u32)ARG(c, 3)); if (!r) LE(GetLastError()); RET((u32)r);
+}
+SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = k32("PostQueuedCompletionStatus"); BOOL r; if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } r = f((HANDLE)A32(0), (u32)ARG(c, 1), pkey(ARG(c, 2)), PA(void, 3)); if (!r) LE(GetLastError()); RET(r); }
+#define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg, A32(0)); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
 SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
 SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
 SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
@@ -143,7 +212,7 @@ SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0
 SYS(GetOverlappedResult)
 {
     u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e;
-    ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ; LeaveCriticalSection(&ov_cs);
+    ov_lock(); for (o = ovs; o && !(o->busy && o->at == at); o = o->next) ; LeaveCriticalSection(&ov_cs);
     if (!o) { u32 st = *(u32*)p; if (PA(u32, 2)) *PA(u32, 2) = *(u32*)(p + 8); if (st == 0x103) { LE(ERROR_IO_INCOMPLETE); RET(0); } else if ((s32)st < 0) { LE(st == 0xC0000011u ? ERROR_HANDLE_EOF : ERROR_GEN_FAILURE); RET(0); } else RET(1); return; }
     r = GetOverlappedResult((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
     if (PA(u32, 2)) *PA(u32, 2) = n; LE(e); RET(r);
@@ -152,7 +221,7 @@ SYS(GetQueuedCompletionStatus)
 {
     typedef BOOL (WINAPI *P)(HANDLE, DWORD*, DWORD*, OVERLAPPED**, DWORD); P p = (P)k32("GetQueuedCompletionStatus"); DWORD key = 0; OVERLAPPED *o = 0; BOOL r;
     if (!p) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
-    r = p((HANDLE)A32(0), PA(DWORD, 1), &key, &o, (u32)ARG(c, 4)); LE(GetLastError()); if (PA(u64, 2)) *PA(u64, 2) = g64s(key); if (PA(u64, 3)) *PA(u64, 3) = ov_orig(o); RET(r);
+    r = p((HANDLE)A32(0), PA(DWORD, 1), &key, &o, (u32)ARG(c, 4)); LE(GetLastError()); if (PA(u64, 2)) *PA(u64, 2) = pkey64(key); if (PA(u64, 3)) *PA(u64, 3) = ov_orig(o); RET(r);
 }
 SYS(WaitForSingleObject) { u32 r = WaitForSingleObject((HANDLE)A32(0), (u32)ARG(c, 1)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 SYS(WaitForSingleObjectEx) { u32 r = WaitForSingleObjectEx((HANDLE)A32(0), (u32)ARG(c, 1), (u32)ARG(c, 2)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
@@ -233,6 +302,9 @@ SYS(CreateProcessW)
     BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");        /* (RetroExtender's: a 32-bit program is prepared first) */
     WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, k, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
     xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
+    if (((u32)ARG(c, 5) & 0x80000u) && *(u32*)s == 112 && *(u64*)(s + 104)) {       /* the list of handles (KERNEL32's PTL).  Windows before Vista cannot choose: every handle marked for it is inherited, those of the list among them */
+        u32 *l = (u32*)h32(*(u64*)(s + 104)); if (l[0] != 0x4C415450) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
+        if (l[1]) { u32 z = l[6] / 8, bad = 0; u64 *hs = (u64*)h32(*(u64*)(l + 8)); DWORD hf; BOOL (WINAPI *info)(HANDLE, DWORD*) = k32("GetHandleInformation"); for (k = 0; k < z; k++) if (info && info((HANDLE)h32(hs[k]), &hf) && !(hf & HANDLE_FLAG_INHERIT)) bad++; trace("a list of %d handles to inherit (%d not marked): all marked ones are inherited", z, bad); if (bad) { LE(ERROR_INVALID_PARAMETER); RET(0); return; } } }
     if (app) { xcpy(exe, app, 2 * wlen(app) + 2); }
     else { WCHAR *p = cmd; if (*p == '"') { for (p++; *p && *p != '"' && i < MAX_PATH - 5; ) exe[i++] = *p++; } else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 5) exe[i++] = *p++; exe[i] = 0; }
     if (!SearchPathW(0, exe, L".exe", MAX_PATH, full, &fp)) full[0] = 0;
@@ -305,4 +377,47 @@ SYS(RexVarChange)
     if (!l) { UINT m = SetErrorMode(1); l = LoadLibraryA("OLEAUT32.DLL"); SetErrorMode(m); } ch = (CH)GetProcAddress(l, "VariantChangeTypeEx"); al = (AL)GetProcAddress(l, "SysAllocStringByteLen"); ln = (LN)GetProcAddress(l, "SysStringByteLen"); fr = (FR)GetProcAddress(l, "SysFreeString");
     if (!l || !ch || !al || !ln || !fr) { RETS(0x80020005); return; } xcpy(in, s, 16); if (v == VT_BSTR) in[2] = (u32)al((void*)st[2], st[0]); xset(out, 0, 16); r = ch(out, in, lc, (u16)(how >> 16), t); if (v == VT_BSTR) fr((void*)in[2]);
     xset(d, 0, 24); if (r >= 0) { if (t == VT_BSTR) { n = out[2] ? ln((void*)out[2]) : 0; if (n > 2000) r = 0x8002000A; else { st[1] = n; xcpy(st + 4, (void*)out[2], n); } fr((void*)out[2]); } else xcpy(d, out, 16); } RETS(r);
+}
+
+/* sizes of memory: { cb, faults, 8 sizes [, private] } */
+static void pmem(CPU *c)
+{
+    u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    xset(b, 0, sizeof b); b[0] = 8 + 4 * k; r = f((HANDLE)A32(0), b, b[0]); if (!r && k == 9) { b[0] = 40; r = f((HANDLE)A32(0), b, 40); b[10] = b[8]; } if (!r) { LE(GetLastError()); RET(0); return; }        /* (2000 has no private size: what it has of the pagefile) */
+    *(u32*)o = 8 + 8 * k; *(u32*)(o + 4) = b[1]; for (i = 0; i < k; i++) *(u64*)(o + 8 + 8 * i) = b[2 + i]; RET(1);
+}
+SYS(K32GetProcessMemoryInfo) { pmem(c); }
+SYS(GetProcessMemoryInfo) { pmem(c); }
+SYS(WaitCommEvent) { u64 ovarg = ARG(c, 2); IO(WaitCommEvent((HANDLE)A32(0), PA(DWORD, 1), ov)); }
+SYS(CancelIoEx)
+{
+    BOOL (WINAPI *f)(HANDLE, void*) = k32("CancelIoEx"); void *o = 0; BOOL r; if (ARG(c, 1) && !(o = ov_find(ARG(c, 1)))) { LE(ERROR_NOT_FOUND); RET(0); return; }
+    if (!f) { BOOL (WINAPI *g)(HANDLE) = k32("CancelIo"); if (!g) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } r = g((HANDLE)A32(0)); } else r = f((HANDLE)A32(0), o); if (!r) LE(GetLastError()); RET(r);       /* (CancelIo: what this thread has begun) */
+}
+/* entries of an access list: { rights, mode, inheritance, { next, multiple, form, type, name } } */
+static void aclset(CPU *c, int w)
+{
+    u32 n = (u32)ARG(c, 0), i, r; u8 *s = PA(u8, 1), *b; void *out = 0; DWORD (WINAPI *f)(u32, void*, void*, void**) = (void*)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), w ? "SetEntriesInAclW" : "SetEntriesInAclA"); if (!f) { RET(ERROR_CALL_NOT_IMPLEMENTED); return; }
+    if (n > 4096 || !(b = xalloc(32 * n + 32))) { RET(ERROR_NOT_ENOUGH_MEMORY); return; } for (i = 0; i < n; i++) { if (*(u32*)(s + 48 * i + 28) > 2) { trace("SetEntriesInAcl: names of objects are refused"); xfree(b); RET(ERROR_NOT_SUPPORTED); return; } str_to32("dddpdddp", s + 48 * i, b + 32 * i); }
+    r = f(n, n ? b : 0, PA(void, 2), &out); if (!r && ARG(c, 3)) *PA(u64, 3) = (u32)out; xfree(b); RET(r);
+}
+SYS(SetEntriesInAclA) { aclset(c, 0); }
+SYS(SetEntriesInAclW) { aclset(c, 1); }
+/* { type, start, error, program, group, tag, dependencies, account, name } and the texts behind it */
+static void svcconf(CPU *c, int w)
+{
+    u32 n = (u32)ARG(c, 2), need = 0, i, end = 64; u8 *b = xalloc(8192), *o = PA(u8, 1); BOOL r = b ? (w ? QueryServiceConfigW((SC_HANDLE)A32(0), (void*)b, 8192, &need) : QueryServiceConfigA((SC_HANDLE)A32(0), (void*)b, 8192, &need)) : 0; static const u8 at[6][2] = { { 12, 16 }, { 16, 24 }, { 24, 40 }, { 28, 48 }, { 32, 56 }, { 0, 0 } }; if (!r) { LE(GetLastError()); if (b) xfree(b); RET(0); return; }
+    for (i = 0; i < 5; i++) { u32 p = *(u32*)(b + at[i][0]), l = 0; if (p) { if (i == 2) while (w ? *(WCHAR*)(p + l) || *(WCHAR*)(p + l + 2) : *(char*)(p + l) || *(char*)(p + l + 1)) l += w ? 2 : 1; else l = w ? 2 * wlen((WCHAR*)p) : xlen((char*)p); l += w ? (i == 2 ? 4 : 2) : i == 2 ? 2 : 1; } end += (l + 1) & ~1u; }
+    if (PA(u32, 3)) *PA(u32, 3) = end; if (n < end || !o) { xfree(b); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; } xset(o, 0, 64); *(u32*)o = *(u32*)b; *(u32*)(o + 4) = *(u32*)(b + 4); *(u32*)(o + 8) = *(u32*)(b + 8); *(u32*)(o + 32) = *(u32*)(b + 20); end = 64;
+    for (i = 0; i < 5; i++) { u32 p = *(u32*)(b + at[i][0]), l; if (!p) continue; if (i == 2) { l = 0; while (w ? *(WCHAR*)(p + l) || *(WCHAR*)(p + l + 2) : *(char*)(p + l) || *(char*)(p + l + 1)) l += w ? 2 : 1; l += w ? 4 : 2; } else l = w ? 2 * wlen((WCHAR*)p) + 2 : xlen((char*)p) + 1; xcpy(o + end, (void*)p, l); *(u64*)(o + at[i][1]) = ARG(c, 1) + end; end += (l + 1) & ~1u; }
+    xfree(b); RET(1);
+}
+SYS(QueryServiceConfigA) { svcconf(c, 0); }
+SYS(QueryServiceConfigW) { svcconf(c, 1); }
+SYS(GetKeyboardLayoutList) { HKL h[64]; int n = (int)ARG(c, 0), r, i; u64 *o = PA(u64, 1); if (n > 64) n = 64; r = GetKeyboardLayoutList(o ? n : 0, h); if (o && n) for (i = 0; i < r; i++) o[i] = g64s((u32)h[i]); RET(r); }
+SYS(timeSetEvent)                                               /* (delay, exactness, function or event, its number, kind) */
+{
+    static u32 (WINAPI *f)(u32, u32, u32, u32, u32); u32 k = (u32)ARG(c, 4); if (!f) f = (void*)GetProcAddress(LoadLibraryA("WINMM.DLL"), "timeSetEvent"); if (!f) { RET(0); return; }
+    RET(f((u32)ARG(c, 0), (u32)ARG(c, 1), k & 0x30 ? A32(2) : cb_make(ARG(c, 2), 5), A32(3), k));
 }

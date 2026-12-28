@@ -1,0 +1,22 @@
+; CFGMGR32.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+CM_Get_Device_IDA lpll
+CM_Get_Device_IDW lpll
+CM_Get_Device_ID_Size pll
+CM_Get_Parent pll
+CM_Get_Child pll
+CM_Get_Sibling pll
+CM_Get_DevNode_Status ppll
+CM_Locate_DevNodeA ppl
+CM_Locate_DevNodeW ppl
+CM_Get_DevNode_Registry_PropertyA llpppl
+CM_Get_DevNode_Registry_PropertyW llpppl
+CM_Get_Device_ID_List_SizeA ppl
+CM_Get_Device_ID_List_SizeW ppl
+CM_Get_Device_ID_ListA ppll
+CM_Get_Device_ID_ListW ppll
+CM_Get_Device_Interface_List_SizeA pppl
+CM_Get_Device_Interface_List_SizeW pppl
+CM_Get_Device_Interface_ListA pppll
+CM_Get_Device_Interface_ListW pppll
+CM_Register_Notification !pppp
+CM_Unregister_Notification !p

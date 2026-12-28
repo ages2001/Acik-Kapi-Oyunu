@@ -1,0 +1,23 @@
+; USERENV.DLL: written by hand from the public descriptions; ! in front: not offered (how it says so: refusal() in r64thk.c)
+GetProfileType p
+CreateEnvironmentBlock Hll
+DestroyEnvironmentBlock p
+GetUserProfileDirectoryA lpp
+GetUserProfileDirectoryW lpp
+GetProfilesDirectoryA pp
+GetProfilesDirectoryW pp
+GetAllUsersProfileDirectoryA pp
+GetAllUsersProfileDirectoryW pp
+GetDefaultUserProfileDirectoryA pp
+GetDefaultUserProfileDirectoryW pp
+ExpandEnvironmentStringsForUserA lppl
+ExpandEnvironmentStringsForUserW lppl
+RegisterGPNotification ll
+UnregisterGPNotification l
+LoadUserProfileA !lp
+LoadUserProfileW !lp
+UnloadUserProfile !ll
+DeriveAppContainerSidFromAppContainerName !pp
+CreateAppContainerProfile !pppplp
+DeleteAppContainerProfile !p
+GetAppContainerFolderPath !pp

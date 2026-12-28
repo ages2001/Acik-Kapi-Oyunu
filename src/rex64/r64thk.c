@@ -120,6 +120,7 @@ int api_there(API *a)
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
         char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_rex); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
         if (!a->proc && (n = LoadLibraryA("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }
+    if (!a->proc && !xcmp(a->name, "K32", 3)) { UINT m = SetErrorMode(1); HMODULE ps = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); if (ps) a->proc = (void*)GetProcAddress(ps, a->name + 3); }       /* before Windows 7 they are PSAPI's */
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
     if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
@@ -129,11 +130,15 @@ int api_there(API *a)
 /* "not there" in the language of the function: an error number, a status or an HRESULT where 0 would say that all went well */
 static u32 refusal(API *a)
 {
+    switch (a->ret) { case 'H': return 0x80004001u; case 'N': return 0xC0000002u; case 'M': return 8; case 'C': return 0x20; case 'S': return 0x80090302u; case 'E': return ERROR_CALL_NOT_IMPLEMENTED; case 'I': return 0xffffffffu; }        /* (api/ret.txt) */
     const char *d = r64_dlls[a->dll], *n = a->name; if (!xicmp(d, "IPHLPAPI.DLL") || !xicmp(d, "MPR.DLL") || !xicmp(d, "TDH.DLL")) return !xcmp(n, "Icmp", 4) ? 0 : ERROR_CALL_NOT_IMPLEMENTED;
     if (!xicmp(d, "GDIPLUS.DLL")) return 6; if (!xicmp(d, "OLEACC.DLL") || !xicmp(d, "DWMAPI.DLL") || !xicmp(d, "UXTHEME.DLL")) return 0x80004001u; if (!xicmp(d, "SETUPAPI.DLL")) return !xcmp(n, "CM_", 3) ? 0x20 : 0;
+    { static const struct { const char *d; u32 e; } t[] = { { "BCRYPT.DLL", 0xC00000BBu }, { "CFGMGR32.DLL", 0x20 }, { "DNSAPI.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "DHCPCSVC.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "NETAPI32.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "NCRYPT.DLL", 0x80090029u },
+        { "CREDUI.DLL", ERROR_CALL_NOT_IMPLEMENTED }, { "URLMON.DLL", 0x80004001u } }; u32 i; for (i = 0; i < sizeof t / sizeof *t; i++) if (!xicmp(d, t[i].d)) return t[i].e; }
+    if (!xicmp(d, "SECUR32.DLL") && !xcmp(n, "Lsa", 3)) return 0xC0000002u; if (!xicmp(d, "USERENV.DLL") && (!xcmp(n, "Derive", 6) || n[3] == 'A' || !xcmp(n, "CreateApp", 9) || !xcmp(n, "DeleteApp", 9))) return 0x80004001u; if (!xcmp(n, "PathCch", 7)) return 0x80004001u;
     if (!xicmp(d, "WS2_32.DLL")) return 0xffffffffu;
-    if (!xicmp(d, "NTDLL.DLL") && (n[0] == 'N' || n[0] == 'Z') && (n[1] == 't' || n[1] == 'w')) return 0xC0000002u; if (!xicmp(d, "ADVAPI32.DLL") && !xcmp(n, "Reg", 3) && n[3] >= 'A' && n[3] <= 'Z' && xcmp(n, "RegisterEv", 10) && xcmp(n, "RegisterSe", 10)) return ERROR_CALL_NOT_IMPLEMENTED;
-    if (!xicmp(d, "SHELL32.DLL") && (!xcmp(n, "SHCreate", 8) || !xcmp(n, "SHGetKnown", 10) || !xcmp(n, "SHGetMalloc", 12) || !xcmp(n, "SHGetDesktopFolder", 19) || !xcmp(n, "SHBind", 6) || !xcmp(n, "SHParse", 7) || !xcmp(n, "DllGetClass", 11))) return 0x80004001u; return 0;
+    if (!xicmp(d, "NTDLL.DLL") && (n[0] == 'N' || n[0] == 'Z') && (n[1] == 't' || n[1] == 'w')) return 0xC0000002u; if ((!xicmp(d, "ADVAPI32.DLL") || !xicmp(d, "KERNEL32.DLL")) && !xcmp(n, "Reg", 3) && n[3] >= 'A' && n[3] <= 'Z' && xcmp(n, "RegisterEv", 10) && xcmp(n, "RegisterSe", 10)) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!xicmp(d, "SHELL32.DLL") && (!xcmp(n, "SHCreate", 8) || !xcmp(n, "SHGetProperty", 13) || !xcmp(n, "SHGetItem", 9) || !xcmp(n, "SHGetIDL", 8) || !xcmp(n, "SHGetImageL", 11) || !xcmp(n, "SHGetInst", 9) || !xcmp(n, "SHGetReal", 9) || !xcmp(n, "SHGetData", 9) || !xcmp(n, "SHAssoc", 7) || !xcmp(n, "SHCoCreate", 10) || !xcmp(n, "SHOpen", 6) || !xcmp(n, "SHGetKnown", 10) || !xcmp(n, "SHGetMalloc", 12) || !xcmp(n, "SHGetDesktopFolder", 19) || !xcmp(n, "SHBind", 6) || !xcmp(n, "SHParse", 7) || !xcmp(n, "DllGetClass", 11))) return 0x80004001u; return 0;
 }
 void generic(CPU *c, API *a)
 {
@@ -146,6 +151,7 @@ void generic(CPU *c, API *a)
         x = ARG(c, i);
         switch (*s) {
         case 'l': case 'p': v[n++] = h32(x); break;
+        case '0': v[n++] = 0; break;                             /* something this Windows has no use for, or that cannot be handed on */
         case 'z': v[n++] = (u32)(x >> 32) ? 0xFFFFFFFFu : (u32)x; break;
         case 'q': v[n++] = (u32)x; v[n++] = (u32)(x >> 32); break;
         case 'm': v[n++] = mod_h32(x); break;

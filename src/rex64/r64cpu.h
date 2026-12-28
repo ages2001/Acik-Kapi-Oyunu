@@ -49,7 +49,8 @@ typedef struct CPU {
 
 /* memory above 4 GB: windows into the process's own memory */
 typedef struct { u64 lo, hi; u32 host; } R64WIN;
-extern R64WIN r64_win[64]; extern int r64_nwin;
+#define R64_MAXWIN 2200
+extern R64WIN r64_win[R64_MAXWIN]; extern volatile int r64_nwin;
 
 int  cpu_run(CPU *c);                   /* until something happens: EV_* */
 void cpu_init(CPU *c, u8 *stub64);

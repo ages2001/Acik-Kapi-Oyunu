@@ -51,4 +51,10 @@ static u64 info(const void *path, DWORD attr, void *fi, UINT cb, UINT fl, int wi
 }
 EXP DWORD_PTR WINAPI SHGetFileInfoW(LPCWSTR p, DWORD a, SHFILEINFOW *f, UINT n, UINT fl) { return info(p, a, f, n, fl, 1); }
 EXP DWORD_PTR WINAPI SHGetFileInfoA(LPCSTR p, DWORD a, SHFILEINFOA *f, UINT n, UINT fl) { return info(p, a, f, n, fl, 0); }
+HRESULT WINAPI RexKnownFolder(const GUID *g, DWORD f, HANDLE u, WCHAR *to);
+EXP HRESULT WINAPI SHGetKnownFolderPath(const GUID *g, DWORD f, HANDLE u, WCHAR **o)
+{
+    WCHAR b[520]; HRESULT r; u32 n; void *(WINAPI *al)(SIZE_T); if (!o) return E_INVALIDARG; *o = 0; r = RexKnownFolder(g, f, u, b); if (r < 0) return r;
+    al = (void*)GetProcAddress(LoadLibraryA("OLE32.DLL"), "CoTaskMemAlloc"); for (n = 0; b[n]; n++) ; if (!al || !(*o = al(2 * n + 2))) return E_OUTOFMEMORY; RtlMoveMemory(*o, b, 2 * n + 2); return r;
+}
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) InitializeCriticalSectionAndSpinCount(&cs, 0); return 1; }

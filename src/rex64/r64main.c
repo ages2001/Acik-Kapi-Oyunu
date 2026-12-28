@@ -70,15 +70,18 @@ void die(const char *f, ...)
 }
 
 /* ---- addresses ---- */
+BIG *r64_bigs;
 int add_window(u64 lo, u32 size, u32 host)
 {
-    if (r64_nwin == 64) return 0;
-    r64_win[r64_nwin].lo = lo; r64_win[r64_nwin].hi = lo + size; r64_win[r64_nwin].host = host; r64_nwin++; return 1;
+    int ok = 0; EnterCriticalSection(&r64_cs); if (r64_nwin < R64_MAXWIN) { ok = 1;
+    r64_win[r64_nwin].lo = lo; r64_win[r64_nwin].hi = lo + size; r64_win[r64_nwin].host = host; r64_nwin++; } LeaveCriticalSection(&r64_cs); return ok;
 }
+BIG *big_of(u64 v) { BIG *b; for (b = r64_bigs; b; b = b->next) if (v >= b->lo && v < b->hi) return b; return 0; }
 u32 h32(u64 v)
 {
     int i; if (!(u32)(v >> 32)) return (u32)v;
     for (i = 0; i < r64_nwin; i++) if (v >= r64_win[i].lo && v < r64_win[i].hi) return r64_win[i].host + (u32)(v - r64_win[i].lo);
+    if (big_of(v)) return (u32)v | 0x80000000u;                  /* reserved only: an address where nothing of this process can be */
     return (u32)v;
 }
 u64 g64(u32 p)
@@ -200,6 +203,7 @@ static void run(THR *t, u64 *ret)
         case EV_FAULT:
             if (fault(t, c)) break;
             if (r64_host && (c->code == 0xC0000096u || (c->code == 0xC0000005u && c->info[1] == ~0ull)) && priv_fast(c)) break;
+            if (c->code == 0x80000003u && r64_trace) { const char *q = (const char*)h32(c->r[RAX]); u32 k = 0; if (!IsBadReadPtr(q, 4)) while (k < 200 && !IsBadReadPtr(q + k, 1) && q[k] >= 32 && q[k] < 127) k++; if (k > 7) trace("RAX is a text: %s", q); }     /* (the reason, in programs of Mozilla) */
             if (!r64_host || c->code != 0xC0000005u || r64_trace > 1) trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
             if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); { u32 i, n = 0, sp = h32(c->r[RSP]); for (i = 0; i < 400 && n < 8 && !IsBadReadPtr((void*)(sp + 8 * i), 8); i++) { u64 v = *(u64*)(sp + 8 * i); if ((m = mod_byaddr(v)) != 0 && v - m->base > 0x1000) { trace("  [%x] %s + %x", 8 * i, m->name, (u32)(v - m->base)); n++; } } } }
             raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
@@ -329,10 +333,11 @@ static void look(void)
     a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
 }
 
+static int opt_list; int look_list(const WCHAR *path);
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
-    InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start();
+    InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start(); big_start();
     GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
     /* RetroExtender's other files: in the folder above (REX64\ is a folder of it), or here */
     { char k[MAX_PATH]; lstrcpyA(r64_rex, r64_dir); fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_dir); if (GetFileAttributesA(k) == 0xffffffff && i > 1) { for (i--; i && r64_rex[i - 1] != '\\'; i--) ; r64_rex[i] = 0; } }
@@ -346,9 +351,10 @@ void __cdecl r64_start(void)
         if ((p[1] | 32) == 'i') opt_flat = 1;                   /* the interpreter, also where the processor has long mode */
         else if ((p[1] | 32) == 's') ExitProcess(cpu_id() && long_mode() ? drv_service(1) ? 0 : 2 : 1);     /* /SETUP: 0 programs run on the processor, 1 it has no long mode, 2 no driver */
         else if ((p[1] | 32) == 'u') ExitProcess(!drv_service(2));                                          /* /UNSETUP */
+        else if ((p[1] | 32) == 'l') opt_list = 1;              /* the list of what it imports (r64look.c) */
         while (*p && *p != ' ') p++;
     }
-    if (!*p) die("usage: REX64 [/I] PROGRAM.EXE [arguments] - runs an x64 program on 32-bit Windows");
+    if (!*p) die("usage: REX64 [/I] PROGRAM.EXE [arguments] - runs an x64 program on 32-bit Windows; REX64 /L PROGRAM.EXE - lists what it imports");
     prog_cmd = p; q = prog_path;
     if (*p == '"') { for (p++; *p && *p != '"' && q < prog_path + MAX_PATH - 5; ) *q++ = *p++; } else while (*p && *p != ' ' && *p != '\t' && q < prog_path + MAX_PATH - 5) *q++ = *p++;
     *q = 0;
@@ -361,6 +367,7 @@ void __cdecl r64_start(void)
        program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXSHIM.DLL (error %d)", GetLastError()); }
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
+    if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
     if (!opt_flat) drv_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
@@ -371,7 +378,7 @@ void __cdecl r64_start(void)
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();
-    trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
+    trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }
     mod_thread(DLL_PROCESS_ATTACH);
