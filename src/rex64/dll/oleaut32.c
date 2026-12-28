@@ -122,4 +122,18 @@ EXP HRESULT WINAPI OleCreatePropertyFrame(HWND w, UINT x, UINT y, LPCOLESTR c, U
 static DWORD etls = ~0u;
 EXP HRESULT WINAPI SetErrorInfo(ULONG r, IErrorInfo *e) { IErrorInfo *o; if (etls == ~0u) return E_UNEXPECTED; o = TlsGetValue(etls); if (e) e->lpVtbl->AddRef(e); TlsSetValue(etls, e); if (o) o->lpVtbl->Release(o); return S_OK; }
 EXP HRESULT WINAPI GetErrorInfo(ULONG r, IErrorInfo **e) { if (!e || r) return E_INVALIDARG; *e = etls == ~0u ? 0 : TlsGetValue(etls); if (!*e) return S_FALSE; TlsSetValue(etls, 0); return S_OK; }
+EXP HRESULT WINAPI VariantCopyInd(VARIANT *d, VARIANTARG *s)   /* the value itself, not the pointer to it */
+{
+    VARIANT t; HRESULT r; u32 n; int k; if (!(s->vt & VT_BYREF)) return VariantCopy(d, s); if (!s->byref) return E_INVALIDARG;
+    if ((s->vt & VT_TYPEMASK) == VT_VARIANT && !(s->vt & VT_ARRAY)) { VARIANT *v = s->pvarVal; if ((v->vt & VT_TYPEMASK) == VT_VARIANT && (v->vt & VT_BYREF)) return E_INVALIDARG; if (v->vt & VT_BYREF) return VariantCopyInd(d, v); return VariantCopy(d, v); }
+    VariantInit(&t); t.vt = s->vt & ~VT_BYREF; if (t.vt & VT_ARRAY) n = 8; else n = vsize(t.vt); if (!n || (n > 8 && t.vt != VT_DECIMAL)) return DISP_E_BADVARTYPE;
+    if (t.vt == VT_DECIMAL) { t.decVal = *s->pdecVal; t.vt = VT_DECIMAL; } else for (k = 0; k < (int)n; k++) ((u8*)&t.llVal)[k] = ((u8*)s->byref)[k];
+    if (d == (VARIANT*)s) { VARIANT o; VariantInit(&o); r = VariantCopy(&o, &t); if (r >= 0) *d = o; return r; } return VariantCopy(d, &t);      /* (copies what it refers to) */
+}
+EXP HRESULT WINAPI DispGetParam(DISPPARAMS *p, UINT at, VARTYPE t, VARIANT *o, UINT *bad)
+{
+    UINT i, pos; HRESULT r; if (!p || !o) return E_INVALIDARG;
+    if (at < p->cArgs - p->cNamedArgs) pos = p->cArgs - at - 1; else { for (i = 0; i < p->cNamedArgs && p->rgdispidNamedArgs[i] != (DISPID)at; i++) ; if (i == p->cNamedArgs) return DISP_E_PARAMNOTFOUND; pos = i; }
+    if (bad) *bad = pos; if (!p->rgvarg) return E_INVALIDARG; VariantInit(o); r = VariantChangeType(o, &p->rgvarg[pos], 0, t); if (r >= 0 && bad) *bad = 0; return r;
+}
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) etls = TlsAlloc(); return 1; }

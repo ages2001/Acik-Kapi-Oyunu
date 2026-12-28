@@ -7,6 +7,7 @@
 ; $S fields: d w b q  4 2 1 8 bytes; p pointer or handle; s number of the size of a pointer; h module handle; c the size of the
 ;   structure itself; Fn W as above; Bnnn; nnn bytes
 $SA cpd
+$BLOB dp
 $SI cpppddddddddwwpppp
 $PI ppdd
 $MEMST cdssssss
@@ -319,7 +320,6 @@ MoveFileTransactedA !
 MoveFileTransactedW !
 OpenProcessToken llH
 OpenThreadToken lllH
-PrefetchVirtualMemory !
 QueryThreadpoolStackInformation !
 RegCreateKeyExA lplpll{<SA}Hp
 RegCreateKeyExW lplpll{<SA}Hp
@@ -543,7 +543,6 @@ LoadMenuW mp
 LoadAcceleratorsA mp
 LoadAcceleratorsW mp
 LoadStringA mlpl
-LoadStringW mlpl
 LoadImageA Mpllll
 LoadImageW Mpllll
 DialogBoxParamA mplWl
@@ -808,6 +807,10 @@ PrintDlgW !
 DllGetClassObject !
 [CRYPT32]
 * !
+CryptProtectData {<BLOB}p{<BLOB}00l{>BLOB}
+CryptUnprotectData {<BLOB}H{<BLOB}00l{>BLOB}
+CryptProtectMemory pll
+CryptUnprotectMemory pll
 [WINTRUST]
 * !
 [SENSAPI]

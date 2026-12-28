@@ -67,6 +67,15 @@ static u64 big_new(u64 a, u64 n)
     b->lo = lo; b->hi = lo + n; b->next = r64_bigs; r64_bigs = b; LeaveCriticalSection(&r64_cs); if (r64_trace) trace("%d MB reserved at %I (above 4 GB, real memory only for what is used)", (u32)(n >> 20), lo); return lo;
 no: LeaveCriticalSection(&r64_cs); xfree(b); return 0;
 }
+/* Committing again what is committed gives the pages the new protection - since Windows 2000.  NT 3.1 leaves the old one (measured with Firefox:
+   its JavaScript engine commits for code first, to be read and run only, then the same pages for writing, and fell writing there). */
+static void *commit(void *at, u32 n, u32 ty, u32 pr)
+{
+    static int old; void *p = VirtualAlloc(at, n, ty, pr); MEMORY_BASIC_INFORMATION m; u32 a, e; DWORD o; if (!old) old = (GetVersion() & 0xff) < 5 ? 1 : 2;
+    if (!p || old == 2 || (ty & MEM_RESERVE) || !(ty & MEM_COMMIT)) return p;
+    for (a = (u32)at & ~0xfffu, e = (u32)at + n; a < e && VirtualQuery((void*)a, &m, sizeof m); a = (u32)m.BaseAddress + m.RegionSize) if (m.State == MEM_COMMIT && m.Protect != pr) VirtualProtect((void*)a, (e < (u32)m.BaseAddress + m.RegionSize ? e : (u32)m.BaseAddress + m.RegionSize) - a, pr, &o);
+    return p;
+}
 /* the same call for every piece of [a, a + n); what: 0 commit, 1 decommit, 2 protect */
 static BOOL big_do(BIG *b, u64 a, u64 n, int what, u32 pr, DWORD *was)
 {
@@ -74,7 +83,7 @@ static BOOL big_do(BIG *b, u64 a, u64 n, int what, u32 pr, DWORD *was)
     while (a < e) {
         u64 z = b->lo + ((a - b->lo) & ~(MB - 1)) + MB; u32 h, k; DWORD o = 0; BOOL r; if (z > e) z = e; k = (u32)(z - a); h = big_piece(b, a, what == 0);
         if (!h) { if (what == 1) { a = z; continue; } SetLastError(what ? ERROR_INVALID_ADDRESS : ERROR_NOT_ENOUGH_MEMORY); LeaveCriticalSection(&big_cs); return 0; }
-        r = what == 0 ? VirtualAlloc((void*)h, k, MEM_COMMIT, pr) != 0 : what == 1 ? VirtualFree((void*)h, k, MEM_DECOMMIT) : VirtualProtect((void*)h, k, pr, &o); if (!r) { LeaveCriticalSection(&big_cs); return 0; }
+        r = what == 0 ? commit((void*)h, k, MEM_COMMIT, pr) != 0 : what == 1 ? VirtualFree((void*)h, k, MEM_DECOMMIT) : VirtualProtect((void*)h, k, pr, &o); if (!r) { LeaveCriticalSection(&big_cs); return 0; }
         if (first && was) *was = o; first = 0; a = z; }
     LeaveCriticalSection(&big_cs); return 1;
 }
@@ -106,13 +115,16 @@ SYS(VirtualAlloc)
     }
     if (ty == MEM_COMMIT && !a) ty |= MEM_RESERVE;
     if (a && (s32)h < 0) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
-    p = VirtualAlloc((void*)h, (u32)n, ty, pr);
+    p = commit((void*)h, (u32)n, ty, pr);
     if (!p && ty == MEM_RESERVE && !a && n >= 0x1000000) { u64 r = big_new(0, n); if (r) { RET(r); return; } SetLastError(ERROR_NOT_ENOUGH_MEMORY); }
     if (!p) LE(GetLastError());
     if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
     RET(g64((u32)p));
 }
 SYS(VirtualAllocEx) { u64 s[4]; int i; if ((u32)ARG(c, 0) != 0xffffffffu) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } for (i = 0; i < 4; i++) s[i] = ARG(c, i + 1); c->r[RCX] = s[0]; c->r[RDX] = s[1]; c->r[R8] = s[2]; c->r[R9] = s[3]; sys_VirtualAlloc(c); }
+/* A hint, says its description: Windows may bring the pages in ahead, nothing else changes.  Without it Firefox reads its 182 MB library once
+   from end to end before it loads it (on NT 3.1 minutes) */
+SYS(PrefetchVirtualMemory) { if ((u32)ARG(c, 0) != 0xffffffffu || !ARG(c, 1) || !ARG(c, 2) || ARG(c, 3)) { LE(ERROR_INVALID_PARAMETER); RET(0); } else RET(1); }
 SYS(VirtualFree)
 {
     { u64 at = ARG(c, 0), n = ARG(c, 1); BIG *b = (u32)(at >> 32) ? big_of(at) : 0; if (b) { BOOL r = (u32)ARG(c, 2) == MEM_RELEASE ? at == b->lo && !n && big_free(b) : big_do(b, at, n ? n : b->hi - at, 1, 0, 0); if (!r) LE((u32)ARG(c, 2) == MEM_RELEASE ? ERROR_INVALID_ADDRESS : GetLastError()); RET(r); return; } }

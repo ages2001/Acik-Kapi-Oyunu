@@ -74,7 +74,8 @@ static void undo_iniext(char *rec)
     if (!split3(rec, &ext, &exe, &prev)) return;
     GetProfileStringA("Extensions", ext, "", cur, sizeof cur);
     if (rexl_strnicmp(cur, exe, lstrlenA(exe)) == 0)
-        WriteProfileStringA("Extensions", ext, *prev ? prev : NULL);
+        /* (a Setup run over an older one, before 28 Dec 2026, took RetroExtender itself for the program before it) */
+        WriteProfileStringA("Extensions", ext, *prev && rexl_strnicmp(prev, exe, lstrlenA(exe)) ? prev : NULL);
 }
 
 /* tell Explorer the associations changed (shell32 4.0+, loaded on demand) */
@@ -89,21 +90,41 @@ static void notify_assoc(void)
     }
 }
 
-/* a folder of copies RetroExtender made in its own install folder: gone with it */
-static void drop_copies(const char *dir)
+/* A folder of copies RetroExtender made in its own install folder: gone with it, and the folders in it.  own 0: everything.
+ * own 1 (CD\\number: programs that cannot be prepared where they are, on a CD): the copies of programs and what belongs to
+ * them; what such a program wrote beside itself is the user's and stays, with its folder. */
+static void drop_copies(const char *dir, int own)
 {
-    char pat[MAX_PATH], f[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h;
-    rex_path_join(dir, "*.*", pat, MAX_PATH);
-    h = FindFirstFileA(pat, &fd);
-    if (h != INVALID_HANDLE_VALUE) {
+    static const char *const mine[] = { ".EXE", ".DLL", ".OCX", ".DRV", ".CPL", ".AX", ".RXP", ".COM", ".SCR", ".MANIFEST" };
+    char pat[MAX_PATH], f[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int i, again; const char *e;
+    if (lstrlenA(dir) > MAX_PATH - 16) return;
+    do {                                                      /* (NT 3.x: a folder inside is not removed while this one is being searched) */
+        again = 0;
+        rex_path_join(dir, "*.*", pat, MAX_PATH);
+        h = FindFirstFileA(pat, &fd);
+        if (h == INVALID_HANDLE_VALUE) break;
         do {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            if (!lstrcmpA(fd.cFileName, ".") || !lstrcmpA(fd.cFileName, "..") || lstrlenA(dir) + lstrlenA(fd.cFileName) > MAX_PATH - 2) continue;
             rex_path_join(dir, fd.cFileName, f, MAX_PATH);
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                FindClose(h); h = INVALID_HANDLE_VALUE;
+                drop_copies(f, own && lstrcmpiA(fd.cFileName, "_REX"));
+                if (GetFileAttributesA(f) == 0xFFFFFFFFUL) { again = 1; break; }
+                /* it stays: the others are looked for after it */
+                h = FindFirstFileA(pat, &fd); if (h == INVALID_HANDLE_VALUE) break;
+                while (lstrcmpiA(fd.cFileName, rex_basename(f)) && FindNextFileA(h, &fd)) ;
+                continue;
+            }
+            e = strrchr(fd.cFileName, '.');
+            if (own && lstrcmpiA(fd.cFileName, "HOME.TXT")) {
+                for (i = 0; e && i < (int)(sizeof mine / sizeof mine[0]) && lstrcmpiA(e, mine[i]); i++) ;
+                if (!e || i == (int)(sizeof mine / sizeof mine[0])) continue;
+            }
             SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
             DeleteFileA(f);
         } while (FindNextFileA(h, &fd));
-        FindClose(h);
-    }
+        if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    } while (again);
     RemoveDirectoryA(dir);
 }
 
@@ -286,12 +307,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* RetroExtender itself: the prepared copies REXLDR made beside it (SHADOW\,
      * the DLLs of its Windows Installer in MSI\, its store of patched runtime DLLs) are in no log */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) {
-        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ROSRT\\_REX", "RT\\_REX", "RT", "RUND\\_REX", "RUND", "ICONS", "_REX" };
+        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ROSRT\\_REX", "RT\\_REX", "RT", "RUND\\_REX", "RUND", "ICONS", "CMD", "ORIG", "_REX" };
         char d[MAX_PATH], s2[MAX_PATH]; int j;
         rex_dirname(files[i], d, MAX_PATH);
-        for (j = 0; j < (int)(sizeof sub / sizeof sub[0]); j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2); }
+        for (j = 0; j < (int)(sizeof sub / sizeof sub[0]); j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2, 0); }
+        rex_path_join(d, "CD", s2, MAX_PATH); drop_copies(s2, 1);
+        rex_path_join(d, "REXPREP.TXT", s2, MAX_PATH); DeleteFileA(s2);
     }
 
+    DeleteFileA(logpath);                                  /* (this program's own list) */
     /* directories: try now; schedule leftover (incl. this exe) for reboot */
     for (i=nd-1;i>=0;i--) {
         if (!RemoveDirectoryA(dirs[i])) {

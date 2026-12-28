@@ -31,6 +31,7 @@
 #include "rexdlls.h"
 #include "rexordmap.h"
 #include "rexosver.h"
+#include "rexbat.h"
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
@@ -2880,7 +2881,7 @@ static BOOL cp_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATT
 {   /* NT 3.1 FAT: long names in their short form, a command line of any length (as in the W form below) */
     int cap = cmd ? lstrlenA(cmd) + 4096 : 1; char *b, *x = NULL; BOOL ok; DWORD e;
     if (!app && cmd && noprog(NULL, cmd)) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (follow_on() && (GetVersion() & 0x800000FFUL) != 4) {               /* CMD.EXE, .CMD, .BAT (shell_line; NT 4.0 and later have what is needed) */
+    if (follow_on()) {                               /* CMD.EXE, .CMD, .BAT (shell_line) */
         WCHAR wa[MAX_PATH]; int n = cmd ? lstrlenA(cmd) + 1 : 1; LPWSTR wc = (LPWSTR)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n * sizeof(WCHAR)), l = NULL;
         if (wc && (!app || MultiByteToWideChar(CP_ACP, 0, app, -1, wa, MAX_PATH)) && (!cmd || MultiByteToWideChar(CP_ACP, 0, cmd, -1, wc, n))) l = shell_line(app ? wa : NULL, cmd ? wc : NULL);
         if (l) { n = WideCharToMultiByte(CP_ACP, 0, l, -1, NULL, 0, NULL, NULL); x = (char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)n + 1); if (x && !WideCharToMultiByte(CP_ACP, 0, l, -1, x, n, NULL, NULL)) { HeapFree(GetProcessHeap(), 0, x); x = NULL; } HeapFree(GetProcessHeap(), 0, l); }
@@ -3525,11 +3526,36 @@ static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd)          /* the command line th
  * today do nothing there or worse (the updater of Google Chrome removes itself with one, npm starts everything through
  * them); 95, 98 and ME have no CMD.EXE at all.  A program that starts it gets RetroExtender's instead, CMD\RXCMD.EXE
  * (Wine's, tools/mkwine.sh prog_cmd), and so does one that starts a .CMD or .BAT file by itself.  It knows the long names,
- * so the command line stays as it is.  REX_CMD=0: the system's.  NULL: something else; else from the process heap */
+ * so the command line stays as it is.  CMD.EXE of NT 4.0 lacks less: only a script with something it does not know goes that
+ * way there (newer_script).  REX_CMD=0: the system's.  NULL: something else; else from the process heap */
+/* Windows NT 4.0: is it a batch file, by itself or behind CMD /C, that its CMD.EXE does not know all of (rexbat.h)? */
+static int newer_script(LPCWSTR app, LPCWSTR cmd)
+{
+    char a[MAX_PATH], c[1024], f[MAX_PATH]; int n, i; LPCWSTR p; DWORD e = GetLastError(); int r = 0;
+    a[0] = c[0] = 0;
+    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
+    if (cmd) cmd_head(cmd, c, sizeof c);
+    if (child_exe_a(app ? a : NULL, c, f) && (n = lstrlenA(f)) > 4) {
+        if (!lstrcmpiA(f + n - 4, ".cmd") || !lstrcmpiA(f + n - 4, ".bat")) r = bat_newer(f);
+        else if (cmd && n > 8 && !lstrcmpiA(f + n - 8, "\\cmd.exe")) {
+            for (p = behind_name(cmd); *p == ' ' || *p == '\t'; p++) ;
+            while (*p == '/' && p[1] && (p[1] | 32) != 'c' && (p[1] | 32) != 'k') { p += 2; while (*p && *p != ' ' && *p != '\t' && *p != '/') p++; while (*p == ' ' || *p == '\t') p++; }
+            if (*p == '/' && p[1]) {
+                p += 2; while (*p == ' ' || *p == '\t') p++;
+                while (*p == '"' && p[1] == '"') p++;                 /* cmd /c ""file" arguments" */
+                i = WideCharToMultiByte(CP_ACP, 0, p, -1, c, sizeof c, NULL, NULL); if (!i) c[0] = 0;
+                if (c[0] && child_exe_a(NULL, c, f) && (n = lstrlenA(f)) > 4 && (!lstrcmpiA(f + n - 4, ".cmd") || !lstrcmpiA(f + n - 4, ".bat"))) r = bat_newer(f);
+            }
+        }
+    }
+    SetLastError(e);
+    return r;
+}
 static LPWSTR shell_line(LPCWSTR app, LPCWSTR cmd)
 {
     DWORD v = GetVersion(), e = GetLastError(); WCHAR n[MAX_PATH], w[MAX_PATH]; char x[MAX_PATH], o[8]; LPCWSTR p, rest; LPWSTR r; int i = 0, k, kind = 0, w9 = (v & 0x80000000UL) != 0;
-    if ((!w9 && LOBYTE(LOWORD(v)) != 3) || !follow_on()) return NULL;
+    if ((!w9 && LOBYTE(LOWORD(v)) > 4) || !follow_on()) return NULL;
+    if (!w9 && LOBYTE(LOWORD(v)) == 4 && !newer_script(app, cmd)) return NULL;       /* NT 4.0: only what its own does not know */
     p = app ? app : cmd; if (!p) return NULL;
     if (app) while (*p && i < MAX_PATH - 1) n[i++] = *p++;
     else {

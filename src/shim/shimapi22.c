@@ -698,7 +698,9 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
     sv = erase22(m, w);
     if (paint22(h, m, w, l, 1, &r)) { if (sv) RestoreDC((HDC)w, sv); return r; }
-    r = SendMessageW(h, m, w, l);
+    /* STM_SETIMAGE, STM_GETIMAGE and the button's two, sent wide to a procedure that is not: NT 3.51 does not know them on that way
+     * and hands over 0 for the picture (measured: the pages of Windows Installer stayed white).  There is no text in them */
+    r = (m == 0x0172 || m == 0x0173 || m == 0x00F6 || m == 0x00F7) && !IsWindowUnicode(h) ? SendMessageA(h, m, w, l) : SendMessageW(h, m, w, l);
     if (sv) RestoreDC((HDC)w, sv);
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editlow(h, m, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;
