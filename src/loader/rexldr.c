@@ -1841,6 +1841,12 @@ static void old_mode(const char *exe, const char *prof)
     GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, prof);
     if (!lstrcmpiA(md, "WIN7") && before_seven(am = asked_mode(exe))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
 }
+/* The profile of the program that started this REXLDR, noted before anything else: a runtime DLL that is loaded to be looked at
+ * can bring REXCORE into this process, and that one set REX_PROFILE to REXLDR's own profile, "CompatMode=none" (written by
+ * REXSETUP).  The first program prepared after an update of RetroExtender got that, and what it started: Chrome's setup.exe
+ * was told Windows NT 3.10 and refused. */
+static char g_starter[MAX_PATH];
+static void note_starter(void) { DWORD n = GetEnvironmentVariableA("REX_PROFILE", g_starter, MAX_PATH); if (!n || n >= MAX_PATH) g_starter[0] = 0; }
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40]; int known;
@@ -1854,7 +1860,8 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     known_get(app, key, te, sizeof te);
     if (te[0] && lstrlenA(env) + lstrlenA(te) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, te); }
     par[0] = 0;
-    if (GetEnvironmentVariableA("REX_PROFILE", par, MAX_PATH) <= 0 || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
+    rex_strlcpy(par, g_starter, MAX_PATH);
+    if (!par[0] || GetFileAttributesA(par) == 0xFFFFFFFF || !rex_stricmp(par, prof)) par[0] = 0;
     if (!mode[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", mode, sizeof mode, par);
     /* a program that needs a newer Windows than the one its starter is told of: no Windows starts it there, so it is
      * told of its own (Chrome's installer is an unpacker for any Windows, and the setup.exe within asks for 10.0) */
@@ -3554,7 +3561,7 @@ static DWORD rex64_run(const char *self, const char *instdir, const char *target
     lstrcpyA(cmd, "\""); lstrcatA(cmd, d); lstrcatA(cmd, "\" \""); lstrcatA(cmd, target); lstrcatA(cmd, "\""); if (args && *args) { lstrcatA(cmd, " "); lstrcatA(cmd, args); }
     rex_strlcpy(own, instdir, MAX_PATH); k = lstrlenA(own); if (k > 3 && own[k - 1] == '\\') own[k - 1] = 0;
     if (!nested && GetCurrentDirectoryA(MAX_PATH, cur) && !lstrcmpiA(cur, own) && targdir[0]) SetCurrentDirectoryA(targdir);     /* (as for every program, see WinMain) */
-    SetEnvironmentVariableA("REX_LDR", self); SetEnvironmentVariableA("REX_PROFILE", NULL);
+    SetEnvironmentVariableA("REX_LDR", self); SetEnvironmentVariableA("REX_PROFILE", NULL); g_starter[0] = 0;
     ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
 #ifdef REX_CONSOLE
     if (con) { SetConsoleCtrlHandler(ctrl_c, TRUE); inh = 1; } else
@@ -3619,6 +3626,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
+    note_starter();
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
     rex_dirname(self, instdir, MAX_PATH);
@@ -4003,7 +4011,7 @@ shell_ready:
          * program, else the defaults (make_profile).  The programs this one
          * starts inherit the profile (REX_PROFILE), an installer's real
          * setup included. */
-        SetEnvironmentVariableA("REX_PROFILE", NULL);
+        SetEnvironmentVariableA("REX_PROFILE", NULL); g_starter[0] = 0;
         make_profile(instdir, target, profile, rex_detect_tier());
     } else {
         old_mode(target, profile);
@@ -4112,7 +4120,7 @@ launch:
     SetEnvironmentVariableA("REX_LDR", self);
 
     /* environment + launch */
-    SetEnvironmentVariableA("REX_PROFILE", profile);
+    SetEnvironmentVariableA("REX_PROFILE", profile); rex_strlcpy(g_starter, profile, MAX_PATH);
     if (args && *args) wsprintfA(cmd, "\"%s\" %s", inplace == 2 ? target : twin, args);
     else               wsprintfA(cmd, "\"%s\" ", inplace == 2 ? target : twin);     /* the blank: as Explorer starts a program ("%1" %*). PopCap's trial games look
                                                                                     * for it behind the name, and passed the quotation mark on without it */
