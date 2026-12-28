@@ -324,6 +324,9 @@ void __cdecl r64_start(void)
     if (!cpu_id()) die("this processor has no CPUID instruction (a Pentium or later is needed)");
     /* RetroExtender itself for the 32-bit side: REXCORE replaces this program's own GetProcAddress, so everything the 64-bit
        DLLs ask for comes from REXSHIM / REXUNI where this Windows has it not, or not right */
+    /* (REXSHIM first: REXCORE asks for it by its name alone, which Windows finds only when it is loaded already or beside this
+       program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
+    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXSHIM.DLL (error %d)", GetLastError()); }
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (!opt_flat) drv_start();
     make_peb();
