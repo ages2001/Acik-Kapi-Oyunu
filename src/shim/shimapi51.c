@@ -877,6 +877,31 @@ static HRESULT WINAPI f_load(void *t, LPCWSTR file, DWORD mode)
     if (hr == S_OK) wcpy51(o->file, file, MAX_PATH);
     return hr;
 }
+/* A setup may make its links before it copies the programs: Program Manager takes the picture when the item is made and kept a general one
+ * (Inside Out Networks' drivers 4.04 / 4.06 on NT 3.51; Explorer reads the icon when it shows it).  A thread waits for the file and makes
+ * the item once more. */
+typedef struct { L51 o; WCHAR file[MAX_PATH]; const WCHAR *want; } LATE51;
+static volatile LONG g_late51;
+static DWORD WINAPI late51(LPVOID v)
+{
+    LATE51 *l = (LATE51 *)v; int i, stable = 0;
+    for (i = 0; i < 600 && stable < 3; i++) { Sleep(1000); stable = rex_GetFileAttributesW(l->want) != 0xFFFFFFFFUL ? stable + 1 : 0; }
+    if (stable >= 3 && rex_GetFileAttributesW(l->file) != 0xFFFFFFFFUL) progman51(&l->o, l->file);       /* (the link may be gone again) */
+    HeapFree(GetProcessHeap(), 0, l); InterlockedDecrement((LONG *)&g_late51);
+    return 0;
+}
+static void later51(const L51 *o, const WCHAR *file)
+{
+    LATE51 *l; HANDLE t; DWORD id; const WCHAR *w = o->icon[0] ? o->icon : o->path; DWORD e = GetLastError();
+    if (is9x51() || !w[0] || w[1] != ':' || rex_GetFileAttributesW(w) != 0xFFFFFFFFUL || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder") || g_late51 >= 16) { SetLastError(e); return; }
+    l = (LATE51 *)HeapAlloc(GetProcessHeap(), 0, sizeof *l); if (!l) return;
+    l->o = *o; l->want = l->o.icon[0] ? l->o.icon : l->o.path; wcpy51(l->file, file, MAX_PATH);
+    InterlockedIncrement((LONG *)&g_late51);
+    t = CreateThread(NULL, 65536, late51, l, 0, &id);
+    if (t) CloseHandle(t); else { InterlockedDecrement((LONG *)&g_late51); HeapFree(GetProcessHeap(), 0, l); }
+    rexsh_trace("shell link: its file is not there yet, the item is made again when it is", "", 0, 0);
+    SetLastError(e);
+}
 static HRESULT WINAPI f_save(void *t, LPCWSTR file, BOOL remember)
 {
     L51 *o = FROMF(t); HRESULT hr;
@@ -899,7 +924,7 @@ static HRESULT WINAPI f_save(void *t, LPCWSTR file, BOOL remember)
     }
     if (hr != S_OK) { rexsh_trace("shell link: save failed", "", (DWORD)hr, 0); return hr; }
     if (remember) { wcpy51(o->file, file, MAX_PATH); o->dirty = 0; }
-    progman51(o, file);
+    progman51(o, file); later51(o, file);
     return S_OK;
 }
 static HRESULT WINAPI f_done(void *t, LPCWSTR file) { (void)t; (void)file; return S_OK; }
