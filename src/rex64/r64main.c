@@ -386,6 +386,8 @@ void __cdecl r64_start(void)
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();
+    /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
+    if ((GetVersion() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }

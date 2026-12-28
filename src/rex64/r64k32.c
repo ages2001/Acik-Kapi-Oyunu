@@ -453,3 +453,27 @@ SYS(timeSetEvent)                                               /* (delay, exact
     static u32 (WINAPI *f)(u32, u32, u32, u32, u32); u32 k = (u32)ARG(c, 4); if (!f) f = (void*)GetProcAddress(LoadLibraryA("WINMM.DLL"), "timeSetEvent"); if (!f) { RET(0); return; }
     RET(f((u32)ARG(c, 0), (u32)ARG(c, 1), k & 0x30 ? A32(2) : cb_make(ARG(c, 2), 5), A32(3), k));
 }
+
+/* A view of an x64 program file as an image (SEC_IMAGE; Notepad++ looks at its plug-ins so): the kernels before Windows 2000 refuse the file.
+   A section of its own then, with the parts of the file where the header puts them */
+static HANDLE image64(HANDLE f)
+{
+    u8 hd[0x1000], *o, *s, *d; u32 pe, n, i, size, hs, at = SetFilePointer(f, 0, 0, FILE_CURRENT); DWORD k = 0; HANDLE m = 0; int ok; xset(hd, 0, sizeof hd); SetFilePointer(f, 0, 0, FILE_BEGIN);
+    ok = ReadFile(f, hd, sizeof hd, &k, 0) && k >= 0x200 && *(u16*)hd == 0x5A4D && (pe = *(u32*)(hd + 0x3C)) <= 0xC00 && *(u32*)(hd + pe) == 0x4550 && *(u16*)(hd + pe + 4) == 0x8664;
+    if (ok) {
+        o = hd + pe + 24; size = *(u32*)(o + 56); hs = *(u32*)(o + 60); n = *(u16*)(hd + pe + 6); s = o + *(u16*)(hd + pe + 20);
+        if (size && size < 0x40000000 && hs <= size && (u32)(s - hd) + 40 * n <= sizeof hd && (m = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, size, 0)) != 0) {
+            d = MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0); ok = d != 0; if (d) { SetFilePointer(f, 0, 0, FILE_BEGIN); ok = ReadFile(f, d, hs, &k, 0) && k == hs;
+                for (i = 0; ok && i < n; i++, s += 40) { u32 v = *(u32*)(s + 8), r = *(u32*)(s + 16), va = *(u32*)(s + 12), fo = *(u32*)(s + 20); if (!v) v = r; if (va >= size || v > size - va) { ok = 0; break; } if (r > v) r = v; if (r && fo) { SetFilePointer(f, fo, 0, FILE_BEGIN); ok = ReadFile(f, d + va, r, &k, 0) && k == r; } }
+                UnmapViewOfFile(d); }
+            if (!ok) { CloseHandle(m); m = 0; } } }
+    SetFilePointer(f, at, 0, FILE_BEGIN); return m;
+}
+static void mapping(CPU *c, API *a)
+{
+    u32 pr = (u32)ARG(c, 2); HANDLE f = (HANDLE)A32(0), h; if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "KERNEL32.DLL")) break; a->dll = i; }
+    generic(c, a); if (c->r[RAX] || !(pr & 0x1000000) || (GetVersion() & 0xff) >= 5 || TEB64(thr_cur(), 0x68, u32) != ERROR_BAD_EXE_FORMAT || f == INVALID_HANDLE_VALUE) return;
+    if ((h = image64(f)) != 0) { trace("CreateFileMapping: an x64 image, by its parts"); LE(0); RET((u32)h); }
+}
+SYS(CreateFileMappingA) { static API a = { "CreateFileMappingA", "l{<SA}lllp" }; mapping(c, &a); }
+SYS(CreateFileMappingW) { static API a = { "CreateFileMappingW", "l{<SA}lllp" }; mapping(c, &a); }

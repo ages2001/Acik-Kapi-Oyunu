@@ -265,6 +265,20 @@ bad2: VirtualFree(h, 0, MEM_RELEASE);
 bad: if (f) CloseHandle(f); return 0;
 }
 
+/* An x64 file opened for its resources only, on a Windows whose loader refuses it (before 2000; NT 3.1 even with a box): its sections in memory, nothing of it runs */
+static MOD *mod_data(const WCHAR *name, const char *up)
+{
+    WCHAR path[MAX_PATH]; u8 hd[0x1000], *o, *s, *h = 0; u32 pe, n, i, size, hs; DWORD k; HANDLE f; MOD *m, **q; if (!locate(name, up, 0, path)) return 0;
+    f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) return 0; xset(hd, 0, sizeof hd);
+    if (!ReadFile(f, hd, sizeof hd, &k, 0) || k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550 || W16(hd + pe + 4) != 0x8664) goto bad;
+    o = hd + pe + 24; size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6); if (!size || size >= 0x40000000 || hs > size || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) goto bad;
+    h = VirtualAlloc(0, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); if (!h || !rd(f, 0, h, hs)) goto bad; s = o + W16(hd + pe + 20);
+    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) goto bad; if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) goto bad; }
+    CloseHandle(f); m = xalloc(sizeof *m); if (!m) { VirtualFree(h, 0, MEM_RELEASE); return 0; } xcpy(m->path, path, 2 * wlen(path) + 2); m->host = (u32)h; m->size = size; m->refs = 1; m->base = (u32)h; m->tlsidx = -1; m->nothread = 1;      /* (without a name: GetModuleHandle does not find it) */
+    EnterCriticalSection(&r64_cs); for (q = &r64_mods; *q; q = &(*q)->next) ; *q = m; LeaveCriticalSection(&r64_cs); trace("%S at %I, for its resources", path, m->base); return m;
+bad: if (h) VirtualFree(h, 0, MEM_RELEASE); CloseHandle(f); return 0;
+}
+
 /* ---- the functions of KERNEL32 about modules ---- */
 void lasterr(u32 e) { TEB64(thr_cur(), 0x68, u32) = e; }
 static void load(CPU *c, const WCHAR *w, u32 fl)
@@ -272,8 +286,9 @@ static void load(CPU *c, const WCHAR *w, u32 fl)
     int err = 0; MOD *m;
     if (!w || !*w) { lasterr(ERROR_INVALID_PARAMETER); RET(0); return; }
     if (fl & (LOAD_LIBRARY_AS_DATAFILE | 0x20 | 0x40)) {         /* for its resources only: any image, Windows does it */
-        HMODULE h; char up[64]; upname(up, w); m = mod_find(up); if (m) { RET(m->base); return; }
-        h = LoadLibraryExW(w, 0, LOAD_LIBRARY_AS_DATAFILE); if (!h) lasterr(GetLastError()); RET((u32)h); return; }
+        HMODULE h; u32 k; char up[64]; upname(up, w); m = mod_find(up); if (m) { RET(m->base); return; }
+        if ((GetVersion() & 0xff) < 5 && (m = mod_data(w, up)) != 0) { RET(m->base); return; }
+        { UINT em = SetErrorMode(1); SetErrorMode(em | 1); h = LoadLibraryExW(w, 0, LOAD_LIBRARY_AS_DATAFILE); k = GetLastError(); SetErrorMode(em); } if (!h) lasterr(k); RET((u32)h); return; }
     m = mod_load(w, 0, &err); if (!m) { trace("LoadLibrary(%S): error %d", w, err); lasterr(err); RET(0); } else RET(m->base);
 }
 static void loada(CPU *c, const char *a, u32 fl) { WCHAR w[MAX_PATH]; if (!a) { load(c, 0, 0); return; } MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH); load(c, w, fl); }

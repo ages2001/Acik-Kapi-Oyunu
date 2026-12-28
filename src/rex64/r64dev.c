@@ -143,15 +143,25 @@ static u32 control(const WCHAR *svc, u32 op, u64 *info, u32 *pid) /* asks the ho
     WCHAR p[300]; HANDLE h; DVREQ q; DVREP r; u32 st = 1; p[0] = 0; wcat(p, DV_CTRL); up(p, svc, 280); h = knock(p, GENERIC_READ | GENERIC_WRITE); if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_ACCESS_DENIED ? 0xC0000022u : 1;
     xset(&q, 0, sizeof q); q.magic = DV_MAGIC; q.op = op; if (wr(h, &q, sizeof q) && rd(h, &r, sizeof r)) { st = r.status; *info = r.info; *pid = r.pad; } CloseHandle(h); return st;
 }
+/* NT 3.1 gives administrators no right to load drivers; RetroExtender asks the user once for each program (REXSHIM).  His No holds here too, although
+   the host could do without that right.  1: go on */
+extern HMODULE r64_shim(void);
+static int allowed(void)
+{
+    BOOL (WINAPI *adj)(HANDLE, BOOL, void*, DWORD, void*, DWORD*); HANDLE t; struct { DWORD n; LUID l; DWORD a; } p; BOOL r; DWORD e; if ((GetVersion() & 0xffff) != 0x0A03 || !r64_shim()) return 1;
+    adj = (void*)GetProcAddress(r64_shim(), "AdjustTokenPrivileges"); if (!adj || !OpenProcessToken(GetCurrentProcess(), 0x28, &t)) return 1; p.n = 1; p.l.LowPart = 10; p.l.HighPart = 0; p.a = 2; r = adj(t, FALSE, &p, 0, 0, 0); e = GetLastError(); CloseHandle(t); return r && e == 0;
+}
 static u32 start_host(const WCHAR *svc, const WCHAR *file)      /* 0: the driver runs; else the error */
 {
-    WCHAR *line = xalloc(4096), *a; char ev[40]; HANDLE h[2]; STARTUPINFOW si; PROCESS_INFORMATION pi; u64 i; u32 pid; DWORD w, e; static LONG no;
+    WCHAR *line = xalloc(4096), *a, app[MAX_PATH + 16];        /* (the program by its name: NT 3.1 does not find one that stands in quotes) */ char ev[40]; HANDLE h[2]; STARTUPINFOW si; PROCESS_INFORMATION pi; u64 i; u32 pid; DWORD w, e; static LONG no;
     BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateProcessW");      /* Windows' own: RetroExtender's looks after the window of the new program, and this one has none */
     if (!create) create = k32("CreateProcessW"); SetEnvironmentVariableA("REX_PAR", 0);
     if (!control(svc, DV_QUERY, &i, &pid)) { xfree(line); return ERROR_SERVICE_ALREADY_RUNNING; }
+    if (!allowed()) { trace("DRIVER %S: the user does not allow this program a driver, or the account has no right to", svc); xfree(line); return ERROR_ACCESS_DENIED; }
     fmt(ev, 40, "REX64R%x-%x", GetCurrentProcessId(), InterlockedIncrement(&no)); h[0] = CreateEventA(0, 1, 0, ev); { char d[MAX_PATH + 40]; fmt(d, sizeof d, "\"%sREX64W.EXE\"%s \"%sSYSTEM64\\REX64DRV.EXE\" \"", r64_dir, r64_direct ? "" : " /I", r64_dir); for (a = line, w = 0; d[w]; w++) *a++ = (u8)d[w]; *a = 0; }
+    { char d[MAX_PATH + 16]; fmt(d, sizeof d, "%sREX64W.EXE", r64_dir); for (w = 0; d[w]; w++) app[w] = (u8)d[w]; app[w] = 0; }
     wcat(line, svc); wcat(line, L"\" \""); wcat(line, file); wcat(line, L"\" "); a = line + wlen(line); for (w = 0; ev[w]; w++) *a++ = (u8)ev[w]; *a = 0;
-    xset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; if (!create || !create(0, line, 0, 0, FALSE, CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS, 0, 0, &si, &pi)) { e = GetLastError(); trace("the driver host was not started (error %d)", e); CloseHandle(h[0]); xfree(line); return e; }
+    xset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; if (!create || !create(app, line, 0, 0, FALSE, CREATE_NEW_PROCESS_GROUP | DETACHED_PROCESS, 0, 0, &si, &pi)) { e = GetLastError(); trace("the driver host was not started (error %d)", e); CloseHandle(h[0]); xfree(line); return e; }
     h[1] = pi.hProcess; w = WaitForMultipleObjects(2, h, FALSE, 60000); e = 0;
     if (w == WAIT_OBJECT_0 + 1) { GetExitCodeProcess(h[1], &e); trace("DRIVER %S: the host has ended (%x)", svc, e); e = e ? dos_err(e) : ERROR_GEN_FAILURE; if (e == ERROR_MR_MID_NOT_FOUND) e = ERROR_GEN_FAILURE; } else if (w != WAIT_OBJECT_0) { e = ERROR_SERVICE_REQUEST_TIMEOUT; trace("DRIVER %S: no answer after 60 seconds", svc); TerminateProcess(h[1], 1); }
     CloseHandle(h[0]); CloseHandle(h[1]); CloseHandle(pi.hThread); xfree(line); return e;
