@@ -680,11 +680,23 @@ REXAPI DWORD WINAPI rex_GetShortPathNameA(LPCSTR l, LPSTR s, DWORD n);
 /* Program Manager comes to the front when a group is shown (measured on NT
  * 3.1: it covered the last page of Winamp's and of Pale Moon's setup).  What
  * was in front before - the setup program - goes there again. */
-static HWND front51(void) { return GetForegroundWindow(); }
-static void back51(HWND was)
+static HWND g_front51; static DWORD g_front51t;
+static int isprogman51(HWND h) { char c[40]; return h && GetClassNameA(h, c, sizeof c) && !lstrcmpiA(c, "Progman"); }
+static HWND front51(void)            /* several items one after the other: Program Manager may still be in front from the one before */
 {
-    char c[40]; HWND now = GetForegroundWindow();
-    if (was && now != was && IsWindow(was) && IsWindowVisible(was) && now && GetClassNameA(now, c, sizeof c) && !lstrcmpiA(c, "Progman")) SetForegroundWindow(was);
+    HWND h = GetForegroundWindow();
+    if (isprogman51(h) && g_front51 && GetTickCount() - g_front51t < 10000 && IsWindow(g_front51)) return g_front51;
+    return h;
+}
+static void back51(HWND was)         /* it comes to the front by itself, sometimes only after its answer (Python's uninstaller on NT 3.51 went on behind it) */
+{
+    HWND now; int i;
+    if (!was || isprogman51(was) || !IsWindow(was) || !IsWindowVisible(was)) return;
+    g_front51 = was; g_front51t = GetTickCount();
+    for (i = 0; i < 8; i++, Sleep(25)) {
+        now = GetForegroundWindow();
+        if (now != was && isprogman51(now)) { SetForegroundWindow(was); break; }
+    }
 }
 static void prep51(const WCHAR *path)
 {
