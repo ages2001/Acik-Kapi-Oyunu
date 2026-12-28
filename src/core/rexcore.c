@@ -702,10 +702,7 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
                      * SHCloneSpecialIDList - NT 3.51's 89 is ShellExecuteW).
                      * The ordinal stands only when the system's function of
                      * that name is the same one. */
-                    if (r && !lstrcmpiA(b, "COMCTL32.DLL") && g_ordmap[i].ord == 413) {   /* DefSubclassProc: REXSHIM's (WM_PRINT) */
-                        DWORD v = GetVersion();
-                        if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4) r = NULL;
-                    }
+                    if (r && rexl_own_subclass(b, g_ordmap[i].ord)) r = NULL;
                     if (r && !lstrcmpiA(b, "SHELL32.DLL")) {
                         DWORD v = GetVersion();
                         if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4 && p_GetProcAddress(mod, g_ordmap[i].name) != r) r = NULL;

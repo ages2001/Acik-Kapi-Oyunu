@@ -264,6 +264,16 @@ static int rexl_shell680(HMODULE m)
     return old;
 }
 
+/* COMCTL32's 410 - 413 (SetWindowSubclass, Get..., Remove..., DefSubclassProc) before Windows XP: all four are REXSHIM's, or
+ * none.  Its chain (shimapi19.c) and the system's do not know each other, so a program with one of them from here and one from
+ * there loses the subclassing (Java 8's frames on NT 3.51 with COMCTL32 5.81: created, and never shown). */
+static int rexl_own_subclass(const char *dll, unsigned long o)
+{
+    DWORD v = GetVersion();
+    if (o < 410 || o > 413 || (lstrcmpiA(dll, "COMCTL32.DLL") && lstrcmpiA(dll, "COMCTL32"))) return 0;
+    return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 || (LOBYTE(LOWORD(v)) == 5 && !HIBYTE(LOWORD(v)));
+}
+
 /* Numbers of SHELL32 and SHLWAPI are not the same function in every version.
  * Windows 98's SHELL32 has InternalExtractIconListW at 245, where Windows 2000
  * and later have SHTestTokenMembership: three arguments taken off the stack
