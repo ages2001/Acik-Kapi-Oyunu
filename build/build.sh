@@ -587,6 +587,7 @@ build_test() {
         wlink SYS nt op quiet op osversion=3.10 file "$GRO" runtime console=3.10 \
             name "$OBJ/test/$(echo $t | tr a-z A-Z).exe" file {"$OBJ/nt31-$t.obj"} $cl \
             >"$OBJ/err" 2>&1 || { cat "$OBJ/err"; fail "$t"; }
+        [ ! -f "src/test/$t.rc" ] || (cd src/test && wrc -q -bt=nt -fo="$OBJ/nt31-$t.res" "$t.rc" "$OBJ/test/$(echo $t | tr a-z A-Z).exe") || fail "wrc $t"
         say x86 exe "build/obj/test/$(echo $t | tr a-z A-Z).exe"
     done
     for t in dibbench vistest uitest lvtest txtest spitest dlgtest tdtest imgtest tbtest gptest unitest fdtest pstest; do

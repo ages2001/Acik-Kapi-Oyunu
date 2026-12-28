@@ -197,6 +197,10 @@ In work now
   * r3dfox, New Moon / Serpent (UXP), programs with own drivers on NT 3.51,
     2000 and XP.
   * REX64: more systems, HALs and programs; a faster interpreter.
+  * ES40; drawing programs (Paint.NET, GIMP, Krita, Inkscape, MyPaint,
+    FreeCAD, LibreCAD, Blender); electronics and logic (Logisim, Digital,
+    KiCad, LTspice, QUCS, ngspice, Fritzing, Arduino IDE); GNU Octave,
+    Scilab; SolidWorks and MATLAB as far as official trials can be had.
 Not seen working yet
   * Most of the lists in A on the systems they are not named for.
   * WhatsApp, Teams, Zoom, AnyDesk, OBS, Epic Games; Opera, MyPal, Supermium.

@@ -17,6 +17,8 @@ Consortium; its initial development was done by ages2001.
   the programs it runs (MoveFileEx).
 - **NT 3.1: STOP 0x0000007F (0xD) at the start** on processors with AVX. The driver loader of
   NT 3.1 does not clear uninitialised data; WINSIMD 1.4 does not rely on it.
+- **Help files of today (.chm)** open on systems without HTML Help: HH.EXE, HHCTRL.OCX and ITSS.DLL (from Wine), with the program's
+  own "Help" and by a double click on the file. A system that has HTML Help keeps its own.
 - WINSIMD 1.4: an SSE exception in a program can no longer stop NT 3.1 (found by reading its
   code; not reproduced).
 - **Programs did nothing after Setup until Windows was restarted** (0xC000001D): WINSIMD is
