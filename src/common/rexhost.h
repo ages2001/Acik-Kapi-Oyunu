@@ -120,12 +120,13 @@ static int rexh_deep(const char *fn)
 }
 
 /* \Device\Afd, by which newer programs wait for sockets, came with Windows
- * NT 3.5: on 3.1 REXSHIM stands in for it (src/shim/shimapi264.c). */
+ * NT 3.5: on 3.1 REXSHIM stands in for it (src/shim/shimapi264.c), on 3.5x
+ * where no TCP/IP is installed (shimapi510.c); else the call goes through. */
 static int rexh_afd(const char *fn)
 {
     static const char *const names[] = { "NtDeviceIoControlFile", "NtCreateFile", "NtCancelIoFile" };
     DWORD v = GetVersion(); int i;
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     for (i = 0; i < 3; i++) if (!rexl_ncmp(fn, names[i])) return 1;
     return 0;
 }
@@ -858,7 +859,8 @@ static int rexh_sock11(const char *dll, const char *fn)
 {
     static const char *const n[] = { "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
         "ioctlsocket", "listen", "recv", "recvfrom", "select", "send", "sendto", "setsockopt", "shutdown", "socket",
-        "WSAAsyncSelect", "WSAStartup", NULL };
+        "WSAAsyncSelect", "WSAStartup",
+        "gethostbyname", "gethostbyaddr", "gethostname", "getservbyname", "getservbyport", "getprotobyname", "getprotobynumber", NULL };      /* (shimapi510.c) */
     static int no = -1; int i;
     for (i = 0; n[i] && rexl_ncmp(n[i], fn); i++) ;
     if (!n[i]) return -1;

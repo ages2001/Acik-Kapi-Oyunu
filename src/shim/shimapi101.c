@@ -108,7 +108,8 @@ static HMODULE ws101(void)
     }
     return m;
 }
-static FARPROC wsf(const char *n) { HMODULE m = ws101(); return m ? GetProcAddress(m, n) : NULL; }
+int rexsh_sock_init(void); FARPROC rexsh_lo_proc(const char *n);                /* shimapi183.c, shimapi510.c (no TCP/IP) */
+static FARPROC wsf(const char *n) { HMODULE m = ws101(); FARPROC f; if (rexsh_sock_init() == 1 && (f = rexsh_lo_proc(n)) != NULL) return f; return m ? GetProcAddress(m, n) : NULL; }
 
 static WORD hs101(WORD v) { return (WORD)((v >> 8) | (v << 8)); }
 

@@ -533,6 +533,7 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
     static const char *const ord[24] = { 0, "accept", "bind", "closesocket", "connect", "getpeername", "getsockname", "getsockopt",
         "htonl", "htons", "ioctlsocket", "inet_addr", "inet_ntoa", "listen", "ntohl", "ntohs", "recv", "recvfrom", "select",
         "send", "sendto", "setsockopt", "shutdown", "socket" };
+    static const char *const nam[7] = { "gethostbyaddr", "gethostbyname", "getprotobyname", "getprotobynumber", "getservbyname", "getservbyport", "gethostname" };
     static PW is; static int asked; const char *n = name; unsigned o = 0;
     if (!mod || mod != GetModuleHandleA("WSOCK32.DLL")) return NULL;
     if (!asked) {
@@ -543,7 +544,7 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
     if (!is) return NULL;
     if (((ULONG_PTR)name >> 16) == 0) {
         o = (unsigned)(ULONG_PTR)name;
-        n = o == 101 ? "WSAAsyncSelect" : o == 115 ? "WSAStartup" : o < 24 ? ord[o] : NULL;
+        n = o == 101 ? "WSAAsyncSelect" : o == 115 ? "WSAStartup" : o < 24 ? ord[o] : o >= 51 && o <= 57 ? nam[o - 51] : NULL;
         if (!g_ws2asked && o >= 10 && o <= 12) n = o == 12 ? ord[10] : ord[o + 1];
         if (!n) return NULL;
     }

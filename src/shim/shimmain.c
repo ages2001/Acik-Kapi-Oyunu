@@ -32,6 +32,7 @@ void rexsh_fonts_attach(HINSTANCE self);   /* shimapi27.c: the package's REXFONT
 void rexsh_fonts_detach(void);
 void rexsh_dk9_exit(void);   /* shimapi245.c: the DOS memory of the disk layer on 9x */
 void rexsh_start_init(void);  /* shimapi24.c: process start time for GetProcessTimes on 9x */
+void rexsh_lo_exit(void);     /* shimapi510.c: this process' sockets inside the computer */
 void rexsh_job_exit(void);    /* shimapi40.c: kill-on-close jobs end with their maker */
 void rexsh_tray_exit(void);   /* shimapi46.c: the notification area moves to another program */
 void rexsh_fls_thread(void);  /* shimapi208.c: what a thread kept in fibre-local storage goes to its callbacks */
@@ -109,6 +110,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_apc_thread();
     } else if (reason == DLL_PROCESS_DETACH) {
         rexsh_job_exit();
+        rexsh_lo_exit();                  /* shimapi510.c */
         rexsh_tray_exit();
         rexsh_fonts_detach();
         rexsh_dk9_exit();
