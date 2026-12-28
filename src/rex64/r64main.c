@@ -306,6 +306,28 @@ static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 /* ---- command line: REX64 [/T] [/I] PROGRAM.EXE arguments... ---- */
+/* The look: a program that asks for the Common Controls of version 6 in its manifest gets USER32's controls drawn by them (Windows XP and
+   later; before, there is no CreateActCtx).  Windows reads the manifest of the program it starts, and that is REX64. */
+static void look(void)
+{
+    static const char want[] = "Microsoft.Windows.Common-Controls"; HANDLE (WINAPI *mk)(const ACTCTXW*) = (void*)k32("CreateActCtxW"); BOOL (WINAPI *on)(HANDLE, ULONG_PTR*) = (void*)k32("ActivateActCtx");
+    HANDLE f, m, a; const u8 *b, *q, *e; DWORD n, pe, i; int hit = 0; ULONG_PTR ck; ACTCTXW x; WCHAR me[MAX_PATH];
+    if (!mk || !on || (f = CreateFileW(prog_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
+    n = GetFileSize(f, 0); m = CreateFileMappingW(f, 0, PAGE_READONLY, 0, 0, 0); CloseHandle(f); if (!m) return;
+    b = MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0); CloseHandle(m); if (!b) return;
+    if (n > 0x400 && *(u16*)b == 0x5A4D && (pe = *(u32*)(b + 0x3C)) < n - 0x200) {
+        const u8 *s = b + pe + 24 + *(u16*)(b + pe + 20);
+        for (i = 0; i < *(u16*)(b + pe + 6) && s + 40 <= b + n && !hit; i++, s += 40) if (*(u32*)s == 0x7273722E) {      /* .rsrc */
+            u32 o = *(u32*)(s + 20), z = *(u32*)(s + 16); if (o >= n || z > n - o || z < sizeof want) break;
+            for (q = b + o, e = q + z - sizeof want; q < e && !hit; q++) if (*q == 'M') { for (i = 1; want[i] && q[i] == (u8)want[i]; i++) ; hit = !want[i]; }
+            break;
+        }
+    }
+    UnmapViewOfFile(b); if (!hit) return;
+    GetModuleFileNameW(0, me, MAX_PATH); xset(&x, 0, sizeof x); x.cbSize = sizeof x; x.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID; x.lpSource = me; x.lpResourceName = (LPCWSTR)64;
+    a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
+}
+
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
@@ -343,7 +365,7 @@ void __cdecl r64_start(void)
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
     { u64 b = mod_proc(mod_find("NTDLL.DLL"), "RexBuild", 0, 0); if (!b || *(u32*)h32(b) != r64_build) die("SYSTEM64 belongs to another version of REX64.EXE"); }
-    r64_main = 0;
+    r64_main = 0; look();
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();
