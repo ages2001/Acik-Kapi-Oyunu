@@ -311,6 +311,9 @@ void __cdecl r64_start(void)
     { WCHAR full[MAX_PATH], *fp; DWORD n = SearchPathW(0, prog_path, L".exe", MAX_PATH, full, &fp); if (n && n < MAX_PATH) { full[n] = 0; xcpy(prog_path, full, 2 * n + 2); } }
     if (GetFileAttributesW(prog_path) == 0xffffffff) { w2a(v, prog_path, MAX_PATH); die("%s: the program was not found", v); }
     { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); if (!(a & 0x200000)) die("this processor has no CPUID instruction (a Pentium or later is needed)"); }
+    /* RetroExtender itself for the 32-bit side: REXCORE replaces this program's own GetProcAddress, so everything the 64-bit
+       DLLs ask for comes from REXSHIM / REXUNI where this Windows has it not, or not right */
+    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_dir); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (!opt_flat) drv_start();
     make_peb();
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);

@@ -69,12 +69,15 @@ int drv_start(void)                                             /* 1: programs r
     if (drv == INVALID_HANDLE_VALUE) { trace("no driver REX64.SYS (error %d): interpreter", GetLastError()); return 0; }
     if ((e = ctl(R64_QUERY, 0, 0, &q, sizeof q)) || q.version != R64_VERSION || !q.longmode) { trace("REX64.SYS cannot work here: %s (error %d): interpreter", e ? "no answer" : q.version != R64_VERSION ? "another version" : why[q.why < 5 ? q.why : 0], e); CloseHandle(drv); return 0; }
     ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); most = (u32)(ms.dwTotalPhys >> 12) / 3;
+    /* how many pages a process may lock hangs on its largest working set: 1.4 MB if nobody asks for more */
+    { BOOL (WINAPI *ws)(HANDLE, SIZE_T, SIZE_T) = k32("SetProcessWorkingSetSize"); LONG (__stdcall *qi)(HANDLE, u32, void*, u32, u32*) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationProcess"), (__stdcall *si)(HANDLE, u32, void*, u32) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtSetInformationProcess"); u32 l[8], n; LONG r = -1;
+      if (!ws || !ws((HANDLE)-1, 50 * 4096, (most + 64) * 4096)) { if (qi && si && qi((HANDLE)-1, 1, l, 32, &n) >= 0) { l[2] = 50 * 4096; l[3] = (most + 64) * 4096; r = si((HANDLE)-1, 1, l, 32); } if (r < 0) trace("working set not raised (%x, error %d)", r, GetLastError()); } }
     if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.SYS: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
     trp = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
     r64_direct = 1; trace("REX64.SYS: long mode, %d processors%s, at most %d pages", q.cpus, q.pae ? ", PAE" : "", most); return 1;
 }
-void drv_stats(void) { R64QUERY q; if (r64_direct && !ctl(R64_QUERY, 0, 0, &q, sizeof q)) trace("REX64.SYS: %d pages held, %d switches", q.held, q.switches); }
+void drv_stats(void) { R64QUERY q; if (r64_direct && !ctl(R64_QUERY, 0, 0, &q, sizeof q)) trace("REX64.SYS: %d pages held, %d at most, %d switches, given back %d times", q.held, q.most, q.switches, q.squeezed); }
 
 static int flt(CPU *c, u32 code, u64 a, u64 b) { c->code = code; c->info[0] = a; c->info[1] = b; return EV_FAULT; }
 /* which pages to hand over for the address of a page fault; 0: the access is wrong */

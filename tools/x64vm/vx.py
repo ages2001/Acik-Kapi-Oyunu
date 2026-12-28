@@ -111,7 +111,7 @@ def run(n, a, more=False):
     while a and a[0][0] == '-':
         o = a.pop(0)
         if o == '-f': files.append(a.pop(0))
-        elif o == '-R': files += [B + '/REX64.EXE'] + ['%s/SYSTEM64/%s=SYSTEM64\\%s' % (B, x, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + ([B + '/REX64.SYS'] if os.path.exists(B + '/REX64.SYS') else [])
+        elif o == '-R': files += [B + '/REX64.EXE'] + ['%s/SYSTEM64/%s=SYSTEM64\\%s' % (B, x, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + (['/home/claude/RetroExtender/bin/x86/%s.dll=%s.DLL' % (x, x) for x in ('REXSHIM', 'REXCORE')] + [B + '/REX64.SYS'] if os.path.exists(B + '/REX64.SYS') else [])
         elif o == '-t': tmo = int(a.pop(0))
         elif o == '-s': pics.append((None, a.pop(0)))
         elif o == '-S': pics.append((float(a.pop(0)), a.pop(0)))

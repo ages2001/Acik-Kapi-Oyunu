@@ -6,7 +6,7 @@
  */
 #ifndef R64SYS_H
 #define R64SYS_H
-#define R64_VERSION 0x100
+#define R64_VERSION 0x101
 #define R64_CTL(n) ((0x8064u << 16) | ((0x800 + (n)) << 2) | 3)           /* METHOD_NEITHER, any access */
 #define R64_QUERY  R64_CTL(0)           /* out: R64QUERY */
 #define R64_OPEN   R64_CTL(1)           /* in: u32 most pages to hold; this handle becomes an address space */
@@ -14,7 +14,7 @@
 #define R64_UNMAP  R64_CTL(3)           /* in: u64 from, u64 to: forget what is mapped there */
 
 #pragma pack(push, 4)
-typedef struct { unsigned int version, longmode, pae, cpus, why, held, most, switches; } R64QUERY;
+typedef struct { unsigned int version, longmode, pae, cpus, why, held, most, switches, squeezed; } R64QUERY;
 /* the program's state; the offsets are known to r64sw.asm */
 typedef struct {
     unsigned long long r[16], rip, rflags, gsbase, fsbase;

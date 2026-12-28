@@ -49,7 +49,7 @@ typedef struct CL { struct CL *next; u64 guest; u32 host; u16 n, wr; PMDL mdl; }
 typedef struct TB { u64 *e; struct TB **sub; } TB;              /* one page table and where its lower ones are */
 #define NH 256
 typedef struct PROC {
-    TB top; u32 root; KEVENT lock; u32 held, most, dead; PVOID owner; CL *h[NH]; volatile LONG gen;
+    TB top; u32 root; KEVENT lock; u32 held, most, dead, squeezed; PVOID owner; CL *h[NH]; volatile LONG gen;
 } PROC;
 
 static CPUB cb[MAXCPU]; static u32 ncpu, is_pae, why; static volatile LONG nslot; static TB hmap; static u8 *raise_code; static volatile LONG nsw;
@@ -182,6 +182,8 @@ static u32 map(PROC *p, u64 guest, u32 host, u32 n, u32 wr)
     c = x_ExAllocatePool(NonPagedPool, sizeof *c); m = x_ExAllocatePool(NonPagedPool, sizeof(MDL) + n * 4); if (!c || !m) { if (c) x_ExFreePool(c); if (m) x_ExFreePool(m); return 0xC000009Au; }
     zero(m, sizeof(MDL)); m->Size = (CSHORT)(sizeof(MDL) + n * 4); m->StartVa = (PVOID)host; m->ByteCount = n * PG;
     st = seh_call(do_lock, (u32)m, wr, 0);
+    if ((st == 0xC00000A1u || st == 0xC000009Au) && p->held) {   /* more than Windows lets this process lock: give all back, hold less from now on */
+        if (p->held + n > 512) p->most = p->held; unmap(p, 0, ~0ull); p->squeezed++; st = seh_call(do_lock, (u32)m, wr, 0); }
     if (st) { x_ExFreePool(c); x_ExFreePool(m); return st; }
     pf = (u32*)(m + 1); c->guest = guest; c->host = host; c->n = (u16)n; c->wr = (u16)wr; c->mdl = m;
     for (i = 0; i < n; i++) { u64 *e = walk(&p->top, guest + i * PG, 1); if (!e) { while (i--) setpte(walk(&p->top, guest + i * PG, 0), 0); cl_free(c); return 0xC000009Au; } setpte(e, (u64)pf[i] << 12 | (wr ? 7 : 5)); }
@@ -226,7 +228,7 @@ static NTSTATUS NTAPI ioctl(PDEVICE_OBJECT o, PIRP irp)
 {
     PIO_STACK_LOCATION s = irp->Tail.Overlay.CurrentStackLocation; u32 st = 0xC0000010u, n = 0, in = (u32)s->Parameters.DeviceIoControl.Type3InputBuffer, il = s->Parameters.DeviceIoControl.InputBufferLength, ol = s->Parameters.DeviceIoControl.OutputBufferLength; PROC *p = s->FileObject->FsContext; (void)o;
     switch (s->Parameters.DeviceIoControl.IoControlCode) {
-    case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; if (p) { q.held = p->held; q.most = p->most; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
+    case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
     case R64_OPEN: { u32 m; if (il < 4) { st = 0xC000000Du; break; } st = why ? 0xC00000BBu : from_user(&m, in, 4); if (!st) st = proc_new(s->FileObject, m); break; }
     case R64_RUN: if (il < sizeof(R64RUN) || !p) { st = 0xC000000Du; break; } st = run(p, in); break;
     case R64_UNMAP: { u64 r[2]; if (il < 16 || !p) { st = 0xC000000Du; break; } st = from_user(r, in, 16); if (!st) { lock(&p->lock); unmap(p, r[0], r[1]); unlock(&p->lock); } break; }
