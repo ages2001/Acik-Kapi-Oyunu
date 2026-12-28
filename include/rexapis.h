@@ -1215,6 +1215,8 @@ static const char *const REX_SHIM_APIS[] = {
     "ParseApplicationUserModelId", "FormatApplicationUserModelId", "VerifyApplicationUserModelId", "VerifyPackageFamilyName", "PackageNameAndPublisherIdFromFamilyName", "PackageFullNameFromId", "PackageFamilyNameFromId",
     /* batch 120: DirectSound of DirectX 8 */
     "DSoundGetDeviceID", "DirectSoundFullDuplexCreate",
+    /* batch 383: multimedia timers that set an event */
+    "timeSetEvent",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

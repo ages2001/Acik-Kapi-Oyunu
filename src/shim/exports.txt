@@ -5668,6 +5668,8 @@ PackageFamilyNameFromId                  rex_PackageFamilyNameFromId
 # shimapi120.c: DirectSound of DirectX 8
 DSoundGetDeviceID                        rex_GetDeviceID
 DirectSoundFullDuplexCreate              rex_DirectSoundFullDuplexCreate
+# shimapi383.c: multimedia timers that set an event
+timeSetEvent                             rex_timeSetEvent
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
