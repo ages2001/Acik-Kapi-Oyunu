@@ -49,8 +49,13 @@ static const BYTE rxi_pal[16][3] = { {0,0,0},{0,0,128},{0,128,0},{0,128,128},{12
     {192,192,192},{0,0,255},{0,255,0},{0,255,255},{255,0,0},{255,0,255},{255,255,0},{255,255,255} };          /* blue, green, red are stored */
 static int rxi_near(int r, int g, int b)
 {
-    int i, k = 0; long best = 0x7FFFFFFFL;
-    for (i = 0; i < 16; i++) { long dr = r - rxi_pal[i][0], dg = g - rxi_pal[i][1], db = b - rxi_pal[i][2], d = 3 * dr * dr + 6 * dg * dg + db * db; if (d < best) { best = d; k = i; } }
+    /* how strong and how bright a colour is counts too: by distance alone orange became grey (Firefox) */
+    int i, k = 0, hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b); long best = 0x7FFFFFFFL;
+    for (i = 0; i < 16; i++) {
+        const BYTE *p = rxi_pal[i]; int ph = p[0] > p[1] ? (p[0] > p[2] ? p[0] : p[2]) : (p[1] > p[2] ? p[1] : p[2]), pl = p[0] < p[1] ? (p[0] < p[2] ? p[0] : p[2]) : (p[1] < p[2] ? p[1] : p[2]);
+        long dr = r - p[0], dg = g - p[1], db = b - p[2], ds = (hi - lo) - (ph - pl), dv = hi - ph, d = 3 * dr * dr + 6 * dg * dg + db * db + 2 * ds * ds + 2 * dv * dv;
+        if (d < best) { best = d; k = i; }
+    }
     return k;
 }
 /* 1: ico was written */
@@ -87,9 +92,10 @@ static int rex_icon_file2(const char *exe, int ix, const char *ico)
                 if (sc > bs) { bs = sc; best = o; bl = l; }
             }
             if (best && bl) {
-                static BYTE f[22 + 40 + 64 + 512 + 128]; const BYTE *p = b + best; int w = (int)RXD(p + 4), bpp = RXW(p + 14), xx, y, c;
+                static BYTE f[22 + 40 + 64 + 512 + 128]; const BYTE *p = b + best; int w = (int)RXD(p + 4), bpp = RXW(p + 14), xx, y, c, al = 0;
                 const BYTE *pal = p + 40, *px = pal + (bpp <= 8 ? 4 << bpp : 0), *mk; int st = (w * bpp + 31) / 32 * 4, ms = (w + 31) / 32 * 4; HANDLE t; DWORD n;
                 mk = px + st * w; ZeroMemory(f, sizeof f);
+                if (bpp == 32) for (c = 0; c < w * w && !al; c++) al = px[4 * c + 3] != 0;      /* (32 bits without any: the mask alone counts) */
                 f[2] = 1; f[4] = 1; f[6] = f[7] = 32; f[8] = 16; f[10] = 1; f[12] = 4; *(DWORD *)(f + 14) = sizeof f - 22; f[18] = 22;
                 f[22] = 40; f[26] = 32; f[30] = 64; f[34] = 1; f[36] = 4; *(DWORD *)(f + 42) = 512 + 128;
                 for (c = 0; c < 16; c++) { f[62 + 4 * c] = rxi_pal[c][2]; f[63 + 4 * c] = rxi_pal[c][1]; f[64 + 4 * c] = rxi_pal[c][0]; }
@@ -100,7 +106,7 @@ static int rex_icon_file2(const char *exe, int ix, const char *ico)
                     for (sy = sy0; sy < sy1; sy++) for (sx = sx0; sx < sx1; sx++) {
                         const BYTE *q = px + st * sy, *z; int clear; all++;
                         clear = (mk[ms * sy + (sx >> 3)] >> (7 - (sx & 7))) & 1;
-                        if (bpp == 32) { z = q + 4 * sx; if (z[3] && z[3] < 128) clear = 1; }
+                        if (bpp == 32) { z = q + 4 * sx; if (al && z[3] < 128) clear = 1; }
                         else if (bpp == 24) z = q + 3 * sx;
                         else if (bpp == 8) z = pal + 4 * q[sx];
                         else z = pal + 4 * ((q[sx >> 1] >> (sx & 1 ? 0 : 4)) & 15);
