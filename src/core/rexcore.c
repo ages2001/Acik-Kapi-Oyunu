@@ -921,6 +921,12 @@ static void later_env(void)
     static const char SF[] = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders";
     char win[MAX_PATH], v[MAX_PATH], root[MAX_PATH]; DWORD ver = GetVersion(); int n, nt3; SYSTEM_INFO si;
     if (!(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) >= 5) return;
+    /* neither TMP nor TEMP: a program the COM service or the service controller started.  Before Windows 2000 GetTempPath
+     * answers with the current folder then, the system folder (measured on NT 3.51: InstallShield's engine unpacked a
+     * set-up into C:\\WINNT351\\system32\\pft1E~tmp, where every file counts as Windows' own) */
+    if (!(ver & 0x80000000UL) && GetEnvironmentVariableA("TMP", v, 4) == 0 && GetEnvironmentVariableA("TEMP", v, 4) == 0 && GetWindowsDirectoryA(win, MAX_PATH) && win[1] == ':') {
+        v[0] = win[0]; v[1] = ':'; lstrcpyA(v + 2, "\\TEMP"); env_def("TEMP", v, 1); env_def("TMP", v, 1);
+    }
     if (GetEnvironmentVariableA("ProgramFiles", v, 4) > 0 && GetEnvironmentVariableA("APPDATA", v, 4) > 0) return;
     if (!GetWindowsDirectoryA(win, MAX_PATH) || win[1] != ':') return;
     nt3 = !(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) == 3;
