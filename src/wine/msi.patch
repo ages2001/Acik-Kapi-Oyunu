@@ -552,7 +552,27 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  }
  
  static UINT CDECL cabinet_read_stream( INT_PTR hf, void *pv, UINT cb )
-@@ -421,6 +454,7 @@
+@@ -235,9 +268,19 @@
+     return 0;
+ }
+ 
++/* REX: when a file cannot be written (disk full) CABINET.DLL closes it with this function, not with
++ * fdintCLOSE_FILE_INFO: that is a file handle, no stream */
++static INT_PTR stream_target;
++
+ static int CDECL cabinet_close_stream( INT_PTR hf )
+ {
+     IStream *stm = (IStream *)hf;
++    if (hf && hf == stream_target)
++    {
++        stream_target = 0;
++        CloseHandle( (HANDLE)hf );
++        return 0;
++    }
+     IStream_Release( stm );
+     return 0;
+ }
+@@ -421,6 +464,7 @@
      attrs = attrs & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM);
      if (!attrs) attrs = FILE_ATTRIBUTE_NORMAL;
  
@@ -560,7 +580,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
      if (handle == INVALID_HANDLE_VALUE)
      {
-@@ -441,6 +475,13 @@
+@@ -441,6 +485,13 @@
              if (handle != INVALID_HANDLE_VALUE) goto done;
              err = GetLastError();
          }
@@ -574,7 +594,16 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          if (err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE)
          {
              WCHAR *tmpfileW, *tmppathW, *p;
-@@ -556,6 +597,7 @@
+@@ -550,12 +601,15 @@
+         return cabinet_next_cabinet_stream( fdint, pfdin );
+ 
+     case fdintCOPY_FILE:
+-        return cabinet_copy_file( fdint, pfdin );
++        stream_target = cabinet_copy_file( fdint, pfdin );
++        return stream_target;
+ 
+     case fdintCLOSE_FILE_INFO:
++        stream_target = 0;
          return cabinet_close_file_info( fdint, pfdin );
  
      case fdintCABINET_INFO:
@@ -582,7 +611,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          return 0;
  
      default:
-@@ -607,6 +649,7 @@
+@@ -607,6 +661,7 @@
  static BOOL extract_cabinet_stream( MSIPACKAGE *package, MSIMEDIAINFO *mi, LPVOID data )
  {
      static char filename[] = {'<','S','T','R','E','A','M','>',0};
@@ -590,7 +619,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      HFDI hfdi;
      ERF erf;
      BOOL ret = FALSE;
-@@ -624,10 +667,11 @@
+@@ -624,10 +679,11 @@
      package_disk.package = package;
      package_disk.id      = mi->disk_id;
  
