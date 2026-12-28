@@ -4606,10 +4606,24 @@ static int dll_again(LPCSTR name)
     r = SearchPathA(NULL, name, ".dll", MAX_PATH, p, &fp) != 0; SetLastError(ERROR_BAD_EXE_FORMAT);
     return r && fresh_again(p);
 }
+/* Windows NT's LoadLibraryExA turns the name into the one static buffer the thread
+ * has (TEB, StaticUnicodeString) and gives ntdll that.  A program that has put a hook
+ * on ntdll!LdrLoadDll calls other functions there first (Mozilla's DLL blocklist:
+ * SearchPathW, GetModuleHandleW ...); on systems before Windows 7 REXSHIM answers some
+ * of them with functions of the "A" kind, which use the same buffer: "USER32.dll" had
+ * become "RXUSER32.D" when the loader read it (measured on NT 4.0 SP1: Firefox 115
+ * ended with c06d007e, no window).  The "W" function takes the caller's own buffer. */
+static HMODULE real_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
+{
+    static REX_LLW rw; static BOOL (WINAPI *ansi)(void); static int nt = -1; WCHAR w[MAX_PATH * 2];
+    if (nt < 0) { rw = (REX_LLW)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryExW"); *(FARPROC *)&ansi = GetProcAddress(GetModuleHandleA("kernel32.dll"), "AreFileApisANSI"); nt = rw && !(GetVersion() & 0x80000000UL); }
+    if (nt && name && (!ansi || ansi()) && MultiByteToWideChar(CP_ACP, 0, name, -1, w, MAX_PATH * 2) > 0) return rw(w, h, f);
+    return real(name, h, f);
+}
 static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
 {
-    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
-    if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); } }
+    void *mk = ldr_mark(); HMODULE m = real_a(real, name, h, f);
+    if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real_a(real, name, h, f); if (!m) ldr_sweep(mk); } }
     return m;
 }
 static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
