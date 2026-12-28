@@ -350,6 +350,7 @@ WaitForThreadpoolTimerCallbacks !
 WaitForThreadpoolWaitCallbacks !
 WaitForThreadpoolWorkCallbacks !
 Wow64DisableWow64FsRedirection !
+SetFileCompletionNotificationModes !
 [ADVAPI32]
 RegOpenKeyA lpH
 RegOpenKeyW lpH

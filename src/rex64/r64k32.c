@@ -154,37 +154,55 @@ SYS(GetSystemInfo) { sysinfo(c); }
 SYS(GetNativeSystemInfo) { sysinfo(c); }
 
 /* ---- waiting ---- */
-typedef struct OV { struct OV *next; u64 at; OVERLAPPED o; int busy; } OV;
-static OV *ovs; static CRITICAL_SECTION ov_cs; static int ov_init;
+/* An OVERLAPPED of the program: Windows works with one of ours, which has to stay where it is until the operation is over and nobody will speak of it
+ * any more.  Three things happen in any order, on several threads: the call that began it returns (in), the operation ends and its result is written to
+ * the program's (busy; this may be the last moment the program's one exists), a completion port gives our address (pkt) and wants to know whose it was. */
+typedef struct OV { struct OV *next; u64 at, who; OVERLAPPED o; int busy, in, pkt; u32 since; } OV;
+static OV *ovs; static CRITICAL_SECTION ov_cs; static int ov_init; static u32 port_of[2048]; static int ports;       /* handles that belong to a completion port (by value / 4) */
 static void ov_lock(void) { if (!ov_init) { InitializeCriticalSection(&ov_cs); ov_init = 1; } EnterCriticalSection(&ov_cs); }
-/* an OVERLAPPED of the program: Windows works with one of ours, which has to stay where it is until the operation is over */
-static OVERLAPPED *ov_new(u64 at, int whole)
+static OVERLAPPED *ov_new(u64 at, u64 who, int whole, u32 h)
 {
-    OV *o; u8 *p = (u8*)h32(at); if (!at) return 0;
-    ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ;
-    if (!o) for (o = ovs; o && o->at; o = o->next) ;
+    OV *o; u8 *p = (u8*)h32(at); u32 now; if (!at) return 0; now = GetTickCount();
+    ov_lock(); for (o = ovs; o; o = o->next) if (!o->busy && !o->in && (!o->pkt || (o->pkt == 2 && now - o->since > 30000))) break;
     if (!o) { o = xalloc(sizeof *o); if (!o) { LeaveCriticalSection(&ov_cs); return 0; } o->next = ovs; ovs = o; }
-    o->at = at; o->o.Internal = 0x103; o->o.InternalHigh = 0; if (whole) { o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); } o->busy = 1; *(u64*)p = 0x103; *(u64*)(p + 8) = 0;
-    LeaveCriticalSection(&ov_cs); return &o->o;
+    o->at = at; o->who = who; xset(&o->o, 0, sizeof o->o); o->o.Internal = 0x103; if (whole) { o->o.Offset = *(u32*)(p + 16); o->o.OffsetHigh = *(u32*)(p + 20); o->o.hEvent = (HANDLE)h32(*(u64*)(p + 24)); } o->busy = o->in = 1; o->since = now;
+    o->pkt = !ports || ((u32)o->o.hEvent & 1) ? 0 : (h >> 2) < 65536 && (port_of[h >> 7] >> ((h >> 2) & 31) & 1) ? 1 : o->o.hEvent ? 0 : 2;       /* 2: perhaps (the same file by another handle) */
+    *(u64*)p = 0x103; *(u64*)(p + 8) = 0; LeaveCriticalSection(&ov_cs); return &o->o;
 }
-OVERLAPPED *ov_begin(u64 at) { return ov_new(at, 1); }
-static void ov_out(OV *o) { u8 *p = (u8*)h32(o->at); *(u64*)(p + 8) = o->o.InternalHigh; *(u64*)p = (u32)o->o.Internal; o->busy = 0; o->at = 0; }
+static OV *ov_of(void *p) { return (OV*)((u8*)p - ((u32)&((OV*)0)->o)); }
+OVERLAPPED *ov_begin(u64 at, u32 h) { return ov_new(at, at, 1, h); }
+static void ov_out(OV *o) { u8 *p = (u8*)h32(o->at); if (o->busy && o->at) { *(u64*)(p + 8) = o->o.InternalHigh; *(u64*)p = (u32)o->o.Internal; } o->busy = 0; o->at = 0; }
 void ov_sweep(void)                                             /* what is finished becomes visible to the program */
 {
-    OV *o; if (!ovs) return; ov_lock(); for (o = ovs; o; o = o->next) if (o->busy && o->at && o->o.Internal != 0x103) ov_out(o); LeaveCriticalSection(&ov_cs);
+    OV *o; if (!ovs) return; ov_lock(); for (o = ovs; o; o = o->next) if (o->busy && o->o.Internal != 0x103) ov_out(o); LeaveCriticalSection(&ov_cs);
 }
-void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after the call: over, or not begun */
+void ov_end(OVERLAPPED *p, BOOL ok)                             /* right after the call: over, under way, or not begun */
 {
-    OV *o; if (!p) return; o = (OV*)((u8*)p - ((u32)&((OV*)0)->o)); ov_lock();
-    if (!ok && GetLastError() == ERROR_IO_PENDING) ; else { if (!ok && o->o.Internal == 0x103) o->o.Internal = 0xC0000001u; ov_out(o); }
-    LeaveCriticalSection(&ov_cs);
+    OV *o; u32 e = GetLastError(); if (!p) return; o = ov_of(p); ov_lock(); o->in = 0;
+    if (ok || e != ERROR_IO_PENDING) { if (o->busy) { if (!ok && o->o.Internal == 0x103) o->o.Internal = 0xC0000001u; ov_out(o); } if (!ok && e != ERROR_MORE_DATA) o->pkt = 0; }
+    LeaveCriticalSection(&ov_cs); SetLastError(e);
 }
 /* the same for an IO_STATUS_BLOCK of the native functions: its two fields are those an OVERLAPPED begins with */
-u32 *ov_iosb(u64 at) { return (u32*)ov_new(at, 0); }
-void ov_status(u32 *io, u32 st) { OV *o; if (!io) return; o = (OV*)((u8*)io - ((u32)&((OV*)0)->o)); ov_lock(); if (st != 0x103) { if (o->o.Internal == 0x103) o->o.Internal = st; ov_out(o); } LeaveCriticalSection(&ov_cs); }
-u32 *ov_find(u64 at) { OV *o; ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ; LeaveCriticalSection(&ov_cs); return o && at ? (u32*)&o->o : 0; }
-u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->at; if (a) ov_out(o); } LeaveCriticalSection(&ov_cs); return a ? a : (u32)p; }
-#define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
+u32 *ov_iosb(u64 at, u64 who, u32 h) { u32 *r = (u32*)ov_new(at, who, 0, h); if (r && !who) ov_of(r)->pkt = 0; return r; }       /* (without an argument there is no packet) */
+void ov_status(u32 *io, u32 st) { OV *o; if (!io) return; o = ov_of(io); ov_lock(); o->in = 0; if (st != 0x103) { if (o->busy) { if (o->o.Internal == 0x103) o->o.Internal = st; ov_out(o); } if (st >> 30 == 3) o->pkt = 0; } LeaveCriticalSection(&ov_cs); }
+u32 *ov_find(u64 at) { OV *o; ov_lock(); for (o = ovs; o && !(o->busy && o->at == at); o = o->next) ; LeaveCriticalSection(&ov_cs); return o ? (u32*)&o->o : 0; }
+u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->who; ov_out(o); o->pkt = 0; break; } LeaveCriticalSection(&ov_cs); return a ? a : g64((u32)p); }
+/* keys of completion ports are 64 bits wide: the large ones have a number */
+static u64 *pkeys; static u32 npkeys, mpkeys;
+static u32 pkey(u64 k)
+{
+    u32 i; if (k < 0x80000000u) return (u32)k; ov_lock(); for (i = 0; i < npkeys; i++) if (pkeys[i] == k) goto out;
+    if (npkeys == mpkeys) { u64 *n = xalloc(8 * (mpkeys + 256)); if (!n) { LeaveCriticalSection(&ov_cs); return (u32)k; } if (pkeys) { xcpy(n, pkeys, 8 * npkeys); xfree(pkeys); } pkeys = n; mpkeys += 256; } pkeys[npkeys++] = k;
+out: LeaveCriticalSection(&ov_cs); return 0x80000000u | i;
+}
+static u64 pkey64(u32 k) { u64 r = k; if (!(k >> 31)) return k; ov_lock(); if ((k & 0x7fffffff) < npkeys) r = pkeys[k & 0x7fffffff]; LeaveCriticalSection(&ov_cs); return r; }
+SYS(CreateIoCompletionPort)
+{
+    HANDLE (WINAPI *f)(HANDLE, HANDLE, u32, u32) = k32("CreateIoCompletionPort"), r; u32 h = A32(0); if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (h != 0xffffffffu) { ov_lock(); ports = 1; if ((h >> 2) < 65536) port_of[h >> 7] |= 1u << ((h >> 2) & 31); LeaveCriticalSection(&ov_cs); } r = f((HANDLE)h, (HANDLE)A32(1), pkey(ARG(c, 2)), (u32)ARG(c, 3)); if (!r) LE(GetLastError()); RET((u32)r);
+}
+SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = k32("PostQueuedCompletionStatus"); BOOL r; if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } r = f((HANDLE)A32(0), (u32)ARG(c, 1), pkey(ARG(c, 2)), PA(void, 3)); if (!r) LE(GetLastError()); RET(r); }
+#define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg, A32(0)); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
 SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
 SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
 SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
@@ -194,7 +212,7 @@ SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0
 SYS(GetOverlappedResult)
 {
     u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e;
-    ov_lock(); for (o = ovs; o && o->at != at; o = o->next) ; LeaveCriticalSection(&ov_cs);
+    ov_lock(); for (o = ovs; o && !(o->busy && o->at == at); o = o->next) ; LeaveCriticalSection(&ov_cs);
     if (!o) { u32 st = *(u32*)p; if (PA(u32, 2)) *PA(u32, 2) = *(u32*)(p + 8); if (st == 0x103) { LE(ERROR_IO_INCOMPLETE); RET(0); } else if ((s32)st < 0) { LE(st == 0xC0000011u ? ERROR_HANDLE_EOF : ERROR_GEN_FAILURE); RET(0); } else RET(1); return; }
     r = GetOverlappedResult((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
     if (PA(u32, 2)) *PA(u32, 2) = n; LE(e); RET(r);
@@ -203,7 +221,7 @@ SYS(GetQueuedCompletionStatus)
 {
     typedef BOOL (WINAPI *P)(HANDLE, DWORD*, DWORD*, OVERLAPPED**, DWORD); P p = (P)k32("GetQueuedCompletionStatus"); DWORD key = 0; OVERLAPPED *o = 0; BOOL r;
     if (!p) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
-    r = p((HANDLE)A32(0), PA(DWORD, 1), &key, &o, (u32)ARG(c, 4)); LE(GetLastError()); if (PA(u64, 2)) *PA(u64, 2) = g64s(key); if (PA(u64, 3)) *PA(u64, 3) = ov_orig(o); RET(r);
+    r = p((HANDLE)A32(0), PA(DWORD, 1), &key, &o, (u32)ARG(c, 4)); LE(GetLastError()); if (PA(u64, 2)) *PA(u64, 2) = pkey64(key); if (PA(u64, 3)) *PA(u64, 3) = ov_orig(o); RET(r);
 }
 SYS(WaitForSingleObject) { u32 r = WaitForSingleObject((HANDLE)A32(0), (u32)ARG(c, 1)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }
 SYS(WaitForSingleObjectEx) { u32 r = WaitForSingleObjectEx((HANDLE)A32(0), (u32)ARG(c, 1), (u32)ARG(c, 2)); if (r == 0xffffffffu) LE(GetLastError()); ov_sweep(); RET(r); }

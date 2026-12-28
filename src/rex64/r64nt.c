@@ -10,7 +10,7 @@
  * study (Copyright (C) 2026 ages2001).
  */
 #include "r64.h"
-u32 *ov_iosb(u64 at); void ov_status(u32 *io, u32 st); u32 *ov_find(u64 at);
+u32 *ov_iosb(u64 at, u64 who, u32 h); void ov_status(u32 *io, u32 st); u32 *ov_find(u64 at);
 #define NOTIMPL 0xC0000002u
 #define BADCLASS 0xC0000003u
 #define SHORT_ 0xC0000004u                                      /* STATUS_INFO_LENGTH_MISMATCH */
@@ -51,7 +51,7 @@ static void rw(CPU *c, int wr)
 {
     u32 *io; LONG r; NT(f, wr ? "NtWriteFile" : "NtReadFile", HANDLE, HANDLE, void*, void*, u32*, void*, u32, void*, void*);
     if (ARG(c, 2)) { trace("NtRead/WriteFile with a function to call: refused"); RETS(NOTSUP); return; } if (!ARG(c, 4)) { RETS(0xC0000005u); return; }
-    io = ov_iosb(ARG(c, 4)); if (!io) { RETS(0xC0000017u); return; }
+    io = ov_iosb(ARG(c, 4), ARG(c, 3), A32(0)); if (!io) { RETS(0xC0000017u); return; }
     r = f(HD(0), HD(1), 0, (void*)(ARG(c, 3) ? (u32)io : 0), io, PA(void, 5), STK(6), PA(void, 7), PA(void, 8)); ov_status(io, (u32)r); RETS(r);
 }
 SYS(NtReadFile) { rw(c, 0); }
@@ -62,7 +62,7 @@ SYS(NtDeviceIoControlFile)
     if (ARG(c, 2)) { trace("NtDeviceIoControlFile with a function to call: refused"); RETS(NOTSUP); return; } if (!ARG(c, 4)) { RETS(0xC0000005u); return; }
     /* what is asked of a driver of 32-bit Windows is handed on only where the structures have no pointers: files (9), named pipes (17), volumes and disks by METHOD_BUFFERED */
     { u32 code = STK(5), t = code >> 16; if (t != 9 && t != 0x11 && t != 0x56 && !((t == 7 || t == 0x2D) && !(code & 3))) { trace("NtDeviceIoControlFile(%x): refused", code); RETS(NOTSUP); return; } }
-    io = ov_iosb(ARG(c, 4)); if (!io) { RETS(0xC0000017u); return; }
+    io = ov_iosb(ARG(c, 4), ARG(c, 3), A32(0)); if (!io) { RETS(0xC0000017u); return; }
     r = f(HD(0), HD(1), 0, (void*)(ARG(c, 3) ? (u32)io : 0), io, STK(5), PA(void, 6), STK(7), PA(void, 8), STK(9)); ov_status(io, (u32)r); RETS(r);
 }
 SYS(NtCancelIoFile) { u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtCancelIoFile", HANDLE, u32*); r = f(HD(0), io); iosb(ARG(c, 1), io); ov_sweep(); RETS(r); }
