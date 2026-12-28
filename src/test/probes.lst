@@ -202,3 +202,4 @@ trsib
 waitall
 recommit
 scrtst ole32.lib uuid.lib
+regsec advapi32.lib

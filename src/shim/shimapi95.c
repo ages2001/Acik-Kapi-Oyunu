@@ -124,7 +124,7 @@ static int runldr95(const char *verb, const char *file, DWORD *code)
     wsprintfA(cmd, "\"%s\" %s \"%s\"", ldr, verb, file);
     ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, 120000UL);
+        WaitForSingleObject(pi.hProcess, 600000UL);                    /* (two minutes were too few for 8 MB on a slow machine: the service was made and started while its program was still being prepared, 1053) */
         GetExitCodeProcess(pi.hProcess, code);
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
@@ -380,37 +380,66 @@ static LPCWSTR acct95(LPCWSTR user)
 /* SERVICE_INTERACTIVE_PROCESS came with Windows NT 3.5; NT 3.1 calls the type an invalid parameter and gives every service of the system
  * account the desktop (IONUSB.EXE of Inside Out Networks makes itself a service of type 110h) */
 static DWORD type95(DWORD t) { return nt3x95() && HIBYTE(LOWORD(GetVersion())) < 50 && t != SERVICE_NO_CHANGE ? t & ~0x100UL : t; }
+/* is the program of this service one RetroExtender has prepared (its original lies in _REX beside it)?  img: ImagePath */
+static int prepared95(LPCWSTR img)
+{
+    WCHAR f[MAX_PATH + 8]; int i = 0, k, b; DWORD at;
+    if (!img) return 0;
+    if (*img == '"') { for (img++; img[i] && img[i] != '"'; i++) ; }
+    else for (; img[i] && !((img[i] == '.') && (img[i + 1] | 32) == 'e' && (img[i + 2] | 32) == 'x' && (img[i + 3] | 32) == 'e' && (!img[i + 4] || img[i + 4] == ' ') && (i += 4)); i++) if (i > MAX_PATH) return 0;
+    if (i < 4 || i > MAX_PATH - 8) return 0;
+    for (b = i; b > 0 && img[b - 1] != '\\'; b--) ;
+    for (k = 0; k < b; k++) f[k] = img[k];
+    lstrcpyW(f + b, L"_REX\\"); for (k = b; k < i; k++) f[k + 5] = img[k];
+    f[i + 5] = 0; at = GetFileAttributesW(f);
+    return b && at != 0xFFFFFFFFUL && !(at & FILE_ATTRIBUTE_DIRECTORY);
+}
+static int preparea95(LPCSTR img) { WCHAR w[2 * MAX_PATH]; return img && MultiByteToWideChar(CP_ACP, 0, img, -1, w, 2 * MAX_PATH) && prepared95(w); }
 /* What a service of today depends on: RpcSs, and with it DcomLaunch (Windows XP SP2) and RpcEptMapper (Windows 7), always there.
  * NT 3.x has RpcSs only with its networking installed, the other two never: StartService answered 1075, "the dependency service
  * does not exist or has been marked for deletion" (Chrome's updater on NT 3.51, "Startup error: 0x124fb").  What COM needs of
  * it is RetroExtender's part there (shimapi360.c), and OLE32 starts it when it is wanted.  So these three are left out where
  * the system does not have them; every other name stays.  NULL: no list; else the list, in b when it was changed. */
-static LPCWSTR deps95(LPCWSTR dep, WCHAR *b, int cap)
+/* One is added: WINSIMD, where it runs.  It allows the processor's SSE instructions on Windows that does not, it starts with the
+ * services and stands in no group, and a service of today that came first ended with "illegal instruction" (Chrome's updater at the
+ * start of NT 3.51, Dr. Watson, 0F 57 = XORPS).  own: the service's program is one RetroExtender has prepared; nobody else's. */
+static int simd95(SC_HANDLE m, LPCWSTR dep)
 {
-    static const WCHAR *const base[] = { L"RpcSs", L"DcomLaunch", L"RpcEptMapper" }; const WCHAR *p; int i, n = 0, cut = 0; SC_HANDLE m, s; DWORD v = GetVersion(), e = GetLastError();
-    if (!dep || !*dep || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 5) return dep;
+    SC_HANDLE s; SERVICE_STATUS st; int r;
+    for (; dep && *dep; dep += lstrlenW(dep) + 1) if (!lstrcmpiW(dep, L"WINSIMD")) return 0;
+    s = OpenServiceW(m, L"WINSIMD", SERVICE_QUERY_STATUS); if (!s) return 0;
+    r = QueryServiceStatus(s, &st) && st.dwCurrentState == SERVICE_RUNNING; CloseServiceHandle(s);
+    return r;
+}
+static LPCWSTR deps95(LPCWSTR dep, WCHAR *b, int cap, int own)
+{
+    static const WCHAR *const base[] = { L"RpcSs", L"DcomLaunch", L"RpcEptMapper" }; const WCHAR *p; int i, n = 0, cut = 0, add; SC_HANDLE m, s; DWORD v = GetVersion(), e = GetLastError();
+    if ((!own && (!dep || !*dep)) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) > 5) return dep;
     m = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT); if (!m) { SetLastError(e); return dep; }
-    for (p = dep; *p; p += lstrlenW(p) + 1) {
+    add = own && simd95(m, dep);
+    for (p = dep ? dep : L""; *p; p += lstrlenW(p) + 1) {
         for (i = 0; i < 3 && lstrcmpiW(p, base[i]); i++) ;
         if (i < 3) {
             s = OpenServiceW(m, p, SERVICE_QUERY_STATUS);
             if (s) CloseServiceHandle(s); else if (GetLastError() == ERROR_SERVICE_DOES_NOT_EXIST) { cut++; continue; }
         }
-        if (n + lstrlenW(p) + 3 > cap) { n = -1; break; }
+        if (n + lstrlenW(p) + 12 > cap) { n = -1; break; }
         lstrcpyW(b + n, p); n += lstrlenW(p) + 1;
     }
     CloseServiceHandle(m); SetLastError(e);
-    if (n < 0 || !cut) return dep;
+    if (n < 0 || (!cut && !add)) return dep;
+    if (add) { lstrcpyW(b + n, L"WINSIMD"); n += 8; rexsh_trace("the service comes after WINSIMD", NULL, 0, 0); }
     b[n] = 0; if (!n) b[1] = 0;
-    rexsh_trace("a service's dependency this Windows does not have, left out", NULL, (DWORD)cut, 0);
+    if (cut) rexsh_trace("a service's dependency this Windows does not have, left out", NULL, (DWORD)cut, 0);
     return b;
 }
-static LPCSTR depa95(LPCSTR dep, char *b, int cap)
+static LPCSTR depa95(LPCSTR dep, char *b, int cap, int own)
 {
     WCHAR w[1024], o[1024]; LPCWSTR r; int n;
-    if (!dep || !*dep) return dep;
-    for (n = 0; dep[n] || dep[n + 1]; n++) if (n > 1000) return dep;
-    if (!MultiByteToWideChar(CP_ACP, 0, dep, n + 2, w, 1024) || (r = deps95(w, o, 1024)) != o) return dep;
+    if (!own && (!dep || !*dep)) return dep;
+    w[0] = w[1] = 0;
+    if (dep && *dep) { for (n = 0; dep[n] || dep[n + 1]; n++) if (n > 1000) return dep; if (!MultiByteToWideChar(CP_ACP, 0, dep, n + 2, w, 1024)) return dep; }
+    if ((r = deps95(w, o, 1024, own)) != o) return dep;
     for (n = 0; o[n] || o[n + 1]; n++) ;
     return WideCharToMultiByte(CP_ACP, 0, o, n + 2, b, cap, NULL, NULL) ? b : dep;
 }
@@ -425,7 +454,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceW(SC_HANDLE m, LPCWSTR n, LPCWSTR dn, D
         if (drvcopy95(img, nb)) { img = nb; copied = 1; } else img = img95(img, nb);
     } else if (svccmd95(img, cl)) { MultiByteToWideChar(CP_ACP, 0, cl, -1, nb, 2 * MAX_PATH); img = nb; }
     if (user && !acct95(user)) user = pw = NULL;
-    h = CreateServiceW(m, n, dn, acc, type95(type), start, err, img, grp, tag, deps95(dep, db, 1024), user, pw);
+    h = CreateServiceW(m, n, dn, acc, type95(type), start, err, img, grp, tag, deps95(dep, db, 1024, !(type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) && prepared95(img)), user, pw);
     if (!h) { DWORD e = GetLastError(); rexsh_trace("CreateService", "", type, e); SetLastError(e); }
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)))
         exists95(n, img, copied);
@@ -455,7 +484,7 @@ REXAPI SC_HANDLE WINAPI rex_CreateServiceA(SC_HANDLE m, LPCSTR n, LPCSTR dn, DWO
         if (r == nb) { WideCharToMultiByte(CP_ACP, 0, nb, -1, ab, sizeof ab, NULL, NULL); img = ab; }
     }
     if (user) { WCHAR u[260]; if (MultiByteToWideChar(CP_ACP, 0, user, -1, u, 260) && !acct95(u)) user = pw = NULL; }
-    h = CreateServiceA(m, n, dn, acc, type95(type), start, err, img, grp, tag, depa95(dep, db, sizeof db), user, pw);
+    h = CreateServiceA(m, n, dn, acc, type95(type), start, err, img, grp, tag, depa95(dep, db, sizeof db, !(type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) && preparea95(img)), user, pw);
     if (!h) { DWORD e = GetLastError(); rexsh_trace("CreateService", n, type, e); SetLastError(e); }
     if (!h && GetLastError() == ERROR_SERVICE_EXISTS && img && n && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) {
         WCHAR wn[260], wi[MAX_PATH + 16]; DWORD e = GetLastError();
@@ -623,7 +652,7 @@ static BOOL chgcfg95(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR im
 REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep, LPCWSTR user, LPCWSTR pw, LPCWSTR dn)
 {
     char cl[2 * MAX_PATH]; WCHAR w[2 * MAX_PATH], db[1024];
-    dep = deps95(dep, db, 1024);
+    if (dep) dep = deps95(dep, db, 1024, prepared95(img));                     /* (NULL: they stay as they are) */
     if (img && !(type != SERVICE_NO_CHANGE && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) && svccmd95(img, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH)) img = w;
     if (user && !acct95(user)) { user = L"LocalSystem"; pw = v31_95() ? NULL : L""; }
     if (!v31_95()) return ChangeServiceConfigW(s, type, start, err, img, grp, tag, dep, user, pw, dn);
@@ -640,20 +669,6 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigA(SC_HANDLE s, DWORD type, DWORD start
     return rex_ChangeServiceConfigW(s, type, start, err, wide95(img, wi, 2 * MAX_PATH), wide95(grp, wg, 260), tag, d, wide95(user, wu, 260), wide95(pw, wp, 260), wide95(dn, wn, 260));
 }
 void rexsh_drvright_tell(void);                                  /* shimapi490.c */
-/* is the program of this service one RetroExtender has prepared (its original lies in _REX beside it)?  img: ImagePath */
-static int prepared95(LPCWSTR img)
-{
-    WCHAR f[MAX_PATH + 8]; int i = 0, k, b; DWORD at;
-    if (!img) return 0;
-    if (*img == '"') { for (img++; img[i] && img[i] != '"'; i++) ; }
-    else for (; img[i] && !((img[i] == '.') && (img[i + 1] | 32) == 'e' && (img[i + 2] | 32) == 'x' && (img[i + 3] | 32) == 'e' && (!img[i + 4] || img[i + 4] == ' ') && (i += 4)); i++) if (i > MAX_PATH) return 0;
-    if (i < 4 || i > MAX_PATH - 8) return 0;
-    for (b = i; b > 0 && img[b - 1] != '\\'; b--) ;
-    for (k = 0; k < b; k++) f[k] = img[k];
-    lstrcpyW(f + b, L"_REX\\"); for (k = b; k < i; k++) f[k + 5] = img[k];
-    f[i + 5] = 0; at = GetFileAttributesW(f);
-    return b && at != 0xFFFFFFFFUL && !(at & FILE_ATTRIBUTE_DIRECTORY);
-}
 /* Error 1075 for a service that is there already: made without RetroExtender, or by one that let RpcSs through (deps95, above).
  * What it depends on is put right, as when it is made, and it is started once more - if its program is one RetroExtender has
  * prepared; nobody else's entry is touched.  NT 3.1 reads that at its next start only.
@@ -669,7 +684,7 @@ static int again95(SC_HANDLE s)
     if (m) {
         h = OpenServiceW(m, name, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG);
         if (h) {
-            if (QueryServiceConfigW(h, c, sizeof buf, &need) && prepared95(c->lpBinaryPathName) && c->lpDependencies && deps95(c->lpDependencies, db, 1024) == db)
+            if (QueryServiceConfigW(h, c, sizeof buf, &need) && prepared95(c->lpBinaryPathName) && c->lpDependencies && deps95(c->lpDependencies, db, 1024, 1) == db)
                 r = rex_ChangeServiceConfigW(h, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, NULL, NULL, NULL, db, NULL, NULL, NULL) && !v31_95();
             CloseServiceHandle(h);
         }
