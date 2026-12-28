@@ -24,6 +24,7 @@
 #define FX_9X    (FX_W95 | FX_W98)
 #define FX_PRE2K (FX_OLDNT | FX_9X)
 #define FX_ALLNT (FX_OLDNT | FX_W2K | FX_XP)
+#define FX_FEW   (FX_9X | FX_NT35 | FX_NT351 | FX_NT4)
 #define FX_AES   (FX_NT4 | FX_W98 | FX_W2K)
 
 static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
@@ -48,7 +49,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* pictures of 24 and 32 bits onto a display of 16 colours (shimapi333.c) */
     { "Shell_NotifyIconA", FX_9X | FX_NT4 }, { "Shell_NotifyIconW", FX_9X | FX_NT4 },          /* hidden icons (shimapi46.c) */
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
-    { "SetDIBits", FX_9X }, { "StretchDIBits", FX_9X }, { "SetDIBitsToDevice", FX_9X }, { "CreateDIBitmap", FX_9X }, { "LoadBitmapA", FX_9X }, { "LoadBitmapW", FX_9X },      /* their colours at 16 (shimapi333.c) */
+    { "SetDIBits", FX_FEW }, { "StretchDIBits", FX_FEW }, { "SetDIBitsToDevice", FX_FEW }, { "CreateDIBitmap", FX_FEW }, { "LoadBitmapA", FX_FEW }, { "LoadBitmapW", FX_FEW },      /* their colours at 16 (shimapi333.c) */
     { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
     { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */

@@ -255,10 +255,12 @@ static void drv_prim(struct gl_context *ctx, GLenum mode) { rxt_prim(ctx); g_pri
  * REXGL3.DLL and REXGAL3.DLL are a newer Mesa (tools/mkgl3.sh) with the
  * driver llvmpipe, OpenGL 4.5: it makes machine code of the shaders, on all
  * processors, and needs SSE2; on others its softpipe interprets them (3.3).
- * 45 MB: they are loaded only when a program asks
- * wglCreateContextAttribsARB for version 3 or a core profile, and serve only
- * the contexts made so; everything else stays here, in one process side by
- * side.  A program knows one OPENGL32.DLL: the gl... functions it imports jump
+ * With SSE2 and 128 MB of memory every context is made there, as a display
+ * driver gives its highest version to wglCreateContext (4.5, compatibility
+ * profile): FurMark, GLSL games and the like.  Elsewhere the 45 MB are loaded
+ * only when a program asks wglCreateContextAttribsARB for version 3 or a core
+ * profile; everything else stays here, in one process side by side.
+ * REX_OPENGL=2 keeps to the files of old for plain contexts, 4 to the new.  A program knows one OPENGL32.DLL: the gl... functions it imports jump
  * through Mesa's table of functions, and that table is filled with the other
  * DLL's functions while one of its contexts is current. */
 WGL int WINAPI wglGetPixelFormat(HDC dc);
@@ -331,12 +333,32 @@ static int sse2_here(void)
     for (i = 0; i < 2 && !f; i++) { HMODULE h = GetModuleHandleA(m[i]); if (h) f = (P)GetProcAddress(h, "IsProcessorFeaturePresent"); }
     return f && f(10 /* PF_XMMI64_INSTRUCTIONS_AVAILABLE */);
 }
+/* a plain context, too, from the newer Mesa? */
+static int big_first(void)
+{
+    static int st = -1; char v[8]; MEMORYSTATUS ms;
+    if (st >= 0) return st;
+    v[0] = 0; GetEnvironmentVariableA("REX_OPENGL", v, sizeof v);
+    if (v[0] == '2' || v[0] == '4') return st = v[0] == '4';
+    ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms);
+    return st = sse2_here() && ms.dwTotalPhys >= 120UL * 1024 * 1024;
+}
+/* Programs of the time before OpenGL 3 copy the list of extensions into a
+ * buffer of 4 KB or less (Quake III's engine and its games); Mesa leaves out
+ * what is younger than a year it is told. */
+static void old_list(void)
+{
+    BYTE *b = (BYTE *)GetModuleHandleA(NULL); DWORD t = ((IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew))->FileHeader.TimeDateStamp, y = 1970 + t / 31556952UL; char v[48];
+    if (y < 1993 || y > 2007 || getenv("MESA_EXTENSION_MAX_YEAR")) return;
+    wsprintfA(v, "MESA_EXTENSION_MAX_YEAR=%lu", y < 2000 ? 2001 : y + 1); _putenv(v);
+}
 static int big_load(void)
 {
     HMODULE g; int i, n, have = 0; void **t;
     if (B3.tried) return B3.m != NULL;
     B3.tried = 1;
     if (!getenv("GALLIUM_DRIVER")) _putenv(sse2_here() ? "GALLIUM_DRIVER=llvmpipe" : "GALLIUM_DRIVER=softpipe");           /* its other drivers look for Vulkan and Direct3D 12 first */
+    old_list();
     B3.m = LoadLibraryA("REXGL3.DLL");
     if (!B3.m) { rx_log("OpenGL 3: REXGL3.DLL does not load, error %lu", GetLastError()); return 0; }
 #define P3(f, n) *(PROC *)&B3.f = GetProcAddress(B3.m, n)
@@ -433,6 +455,7 @@ WGL HGLRC WINAPI wglCreateContext(HDC dc)
 {
     int pf = wglGetPixelFormat(dc); RCTX *c;
     if (!pf) return NULL;
+    if (big_first()) { static const int none[] = { 0, 0 }; HGLRC h = big_create(dc, pf, NULL, none); if (h) return h; }
     EnterCriticalSection(&g_cs); c = new_ctx(pf, NULL); LeaveCriticalSection(&g_cs);
     rx_log("OpenGL context %lx, pixel format %lu", (DWORD)(ULONG_PTR)c, (DWORD)pf);
     return (HGLRC)c;
@@ -542,7 +565,7 @@ static BOOL font_bitmaps(HDC dc, DWORD first, DWORD count, DWORD list, int wide)
 {
     TEXTMETRICA tm; HDC m; HBITMAP b, ob; HFONT of; DWORD i; int cw, ch, pad; BOOL ok = TRUE;
     struct { BITMAPINFOHEADER h; DWORD c[2]; } bi; BYTE *bits; GLint al, sb, lf, rl, sr, sp;
-    if (!cur()) { SetLastError(ERROR_INVALID_FUNCTION); return FALSE; }
+    if (!cur() && !big_cur()) { SetLastError(ERROR_INVALID_FUNCTION); return FALSE; }
     if (!GetTextMetricsA(dc, &tm)) return FALSE;
     pad = tm.tmHeight / 2 + 2; cw = tm.tmMaxCharWidth * 2 + 2 * pad; cw = (cw + 31) & ~31; ch = tm.tmHeight;
     m = CreateCompatibleDC(dc); b = CreateBitmap(cw, ch, 1, 1, NULL); bits = malloc(cw / 8 * ch);
@@ -652,6 +675,7 @@ static HGLRC WINAPI create_attribs(HDC dc, HGLRC share, const int *a)
     if (!pf) return NULL;
     for (q = a; q && q[0]; q += 2) { if (q[0] == 0x2091) maj = q[1]; else if (q[0] == 0x2092) min = q[1]; else if (q[0] == 0x9126) prof = q[1]; }
     if (maj > 2 || (maj == 2 && min > 1)) return big_create(dc, pf, share, a);         /* (the profile counts from version 3.2 on only) */
+    if (big_of(share) || (!share && big_first())) { HGLRC h = big_create(dc, pf, share, a); if (h || share) return h; }
     if (share && !is_ctx(share)) return NULL;
     EnterCriticalSection(&g_cs); c = new_ctx(pf, (RCTX *)share); LeaveCriticalSection(&g_cs);
     return (HGLRC)c;
