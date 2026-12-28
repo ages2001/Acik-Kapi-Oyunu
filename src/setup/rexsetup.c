@@ -1751,7 +1751,8 @@ bind:
                     wsprintfA(pmuncmd, "%s%s%s %s%s%s", q, uninexe, q, ql, logpath, ql);
                 }
                 wsprintfA(unname, "Uninstall %.80s", scName);
-                rex_progman_additem(appcmd, scName, pa, 0);
+                /* the item made last is the one that is chosen, and Enter starts it: that is not to be the uninstaller */
+                rex_progman_slot = 2; rex_progman_additem(pmuncmd, unname, pu, 0); rex_progman_slot = 1;
                 {   /* "<name> Compatibility": REXCFG on this program's profile */
                     char cfg[MAX_PATH], cfgcmd[MAX_PATH * 2 + 8], cfgname[96];
                     const char *qc, *qp;
@@ -1765,7 +1766,7 @@ bind:
                         rex_progman_additem(cfgcmd, cfgname, *iconapp ? pa : cfg, 0);   /* (cfg has 32 bit icons too) */
                     }
                 }
-                rex_progman_additem(pmuncmd, unname, pu, 0);
+                rex_progman_slot = 0; rex_progman_additem(appcmd, scName, pa, 0); rex_progman_slot = -1;
                 rex_progman_end();
                 logline("PROGMAN", group);
             }

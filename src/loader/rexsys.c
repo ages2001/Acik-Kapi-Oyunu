@@ -472,14 +472,16 @@ static int rexk_running(const char *instdir)
     if (!m) { rexsys_trace("service manager not reached", "", GetLastError(), 0); return 0; }
     /* started with the system (SERVICE_SYSTEM_START): ready before the drivers
      * bound to it that start at boot - and if one loads first anyway, REXK
-     * starts itself at its first call (rk_lazy, src/kernel/rexk.c) */
+     * starts itself at its first call (rk_lazy, src/kernel/rexk.c).  Then the
+     * service itself "fails" (already loaded), and with SERVICE_ERROR_NORMAL
+     * NT 3.51 told everybody who logged on that a driver failed (event 7026) */
     s = osvc(m, "RexK", SERVICE_ALL_ACCESS);
     if (s) {
         typedef BOOL (WINAPI *CHSC)(SC_HANDLE, DWORD, DWORD, DWORD, LPCSTR, LPCSTR, LPDWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR);
         CHSC ch = (CHSC)GetProcAddress(a, "ChangeServiceConfigA");
-        if (ch) ch(s, SERVICE_NO_CHANGE, SERVICE_SYSTEM_START, SERVICE_NO_CHANGE, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        if (ch) ch(s, SERVICE_NO_CHANGE, SERVICE_SYSTEM_START, SERVICE_ERROR_IGNORE, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
     } else s = csvc(m, "RexK", "RetroExtender kernel layer", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER,
-                    SERVICE_SYSTEM_START, SERVICE_ERROR_NORMAL, "\\SystemRoot\\System32\\drivers\\REXK.SYS",
+                    SERVICE_SYSTEM_START, SERVICE_ERROR_IGNORE, "\\SystemRoot\\System32\\drivers\\REXK.SYS",
                     NULL, NULL, NULL, NULL, NULL);
     if (s) {
         /* a REXK the kernel already loaded as a driver's import refuses to

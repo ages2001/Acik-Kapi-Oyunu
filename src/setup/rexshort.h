@@ -23,6 +23,7 @@ int  rex_make_lnk(const char *lnkpath, const char *target, const char *args,
 /* Program Manager group (DDE). Call rex_progman_group() once, then
  * rex_progman_additem() per item, then rex_progman_end(). */
 int  rex_progman_begin(const char *group);
+extern int rex_progman_slot;     /* the place of the next item in the group (0, 1, 2 ...), -1: Program Manager chooses */
 int  rex_progman_additem(const char *cmdline, const char *name,
                          const char *iconpath, int iconindex);
 int  rex_progman_delgroup(const char *group);

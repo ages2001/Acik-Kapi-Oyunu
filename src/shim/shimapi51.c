@@ -747,8 +747,30 @@ void rexsh_link_deleted_w(const WCHAR *file)
         back51(fg);
     }
 }
+/* ... and the folder deleted: its group goes when nothing is left in it (the uninstaller of Inside Out Networks' drivers on NT 3.51 left
+ * an empty "Inside Out Networks Utilities").  Items of the user's own keep it. */
+void rexsh_group_deleted_w(const WCHAR *dir)
+{
+    static const int dirs[] = { 0x02, 0x17 };
+    WCHAR d[MAX_PATH], group[MAX_PATH]; const WCHAR *sub = NULL; char g[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH + 32]; int k; PMDDE dd; HWND fg;
+    if (!dir || is9x51() || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;
+    for (k = 0; k < 2 && !sub; k++) if (rex_SHGetFolderPathW(NULL, dirs[k], NULL, 0, d) == S_OK) sub = below51(dir, d);
+    if (!sub || !sub[0]) return;
+    wcpy51(group, sub, MAX_PATH);
+    for (k = 0; group[k]; k++) if (group[k] == '\\') { if (group[k + 1]) return; group[k] = 0; break; }
+    w2a51(group, tmp, sizeof tmp); arg51(g, sizeof g, tmp);
+    fg = front51();
+    if (pmdde_open(&dd)) {
+        k = pmdde_items(&dd, tmp);
+        if (!k) { wsprintfA(c2, "[DeleteGroup(%s)]", g); k = pmdde_exec(&dd, c2) ? 0 : -2; }
+        rexsh_trace("shell link: folder of a Program Manager group deleted (items left; 0: the group too)", g, (DWORD)k, 0);
+        pmdde_close(&dd);
+        back51(fg);
+    }
+}
 #define REXICON_ONLY2
 #include "../setup/rexicon.h"
+int rexsh_foreign_win(const char *f);                    /* shimapi95.c */
 int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
 static void progman51(L51 *o, const WCHAR *file)
 {
@@ -780,6 +802,10 @@ static void progman51(L51 *o, const WCHAR *file)
     w2a51(o->path, v->tmp, MAX_PATH);
     if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     if (strchr(v->tmp, ' ')) wsprintfA(v->tgt, "\"%s\"", v->tmp); else strcpy(v->tgt, v->tmp);
+    /* a product's program in the Windows folder is not prepared there: through REXLDR, which runs its own copy (UsbTray.exe of
+     * Inside Out Networks in SYSTEM32: Windows NT 3.51 runs it as it is, but has no place for its only surface, the tray icon) */
+    if (rexsh_foreign_win(v->tmp) && GetEnvironmentVariableA("REX_LDR", v->ar, MAX_PATH) && rex_GetShortPathNameA(v->ar, v->cmdraw, MAX_PATH) && v->cmdraw[0]
+        && !strchr(v->cmdraw, ' ') && lstrlenA(v->cmdraw) + lstrlenA(v->tgt) + 2 < MAX_PATH) { lstrcatA(v->cmdraw, " "); lstrcatA(v->cmdraw, v->tgt); lstrcpyA(v->tgt, v->cmdraw); }
     w2a51(o->args, v->ar, sizeof v->ar);
     if (v->ar[0]) wsprintfA(v->cmdraw, "%s %s", v->tgt, v->ar); else strcpy(v->cmdraw, v->tgt);
     arg51(v->cmd, sizeof v->cmd, v->cmdraw);
@@ -851,6 +877,31 @@ static HRESULT WINAPI f_load(void *t, LPCWSTR file, DWORD mode)
     if (hr == S_OK) wcpy51(o->file, file, MAX_PATH);
     return hr;
 }
+/* A setup may make its links before it copies the programs: Program Manager takes the picture when the item is made and kept a general one
+ * (Inside Out Networks' drivers 4.04 / 4.06 on NT 3.51; Explorer reads the icon when it shows it).  A thread waits for the file and makes
+ * the item once more. */
+typedef struct { L51 o; WCHAR file[MAX_PATH]; const WCHAR *want; } LATE51;
+static volatile LONG g_late51;
+static DWORD WINAPI late51(LPVOID v)
+{
+    LATE51 *l = (LATE51 *)v; int i, stable = 0;
+    for (i = 0; i < 600 && stable < 3; i++) { Sleep(1000); stable = rex_GetFileAttributesW(l->want) != 0xFFFFFFFFUL ? stable + 1 : 0; }
+    if (stable >= 3 && rex_GetFileAttributesW(l->file) != 0xFFFFFFFFUL) progman51(&l->o, l->file);       /* (the link may be gone again) */
+    HeapFree(GetProcessHeap(), 0, l); InterlockedDecrement((LONG *)&g_late51);
+    return 0;
+}
+static void later51(const L51 *o, const WCHAR *file)
+{
+    LATE51 *l; HANDLE t; DWORD id; const WCHAR *w = o->icon[0] ? o->icon : o->path; DWORD e = GetLastError();
+    if (is9x51() || !w[0] || w[1] != ':' || rex_GetFileAttributesW(w) != 0xFFFFFFFFUL || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder") || g_late51 >= 16) { SetLastError(e); return; }
+    l = (LATE51 *)HeapAlloc(GetProcessHeap(), 0, sizeof *l); if (!l) return;
+    l->o = *o; l->want = l->o.icon[0] ? l->o.icon : l->o.path; wcpy51(l->file, file, MAX_PATH);
+    InterlockedIncrement((LONG *)&g_late51);
+    t = CreateThread(NULL, 65536, late51, l, 0, &id);
+    if (t) CloseHandle(t); else { InterlockedDecrement((LONG *)&g_late51); HeapFree(GetProcessHeap(), 0, l); }
+    rexsh_trace("shell link: its file is not there yet, the item is made again when it is", "", 0, 0);
+    SetLastError(e);
+}
 static HRESULT WINAPI f_save(void *t, LPCWSTR file, BOOL remember)
 {
     L51 *o = FROMF(t); HRESULT hr;
@@ -873,7 +924,7 @@ static HRESULT WINAPI f_save(void *t, LPCWSTR file, BOOL remember)
     }
     if (hr != S_OK) { rexsh_trace("shell link: save failed", "", (DWORD)hr, 0); return hr; }
     if (remember) { wcpy51(o->file, file, MAX_PATH); o->dirty = 0; }
-    progman51(o, file);
+    progman51(o, file); later51(o, file);
     return S_OK;
 }
 static HRESULT WINAPI f_done(void *t, LPCWSTR file) { (void)t; (void)file; return S_OK; }

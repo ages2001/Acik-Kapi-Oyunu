@@ -3,6 +3,7 @@
  * by the Retro Driver Consortium (initial development: ages2001)
  */
 #include <windows.h>
+#include "rexlegacy.h"
 #include <ddeml.h>
 #include "rexshort.h"
 
@@ -80,7 +81,7 @@ static int shell_dir(int csidl, const char *reg, char *out)
     typedef HRESULT (WINAPI *PFN_SGSFL)(HWND, int, LPITEMIDLIST *);
     typedef BOOL    (WINAPI *PFN_SGPFI)(LPCITEMIDLIST, LPSTR);
     typedef HRESULT (WINAPI *PFN_SGM)(LPMALLOC *);
-    HMODULE sh = LoadLibraryA("SHELL32.DLL");
+    HMODULE sh = rexl_syslib("SHELL32.DLL");
     char tmp[MAX_PATH];
     int ok = 0;
     if (sh) {
@@ -157,6 +158,7 @@ int rex_progman_begin(const char *group)
     return 1;
 }
 
+int rex_progman_slot = -1;
 int rex_progman_additem(const char *cmdline, const char *name,
                         const char *iconpath, int iconindex)
 {
@@ -174,6 +176,8 @@ int rex_progman_additem(const char *cmdline, const char *name,
         wsprintfA(cmd, "[AddItem(%s,%s,%s,%d)]", cmdline, name, iconpath, iconindex);
     else
         wsprintfA(cmd, "[AddItem(%s,%s)]", cmdline, name);
+    if (rex_progman_slot >= 0 && iconpath && *iconpath)
+        wsprintfA(cmd + lstrlenA(cmd) - 2, ",%d,0)]", rex_progman_slot * GetSystemMetrics(SM_CXICONSPACING));
     return dde_exec(cmd);
 }
 
