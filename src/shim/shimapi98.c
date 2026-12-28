@@ -41,6 +41,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexbat.h"
 #include "../common/rexlegacy.h"
 
 #define REXAPI
@@ -458,6 +459,47 @@ static DWORD num98(const WCHAR *w)
     a[i] = 0;
     return (DWORD)strtoul(a, NULL, 0);
 }
+/* "How it is removed" as a script for CMD.EXE (ImDisk: cmd.exe /c "...\\uninstall_imdisk.cmd").  Control Panel starts that by itself,
+ * and what the system's CMD.EXE does not know of it (rexbat.h) is not done: the entry names REXLDR and the script then.
+ * 1: OUT (F98_LEN * 2) has the new line. */
+static int uninst98(const WCHAR *line, WCHAR *out)
+{
+    WCHAR x[F98_LEN * 2], *p, *q, *e; char f[MAX_PATH], ldr[MAX_PATH]; DWORD v = GetVersion(); int n = 0;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5) return 0;
+    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) || !ExpandEnvironmentStringsW(line, x, F98_LEN * 2)) return 0;
+    for (p = x; *p == ' '; p++) ;
+    if (*p == '"') { q = ++p; while (*p && *p != '"') p++; e = p; if (*p) p++; } else { q = p; while (*p && *p != ' ') p++; e = p; }
+    if (e - q >= 7 && (CharLowerBuffW(e - 7, 7), !memcmp(e - 7, L"cmd.exe", 14))) ; else if (e - q == 3 && (CharLowerBuffW(q, 3), !memcmp(q, L"cmd", 6))) ; else return 0;
+    while (*p == ' ') p++;
+    if (p[0] != '/' || (p[1] | 32) != 'c') return 0;
+    for (p += 2; *p == ' '; p++) ;
+    if (*p == '"' && p[1] == '"') p++;
+    if (*p == '"') { q = ++p; while (*p && *p != '"') p++; e = p; if (*p) p++; } else { q = p; while (*p && *p != ' ') p++; e = p; }
+    n = (int)(e - q); if (n < 5 || n >= MAX_PATH) return 0;
+    n = WideCharToMultiByte(CP_ACP, 0, q, n, f, MAX_PATH - 1, NULL, NULL); if (n < 5) return 0;
+    f[n] = 0;
+    if ((lstrcmpiA(f + n - 4, ".cmd") && lstrcmpiA(f + n - 4, ".bat")) || GetFileAttributesA(f) == 0xFFFFFFFFUL) return 0;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 4 && !bat_newer(f)) return 0;
+    if (lstrlenA(ldr) + n + lstrlenW(p) + 8 > F98_LEN * 2) return 0;
+    *e = 0; out[0] = '"'; n = 1 + MultiByteToWideChar(CP_ACP, 0, ldr, -1, out + 1, MAX_PATH) - 1; lstrcpyW(out + n, L"\" \""); lstrcatW(out, q); lstrcatW(out, L"\""); lstrcatW(out, p);
+    return 1;
+}
+/* after an INF installation, the system's or this one's */
+static void uninst_all98(void)
+{
+    static WCHAR v[F98_LEN * 2], nv[F98_LEN * 2]; HKEY r, k; WCHAR n[256]; DWORD i, c, ty; LONG e;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0, KEY_READ, &r) != ERROR_SUCCESS) return;
+    for (i = 0; c = 256, (e = RegEnumKeyExW(r, i, n, &c, NULL, NULL, NULL, NULL)) == ERROR_SUCCESS || e == ERROR_MORE_DATA; i++) {
+        if (e || RegOpenKeyExW(r, n, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
+        c = sizeof v - 2; ty = 0;
+        if (RegQueryValueExW(k, L"UninstallString", NULL, &ty, (BYTE *)v, &c) == ERROR_SUCCESS && (ty == REG_SZ || ty == REG_EXPAND_SZ)) {
+            v[c / 2] = 0;
+            if (uninst98(v, nv)) { RegSetValueExW(k, L"UninstallString", 0, REG_SZ, (const BYTE *)nv, (DWORD)(lstrlenW(nv) + 1) * 2); tr98("INF: the uninstall script goes through REXLDR", nv, 0); }
+        }
+        RegCloseKey(k);
+    }
+    RegCloseKey(r);
+}
 static void addreg98(INF98 *f, int s, HKEY hkr)
 {
     static WCHAR fl[F98_MAX][F98_LEN];
@@ -766,6 +808,7 @@ REXAPI void WINAPI rex_RexInfReady(LPCWSTR cmd)
         }
     }
     free98(&f);
+    uninst_all98();
 }
 
 /* InstallHinfSection(hwnd, hinst, "Section Mode Path", show).  Mode: 128 -
@@ -784,6 +827,7 @@ REXAPI void WINAPI rex_InstallHinfSectionW(HWND w, HINSTANCE hi, LPCWSTR cmd, IN
         return;
     }
     install98(&f, sec);
+    uninst_all98();
     if (((mode & 7) == 2) || ((mode & 4) && f.reboot)) rex_SetupPromptReboot(NULL, w, FALSE);
     free98(&f);
 }
