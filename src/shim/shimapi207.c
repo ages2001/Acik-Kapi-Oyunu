@@ -297,13 +297,32 @@ static int mark207(HANDLE h, int on, LONG *st)
     for (i = 0; i < DEL207; i++) if (!g_del207[i] && !InterlockedExchange((LONG *)&g_del207[i], (LONG)(LONG_PTR)h)) { InterlockedIncrement(&g_ndel207); *st = 0; return 1; }
     return 0;
 }
-void rexsh_delmark_close(HANDLE h)
+/* returns the file's path (HeapFree), for what goes with it once the handle is closed; NULL: no mark, or no path */
+WCHAR *rexsh_delmark_close(HANDLE h)
 {
-    int i; BYTE yes = 1; DWORD e;
-    if (g_ndel207 <= 0 || !h) return;
-    for (i = 0; i < DEL207; i++) if (g_del207[i] == h) { g_del207[i] = NULL; InterlockedDecrement(&g_ndel207); e = GetLastError(); set207(h, &yes, 1, 13); SetLastError(e); return; }
+    int i; BYTE yes = 1; DWORD e; WCHAR *w = NULL;
+    if (g_ndel207 <= 0 || !h) return NULL;
+    for (i = 0; i < DEL207; i++) if (g_del207[i] == h) {
+        g_del207[i] = NULL; InterlockedDecrement(&g_ndel207); e = GetLastError();
+        w = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, MAX_PATH * 2 * sizeof(WCHAR));
+        if (w && !path207(h, w, MAX_PATH * 2)) { HeapFree(GetProcessHeap(), 0, w); w = NULL; }
+        if (set207(h, &yes, 1, 13) < 0 && w) { HeapFree(GetProcessHeap(), 0, w); w = NULL; }
+        SetLastError(e); return w;
+    }
+    return NULL;
 }
 void rexsh_delmark_all(void) { int i; if (g_ndel207 > 0) for (i = 0; i < DEL207; i++) if (g_del207[i]) rexsh_delmark_close(g_del207[i]); }
+/* A folder removed by its handle: what is left in it may be RetroExtender's alone (Chrome's installers remove the folder they
+ * unpacked into this way), as with RemoveDirectory (shimapi26.c, rmdir26) */
+int rexsh_lfn_emptied(const WCHAR *p); int rexsh_orig_emptied(const WCHAR *dir);      /* shimapi90.c, shimapi167.c */
+static LONG rmdir207(HANDLE h, BYTE d, LONG st)
+{
+    WCHAR w[MAX_PATH * 2];
+    if (!d || st != (LONG)0xC0000101UL /* STATUS_DIRECTORY_NOT_EMPTY */ || (GetVersion() & 0x80000000UL) || !path207(h, w, MAX_PATH * 2)) return st;
+    if (rexsh_lfn_active() && rexsh_lfn_emptied(w)) st = set207(h, &d, 1, 13);
+    if (st == (LONG)0xC0000101UL && rexsh_orig_emptied(w)) st = set207(h, &d, 1, 13);
+    return st;
+}
 REXAPI BOOL WINAPI rex_SetFileInformationByHandle(HANDLE h, int cls, LPVOID buf, DWORD size)
 {
     PGI f = (PGI)rexl_proc("KERNEL32.DLL", "SetFileInformationByHandle"); BYTE *b = (BYTE *)buf; int i;
@@ -334,7 +353,7 @@ REXAPI BOOL WINAPI rex_SetFileInformationByHandle(HANDLE h, int cls, LPVOID buf,
         HeapFree(GetProcessHeap(), 0, name);
         return st207(st);
     }
-    case 4: { BYTE d; if (size < 1) return no207(ERROR_BAD_LENGTH); d = (BYTE)(b[0] != 0); { LONG st; if (mark207(h, d, &st)) return st207(st); } return st207(set207(h, &d, 1, 13)); }     /* FileDispositionInfo */
+    case 4: { BYTE d; if (size < 1) return no207(ERROR_BAD_LENGTH); d = (BYTE)(b[0] != 0); { LONG st; if (mark207(h, d, &st)) return st207(st); } return st207(rmdir207(h, d, set207(h, &d, 1, 13))); }     /* FileDispositionInfo */
     case 5: return size < 8 ? no207(ERROR_BAD_LENGTH) : st207(set207(h, b, 8, 19));  /* FileAllocationInfo */
     case 6: return size < 8 ? no207(ERROR_BAD_LENGTH) : st207(set207(h, b, 8, 20));  /* FileEndOfFileInfo */
     case 12:                                                                         /* FileIoPriorityHintInfo: IoPriorityHintNormal is what every request has */

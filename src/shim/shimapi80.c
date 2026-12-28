@@ -139,11 +139,26 @@ static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - h
 static struct { HWND h; DWORD t; int n, wait; } g_hol80[16];     /* n: how often since t - one that asks for the colours twice while it paints would go on for ever */
 extern int rexsh_eb331; void rexsh_ask331(HWND h, UINT m, HWND ctl);  /* shimapi331.c */
 int rexsh_ml85(HWND h);                                             /* shimapi85.c: it paints such a button whole each time */
+/* The text field of common controls 6 lets its window paint what is behind it before each text, when that window answers
+ * with the hollow brush.  NT 3.x's writes on: the new text stood on the old one (the updater of Google Chrome,
+ * "Connecting to the Internet..." on "Initializing..."; src/test/sttrans.c). */
+LONG WINAPI rex_DrawThemeParentBackground(HWND h, HDC dc, const RECT *r);   /* shimapi5.c */
+int rexsh_cc6(void);                                                       /* shimapi74.c */
+static void static80(HWND h, HDC dc)
+{
+    static LONG volatile in; char c[16]; LONG st; DWORD e = GetLastError();
+    if (!dc || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Static") || !rexsh_cc6()) return;
+    st = GetWindowLongA(h, GWL_STYLE) & 0x1F;
+    if (st > SS_RIGHT && st != SS_SIMPLE && st != SS_LEFTNOWORDWRAP) return;
+    if (rexl_cas(&in, 1, 0) == 0) { rex_DrawThemeParentBackground(h, dc, NULL); in = 0; }
+    SetLastError(e);
+}
 static LRESULT __cdecl post80(ULONG_PTR *f, LRESULT r)
 {
     HWND h = (HWND)f[5]; char c[16]; int i, k = -1, go = 0; RECT u; DWORD now;
     if (rexsh_eb331) rexsh_ask331((HWND)f[2], (UINT)f[3], h);
     if (f[3] != WM_CTLCOLORSTATIC) return r;
+    if (r && (HGDIOBJ)r == GetStockObject(NULL_BRUSH)) static80(h, (HDC)f[4]);
     now = GetTickCount();
     if (!r || (HGDIOBJ)r != GetStockObject(NULL_BRUSH) || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Button") || !rexsh_btn_static(h) || rexsh_ml85(h)) return r;
     lock80();

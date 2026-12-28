@@ -4045,6 +4045,7 @@ JetMove                                  rex_JetMove
 JetRetrieveColumn                        rex_JetRetrieveColumn
 # shimapi192.c: default programs (for REXCORE's ShellExecute)
 RexOpenCommand                           rex_RexOpenCommand
+RexClassCommand                          rex_RexClassCommand
 # shimapi191.c: this computer's part in a domain
 DsRoleGetPrimaryDomainInformation        rex_DsRoleGetPrimaryDomainInformation
 DsRoleFreeMemory                         rex_DsRoleFreeMemory
@@ -5692,6 +5693,9 @@ StgOpenStorageOnILockBytes               rex_StgOpenStorageOnILockBytes
 LoadRegTypeLib                           rexd_LoadRegTypeLib
 # shimapi389.c: FDICopy without a path, for the CABINET.DLL of older systems
 FDICopy                                  rexd_FDICopy
+# shimapi390.c: resources that are too large for the image
+LoadResource                             rex_LoadResource
+RexDataModule                            RexDataModule
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
