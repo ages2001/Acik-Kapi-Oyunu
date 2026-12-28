@@ -2440,7 +2440,14 @@ static int lfn_cmd_a(const char *cmd, char *out, int cap)
     } else { while (*p && *p != ' ' && *p != '\t' && n < MAX_PATH * 2 - 1) tok[n++] = *p++; rest = p; }
     tok[n] = 0;
     if (!n) return 0;
-    if (!lfn_a(tok, sh)) {
+    n = lfn_a(tok, sh);
+    if (n && GetFileAttributesA(sh) == 0xFFFFFFFFUL && lstrlenA(sh) + 5 < (int)sizeof sh) {
+        /* no program: the line's first argument, the program is given apart (measured: InstallShield 6 starts its copy
+         * with -clone_of"C:\Program Files\...\" -uninst; that became C:\users\default\-CLONE~1\Program Files\..., and
+         * the uninstaller said "The InstallShield Engine (iKernel.exe) could not be installed") */
+        char x[MAX_PATH * 2]; lstrcpyA(x, sh); lstrcatA(x, ".exe"); if (GetFileAttributesA(x) == 0xFFFFFFFFUL) n = 0;
+    }
+    if (!n) {
         n = (int)(rest - cmd);
         if (n + 1 >= cap || !lfn_args_a(tok, rest, out + n, cap - n)) return 0;
         memcpy(out, cmd, (size_t)n);
