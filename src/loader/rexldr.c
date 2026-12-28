@@ -2822,6 +2822,22 @@ static int sys_has_dll(const char *dll)
     if (m) FreeLibrary(m);
     return m != NULL;
 }
+/* 1: the DLL of ROSRT\ is not the one the prepared copy in COM\ was made from (RetroExtender was updated, the way of
+ * preparing stayed the same: an updated system kept its old MSHTML.DLL).  Asked of the unprepared copy in COM\_REX\, which
+ * keeps the date of its source; the date of the prepared one is this machine's clock, and that may be many years behind. */
+static int other_source(const char *src, const char *cdir, const char *fn)
+{
+    char b[MAX_PATH], bd[MAX_PATH]; WIN32_FIND_DATAA a, c; HANDLE h; LONG d; FILETIME x, y;
+    rex_path_join(cdir, "_REX", bd, MAX_PATH); rex_path_join(bd, fn, b, MAX_PATH);
+    h = FindFirstFileA(src, &a); if (h == INVALID_HANDLE_VALUE) return 0; FindClose(h);
+    h = FindFirstFileA(b, &c); if (h == INVALID_HANDLE_VALUE) return 0; FindClose(h);
+    if (a.nFileSizeLow != c.nFileSizeLow) return 1;
+    x = a.ftLastWriteTime; y = c.ftLastWriteTime;                  /* (FAT: two seconds) */
+    d = (LONG)(x.dwHighDateTime - y.dwHighDateTime);
+    if (d > 1 || d < -1) return 1;
+    d = (LONG)((x.dwLowDateTime >> 8) - (y.dwLowDateTime >> 8)) + (d << 24);
+    return d > 30000000L >> 8 || d < -(30000000L >> 8);
+}
 static void com_servers(const char *instdir)
 {
     char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
@@ -2852,8 +2868,15 @@ static void com_servers(const char *instdir)
         if (GetFileAttributesA(src) == 0xFFFFFFFFUL) continue;
         if (byname) { if (have || sys_has_dll(k)) continue; }
         else {
-            if (have && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
+            int other = GetFileAttributesA(dst) != 0xFFFFFFFFUL && other_source(src, cdir, fn);
+            if (have && !other && GetFileAttributesA(dst) != 0xFFFFFFFFUL && !older_than_shim(dst, instdir)) continue;
             CreateDirectoryA(cdir, NULL);
+            if (other) {
+                char bd[MAX_PATH], b[MAX_PATH];
+                rex_path_join(cdir, "_REX", bd, MAX_PATH); rex_path_join(bd, fn, b, MAX_PATH);
+                if (free_busy(dst, bd) && (SetFileAttributesA(b, FILE_ATTRIBUTE_NORMAL), DeleteFileA(b))) DeleteFileA(dst);
+                ldr_trace("REXLDR COM server: another version", dst, GetFileAttributesA(dst), 0);
+            }
             if (GetFileAttributesA(dst) == 0xFFFFFFFFUL && !CopyFileA(src, dst, FALSE)) { ldr_trace("REXLDR COM server: copy failed", dst, GetLastError(), 0); continue; }
             ldr_trace("REXLDR COM server", dst, (DWORD)prep_inplace(instdir, dst), (DWORD)have);
         }
