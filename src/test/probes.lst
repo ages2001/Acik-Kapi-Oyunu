@@ -199,3 +199,4 @@ rmfind
 gptabt user32.lib gdi32.lib
 trsib
 waitall
+recommit
