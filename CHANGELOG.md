@@ -25,6 +25,8 @@ Consortium; its initial development was done by ages2001.
   wrongly, %g gave 1.00000e+005 for 100000, and numbers lost their last digits (compared question by question, probe CRTTST).
 - GDI+: a font taken from a window that is no TrueType font is replaced by one of the same size (SumatraPDF's tabs had no names), and
   thin lines in "source copy" no longer blacken the points beside them. SumatraPDF 3.6.1 shows PDF files on NT 3.1.
+- NT 3.1: several large transfers past the cache at once on a completion port (DiskSpd, CrystalDiskMark's first line) failed with error
+  1784; they go on in pieces. CrystalDiskMark 9.0.3: its buttons, lists with frame and arrow, all four measurements.
 - WINSIMD 1.4: an SSE exception in a program can no longer stop NT 3.1 (found by reading its
   code; not reproduced).
 - **Programs did nothing after Setup until Windows was restarted** (0xC000001D): WINSIMD is
