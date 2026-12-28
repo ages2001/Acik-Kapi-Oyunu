@@ -258,9 +258,9 @@ static void pg_last(const char *name, const char *text, const char *manual)
     wiz_run(NULL, NULL);
     if (c && (SendMessageA(c, BM_GETCHECK, 0, 0) & 1)) {
         char cmd[MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi;
-        wsprintfA(cmd, "WRITE.EXE \"%s\"", manual);                      /* (NOTEPAD of Windows 95 and NT 3.x takes no file over 64 KB) */
+        const char *q = strchr(manual, ' ') ? "\"" : "";                 /* (Notepad of Windows 9x takes no file over 64 KB; Write of NT 3.x asks about a conversion) */
+        wsprintfA(cmd, "%s %s%s%s", (GetVersion() & 0x80000000UL) ? "WRITE.EXE" : "NOTEPAD.EXE", q, manual, q);
         ZeroMemory(&si, sizeof si); si.cb = sizeof si;
-        if (strchr(manual, ' ') == NULL) wsprintfA(cmd, "WRITE.EXE %s", manual);
         if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     }
     wiz_close();
