@@ -28,6 +28,7 @@ static struct {
     HWND w; int on, pc, lh, quiet; DWORD t0; HFONT f;    /* quiet: the window in front stays in front */
     char title[64], line[160], note[120], file[120];
 } rexg;
+static void (*rexg_hook)(int what);                      /* another window shows it (rexwiz.h) */
 
 static void rexg_text(HDC dc, int row, const char *s)
 {
@@ -106,6 +107,7 @@ static void rexg_step(int what)
 {
     HDC dc;
     if (!rexg.on) return;
+    if (rexg_hook) { rexg_hook(what); rexg_pump(); return; }
     if (!rexg.w) {
         if (GetTickCount() - rexg.t0 < REXG_WAIT) return;
         rexg_show();

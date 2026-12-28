@@ -286,17 +286,6 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
     return rexl_stub9xn(fn, p);
 }
-/* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as
- * stubs ("push 3 / push 78h / call [SetLastErrorEx]" and a failure value):
- * SHFileOperation, SHGetSpecialFolderLocation, SHGetFileInfo, ShellExecuteEx,
- * Shell_NotifyIcon and more (measured with src/test/sftest.c).  Where REXSHIM
- * implements the name, the import goes there - A and W names alike. */
-static int rexh_nt35_stub(FARPROC p)
-{
-    const BYTE *c = (const BYTE *)p;
-    if (!p || (GetVersion() & 0x80000000UL)) return 0;
-    return c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15;
-}
 /* I/O completion ports do not exist on 9x (CreateIoCompletionPort is a stub),
  * so the three functions go to REXSHIM's user-mode ports together. */
 static int rexh_9x_ports(const char *fn)
@@ -1039,7 +1028,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     {
         FARPROC p = GetProcAddress(m, fn);
         if (p && ctx != REXH_BULK && rexh_9x_stub(fn, p)) return 1;
-        if (p && ctx != REXH_BULK && rexh_nt35_stub(p)) return 1;
+        if (p && ctx != REXH_BULK && rexl_stub35(fn, (const void *)p)) return 1;       /* there in name only (rexlegacy.h) */
         return p == NULL;
     }
 }

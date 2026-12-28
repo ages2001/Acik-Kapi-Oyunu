@@ -1,0 +1,44 @@
+/*
+ * RetroExtender - REX64: OLE32.DLL for x64 programs on 32-bit Windows: the
+ * part without servers.  Classes of 32-bit Windows cannot be handed to
+ * 64-bit code, so CoCreateInstance says "not registered" - and drag and
+ * drop "not implemented" - instead of giving out something that crashes.
+ *
+ * by the Retro Driver Consortium (initial development: ages2001)
+ * Licensed under the GNU General Public License version 2.
+ */
+#include "rex.h"
+#include <ole2.h>
+static DWORD tls = ~0u;
+static u64 cnt(void) { return (u64)TlsGetValue(tls); }
+EXP HRESULT WINAPI CoInitializeEx(LPVOID r, DWORD f) { u64 n = cnt(); (void)r; if (n && ((n >> 32) != (f & 2))) return RPC_E_CHANGED_MODE; TlsSetValue(tls, (void*)((u64)(f & 2) << 32 | ((u32)n + 1))); return n ? S_FALSE : S_OK; }
+EXP HRESULT WINAPI CoInitialize(LPVOID r) { return CoInitializeEx(r, 2); }
+EXP void WINAPI CoUninitialize(void) { u64 n = cnt(); if ((u32)n) TlsSetValue(tls, (u32)n == 1 ? 0 : (void*)(n - 1)); }
+EXP HRESULT WINAPI OleInitialize(LPVOID r) { return CoInitializeEx(r, 2); }
+EXP void WINAPI OleUninitialize(void) { CoUninitialize(); }
+EXP LPVOID WINAPI CoTaskMemAlloc(SIZE_T n) { return HeapAlloc(GetProcessHeap(), 0, n); }
+EXP void WINAPI CoTaskMemFree(LPVOID p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+EXP LPVOID WINAPI CoTaskMemRealloc(LPVOID p, SIZE_T n) { if (!p) return CoTaskMemAlloc(n); if (!n) { CoTaskMemFree(p); return 0; } return HeapReAlloc(GetProcessHeap(), 0, p, n); }
+EXP HRESULT WINAPI CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *p) { (void)o; (void)x; (void)i; RexTrace("CoCreateInstance: class not offered to x64 programs", *(u32*)c); if (!p) return E_POINTER; *p = 0; return REGDB_E_CLASSNOTREG; }
+EXP HRESULT WINAPI CoGetClassObject(REFCLSID c, DWORD x, LPVOID r, REFIID i, LPVOID *p) { (void)x; (void)r; (void)i; RexTrace("CoGetClassObject: class not offered to x64 programs", *(u32*)c); if (!p) return E_POINTER; *p = 0; return REGDB_E_CLASSNOTREG; }
+EXP HRESULT WINAPI RegisterDragDrop(HWND h, LPDROPTARGET t) { (void)h; (void)t; return E_NOTIMPL; }
+EXP HRESULT WINAPI RevokeDragDrop(HWND h) { (void)h; return DRAGDROP_E_NOTREGISTERED; }
+EXP HRESULT WINAPI DoDragDrop(LPDATAOBJECT d, LPDROPSOURCE s, DWORD e, LPDWORD r) { (void)d; (void)s; (void)e; if (r) *r = 0; return E_NOTIMPL; }
+EXP void WINAPI ReleaseStgMedium(LPSTGMEDIUM m)
+{
+    switch (m->tymed) { case TYMED_HGLOBAL: if (!m->pUnkForRelease) GlobalFree(m->hGlobal); break; case TYMED_FILE: if (!m->pUnkForRelease) { DeleteFileW(m->lpszFileName); } CoTaskMemFree(m->lpszFileName); break; case TYMED_GDI: if (!m->pUnkForRelease) DeleteObject(m->hBitmap); break; case TYMED_ISTREAM: if (m->pstm) m->pstm->lpVtbl->Release(m->pstm); break; case TYMED_ISTORAGE: if (m->pstg) m->pstg->lpVtbl->Release(m->pstg); break; }
+    m->tymed = 0; if (m->pUnkForRelease) { IUnknown *u = m->pUnkForRelease; m->pUnkForRelease = 0; u->lpVtbl->Release(u); }
+}
+static int hx(int c) { return c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1; }
+EXP HRESULT WINAPI CLSIDFromString(LPCOLESTR s, LPCLSID g)
+{
+    static const u8 at[36] = { 7, 6, 5, 4, 3, 2, 1, 0 }; u8 *b = (u8*)g; int i, k = 0; static const u8 o[16] = { 3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15 }; (void)at;
+    if (!s) { for (i = 0; i < 16; i++) b[i] = 0; return S_OK; } if (*s++ != '{') return CO_E_CLASSSTRING;
+    for (i = 0; i < 36; ) { if (i == 8 || i == 13 || i == 18 || i == 23) { if (s[i++] != '-') return CO_E_CLASSSTRING; continue; } if (hx(s[i]) < 0 || hx(s[i + 1]) < 0) return CO_E_CLASSSTRING; b[o[k++]] = (u8)(hx(s[i]) << 4 | hx(s[i + 1])); i += 2; } return s[36] == '}' && !s[37] ? S_OK : CO_E_CLASSSTRING;
+}
+EXP HRESULT WINAPI IIDFromString(LPCOLESTR s, LPIID g) { return CLSIDFromString(s, g); }
+EXP int WINAPI StringFromGUID2(REFGUID g, LPOLESTR s, int n) { static const u8 o[16] = { 3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15 }; const u8 *b = (const u8*)g; int i, k = 0; if (n < 39) return 0; s[k++] = '{'; for (i = 0; i < 16; i++) { if (i == 4 || i == 6 || i == 8 || i == 10) s[k++] = '-'; s[k++] = "0123456789ABCDEF"[b[o[i]] >> 4]; s[k++] = "0123456789ABCDEF"[b[o[i]] & 15]; } s[k++] = '}'; s[k] = 0; return 39; }
+EXP HRESULT WINAPI StringFromCLSID(REFCLSID g, LPOLESTR *s) { *s = CoTaskMemAlloc(80); if (!*s) return E_OUTOFMEMORY; StringFromGUID2(g, *s, 40); return S_OK; }
+EXP HRESULT WINAPI StringFromIID(REFIID g, LPOLESTR *s) { return StringFromCLSID(g, s); }
+EXP BOOL WINAPI IsEqualGUID_(REFGUID a, REFGUID b) { return ((u64*)a)[0] == ((u64*)b)[0] && ((u64*)a)[1] == ((u64*)b)[1]; }
+int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }

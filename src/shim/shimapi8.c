@@ -7,7 +7,7 @@
  *
  *   IsProcessorFeaturePresent  CPUID, with the SIMD answers gated on the OS
  *                              really preserving the registers (98 SE/ME/NT 4
- *                              and later natively; WINSIMD 1.3 elsewhere)
+ *                              and later natively; WINSIMD 1.3 and later elsewhere)
  *   SetProcessAffinityMask     single-processor hosts: accepted
  *   LsaOpenPolicy / LsaClose / LsaAddAccountRights / LsaRemoveAccountRights /
  *   LsaNtStatusToWinError      9x has no LSA: STATUS_NOT_IMPLEMENTED
@@ -70,7 +70,7 @@ static int os_saves_xmm(void)
             if (RegQueryValueExA(k, "GuardFlags", NULL, &t, (LPBYTE)&f, &cb) != 0) f = 0;
             RegCloseKey(k);
         }
-        return (f & 3) == 3;                       /* WINSIMD 1.3 guard active */
+        return (f & 3) == 3;                       /* WINSIMD 1.3 and later guard active */
     }
     /* 9x: 98 SE (4.10.2222) and ME save XMM; 95 / 98 first edition need WINSIMD */
     if (maj == 4 && (min > 10 || (min == 10 && (HIWORD(v) & 0x7FFF) >= 2222))) return 1;

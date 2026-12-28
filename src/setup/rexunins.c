@@ -16,6 +16,7 @@
 #include "rexstr.h"
 #include "rexlegacy.h"
 #include "rexshort.h"
+#include "rexwiz.h"
 
 #define REGBASE "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
 
@@ -112,9 +113,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     char name[256] = "this application";
     FILE *f; char line[1024];
     /* collected items */
-    static char files[512][MAX_PATH]; int nf = 0;
+    static char files[3000][MAX_PATH]; int nf = 0;
     static char lnks[32][MAX_PATH];   int nl = 0;
-    static char dirs[32][MAX_PATH];   int nd = 0;
+    static char dirs[400][MAX_PATH];   int nd = 0;
     char progman[256] = ""; char regkey[MAX_PATH] = "";
     static char assoc[16][400];      int na = 0;
     static char iniext[16][400];     int ni = 0;
@@ -145,9 +146,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         while (nl2>line && (nl2[-1]=='\r'||nl2[-1]=='\n'||nl2[-1]==' ')) *--nl2=0;
         if (line[0]==';'||line[0]==0) continue;
         if (!strncmp(line,"NAME ",5))        rex_strlcpy(name,line+5,sizeof name);
-        else if (!strncmp(line,"FILE ",5)&&nf<512) rex_strlcpy(files[nf++],line+5,MAX_PATH);
+        else if (!strncmp(line,"FILE ",5)&&nf<3000) rex_strlcpy(files[nf++],line+5,MAX_PATH);
         else if (!strncmp(line,"LNK ",4) &&nl<32)  rex_strlcpy(lnks[nl++],line+4,MAX_PATH);
-        else if (!strncmp(line,"DIR ",4) &&nd<32)  rex_strlcpy(dirs[nd++],line+4,MAX_PATH);
+        else if (!strncmp(line,"DIR ",4) &&nd<400)  rex_strlcpy(dirs[nd++],line+4,MAX_PATH);
         else if (!strncmp(line,"PROGMAN ",8))  rex_strlcpy(progman,line+8,sizeof progman);
         else if (!strncmp(line,"REGKEY ",7))   rex_strlcpy(regkey,line+7,MAX_PATH);
         else if (!strncmp(line,"ASSOC ",6) &&na<16)  rex_strlcpy(assoc[na++],line+6,400);
@@ -158,11 +159,21 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
     fclose(f);
 
-    if (!silent) {
-        char q[512];
-        wsprintfA(q, lstrcmpiA(name, "RetroExtender") ? "Remove %s and all of its RetroExtender files?" : "Remove %s and all of its files?", name);
-        if (MessageBoxA(NULL,q,REX_NAME" - Uninstall",MB_YESNO|MB_ICONQUESTION)!=IDYES)
-            return 0;
+    if (!silent) {                                     /* pages as in Setup (rexwiz.h) */
+        char q[900], t[96]; int rex = !lstrcmpiA(name, "RetroExtender");
+        wsprintfA(t, "Remove %.70s", name);
+        wsprintfA(q, "%.200s and all of its %sfiles will be removed from this computer.\n\n"
+                     "%s"
+                     "Documents you made with your programs stay where they are.\n\n\n"
+                     "Choose Remove to begin, or Cancel to keep it.", name, rex ? "" : "RetroExtender ",
+                     rex ? "Programs that need RetroExtender do not start without it. Close them before you go on.\n\n" : "Close the program before you go on.\n\n");
+        wiz.warn = 1;
+        if (wiz_open(t)) {
+            wiz_page(WIZ_COVER, t, q); wiz_buttons("", "&Remove", "Cancel");
+            if (wiz_run(wiz.cancel, NULL) != 1) { wiz_close(); return 0; }
+            wiz_progress("Removing", "The files are being removed.");
+            rexg_begin(t, "Removing shortcuts and settings.", name);
+        } else if (MessageBoxA(NULL, q, REX_NAME " - Uninstall", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES) return 0;
     }
 
     /* shortcuts */
@@ -263,7 +274,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         break;
     }
     /* files (skip our own running image; delete it after reboot) */
+    if (wiz.w) rexg_begin("", "Removing files.", name);
     for (i=0;i<nf;i++) {
+        if (wiz.w && !(i & 7)) { rexg_file(rex_basename(files[i])); rexg_pos(i, nf); }
         if (lstrcmpiA(files[i], self) == 0) continue;
         SetFileAttributesA(files[i], FILE_ATTRIBUTE_NORMAL);
         DeleteFileA(files[i]);
@@ -288,8 +301,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
-    if (!silent)
-        MessageBoxA(NULL,"Uninstall complete.\nAny file still in use will be removed on the next restart.",
-                    REX_NAME,MB_OK|MB_ICONINFORMATION);
+    if (wiz.w) {
+        char t[96];
+        wsprintfA(t, "%.70s was removed", name);
+        rexg_pos(1, 1); rexg_end();
+        wiz_page(WIZ_COVER, t, "Files that were still in use go with the next restart of Windows.");
+        wiz_buttons("", "&Finish", "");
+        wiz_run(NULL, NULL);
+        wiz_close();
+    }
     return 0;
 }

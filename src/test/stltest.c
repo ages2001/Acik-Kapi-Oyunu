@@ -16,6 +16,7 @@
  *   8  written over the original in place, not moved
  *  16  the copy's version is asked for before the last write to it
  *  32  the copy is read back past the cache until it is right
+ * 256  written over the original in place without emptying the file first (as a linker or an update does)
  * 128  the end with the first one that stays refused; it is left in its place
  *  64  one that is refused is replaced by a fresh copy of itself and started again
  *
@@ -30,9 +31,10 @@
 #include <string.h>
 
 static FILE *g_o; static BYTE *g_b; static DWORD g_n;
+static DWORD g_how = CREATE_ALWAYS;
 static int put(const char *f, WORD ma, WORD mi, int chunk)
 {
-    HANDLE h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); DWORD i, w; WORD *v = (WORD *)(g_b + *(DWORD *)(g_b + 60) + 24 + 48);
+    HANDLE h = CreateFileA(f, GENERIC_WRITE, 0, NULL, g_how, FILE_ATTRIBUTE_NORMAL, NULL); DWORD i, w; WORD *v = (WORD *)(g_b + *(DWORD *)(g_b + 60) + 24 + 48);
     if (h == INVALID_HANDLE_VALUE) return 0;
     v[0] = ma; v[1] = mi;
     for (i = 0; i < g_n; i += w) if (!WriteFile(h, g_b + i, g_n - i < (DWORD)chunk ? g_n - i : (DWORD)chunk, &w, NULL) || !w) break;
@@ -75,8 +77,9 @@ int main(int argc, char **argv)
         DeleteFileA(path); DeleteFileA(bak); DeleteFileA(tmp);
         if (!put(path, 5, 0, 65536)) { fprintf(g_o, "%d: original not written %lu\n", i, GetLastError()); break; }
         e0 = mode & 1 ? start(path) : 0;
+        if ((mode & 1) && !i) fprintf(g_o, "the original itself: %lu\n", e0);
         if (mode & 2) vers(path);
-        if (mode & 8) { if (!put(path, 3, 10, 4096)) { fprintf(g_o, "%d: not written over %lu\n", i, GetLastError()); break; } }
+        if (mode & 8) { int ok; if (mode & 256) g_how = OPEN_EXISTING; ok = put(path, 3, 10, 4096); g_how = CREATE_ALWAYS; if (!ok) { fprintf(g_o, "%d: not written over %lu\n", i, GetLastError()); break; } }
         else {
             if (!put(tmp, 5, 0, 4096)) { fprintf(g_o, "%d: copy not written %lu\n", i, GetLastError()); break; }
             if (mode & 16) vers(tmp);

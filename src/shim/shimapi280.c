@@ -19,6 +19,7 @@
  * for its CoCreateInstance finds the class.
  */
 #include <windows.h>
+#include "rexshare.h"
 #include "rex.h"
 #include "shimhost.h"
 #define REXAPI
@@ -148,7 +149,7 @@ int rexsh_dshow_native(void)
 static void setup280(void)
 {
     static const BYTE order[] = { D_ENUM, D_QUARTZ, D_ENUM, D_MEDIA, D_EDIT, D_CAP, D_AMS, D_ASF };
-    char p[MAX_PATH]; HKEY h = NULL; DWORD disp; int i; HANDLE mx = CreateMutexA(NULL, FALSE, "RetroExtenderDirectShow");
+    char p[MAX_PATH]; HKEY h = NULL; DWORD disp; int i; HANDLE mx = rexl_share_mutex("RetroExtenderDirectShow");
     if (mx) WaitForSingleObject(mx, 120000);
     if (!have280()) {
         RegCreateKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &disp);

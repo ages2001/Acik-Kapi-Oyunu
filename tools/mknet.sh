@@ -59,6 +59,12 @@ if [ ! -f "$P/.done" ] || [ "$G/wine-net.patch" -nt "$P/.done" ]; then
     # a name for debuggers in a field that critical sections of Windows NT have; on Windows 98 the address there is
     # the process heap's (+4), and the name went over the heap's list of free blocks
     for m in $MODS; do sed -i 's/^\(.*[ \t]\)[^ \t]*DebugInfo->Spare\[0\] *=.*;/\1;/' "$P/$m"/*.c; done
+    # the rules of the security zones a Windows without Internet Explorer has not in its registry (urlmon.inf -> zonedef.h)
+    python3 -I - "$P/urlmon/urlmon.inf" > "$P/urlmon/zonedef.h" <<'PY'
+import re, sys
+Z = ["LOCAL", "INTRANET", "TRUSTED", "INTERNET", "UNTRUSTED"]
+for z, a, v in re.findall(r'^HKLM,"%ZONES_(\w+)%","([0-9A-F]{4})",0x1000[13],0x([0-9a-fA-F]+)\s*$', open(sys.argv[1], encoding="latin-1").read(), re.M): print("{ %d, 0x%s, 0x%s }," % (Z.index(z), a, v.lower()))
+PY
     touch "$P/.done"
 fi
 python3 -I "$HERE/tools/mkroots.py" "$CD" "$B/ROOTS.BIN" "$G/coderoot.bin"

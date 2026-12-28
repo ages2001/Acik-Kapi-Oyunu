@@ -627,13 +627,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = sys_gpa(mod, name);
-    /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
-    if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)r;
-        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) {
-            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-            if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
-        }
+    /* a function Windows NT 3.5 / 3.51 has in name only (rexlegacy.h) is not the function either */
+    if (r && ((ULONG_PTR)name >> 16) != 0 && rexl_stub35(name, (const void *)r)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
     }
     /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
@@ -784,7 +781,20 @@ static void load_profile(HINSTANCE self)
      * (a browser's sandbox switches), not the installer's. */
     GetModuleFileNameA(NULL, exe, MAX_PATH);
     rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
-    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0) rex_strlcpy(prof, envp, MAX_PATH); }
+    /* InstallShield's engine (Common Files\InstallShield\Engine\6\Intel 32\
+     * IKERNEL.EXE, Driver\N\IDRIVER.EXE) is one program for all packages: the
+     * profile the first of them left there is not the next one's (measured: a
+     * set-up for Windows NT 4.0 only was refused, its engine saw Windows 7).
+     * The set-up starts it twice: itself, to have it registered, and through
+     * COM, whose service has nothing of the set-up's environment - the first
+     * leaves the set-up's answer in the profile for the second. */
+    for (v = exe; *v && rexl_strnicmp(v, "\\InstallShield\\", 15); v++) ;
+    if (*v && GetFileAttributesA(prof) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && lstrcmpiA(envp, prof) && (ini = rex_ini_load(envp)) != NULL) {
+        const char *m = rex_ini_get(ini, REX_PROFILE_SECTION, "CompatMode", NULL);
+        if (m && *m) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", m, prof);
+        rex_ini_free(ini);
+    }
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL || *v) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && GetFileAttributesA(envp) != 0xFFFFFFFFUL) rex_strlcpy(prof, envp, MAX_PATH); }
     else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
@@ -914,6 +924,12 @@ static void later_env(void)
     static const char SF[] = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders";
     char win[MAX_PATH], v[MAX_PATH], root[MAX_PATH]; DWORD ver = GetVersion(); int n, nt3; SYSTEM_INFO si;
     if (!(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) >= 5) return;
+    /* neither TMP nor TEMP: a program the COM service or the service controller started.  Before Windows 2000 GetTempPath
+     * answers with the current folder then, the system folder (measured on NT 3.51: InstallShield's engine unpacked a
+     * set-up into C:\\WINNT351\\system32\\pft1E~tmp, where every file counts as Windows' own) */
+    if (!(ver & 0x80000000UL) && GetEnvironmentVariableA("TMP", v, 4) == 0 && GetEnvironmentVariableA("TEMP", v, 4) == 0 && GetWindowsDirectoryA(win, MAX_PATH) && win[1] == ':') {
+        v[0] = win[0]; v[1] = ':'; lstrcpyA(v + 2, "\\TEMP"); env_def("TEMP", v, 1); env_def("TMP", v, 1);
+    }
     if (GetEnvironmentVariableA("ProgramFiles", v, 4) > 0 && GetEnvironmentVariableA("APPDATA", v, 4) > 0) return;
     if (!GetWindowsDirectoryA(win, MAX_PATH) || win[1] != ':') return;
     nt3 = !(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) == 3;
@@ -2644,6 +2660,11 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         }
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
+    {   /* the prepared copy of a program of the Windows folder, as in the W form below (measured on NT 3.51: InstallShield 5
+         * runs SYSTEM32\\IONUSB.EXE, which makes a service of itself - "CancelIo could not be located in KERNEL32.dll") */
+        char f[MAX_PATH], sb[MAX_PATH];
+        if (app != found && child_exe_a(app, cmd, f) && winshadow_a(f, sb) == sb) { lstrcpyA(found, sb); app = found; }
+    }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
@@ -5210,6 +5231,10 @@ static DWORD ti_prot(DWORD p) { DWORD v = GetVersion(); return (p & 0x40000000UL
 BOOL WINAPI rexc_VirtualProtect(LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtect(a, n, ti_prot(prot), old); }
 BOOL WINAPI rexc_VirtualProtectEx(HANDLE h, LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtectEx(h, a, n, ti_prot(prot), old); }
 typedef LPVOID (WINAPI *REX_VA)(LPVOID, SIZE_T, DWORD, DWORD);
+static void rexc_trace(const char *what, const char *name, DWORD a, DWORD b);
+#define PG_CORE
+#define PG_LOG rexc_trace
+#include "rexpage.h"
 LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
 {
     static REX_VA real = NULL;
@@ -5223,6 +5248,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * MEM_TOP_DOWN: a system that does not know such a flag refuses the
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
+    if (!r && pg_more(real, a, n, type)) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: private pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows.  Pages only
@@ -6396,6 +6422,7 @@ static void com_init(void)
     if (init) return;
     o = GetModuleHandleA("OLE32.DLL");
     if (!o) o = LoadLibraryA("OLE32.DLL");
+    if (LOBYTE(LOWORD(GetVersion())) == 3 && HIBYTE(LOWORD(GetVersion())) >= 50) o = NULL;             /* Windows NT 3.5x: OLE32 without threading models, asked by REXSHIM (shimapi49.c, own49) */
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {

@@ -176,6 +176,16 @@ static DWORD *ring28(int x, int y, int w, int h)
     }
     return r;
 }
+/* a pixel of a side of the line around the window, for the edge.  Where writing runs along there (many changes in a few
+ * pixels) its background is taken: the letters came out as long strokes */
+static DWORD plain28(const DWORD *s, int n, int at)
+{
+    int a = at < 12 ? 0 : at - 12, b = at + 12 < n ? at + 12 : n - 1, i, k, c = 0, best = 0; DWORD r = s[at];
+    for (i = a + 1; i <= b; i++) if (s[i] != s[i - 1]) c++;
+    if (c < 5) return r;
+    for (i = a; i <= b; i++) { for (k = a, c = 0; k <= b; k++) if (s[k] == s[i]) c++; if (c > best && s[i] != NONE28) { best = c; r = s[i]; } }
+    return r;
+}
 /* what is beside the window has changed: the edge of the backdrop follows, pixel by pixel.  1: something did */
 static int edge28(LW28 *e)
 {
@@ -198,7 +208,7 @@ static int edge28(LW28 *e)
                 for (m = -1, k = 0; k < 4; k++) if (n[i[k]] != NONE28 && q[k] == in && e->ring[i[k]] == was && (m < 0 || d[k] < d[m])) m = k;
             }
             if (m < 0 || n[i[m]] == e->ring[i[m]]) continue;
-            p[0] = (BYTE)n[i[m]]; p[1] = (BYTE)(n[i[m]] >> 8); p[2] = (BYTE)(n[i[m]] >> 16); any = 1;
+            { DWORD c = plain28(n + (m < 2 ? m * w : 2 * w + (m - 2) * h), m < 2 ? w : h, m < 2 ? x : y); p[0] = (BYTE)c; p[1] = (BYTE)(c >> 8); p[2] = (BYTE)(c >> 16); any = 1; }
         }
     }
     if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
@@ -206,14 +216,17 @@ static int edge28(LW28 *e)
     return any;
 }
 #undef IN28
-static void watch28(LW28 *e) { if (!e->timer) e->timer = SetTimer(e->h, TIMER28, 250, NULL) != 0; }
+static LONG g_watch28;                                          /* a window has such a timer */
+static void watch28(LW28 *e) { if (!e->timer) { e->timer = SetTimer(e->h, TIMER28, 250, NULL) != 0; g_watch28 = 1; } }
 
 /* a backdrop for the rectangle the window is about to take.  hidden = the
  * window is not on screen, so the screen is the backdrop; else the part the
  * window covers now comes from the backdrop we hold */
 static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
 {
-    BYTE *nb = grab28(x, y, w, h);
+    /* the line around it first: what is drawn between the two looks is seen as a change then (Chrome's window went from
+     * black to white just there, its first bubble kept a black edge) */
+    DWORD *ring = ring28(x, y, w, h); BYTE *nb = grab28(x, y, w, h);
     if (nb && !hidden && e->back) {
         int ix0 = x > e->x ? x : e->x, iy0 = y > e->y ? y : e->y;
         int ix1 = (x + w < e->x + e->w) ? x + w : e->x + e->w;
@@ -228,7 +241,8 @@ static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
     if (e->back) HeapFree(GetProcessHeap(), 0, e->back);
     e->back = nb; e->x = x; e->y = y; e->w = w; e->hgt = h;
     if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
-    e->ring = nb ? ring28(x, y, w, h) : NULL; e->rw = w; e->rh = h;
+    if (!nb && ring) { HeapFree(GetProcessHeap(), 0, ring); ring = NULL; }
+    e->ring = ring; e->rw = w; e->rh = h;
 }
 
 /* blend the kept picture over the backdrop and draw it on the window */
@@ -338,6 +352,20 @@ static int hit28(HWND h, LPARAM lp)                            /* 1: the point i
     return r;
 }
 
+static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp);
+/* A program that always has other messages never comes to WM_TIMER, which is only there when the queue is empty (Chrome
+ * while it draws its waiting wheel: the bubble's edge stayed black for minutes).  So the message loop looks after it, too
+ * (shimapi361.c, after each message). */
+void rexsh_layered_tick(void)
+{
+    static DWORD last; DWORD t; HWND w[8]; int i, n = 0; DWORD me;
+    if (!g_watch28 || (t = GetTickCount()) - last < 400) return;
+    last = t; me = GetCurrentThreadId();
+    lock28();
+    for (i = 0; i < LW_MAX && n < 8; i++) if (g_lw[i].h && g_lw[i].timer && GetWindowThreadProcessId(g_lw[i].h, NULL) == me) w[n++] = g_lw[i].h;
+    unlock28();
+    for (i = 0; i < n; i++) proc28(w[i], WM_TIMER, TIMER28, 0);
+}
 static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     LW28 *e; WNDPROC old = NULL; int wide = 0, shaped = 0; LRESULT r;

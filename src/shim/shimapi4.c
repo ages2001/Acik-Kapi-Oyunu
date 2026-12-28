@@ -44,10 +44,25 @@
 #define S_OK 0L
 #endif
 
+/* A DLL of the system for a look at its functions.  One that is not there is looked for in every folder of PATH - and
+ * functions that ask "has the system this itself?" did that at each call: WSACloseEvent for WS2_32.DLL on NT 3.1, ten
+ * folders of a FAT disk each time (Chrome's network process did little else).  So "not there" holds for ten seconds. */
+HMODULE rexsh_host_lib(const char *dll)
+{
+    static struct { char n[24]; DWORD t; } miss[32]; static int next; static CRITICAL_SECTION cs; static LONG csi; HMODULE m; DWORD t = GetTickCount(), e; int i;
+    rexl_cs_once(&csi, &cs); EnterCriticalSection(&cs);
+    for (i = 0; i < 32; i++) if (miss[i].n[0] && t - miss[i].t < 10000 && !lstrcmpiA(miss[i].n, dll)) { LeaveCriticalSection(&cs); SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
+    LeaveCriticalSection(&cs);
+    m = LoadLibraryA(dll); e = GetLastError();                 /* (not under the lock: its start code may ask, too) */
+    if (!m && lstrlenA(dll) < 24) {
+        EnterCriticalSection(&cs); lstrcpyA(miss[next].n, dll); miss[next].t = GetTickCount(); next = (next + 1) & 31; LeaveCriticalSection(&cs);
+    }
+    SetLastError(e); return m;
+}
 static FARPROC proc(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 

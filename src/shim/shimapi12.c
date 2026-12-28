@@ -101,7 +101,7 @@ BOOL WINAPI rex_GdiAlphaBlend(HDC d, int dx, int dy, int dw, int dh, HDC s, int 
 static FARPROC p12(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 static FARPROC host12(const char *dll, const char *fn)

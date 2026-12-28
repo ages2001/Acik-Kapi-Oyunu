@@ -558,7 +558,7 @@ F IoSetPartitionInformationEx
 F IoSetShareAccess
 F IoSetStartIoAttributes
 F IoSetSystemPartition
-F IoSetThreadHardErrorMode
+I IoSetThreadHardErrorMode
 F IoSetTopLevelIrp
 F IoStartNextPacket
 F IoStartNextPacketByKey
@@ -974,7 +974,7 @@ F ObOpenObjectByPointer
 F ObQueryNameString
 F ObQueryObjectAuditingByHandle
 F ObReferenceObjectByHandle
-F ObReferenceObjectByName
+I ObReferenceObjectByName
 F ObReferenceObjectByPointer
 F ObReferenceSecurityDescriptor
 F ObReleaseObjectSecurity

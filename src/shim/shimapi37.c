@@ -55,7 +55,7 @@ static FARPROC host37(const char *dll, const char *fn)
 {   /* the system's export, never REXSHIM's own */
     HMODULE m = GetModuleHandleA(dll), self = GetModuleHandleA("REXSHIM.DLL");
     FARPROC f; MEMORY_BASIC_INFORMATION mi;
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     f = m ? GetProcAddress(m, fn) : NULL;
     if (f && self && VirtualQuery((LPCVOID)f, &mi, sizeof mi) && mi.AllocationBase == (PVOID)self) return NULL;
     return f;

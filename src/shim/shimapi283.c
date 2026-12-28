@@ -22,6 +22,7 @@
  * (MM_MIXM_CONTROL_CHANGE), whichever program made it.
  */
 #include <windows.h>
+#include "rexshare.h"
 #include <mmsystem.h>
 #include "rex.h"
 #include "shimhost.h"
@@ -87,8 +88,8 @@ static void init283(void)
             else add283(m, K_AUX, i, MIXERLINE_COMPONENTTYPE_SRC_AUXILIARY, (a.dwSupport & AUXCAPS_LRVOLUME) != 0, a.szPname[0] ? a.szPname : L"Auxiliary");
         }
     }
-    g_mx = CreateMutexA(NULL, FALSE, "RetroExtenderMixerLock"); lock283();
-    f = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(SH283), "RetroExtenderMixer");
+    g_mx = rexl_share_mutex("RetroExtenderMixerLock"); lock283();
+    f = rexl_share_map("RetroExtenderMixer", sizeof(SH283));
     n = GetLastError() == ERROR_ALREADY_EXISTS;
     sh = f ? (SH283 *)MapViewOfFile(f, FILE_MAP_WRITE, 0, 0, 0) : NULL;
     if (!sh) { sh = (SH283 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *sh); n = 0; }

@@ -130,6 +130,8 @@ static int runldr95(const char *verb, const char *file, DWORD *code)
     }
     return 1;
 }
+static void prepsys95(const WCHAR *img);
+void rexsh_prepsys(const WCHAR *file) { prepsys95(file); }                      /* shimapi159.c: a program wrote a driver into the system folder */
 static void prepsys95(const WCHAR *img)
 {
     char f[MAX_PATH]; DWORD code, e = GetLastError();
@@ -149,6 +151,36 @@ static void prepsys95(const WCHAR *img)
         }
     }
     SetLastError(e);
+}
+
+/* A program made for a later Windows than this one is none of this system's,
+ * wherever it lies.  Files of the system folder are not changed: REXLDR
+ * /SHADOW makes a prepared copy in RetroExtender's own folder (measured on NT
+ * 3.51: IONUSB.EXE of Inside Out Networks' USB drivers, a service program in
+ * SYSTEM32 - "CancelIo could not be located in KERNEL32.dll"). */
+static int foreign95(const char *f)
+{
+    BYTE d[1024]; DWORD got = 0, pe, v = GetVersion(); int r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (pe = *(DWORD *)(d + 0x3C)) + 96 < got && !memcmp(d + pe, "PE\0\0", 4)) {
+        unsigned ma = *(WORD *)(d + pe + 72), mi = *(WORD *)(d + pe + 74), hm = LOBYTE(LOWORD(v)), hn = HIBYTE(LOWORD(v));
+        r = ma > hm || (ma == hm && mi > hn);
+    }
+    CloseHandle(h);
+    return r;
+}
+static int shadow95(const char *f, char *out)                    /* out: MAX_PATH */
+{
+    char ldr[MAX_PATH]; const char *b; char *q; DWORD code;
+    if (!runldr95("/SHADOW", f, &code)) return 0;
+    rexsh_trace("service program of the system folder: REXLDR /SHADOW", f, code, 0);
+    if (code || (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) && !ldr_beside95(ldr))) return 0;
+    for (q = ldr + lstrlenA(ldr); q > ldr && q[-1] != '\\'; q--) ;
+    *q = 0;
+    for (b = f + lstrlenA(f); b > f && b[-1] != '\\'; b--) ;
+    if (lstrlenA(ldr) + lstrlenA(b) + 8 >= MAX_PATH) return 0;
+    { char t[MAX_PATH]; wsprintfA(t, "%sSHADOW\\%s", ldr, b); lstrcpyA(out, t); }
+    return GetFileAttributesA(out) != 0xFFFFFFFFUL;
 }
 
 /* The command line of a service program: the program prepared, out (2 *
@@ -189,10 +221,14 @@ static int svccmd95(const WCHAR *img, char *out)
          * are other people's (C:\\WINNT\\Microsoft.NET\\Framework\\v2.0.50727\\mscorsvw.exe) */
         const char *q = sp + wl + 1;
         for (n = 0; q[n] && q[n] != '\\'; n++) ;
-        if (!q[n] || (n == 8 && !nicmpa95(q, "SYSTEM32", 8)) || (n == 6 && !nicmpa95(q, "SYSTEM", 6))) return 0;
+        if (!q[n] || (n == 8 && !nicmpa95(q, "SYSTEM32", 8)) || (n == 6 && !nicmpa95(q, "SYSTEM", 6))) {
+            if (!foreign95(sp) || !shadow95(sp, f)) return 0;
+            sp = f; goto line;                                   /* a product's, in the system folder: the prepared copy is the service's program */
+        }
     }
     if (runldr95("/PREP", sp, &code)) rexsh_trace("service program: REXLDR /PREP", sp, code, 0);
     if (sp == f && !v31) return 0;                               /* a name the system knows; it takes quotes as well */
+line:
     if (lstrlenA(sp) + lstrlenA(args) >= 2 * MAX_PATH - 2) return 0;
     lstrcpyA(out, sp); lstrcatA(out, args);
     if (!lstrcmpA(out, raw)) return 0;

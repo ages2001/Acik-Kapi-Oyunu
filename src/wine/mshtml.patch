@@ -114,3 +114,22 @@
          }
      }else {
          FIXME("Gecko can only be used from one thread.\n");
+--- a/protocol.c
++++ b/protocol.c
+@@ -25,6 +25,7 @@
+ #include "winbase.h"
+ #include "winuser.h"
+ #include "ole2.h"
++#include "shlwapi.h"
+ 
+ #include "wine/debug.h"
+ 
+@@ -710,6 +711,8 @@
+ 
+         memcpy(file_part, pwzUrl + ARRAY_SIZE(wszRes), len*sizeof(WCHAR));
+         file_part[len] = 0;
++        /* RetroExtender: "res://C:%5CTEMP%5CJRE8.EXE/..." (Java 8's set-up) - loaded by ResProtocol_Start, but in no zone */
++        UrlUnescapeW(file_part, NULL, NULL, URL_UNESCAPE_INPLACE);
+ 
+         len = SearchPathW(NULL, file_part, NULL, ARRAY_SIZE(full_path), full_path, NULL);
+         if(!len) {

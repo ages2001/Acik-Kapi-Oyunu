@@ -33,6 +33,7 @@
 #include "rexcorel.h"
 #include "rexbulk.h"
 #include "rexprog.h"
+#include "rexwiz.h"
 
 #define UNINST_LOG "UNINST.LOG"
 #define REGBASE "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
@@ -245,7 +246,7 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
             wsprintfA(q, "Install the optional component\n\n    %s\n\n%s",
                       rex_ini_get(ini, sect, "Name", id),
                       rex_ini_get(ini, sect, "Ask", "Recommended for this computer."));
-            if (MessageBoxA(NULL, q, REX_NAME " - Setup",
+            if (MessageBoxA(wiz.w, q, REX_NAME " - Setup",
                             MB_YESNO | MB_ICONQUESTION) != IDYES) continue;
         }
         {   /* Version= (and Present=<key under HKEY_LOCAL_MACHINE>): a pack that
@@ -282,8 +283,8 @@ static void apply_packs(const char *instdir, rex_tier_t tier)
     rex_ini_free(ini);
 }
 
-static void msg(const char *s){ rexg_end(); if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONINFORMATION); }
-static void err(const char *s){ rexg_end(); if(!g_silent) MessageBoxA(NULL,s,REX_NAME" - Setup",MB_OK|MB_ICONERROR); }
+static void msg(const char *s){ rexg_end(); if(!g_silent) MessageBoxA(wiz.w,s,REX_NAME" - Setup",MB_OK|MB_ICONINFORMATION); }
+static void err(const char *s){ rexg_end(); if(!g_silent) MessageBoxA(wiz.w,s,REX_NAME" - Setup",MB_OK|MB_ICONERROR); }
 static int has_flag(const char *s, const char *flag)
 { int n=lstrlenA(flag); for(;*s;s++) if(rexl_strnicmp(s,flag,n)==0) return 1; return 0; }
 
@@ -327,7 +328,7 @@ static void copy_file(const char *s, const char *d)
                      "%s\nis in use and cannot be replaced.\n\nClose the programs that run with RetroExtender, then choose Retry." :
                      "%s\ncould not be written (error %lu).", d, (unsigned long)e);
         rexg_end();
-        if (MessageBoxA(NULL, q, REX_NAME " - Setup", MB_RETRYCANCEL | MB_ICONEXCLAMATION) != IDRETRY) { g_cancel = 1; return; }
+        if (MessageBoxA(wiz.w, q, REX_NAME " - Setup", MB_RETRYCANCEL | MB_ICONEXCLAMATION) != IDRETRY) { g_cancel = 1; return; }
         rexg_again();
     }
     a = GetFileAttributesA(d);
@@ -363,6 +364,8 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
     } while (FindNextFileA(h, &fd));
     FindClose(h);
 }
+
+#include "rexpages.h"
 
 /* ---- long file names --------------------------------------------------
  * NT 3.1's FAT has no long names (VFAT arrived with NT 3.5 and Windows 95);
@@ -485,7 +488,7 @@ static int fatwin_step(const char *srcdir, const char *name, int consent)
                   "(Retro Driver Consortium, GNU GPL v2). It takes the place of Fastfat.sys; the original "
                   "is kept as Fastfat.sav, and FATWIN\\FATINST.EXE /U in the folder of %s puts it back.\n\n"
                   "FATWIN works after the next restart of Windows.\n\nInstall FATWIN now?", name);
-        if (MessageBoxA(NULL, q, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) != IDYES) {
+        if (MessageBoxA(wiz.w, q, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) != IDYES) {
             wsprintfA(q, "Setup goes on without FATWIN.\n\n"
                       "On FAT drives of this computer these will not work:\n\n"
                       "-  RetroExtender packages that need long file names: Firefox, MyPal, Electron programs, "
@@ -1273,13 +1276,14 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_ini *pkg;
     rex_tier_t tier; rex_shell_t shell;
     char buf[1024];
-    int longnames, fw = 0;
+    int longnames, fw = 0, pages, back = 0;
     (void)prev; (void)show; (void)inst;
 
     self_path(self);
     rex_dirname(self, srcdir, MAX_PATH);
     cmdline = own_args(self, cmdline);
     g_silent = has_flag(cmdline, "/S");
+    pages = !g_silent && !has_flag(cmdline, "/Q");              /* /Q: no pages, only the progress and the last message */
     patchone[0] = 0;
 
     /* arg1 = package ini (default REXPKG.INI beside setup); arg2 = install dir */
@@ -1377,8 +1381,12 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    if (patchone[0]) pages = 0;
+again:
+    if (pages && !pg_first(srcdir, name, ver, back)) { wiz_close(); rex_ini_free(pkg); return 8; }
+
     /* Windows NT 3.1 only: the driver for long file names on FAT */
-    if (tier == REX_TIER_NT31 && !patchone[0]) fw = fatwin_step(srcdir, name, has_flag(cmdline, "/FATWIN"));
+    if (tier == REX_TIER_NT31 && !patchone[0] && !back) fw = fatwin_step(srcdir, name, has_flag(cmdline, "/FATWIN"));
 
     /* default install dir: <windrive>\REXAPPS\<AppId>; a LongNames=1
      * package goes to the first drive that keeps long names when the
@@ -1393,6 +1401,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             if (dl) win[0] = dl;
         }
         wsprintfA(instdir, "%sREXAPPS\\%s", win, appId);
+    }
+    if (pages) {
+        int go; unsigned long need;
+        g_work = 0; g_npe = 0; count_tree(srcdir); need = (unsigned long)g_work;
+        go = pg_second(instdir, name, group, need + need / 3 + 2048, shell != REX_SHELL_PROGMAN);     /* (prepared copies come on top) */
+        if (go < 0) { back = 1; goto again; }
+        if (!go) { wiz_close(); rex_ini_free(pkg); return 8; }
+        wsprintfA(buf, "%.80s is being installed. This takes some minutes on a slow computer.", name);
+        if (wiz.w) wiz_progress("Installing", buf);
     }
     if (longnames && vol_maxname(instdir) < 255) {
         if (fw == FW_NEW || fw == FW_HAVE) {
@@ -1424,9 +1441,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     /* create install tree */
     {
-        char parent[MAX_PATH];
-        rex_dirname(instdir, parent, MAX_PATH);
-        CreateDirectoryA(parent, NULL);
+        char part[MAX_PATH]; int i;                      /* every folder on the way: a page may have asked for a deep one */
+        rex_strlcpy(part, instdir, MAX_PATH);
+        for (i = 3; part[i]; i++) if (part[i] == '\\') { part[i] = 0; CreateDirectoryA(part, NULL); part[i] = '\\'; }
         CreateDirectoryA(instdir, NULL);
     }
     rex_path_join(instdir, UNINST_LOG, logpath, MAX_PATH);
@@ -1677,6 +1694,7 @@ bind:
         rex_path_join(instdir, "REXLDR.EXE", ldr, MAX_PATH);
         if (GetFileAttributesA(ldr) != 0xFFFFFFFFUL) {
             rexg_end();                          /* (it has a window of its own) */
+            if (wiz.w) wiz_progress("Installing", "The runtime files are being prepared for this version of Windows.");
             if (run_in_dir(instdir, "REXLDR.EXE /SETUP")) logline("PREPARED", instdir);
         }
     }
@@ -1748,7 +1766,7 @@ bind:
                 if (old && *iconapp) icon_for_progman(iconapp, si);
                 use_old_icons = old;
             }
-            if (rex_desktop_dir(desktop, MAX_PATH)) {
+            if (g_desktop && rex_desktop_dir(desktop, MAX_PATH)) {
                 wsprintfA(lnk, "%s\\%s.lnk", desktop, scName);
                 if (rex_make_lnk(lnk, appexe, *appargs ? appargs : NULL, instdir,
                                  si, 0, name))
@@ -1836,6 +1854,17 @@ bind:
               fw == FW_NEW ? "\n\nFATWIN was installed. Restart Windows: from then on FAT drives keep long file names." : "",
               g_reboot ? "\n\nA runtime component was installed. Restart Windows "
                          "before starting the application." : "");
+    if (wiz.w) {
+        char man[MAX_PATH], t[1024];
+        wsprintfA(t, "Folder:\n%s\n\n%s%s%s", instdir,
+                  shell == REX_SHELL_PROGMAN ? "The program is in its group in Program Manager." : "The program is in the Start menu.",
+                  fw == FW_NEW ? "\n\nFATWIN was installed. Restart Windows: from then on FAT drives keep long file names." : "",
+                  g_reboot ? "\n\nA runtime component was installed. Restart Windows before you start the program." : "");
+        rex_path_join(instdir, "MANUAL.TXT", man, MAX_PATH);
+        rexg_end();
+        pg_last(name, t, man);
+        return 0;
+    }
     msg(buf);
     return 0;
 }

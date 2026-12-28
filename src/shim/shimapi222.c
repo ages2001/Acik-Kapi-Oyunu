@@ -173,6 +173,7 @@ DWORD rexsh_duprights222(HANDLE sp, HANDLE h, DWORD acc, DWORD opt)
     }
     return k == 'P' ? process222(acc) : k == 'T' ? thread222(acc) : acc;
 }
+void rexsh_append_dup(HANDLE from, HANDLE to);
 REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE th, DWORD access, BOOL inh, DWORD opt)
 {
     if (GetVersion() & 0x80000000UL) {
@@ -184,7 +185,9 @@ REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE
         *th = (HANDLE)k; SetLastError(e); return TRUE;
     }
     if (rexsh_syskey(sp, sh)) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
-    return (DuplicateHandle)(sp, sh, tp, th, rexsh_duprights222(sp, sh, access, opt), inh, opt);
+    if (!(DuplicateHandle)(sp, sh, tp, th, rexsh_duprights222(sp, sh, access, opt), inh, opt)) return FALSE;
+    if (th && sp == GetCurrentProcess() && tp == sp) rexsh_append_dup(sh, *th);          /* (a file that is written at its end only: shimapi26.c) */
+    return TRUE;
 }
 /* a process that waits for itself as its debugger stands still for ever: refused, as later systems do */
 REXAPI BOOL WINAPI rex_DebugActiveProcess(DWORD pid)

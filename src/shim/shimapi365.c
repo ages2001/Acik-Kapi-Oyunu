@@ -32,6 +32,7 @@
  * does this for all (mutex RexStarve).
  */
 #include <windows.h>
+#include "rexshare.h"
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
@@ -68,7 +69,7 @@ static HANDLE thread365(DWORD pid, DWORD tid)               /* NT 3.x has no Ope
 static DWORD WINAPI watch365(LPVOID x)
 {
     typedef LONG (WINAPI *Q)(ULONG, void *, ULONG, ULONG *); Q q = (Q)rexl_proc("NTDLL.DLL", "NtQuerySystemInformation");
-    HANDLE one = CreateMutexA(NULL, FALSE, "RexStarve"); BYTE *buf = NULL; DWORD size = 0x10000, t0, t1, off, i; T365 *a, *b, *s; L365 low[8]; int na = 0, nb, nlow = 0, turn = 0, k, m;
+    HANDLE one = rexl_share_mutex("RexStarve"); BYTE *buf = NULL; DWORD size = 0x10000, t0, t1, off, i; T365 *a, *b, *s; L365 low[8]; int na = 0, nb, nlow = 0, turn = 0, k, m;
     (void)x;
     a = (T365 *)VirtualAlloc(NULL, 2 * MAX365 * sizeof(T365), MEM_COMMIT, PAGE_READWRITE);
     if (!q || !one || !a) return 0;
