@@ -652,8 +652,8 @@ static BOOL chgcfg95(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR im
 REXAPI BOOL WINAPI rex_ChangeServiceConfigW(SC_HANDLE s, DWORD type, DWORD start, DWORD err, LPCWSTR img, LPCWSTR grp, LPDWORD tag, LPCWSTR dep, LPCWSTR user, LPCWSTR pw, LPCWSTR dn)
 {
     char cl[2 * MAX_PATH]; WCHAR w[2 * MAX_PATH], db[1024];
-    if (dep) dep = deps95(dep, db, 1024, prepared95(img));                     /* (NULL: they stay as they are) */
     if (img && !(type != SERVICE_NO_CHANGE && (type & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER))) && svccmd95(img, cl) && MultiByteToWideChar(CP_ACP, 0, cl, -1, w, 2 * MAX_PATH)) img = w;
+    if (dep) dep = deps95(dep, db, 1024, prepared95(img));                     /* (NULL: they stay as they are) */
     if (user && !acct95(user)) { user = L"LocalSystem"; pw = v31_95() ? NULL : L""; }
     if (!v31_95()) return ChangeServiceConfigW(s, type, start, err, img, grp, tag, dep, user, pw, dn);
     type = type95(type);
@@ -669,36 +669,39 @@ REXAPI BOOL WINAPI rex_ChangeServiceConfigA(SC_HANDLE s, DWORD type, DWORD start
     return rex_ChangeServiceConfigW(s, type, start, err, wide95(img, wi, 2 * MAX_PATH), wide95(grp, wg, 260), tag, d, wide95(user, wu, 260), wide95(pw, wp, 260), wide95(dn, wn, 260));
 }
 void rexsh_drvright_tell(void);                                  /* shimapi490.c */
-/* Error 1075 for a service that is there already: made without RetroExtender, or by one that let RpcSs through (deps95, above).
- * What it depends on is put right, as when it is made, and it is started once more - if its program is one RetroExtender has
- * prepared; nobody else's entry is touched.  NT 3.1 reads that at its next start only.
- * 1: try again */
-static int again95(SC_HANDLE s)
+/* Before a service is started: what it depends on is put in order (deps95) - if its program is one RetroExtender has prepared;
+ * nobody else's entry is touched.  Many a service was made without RetroExtender, by an older one, or before its program was
+ * prepared, and a set-up leaves an entry alone that looks right to it: StartService said 1075 (NT 3.51, Chrome's updater), or the
+ * service ran before WINSIMD at the next start of Windows.  NT 3.1's controller reads the list at its next start only. */
+static void order95(SC_HANDLE s)
 {
     BYTE buf[4096]; QUERY_SERVICE_CONFIGW *c = (QUERY_SERVICE_CONFIGW *)buf; WCHAR name[128], db[1024]; DWORD need, i, e = GetLastError(); SC_HANDLE m, h; int r = 0;
-    if (e != 1075 || !old95()) return 0;
+    if (!old95()) return;
     name[0] = 0; rexl_cs_once(&g_shi95, &g_shc95); EnterCriticalSection(&g_shc95);
     for (i = 0; i < 64; i++) if (s && g_sh95[i].h == s) lstrcpyW(name, g_sh95[i].n);
     LeaveCriticalSection(&g_shc95);
     m = name[0] ? OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT) : NULL;
     if (m) {
-        h = OpenServiceW(m, name, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG);
+        h = OpenServiceW(m, name, SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG);       /* (an ordinary user may not: it stays) */
         if (h) {
-            if (QueryServiceConfigW(h, c, sizeof buf, &need) && prepared95(c->lpBinaryPathName) && c->lpDependencies && deps95(c->lpDependencies, db, 1024, 1) == db)
-                r = rex_ChangeServiceConfigW(h, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, NULL, NULL, NULL, db, NULL, NULL, NULL) && !v31_95();
+            if (QueryServiceConfigW(h, c, sizeof buf, &need) && !(c->dwServiceType & (SERVICE_KERNEL_DRIVER | SERVICE_FILE_SYSTEM_DRIVER)) && prepared95(c->lpBinaryPathName) &&
+                deps95(c->lpDependencies, db, 1024, 1) == db) {
+                r = rex_ChangeServiceConfigW(h, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE, NULL, NULL, NULL, db, NULL, NULL, NULL);
+                rexsh_trace("what a service depends on, put in order", NULL, (DWORD)r, GetLastError());
+            }
             CloseServiceHandle(h);
         }
         CloseServiceHandle(m);
     }
-    rexsh_trace("a service depends on one that is not there", NULL, (DWORD)r, GetLastError()); SetLastError(e);
-    return r;
+    SetLastError(e);
 }
 REXAPI BOOL WINAPI rex_StartServiceW(SC_HANDLE s, DWORD n, LPCWSTR *a)
 {
     BOOL r;
     if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
-    r = StartServiceW(s, n, a) || (again95(s) && StartServiceW(s, n, a));
+    order95(s);
+    r = StartServiceW(s, n, a);
     if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); if (r) rexsh_drvright_tell(); SetLastError(e); }
     return r;
 }
@@ -707,7 +710,8 @@ REXAPI BOOL WINAPI rex_StartServiceA(SC_HANDLE s, DWORD n, LPCSTR *a)
     BOOL r;
     if (rexsh_rpcss_start(s, &r)) return r;
     start95(s);
-    r = StartServiceA(s, n, a) || (again95(s) && StartServiceA(s, n, a));
+    order95(s);
+    r = StartServiceA(s, n, a);
     if (old95()) { DWORD e = GetLastError(); rexsh_trace("StartService", NULL, (DWORD)r, e); if (r) rexsh_drvright_tell(); SetLastError(e); }
     return r;
 }
