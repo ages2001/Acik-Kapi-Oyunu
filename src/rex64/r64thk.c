@@ -99,7 +99,7 @@ static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX
 /* The system DLL's own function, from its export table: REXCORE answers our GetProcAddress with RetroExtender's version of many (dialogs,
    fonts, bitmaps, windows: what 32-bit programs of today need).  From Windows 2000 on x64 programs do better with Windows' own - seen on
    XP: PuTTY with the system font and white fields, 7-Zip's File Manager fell. */
-static void *own_proc(HMODULE h, const char *n)
+void *own_proc(HMODULE h, const char *n)
 {
     u8 *b = (u8*)h; u32 pe = *(u32*)(b + 0x3C), d = *(u32*)(b + pe + 0x78), z = *(u32*)(b + pe + 0x7C), lo = 0, hi; u32 *e, *names, *fn; u16 *ord;
     if (!d) return 0; e = (u32*)(b + d); fn = (u32*)(b + e[7]); names = (u32*)(b + e[8]); ord = (u16*)(b + e[9]); hi = e[6];
@@ -167,6 +167,8 @@ void generic(CPU *c, API *a)
     }
     if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); { u32 z = 0; WCHAR *w = (WCHAR*)v[0]; char *q = (char*)w; k = xlen(a->name); if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'W' && !IsBadReadPtr(w, 4)) { while (z < 160 && !IsBadReadPtr(w + z, 2) && w[z] >= 32) z++; if (z > 1 && !w[z]) { trace("%s) \"%S\"", b, w); b[0] = 0; } } else if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'A' && !IsBadReadPtr(q, 2)) { while (z < 160 && !IsBadReadPtr(q + z, 1) && (u8)q[z] >= 32) z++; if (z > 1 && !q[z]) { trace("%s) \"%s\"", b, q); b[0] = 0; } } if (b[0]) trace("%s)", b); } }
     while (*s && *s != '>') s++;
+    if (a->name[0] == 'H' && !xcmp(a->name, "HtmlHelp", 8)) {      /* commands with structures of their own (window types, keyword and A-link search, text pop-ups, messages) are not done */
+        u32 m = v[2]; if (m >= 0x100 || (m > 3 && m != 6 && m != 0xF && m != 0x10 && m != 0x11 && m != 0x12 && m != 0x1C && m != 0x1D)) { trace("%s: command %x is not done for x64 programs", a->name, m); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; RET(0); return; } }
     SetLastError(TEB64(t, 0x68, u32));
     r = call32(a->proc, v, n);
     if ((u32)r == 0xffffffffu && a->name[0] == 'C' && !xcmp(a->name, "CreateFile", 11 - 1) && (a->name[10] == 'A' || a->name[10] == 'W') && !a->name[11] && v[0] && ((u8*)v[0])[0] == '\\') {      /* a device of an x64 driver? (r64dev.c) */

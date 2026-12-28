@@ -237,7 +237,7 @@ static u32 run(PROC *p, u32 at)
 /* ---- privileged steps for the drivers of x64 programs (driver host; docs/REX64.md) ---- */
 /* An instruction the processor may refuse: for its time the processor has a copy of Windows' IDT in which the vectors 6 and 13 are ours.
  * Windows' own handler of the vector 13 would stop the system on NT 3.1 to 4.0.  An NMI finds Windows' handler as ever. */
-static u32 ptop, ptop_asked; static volatile LONG pci_lock;
+static u32 ptop, ptop_asked, ptop_told; static volatile LONG pci_lock;
 static u8 pidt[MAXCPU][0x800] __attribute__((aligned(8)));
 u32 __cdecl g_op(u32 op, u32 a, u32 *v) __asm__("_g_op"); void g_h13(void) __asm__("_g_h13"); void g_h6(void) __asm__("_g_h6");
 __asm__(".text\n_g_op:\n pushl %ebx\n pushl %esi\n movl 12(%esp),%ebx\n movl 16(%esp),%ecx\n movl 20(%esp),%esi\n movl (%esi),%eax\n movl 4(%esi),%edx\n"
@@ -260,7 +260,8 @@ static u32 pci(u32 a, u32 n, u32 v, int w)                      /* address and d
     was = pt_in(0xCF8, 4); pt_out(0xCF8, 4, (a & ~3u) | 0x80000000u); if (w) pt_out(0xCFC + (a & 3), n, v); else r = pt_in(0xCFC + (a & 3), n); pt_out(0xCF8, 4, was);
     __asm__ __volatile__("sti" : : : "memory"); __sync_lock_release(&pci_lock); return r;
 }
-/* the end of the RAM below 4 GB, from what the HAL and the kernel have told the registry (HARDWARE\RESOURCEMAP; every NT) */
+/* the end of the RAM below 4 GB, from what the HAL and the kernel have told the registry (HARDWARE\RESOURCEMAP).  NT 3.1 has no such
+ * entry, and its kernel offers drivers no other way: there REX64.EXE says it (PV_RAM), and because that is hearsay nothing below 2 GB is written */
 static u32 ram_top(void)
 {
     static const u16 kn[] = L"\\Registry\\Machine\\HARDWARE\\RESOURCEMAP\\System Resources\\Physical Memory", vn[] = L".Translated";
@@ -284,6 +285,7 @@ static u32 mem_ok(u64 at, u32 n, int w)
 {
     u32 a = (u32)at; if ((at >> 32) && (w || !is_pae || (at >> 36))) return 0xC0000022u;       /* (above 4 GB: nothing is written, PSE36NT may live there) */
     if (at + n > 0x100000000ull && !(at >> 32)) return 0xC000000Du;
+    if (w && ptop_told && a < 0x80000000u && !(a >= 0xA0000 && a + n <= 0xC0000)) return 0xC0000022u;
     if (w && !(a >= 0xA0000 && a + n <= 0xC0000) && (!ram_top() || a < ram_top())) return 0xC0000022u;
     return 0;
 }
@@ -314,7 +316,7 @@ static u32 priv(R64PRIV *q)
         x_MmUnmapIoSpace((PVOID)m, map); break; }
     case PV_CR: { u32 c; if (q->a == 0) __asm__ __volatile__("movl %%cr0,%0" : "=r"(c)); else if (q->a == 4) __asm__ __volatile__("movl %%cr4,%0" : "=r"(c)); else return 0xC000000Du; q->v = c; break; }
     case PV_WBINV: __asm__ __volatile__("wbinvd" : : : "memory"); break;
-    case PV_RAM: q->v = ram_top(); break;
+    case PV_RAM: if (!ram_top() && q->a > 0x100 && q->a < 0xFFFFF) { ptop = (q->a + 1) << 12; ptop_told = 1; } q->v = ram_top(); break;
     default: return 0xC000000Du;
     }
     return 0;
