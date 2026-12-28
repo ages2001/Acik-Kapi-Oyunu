@@ -122,7 +122,8 @@ static u32 start_host(const WCHAR *svc, const WCHAR *file)      /* 0: the driver
 #define LE_(e) (TEB64(thr_cur(), 0x68, u32) = (e))
 static WCHAR *wide(const char *s, WCHAR *d, u32 n) { if (!s) return 0; MultiByteToWideChar(CP_ACP, 0, s, -1, d, n); return d; }
 static void open_svc(CPU *c, int w) { WCHAR b[260], *n = w ? PA(WCHAR, 1) : wide(PA(char, 1), b, 260); SC_HANDLE h = ((OPENS)adv("OpenServiceW"))((SC_HANDLE)A32(0), n, (u32)ARG(c, 2)); LE_(GetLastError()); if (h) note(h, n); RET((u32)h); }
-SYS(OpenServiceW) { open_svc(c, 1); } SYS(OpenServiceA) { open_svc(c, 0); }
+SYS(OpenServiceW) { open_svc(c, 1); }
+SYS(OpenServiceA) { open_svc(c, 0); }
 static void create_svc(CPU *c, int w)
 {
     typedef SC_HANDLE (WINAPI *P)(SC_HANDLE, LPCWSTR, LPCWSTR, DWORD, DWORD, DWORD, DWORD, LPCWSTR, LPCWSTR, LPDWORD, LPCWSTR, LPCWSTR, LPCWSTR); P f = adv("CreateServiceW"); WCHAR b[5][300], file[MAX_PATH]; const WCHAR *s[13]; int i, k = 0; u32 type = (u32)ARG(c, 4), st = (u32)ARG(c, 5); SC_HANDLE h; static const u8 str[7] = { 1, 2, 7, 8, 10, 11, 12 };
@@ -130,14 +131,16 @@ static void create_svc(CPU *c, int w)
     if ((type & 3) && st < 3) { image(s[1], s[7], file); if (x64file(file)) { trace("service %S: an x64 driver, started on demand only", s[1]); st = SERVICE_DEMAND_START; } }
     h = f((SC_HANDLE)A32(0), s[1], s[2], (u32)ARG(c, 3), type, st, (u32)ARG(c, 6), s[7], s[8], PA(DWORD, 9), s[10], s[11], s[12]); LE_(GetLastError()); trace("CreateService(%S, type %x, %S) = %x (error %d)", s[1], type, s[7] ? s[7] : L"-", h, h ? 0 : GetLastError()); if (h) note(h, s[1]); RET((u32)h);
 }
-SYS(CreateServiceW) { create_svc(c, 1); } SYS(CreateServiceA) { create_svc(c, 0); }
+SYS(CreateServiceW) { create_svc(c, 1); }
+SYS(CreateServiceA) { create_svc(c, 0); }
 SYS(CloseServiceHandle) { SC_HANDLE h = (SC_HANDLE)A32(0); SV *s; BOOL r; for (s = svs; s; s = s->next) if (s->h == h) s->h = 0; r = ((BOOL (WINAPI*)(SC_HANDLE))adv("CloseServiceHandle"))(h); LE_(GetLastError()); RET(r); }
 static void start_svc(CPU *c, int w)
 {
     WCHAR file[MAX_PATH], *n = name_of((SC_HANDLE)A32(0)); u32 e; BOOL r; if (n && ours(n, file)) { e = start_host(n, file); trace("StartService(%S): x64 driver %S: error %d", n, file, e); if (e) LE_(e); RET(!e); return; }
     r = ((BOOL (WINAPI*)(SC_HANDLE, DWORD, void*))adv(w ? "StartServiceW" : "StartServiceA"))((SC_HANDLE)A32(0), 0, 0); LE_(GetLastError()); if (n) trace("StartService(%S): Windows: %d (error %d)", n, r, r ? 0 : GetLastError()); RET(r);
 }
-SYS(StartServiceW) { start_svc(c, 1); } SYS(StartServiceA) { start_svc(c, 0); }
+SYS(StartServiceW) { start_svc(c, 1); }
+SYS(StartServiceA) { start_svc(c, 0); }
 static int state(const WCHAR *n, SERVICE_STATUS *s, u32 *pid)   /* what QueryServiceStatus says of a service with an x64 driver */
 {
     WCHAR file[MAX_PATH]; u64 i = 0; u32 r; if (!n || !ours(n, file)) return 0; xset(s, 0, sizeof *s); s->dwServiceType = SERVICE_KERNEL_DRIVER; *pid = 0; r = control(n, DV_QUERY, &i, pid);

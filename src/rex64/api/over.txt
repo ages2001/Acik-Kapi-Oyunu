@@ -60,8 +60,8 @@ CreateWaitableTimerExA {<SA}pll
 CreateWaitableTimerExW {<SA}pll
 CreateFileMappingA l{<SA}lllp
 CreateFileMappingW l{<SA}lllp
-CreateNamedPipeA plllllll{<SA}
-CreateNamedPipeW plllllll{<SA}
+CreateNamedPipeA pllllll{<SA}
+CreateNamedPipeW pllllll{<SA}
 CreateMailslotA pll{<SA}
 CreateMailslotW pll{<SA}
 CreateHardLinkA pp{<SA}
@@ -251,7 +251,6 @@ DuplicateTokenEx ll{<SA}llH
 LogonUserA pppllH
 LogonUserW pppllH
 AllocateAndInitializeSid pllllllllllH
-GetTokenInformation !
 SetTokenInformation !
 CreateRestrictedToken !
 CreateWellKnownSid lppp

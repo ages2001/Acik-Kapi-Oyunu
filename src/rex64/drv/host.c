@@ -210,6 +210,12 @@ LONG NTAPI trap(EXCEPTION_POINTERS *e)
     return 0;
 }
 
+static LONG NTAPI last(EXCEPTION_POINTERS *e)                   /* nobody wants the exception: where Windows would stop with a blue screen, this process ends */
+{
+    EXCEPTION_RECORD *r = e->ExceptionRecord; u64 at = (u64)r->ExceptionAddress; int in = at - (u64)img < img_size;
+    say("DRIVER %S: exception %x at %s + %I (%I %I)", svc, r->ExceptionCode, in ? "the driver" : "", in ? at - (u64)img : at, r->ExceptionInformation[0], r->ExceptionInformation[1]); rundown(r->ExceptionCode, "a fault the driver does not handle"); return 1;
+}
+
 /* ---- requests of the programs ---- */
 typedef struct LINK { struct LINK *next; WCHAR name[128]; DEVICE_OBJECT *dev; volatile LONG gone; HANDLE th; } LINK;
 static LINK *links; static u32 *sd;
@@ -318,7 +324,7 @@ void start(void)
     { R64PRIV q; memset(&q, 0, sizeof q); q.op = PV_RAM; st = pv(&q); if (st) { say("DRIVER %S: REX64.SYS does no privileged work for this user or is not there (%x)", svc, st); ExitProcess(st); } }
     if (ev[0]) { over = CreateEventW(0, 1, 0, ev); }
     { extern void kern_init(void); kern_init(); }
-    ht(); RtlAddVectoredExceptionHandler(1, trap);
+    ht(); RtlAddVectoredExceptionHandler(1, trap); { W32(void*, SetUnhandledExceptionFilter, void*); SetUnhandledExceptionFilter(last); }
     st = load(); if (st < 0) { say("DRIVER %S: not loaded (%x)", svc, st); ExitProcess(st); }
     drv = zalloc(sizeof *drv + 64); drv->Type = 4; drv->Size = sizeof *drv; drv->DriverStart = img; drv->DriverSize = img_size; drv->DriverSection = zalloc(0x200); drv->DriverExtension = &dext; dext.DriverObject = drv; pe = W(60); drv->DriverInit = (void*)(img + W(pe + 40));
     { void *bad = ksym("+invalid"); for (i = 0; i < 28; i++) drv->MajorFunction[i] = bad; }

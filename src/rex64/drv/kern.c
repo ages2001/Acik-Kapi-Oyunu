@@ -22,13 +22,13 @@ int kfmt(void *d, u32 max, int wide, const void *f, int wf, va_list v)
 #define CH(k) (wf ? (int)w[k] : (int)a[k])
     o.d = d; o.n = 0; o.max = max; o.w = wide;
     for (; CH(i); i++) {
-        int c = CH(i), left = 0, zero = 0, plus = 0, alt = 0, prec = -1, wd = 0, sz = 0, neg = 0; char b[40]; int k = 0, len; u64 x; u32 base = 10;
+        int c = CH(i), left = 0, zero = 0, plus = 0, alt = 0, prec = -1, wd = 0, sz = 0, neg = 0, hex = 0; char b[40]; int k = 0, len; u64 x; u32 base = 10;
         if (c != '%') { oc(&o, c); continue; } i++;
         for (;; i++) { c = CH(i); if (c == '-') left = 1; else if (c == '0') zero = 1; else if (c == '+') plus = 1; else if (c == '#') alt = 1; else if (c != ' ') break; }
         if (c == '*') { wd = va_arg(v, int); if (wd < 0) { left = 1; wd = -wd; } c = CH(++i); } else while (c >= '0' && c <= '9') { wd = wd * 10 + c - '0'; c = CH(++i); }
         if (c == '.') { prec = 0; c = CH(++i); if (c == '*') { prec = va_arg(v, int); c = CH(++i); } else while (c >= '0' && c <= '9') { prec = prec * 10 + c - '0'; c = CH(++i); } }
-        for (;; c = CH(++i)) { if (c == 'l') { sz = sz == 1 ? 8 : 1; } else if (c == 'h') sz = 2; else if (c == 'w') sz = 1; else if (c == 'I') { if (CH(i + 1) == '6') { i += 2; sz = 8; } else if (CH(i + 1) == '3') i += 2; else sz = 8; } else if (c == 'z' || c == 'j' || c == 't') sz = 8; else break; }
-        if (!c) break;
+        for (;; c = CH(++i)) { if (c == 'l') { sz = sz == 1 ? 8 : 1; } else if (c == 'h') sz = 2; else if (c == 'w') sz = 1; else if (c == 'I') { if (CH(i + 1) == '6') { i += 2; sz = 8; } else if (CH(i + 1) == '3') i += 2; else { sz = 8; if (CH(i + 1) != 'd' && CH(i + 1) != 'i' && CH(i + 1) != 'o' && CH(i + 1) != 'u' && CH(i + 1) != 'x' && CH(i + 1) != 'X') { hex = 1; break; } } } else if (c == 'z' || c == 'j' || c == 't') sz = 8; else break; }
+        if (!c) break; if (hex) c = 'x';       /* (%I alone, as in the trace of REX64.EXE: 64 bits, hexadecimal) */
         if (c == 's' || c == 'S' || c == 'Z') {
             int isw = c == 's' ? wide : !wide; const void *s; int n; if (sz == 1) isw = 1; else if (sz == 2) isw = 0;
             if (c == 'Z') { UNICODE_STRING *u = va_arg(v, UNICODE_STRING*); isw = sz == 1; s = u ? u->Buffer : 0; n = u ? u->Length / (isw ? 2 : 1) : 0; } else { s = va_arg(v, void*); n = -1; }

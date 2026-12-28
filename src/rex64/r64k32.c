@@ -261,3 +261,17 @@ SYS(NtQueryInformationFile)
 }
 SYS(RexMultiByteToWideChar) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), PA(char, 2), (int)ARG(c, 3), PA(WCHAR, 4), (int)ARG(c, 5)); LE(GetLastError()); RETS(r); }
 SYS(RexWideCharToMultiByte) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), PA(WCHAR, 2), (int)ARG(c, 3), PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); RETS(r); }
+/* what a token says: pointers inside the answer, so the layouts differ */
+SYS(GetTokenInformation)
+{
+    typedef BOOL (WINAPI *P)(HANDLE, u32, void*, DWORD, DWORD*); P f = (P)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetTokenInformation"); u32 cl = (u32)ARG(c, 1), have = (u32)ARG(c, 3), n = 0, h32_, h64, k = 0, i, stp = 0; u8 *b, *o = PA(u8, 2); DWORD x; BOOL r;
+    if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (cl != 1 && cl != 2 && cl != 4 && cl != 5 && cl != 6 && cl != 11) { SetLastError(0); r = f((HANDLE)A32(0), cl, o, have, PA(DWORD, 4)); LE(GetLastError()); RET(r); return; }
+    f((HANDLE)A32(0), cl, 0, 0, &n); if (!n) { LE(GetLastError()); RET(0); return; } b = xalloc(n + 16); if (!f((HANDLE)A32(0), cl, b, n, &x)) { LE(GetLastError()); xfree(b); RET(0); return; }
+    if (cl == 2 || cl == 11) { k = *(u32*)b; stp = 4; h32_ = 4 + 8 * k; h64 = 8 + 16 * k; } else if (cl == 1) { k = 1; h32_ = 8; h64 = 16; } else { h32_ = 4; h64 = 8; }
+    if (h32_ > n) h32_ = n; if (PA(DWORD, 4)) *PA(DWORD, 4) = h64 + n - h32_; if (have < h64 + n - h32_) { xfree(b); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+    xset(o, 0, h64); xcpy(o + h64, b + h32_, n - h32_);
+#define MV(p) ((p) ? (u32)(o + h64) + ((p) - (u32)b - h32_) : 0)
+    if (stp) *(u32*)o = k; if (cl == 1 || stp) for (i = 0; i < k; i++) { *(u64*)(o + 2 * stp + 16 * i) = MV(*(u32*)(b + stp + 8 * i)); *(u32*)(o + 2 * stp + 16 * i + 8) = *(u32*)(b + stp + 8 * i + 4); } else *(u64*)o = MV(*(u32*)b);
+    xfree(b); LE(0); RET(1);
+}

@@ -11,3 +11,7 @@ i686-w64-mingw32-gcc -O1 -w -fno-builtin -s -march=i586 -nostdlib -mno-stack-arg
 x86_64-w64-mingw32-gcc -O1 -w -fno-builtin -s -nostdlib -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/PING64.EXE ping.c -lkernel32 -luser32 -lgcc
 i686-w64-mingw32-gcc -O1 -w -fno-builtin -s -march=i586 -nostdlib -mno-stack-arg-probe -Wl,-e,_start,--subsystem,console:3.10 -o $O/CLOCK32.EXE clock.c -lkernel32 -luser32 -lgcc
 x86_64-w64-mingw32-gcc -O1 -w -fno-builtin -s -nostdlib -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/CLOCK64.EXE clock.c -lkernel32 -luser32 -lgcc
+# the test of the driver host: an x64 driver, a program that brings it
+D="$(dirname "$(echo '#include <ntdef.h>' | x86_64-w64-mingw32-gcc -xc -E -M - | tr ' \\' '\n\n' | grep -m1 '/ntdef\.h$')")"
+clang --target=x86_64-w64-mingw32 -O1 -fms-extensions -Wno-everything -fno-builtin -mno-stack-arg-probe -isystem $D -isystem $D/ddk -c tdrv64.c -o $O/tdrv64.o && x86_64-w64-mingw32-gcc -shared -nostdlib -s -Wl,-e,DriverEntry,--subsystem,native,--image-base,0x10000,--dynamicbase -o $O/TDRV64.SYS $O/tdrv64.o -lntoskrnl -lhal -lgcc && rm $O/tdrv64.o
+x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/DRV64.EXE drv64.c -lkernel32 -luser32 -ladvapi32 -lgcc
