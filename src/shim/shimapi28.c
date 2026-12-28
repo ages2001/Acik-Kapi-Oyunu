@@ -176,6 +176,16 @@ static DWORD *ring28(int x, int y, int w, int h)
     }
     return r;
 }
+/* a pixel of a side of the line around the window, for the edge.  Where writing runs along there (many changes in a few
+ * pixels) its background is taken: the letters came out as long strokes */
+static DWORD plain28(const DWORD *s, int n, int at)
+{
+    int a = at < 12 ? 0 : at - 12, b = at + 12 < n ? at + 12 : n - 1, i, k, c = 0, best = 0; DWORD r = s[at];
+    for (i = a + 1; i <= b; i++) if (s[i] != s[i - 1]) c++;
+    if (c < 5) return r;
+    for (i = a; i <= b; i++) { for (k = a, c = 0; k <= b; k++) if (s[k] == s[i]) c++; if (c > best && s[i] != NONE28) { best = c; r = s[i]; } }
+    return r;
+}
 /* what is beside the window has changed: the edge of the backdrop follows, pixel by pixel.  1: something did */
 static int edge28(LW28 *e)
 {
@@ -198,7 +208,7 @@ static int edge28(LW28 *e)
                 for (m = -1, k = 0; k < 4; k++) if (n[i[k]] != NONE28 && q[k] == in && e->ring[i[k]] == was && (m < 0 || d[k] < d[m])) m = k;
             }
             if (m < 0 || n[i[m]] == e->ring[i[m]]) continue;
-            p[0] = (BYTE)n[i[m]]; p[1] = (BYTE)(n[i[m]] >> 8); p[2] = (BYTE)(n[i[m]] >> 16); any = 1;
+            { DWORD c = plain28(n + (m < 2 ? m * w : 2 * w + (m - 2) * h), m < 2 ? w : h, m < 2 ? x : y); p[0] = (BYTE)c; p[1] = (BYTE)(c >> 8); p[2] = (BYTE)(c >> 16); any = 1; }
         }
     }
     if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
