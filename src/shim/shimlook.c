@@ -160,7 +160,7 @@ HMODULE rexsh_gmh(const char *n)
     HMODULE b;
     if (n && (b = beside(n)) != NULL) return b;
     b = gmh(n);
-    return b && (n[0] == 'R' || n[0] == 'r') && !lstrcmpiA(n, "RXOLE32.DLL") && brought(b, "OLE32.DLL") ? NULL : b;
+    return b && n && (n[0] == 'R' || n[0] == 'r') && !lstrcmpiA(n, "RXOLE32.DLL") && brought(b, "OLE32.DLL") ? NULL : b;
 }
 static HMODULE gmh(const char *n)
 {
