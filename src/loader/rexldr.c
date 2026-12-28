@@ -2609,12 +2609,32 @@ again:
  * the other still wrote it, ended in a crashed process (measured: Firefox
  * started by its installer on NT 3.1 - "Gah. Your tab just crashed", while
  * the second start, with everything prepared, was fine). */
+/* A large DLL that was not prepared because the drive is full: the program says something else then, or nothing
+ * (Firefox 115 on a drive with 116 MB free: "Couldn't load XPCOM", its XUL.DLL has 112).  Said in plain words, once. */
+static void say_full(const char *path)
+{
+    static int said; char rt[4], m[MAX_PATH + 200]; DWORD a, b, c, e, k, need; WIN32_FIND_DATAA fd; HANDLE h; DWORD err = GetLastError();
+    if (said || path[1] != ':' || (h = FindFirstFileA(path, &fd)) == INVALID_HANDLE_VALUE) return;
+    FindClose(h); rt[0] = path[0]; rt[1] = ':'; rt[2] = '\\'; rt[3] = 0;
+    need = fd.nFileSizeLow / 1024 + 1024;
+    if (GetDiskFreeSpaceA(rt, &a, &b, &c, &e) && a && b) {
+        k = (DWORD)((double)a * b * c / 1024.0);
+        if (k < need) {
+            said = 1;
+            wsprintfA(m, "There is not enough free space on drive %c: to prepare\n%s\nfor this version of Windows: %lu MB are free, %lu MB are needed.\n\nThe program cannot work without this file. Free some space and start it again.", rt[0], path, k / 1024, need / 1024 + 1);
+            ldr_trace("REXLDR: drive full", path, k, need);
+            MessageBoxA(NULL, m, "RetroExtender", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+        }
+    }
+    SetLastError(err);
+}
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
     r = prep_locked(instdir, arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
+    if (r == 2) say_full(arg);
     return r;
 }
 
