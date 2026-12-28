@@ -627,13 +627,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = sys_gpa(mod, name);
-    /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
-    if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)r;
-        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) {
-            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-            if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
-        }
+    /* a function Windows NT 3.5 / 3.51 has in name only (rexlegacy.h) is not the function either */
+    if (r && ((ULONG_PTR)name >> 16) != 0 && rexl_stub35(name, (const void *)r)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
     }
     /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
