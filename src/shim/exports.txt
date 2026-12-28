@@ -2162,7 +2162,7 @@ GetMenuInfo                              rex_GetMenuInfo
 GetMenuItemInfoA                         rex_GetMenuItemInfoA
 GetPhysicalCursorPos                     rex_GetPhysicalCursorPos
 GetProcessDefaultLayout                  rex_GetProcessDefaultLayout
-GetShellWindow                           rex_GetShellWindow
+GetShellWindow                           rexp_GetShellWindow
 GetSystemDpiForProcess                   rex_GetSystemDpiForProcess
 GetSystemMetricsForDpi                   rex_GetSystemMetricsForDpi
 GetThreadDpiAwarenessContext             rex_GetThreadDpiAwarenessContext
@@ -5145,6 +5145,18 @@ Shell_GetImageLists                      rex_Shell_GetImageLists
 Shell_GetCachedImageIndex                rex_Shell_GetCachedImageIndex
 Shell_GetCachedImageIndexA               rex_Shell_GetCachedImageIndexA
 Shell_GetCachedImageIndexW               rex_Shell_GetCachedImageIndexW
+SetShellWindowEx                         rex_SetShellWindowEx
+SetShellWindow                           rex_SetShellWindow
+SetProgmanWindow                         rex_SetProgmanWindow
+GetProgmanWindow                         rex_GetProgmanWindow
+SetTaskmanWindow                         rex_SetTaskmanWindow
+GetTaskmanWindow                         rex_GetTaskmanWindow
+DrawCaptionTempA                         rex_DrawCaptionTempA
+DrawCaptionTempW                         rex_DrawCaptionTempW
+PrivateExtractIconExA                    rex_PrivateExtractIconExA
+PrivateExtractIconExW                    rex_PrivateExtractIconExW
+WNetUseConnectionA                       rex_WNetUseConnectionA
+WNetUseConnectionW                       rex_WNetUseConnectionW
 NtRaiseHardError                         rex_NtRaiseHardError
 OpenEncryptedFileRawA                    rex_OpenEncryptedFileRawA
 OpenEncryptedFileRawW                    rex_OpenEncryptedFileRawW
@@ -7524,8 +7536,6 @@ WNetGetResourceInformationA                      rexb_WNetGetResourceInformation
 WNetGetResourceInformationW                      rexb_WNetGetResourceInformationW
 WNetGetResourceParentA                           rexb_WNetGetResourceParentA
 WNetGetResourceParentW                           rexb_WNetGetResourceParentW
-WNetUseConnectionA                               rexb_WNetUseConnectionA
-WNetUseConnectionW                               rexb_WNetUseConnectionW
 MprAdminBufferFree                               rexb_MprAdminBufferFree
 MprAdminConnectionClearStats                     rexb_MprAdminConnectionClearStats
 MprAdminConnectionEnum                           rexb_MprAdminConnectionEnum

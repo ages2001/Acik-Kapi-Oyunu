@@ -501,7 +501,7 @@ static const char *const REX_BULK_APIS[] = {
     "SnmpMgrTrapListen", "WNetConnectionDialog1A", "WNetConnectionDialog1W", "WNetDisconnectDialog1A",
     "WNetDisconnectDialog1W", "WNetGetNetworkInformationA", "WNetGetNetworkInformationW",
     "WNetGetResourceInformationA", "WNetGetResourceInformationW", "WNetGetResourceParentA",
-    "WNetGetResourceParentW", "WNetUseConnectionA", "WNetUseConnectionW", "MprAdminBufferFree",
+    "WNetGetResourceParentW", "MprAdminBufferFree",
     "MprAdminConnectionClearStats", "MprAdminConnectionEnum", "MprAdminConnectionGetInfo",
     "MprAdminConnectionRemoveQuarantine", "MprAdminDeregisterConnectionNotification", "MprAdminDeviceEnum",
     "MprAdminEstablishDomainRasServer", "MprAdminGetErrorString", "MprAdminGetPDCServer",
