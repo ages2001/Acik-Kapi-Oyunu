@@ -275,3 +275,24 @@ SYS(GetTokenInformation)
     if (stp) *(u32*)o = k; if (cl == 1 || stp) for (i = 0; i < k; i++) { *(u64*)(o + 2 * stp + 16 * i) = MV(*(u32*)(b + stp + 8 * i)); *(u32*)(o + 2 * stp + 16 * i + 8) = *(u32*)(b + stp + 8 * i + 4); } else *(u64*)o = MV(*(u32*)b);
     xfree(b); LE(0); RET(1);
 }
+/* the modules of a process: of our own, the x64 ones */
+static void *psapi(const char *n) { char k[60]; void *p = (void*)GetProcAddress(LoadLibraryA("PSAPI.DLL"), n); if (!p) { fmt(k, 60, "K32%s", n); p = k32(k); } return p; }
+static u32 pid_of(u32 h) { DWORD (WINAPI *f)(HANDLE) = k32("GetProcessId"); return f ? f((HANDLE)h) : 0; }
+static void enum_mods(CPU *c)
+{
+    u32 h = A32(0), have = (u32)ARG(c, 2) / 8, n = 0, i; u64 *o = PA(u64, 1); MOD *m; DWORD x; HMODULE t[512]; BOOL (WINAPI *f)(HANDLE, HMODULE*, DWORD, DWORD*);
+    if (h == 0xffffffffu || pid_of(h) == GetCurrentProcessId()) { EnterCriticalSection(&r64_cs); if (r64_main) { if (n < have) o[n] = r64_main->base; n++; } for (m = r64_mods; m; m = m->next) if (m != r64_main) { if (n < have) o[n] = m->base; n++; } LeaveCriticalSection(&r64_cs); if (PA(DWORD, 3)) *PA(DWORD, 3) = 8 * n; RET(1); return; }
+    f = psapi("EnumProcessModules"); if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } if (!f((HANDLE)h, t, sizeof t, &x)) { LE(GetLastError()); RET(0); return; } n = x / 4; for (i = 0; i < n && i < have && i < 512; i++) o[i] = (u32)t[i]; if (PA(DWORD, 3)) *PA(DWORD, 3) = 8 * n; RET(1);
+}
+SYS(K32EnumProcessModules) { enum_mods(c); }
+SYS(K32EnumProcessModulesEx) { enum_mods(c); }
+SYS(EnumProcessModules) { enum_mods(c); }
+SYS(EnumProcessModulesEx) { enum_mods(c); }
+static void mod_info(CPU *c)
+{
+    u64 b = ARG(c, 1); u8 *o = PA(u8, 2); MOD *m; u32 t[3]; BOOL (WINAPI *f)(HANDLE, HMODULE, void*, DWORD); if ((u32)ARG(c, 3) < 24) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+    if (A32(0) == 0xffffffffu) { for (m = r64_mods; m && m->base != b; m = m->next) ; if (!m) { LE(ERROR_INVALID_HANDLE); RET(0); return; } *(u64*)o = m->base; *(u64*)(o + 8) = m->size; *(u64*)(o + 16) = m->entry; RET(1); return; }
+    f = psapi("GetModuleInformation"); if (!f || !f((HANDLE)A32(0), (HMODULE)h32(b), t, 12)) { LE(f ? GetLastError() : ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } *(u64*)o = t[0]; *(u64*)(o + 8) = t[1]; *(u64*)(o + 16) = t[2]; RET(1);
+}
+SYS(K32GetModuleInformation) { mod_info(c); }
+SYS(GetModuleInformation) { mod_info(c); }
