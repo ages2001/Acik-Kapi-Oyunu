@@ -45,7 +45,7 @@ u32 wnd_call(u64 fn, u32 *a)                                    /* Windows calls
         if (a[1] == 0x83 && (opos = *(u32*)(a[3] + 48)) != 0) { xset(pos, 0, sizeof pos); str_to64("ppddddd", (u8*)opos, (u8*)pos); b[6] = (u32)pos; }
     }
     if (r64_trace > 2) trace("message %x (%x, %x) to %x", a[1], a[2], a[3], a[0]);
-    r = (u32)guest_call(fn, 4, v);
+    { THR *t = thr_cur(); u32 was = t->ncw; if (a[1] == 0x85 || a[1] == 0x86 || a[1] == 0xAE || a[1] == 0xAF) t->ncw = a[0]; else if (a[1] != 0x14 && a[1] != 0x0F) t->ncw = 0; r = (u32)guest_call(fn, 4, v); t->ncw = was; }
     if (f && a[1] != 0x4A) { if (opos) { str_to32("ppddddd", (u8*)pos, (u8*)opos); b[6] = opos; } if (a[1] != 0x01 && a[1] != 0x81) str_to32(f, (u8*)b, (u8*)a[3]); else { u32 o = *(u32*)a[3], z = *(u32*)(a[3] + 4), t1 = *(u32*)(a[3] + 36), t2 = *(u32*)(a[3] + 40); str_to32(f, (u8*)b, (u8*)a[3]); *(u32*)a[3] = o; *(u32*)(a[3] + 4) = z; *(u32*)(a[3] + 36) = t1; *(u32*)(a[3] + 40) = t2; } }
     return r;
 }
@@ -67,11 +67,37 @@ static void cv_out(CV *k, u32 m)
 }
 static void le_in(void) { SetLastError(TEB64(thr_cur(), 0x68, u32)); }
 static void le_out(void) { lasterr(GetLastError()); }
+/* ---- the frame of a window when nobody composes the screen ----
+ * Programs of today know Windows only with a desktop composition: the frame is a picture of its own there, in front of whatever a program or
+ * DefWindowProc paints in its place.  Here both paint on the screen.  Measured with Firefox 162: it fills the whole window, frame and all, once
+ * when it shows it (a white frame on XP and 2000), and its own tabs, where a caption would be, were painted over by DefWindowProc.
+ * So: a window with a system frame is painted by the program inside the frame only, unless Windows has just asked it to paint the frame; and
+ * where the program's client area takes the place of the caption, DefWindowProc paints only what is left of the frame. */
+static int framed(HWND h, RECT *w, RECT *k)                      /* 1: a system frame around the client area, 2: the client area lies where the caption would be */
+{
+    LONG s = GetWindowLongA(h, GWL_STYLE); POINT p; if ((s & WS_CAPTION) != WS_CAPTION || (s & WS_CHILD) || IsIconic(h) || !GetWindowRect(h, w) || !GetClientRect(h, k)) return 0;
+    p.x = p.y = 0; ClientToScreen(h, &p); OffsetRect(k, p.x, p.y); if (IsRectEmpty(k)) return 0;
+    return p.y - w->top >= GetSystemMetrics(SM_CYCAPTION) ? 1 : k->right - k->left > (w->right - w->left) / 2 ? 2 : 0;
+}
+static void own_dc(CPU *c, HWND h) { RECT w, k; HDC d = (HDC)(u32)c->r[RAX]; if (d && h && thr_cur()->ncw != (u32)h && framed(h, &w, &k) == 1) IntersectClipRect(d, k.left - w.left, k.top - w.top, k.right - w.left, k.bottom - w.top); }
+static void usr(CPU *c, API *a) { if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "USER32.DLL")) break; a->dll = i; } generic(c, a); }
+SYS(GetWindowDC) { static API a = { "GetWindowDC", "l" }; HWND h = (HWND)A32(0); usr(c, &a); own_dc(c, h); }
+SYS(GetDCEx) { static API a = { "GetDCEx", "lll" }; HWND h = (HWND)A32(0); u32 f = A32(2); usr(c, &a); if (f & 1) own_dc(c, h); }
+static int defframe(HWND h, u32 m, SND p, u32 wp, u32 l, u32 *r)     /* 1: done here */
+{
+    RECT w, k; if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80 && m != 0xAE && m != 0xAF) return 0; if (framed(h, &w, &k) != 2) return 0;
+    if (m == 0xAE || m == 0xAF) { *r = 0; return 1; }              /* themes: caption, frame */
+    if (m == 0x85) {
+        HRGN a = CreateRectRgn(w.left, w.top, w.right, w.bottom), b = CreateRectRgn(k.left, k.top, k.right, k.bottom); int e; if (!a || !b) return 0; e = CombineRgn(a, a, b, RGN_DIFF); if (wp > 1) e = CombineRgn(a, a, (HRGN)wp, RGN_AND);
+        *r = 0; if (e != NULLREGION && e != ERROR) *r = p(h, m, (WPARAM)a, l); DeleteObject(a); DeleteObject(b); return 1; }
+    if (m == 0x86) { *r = p(h, m, wp, -1); return 1; }
+    { LONG s = GetWindowLongA(h, GWL_STYLE); if (!(s & WS_VISIBLE)) return 0; SetWindowLongA(h, GWL_STYLE, s & ~WS_VISIBLE); *r = p(h, m, wp, l); s = GetWindowLongA(h, GWL_STYLE); SetWindowLongA(h, GWL_STYLE, s | WS_VISIBLE); return 1; }      /* text, icon: kept, not painted */
+}
 static void snd(CPU *c, const char *fn)
 {
     SND p = u32f(fn); CV k; u32 m = (u32)ARG(c, 1), l, r; if (!p) die("USER32!%s", fn);
     if (r64_trace > 2) trace("%s(%x, %x, %I, %I)", fn, (u32)ARG(c, 0), m, ARG(c, 2), ARG(c, 3));
-    l = cv_in(&k, m, ARG(c, 2), ARG(c, 3)); le_in(); r = p((HWND)A32(0), m, h32(ARG(c, 2)), l); le_out(); cv_out(&k, m); RET(g64s(r));
+    l = cv_in(&k, m, ARG(c, 2), ARG(c, 3)); le_in(); if (fn[0] != 'D' || !defframe((HWND)A32(0), m, p, h32(ARG(c, 2)), l, &r)) r = p((HWND)A32(0), m, h32(ARG(c, 2)), l); le_out(); cv_out(&k, m); RET(g64s(r));
 }
 SYS(SendMessageW) { snd(c, "SendMessageW"); }
 SYS(SendMessageA) { snd(c, "SendMessageA"); }

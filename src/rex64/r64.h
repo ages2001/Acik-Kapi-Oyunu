@@ -22,7 +22,7 @@ typedef struct THR {
     struct FRAME *frame;
     u64 start, param; u32 tlsn; int foreign; u32 calls;
     u32 ctx;                                                    /* RUNCTX of the driver */
-    struct HF *hooks;
+    struct HF *hooks; u32 ncw;                                   /* ncw: the window whose frame the program paints now (WM_NCPAINT ... in its procedure) */
     const API *api;                                             /* the call being done (trace, faults) */
 } THR;
 typedef struct FRAME { struct FRAME *up; u64 rsp; void *jb[5]; } FRAME;

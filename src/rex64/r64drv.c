@@ -156,7 +156,9 @@ int drv_start(void)                                             /* 1: programs r
     u32 e, most; R64QUERY q; MEMORYSTATUS ms; int i;
     static const char *const why[] = { "", "the processor has no long mode", "too many processors", "no memory for its tables", "no contiguous memory" };
     if (!long_mode()) { trace("the processor has no long mode: interpreter"); return 0; }
-    for (i = 0; i < 2; i++) { drv = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, 0, 0); if (drv != INVALID_HANDLE_VALUE || i || !drv_service(0)) break; }
+    /* overlapped: with a handle that is not, Windows lets one thread in after the other, and a thread is "in" as long as x64 code runs.  The driver
+       ends each request before it returns, so nothing has to be waited for */
+    for (i = 0; i < 2; i++) { drv = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, 0); if (drv != INVALID_HANDLE_VALUE || i || !drv_service(0)) break; }
     if (drv == INVALID_HANDLE_VALUE) { trace("no driver REX64.SYS (error %d): interpreter", GetLastError()); return 0; }
     if ((e = ctl(R64_QUERY, 0, 0, &q, sizeof q)) || q.version != R64_VERSION || !q.longmode) { trace("REX64.SYS cannot work here: %s (error %d): interpreter", e ? "no answer" : q.version != R64_VERSION ? "another version" : why[q.why < 5 ? q.why : 0], e); CloseHandle(drv); return 0; }
     ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); most = (u32)(ms.dwTotalPhys >> 12) / 3;
