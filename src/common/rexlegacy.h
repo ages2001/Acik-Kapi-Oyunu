@@ -204,6 +204,26 @@ static int rexl_empty9x(const char *fn, const void *p)
     return (fn[0] == 'R' && fn[1] == 't' && fn[2] == 'l') || (fn[0] == 'N' && fn[1] == 't') || (fn[0] == 'Z' && fn[1] == 'w') || (fn[0] == 'D' && fn[1] == 'b' && fn[2] == 'g');
 }
 
+/* An export of Windows NT 3.5 / 3.51 that is there in name only: the functions Windows 95 brought were put into the export
+ * tables before they were written.  "push 120 / call [SetLastError] / a failure value / ret" in GDI32 (EnumFontFamiliesEx:
+ * programs found no font at all), USER32 (FindWindowEx, DrawTextEx, DrawState, TrackPopupMenuEx, ShowWindowAsync ...), KERNEL32,
+ * IMM32 and SETUPAPI, with a "push 3" before it in SHELL32 (SHFileOperation, ShellExecuteEx, SHGetFileInfo ...);
+ * "mov eax,120 / ret" in ADVAPI32; "mov eax,5 or 8 / ret" for WINMM's MIDI streams.  All of NT 3.51's DLLs were read for it:
+ * tools' stubs35.py found 80 such functions that REXSHIM has. */
+static int rexl_stub35(const char *fn, const void *p)
+{
+    const unsigned char *c = (const unsigned char *)p; DWORD v = GetVersion();
+    if (!p || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    if (c[0] == 0xB8 && !c[2] && !c[3] && !c[4] && c[5] == 0xC2)
+        return c[1] == 120 || (fn && fn[0] == 'm' && fn[1] == 'i' && fn[2] == 'd' && fn[3] == 'i' && fn[4] == 'S' && (c[1] == 5 || c[1] == 8));
+    if (c[0] == 0x6A && c[1] == 3) c += 2;
+    if (c[0] != 0x6A || c[1] != 0x78) return 0;
+    if (c[2] == 0xFF && c[3] == 0x15) c += 8; else if (c[2] == 0xE8) c += 7; else return 0;
+    if (c[0] == 0x33 && c[1] == 0xC0) return c[2] == 0xC2 || c[2] == 0xC3;
+    if (c[0] == 0xB8) return c[5] == 0xC2 || c[5] == 0xC3;
+    return c[0] == 0x8B && c[1] == 0x44 && c[2] == 0x24 && c[4] == 0xC2;                    /* (SetMessageExtraInfo: gives back what it got) */
+}
+
 /* SHELL32's number 680 is IsUserAnAdmin since version 5.0 (Windows 2000, ME).
  * Version 4.72 (Windows 98, Internet Explorer 4's desktop on 95 and NT 4.0) has
  * another function there, which takes an argument: CrystalDiskInfo got its 0

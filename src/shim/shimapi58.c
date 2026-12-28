@@ -189,6 +189,7 @@ REXAPI HRESULT WINAPI rex_CoAllowSetForegroundWindow(void *unk, void *res)
 }
 
 /* ---- compound files -------------------------------------------------------- */
+HRESULT WINAPI rex_StgOpenStorage(LPCWSTR name, void *prio, DWORD mode, void *excl, DWORD res, void **out);
 #define STGFMT_FILE58 3
 static HRESULT as58(void *stg, const void *iid, void **out) { HRESULT hr = (*(HRESULT (WINAPI *const **)(void *, const void *, void **))stg)[0](stg, iid, out); (*(ULONG (WINAPI *const **)(void *))stg)[2](stg); return hr; }
 REXAPI HRESULT WINAPI rex_StgCreateStorageEx(LPCWSTR name, DWORD mode, DWORD fmt, DWORD attrs, void *opt, void *sd, const void *iid, void **out)
@@ -204,7 +205,7 @@ REXAPI HRESULT WINAPI rex_StgCreateStorageEx(LPCWSTR name, DWORD mode, DWORD fmt
 }
 REXAPI HRESULT WINAPI rex_StgOpenStorageEx(LPCWSTR name, DWORD mode, DWORD fmt, DWORD attrs, void *opt, void *sd, const void *iid, void **out)
 {
-    typedef HRESULT (WINAPI *P)(LPCWSTR, DWORD, DWORD, DWORD, void *, void *, const void *, void **); O58(P, "StgOpenStorageEx"); typedef HRESULT (WINAPI *PD)(LPCWSTR, void *, DWORD, void *, DWORD, void **); PD d = (PD)rexl_proc("OLE32.DLL", "StgOpenStorage"); void *s = NULL; HRESULT hr;
+    typedef HRESULT (WINAPI *P)(LPCWSTR, DWORD, DWORD, DWORD, void *, void *, const void *, void **); O58(P, "StgOpenStorageEx"); typedef HRESULT (WINAPI *PD)(LPCWSTR, void *, DWORD, void *, DWORD, void **); PD d = (PD)rex_StgOpenStorage /* (shimapi440.c) */; void *s = NULL; HRESULT hr;
     if (f) return f(name, mode, fmt, attrs, opt, sd, iid, out);
     if (!out) return (HRESULT)0x80030009L;
     *out = NULL;

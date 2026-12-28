@@ -142,13 +142,15 @@ LONG WINAPI rexsh_ntwrite9x(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IOSB242 
     ok = rex_WriteFile(h, buf, n, &put, NULL);
     return end242(ok, put, ev, apc, ctx, io);
 }
+int rexsh_p9_listen(HANDLE h, HANDLE ev, void *io, DWORD *err);                    /* shimapi30.c: a listen that does not wait */
 REXAPI NTST WINAPI rex_NtFsControlFile(HANDLE h, HANDLE ev, APC242 apc, void *ctx, IOSB242 *io, ULONG code, void *in, ULONG ni, void *out, ULONG no)
 {
     DWORD got = 0; BOOL ok;
     if (ev) ResetEvent(ev);
     switch (code) {
     case 0x110004: ok = rex_DisconnectNamedPipe(h); break;                                               /* FSCTL_PIPE_DISCONNECT */
-    case 0x110008: ok = rex_ConnectNamedPipe(h, NULL); if (!ok && GetLastError() == ERROR_PIPE_CONNECTED) { if (io) { io->Status = st242(ERROR_PIPE_CONNECTED); io->Information = 0; } return st242(ERROR_PIPE_CONNECTED); } break;      /* LISTEN */
+    case 0x110008: { DWORD e; if (ev && io && rexsh_p9_listen(h, ev, io, &e)) { if (e == ERROR_IO_PENDING) return (NTST)0x103; if (e) { io->Status = st242(e); return st242(e); } return ST_OK; } }
+        ok = rex_ConnectNamedPipe(h, NULL); if (!ok && GetLastError() == ERROR_PIPE_CONNECTED) { if (io) { io->Status = st242(ERROR_PIPE_CONNECTED); io->Information = 0; } return st242(ERROR_PIPE_CONNECTED); } break;      /* LISTEN */
     case 0x11400C: {                                                                                     /* PEEK: state, bytes there, messages, length, data */
         DWORD *d = (DWORD *)out, avail = 0, left = 0;
         if (no < 16) return ST_INVPARAM;

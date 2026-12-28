@@ -1,0 +1,68 @@
+HKCR
+{
+    NoRemove CLSID
+    {
+        NoRemove '{25336920-03F9-11CF-8FD0-00AA00686F13}'
+        {
+            BrowseInPlace
+            MiscStatus = s '2228625'
+        }
+        NoRemove '{3050F5C8-98B5-11CF-BB82-00AA00BDCE0B}'
+        {
+            BrowseInPlace
+            MiscStatus = s '2228625'
+        }
+    }
+    NoRemove PROTOCOLS
+    {
+        NoRemove Handler
+        {
+            NoRemove javascript { val CLSID = s '{3050F3B2-98B5-11CF-BB82-00AA00BDCE0B}' }
+            NoRemove vbscript { val CLSID = s '{3050F3B2-98B5-11CF-BB82-00AA00BDCE0B}' }
+            NoRemove about { val CLSID = s '{3050F406-98B5-11CF-BB82-00AA00BDCE0B}' }
+            NoRemove res { val CLSID = s '{3050F3BC-98B5-11CF-BB82-00AA00BDCE0B}' }
+            NoRemove mailto { val CLSID = s '{3050F3DA-98B5-11CF-BB82-00AA00BDCE0B}' }
+        }
+    }
+    NoRemove MIME
+    {
+        NoRemove Database
+        {
+            NoRemove 'Content Type'
+            {
+                NoRemove 'text/html' { val CLSID = s '{25336920-03F9-11CF-8FD0-00AA00686F13}' val Extension = s '.htm' }
+                NoRemove 'text/plain' { val CLSID = s '{25336920-03F9-11CF-8FD0-00AA00686F13}' val Extension = s '.txt' }
+                NoRemove 'text/css' { val Extension = s '.css' }
+                NoRemove 'image/gif' { val CLSID = s '{25336920-03F9-11CF-8FD0-00AA00686F13}' val Extension = s '.gif' }
+                NoRemove 'image/jpeg' { val CLSID = s '{25336920-03F9-11CF-8FD0-00AA00686F13}' val Extension = s '.jpg' }
+                NoRemove 'image/png' { val Extension = s '.png' }
+                NoRemove 'image/bmp' { val Extension = s '.bmp' }
+            }
+        }
+    }
+    NoRemove htmlfile
+    {
+        BrowseInPlace
+        NoRemove CLSID = s '{25336920-03F9-11CF-8FD0-00AA00686F13}'
+    }
+    NoRemove '.htm' { val 'Content Type' = s 'text/html' }
+    NoRemove '.html' { val 'Content Type' = s 'text/html' }
+    NoRemove '.css' { val 'Content Type' = s 'text/css' }
+    NoRemove '.gif' { val 'Content Type' = s 'image/gif' }
+    NoRemove '.jpg' { val 'Content Type' = s 'image/jpeg' }
+    NoRemove '.png' { val 'Content Type' = s 'image/png' }
+}
+HKLM
+{
+    NoRemove Software
+    {
+        NoRemove Microsoft
+        {
+            NoRemove 'Internet Explorer'
+            {
+                NoRemove 'Version Vector' { val IE = s '6.0000' }
+                NoRemove AboutURLs { val blank = s 'res://mshtml.dll/blank.htm' val PostNotCached = s 'res://mshtml.dll/repost.htm' }
+            }
+        }
+    }
+}

@@ -727,10 +727,21 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
     return TRUE;
 }
 
+/* FindExInfoBasic (no short names) and FIND_FIRST_EX_LARGE_FETCH are of Windows 7: the systems from NT 4.0 on that have the
+ * function refuse them (ERROR_INVALID_PARAMETER), and the folder looks empty.  Both only save time: without them the same
+ * is found.  (Measured on XP: Steam unpacked its update, "installed" no file of it, and loaded it again, for ever.) */
+void rexsh_find_flags(int *lvl, DWORD *fl)
+{
+    DWORD v = GetVersion();
+    if (LOBYTE(LOWORD(v)) > 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) >= 1)) return;
+    if (*lvl == 1) *lvl = 0;
+    *fl &= ~2UL;
+}
 REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op, LPVOID filt, DWORD fl)
 {
-    typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW);
-    P u;
+    typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW); typedef HANDLE (WINAPI *PX)(LPCWSTR, int, LPVOID, int, LPVOID, DWORD);
+    P u; PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "FindFirstFileExW") : NULL;
+    if (x) { rexsh_find_flags(&lvl, &fl); return x(p, lvl, fd, op, filt, fl); }
     (void)lvl; (void)op; (void)filt; (void)fl;
     if (is_nt11()) return FindFirstFileW(p, (LPWIN32_FIND_DATAW)fd);
     u = (P)p11("REXUNI.DLL", "FindFirstFileW");
@@ -1087,12 +1098,19 @@ REXAPI void WINAPI rex_OleUninitialize(void)
 }
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */
+int rexsh_com_here(const GUID *c);
 REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
     P h = (P)host11("OLE32.DLL", "CoCreateInstance");
     /* no OLE32 (NT 3.1): registered in-process servers through shimapi49.c */
-    HRESULT hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
+    HRESULT hr;
+    if (h && pv && (x & 1) && rexsh_com_here((const GUID *)c)) {                                             /* Windows NT 3.5x: made in this thread (shimapi49.c, own49) */
+        hr = rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
+        if (hr >= 0) return hr;
+    }
+    hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
+    if (hr == (HRESULT)0x80070057L && h && (x & ~0xFUL) && (x & 0xFUL)) hr = h(c, o, x & 0xFUL, i, pv);      /* OLE32 before DCOM: no CLSCTX_REMOTE_SERVER (rexcore.c, rexc_CoCreateInstance) */
     /* classes of newer Windows versions REXSHIM implements itself (shimapi16.c) */
     if (hr < 0 && !o && pv) {
         HRESULT h2 = rex_RexCoCreateInstance((const GUID *)c, (const GUID *)i, pv);

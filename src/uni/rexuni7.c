@@ -403,6 +403,15 @@ U UINT WINAPI rexu_GetOutlineTextMetricsW(HDC dc, UINT cb, LPVOID otm)
 }
 typedef int (CALLBACK *RX7_FEW)(const LOGFONTW *, const TEXTMETRICW *, DWORD, LPARAM);
 typedef struct { RX7_FEW fn; LPARAM lp; } RX7_FE;
+/* Bitmap and vector fonts: Windows 95 / 98 leave the full name, the style and the ntm flags to chance.  Measured on
+ * Windows 2000: the full name is the face, no style, NTM_REGULAR or NTM_BOLD (and NTM_ITALIC).  Firefox makes its
+ * fonts by the full name: the user interface's MS Sans Serif came out in Times New Roman. */
+static void plain7(const LOGFONTW *lf, WCHAR *full, WCHAR *style, DWORD *flags)
+{
+    memset(full, 0, LF_FULLFACESIZE * sizeof(WCHAR)); memcpy(full, lf->lfFaceName, sizeof lf->lfFaceName); full[LF_FACESIZE - 1] = 0;
+    memset(style, 0, LF_FACESIZE * sizeof(WCHAR));
+    *flags = (lf->lfWeight > FW_MEDIUM ? 0x20UL : 0x40UL) | (lf->lfItalic ? 1UL : 0UL);
+}
 static int CALLBACK fe7(const LOGFONTA *lf, const TEXTMETRICA *tm, DWORD type, LPARAM p)
 {
     RX7_FE *c = (RX7_FE *)p;
@@ -414,7 +423,8 @@ static int CALLBACK fe7(const LOGFONTA *lf, const TEXTMETRICA *tm, DWORD type, L
     aw7((const char *)ea->elfFullName, e.elfFullName, LF_FULLFACESIZE);
     aw7((const char *)ea->elfStyle, e.elfStyle, LF_FACESIZE);
     tma2w(tm, (TEXTMETRICW *)&n);
-    n.ntmFlags = na->ntmFlags; n.ntmSizeEM = na->ntmSizeEM; n.ntmCellHeight = na->ntmCellHeight; n.ntmAvgWidth = na->ntmAvgWidth;
+    if (type & TRUETYPE_FONTTYPE) { n.ntmFlags = na->ntmFlags; n.ntmSizeEM = na->ntmSizeEM; n.ntmCellHeight = na->ntmCellHeight; n.ntmAvgWidth = na->ntmAvgWidth; }
+    else plain7(&e.elfLogFont, e.elfFullName, e.elfStyle, &n.ntmFlags);
     return c->fn(&e.elfLogFont, (const TEXTMETRICW *)&n, type, c->lp);
 }
 U int WINAPI rexu_EnumFontFamiliesW(HDC dc, LPCWSTR fam, RX7_FEW fn, LPARAM lp)
@@ -696,7 +706,7 @@ static int CALLBACK feex7(const LOGFONTA *lf, const TEXTMETRICA *tm, DWORD type,
         n.ntmTm.ntmFlags = na->ntmTm.ntmFlags; n.ntmTm.ntmSizeEM = na->ntmTm.ntmSizeEM;
         n.ntmTm.ntmCellHeight = na->ntmTm.ntmCellHeight; n.ntmTm.ntmAvgWidth = na->ntmTm.ntmAvgWidth;
         n.ntmFontSig = na->ntmFontSig;
-    }
+    } else plain7(&e.elfLogFont, e.elfFullName, e.elfStyle, &n.ntmTm.ntmFlags);
     return c->fn(&e.elfLogFont, (const TEXTMETRICW *)&n, type, c->lp);
 }
 U int WINAPI rexu_EnumFontFamiliesExW(HDC dc, LPLOGFONTW lf, RX7_FEW fn, LPARAM lp, DWORD fl)

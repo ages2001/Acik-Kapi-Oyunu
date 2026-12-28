@@ -39,6 +39,7 @@ static void add_args(const char *args);
 static DWORD first_flags(const char *f, DWORD flags);
 static void first_init(void);
 static int has_rex_sec(const char *path);
+static int fresh_again(const char *file);
 static void follow_prep_a(const char *file);
 static const char *cd_twin(const char *file);
 static const char *winshadow_a(const char *name, char *out);
@@ -626,13 +627,10 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
         }
     }
     r = sys_gpa(mod, name);
-    /* a stub of NT 3.5x's SHELL32 ("push 3 / push 78h / call [SetLastErrorEx]") is not the function either */
-    if (r && ((ULONG_PTR)name >> 16) != 0 && !(GetVersion() & 0x80000000UL)) {
-        const BYTE *c = (const BYTE *)r;
-        if (c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15) {
-            if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
-            if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
-        }
+    /* a function Windows NT 3.5 / 3.51 has in name only (rexlegacy.h) is not the function either */
+    if (r && ((ULONG_PTR)name >> 16) != 0 && rexl_stub35(name, (const void *)r)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        if (g_shim) { FARPROC s5 = p_GetProcAddress(g_shim, name); if (s5) return s5; }
     }
     /* a stub of the 9x kernel ("xor eax,eax / mov cl,n / jmp": not implemented) is not the function (REXUNI's *W were asked above) */
     if (r && ((ULONG_PTR)name >> 16) != 0 && (GetVersion() & 0x80000000UL)) {
@@ -657,6 +655,12 @@ static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name)
      * EntryPointNotFoundException without it. */
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0 &&
         (!rexl_strnicmp(name, "FindActCtxSection", 17) || !rexl_strnicmp(name, "QueryActCtx", 11))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    /* SetFileCompletionNotificationModes (Windows Vista): on a system with completion ports of its own, before Vista,
+     * REXSHIM's can only say no (shimapi11.c), and who looks for it asks whether it is there, not what it says.  Steam's
+     * client goes over to the ways of Windows Vista when it finds it, and then its connections never came about (measured
+     * on XP: not one packet left the machine, "Could not connect to the Steam network").  So it is missing there, as it is. */
+    if (r == NULL && ((ULONG_PTR)name >> 16) != 0 && name[0] == 'S' && name[3] == 'F' && !rexl_ncmp(name, "SetFileCompletionNotificationModes") &&
+        !(GetVersion() & 0x80000000UL) && p_GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtSetIoCompletion")) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
     if (r == NULL && ((ULONG_PTR)name >> 16) != 0) {   /* by name, not ordinal */
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         if (g_shim) {
@@ -777,7 +781,20 @@ static void load_profile(HINSTANCE self)
      * (a browser's sandbox switches), not the installer's. */
     GetModuleFileNameA(NULL, exe, MAX_PATH);
     rex_replace_ext(exe, ".RXP", prof, MAX_PATH);
-    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0) rex_strlcpy(prof, envp, MAX_PATH); }
+    /* InstallShield's engine (Common Files\InstallShield\Engine\6\Intel 32\
+     * IKERNEL.EXE, Driver\N\IDRIVER.EXE) is one program for all packages: the
+     * profile the first of them left there is not the next one's (measured: a
+     * set-up for Windows NT 4.0 only was refused, its engine saw Windows 7).
+     * The set-up starts it twice: itself, to have it registered, and through
+     * COM, whose service has nothing of the set-up's environment - the first
+     * leaves the set-up's answer in the profile for the second. */
+    for (v = exe; *v && rexl_strnicmp(v, "\\InstallShield\\", 15); v++) ;
+    if (*v && GetFileAttributesA(prof) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && lstrcmpiA(envp, prof) && (ini = rex_ini_load(envp)) != NULL) {
+        const char *m = rex_ini_get(ini, REX_PROFILE_SECTION, "CompatMode", NULL);
+        if (m && *m) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", m, prof);
+        rex_ini_free(ini);
+    }
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL || *v) { if (GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && GetFileAttributesA(envp) != 0xFFFFFFFFUL) rex_strlcpy(prof, envp, MAX_PATH); }
     else SetEnvironmentVariableA("REX_PROFILE", prof);      /* what this program starts goes by it, not by the one before (the setup of the .NET
                                                              * Framework 3.5 SP1 is shown Windows XP, its packages saw Windows 7 and refused) */
     ini = rex_ini_load(prof);
@@ -907,6 +924,12 @@ static void later_env(void)
     static const char SF[] = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders";
     char win[MAX_PATH], v[MAX_PATH], root[MAX_PATH]; DWORD ver = GetVersion(); int n, nt3; SYSTEM_INFO si;
     if (!(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) >= 5) return;
+    /* neither TMP nor TEMP: a program the COM service or the service controller started.  Before Windows 2000 GetTempPath
+     * answers with the current folder then, the system folder (measured on NT 3.51: InstallShield's engine unpacked a
+     * set-up into C:\\WINNT351\\system32\\pft1E~tmp, where every file counts as Windows' own) */
+    if (!(ver & 0x80000000UL) && GetEnvironmentVariableA("TMP", v, 4) == 0 && GetEnvironmentVariableA("TEMP", v, 4) == 0 && GetWindowsDirectoryA(win, MAX_PATH) && win[1] == ':') {
+        v[0] = win[0]; v[1] = ':'; lstrcpyA(v + 2, "\\TEMP"); env_def("TEMP", v, 1); env_def("TMP", v, 1);
+    }
     if (GetEnvironmentVariableA("ProgramFiles", v, 4) > 0 && GetEnvironmentVariableA("APPDATA", v, 4) > 0) return;
     if (!GetWindowsDirectoryA(win, MAX_PATH) || win[1] != ':') return;
     nt3 = !(ver & 0x80000000UL) && LOBYTE(LOWORD(ver)) == 3;
@@ -2637,11 +2660,17 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         }
     }
     if (follow_on()) { char f[MAX_PATH]; if (child_exe_a(app, cmd, f)) { const char *t; if (!own_child(f)) follow_prep_a(f); flags = first_flags(f, flags); t = cd_twin(f); if (t) { lstrcpyA(found, t); app = found; } } }
+    {   /* the prepared copy of a program of the Windows folder, as in the W form below (measured on NT 3.51: InstallShield 5
+         * runs SYSTEM32\\IONUSB.EXE, which makes a service of itself - "CancelIo could not be located in KERNEL32.dll") */
+        char f[MAX_PATH], sb[MAX_PATH];
+        if (app != found && child_exe_a(app, cmd, f) && winshadow_a(f, sb) == sb) { lstrcpyA(found, sb); app = found; }
+    }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
         if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
         ok = pty ? pty_run(pty, app, cmd, 0, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+        if (!ok && !pty) { char ce[MAX_PATH]; DWORD e = GetLastError(); int again = e == ERROR_BAD_EXE_FORMAT && child_exe_a(app, cmd, ce); SetLastError(e); if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi); }
         if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
         if (!ok) return FALSE;
     }
@@ -2781,6 +2810,7 @@ static void prep_file(const char *ldr, char *out)
 /* A file a program (an installer) has just written and now starts or loads:
  * to the disk with it first, see to_disk in src/loader/rexldr.c.  Only NT 3.x,
  * only what was written in the last two minutes, once for each file. */
+#include "../common/rexfresh.h"
 static void fresh_to_disk(const char *file)
 {
     static int nt3 = -1; static char seen[8][MAX_PATH]; static int ns; WIN32_FIND_DATAA a; HANDLE h; SYSTEMTIME st; FILETIME ft; int i; DWORD hi;
@@ -2793,8 +2823,20 @@ static void fresh_to_disk(const char *file)
     hi = ft.dwHighDateTime - a.ftLastWriteTime.dwHighDateTime;                        /* (one step: 429 seconds) */
     if (hi > 1 || (hi == 1 && ft.dwLowDateTime >= a.ftLastWriteTime.dwLowDateTime) || ft.dwLowDateTime - a.ftLastWriteTime.dwLowDateTime > 1200000000UL) return;
     if (lstrlenA(file) < MAX_PATH) { lstrcpyA(seen[ns & 7], file); ns++; }
-    h = CreateFileA(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-    if (h != INVALID_HANDLE_VALUE) { FlushFileBuffers(h); CloseHandle(h); }
+    i = rexfr_to_disk(file);
+    if (i) rexc_trace("the disk had something older than the cache", file, (DWORD)i, 0);
+}
+/* refused with error 193: a prepared file is right, NT's image of it may not
+ * be (rexfresh.h).  Once for each file; 1: worth another try */
+static int fresh_again(const char *file)
+{
+    static char seen[8][MAX_PATH]; static int ns; int i, r; DWORD e = GetLastError();
+    if (e != ERROR_BAD_EXE_FORMAT || !file || !file[0] || lstrlenA(file) >= MAX_PATH || !follow_on() || (GetVersion() & 0x80000000UL)) return 0;
+    for (i = 0; i < 8; i++) if (!lstrcmpiA(seen[i], file)) return 0;
+    r = has_rex_sec(file) == 1;
+    if (r) { lstrcpyA(seen[ns & 7], file); ns++; r = run_ldr("/FRESH", file) == 0; rexc_trace("REXLDR /FRESH", file, (DWORD)r, 0); }
+    SetLastError(e);
+    return r;
 }
 /* files of a folder that cannot be written, and their prepared copies (rexcd.h) */
 static struct { char file[MAX_PATH], twin[MAX_PATH]; } g_cdt[16]; static int g_ncdt;
@@ -3480,6 +3522,13 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
                 if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
                 ea = env_nt31(env, &flags);
                 ok = pty ? pty_run(pty, app, cmd, 1, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi) : real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                if (!ok && !pty && GetLastError() == ERROR_BAD_EXE_FORMAT) {
+                    char ca[MAX_PATH], cc[1024], ce[MAX_PATH]; int again; ca[0] = cc[0] = 0;
+                    if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, ca, MAX_PATH, NULL, NULL);
+                    if (cmd) cmd_head(cmd, cc, sizeof cc);
+                    again = child_exe_a(app ? ca : NULL, cc, ce); SetLastError(ERROR_BAD_EXE_FORMAT);
+                    if (again && fresh_again(ce)) ok = real(app, cmd, pa, ta, inh, rexpp_flags(flags), ea ? (LPVOID)ea : env, dir, si, pi);
+                }
                 if (ea) { DWORD e = GetLastError(); HeapFree(GetProcessHeap(), 0, ea); SetLastError(e); }
             }
             if (rd) { DWORD e = GetLastError(); CloseHandle(rd); SetLastError(e); }
@@ -4129,8 +4178,33 @@ static void em_off(UINT o)
     SetLastError(e);
 }
 #include "rexdata.h"
-static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
-static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f) { void *mk = ldr_mark(); HMODULE m = real(name, h, f); if (!m) ldr_sweep(mk); return m; }
+/* (error 193 for a prepared DLL: fresh_again, once) */
+static int dll_again(LPCSTR name)
+{
+    char p[MAX_PATH], *fp; int r;
+    if (GetLastError() != ERROR_BAD_EXE_FORMAT || !name) return 0;
+    r = SearchPathA(NULL, name, ".dll", MAX_PATH, p, &fp) != 0; SetLastError(ERROR_BAD_EXE_FORMAT);
+    return r && fresh_again(p);
+}
+static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
+{
+    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
+    if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); } }
+    return m;
+}
+static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
+{
+    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
+    if (!m) {
+        ldr_sweep(mk);
+        if (GetLastError() == ERROR_BAD_EXE_FORMAT && name) {
+            char a[MAX_PATH]; int n = WideCharToMultiByte(CP_ACP, 0, name, -1, a, MAX_PATH, NULL, NULL);
+            SetLastError(ERROR_BAD_EXE_FORMAT);
+            if (n && dll_again(a)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); }
+        }
+    }
+    return m;
+}
 static LONG fcx_now(void);        /* below: the exception a DLL's start ended in (REX_TRACE) */
 static void fcx_tell(LONG since);
 static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f);
@@ -5157,6 +5231,10 @@ static DWORD ti_prot(DWORD p) { DWORD v = GetVersion(); return (p & 0x40000000UL
 BOOL WINAPI rexc_VirtualProtect(LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtect(a, n, ti_prot(prot), old); }
 BOOL WINAPI rexc_VirtualProtectEx(HANDLE h, LPVOID a, SIZE_T n, DWORD prot, LPDWORD old) { return VirtualProtectEx(h, a, n, ti_prot(prot), old); }
 typedef LPVOID (WINAPI *REX_VA)(LPVOID, SIZE_T, DWORD, DWORD);
+static void rexc_trace(const char *what, const char *name, DWORD a, DWORD b);
+#define PG_CORE
+#define PG_LOG rexc_trace
+#include "rexpage.h"
 LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
 {
     static REX_VA real = NULL;
@@ -5170,6 +5248,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * MEM_TOP_DOWN: a system that does not know such a flag refuses the
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
+    if (!r && pg_more(real, a, n, type)) r = real(a, n, type & ~0x00300000UL, prot);
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: private pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows.  Pages only
@@ -6343,6 +6422,7 @@ static void com_init(void)
     if (init) return;
     o = GetModuleHandleA("OLE32.DLL");
     if (!o) o = LoadLibraryA("OLE32.DLL");
+    if (LOBYTE(LOWORD(GetVersion())) == 3 && HIBYTE(LOWORD(GetVersion())) >= 50) o = NULL;             /* Windows NT 3.5x: OLE32 without threading models, asked by REXSHIM (shimapi49.c, own49) */
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {
@@ -6364,6 +6444,9 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
         *out = NULL;
     }
     hr = g_cci ? g_cci(clsid, outer, ctx, iid, out) : (HRESULT)0x80040154L;
+    /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
+     * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
+    if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
         if (!outer) h2 = g_cciown(clsid, iid, out);
@@ -6385,6 +6468,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     HRESULT hr;
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
+    if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;

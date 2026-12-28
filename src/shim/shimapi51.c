@@ -175,9 +175,12 @@ static HRESULT getpath51(L51 *o, WIN32_FIND_DATAW *fdw, WIN32_FIND_DATAA *fda)
 }
 static void setpath51(L51 *o, const WCHAR *p)
 {
-    WCHAR full[MAX_PATH];
+    WCHAR full[MAX_PATH], q[MAX_PATH];
     o->dirty = 1;
     if (!p || !p[0]) { o->path[0] = 0; return; }
+    /* a quoted path loses its quotes, as the shell's SetPath does - before it is made a full one (GoldWave 5.70's set-up:
+     * "C:\users\default\"C:\Program Files\...""; Program Manager's group stayed empty) */
+    if (p[0] == '"') { int n; wcpy51(q, p + 1, MAX_PATH); n = wlen51(q); if (n > 0 && q[n - 1] == '"') q[n - 1] = 0; p = q; }
     full[0] = 0;
     if (is9x51()) {
         char a[MAX_PATH], b[MAX_PATH], *f;
@@ -187,9 +190,7 @@ static void setpath51(L51 *o, const WCHAR *p)
         WCHAR *f;
         if (!GetFullPathNameW(p, MAX_PATH, full, &f)) full[0] = 0;
     }
-    /* a quoted path loses its quotes, as the shell's SetPath does */
     if (!full[0]) wcpy51(full, p, MAX_PATH);
-    if (full[0] == '"') { int n = wlen51(full); memmove(full, full + 1, n * sizeof(WCHAR)); n--; if (n > 0 && full[n - 1] == '"') full[n - 1] = 0; }
     wcpy51(o->path, full, MAX_PATH);
 }
 
@@ -424,7 +425,7 @@ static void getprops51(L51 *o, const BYTE *d, DWORD n)  /* d: behind the signatu
  * or digits and four hex digits of a hash of the long name, the extension's
  * first three - the same for Save and Load, so a link saved there loads again
  * by its long name.  The Program Manager item keeps the long name.  (With
- * FATNT, or on NTFS, the long name itself is used.)  Measured on NT 3.1 / FAT:
+ * FATWIN, or on NTFS, the long name itself is used.)  Measured on NT 3.1 / FAT:
  * SHTEST's IPersistFile::Save of "SHTEST probe.lnk" failed with 0x8007007B. */
 static int is83c51(const WCHAR *c, int n)
 {
@@ -636,15 +637,7 @@ bad:
 }
 
 /* ---- Program Manager ------------------------------------------------------ */
-static HDDEDATA CALLBACK dde51(UINT t, UINT f, HCONV c, HSZ h1, HSZ h2, HDDEDATA d, ULONG_PTR a, ULONG_PTR b)
-{ (void)t; (void)f; (void)c; (void)h1; (void)h2; (void)d; (void)a; (void)b; return 0; }
-static int exec51(DWORD inst, HCONV conv, const char *cmd)
-{
-    HDDEDATA r = DdeClientTransaction((LPBYTE)cmd, (DWORD)strlen(cmd) + 1, conv, 0, 0, XTYP_EXECUTE, 10000, NULL);
-    (void)inst;
-    if (r) { DdeFreeDataHandle(r); return 1; }
-    return 0;
-}
+#include "rexpmdde.h"
 /* "under" = the part of p below dir ("" when p is directly in it), or NULL */
 static const WCHAR *below51(const WCHAR *p, const WCHAR *dir)
 {
@@ -725,7 +718,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };
     WCHAR d[MAX_PATH], group[MAX_PATH], name[MAX_PATH]; const WCHAR *sub = NULL;
     char g[MAX_PATH + 2], nm[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH * 2 + 32];
-    int k, kind = -1; DWORD inst = 0; HCONV conv; HSZ svc; HWND fg;
+    int k, kind = -1; PMDDE dd; HWND fg;
     if (!file || is9x51() || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;
     k = wlen51(file);
     if (k < 5 || file[k - 4] != '.' || (file[k - 3] | 32) != 'l' || (file[k - 2] | 32) != 'n' || (file[k - 1] | 32) != 'k') return;
@@ -744,26 +737,24 @@ void rexsh_link_deleted_w(const WCHAR *file)
     w2a51(group, tmp, sizeof tmp); arg51(g, sizeof g, tmp);
     w2a51(name, tmp, sizeof tmp); arg51(nm, sizeof nm, tmp);
     fg = front51();
-    if (DdeInitializeA(&inst, dde51, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) return;
-    svc = DdeCreateStringHandleA(inst, "PROGMAN", CP_WINANSI);
-    conv = DdeConnect(inst, svc, svc, NULL);
-    DdeFreeStringHandle(inst, svc);
-    if (conv) {
+    if (pmdde_open(&dd)) {
         wsprintfA(c2, "[ShowGroup(%s,1)]", g);
-        if (exec51(inst, conv, c2)) {
+        if (pmdde_exec(&dd, c2)) {
             wsprintfA(c2, "[DeleteItem(%s)]", nm);
-            if (exec51(inst, conv, c2)) rexsh_trace("shell link: Program Manager item removed", c2, 0, 0);
+            if (pmdde_exec(&dd, c2)) rexsh_trace("shell link: Program Manager item removed", c2, 0, 0);
         }
-        DdeDisconnect(conv);
+        pmdde_close(&dd);
         back51(fg);
     }
-    DdeUninitialize(inst);
 }
+#define REXICON_ONLY2
+#include "../setup/rexicon.h"
+int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
     const WCHAR *sub = NULL; int k, kind = -1, r, ix;
-    DWORD inst = 0; HCONV conv; HSZ svc; P51 *v; HWND fg;
+    PMDDE dd; P51 *v; HWND fg;
     if (!is9x51() && GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;   /* a real shell */
     if (is9x51()) return;                              /* Windows 9x always has its shell */
     v = (P51 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *v);
@@ -807,8 +798,18 @@ static void progman51(L51 *o, const WCHAR *file)
             if (GetFileAttributesA(org) != 0xFFFFFFFFUL) lstrcpyA(v->tmp, org);
         }
     }
+    {   /* Program Manager takes the smallest picture and stretches it, and gives transparent corners a colour (seen: Firefox 115's
+         * own items on NT 3.51): the icon as an .ICO of 32 x 32 in 16 colours (rexicon.h) */
+        char home[MAX_PATH], ic[MAX_PATH + 24]; int n;
+        if (rexsh_home(home) && (n = lstrlenA(home)) > 1 && n < MAX_PATH - 24) {
+            if (home[n - 1] == '\\') home[n - 1] = 0;
+            rex_icon_name(home, v->tmp, o->iconidx, ic);
+            if (rex_icon_file2(v->tmp, o->iconidx, ic) && lstrlenA(ic) < (int)sizeof v->tmp) { lstrcpyA(v->tmp, ic); ix = 0; goto have_icon; }
+        }
+    }
     ix = o->iconidx < 0 ? 0 : o->iconidx;
     rexsh_safe_icon(v->tmp, (int)sizeof v->tmp, &ix);   /* NT 3.1: no 24/32-bit or PNG icon (shimapi92.c) */
+have_icon:
     if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     arg51(v->icon, sizeof v->icon, v->tmp);
     /* the working directory too: Program Manager refuses one with a blank in
@@ -818,23 +819,18 @@ static void progman51(L51 *o, const WCHAR *file)
     if (v->tmp[0] && rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     arg51(v->wd, sizeof v->wd, v->tmp);
     fg = front51();
-    if (DdeInitializeA(&inst, dde51, APPCMD_CLIENTONLY, 0) != DMLERR_NO_ERROR) { HeapFree(GetProcessHeap(), 0, v); return; }
-    svc = DdeCreateStringHandleA(inst, "PROGMAN", CP_WINANSI);
-    conv = DdeConnect(inst, svc, svc, NULL);
-    DdeFreeStringHandle(inst, svc);
-    if (!conv) {
-        rexsh_trace("shell link: Program Manager not reached (DDE)", v->g, DdeGetLastError(inst), 0);
-        DdeUninitialize(inst); HeapFree(GetProcessHeap(), 0, v); return;
+    if (!pmdde_open(&dd)) {
+        rexsh_trace("shell link: Program Manager not reached (DDE)", v->g, (DWORD)(ULONG_PTR)FindWindowA("Progman", NULL), 0);
+        HeapFree(GetProcessHeap(), 0, v); return;
     }
-    wsprintfA(v->c2, "[CreateGroup(%s)]", v->g); exec51(inst, conv, v->c2);
-    wsprintfA(v->c2, "[ShowGroup(%s,1)]", v->g); exec51(inst, conv, v->c2);
+    wsprintfA(v->c2, "[CreateGroup(%s)]", v->g); pmdde_exec(&dd, v->c2);
+    wsprintfA(v->c2, "[ShowGroup(%s,1)]", v->g); pmdde_exec(&dd, v->c2);
     wsprintfA(v->c2, "[ReplaceItem(%s)]", v->nm);
-    if (!exec51(inst, conv, v->c2)) { wsprintfA(v->c2, "[DeleteItem(%s)]", v->nm); for (r = 0; r < 8 && exec51(inst, conv, v->c2); r++) ; }
+    if (!pmdde_exec(&dd, v->c2)) { wsprintfA(v->c2, "[DeleteItem(%s)]", v->nm); for (r = 0; r < 8 && pmdde_exec(&dd, v->c2); r++) ; }
     wsprintfA(v->c2, "[AddItem(%s,%s,%s,%d,-1,-1,%s,0,%d)]", v->cmd, v->nm, v->icon, ix, v->wd,
               (o->show == SW_SHOWMINNOACTIVE || o->show == SW_SHOWMINIMIZED) ? 1 : 0);
-    if (!exec51(inst, conv, v->c2)) rexsh_trace("shell link: Program Manager AddItem failed", v->c2, DdeGetLastError(inst), 0);
-    DdeDisconnect(conv);
-    DdeUninitialize(inst);
+    if (!pmdde_exec(&dd, v->c2)) rexsh_trace("shell link: Program Manager AddItem failed", v->c2, (DWORD)dd.answer, 0);
+    pmdde_close(&dd);
     back51(fg);
     HeapFree(GetProcessHeap(), 0, v);
 }

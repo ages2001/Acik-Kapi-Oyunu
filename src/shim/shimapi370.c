@@ -41,6 +41,7 @@
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
+void rexsh_delmark_all(void);
 REXAPI void WINAPI rex_ExitProcess(UINT code)
 {
 #ifndef _WIN64
@@ -49,6 +50,7 @@ REXAPI void WINAPI rex_ExitProcess(UINT code)
         typedef LONG (WINAPI *WM)(void); typedef LONG (WINAPI *TP)(HANDLE, LONG); typedef BOOL (WINAPI *LH)(HANDLE);
         WM wait = (WM)rexl_proc("NTDLL.DLL", "NtWaitForProcessMutant"); TP term = (TP)rexl_proc("NTDLL.DLL", "NtTerminateProcess");
         LH lock = (LH)rexl_proc("NTDLL.DLL", "RtlLockHeap"); LONG r = 0, none = HIBYTE(LOWORD(v)) < 50 ? 0 : 0x122; int i;
+        rexsh_delmark_all();                               /* files that are marked for deletion (shimapi207.c) */
         if (term) {
             if (wait) wait();                              /* the loader: no thread is in a DLL's start or end */
             if (lock) lock(GetProcessHeap());

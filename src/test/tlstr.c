@@ -1,0 +1,117 @@
+/* tlstr.c - RetroExtender (REX) by the Retro Driver Consortium, GPL-2.0
+ * Strings (LPWSTR, LPSTR) in an interface that only a type library describes, called from another apartment: as
+ * parameters, as a result and in a structure (Google's update service).  Run it through REXLDR; plain on Windows 2000+.
+ *   library TlstrLib (uuid ...0001, 1.0); interface ITlstr (uuid ...0002) : IUnknown, [odl, oleautomation]
+ *     Text([in] LPWSTR w, [in] LPSTR a, [in] long n); Back([in] LPWSTR w, [out] LPWSTR *r);
+ *     Rec([in] TLSREC *r, [in] LPWSTR after);        TLSREC { long n; LPWSTR name; }                                */
+#define COBJMACROS
+#include <windows.h>
+#include <ole2.h>
+#include <oleauto.h>
+#include <stdio.h>
+#include <string.h>
+static const DWORD tlb[] = {                  /* the compiled type library */
+    0x5446534D,0x10002,0x0,0x409,0x0,0x41,0x1,0x0,0x2,0xFFFFFFFF,
+    0x0,0x0,0xC,0x2F,0x0,0xFFFFFFFF,0x18,0x20,0x80,0xFFFFFFFF,
+    0x1,0x0,0x64,0x14C,0xC8,0xFFFFFFFF,0xF,0x33C,0xC,0xFFFFFFFF,
+    0xF,0x348,0x1C,0xFFFFFFFF,0xF,0xFFFFFFFF,0x0,0xFFFFFFFF,0xF,0x214,
+    0x80,0xFFFFFFFF,0xF,0x294,0xA8,0xFFFFFFFF,0xF,0x364,0x200,0xFFFFFFFF,
+    0xF,0x564,0xD4,0xFFFFFFFF,0xF,0xFFFFFFFF,0x0,0xFFFFFFFF,0xF,0x638,
+    0x18,0xFFFFFFFF,0xF,0xFFFFFFFF,0x0,0xFFFFFFFF,0xF,0x650,0x50,0xFFFFFFFF,
+    0xF,0x6A0,0x24,0xFFFFFFFF,0xF,0xFFFFFFFF,0x0,0xFFFFFFFF,0xF,0xFFFFFFFF,
+    0x0,0xFFFFFFFF,0xF,0x2121,0x6C4,0x68,0x58,0x3,0x0,0x20000,
+    0x0,0x0,0x0,0x0,0xFFFFFFFF,0x0,0x14,0x0,0xFFFFFFFF,0x0,
+    0x0,0xFFFFFFFF,0x0,0x8,0xFFFFFFFF,0x0,0x0,0xFFFFFFFF,0x12223,0x708,
+    0x200,0x118,0x3,0x0,0x3,0x0,0x0,0x0,0x0,0x60,
+    0x100,0x4C,0x0,0xFFFFFFFF,0x0,0x0,0xFFFFFFFF,0x180001,0x4,0x1,
+    0x30001,0x0,0xFFFFFFFF,0x90,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0x60,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0x78,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0x48,0x18,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0x30,0x6B1F0C00,0x11EE52A1,0xA000009E,0x10000C9,0xFFFFFFFE,
+    0xFFFFFFFF,0xDE77BA65,0x11D1517C,0xDAA2,0xE93C77F8,0xFFFFFFFF,0xFFFFFFFF,0xDE77BA63,0x11D1517C,0xDAA2,
+    0xE93C77F8,0xFFFFFFFF,0xFFFFFFFF,0xDE77BA64,0x11D1517C,0xDAA2,0xE93C77F8,0xFFFFFFFF,0xFFFFFFFF,0x6B1F0C00,
+    0x11EE52A1,0xA000009E,0x20000C9,0x64,0x0,0x20430,0x0,0xC0,0x46000000,0x2,
+    0xFFFFFFFF,0x0,0x0,0xC0,0x46000000,0x1,0xFFFFFFFF,0x3010000,0x0,0x90,
+    0x78,0x0,0x2,0x7473002D,0x656C6F64,0x6C742E32,0x57575762,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0x0,0xB0,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xC0,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0x4C,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0x14,0x80,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0x90,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0x2C,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xA0,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0x70,0xFFFFFFFF,0xFFFFFFFF,0x3C,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,
+    0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xFFFFFFFF,0xE1830008,0x74736C54,0x62694C72,
+    0x0,0xFFFFFFFF,0x2D573809,0x54676174,0x4552534C,0x57575743,0x0,0xFFFFFFFF,0x10651001,0x5757576E,
+    0x0,0xFFFFFFFF,0xF2F01004,0x656D616E,0x64,0xFFFFFFFF,0xC1BD3806,0x736C5449,0x57577274,0x64,
+    0xFFFFFFFF,0xABED0004,0x74786554,0xFFFFFFFF,0x60,0x106D0001,0x57575777,0xFFFFFFFF,0xFFFFFFFF,0x10580001,
+    0x57575761,0x64,0xFFFFFFFF,0xAD5F0004,0x6B636142,0xFFFFFFFF,0xFFFFFFFF,0x10690001,0x57575772,0x64,
+    0xFFFFFFFF,0xCE040003,0x57636552,0xFFFFFFFF,0xFFFFFFFF,0x58A10005,0x65746661,0x57575772,0x7FFE001A,0xFFFE001F,
+    0x7FFF001D,0x0,0x7FFF001A,0x8,0x380008,0x72430000,0x65746165,0x79622064,0x44495720,0x6576204C,
+    0x6F697372,0x2E38206E,0x74612035,0x6E6F4D20,0x63654420,0x20383220,0x323A3330,0x30353A35,0x32303220,0x57570A36,
+    0xAC8E0013,0x57576B31,0x22B0013,0x57570700,0x18,0x0,0xFFFFFFFF,0x30,0x40,0x0,
+    0x48,0x48,0xC,0x28,0x14,0x80030003,0x0,0x240000,0x0,0x10014,
+    0xFFFE001F,0x0,0x240000,0x4,0x40000000,0x40000001,0x2C,0x3C,0x0,0x14,
+    0x9C,0x3C,0x80190019,0x0,0x64000C,0x409,0x3,0xFFFE001F,0x70,0x1,
+    0xFFFE001E,0x80,0x1,0x80030003,0x2C,0x1,0x10030,0x80190019,0x0,0x5C0010,
+    0x10409,0x2,0xFFFE001F,0x70,0x1,0x0,0xA0,0x2,0x20030,0x80190019,
+    0x0,0x5C0014,0x20409,0x2,0x10,0xA0,0x1,0xFFFE001F,0xC0,0x1,
+    0x60010000,0x60010001,0x60010002,0x60,0x90,0xB0,0x0,0x3C,0x6C,
+};
+static const GUID lid = { 0x6b1f0c00, 0x52a1, 0x11ee, { 0x9e, 0, 0, 0xa0, 0xc9, 0, 0, 1 } }, iid = { 0x6b1f0c00, 0x52a1, 0x11ee, { 0x9e, 0, 0, 0xa0, 0xc9, 0, 0, 2 } };
+typedef struct { LONG n; LPWSTR name; } REC;
+typedef struct OBJ OBJ;
+typedef struct { HRESULT (WINAPI *qi)(OBJ *, const GUID *, void **); ULONG (WINAPI *ar)(OBJ *); ULONG (WINAPI *rl)(OBJ *);
+    HRESULT (WINAPI *text)(OBJ *, LPWSTR, LPSTR, LONG); HRESULT (WINAPI *back)(OBJ *, LPWSTR, LPWSTR *); HRESULT (WINAPI *rec)(OBJ *, REC *, LPWSTR); } VTB;
+struct OBJ { VTB *v; };
+static int bad; static DWORD home; static IStream *st; static HANDLE done; static volatile LONG refs = 1;
+static void is(const char *what, int ok, DWORD v) { if (!ok) bad++; printf("  %-52s %8lX  %s\n", what, v, ok ? "right" : "WRONG"); fflush(stdout); }
+static int same(LPCWSTR a, LPCWSTR b) { return a && b && !wcscmp(a, b); }
+static HRESULT WINAPI o_qi(OBJ *o, const GUID *i, void **p) { if (!memcmp(i, &iid, 16) || !memcmp(i, &IID_IUnknown, 16)) { *p = o; o->v->ar(o); return S_OK; } *p = NULL; return E_NOINTERFACE; }
+static ULONG WINAPI o_ar(OBJ *o) { (void)o; return InterlockedIncrement((LONG *)&refs) > 0; }
+static ULONG WINAPI o_rl(OBJ *o) { (void)o; return InterlockedDecrement((LONG *)&refs) > 0; }
+static HRESULT WINAPI o_text(OBJ *o, LPWSTR w, LPSTR a, LONG n)
+{
+    (void)o; is("the object's own thread", GetCurrentThreadId() == home, GetCurrentThreadId());
+    if (n == 2) { is("no string (NULL) stays none", !w && !a, (DWORD)w); return 0x40002; }
+    if (n == 3) { is("a string without a character", w && !*w && a && !*a, 0); return S_OK; }
+    is("wide string", same(w, L"one \x011F two"), n); is("string of bytes", a && !strcmp(a, "three"), n); return 0x40001;
+}
+static HRESULT WINAPI o_back(OBJ *o, LPWSTR w, LPWSTR *r) { (void)o; if (!w) { *r = NULL; return S_FALSE; } *r = CoTaskMemAlloc(2 * wcslen(w) + 20); wcscpy(*r, L"got "); wcscat(*r, w); return S_OK; }
+static HRESULT WINAPI o_rec(OBJ *o, REC *r, LPWSTR after) { (void)o; is("structure with a string", r && r->n == 77 && same(r->name, L"inside"), r ? r->n : 0); is("the string after it", same(after, L"after"), 0); return S_OK; }
+static VTB vt = { o_qi, o_ar, o_rl, o_text, o_back, o_rec }; static OBJ ob = { &vt };
+static DWORD WINAPI caller(LPVOID x)
+{
+    OBJ *p = NULL; HRESULT h; LPWSTR r; REC rec; (void)x; CoInitialize(NULL);
+    h = CoGetInterfaceAndReleaseStream(st, &iid, (void **)&p); is("interface in another apartment", h == S_OK && p && p != &ob, h);
+    if (p)
+    {
+        h = p->v->text(p, L"one \x011F two", "three", 1); is("Text", h == 0x40001, h); h = p->v->text(p, NULL, NULL, 2); is("Text without strings", h == 0x40002, h);
+        h = p->v->text(p, L"", "", 3); is("Text, empty strings", h == S_OK, h);
+        r = (LPWSTR)1; h = p->v->back(p, L"this", &r); is("Back", h == S_OK && r != (LPWSTR)1 && same(r, L"got this"), h); if (r != (LPWSTR)1) CoTaskMemFree(r);
+        r = (LPWSTR)1; h = p->v->back(p, NULL, &r); is("Back, none", h == S_FALSE && !r, h);
+        rec.n = 77; rec.name = L"inside"; h = p->v->rec(p, &rec, L"after"); is("Rec", h == S_OK, h); p->v->rl(p);
+    }
+    CoUninitialize(); SetEvent(done); return 0;
+}
+int main(void)
+{
+    static WCHAR fw[MAX_PATH]; static char f[MAX_PATH]; HANDLE h, t; DWORD n; HRESULT r; ITypeLib *tl = NULL; MSG m; HMODULE oa; int k;
+    HRESULT (WINAPI *reg)(ITypeLib *, LPWSTR, LPWSTR); HRESULT (WINAPI *unreg)(const GUID *, WORD, WORD, LCID, SYSKIND);
+    GetTempPathA(sizeof f, f); strcat(f, "TLSTR.TLB"); h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); WriteFile(h, tlb, sizeof tlb, &n, NULL); CloseHandle(h);
+    MultiByteToWideChar(CP_ACP, 0, f, -1, fw, MAX_PATH); home = GetCurrentThreadId(); r = CoInitialize(NULL); is("CoInitialize", SUCCEEDED(r), r); oa = LoadLibraryA("OLEAUT32.DLL");
+    reg = (HRESULT (WINAPI *)(ITypeLib *, LPWSTR, LPWSTR))GetProcAddress(oa, "RegisterTypeLib"); unreg = (HRESULT (WINAPI *)(const GUID *, WORD, WORD, LCID, SYSKIND))GetProcAddress(oa, "UnRegisterTypeLib");
+    r = LoadTypeLib(fw, &tl); is("LoadTypeLib", r == S_OK, r); if (!tl) return 1; r = reg(tl, fw, NULL); is("RegisterTypeLib", r == S_OK, r);
+    r = CoMarshalInterThreadInterfaceInStream(&iid, (IUnknown *)&ob, &st); is("marshalled", r == S_OK, r);
+    if (r == S_OK)
+    {
+        done = CreateEventA(NULL, TRUE, FALSE, NULL); t = CreateThread(NULL, 0, caller, NULL, 0, &n);
+        for (k = 0; k < 40 && (n = MsgWaitForMultipleObjects(1, &done, FALSE, 500, QS_ALLINPUT)) != WAIT_OBJECT_0; ) { if (n == WAIT_TIMEOUT) k++; while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m); }
+        is("the calls came to an end", k < 40, k); CloseHandle(t);
+    }
+    ITypeLib_Release(tl); r = unreg(&lid, 1, 0, 0, SYS_WIN32); is("UnRegisterTypeLib", r == S_OK, r); CoUninitialize(); DeleteFileA(f); printf("%d wrong\n", bad); fflush(stdout); return bad;
+}

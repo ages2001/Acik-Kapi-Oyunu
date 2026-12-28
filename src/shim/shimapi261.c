@@ -46,6 +46,10 @@
  * first 16 colours of its palette of 256 and WHITENESS means the last of them
  * (seen); with the view it looks as it does everywhere.
  *
+ * Borland's and Embarcadero's C++Builder from 2006 on for the same reason.
+ * GoldWave 5.70 and its set-up on NT 4.0's VGA display: "This program requires
+ * a 16-bit or 32-bit colour display setting", and no way past it (seen).
+ *
  * .NET programs are left out of that rule (their compilers call themselves
  * linker 8 and later, too): Windows Forms and WPF look at the depth of the
  * display and have their own way of drawing for few colours.
@@ -120,6 +124,8 @@ static int late261(void)
     if (!b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
     n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
     if (n->OptionalHeader.NumberOfRvaAndSizes > IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR && n->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_COM_DESCRIPTOR].VirtualAddress) return 0;      /* .NET */
+    /* C++Builder's linker says 5 for ever; Microsoft's 5 is of 1997: what it linked from 2006 on is as young as Visual C++ 2005's */
+    if (n->OptionalHeader.MajorLinkerVersion == 5) return n->FileHeader.TimeDateStamp >= 0x43B71B80UL;
     return n->OptionalHeader.MajorLinkerVersion >= 8;
 }
 /* does the program import a function that makes a Direct3D 8 to 11 object?  (By

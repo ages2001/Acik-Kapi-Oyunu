@@ -286,17 +286,6 @@ static int rexh_9x_stub(const char *fn, FARPROC p)
     if (fn[L - 1] == 'W') { unsigned i; for (i = 0; i < REX_UNI_API_COUNT; i++) if (!rexl_ncmp(fn, REX_UNI_APIS[i])) return 0; }
     return rexl_stub9xn(fn, p);
 }
-/* SHELL32 of Windows NT 3.5 / 3.51 exports the Windows 95 shell functions as
- * stubs ("push 3 / push 78h / call [SetLastErrorEx]" and a failure value):
- * SHFileOperation, SHGetSpecialFolderLocation, SHGetFileInfo, ShellExecuteEx,
- * Shell_NotifyIcon and more (measured with src/test/sftest.c).  Where REXSHIM
- * implements the name, the import goes there - A and W names alike. */
-static int rexh_nt35_stub(FARPROC p)
-{
-    const BYTE *c = (const BYTE *)p;
-    if (!p || (GetVersion() & 0x80000000UL)) return 0;
-    return c[0] == 0x6A && c[1] == 0x03 && c[2] == 0x6A && c[3] == 0x78 && c[4] == 0xFF && c[5] == 0x15;
-}
 /* I/O completion ports do not exist on 9x (CreateIoCompletionPort is a stub),
  * so the three functions go to REXSHIM's user-mode ports together. */
 static int rexh_9x_ports(const char *fn)
@@ -670,6 +659,21 @@ static int rexh_net(const char *fn)
         return !nt || maj < 5 || (maj == 5 && mnr < 1);
     return 0;
 }
+/* the network DLLs: all of the system's or all of REXNET.DLL's, asked when the program runs (shimapi385.c) - every function of
+ * the group comes by REXSHIM; there the system's CRYPT32 gets a second check of certificates too (shimapi384.c) */
+#include "rexnetgrp.h"
+static int rexh_netgrp(const char *fn)
+{
+    int a = 0, b = REX_NETGRP_COUNT, m; const char *p, *q;
+    if (LOBYTE(LOWORD(GetVersion())) >= 6) return 0;
+    while (a < b) {
+        m = (a + b) / 2;
+        for (p = fn, q = REX_NETGRP[m]; *p && *p == *q; p++, q++) ;
+        if (*p == *q) return 1;
+        if ((unsigned char)*p < (unsigned char)*q) b = m; else a = m + 1;
+    }
+    return 0;
+}
 /* who checks a signature gets the original of a file REX prepared (shimapi246.c), on every system */
 static int rexh_signed(const char *fn)
 {
@@ -923,6 +927,8 @@ static int rexh_joy(const char *fn)
 static int rexh_filedlg(const char *fn)
 {
     DWORD v = GetVersion();
+    if (LOBYTE(LOWORD(v)) == 4 && (!(v & 0x80000000UL) || HIBYTE(LOWORD(v)) < 90))       /* NT 4.0, 95, 98: the structure of Windows 2000 (9x: its wide ones are REXUNI's) */
+        return !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameA") || (!(v & 0x80000000UL) && (!rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameW")));
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "CommDlgExtendedError") || !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
 }
@@ -995,7 +1001,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_lcid(fn)) return 1;
     if (fn[0] != '#' && rexh_img(fn)) return 1;
     if (fn[0] != '#' && rexh_net(fn)) return 1;
-    if (fn[0] != '#' && rexh_signed(fn)) return 1;
+    if (fn[0] != '#' && (rexh_signed(fn) || rexh_netgrp(fn))) return 1;
     if (fn[0] != '#' && (rexfix_devlists(fn) || rexfix_oldcrypt(fn))) return 1;
     if (fn[0] != '#' && rexh_9x_drives(fn)) return 1;      /* shimapi247.c, shimapi213.c, shimapi26.c */
     if (fn[0] != '#' && rexh_token(fn)) return 1;
@@ -1022,7 +1028,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     {
         FARPROC p = GetProcAddress(m, fn);
         if (p && ctx != REXH_BULK && rexh_9x_stub(fn, p)) return 1;
-        if (p && ctx != REXH_BULK && rexh_nt35_stub(p)) return 1;
+        if (p && ctx != REXH_BULK && rexl_stub35(fn, (const void *)p)) return 1;       /* there in name only (rexlegacy.h) */
         return p == NULL;
     }
 }

@@ -1611,6 +1611,32 @@
 +#define IDS_SEC_ZONE3_DESC          30103
 +#define IDS_SEC_ZONE4_DESC          30104
 \ No newline at end of file
+--- a/urlmon/sec_mgr.c
++++ b/urlmon/sec_mgr.c
+@@ -675,6 +675,23 @@
+     if(FAILED(hres) && zone_reg == URLZONEREG_DEFAULT)
+         return get_action_policy(zone, action, policy, size, URLZONEREG_HKLM);
+ 
++    /* RetroExtender: a Windows that never had an Internet Explorer has no zones in its registry, and nothing was allowed
++     * even to a page of the program itself (Java 8's set-up: its texts come from new ActiveXObject("Msxml2.DOMDocument")).
++     * What Wine's urlmon.inf writes there, from zonedef.h (tools/mknet.sh); what the registry says comes first. */
++    if(FAILED(hres) && hres != E_UNEXPECTED && size >= sizeof(DWORD)) {
++        static const struct { BYTE zone; WORD action; DWORD policy; } defs[] = {
++#include "zonedef.h"
++        };
++        unsigned int i;
++
++        for(i = 0; i < ARRAY_SIZE(defs); i++) {
++            if(defs[i].zone == zone && defs[i].action == action) {
++                *(DWORD*)policy = defs[i].policy;
++                return S_OK;
++            }
++        }
++    }
++
+     return hres;
+ }
+ 
 --- a/winhttp/net.c
 +++ b/winhttp/net.c
 @@ -111,6 +111,7 @@

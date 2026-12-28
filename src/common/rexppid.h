@@ -28,6 +28,7 @@
 #ifndef REXPPID_H
 #define REXPPID_H
 #include <windows.h>
+#include "rexshare.h"
 
 #define REXPP_N 2048                                     /* (NT 3.1's ids are small numbers, given out from the lowest free one) */
 typedef struct { DWORD pid, ppid, lo, hi; } REXPP_E;
@@ -38,7 +39,7 @@ static REXPP_E *rexpp_tab(int make)
     static REXPP_E *t; DWORD v = GetVersion();
     if (t) return t;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return NULL;
-    if (!g_rexpp_h) g_rexpp_h = make ? CreateFileMappingA((HANDLE)(LONG_PTR)-1, NULL, PAGE_READWRITE, 0, REXPP_N * sizeof(REXPP_E), "REX_PPIDS")
+    if (!g_rexpp_h) g_rexpp_h = make ? rexl_share_map("REX_PPIDS", REXPP_N * sizeof(REXPP_E))
                                      : OpenFileMappingA(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, "REX_PPIDS");
     if (g_rexpp_h) t = (REXPP_E *)MapViewOfFile(g_rexpp_h, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, 0);
     return t;

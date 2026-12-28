@@ -34,6 +34,7 @@
  * there later; Windows keeps that in its own .PNF file.
  */
 #include <windows.h>
+#include "rexshare.h"
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
@@ -469,7 +470,7 @@ const void *const V168N[] = { n_qi, n_add, n_rel, n_init, n_uninit, n_apply, n_c
 static void who168(const WCHAR *set, LPWSTR *get)
 {
     static HANDLE map; WCHAR *p;
-    if (!map) map = CreateFileMappingA((HANDLE)-1, NULL, PAGE_READWRITE, 0, 512, "RexNetCfgLockOwner");
+    if (!map) map = rexl_share_map("RexNetCfgLockOwner", 512);
     p = map ? (WCHAR *)MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, 0) : NULL;
     if (p && set) cp168(p, set, 200);
     if (get) { *get = NULL; str168(get, p && p[0] ? p : L"another program"); }
@@ -484,7 +485,7 @@ static HRESULT WINAPI l_get(void *p, DWORD ms, LPCWSTR who, LPWSTR *holder)
     if (holder) *holder = NULL;
     if (t->init) return E168_ALREADY;
     if (t->mx) return S_OK;
-    m = CreateMutexA(NULL, FALSE, "RexNetCfgWriteLock");
+    m = rexl_share_mutex("RexNetCfgWriteLock");
     if (!m) return HR168(GetLastError());
     w = WaitForSingleObject(m, ms);
     if (w != WAIT_OBJECT_0 && w != WAIT_ABANDONED) { CloseHandle(m); if (holder) who168(NULL, holder); return S_FALSE; }
@@ -504,7 +505,7 @@ static HRESULT WINAPI l_is(void *p, LPWSTR *holder)
     CFG168 *t = OF_LOCK(p); HANDLE m; DWORD w;
     if (holder) *holder = NULL;
     if (!t->mx) {
-        m = CreateMutexA(NULL, FALSE, "RexNetCfgWriteLock");
+        m = rexl_share_mutex("RexNetCfgWriteLock");
         if (!m) return HR168(GetLastError());
         w = WaitForSingleObject(m, 0);
         if (w == WAIT_OBJECT_0 || w == WAIT_ABANDONED) ReleaseMutex(m);
