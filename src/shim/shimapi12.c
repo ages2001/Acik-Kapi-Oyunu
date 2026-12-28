@@ -2107,9 +2107,20 @@ REXAPI DWORD WINAPI rex_SHRestricted(DWORD rest) { (void)rest; return 0; }
    the DIB section synchronisation of shimapi17.c like the system's own
    drawing functions do. */
 void *rexsh_dib_pre(HDC dc); void rexsh_dib_post(void *d);
+/* 95, 98, ME: the system's own, with a rectangle it can write to.  One in read-only memory,
+ * where compilers put constant data, is refused by 98 (measured: src/test/rodata.c). */
+static int rect9x12(const char *fn, HDC dc, LPRECT rc, UINT a, UINT b, UINT adjust, BOOL *r)
+{
+    typedef BOOL (WINAPI *P)(HDC, LPRECT, UINT, UINT); P f; RECT c;
+    if (!(GetVersion() & 0x80000000UL) || !rc) return 0;
+    f = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), fn); if (!f) return 0;
+    c = *rc; *r = f(dc, &c, a, b); if (b & adjust) *rc = c;
+    return 1;
+}
 REXAPI BOOL WINAPI rex_DrawEdge(HDC dc, LPRECT rc, UINT edge, UINT fl)
 {
     void *p17; BOOL r17;
+    if (rect9x12("DrawEdge", dc, rc, edge, fl, 0x2000 /* BF_ADJUST */, &r17)) return r17;
     p17 = rexsh_dib_pre(dc);
     r17 = impl12_DrawEdge(dc, rc, edge, fl);
     rexsh_dib_post(p17);
@@ -2118,6 +2129,7 @@ REXAPI BOOL WINAPI rex_DrawEdge(HDC dc, LPRECT rc, UINT edge, UINT fl)
 REXAPI BOOL WINAPI rex_DrawFrameControl(HDC dc, LPRECT rc, UINT type, UINT st)
 {
     void *p17; BOOL r17;
+    if (rect9x12("DrawFrameControl", dc, rc, type, st, 0x2000 /* DFCS_ADJUSTRECT */, &r17)) return r17;
     p17 = rexsh_dib_pre(dc);
     r17 = impl12_DrawFrameControl(dc, rc, type, st);
     rexsh_dib_post(p17);

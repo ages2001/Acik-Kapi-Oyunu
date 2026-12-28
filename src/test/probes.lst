@@ -205,3 +205,4 @@ waitall
 recommit
 scrtst ole32.lib uuid.lib
 glymask user32.lib gdi32.lib
+rodata user32.lib gdi32.lib

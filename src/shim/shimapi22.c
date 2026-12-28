@@ -425,6 +425,11 @@ static int atext22(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f, int *used)
 
 REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
 {
+    if ((GetVersion() & 0x80000000UL) && rc) {           /* 98 draws nothing for a rectangle in read-only memory (src/test/rodata.c) */
+        RECT c = *rc; int k = DrawTextA(dc, s, n, &c, f); if (f & DT_CALCRECT) *rc = c;
+        return k;
+    }
+    {
     void *p = rexsh_dib_pre(dc); int r;
     WCHAR *w; int wn;
     if (oldtext22() && (f & (F_HIGH | F_EDIT | F_PATHELL | F_ENDELL))) r = atext22(dc, s, n, rc, f, NULL);
@@ -432,6 +437,7 @@ REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
     else r = DrawTextA(dc, s, n, rc, f);
     rexsh_dib_post(p);
     return r;
+    }
 }
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */

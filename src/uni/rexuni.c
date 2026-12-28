@@ -375,11 +375,13 @@ U BOOL WINAPI rexu_TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)
 }
 U int WINAPI rexu_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT r, UINT fmt)
 {
-    char *a; int na = 0, h; DWORD e;
+    char *a; int na = 0, h; DWORD e; RECT rc; LPRECT to = r;
+    if (r) { rc = *r; r = &rc; }                /* (98 draws nothing for a rectangle in read-only memory: src/test/rodata.c) */
     if (!s) return DrawTextA(dc, NULL, n, r, fmt);
     a = long_a(s, n, &na); if (!a) return 0;
     h = DrawTextA(dc, a, n < 0 ? -1 : na, r, fmt);
     e = GetLastError(); HeapFree(GetProcessHeap(), 0, a); SetLastError(e);
+    if (to && (fmt & DT_CALCRECT)) *to = rc;
     return h;
 }
 
