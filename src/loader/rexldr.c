@@ -2947,6 +2947,12 @@ static int other_source(const char *src, const char *cdir, const char *fn)
     d = (LONG)((x.dwLowDateTime >> 8) - (y.dwLowDateTime >> 8)) + (d << 24);
     return d > 30000000L >> 8 || d < -(30000000L >> 8);
 }
+static int old_browser(void)
+{
+    static int r = -1; char p[MAX_PATH], f[MAX_PATH]; UINT n; int v;
+    if (r < 0) { n = GetSystemDirectoryA(p, MAX_PATH - 16); r = 0; if (n && n < MAX_PATH - 16) { rex_path_join(p, "MSHTML.DLL", f, MAX_PATH); v = file_major(f); r = v > 0 && v < 6; } }
+    return r;
+}
 static void com_servers(const char *instdir)
 {
     char rdir[MAX_PATH], ini[MAX_PATH], cdir[MAX_PATH], keys[1024], *k;
@@ -2956,7 +2962,7 @@ static void com_servers(const char *instdir)
     if (GetFileAttributesA(ini) == 0xFFFFFFFFUL || !GetPrivateProfileStringA("com", NULL, "", keys, sizeof keys, ini)) return;
     prep_window("", 1);
     for (k = keys; *k; k += lstrlenA(k) + 1) {
-        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0;
+        char cls[64], key[160], cur[MAX_PATH], src[MAX_PATH], dst[MAX_PATH], fn[64]; HKEY h; DWORD cb = sizeof cur, ty = 0, disp; int have = 0, spare;
         int byname;
         if (ini_str("com", k, "", cls, sizeof cls, ini) < 38) continue;
         byname = cls[38] == ',' && !rex_stricmp(cls + 39, "name"); cls[38] = 0;
@@ -2970,7 +2976,9 @@ static void com_servers(const char *instdir)
             have = RegQueryValueExA(h, NULL, NULL, &ty, (BYTE *)cur, &cb) == ERROR_SUCCESS && cur[0];
             RegCloseKey(h);
         }
-        if (have && rex_stricmp(cur, dst)) {                     /* the system's, or another product's */
+        /* the web browser control where the system's is Internet Explorer 4's or 5's: prepared, not registered (shimapi388.c takes it for programs of today) */
+        spare = have && rex_stricmp(cur, dst) && old_browser() && (!rex_stricmp(k, "IEFRAME.DLL") || !rex_stricmp(k, "MSHTML.DLL") || !rex_stricmp(k, "JSCRIPT.DLL") || !rex_stricmp(k, "VBSCRIPT.DLL"));
+        if (have && !spare && rex_stricmp(cur, dst)) {           /* the system's, or another product's */
             if (byname || ty == REG_EXPAND_SZ || cur[1] != ':' || GetFileAttributesA(cur) != 0xFFFFFFFFUL) continue;
             have = 0;
         }
