@@ -1022,7 +1022,7 @@ static int system_will_do(const char *file, const char *dll, const char *rini)
     /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
      * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
     if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }
-    if (!ini_has("demand", dll, rini)) return 0;
+    if (!ini_has("demand", dll, rini) || rexl_soft_gl(dll)) return 0;
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 1);
     if (!m) return 0;

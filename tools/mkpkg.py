@@ -94,7 +94,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("oleacc.dll", ""), ("xmllite.dll", ""), ("mlang.dll", ""),
              ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", "glBindTexture"), ("glu32.dll", ""),
              # OpenGL 3.x for OPENGL32.DLL (tools/mkgl3.sh, not in the repository)
-             ("rexgl3.dll", ""), ("rexgal3.dll", ""), ("rexpthr.dll", ""), ("rexgh.dll", ""),
+             ("rexgl3.dll", ""), ("rexgal3.dll", ""), ("rexgla.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
@@ -123,7 +123,7 @@ ROSRT_OWN = ["rexnls.dll"]
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "riched32.dll", "cabinet.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
                 "windowscodecs.dll", "prntvpt.dll", "dbghelp.dll", "imagehlp.dll", "oleacc.dll", "xmllite.dll", "mlang.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
-                "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
+                "rexgl3.dll", "rexgal3.dll", "rexgla.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
                 "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",

@@ -252,9 +252,10 @@ static void (*g_prim)(struct gl_context *, GLenum);
 static void drv_prim(struct gl_context *ctx, GLenum mode) { rxt_prim(ctx); g_prim(ctx, mode); }
 
 /* ---- OpenGL 3 ------------------------------------------------------------
- * REXGL3.DLL and REXGAL3.DLL are a newer Mesa with its interpreting driver
- * (softpipe, OpenGL 3.3; tools/mkgl3.sh): 20 MB, and slow where this file's
- * Mesa has its own rasteriser.  So they are loaded only when a program asks
+ * REXGL3.DLL and REXGAL3.DLL are a newer Mesa (tools/mkgl3.sh) with the
+ * driver llvmpipe, OpenGL 4.5: it makes machine code of the shaders, on all
+ * processors, and needs SSE2; on others its softpipe interprets them (3.3).
+ * 45 MB: they are loaded only when a program asks
  * wglCreateContextAttribsARB for version 3 or a core profile, and serve only
  * the contexts made so; everything else stays here, in one process side by
  * side.  A program knows one OPENGL32.DLL: the gl... functions it imports jump
@@ -323,12 +324,19 @@ static void *big_calloc(size_t n, size_t z)
 }
 static void big_free(void *p) { if (p && p == g_unused) return; g_free(p); }
 static PROC big_proc(const char *n) { PROC p = GetProcAddress(B3.m, n); return p ? p : B3.gpa(n); }
+/* SSE2, and an operating system that keeps its registers (REXSHIM knows WINSIMD; NT 3.x and 95 have no such function) */
+static int sse2_here(void)
+{
+    typedef BOOL (WINAPI *P)(DWORD); static const char *const m[] = { "REXSHIM.DLL", "KERNEL32.DLL" }; int i; P f = NULL;
+    for (i = 0; i < 2 && !f; i++) { HMODULE h = GetModuleHandleA(m[i]); if (h) f = (P)GetProcAddress(h, "IsProcessorFeaturePresent"); }
+    return f && f(10 /* PF_XMMI64_INSTRUCTIONS_AVAILABLE */);
+}
 static int big_load(void)
 {
     HMODULE g; int i, n, have = 0; void **t;
     if (B3.tried) return B3.m != NULL;
     B3.tried = 1;
-    if (!getenv("GALLIUM_DRIVER")) _putenv("GALLIUM_DRIVER=softpipe");           /* its other drivers look for Vulkan and Direct3D 12 first */
+    if (!getenv("GALLIUM_DRIVER")) _putenv(sse2_here() ? "GALLIUM_DRIVER=llvmpipe" : "GALLIUM_DRIVER=softpipe");           /* its other drivers look for Vulkan and Direct3D 12 first */
     B3.m = LoadLibraryA("REXGL3.DLL");
     if (!B3.m) { rx_log("OpenGL 3: REXGL3.DLL does not load, error %lu", GetLastError()); return 0; }
 #define P3(f, n) *(PROC *)&B3.f = GetProcAddress(B3.m, n)

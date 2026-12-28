@@ -33,7 +33,7 @@ if [ -s "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" ] && { [ ! -s "$RT/vcrt/V
     python3 "$(dirname "$0")/mkvcrt.py" "$RT/vcredist/VisualCppRedist_AIO_x86_x64.exe" "$RT/vcrt" || echo "  FAILED vcrt" >&2
 fi
 
-echo "[*] OpenGL 3.x for OPENGL32.DLL (Mesa 24, MSYS2's 32-bit build)"
+echo "[*] OpenGL 3.x for OPENGL32.DLL (Mesa 24 with LLVM, mesa-dist-win)"
 "$(dirname "$0")/mkgecko.sh" "$RT" >/dev/null || echo "  FAILED gecko" >&2
 [ -s "$RT/gl3/rexgal3.dll" ] && echo "  have gl3/" || "$(dirname "$0")/mkgl3.sh" "$RT" >/dev/null || echo "  FAILED gl3" >&2
 
