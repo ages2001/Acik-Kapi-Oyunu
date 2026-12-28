@@ -1153,7 +1153,7 @@ REXAPI void WINAPI rex_OleUninitialize(void)
 }
 HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out);   /* shimapi16.c */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */
-int rexsh_com_here(const GUID *c);
+int rexsh_com_here(const GUID *c); int rexsh_com_none(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out, HRESULT *hr);
 REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
@@ -1164,6 +1164,7 @@ REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REF
         hr = rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
         if (hr >= 0) return hr;
     }
+    if (!h || !pv || !rexsh_com_none((const GUID *)c, o, x, (const GUID *)i, pv, &hr))                       /* (3.5x: a class that is not there, none49) */
     hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
     if (hr == (HRESULT)0x80070057L && h && (x & ~0xFUL) && (x & 0xFUL)) hr = h(c, o, x & 0xFUL, i, pv);      /* OLE32 before DCOM: no CLSCTX_REMOTE_SERVER (rexcore.c, rexc_CoCreateInstance) */
     /* classes of newer Windows versions REXSHIM implements itself (shimapi16.c) */

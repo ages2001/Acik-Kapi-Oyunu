@@ -1753,7 +1753,13 @@ static void known_neuter(const char *app, const char *path, const char *name, re
  * every other version, a later one too.  Measured: i4usb406.exe, the USB stack
  * of Inside Out Networks, "USB Peripheral Drivers for Windows NT4." - "This
  * installation package is for Windows NT 4.0 only!".  The programs it starts
- * inherit the answer (make_profile). */
+ * inherit the answer (make_profile).
+ * 2: InstallShield's own program, linked before 2001 (versions 3 to 6).  Its
+ * scripts know the versions up to 4.0, a few 5.0, and refuse the later ones
+ * (VMware 1.0: "This product must be run on Windows NT 4.0", told 6.1), and
+ * what they do to the system is what that version wants.  They are told the
+ * truth; on NT 3.x that is too early for them, they are told 4.0, whose
+ * services and network settings are where NT 3.x has its. */
 static int for_nt4(HANDLE h)
 {
     static const char *const nt4[] = { "Windows NT4", "Windows NT 4", "WinNT4", "WinNT 4" }, *const other[] = { "Windows 9", "Windows 2", "Windows XP", "Windows M", "Windows V", "2000", "/XP", "Win9", "Win2", "WinXP", "NT 3", "NT3" };
@@ -1771,6 +1777,7 @@ static int for_nt4(HANDLE h)
             t[k] = 0;
             for (j = 0; j < 4 && !r; j++) r = strstr(t, nt4[j]) != NULL;
             for (j = 0; j < (int)(sizeof other / sizeof other[0]) && r; j++) if (strstr(t, other[j])) r = 0;
+            if (!r && *(DWORD *)(hd + pe + 8) > 757382400UL /* 1994 */ && *(DWORD *)(hd + pe + 8) < 978307200UL /* 2001 */ && strstr(t, "InstallShield")) r = 2;
             free(t);
         }
     }
@@ -1790,16 +1797,30 @@ static const char *asked_mode(const char *exe)
         if (v < 500) nt4 = for_nt4(h);
         CloseHandle(h);
     }
-    if (nt4) { ldr_trace("REXLDR: made for Windows NT 4.0 only, by its own words", exe, 0, 0); return "NT40"; }
+    if (nt4 == 1) { ldr_trace("REXLDR: made for Windows NT 4.0 only, by its own words", exe, 0, 0); return "NT40"; }
+    if (nt4) {
+        DWORD w = GetVersion();
+        ldr_trace("REXLDR: an InstallShield of the time before 2001", exe, 0, 0);
+        return !(w & 0x80000000UL) && LOBYTE(LOWORD(w)) < 4 ? "NT40" : "default";
+    }
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
+}
+/* 1: a mode for a program of an older time than Windows 7, which its starter's Windows 7 does not take the place of */
+static int before_seven(const char *am) { return !lstrcmpA(am, "NT40") || !lstrcmpA(am, "default"); }
+/* a profile that an older RetroExtender wrote, which gave every program Windows 7 */
+static void old_mode(const char *exe, const char *prof)
+{
+    char md[16]; const char *am;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, prof);
+    if (!lstrcmpiA(md, "WIN7") && before_seven(am = asked_mode(exe))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
 }
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
-    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40];
+    char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024], gm[40]; int known;
     rex_dirname(exe, dir, MAX_PATH);
     known_app(instdir, dir, exe, app);
     mode[0] = env[0] = ca[0] = 0;
-    known_get(app, "CompatMode", mode, sizeof mode);
+    known_get(app, "CompatMode", mode, sizeof mode); known = mode[0] != 0;
     known_get(app, "ChildArgs", ca, sizeof ca);
     known_get(app, "Env", env, sizeof env);
     wsprintfA(key, "Env.%s", tier_key(tier));
@@ -1813,7 +1834,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     if (mode[0] && par[0]) {
         static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = 0, b = -1;
         for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
-        if (b >= 0 && a > b) lstrcpyA(mode, am);
+        if ((b >= 0 && a > b) || (b == 0 && !known && before_seven(am))) lstrcpyA(mode, am);
     }
     if (!mode[0]) {
         /* Today's programs and their installers refuse a Windows older than
@@ -3731,9 +3752,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         SetEnvironmentVariableA("REX_PROFILE", NULL);
         make_profile(instdir, target, profile, rex_detect_tier());
     } else {
-        /* one that an older RetroExtender wrote, which gave every program Windows 7 */
-        char md[16]; GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, profile);
-        if (!lstrcmpiA(md, "WIN7") && !lstrcmpA(asked_mode(target), "NT40")) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "NT40", profile);
+        old_mode(target, profile);
     }
     system_again(instdir, profile);
     ini = rex_ini_load(profile);
@@ -3766,7 +3785,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 rex_path_join(cd, base, twin, MAX_PATH);
                 if (GetFileAttributesA(twin) != 0xFFFFFFFFUL) {
                     if (ini) rex_ini_free(ini);
-                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); ini = rex_ini_load(profile);
+                    rex_replace_ext(twin, REX_PROFILE_EXT, profile, MAX_PATH); old_mode(twin, profile); ini = rex_ini_load(profile);
                     g_prep_ini = ini;                         /* (what is prepared later asks it too) */
                     inplace = 2; goto launch;
                 }

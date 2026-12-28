@@ -206,13 +206,14 @@ static C49_CLS cls49[C49_MAXCLS];
 static DWORD cookie49;
 static LONG server49;
 static int suspend49;
+static LONG here49;                          /* classes this process registered for itself, where the system's OLE32 keeps them */
 
 REXAPI HRESULT WINAPI rex_CoRegisterClassObject(REFCLSID c, LPUNKNOWN o, DWORD ctx, DWORD flags, LPDWORD cookie)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, DWORD, LPDWORD);
     P h = (P)host49("OLE32.DLL", "CoRegisterClassObject");
     int k;
-    if (h) return h(c, o, ctx, flags, cookie);
+    if (h) { if (ctx & (C49_INPROC | C49_HANDLER)) InterlockedIncrement(&here49); return h(c, o, ctx, flags, cookie); }
     if (!c || !o || !cookie) return E_INVALIDARG;
     *cookie = 0;
     lock49();
@@ -402,6 +403,31 @@ static int own49(const GUID *c)
     h = (P)host49("OLE32.DLL", "CoGetClassObject");
     return h && h(&none, C49_INPROC, NULL, &iid49_factory, &u) != (HRESULT)0x800401F0L;                      /* CO_E_NOTINITIALIZED: the system's answer, then */
 }
+/* The OLE32 of Windows NT 3.5 and 3.51 asks the COM service for a class that is not registered, also when the caller wants one in
+ * his own process and nothing else, and it asks in a thread of its own, for whose answer it waits.  Called from a DLL's DllMain
+ * that is for ever: no thread starts before the DllMain has returned (measured: HHCTRL.OCX 4.73 registers itself while it is
+ * loaded and wants the component categories' class - VMware 1.0's set-up stopped at "Copying help files", 100 %).  1: such a
+ * system, such a request and no such class; *hr is the answer the service gives, without the service. */
+static int none49(const GUID *c, DWORD ctx, const GUID *iid, void **out, HRESULT *hr)
+{
+    static const GUID cats = { 0x0002E005UL, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    static const char *const sub[] = { "\\InprocServer32", "\\InprocHandler32", "\\InprocServer", "\\TreatAs" };
+    DWORD w = GetVersion(); char key[96]; HKEY k; int i;
+    if ((w & 0x80000000UL) || LOBYTE(LOWORD(w)) != 3 || HIBYTE(LOWORD(w)) < 50) return 0;
+    if (!(ctx & (C49_INPROC | C49_HANDLER)) || (ctx & 0x1F & ~(DWORD)(C49_INPROC | C49_HANDLER)) || here49) return 0;
+    memcpy(key, "CLSID\\", 6);
+    for (i = 0; i < 4; i++) {
+        clsid49(c, key + 6); strcat(key, sub[i]);
+        if (rexl_class_key(key, KEY_READ, &k) == ERROR_SUCCESS) { RegCloseKey(k); return 0; }
+    }
+    *hr = C49_NOTREG;
+    if (iid && !memcmp(c, &cats, sizeof cats)) {      /* the DLL is often there and not registered */
+        char p[MAX_PATH]; UINT n = GetSystemDirectoryA(p, MAX_PATH - 14);
+        if (n) { lstrcpyA(p + n, "\\COMCAT.DLL"); if (GetFileAttributesA(p) != 0xFFFFFFFFUL) *hr = rexsh_class_from(p, c, iid, out); }
+    }
+    rexsh_trace("a class that is not registered: the COM service is not asked", key, (DWORD)*hr, 0);
+    return 1;
+}
 REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, REFIID iid, LPVOID *out)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *);
@@ -413,6 +439,7 @@ REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, R
         if (hr >= 0 || (hr != C49_NOTREG && hr != C49_DLLNF && hr != C49_ERRDLL)) return hr;
         *out = NULL;
     }
+    if (h && c && iid && out && !info) { *out = NULL; if (none49(c, ctx, iid, out, &hr)) return hr; }
     if (h) {
         hr = h(c, ctx, info, iid, out);
         return hr == E_INVALIDARG && !info && (ctx & ~0xFUL) && (ctx & 0xFUL) ? h(c, ctx & 0xFUL, NULL, iid, out) : hr;      /* (OLE32 before DCOM, as in shimapi11.c) */
@@ -441,6 +468,17 @@ int rexsh_com_here(const GUID *c)
     rex_CoGetTreatAsClass(c, &real);
     if (rexsh_html_own() && rexsh_html_class(&real, &iid49_factory, &f, &hr)) { rel49(f); return 1; }
     return own49(&real);
+}
+/* CoCreateInstance: 1: none49 has the answer (*hr) */
+int rexsh_com_none(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out, HRESULT *hr)
+{
+    void *f = NULL; GUID real;
+    if (!c || !iid || !out) return 0;
+    rex_CoGetTreatAsClass(c, &real);
+    if (!none49(&real, ctx, &iid49_factory, &f, hr)) return 0;
+    *out = NULL;
+    if (*hr >= 0 && f) { *hr = ((C49_CI)vt49(f)[3])(f, outer, iid, out); rel49(f); }
+    return 1;
 }
 /* CoCreateInstance where the system has no OLE32 (shimapi11.c) */
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out)
