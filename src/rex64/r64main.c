@@ -11,7 +11,7 @@
  */
 #include "r64.h"
 
-CRITICAL_SECTION r64_cs; THR *r64_thrs; int r64_trace; char r64_dir[MAX_PATH]; u32 r64_peb, r64_retstub;
+CRITICAL_SECTION r64_cs; THR *r64_thrs; int r64_trace; char r64_dir[MAX_PATH], r64_rex[MAX_PATH]; u32 r64_peb, r64_retstub;
 static DWORD tls_thr; static HANDLE tr_file; static int opt_flat;
 static const WCHAR *prog_cmd; static WCHAR prog_path[MAX_PATH];
 void __stdcall r64_yield(void) { Sleep(0); }
@@ -294,12 +294,15 @@ static DWORD WINAPI watch(void *p)
     THR *t; (void)p;
     for (;;) { Sleep(10000); EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) { u32 *sp = (u32*)(u32)t->c->r[RSP], i, n = 0; char b[400]; int k = 0; b[0] = 0; for (i = 0; i < 1500 && n < 14 && (u32)(sp + i) < t->stktop; i += 2) { MOD *m = sp[i + 1] ? 0 : mod_byaddr(sp[i]); if (m && sp[i] - (u32)m->base > 0x1000 && sp[i] > 0x10000) { k += fmt(b + k, sizeof b - k, " %s+%x", m->name, sp[i] - (u32)m->base); n++; } } trace("WATCH thread %x: %d calls, in %s(%I, %I, %I), depth %d:%s", t->tid, t->calls, t->api ? t->api->name : "-", t->c->r[RCX], t->c->r[RDX], t->c->r[R8], t->depth, b); } LeaveCriticalSection(&r64_cs); }
 }
+static int cpu_id(void) { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); return a >> 21 & 1; }
 /* ---- command line: REX64 [/T] [/I] PROGRAM.EXE arguments... ---- */
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
     InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start();
     GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
+    /* RetroExtender's other files: in the folder above (REX64\ is a folder of it), or here */
+    { char k[MAX_PATH]; lstrcpyA(r64_rex, r64_dir); fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_dir); if (GetFileAttributesA(k) == 0xffffffff && i > 1) { for (i--; i && r64_rex[i - 1] != '\\'; i--) ; r64_rex[i] = 0; } }
     if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ' && *p != '\t') p++;
     if (GetEnvironmentVariableA("REX64_TRACE", v, MAX_PATH)) {
         tr_file = CreateFileA(v, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, 0, 0); if (tr_file != INVALID_HANDLE_VALUE) { SetFilePointer(tr_file, 0, 0, FILE_END); r64_trace = 1; if (GetEnvironmentVariableA("REX64_LEVEL", v, 20)) r64_trace = v[0] - '0'; }
@@ -308,6 +311,8 @@ void __cdecl r64_start(void)
         while (*p == ' ' || *p == '\t') p++;
         if (*p != '/') break;
         if ((p[1] | 32) == 'i') opt_flat = 1;                   /* the interpreter, also where the processor has long mode */
+        else if ((p[1] | 32) == 's') ExitProcess(cpu_id() && long_mode() ? drv_service(1) ? 0 : 2 : 1);     /* /SETUP: 0 programs run on the processor, 1 it has no long mode, 2 no driver */
+        else if ((p[1] | 32) == 'u') ExitProcess(!drv_service(2));                                          /* /UNSETUP */
         while (*p && *p != ' ') p++;
     }
     if (!*p) die("usage: REX64 [/I] PROGRAM.EXE [arguments] - runs an x64 program on 32-bit Windows");
@@ -316,10 +321,10 @@ void __cdecl r64_start(void)
     *q = 0;
     { WCHAR full[MAX_PATH], *fp; DWORD n = SearchPathW(0, prog_path, L".exe", MAX_PATH, full, &fp); if (n && n < MAX_PATH) { full[n] = 0; xcpy(prog_path, full, 2 * n + 2); } }
     if (GetFileAttributesW(prog_path) == 0xffffffff) { w2a(v, prog_path, MAX_PATH); die("%s: the program was not found", v); }
-    { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); if (!(a & 0x200000)) die("this processor has no CPUID instruction (a Pentium or later is needed)"); }
+    if (!cpu_id()) die("this processor has no CPUID instruction (a Pentium or later is needed)");
     /* RetroExtender itself for the 32-bit side: REXCORE replaces this program's own GetProcAddress, so everything the 64-bit
        DLLs ask for comes from REXSHIM / REXUNI where this Windows has it not, or not right */
-    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_dir); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
+    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (!opt_flat) drv_start();
     make_peb();
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);

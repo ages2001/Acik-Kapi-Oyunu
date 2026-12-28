@@ -222,24 +222,25 @@ SYS(FormatMessageW) { RET(fmsg(c, 1)); }
 SYS(FormatMessageA) { RET(fmsg(c, 0)); }
 
 /* programs started by the program: x64 ones through REX64.EXE again */
-static int is64(const WCHAR *p)
+static int is64(const WCHAR *p)                                 /* its subsystem (3: console), 0: no x64 program */
 {
     HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0); u8 h[0x400]; DWORD n = 0; u32 pe;
-    if (f == INVALID_HANDLE_VALUE) return 0; ReadFile(f, h, sizeof h, &n, 0); CloseHandle(f); if (n < 0x100 || h[0] != 'M' || h[1] != 'Z') return 0; pe = *(u32*)(h + 0x3C); return pe < 0x3f0 && *(u32*)(h + pe) == 0x4550 && *(u16*)(h + pe + 4) == 0x8664;
+    if (f == INVALID_HANDLE_VALUE) return 0; ReadFile(f, h, sizeof h, &n, 0); CloseHandle(f); if (n < 0x100 || h[0] != 'M' || h[1] != 'Z') return 0; pe = *(u32*)(h + 0x3C); return pe < 0x3f0 && *(u32*)(h + pe) == 0x4550 && *(u16*)(h + pe + 4) == 0x8664 ? *(u16*)(h + pe + 24 + 68) : 0;
 }
 SYS(CreateProcessW)
 {
-    WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
+    BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");        /* (RetroExtender's: a 32-bit program is prepared first) */
+    WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, k, fl = (u32)ARG(c, 5) & ~0x80000u; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
     xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
     if (app) { xcpy(exe, app, 2 * wlen(app) + 2); }
     else { WCHAR *p = cmd; if (*p == '"') { for (p++; *p && *p != '"' && i < MAX_PATH - 5; ) exe[i++] = *p++; } else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 5) exe[i++] = *p++; exe[i] = 0; }
     if (!SearchPathW(0, exe, L".exe", MAX_PATH, full, &fp)) full[0] = 0;
-    if (full[0] && is64(full)) {
-        u32 n = wlen(cmd ? cmd : full); line = xalloc(2 * (n + 2 * MAX_PATH + 20)); GetModuleFileNameW(0, me, MAX_PATH); wcat(line, L"\""); wcat(line, me); wcat(line, L"\" ");
+    if (full[0] && (k = is64(full)) != 0) {
+        u32 n = wlen(cmd ? cmd : full); line = xalloc(2 * (n + 2 * MAX_PATH + 20)); MultiByteToWideChar(CP_ACP, 0, r64_dir, -1, me, MAX_PATH - 14); wcat(me, k == 3 ? L"REX64.EXE" : L"REX64W.EXE"); wcat(line, L"\""); wcat(line, me); wcat(line, L"\" ");
         if (cmd && !app) wcat(line, cmd); else { WCHAR *p = cmd; wcat(line, L"\""); wcat(line, full); wcat(line, L"\""); if (p) { if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ') p++; wcat(line, p); } }
         app = 0;
     }
-    r = CreateProcessW(app, line, 0, 0, (u32)ARG(c, 4), fl, PA(void, 6), PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError());
+    r = create(app, line, 0, 0, (u32)ARG(c, 4), fl, PA(void, 6), PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError());
     trace("CreateProcess(%S) = %d", line ? line : app, r);
     if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; }
     if (line != cmd) xfree(line); RET(r);
