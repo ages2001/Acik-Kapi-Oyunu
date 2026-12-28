@@ -40,7 +40,7 @@ const WCHAR *rexsh_lfn_long(const WCHAR *in, WCHAR *out, int cap);
 static FARPROC sys164(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll); FARPROC p;
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     p = m ? GetProcAddress(m, fn) : NULL;
     if (!p) SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
     return p;

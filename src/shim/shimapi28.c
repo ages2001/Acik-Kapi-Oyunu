@@ -206,7 +206,8 @@ static int edge28(LW28 *e)
     return any;
 }
 #undef IN28
-static void watch28(LW28 *e) { if (!e->timer) e->timer = SetTimer(e->h, TIMER28, 250, NULL) != 0; }
+static LONG g_watch28;                                          /* a window has such a timer */
+static void watch28(LW28 *e) { if (!e->timer) { e->timer = SetTimer(e->h, TIMER28, 250, NULL) != 0; g_watch28 = 1; } }
 
 /* a backdrop for the rectangle the window is about to take.  hidden = the
  * window is not on screen, so the screen is the backdrop; else the part the
@@ -341,6 +342,20 @@ static int hit28(HWND h, LPARAM lp)                            /* 1: the point i
     return r;
 }
 
+static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp);
+/* A program that always has other messages never comes to WM_TIMER, which is only there when the queue is empty (Chrome
+ * while it draws its waiting wheel: the bubble's edge stayed black for minutes).  So the message loop looks after it, too
+ * (shimapi361.c, after each message). */
+void rexsh_layered_tick(void)
+{
+    static DWORD last; DWORD t; HWND w[8]; int i, n = 0; DWORD me;
+    if (!g_watch28 || (t = GetTickCount()) - last < 400) return;
+    last = t; me = GetCurrentThreadId();
+    lock28();
+    for (i = 0; i < LW_MAX && n < 8; i++) if (g_lw[i].h && g_lw[i].timer && GetWindowThreadProcessId(g_lw[i].h, NULL) == me) w[n++] = g_lw[i].h;
+    unlock28();
+    for (i = 0; i < n; i++) proc28(w[i], WM_TIMER, TIMER28, 0);
+}
 static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     LW28 *e; WNDPROC old = NULL; int wide = 0, shaped = 0; LRESULT r;

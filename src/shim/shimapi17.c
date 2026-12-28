@@ -54,7 +54,7 @@ HBITMAP WINAPI rex_CreateCompatibleBitmap(HDC dc, int w, int h);
 static FARPROC p17(const char *dll, const char *fn)
 {
     HMODULE m = GetModuleHandleA(dll);
-    if (!m) m = LoadLibraryA(dll);
+    if (!m) m = rexsh_host_lib(dll);
     return m ? GetProcAddress(m, fn) : NULL;
 }
 #define G17(fn) p17("GDI32.DLL", fn)
