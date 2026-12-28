@@ -200,3 +200,4 @@ gptabt user32.lib gdi32.lib
 trsib
 waitall
 recommit
+scrtst ole32.lib uuid.lib

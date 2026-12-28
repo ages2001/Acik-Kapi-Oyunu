@@ -129,17 +129,42 @@ DWORD rexsh_gmfa(HMODULE m, LPSTR f, DWORD cb)
  * the ones the program works with, so "the program's OLE32" is that one for all of REXSHIM (LoadLibraryA in shimhost.h does the
  * same).  Measured on NT 3.51 with Chrome's updater: CoInitializeEx went to the copy, CoCreateInstance to NT 3.51's OLE32,
  * which had not been told of the thread and does not know CLSID_GlobalOptions - the updater ended itself. */
+/* Not when it was only brought along: a server of REX's COM\ folder (VBSCRIPT.DLL, JSCRIPT.DLL ...) has its RXOLE32.DLL from there, while
+ * the program works with the system's, on which it called CoInitialize.  Measured on NT 3.51 (src/test/scrtst.c): the first script
+ * engine worked, every class after it was refused with CO_E_NOTINITIALIZED - Windows Installer's script actions, Java 21's set-up.
+ * sys: the system's DLL; where that is not in the process (Windows NT 3.1 has none) the copy is the one there is */
+static int brought(HMODULE m, const char *sys)
+{
+    static HMODULE last[4]; static char is[4]; static int at; char p[MAX_PATH]; DWORD e; int i, n, k;
+    if (!m || !GetModuleHandleA(sys)) return 0;
+    for (i = 0; i < 4; i++) if (last[i] == m) return is[i];
+    e = GetLastError(); k = 0; n = (int)GetModuleFileNameA(m, p, MAX_PATH - 12);
+    if (n > 0 && n < MAX_PATH - 12) {
+        while (n > 0 && p[n - 1] != '\\') n--;
+        if (n > 5 && p[n - 5] == '\\' && (p[n - 4] | 32) == 'c' && (p[n - 3] | 32) == 'o' && (p[n - 2] | 32) == 'm') { lstrcpyA(p + n - 4, "REXLDR.EXE"); k = GetFileAttributesA(p) != 0xFFFFFFFFUL; }
+    }
+    i = at; at = (at + 1) & 3; last[i] = NULL; is[i] = (char)k; last[i] = m;
+    SetLastError(e);
+    return k;
+}
+static HMODULE gmh(const char *n);
 static HMODULE beside(const char *n)
 {
     static const char *const own[3] = { "OLE32.DLL", "OLEAUT32.DLL", "RPCRT4.DLL" }, *const al[3] = { "RXOLE32.DLL", "RXOLEAUT.DLL", "RXRPCRT4.DLL" }; int i;
     if (n[0] != 'O' && n[0] != 'o' && n[0] != 'R' && n[0] != 'r') return NULL;
-    for (i = 0; i < 3; i++) if (!lstrcmpiA(n, own[i])) return rexsh_gmh(al[i]);
+    for (i = 0; i < 3; i++) if (!lstrcmpiA(n, own[i])) { HMODULE m = gmh(al[i]); return m && brought(m, own[i]) ? NULL : m; }
     return NULL;
 }
 HMODULE rexsh_gmh(const char *n)
 {
-    int i; HMODULE b;
+    HMODULE b;
     if (n && (b = beside(n)) != NULL) return b;
+    b = gmh(n);
+    return b && (n[0] == 'R' || n[0] == 'r') && !lstrcmpiA(n, "RXOLE32.DLL") && brought(b, "OLE32.DLL") ? NULL : b;
+}
+static HMODULE gmh(const char *n)
+{
+    int i;
     if (n) for (i = 0; i < STAY; i++) if (same_dll(n, g_stay[i].n, g_stay[i].len)) return g_stay[i].h ? g_stay[i].h : (g_stay[i].h = GetModuleHandleA(n));
 #if !defined(_WIN64)
     if (n) {
