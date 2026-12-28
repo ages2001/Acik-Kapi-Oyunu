@@ -3354,7 +3354,7 @@ static int msi_control_panel(void) { DWORD v = GetVersion(); return !(v & 0x8000
 static int msi_own_entry(HKEY root, const char *code, const char *self, const char *tool)
 {
     HKEY k, n; char sub[64], name[300], cmd[MAX_PATH * 2 + 80]; BYTE *v; DWORD i, cn, cb, ty, one = 1, sys = 0; int had;
-    lstrcpynA(sub, code, 40); lstrcatA(sub, ".REX");
+    rex_strlcpy(sub, code, 40); lstrcatA(sub, ".REX");
     had = RegOpenKeyExA(root, sub, 0, KEY_READ, &n) == ERROR_SUCCESS; if (had) RegCloseKey(n);
     if (RegOpenKeyExA(root, code, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) return 0;
     cb = sizeof sys; if (RegQueryValueExA(k, "SystemComponent", NULL, &ty, (BYTE *)&sys, &cb) == ERROR_SUCCESS && sys && !had) { RegCloseKey(k); return 0; }     /* hidden by its maker */
