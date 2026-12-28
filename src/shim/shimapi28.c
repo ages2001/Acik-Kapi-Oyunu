@@ -59,6 +59,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #ifndef REXAPI
 #define REXAPI
@@ -449,9 +450,9 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
             free28(e);
         }
         unlock28();
-        return wide ? CallWindowProcW(old, h, m, wp, lp) : CallWindowProcA(old, h, m, wp, lp);
+        return wide ? rex_CallWindowProcW(old, h, m, wp, lp) : rex_CallWindowProcA(old, h, m, wp, lp);
     }
-    r = wide ? CallWindowProcW(old, h, m, wp, lp) : CallWindowProcA(old, h, m, wp, lp);
+    r = wide ? rex_CallWindowProcW(old, h, m, wp, lp) : rex_CallWindowProcA(old, h, m, wp, lp);
     if (m == WM_PAINT || (m == WM_WINDOWPOSCHANGED && lp && (((WINDOWPOS *)lp)->flags & SWP_SHOWWINDOW)) ||
         (m == WM_SHOWWINDOW && wp)) {
         lock28();

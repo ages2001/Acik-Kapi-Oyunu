@@ -39,6 +39,7 @@
 #include "shimhost.h"
 #include "../uni/uniface.h"
 #include "rexexst.h"
+LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define REXAPI
 
@@ -238,13 +239,13 @@ static LRESULT CALLBACK fontwp25(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == WM_SETFONT) d->given = (HFONT)w;
     if (d->own && d->early && m != WM_DESTROY && m != WM_NCDESTROY) return IsWindowUnicode(h) ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);     /* (REXSHIM's layout) */
     if (d->own && m == WM_NCDESTROY) {                          /* no dialog procedure to clean up */
-        WNDPROC p = d->oldwp; LRESULT r = IsWindowUnicode(h) ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l);
+        WNDPROC p = d->oldwp; LRESULT r = IsWindowUnicode(h) ? rex_CallWindowProcW(p, h, m, w, l) : rex_CallWindowProcA(p, h, m, w, l);
         RemovePropA(h, g_prop);
         if (d->font) DeleteObject(d->font);
         free25(d);
         return r;
     }
-    return IsWindowUnicode(h) ? CallWindowProcW(d->oldwp, h, m, w, l) : CallWindowProcA(d->oldwp, h, m, w, l);
+    return IsWindowUnicode(h) ? rex_CallWindowProcW(d->oldwp, h, m, w, l) : rex_CallWindowProcA(d->oldwp, h, m, w, l);
 }
 static void mkfont25(HWND h, RX_DLG *d)
 {
