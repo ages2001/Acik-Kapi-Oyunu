@@ -1983,6 +1983,53 @@
      if (!(wire_req = build_wire_request( request, &len )))
      {
          ret = ERROR_OUTOFMEMORY;
+--- a/winhttp/session.c
++++ b/winhttp/session.c
+@@ -1886,6 +1886,28 @@
+ /***********************************************************************
+  *          WinHttpGetIEProxyConfigForCurrentUser (winhttp.@)
+  */
++/* RetroExtender: the settings as Internet Explorer 3 and 4 keep them, and whoever writes them by hand: values of
++ * their own (ProxyEnable, ProxyServer, ProxyOverride, AutoConfigURL), used where the newer form is missing */
++static WCHAR *ie3_string( HKEY key, const WCHAR *name )
++{
++    WCHAR *ret; DWORD type, size = 0;
++    if (RegQueryValueExW( key, name, NULL, &type, NULL, &size ) || type != REG_SZ || size <= sizeof(WCHAR)) return NULL;
++    if (!(ret = GlobalAlloc( GMEM_ZEROINIT, size + sizeof(WCHAR) ))) return NULL;
++    if (RegQueryValueExW( key, name, NULL, &type, (BYTE *)ret, &size ) || !ret[0]) { GlobalFree( ret ); return NULL; }
++    return ret;
++}
++static void ie3_settings( WINHTTP_CURRENT_USER_IE_PROXY_CONFIG *config )
++{
++    DWORD type, on = 0, size = sizeof(on); HKEY key;
++    if (RegOpenKeyExW( HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings", 0, KEY_READ, &key )) return;
++    if (!RegQueryValueExW( key, L"ProxyEnable", NULL, &type, (BYTE *)&on, &size ) && size == sizeof(on) && on
++        && (config->lpszProxy = ie3_string( key, L"ProxyServer" )))
++        config->lpszProxyBypass = ie3_string( key, L"ProxyOverride" );
++    config->lpszAutoConfigUrl = ie3_string( key, L"AutoConfigURL" );
++    if (config->lpszProxy || config->lpszAutoConfigUrl) config->fAutoDetect = FALSE;
++    RegCloseKey( key );
++}
++
+ BOOL WINAPI WinHttpGetIEProxyConfigForCurrentUser( WINHTTP_CURRENT_USER_IE_PROXY_CONFIG *config )
+ {
+     HKEY hkey = NULL;
+@@ -1907,6 +1929,7 @@
+         RegQueryValueExW( hkey, L"DefaultConnectionSettings", NULL, &type, NULL, &size ) ||
+         type != REG_BINARY || size < sizeof(struct connection_settings_header))
+     {
++        ie3_settings( config );
+         ret = TRUE;
+         goto done;
+     }
+@@ -1914,6 +1937,7 @@
+     if (RegQueryValueExW( hkey, L"DefaultConnectionSettings", NULL, &type, (BYTE *)hdr, &size ) ||
+         hdr->magic != WININET_SETTINGS_MAGIC)
+     {
++        ie3_settings( config );
+         ret = TRUE;
+         goto done;
+     }
 --- a/winhttp/winhttp_private.h
 +++ b/winhttp/winhttp_private.h
 @@ -63,6 +63,8 @@
