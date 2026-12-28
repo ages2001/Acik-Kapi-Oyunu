@@ -9,8 +9,10 @@
  * page is looked up in this process and handed to the driver, 64 KB at a
  * time where the memory goes on that far.  When Windows gives memory back or
  * changes its protection - also inside its own heap functions - the driver
- * has to forget it: three functions of the 32-bit NTDLL are watched for that
- * in this process.
+ * has to forget it: functions of the 32-bit NTDLL are watched for that in
+ * this process.  The kernel also takes memory away by itself (a picture's
+ * bits with DeleteObject, the view of a font): so what gets new memory
+ * forgets first what was there before.
  */
 #include "r64.h"
 #include "sys/r64sys.h"
@@ -33,8 +35,8 @@ void drv_forget(u32 host, u32 n)                                /* [host, host +
     SetLastError(e);
 }
 
-/* ---- NtFreeVirtualMemory, NtUnmapViewOfSection, NtProtectVirtualMemory of this process ---- */
-static u32 tramp[5] __attribute__((used)); static u8 *trp;
+/* ---- NtFreeVirtualMemory, NtUnmapViewOfSection, NtProtectVirtualMemory, NtAllocateVirtualMemory, NtMapViewOfSection of this process ---- */
+static u32 tramp[7] __attribute__((used)); static u8 *trp;
 typedef LONG (__stdcall *F4)(HANDLE, void**, u32*, u32); typedef LONG (__stdcall *F2)(HANDLE, void*); typedef LONG (__stdcall *F5)(HANDLE, void**, u32*, u32, u32*);
 static u32 region(u32 a) { MEMORY_BASIC_INFORMATION m; u32 b = a, n = 0; while (VirtualQuery((void*)b, &m, sizeof m) && (u32)m.AllocationBase == a) { n += m.RegionSize; b += m.RegionSize; } return n; }
 /* A thread of Windows NT 3.1 to 2000 that ends frees its stack while it stands on some hundred bytes in its TEB: far too few for
@@ -64,6 +66,13 @@ static LONG __stdcall h_term(HANDLE p, u32 code)                 /* (REX64_LEVEL
         for (i = 0; i < 700 && k < 24 && !IsBadReadPtr(sp + i, 4); i++) { MEMORY_BASIC_INFORMATION m; if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %x %s", i * 4, sp[i] - (u32)m.AllocationBase, nm); k++; } } }
     return ((F2)tramp[3])(p, (void*)code);
 }
+/* New memory: nothing old may be known there.  Measured with Firefox on XP: 0F5000h bytes of a DIB section had gone with DeleteObject (the kernel's
+ * work, no call of NTDLL), the allocator got the address, x64 code wrote to the old pages and later found the new ones empty. */
+typedef LONG (__stdcall *F6)(HANDLE, void**, u32, u32*, u32, u32); typedef LONG (__stdcall *F10)(HANDLE, HANDLE, void**, u32, u32, void*, u32*, u32, u32, u32);
+static LONG __stdcall h_alloc(HANDLE p, void **b, u32 z, u32 *n, u32 t, u32 w) { LONG r = ((F6)tramp[5])(p, b, z, n, t, w); if (p == (HANDLE)-1 && r >= 0 && (t & MEM_RESERVE)) drv_forget((u32)*b, *n); return r; }
+static LONG __stdcall h_map(HANDLE s, HANDLE p, void **b, u32 z, u32 c, void *o, u32 *n, u32 i, u32 t, u32 w) { LONG r = ((F10)tramp[6])(s, p, b, z, c, o, n, i, t, w); if (p == (HANDLE)-1 && r >= 0) drv_forget((u32)*b, *n); return r; }
+/* the whole piece an address is in goes or has come without NTDLL (r64usr.c: pictures) */
+void drv_gone(u32 a) { MEMORY_BASIC_INFORMATION m; if (r64_direct && a && VirtualQuery((void*)a, &m, sizeof m) && m.AllocationBase) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase)); }
 static int hook(int i, const char *name, void *to)
 {
     u8 *f = (u8*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), name); DWORD o; if (!f || f[0] != 0xB8) return 0;                  /* mov eax, service number: every NT for x86 */
@@ -156,7 +165,7 @@ int drv_start(void)                                             /* 1: programs r
       if (!ws || !ws((HANDLE)-1, 50 * 4096, (most + 64) * 4096)) { if (qi && si && qi((HANDLE)-1, 1, l, 32, &n) >= 0) { l[2] = 50 * 4096; l[3] = (most + 64) * 4096; r = si((HANDLE)-1, 1, l, 32); } if (r < 0) trace("working set not raised (%x, error %d)", r, GetLastError()); } }
     if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.SYS: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
     trp = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot) || !hook(4, "NtTerminateThread", (void*)h_tthr)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
+    if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot) || !hook(4, "NtTerminateThread", (void*)h_tthr) || !hook(5, "NtAllocateVirtualMemory", (void*)h_alloc) || !hook(6, "NtMapViewOfSection", (void*)h_map)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
     if (r64_trace > 1) hook(3, "NtTerminateProcess", (void*)h_term);
     { u32 k; for (k = 0; k < 8; k++) by0[k] = q.by[k]; }
     r64_direct = 1; trace("REX64.SYS: long mode, %d processors%s, at most %d pages", q.cpus, q.pae ? ", PAE" : "", most); return 1;
