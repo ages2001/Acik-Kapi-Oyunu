@@ -1338,8 +1338,6 @@ DWORD WINAPI rexb_ConvertInterfaceAliasToLuid(DWORD a0, DWORD a1) { (void)a0; (v
 DWORD WINAPI rexb_ConvertInterfaceGuidToLuid(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_ConvertInterfaceLuidToAlias(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return 50; }
 DWORD WINAPI rexb_ConvertInterfaceLuidToGuid(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
-DWORD WINAPI rexb_ConvertIpv4MaskToLength(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
-DWORD WINAPI rexb_ConvertLengthToIpv4Mask(DWORD a0, DWORD a1) { (void)a0; (void)a1; return 50; }
 DWORD WINAPI rexb_CreateAnycastIpAddressEntry(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_CreateIpForwardEntry(DWORD a0) { (void)a0; return 50; }
 DWORD WINAPI rexb_CreateIpForwardEntry2(DWORD a0) { (void)a0; return 50; }

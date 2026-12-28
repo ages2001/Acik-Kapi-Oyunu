@@ -198,3 +198,4 @@ stdinh
 rmfind
 trsib
 scrtst ole32.lib uuid.lib
+lbpt user32.lib

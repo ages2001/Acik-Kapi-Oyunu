@@ -1237,6 +1237,8 @@ static const char *const REX_SHIM_APIS[] = {
     "gethostbyname", "gethostbyaddr", "gethostname", "getservbyname", "getservbyport", "getprotobyname", "getprotobynumber",
     /* batch 511: anycast addresses */
     "GetAnycastIpAddressTable",
+    /* batch 511: network masks */
+    "ConvertLengthToIpv4Mask", "ConvertIpv4MaskToLength",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */
