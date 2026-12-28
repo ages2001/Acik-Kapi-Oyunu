@@ -454,6 +454,22 @@ IsDestinationReachableW pp
 * !
 [DBGHELP]
 * !
+[WS2_32]
+WSAGetOverlappedResult !
+WSAAsyncGetHostByAddr !
+WSAAsyncGetHostByName !
+WSAAsyncGetProtoByName !
+WSAAsyncGetProtoByNumber !
+WSAAsyncGetServByName !
+WSAAsyncGetServByPort !
+GetAddrInfoExW !
+WSAConnect !
+WSASendMsg !
+WSALookupServiceBeginA !
+WSALookupServiceBeginW !
+WSALookupServiceNextA !
+WSALookupServiceNextW !
+WSADuplicateSocketA llp
 [WINSPOOL]
 * !
 OpenPrinterA pH{<PRD}
