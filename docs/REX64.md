@@ -108,6 +108,7 @@ heap and memory before, beside and after x64 programs.
 | NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 2 | direct | TEST64, both processors ran x64 code; 7-Zip with 2 threads, 7-Zip File Manager, Notepad++ 8.6.9 (typed); STATE32 (0 wrong in the state, see 1) |
 | NT 3.1 SP0 | MPS (HALMPS of NTCPUPAE) | 4 | direct | HELLO64, TEST64, all four processors ran x64 code (see 3) |
 | NT 3.51 | MPS (HALMPS) | 1 (see 2) | direct | TEST64 24 times, STATE32 (0 wrong) |
+| NT 3.51 | MPS (HALMPS), loader pair of NTCPUPAE | 2 (see 2) | direct | TEST64, x64 drivers (below) |
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | HELLO64, TEST64, a window |
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | interpreter (`/I`) | TEST64 |
 | 2000 | ACPI multiprocessor (halmacpi) | 2 | direct | TEST64, x64 drivers (below) |
@@ -116,9 +117,9 @@ heap and memory before, beside and after x64 programs.
 | XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
-2. Without the loader pair of NTCPUPAE (it makes the table of processors) NT 3.51 starts one processor in this QEMU. With it
-   "2 System Processors" appear, and the start then stands still: QEMU 8.2.2 does not look for a waiting interrupt after STI; RET,
-   the idle loop of this HAL. A corrected QEMU is being tried.
+2. Without the loader pair of NTCPUPAE (it makes the table of processors) NT 3.51 starts one processor in this QEMU. With it it
+   starts two, but not in the unchanged QEMU 8.2.2: that does not look for a waiting interrupt after STI; RET, the idle loop of
+   this HAL, and the start stands still. Seen with a QEMU in which that is corrected.
 3. Seen with a key pressed every second. What was written here before - that the system comes to a stand by itself - was at least
    mostly a fault of the test tool, and the QEMU fault of 2. applies too. To be repeated.
 
@@ -128,6 +129,7 @@ heap and memory before, beside and after x64 programs.
 | XP SP3, PAE, 2 processors, direct | DRV64 (own test) | TDRV64.SYS (own) | 30 of 30 tests: service, device, the four ways to hand over data, MSR, PCI, BIOS and APIC memory, refusals, DPC, timer, processors, shared page, a duplicated handle; a second process at the same time; the driver's fault ends its host only and it starts again |
 | 2000, ACPI multiprocessor HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36 (6 more: stopping while a handle is open), second process, fault |
 | NT 3.1 SP0, MPS HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36, second process, fault |
+| NT 3.51, MPS HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36 |
 | XP SP3, PAE, 2 processors, direct | HWiNFO64 8.30 | HWiNFO_206 (its x64 driver, unchanged) | System Summary: processor, chipset, BIOS, memory modules, drives |
 | XP SP3, PAE, 2 processors, direct | HWMonitor 1.68 x64 | cpuz166 (CPUID's x64 driver, unchanged) | sensors of the virtual machine: memory, SMART of the disks, speeds; About says "Driver version 166" |
 
