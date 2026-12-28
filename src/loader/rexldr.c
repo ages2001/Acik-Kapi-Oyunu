@@ -2704,7 +2704,11 @@ static int shadow_file(const char *instdir, const char *arg)
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h);
             if (CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) <= 0 &&
-                GetFileAttributesA(copy) != 0xFFFFFFFFUL) return 0;          /* up to date */
+                GetFileAttributesA(copy) != 0xFFFFFFFFUL) {
+                if (!older_than_shim(copy, instdir)) return 0;           /* up to date */
+                r = prep_inplace(instdir, copy); ldr_trace("REXLDR /SHADOW: renewed for this REX", copy, (DWORD)r, 0);
+                return r <= 1 ? 0 : r;
+            }
             SetFileAttributesA(bk, FILE_ATTRIBUTE_NORMAL);
             DeleteFileA(bk);
         }
@@ -2714,6 +2718,23 @@ static int shadow_file(const char *instdir, const char *arg)
     r = prep_inplace(instdir, copy);
     ldr_trace("REXLDR /SHADOW", copy, (DWORD)r, 0);
     return r <= 1 ? 0 : r;
+}
+
+/* After an update of RetroExtender: the copies it keeps of programs of the
+ * Windows folder.  Services among them are started by Windows, not by REXLDR,
+ * and would go on with the REXSHIM.DLL of the day they were made. */
+static void shadow_renew(const char *instdir)
+{
+    char sd[MAX_PATH], bd[MAX_PATH], f[MAX_PATH], pat[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; int n;
+    rex_path_join(instdir, "SHADOW", sd, MAX_PATH); rex_path_join(sd, "_REX", bd, MAX_PATH); rex_path_join(bd, "*.*", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd); if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        n = lstrlenA(fd.cFileName);
+        if (n < 5 || (rex_stricmp(fd.cFileName + n - 4, ".exe") && rex_stricmp(fd.cFileName + n - 4, ".dll"))) continue;
+        rex_path_join(sd, fd.cFileName, f, MAX_PATH);
+        if (GetFileAttributesA(f) != 0xFFFFFFFFUL && older_than_shim(f, instdir)) ldr_trace("REXLDR: copy of a Windows folder program renewed", f, (DWORD)prep_inplace(instdir, f), 0);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
 }
 
 /* Does the program's folder hold DLLs of its own?  Such a program is
@@ -3496,7 +3517,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
         if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); ExitProcess(0); }
-        if (rexl_strnicmp(p, "/SETUP", 6) == 0) ExitProcess((UINT)prep_shared(instdir));
+        if (rexl_strnicmp(p, "/SETUP", 6) == 0) { int r = prep_shared(instdir); shadow_renew(instdir); ExitProcess((UINT)r); }
     }
 
     /* --- split the command line into <target> and the remaining args --- */
