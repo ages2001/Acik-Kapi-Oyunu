@@ -164,7 +164,7 @@ static void wiz_page(int kind, const char *title, const char *text)
         if (c != wiz.back && c != wiz.next && c != wiz.cancel) DestroyWindow(c);
     }
     wiz.kind = kind; wiz.cb = NULL; wiz.busy = 0;
-    lstrcpynA(wiz.title, title, sizeof wiz.title); lstrcpynA(wiz.text, text, sizeof wiz.text);
+    rexl_strcpyn(wiz.title, title, sizeof wiz.title); rexl_strcpyn(wiz.text, text, sizeof wiz.text);
 }
 static void wiz_button(HWND b, const char *t)
 {
