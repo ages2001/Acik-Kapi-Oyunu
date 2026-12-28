@@ -122,9 +122,76 @@ static const struct { WORD id; const char *t; } WSA103[] = {
     { 11002, "The name could not be found out now; the server for names did not answer." }, { 11003, "An error that cannot be put right came up while the name was looked up." },
     { 11004, "The name is valid, but there is no data of the wanted kind for it." }
 };
+/* Win32 errors that came after Windows NT 4.0 (Windows Installer's; measured on NT 3.51: Python's set-up said "Unspecified error" for 1603) */
+static const struct { WORD id; const char *t; } NEW103[] = {
+    { 1601, "The Windows Installer service could not be reached." },
+    { 1602, "The user cancelled the installation." },
+    { 1603, "A fatal error occurred during installation." },
+    { 1604, "The installation is suspended, not complete." },
+    { 1605, "This action is only valid for products that are installed." },
+    { 1606, "The feature is not known." },
+    { 1607, "The component is not known." },
+    { 1608, "The property is not known." },
+    { 1609, "The handle is in a state that is not valid." },
+    { 1610, "The configuration data of this product is corrupt." },
+    { 1611, "The component is not present." },
+    { 1612, "The source of the installation is not available. Look whether it is there and can be reached." },
+    { 1613, "This package needs a newer version of the Windows Installer service." },
+    { 1614, "The product is uninstalled." },
+    { 1615, "The syntax of the SQL query is not valid or not supported." },
+    { 1616, "The field of the record does not exist." },
+    { 1617, "The device has been removed." },
+    { 1618, "Another installation is under way. Finish that one first." },
+    { 1619, "The installation package could not be opened. Look whether it is there and can be read, or ask its maker whether it is valid." },
+    { 1620, "The installation package could not be opened. Ask its maker whether it is a valid Windows Installer package." },
+    { 1621, "The user interface of Windows Installer could not be started." },
+    { 1622, "The log file of the installation could not be opened. Look whether its place exists and can be written to." },
+    { 1623, "The language of this package is not supported by this system." },
+    { 1624, "The transforms could not be applied. Look whether their paths are right." },
+    { 1625, "The installation is forbidden by a policy of this system." },
+    { 1626, "The function could not be carried out." },
+    { 1627, "The function failed while it was carried out." },
+    { 1628, "The table given is not valid or not known." },
+    { 1629, "The data given is of the wrong type." },
+    { 1630, "Data of this type is not supported." },
+    { 1631, "The Windows Installer service could not be started." },
+    { 1632, "The folder for temporary files is full or cannot be reached." },
+    { 1633, "This package is not supported on this kind of processor." },
+    { 1634, "The component is not used on this computer." },
+    { 1635, "The update package could not be opened. Look whether it is there and can be read." },
+    { 1636, "The update package could not be opened. Ask its maker whether it is valid." },
+    { 1637, "This update package needs a newer version of the Windows Installer service." },
+    { 1638, "Another version of this product is installed already." },
+    { 1639, "The command line is not valid." },
+    { 1640, "Installations from a Terminal Services session need administrator rights." },
+    { 1641, "The installation succeeded and has started a restart of the computer." },
+    { 1642, "The update cannot be installed: the program it is for is missing, or the update is for another version." },
+    { 1643, "The update is forbidden by a policy of this system." },
+    { 1644, "The changes are forbidden by a policy of this system." },
+    { 1645, "Windows Installer does not allow installations from a Remote Desktop connection." },
+    { 1646, "The update cannot be removed by itself." },
+    { 1647, "The update is not applied to this product." },
+    { 1648, "No valid order was found for the updates." },
+    { 1649, "A policy forbids the removal of the update." },
+    { 1650, "The XML data of the update is not valid." },
+    { 1651, "Windows Installer does not allow the update of a managed advertised product." },
+    { 1652, "Windows Installer cannot be used in safe mode." },
+    { 1653, "Multi-package transactions need rollback, which is switched off." },
+    { 1654, "The program is not supported on this kind of processor." },
+    { 3010, "The operation succeeded. The changes take effect after a restart." },
+    { 14001, "The configuration of the program for side by side assemblies is wrong. The event log may say more." }
+};
+static const char *text103(DWORD fl, DWORD id);
+/* the same for 0x8007xxxx; the ones of WININET are in the system's table in this form (0x80072EE7) */
+static const char *hr103(DWORD fl, DWORD w)
+{
+    const char *t = text103(fl, w);
+    return t || w < 12000 || w > 12175 ? t : text103(FORMAT_MESSAGE_FROM_HMODULE, w);
+}
 static const char *text103(DWORD fl, DWORD id)
 {
     int i;
+    if (id >= 1601 && id <= 14001 && (fl & FORMAT_MESSAGE_FROM_SYSTEM) && !(fl & FORMAT_MESSAGE_FROM_STRING)) for (i = 0; i < (int)(sizeof NEW103 / sizeof NEW103[0]); i++) if (NEW103[i].id == id) return NEW103[i].t;
     if (id >= 10000 && id < 11100 && (fl & FORMAT_MESSAGE_FROM_SYSTEM) && !(fl & FORMAT_MESSAGE_FROM_STRING)) for (i = 0; i < (int)(sizeof WSA103 / sizeof WSA103[0]); i++) if (WSA103[i].id == id) return WSA103[i].t;
     if ((fl & FORMAT_MESSAGE_FROM_HMODULE) && !(fl & FORMAT_MESSAGE_FROM_STRING)) for (i = 0; i < (int)(sizeof NET103 / sizeof NET103[0]); i++) if (NET103[i].id == id) return NET103[i].t;
     if (!(id & 0x80000000UL) || !(fl & FORMAT_MESSAGE_FROM_SYSTEM) || (fl & FORMAT_MESSAGE_FROM_STRING)) return NULL;
@@ -139,6 +206,7 @@ REXAPI DWORD WINAPI rex_FormatMessageW(DWORD fl, LPCVOID src, DWORD id, DWORD la
     if (!r && (w = win32of103(fl, id)) != 0) {
         DWORD e = GetLastError();
         r = FormatMessageW(fl & ~FORMAT_MESSAGE_FROM_HMODULE, NULL, w, lang, buf, n, args);
+        if (!r) { const char *t = hr103(fl, w); WCHAR s[300]; if (t && MultiByteToWideChar(CP_ACP, 0, t, -1, s, 290)) { lstrcatW(s, L"\r\n"); r = FormatMessageW(FL103(fl), s, 0, 0, buf, n, NULL); } }
         if (!r) SetLastError(e);
     } else if (!r) {
         DWORD e = GetLastError(); const char *t = text103(fl, id); WCHAR s[300];
@@ -153,6 +221,7 @@ REXAPI DWORD WINAPI rex_FormatMessageA(DWORD fl, LPCVOID src, DWORD id, DWORD la
     if (!r && (w = win32of103(fl, id)) != 0) {
         DWORD e = GetLastError();
         r = FormatMessageA(fl & ~FORMAT_MESSAGE_FROM_HMODULE, NULL, w, lang, buf, n, args);
+        if (!r) { const char *t = hr103(fl, w); char s[300]; if (t) { lstrcpyA(s, t); lstrcatA(s, "\r\n"); r = FormatMessageA(FL103(fl), s, 0, 0, buf, n, NULL); } }
         if (!r) SetLastError(e);
     } else if (!r) {
         DWORD e = GetLastError(); const char *t = text103(fl, id); char s[300];
