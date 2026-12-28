@@ -613,7 +613,10 @@ U BOOL WINAPI rexu_CreateProcessAsUserW(HANDLE tok, LPCWSTR app, LPWSTR cmd, LPS
 {
     BOOL WINAPI rexu_CreateProcessW(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD,
                                     LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
+    typedef BOOL (WINAPI *CP)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
+    HMODULE c = GetModuleHandleA("REXCORE.DLL"); CP w = c ? (CP)GetProcAddress(c, "CreateProcessW") : NULL;
     (void)tok;            /* one user on 9x: the token changes nothing */
+    if (w) return w(app, cmd, pa, ta, inh, f, env, dir, si, pi);      /* prepares the program, knows the stand-ins for system tools; comes back below */
     return rexu_CreateProcessW(app, cmd, pa, ta, inh, f, env, dir, si, pi);
 }
 U DWORD WINAPI rexu_GetNamedSecurityInfoW(LPCWSTR n, int t, DWORD si, PSID *o, PSID *g, PACL *d, PACL *s, PVOID *sd)
