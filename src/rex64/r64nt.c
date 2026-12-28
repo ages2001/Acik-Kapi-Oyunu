@@ -149,11 +149,12 @@ SYS(NtQuerySystemInformation)
     switch (cls) { case 1: case 3: case 8: case 23: case 35: r = f(cls, d, n, &k); LEN(3, k); RETS(r); return; }           /* processor, time of day, times of the processors, interrupts, kernel debugger: no pointers */
     if (cls == 0) { u32 b[11]; if (n < 64) { LEN(3, 64); RETS(SHORT_); return; } r = f(0, b, 44, &k); if (r < 0) { RETS(r); return; } xset(d, 0, 64); xcpy(d, b, 28); *(u64*)(d + 32) = b[7]; *(u64*)(d + 40) = b[8]; *(u64*)(d + 48) = b[9]; d[56] = (u8)b[10]; LEN(3, 64); RETS(0); return; }
     if (cls == 5) {                                             /* the processes and their threads */
-        u32 cap = 0x20000, i, need = 0, last = 0; u8 *b = 0, *p, *q; for (;;) { b = xalloc(cap); if (!b) { RETS(0xC0000017u); return; } r = f(5, b, cap, &k); if ((u32)r != SHORT_ || cap >= 0x800000) break; xfree(b); cap *= 2; }
+        u32 cap = 0x20000, i, need = 0, last = 0, v5; u8 *b = 0, *p, *q; for (;;) { b = xalloc(cap); if (!b) { RETS(0xC0000017u); return; } r = f(5, b, cap, &k); if ((u32)r != SHORT_ || cap >= 0x800000) break; xfree(b); cap *= 2; }
         if (r < 0) { xfree(b); RETS(r); return; }
+        v5 = !*(u32*)b || *(u32*)b >= 184 + 64 * *(u32*)(b + 4);        /* the layout, from the first entry (it has no name): the version does not tell it, RetroExtender's answer for old systems has the new one */
         for (p = b;; p += *(u32*)p) {
             /* 32-bit: next, threads, 24 free, 3 times, name (56), priority 64, id 68, parent 72, handles 76, session 80, - 84, sizes 88 - 131, files 136 - 183, threads of 64 bytes at 184 (NT 3.x and 4.0: at 136) */
-            u32 th = *(u32*)(p + 4), nx = *(u32*)p, v5 = (GetVersion() & 0xff) >= 5, t32 = v5 ? 184 : 136, t64 = 0x100, s = t64 + th * 0x50, l = *(u16*)(p + 56), size = (s + l + 2 + 7) & ~7u;
+            u32 th = *(u32*)(p + 4), nx = *(u32*)p, t32 = v5 ? 184 : 136, t64 = 0x100, s = t64 + th * 0x50, l = *(u16*)(p + 56), size = (s + l + 2 + 7) & ~7u;
             if (need + size <= n) {
                 q = d + need; xset(q, 0, size); *(u32*)q = nx ? size : 0; *(u32*)(q + 4) = th; xcpy(q + 8, p + 8, 48); if (*(u32*)(p + 60)) { *(u16*)(q + 56) = (u16)l; *(u16*)(q + 58) = (u16)(l + 2); *(u64*)(q + 64) = ARG(c, 1) + need + s; xcpy(q + s, *(void**)(p + 60), l); }
                 *(u32*)(q + 72) = *(u32*)(p + 64); *(u64*)(q + 80) = *(u32*)(p + 68); *(u64*)(q + 88) = *(u32*)(p + 72); *(u32*)(q + 96) = *(u32*)(p + 76); *(u32*)(q + 100) = v5 ? *(u32*)(p + 80) : 0;
