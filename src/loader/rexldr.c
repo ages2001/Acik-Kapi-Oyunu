@@ -1848,6 +1848,22 @@ static int for_nt4(HANDLE h)
     free(b);
     return r;
 }
+/* A set-up made with WiX of 2022 or later (a "bundle": section .wixburn) whose manifest names Windows 10.  Its conditions are
+ * packed; today's say "At least Windows 10" (Python 3.15), and one that takes older systems, too, brings packages for exactly
+ * those, updates of Windows 7 for one, which no system here can use. */
+static int burn_ten(HANDLE h)
+{
+    static const char id[] = "8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a"; BYTE hd[4096], *b; DWORD n = 0, pe, ns, i, at = 0, sz = 0, j; int burn = 0, r = 0;
+    SetFilePointer(h, 0, NULL, FILE_BEGIN);
+    if (!ReadFile(h, hd, sizeof hd, &n, NULL) || n < 0x200 || (pe = *(DWORD *)(hd + 0x3C)) > n - 0x100 || *(DWORD *)(hd + pe) != 0x4550 || *(DWORD *)(hd + pe + 8) < 1640995200UL) return 0;
+    ns = *(WORD *)(hd + pe + 6); i = pe + 24 + *(WORD *)(hd + pe + 20);
+    for (; ns && i + 40 <= n; ns--, i += 40) { if (!memcmp(hd + i, ".wixburn", 8)) burn = 1; if (!memcmp(hd + i, ".rsrc", 5)) { sz = *(DWORD *)(hd + i + 16); at = *(DWORD *)(hd + i + 20); } }
+    if (!burn || sz < 64 || sz > 0x400000UL || (b = (BYTE *)malloc(sz)) == NULL) return 0;
+    if (SetFilePointer(h, (LONG)at, NULL, FILE_BEGIN) == at && ReadFile(h, b, sz, &n, NULL))
+        for (i = 0; i + 36 <= n && !r; i++) { for (j = 0; j < 36 && (b[i + j] | (b[i + j] >= 'A' && b[i + j] <= 'Z' ? 32 : 0)) == (BYTE)id[j]; j++) ; r = j == 36; }
+    free(b);
+    return r;
+}
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
@@ -1858,6 +1874,7 @@ static const char *asked_mode(const char *exe)
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
         { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
+        if (v < 1000 && burn_ten(h)) { v = 1000; ldr_trace("REXLDR: a WiX bundle for Windows 10", exe, 0, 0); }
         if (v < 500) nt4 = for_nt4(h);
         CloseHandle(h);
     }
@@ -1871,12 +1888,12 @@ static const char *asked_mode(const char *exe)
 }
 /* 1: a mode for a program of an older time than Windows 7, which its starter's Windows 7 does not take the place of */
 static int before_seven(const char *am) { return !lstrcmpA(am, "NT40") || !lstrcmpA(am, "default"); }
-/* a profile that an older RetroExtender wrote, which gave every program Windows 7 */
+/* a profile that an older RetroExtender wrote, which gave every program Windows 7 (and WiX bundles of today, too) */
 static void old_mode(const char *exe, const char *prof)
 {
     char md[16]; const char *am;
     GetPrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", "", md, sizeof md, prof);
-    if (!lstrcmpiA(md, "WIN7") && before_seven(am = asked_mode(exe))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
+    if (!lstrcmpiA(md, "WIN7") && (before_seven(am = asked_mode(exe)) || !lstrcmpA(am, "WIN10"))) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", am, prof);
 }
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {

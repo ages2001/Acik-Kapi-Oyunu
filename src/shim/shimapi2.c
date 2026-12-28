@@ -625,13 +625,15 @@ rex_GetLocaleInfoEx(LPCWSTR locale, LCTYPE type, LPWSTR data, int cch)
     return rex_GetLocaleInfoW(l, type, data, cch);      /* shimapi33.c: also the later LCTYPEs */
 }
 
+int WINAPI rex_CompareStringW(LCID, DWORD, LPCWSTR, int, LPCWSTR, int);
+int WINAPI rex_LCMapStringW(LCID, DWORD, LPCWSTR, int, LPWSTR, int);
 REXAPI int WINAPI
 rex_CompareStringEx(LPCWSTR locale, DWORD flags, LPCWSTR s1, int c1,
                     LPCWSTR s2, int c2, void *v, void *r, LPARAM p)
 {
     LCID l = rex_LocaleNameToLCID(locale, 0);
     (void)v; (void)r; (void)p;
-    return CompareStringW(l, flags, s1, c1, s2, c2);
+    return rex_CompareStringW(l, flags, s1, c1, s2, c2);     /* shimapi73.c: knows LOCALE_INVARIANT */
 }
 
 REXAPI int WINAPI
@@ -640,7 +642,7 @@ rex_LCMapStringEx(LPCWSTR locale, DWORD flags, LPCWSTR src, int sc,
 {
     LCID l = rex_LocaleNameToLCID(locale, 0);
     (void)v; (void)r; (void)p;
-    return LCMapStringW(l, flags, src, sc, dst, dc);
+    return rex_LCMapStringW(l, flags, src, sc, dst, dc);     /* shimapi83.c */
 }
 
 /* ======================================================================== */

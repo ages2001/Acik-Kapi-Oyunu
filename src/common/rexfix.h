@@ -57,6 +57,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "EnumDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "EnumDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },
     { "ChangeDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "ChangeDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },                      /* the current mode (shimapi14.c) */
     { "GetObjectA", FX_NT35 | FX_NT351 | FX_NT4 }, { "GetObjectW", FX_NT35 | FX_NT351 | FX_NT4 },          /* a section of 16 or 32 bits without masks (shimapi17.c) */
+    { "RaiseException", FX_9X },                                                                  /* a thread's name (shimapi12.c) */
     { "SHAutoComplete", FX_NT3 | FX_NT4 | FX_9X },                                                /* without BROWSEUI (shimapi79.c) */
     { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
