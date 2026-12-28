@@ -91,6 +91,20 @@ int dev_ioctl(CPU *c)                                           /* 1: it was one
     if ((q.in && IsBadReadPtr(in, q.in)) || (q.out && IsBadWritePtr(out, q.out))) { fin(c, ARG(c, 7), 0xC0000005u, 0, ARG(c, 6), 1); return 1; }
     st = talk(dv[i].h, dv[i].pipe, &q, in, out, &info); if (r64_trace > 1 || (st >> 30) == 3) trace("DeviceIoControl(%x, %x, in %d, out %d) = %x, %d bytes", dv[i].h, q.code, q.in, q.out, st, (u32)info); fin(c, ARG(c, 7), st, info, ARG(c, 6), 1); return 1;
 }
+/* Requests to Windows' own disk drivers whose structures hold something of the size of a pointer: ATA_PASS_THROUGH_EX (48 bytes, 40 for the
+ * 32-bit driver), SCSI_PASS_THROUGH (56, 44), and both with _DIRECT.  What follows the head in the buffer moves with it. */
+int pass_ioctl(CPU *c)
+{
+    u32 code = (u32)ARG(c, 1), il = (u32)ARG(c, 3), ol = (u32)ARG(c, 5), ata = code == 0x4D02C || code == 0x4D030, dir = code == 0x4D014 || code == 0x4D030, h64 = ata ? 48 : 56, h32_ = ata ? 40 : 44, d = h64 - h32_, n, e, ovat = A32(7); u8 *in = PA(u8, 2), *out = PA(u8, 4), *b; DWORD k = 0; BOOL r; OVERLAPPED o;
+    if ((!ata && !dir && code != 0x4D004) || !in || il < h64 || IsBadReadPtr(in, il) || *(u16*)in != h64 || (ol && ol < h64)) return 0;
+    n = (il > ol ? il : ol) + 16; b = xalloc(n); if (!b) return 0; xset(b, 0, n);
+    xcpy(b, in, 20); *(u16*)b = (u16)h32_; *(u32*)(b + 20) = dir ? h32(*(u64*)(in + 24)) : *(u32*)(in + 24) >= h64 ? *(u32*)(in + 24) - d : *(u32*)(in + 24);
+    if (ata) xcpy(b + 24, in + 32, 16); else { *(u32*)(b + 24) = *(u32*)(in + 32) >= h64 ? *(u32*)(in + 32) - d : *(u32*)(in + 32); xcpy(b + 28, in + 36, 16); } xcpy(b + h32_, in + h64, il - h64);
+    xset(&o, 0, sizeof o); if (ovat) o.hEvent = CreateEventA(0, 1, 0, 0);
+    r = DeviceIoControl((HANDLE)A32(0), code, b, il - d, b, ol ? ol - d : 0, &k, ovat ? &o : 0); e = GetLastError(); if (ovat) { if (!r && e == ERROR_IO_PENDING) { r = GetOverlappedResult((HANDLE)A32(0), &o, &k, TRUE); e = GetLastError(); } CloseHandle(o.hEvent); }
+    if (r && out && ol) { xcpy(out, b, 20); *(u16*)out = (u16)h64; *(u64*)(out + 24) = dir ? *(u64*)(in + 24) : *(u32*)(b + 20) >= h32_ ? *(u32*)(b + 20) + d : *(u32*)(b + 20); if (ata) xcpy(out + 32, b + 24, 16); else { *(u32*)(out + 32) = *(u32*)(b + 24) >= h32_ ? *(u32*)(b + 24) + d : *(u32*)(b + 24); xcpy(out + 36, b + 28, 16); } if (k > h32_) xcpy(out + h64, b + h32_, k - h32_ > ol - h64 ? ol - h64 : k - h32_); if (k >= h32_) k += d; }
+    xfree(b); if (PA(DWORD, 6)) *PA(DWORD, 6) = k; if (ovat) { u8 *p = (u8*)ovat; *(u64*)p = r ? 0 : 0xC0000001u; *(u64*)(p + 8) = k; if (*(u64*)(p + 24)) SetEvent((HANDLE)(h32(*(u64*)(p + 24)) & ~1u)); } if (r64_trace > 1) trace("pass-through %x: %d (error %d), %d bytes", code, r, r ? 0 : e, k); lasterr(e); RET(r); return 1;
+}
 int dev_rw(CPU *c, int write)
 {
     int i = dev_of((HANDLE)A32(0)); DVREQ q; u64 info; u32 st; void *b = PA(void, 1); u8 *ov = PA(u8, 4); if (i < 0) return 0;

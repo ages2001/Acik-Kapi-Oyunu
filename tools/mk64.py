@@ -23,6 +23,8 @@ FWD.update(InterlockedPushEntrySList='RtlInterlockedPushEntrySList', Interlocked
            AddVectoredExceptionHandler='RtlAddVectoredExceptionHandler', RemoveVectoredExceptionHandler='RtlRemoveVectoredExceptionHandler', AddVectoredContinueHandler='RtlAddVectoredContinueHandler', RemoveVectoredContinueHandler='RtlRemoveVectoredContinueHandler')
 for n in 'RtlCaptureContext RtlCaptureStackBackTrace RtlAddFunctionTable RtlDeleteFunctionTable RtlInstallFunctionTableCallback RtlLookupFunctionEntry RtlVirtualUnwind RtlUnwind RtlUnwindEx RtlRestoreContext RtlPcToFileHeader RtlRaiseException RtlMoveMemory RtlFillMemory RtlZeroMemory RtlCopyMemory RtlCompareMemory __C_specific_handler __chkstk'.split(): FWD[n] = n
 
+ORD = dict(OpenNcThemeData=49, RefreshImmersiveColorPolicyState=104, GetIsImmersiveColorUsingHighContrast=106, ShouldAppsUseDarkMode=132, AllowDarkModeForWindow=133, SetPreferredAppMode=135, FlushMenuThemes=136, IsDarkModeAllowedForWindow=137, ShouldSystemUseDarkMode=138, IsDarkModeAllowedForApp=139)      # UXTHEME's: Windows has them by number only
+
 def load():
     api = {}; strs = {}; cur = None
     for d, f, b in DLLS:
@@ -77,7 +79,7 @@ def main():
             for n in sysf:
                 if n.startswith(('Rex', 'Rtl', 'Nt', 'Ldr')) and n != 'RexMissing': lst[n] = ['-', 0]
         if d in OWN: lst = {n: lst[n] for n in lst if n in ex or n in sysf}
-        for n in ex: lst.setdefault(n, ['-', 0])
+        for n in ex: lst.setdefault(n, ['-', ORD.get(n, 0)])
         s = ['.text']; de = ['LIBRARY "%s"' % f, 'EXPORTS']; have = set()
         def thunk(n, k): s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k)); have.add(n)
         for n in sorted(lst):

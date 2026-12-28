@@ -41,6 +41,6 @@ NTSTATUS WINAPI RtlUnicodeToMultiByteSize(PULONG r, PCWSTR s, ULONG n) { *r = Wi
 BOOL WINAPI SHRegGetBoolUSValueW(LPCWSTR k, LPCWSTR v, BOOL ig, BOOL def) { return def; }       /* (the user's setting is not read: the default counts) */
 LSTATUS WINAPI SHRegSetUSValueW(LPCWSTR k, LPCWSTR v, DWORD t, LPVOID d, DWORD n, DWORD f) { return ERROR_CALL_NOT_IMPLEMENTED; }
 void *__cdecl realloc(void*, size_t);
-void *__cdecl _recalloc(void *p, size_t n, size_t z) { return realloc(p, n * z); }
+size_t __cdecl _msize(void *p); void *__cdecl _recalloc(void *p, size_t n, size_t z) { size_t was = p ? _msize(p) : 0; char *q; n *= z; q = realloc(p, n); if (q && n > was) memset(q + was, 0, n - was); return q; }
 double __cdecl round(double x) { double r = (double)(long long)x; if (x - r >= 0.5) r += 1; else if (r - x >= 0.5) r -= 1; return r; }
 DEFINE_GUID(IID_IShellService, 0x5836fb00, 0x8187, 0x11cf, 0xa1, 0x2b, 0x00, 0xaa, 0x00, 0x4a, 0xe8, 0x37);

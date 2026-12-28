@@ -24,4 +24,16 @@ EXP HRESULT WINAPI EndBufferedPaint(HANDLE h, BOOL u) { (void)h; (void)u; return
 EXP HRESULT WINAPI DrawThemeParentBackground(HWND h, HDC d, const RECT *r) { (void)h; (void)d; (void)r; return 0x80004001; }
 EXP BOOL WINAPI IsThemeBackgroundPartiallyTransparent(HTHEME t, int p, int s) { (void)t; (void)p; (void)s; return 0; }
 EXP BOOL WINAPI IsThemePartDefined(HTHEME t, int p, int s) { (void)t; (void)p; (void)s; return 0; }
+/* dark mode, by number on every Windows 10 - which is what x64 programs are told they run on; some call them without looking (CrystalDiskInfo).
+   There is none here: "the user wants it light" */
+EXP void *WINAPI OpenNcThemeData(HWND h, LPCWSTR c) { (void)h; (void)c; SetLastError(ERROR_NOT_FOUND); return 0; }
+EXP void WINAPI RefreshImmersiveColorPolicyState(void) { }
+EXP BOOL WINAPI GetIsImmersiveColorUsingHighContrast(int m) { (void)m; return 0; }
+EXP BOOL WINAPI ShouldAppsUseDarkMode(void) { return 0; }
+EXP BOOL WINAPI AllowDarkModeForWindow(HWND h, BOOL a) { (void)h; (void)a; return 0; }
+EXP int WINAPI SetPreferredAppMode(int m) { static volatile LONG was; return InterlockedExchange(&was, m); }
+EXP void WINAPI FlushMenuThemes(void) { }
+EXP BOOL WINAPI IsDarkModeAllowedForWindow(HWND h) { (void)h; return 0; }
+EXP BOOL WINAPI ShouldSystemUseDarkMode(void) { return 0; }
+EXP BOOL WINAPI IsDarkModeAllowedForApp(void) { return 0; }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)why; (void)r; return 1; }

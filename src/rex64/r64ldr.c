@@ -21,7 +21,7 @@ static u32 W32(const u8 *p) { return *(const u32*)p; }
 /* names longer than 8.3 as they are called in the folder SYSTEM64 */
 static const struct { const char *l, *s; } shortn[] = {
     { "VCRUNTIME140.DLL", "VCRT140.DLL" }, { "VCRUNTIME140_1.DLL", "VCRT1401.DLL" }, { "WINSPOOL.DRV", "WINSPOOL.DLL" }, { "MSVCP140_1.DLL", "MSVCP141.DLL" }, { "MSVCP140_2.DLL", "MSVCP142.DLL" },
-    { "KERNELBASE.DLL", "KRNLBASE.DLL" }, { "WINDOWSCODECS.DLL", "WINCODEC.DLL" }, { "API-MS-WIN.DLL", "KERNEL32.DLL" }, { 0, 0 } };
+    { "KERNELBASE.DLL", "KERNEL32.DLL" }, { "WINDOWSCODECS.DLL", "WINCODEC.DLL" }, { "API-MS-WIN.DLL", "KERNEL32.DLL" }, { 0, 0 } };
 /* API sets: where their functions are looked for, one after the other */
 static const char *const apiset[] = { "KERNEL32.DLL", "NTDLL.DLL", "UCRTBASE.DLL", "ADVAPI32.DLL", "USER32.DLL", "GDI32.DLL", "OLE32.DLL", "SHLWAPI.DLL", "SHELL32.DLL", "WINMM.DLL", "VERSION.DLL", 0 };
 
@@ -44,6 +44,9 @@ static u64 missing(const char *dll, const char *fn)             /* a function th
 }
 SYS(RexMissing) { MOD *m = mod_byaddr(*(u64*)(u32)c->r[RSP]); die("the program calls %s (from %s), which RetroExtender's 64-bit files do not have yet", (char*)(u32)c->r[R10], m ? m->name : "?"); }
 
+/* names without a DLL of ours behind them: their functions are looked for in several (KERNELBASE: the string functions are SHLWAPI's) */
+static int is_apiset(const char *u) { return !xcmp(u, "API-MS-", 7) || !xcmp(u, "EXT-MS-", 7) || !xcmp(u, "KERNELBASE.DLL", 15); }
+static u64 sym_import(MOD *t, const char *dll, const char *n, u32 ord);
 u64 mod_proc(MOD *m, const char *name, u32 ord, int depth)
 {
     const u8 *h = (const u8*)m->host, *e; u32 rva = W32(DIR(h, 0)), sz = W32(DIR(h, 0) + 4), f, n; const u32 *fn, *nm; const u16 *od; int lo, hi, k;
@@ -59,6 +62,7 @@ u64 mod_proc(MOD *m, const char *name, u32 ord, int depth)
         WCHAR w[64]; const char *s = (const char*)h + f, *dot = s, *p; int i, err; MOD *t;
         for (p = s; *p; p++) if (*p == '.') dot = p;
         for (i = 0; s + i < dot && i < 58; i++) w[i] = (u8)s[i]; w[i] = 0;
+        { char up[64]; upname(up, w); if (is_apiset(up) && dot[1] != '#') return sym_import(0, up, dot + 1, 0); }
         t = mod_load(w, m->path, &err); if (!t) return 0;
         if (dot[1] == '#') { u32 o = 0; for (p = dot + 2; *p; p++) o = o * 10 + *p - '0'; return mod_proc(t, 0, o, depth + 1); }
         return mod_proc(t, dot + 1, 0, depth + 1);
@@ -102,7 +106,6 @@ static u64 sym_import(MOD *t, const char *dll, const char *n, u32 ord)
     for (i = 0; apiset[i] && !a; i++) { MOD *m; a2w(w, apiset[i]); m = mod_load(w, 0, &err); if (m && n) a = mod_proc(m, n, 0, 0); }
     (void)dll; return a;
 }
-static int is_apiset(const char *u) { return (u[0] == 'A' || u[0] == 'E') && (!xcmp(u, "API-MS-", 7) || !xcmp(u, "EXT-MS-", 7)); }
 
 static int bind(MOD *m, int *err)                               /* the imports */
 {
@@ -292,7 +295,7 @@ SYS(GetProcAddress)
     was = a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0;
     if (a && m->own && (x = api_of(a)) != 0 && !api_there((API*)x)) a = 0;       /* this Windows has it not, and RetroExtender has none of its own */
     if (!a && m && unpacker(*(u64*)(u32)c->r[RSP])) { char b[16]; fmt(b, 16, "#%d", (u32)n); a = was ? was : missing(m->name, s ? s : b); }
-    if (!a) { trace("GetProcAddress(%s, %s): not there", m ? m->name : "?", s ? s : "#"); lasterr(ERROR_PROC_NOT_FOUND); } RET(a);
+    if (!a) { { char b[16]; fmt(b, 16, "#%d", (u32)n); trace("GetProcAddress(%s, %s): not there", m ? m->name : "?", s ? s : b); }; lasterr(ERROR_PROC_NOT_FOUND); } RET(a);
 }
 static void modname(CPU *c, int wide)
 {

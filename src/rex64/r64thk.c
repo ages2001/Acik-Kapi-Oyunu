@@ -149,6 +149,7 @@ void generic(CPU *c, API *a)
         case 'z': v[n++] = (u32)(x >> 32) ? 0xFFFFFFFFu : (u32)x; break;
         case 'q': v[n++] = (u32)x; v[n++] = (u32)(x >> 32); break;
         case 'm': v[n++] = mod_h32(x); break;
+        case 'M': v[n++] = x ? mod_h32(x) : 0; break;
         case 'W': v[n++] = cb_make(x, 'W'); break;
         case 'F': v[n++] = cb_make(x, *++s - '0'); break;
         case 'H': if (!x) { v[n++] = 0; break; } tmp[no] = h32(*(u64*)h32(x)); o[no].f = 0; o[no].how = '='; o[no].at64 = h32(x); o[no].at32 = (u8*)&tmp[no]; v[n++] = (u32)&tmp[no]; no++; break;
@@ -164,7 +165,7 @@ void generic(CPU *c, API *a)
         default: die("%s: %c in its description", a->name, *s);
         }
     }
-    if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); trace("%s)", b); }
+    if (r64_trace > 1) { char b[300]; int j = fmt(b, 300, "%s(", a->name); for (k = 0; k < n; k++) j += fmt(b + j, 300 - j, k ? ", %x" : "%x", v[k]); { u32 z = 0; WCHAR *w = (WCHAR*)v[0]; char *q = (char*)w; k = xlen(a->name); if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'W' && !IsBadReadPtr(w, 4)) { while (z < 160 && !IsBadReadPtr(w + z, 2) && w[z] >= 32) z++; if (z > 1 && !w[z]) { trace("%s) \"%S\"", b, w); b[0] = 0; } } else if (n && a->sig[0] == 'p' && v[0] > 0xffff && a->name[k - 1] == 'A' && !IsBadReadPtr(q, 2)) { while (z < 160 && !IsBadReadPtr(q + z, 1) && (u8)q[z] >= 32) z++; if (z > 1 && !q[z]) { trace("%s) \"%s\"", b, q); b[0] = 0; } } if (b[0]) trace("%s)", b); } }
     while (*s && *s != '>') s++;
     SetLastError(TEB64(t, 0x68, u32));
     r = call32(a->proc, v, n);

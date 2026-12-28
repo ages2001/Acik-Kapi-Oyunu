@@ -201,7 +201,7 @@ static void run(THR *t, u64 *ret)
             if (fault(t, c)) break;
             if (r64_host && (c->code == 0xC0000096u || (c->code == 0xC0000005u && c->info[1] == ~0ull)) && priv_fast(c)) break;
             if (!r64_host || c->code != 0xC0000005u || r64_trace > 1) trace("fault %x at %I, %d %I (rsp %I)", c->code, c->rip, (u32)c->info[0], c->info[1], c->r[RSP]);
-            if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); }
+            if (r64_trace && !r64_host) { MOD *m = mod_byaddr(c->rip); if (m) trace("  in %s + %x", m->name, (u32)(c->rip - m->base)); { u32 i, n = 0, sp = h32(c->r[RSP]); for (i = 0; i < 400 && n < 8 && !IsBadReadPtr((void*)(sp + 8 * i), 8); i++) { u64 v = *(u64*)(sp + 8 * i); if ((m = mod_byaddr(v)) != 0 && v - m->base > 0x1000) { trace("  [%x] %s + %x", 8 * i, m->name, (u32)(v - m->base)); n++; } } } }
             raise64(c, c->code, 0, c->code == 0xC0000005u || c->code == 0xC0000006u ? 2 : c->code == 0x80000003u || c->code == 0xC0000409u ? 1 : 0, c->info[0], c->info[1]);
             break;
         }

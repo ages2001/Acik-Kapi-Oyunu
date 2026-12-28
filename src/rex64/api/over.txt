@@ -2,7 +2,7 @@
 ; by the Retro Driver Consortium (initial development: ages2001)
 ; [DLL]  then  NAME ARGUMENTS  (letters as in tools/mk64api.py) and:
 ;   Fn  function of the program with n arguments, called by Windows (n = 0 - 9)      W  window procedure
-;   {<S} {>S} {=S}  pointer to a structure S that goes in, comes out, both           m  module handle   >m  such a result
+;   {<S} {>S} {=S}  pointer to a structure S that goes in, comes out, both           m  module handle (0: the program)   M  the same, 0 stays 0 (what belongs to Windows itself)   >m  such a result
 ;   !  the function is not offered yet (GetProcAddress says no)
 ; $S fields: d w b q  4 2 1 8 bytes; p pointer or handle; s number of the size of a pointer; h module handle; c the size of the
 ;   structure itself; Fn W as above; Bnnn; nnn bytes
@@ -267,28 +267,28 @@ RegisterClassA {<WNDCLASS}
 RegisterClassW {<WNDCLASS}
 RegisterClassExA {<WNDCLASSEX}
 RegisterClassExW {<WNDCLASSEX}
-GetClassInfoA mp{>WNDCLASS}
-GetClassInfoW mp{>WNDCLASS}
-GetClassInfoExA mp{=WNDCLASSEX}
-GetClassInfoExW mp{=WNDCLASSEX}
+GetClassInfoA Mp{>WNDCLASS}
+GetClassInfoW Mp{>WNDCLASS}
+GetClassInfoExA Mp{=WNDCLASSEX}
+GetClassInfoExW Mp{=WNDCLASSEX}
 UnregisterClassA pm
 UnregisterClassW pm
 CreateWindowExA lpplllllllml
 CreateWindowExW lpplllllllml
-LoadIconA mp
-LoadIconW mp
-LoadCursorA mp
-LoadCursorW mp
-LoadBitmapA mp
-LoadBitmapW mp
+LoadIconA Mp
+LoadIconW Mp
+LoadCursorA Mp
+LoadCursorW Mp
+LoadBitmapA Mp
+LoadBitmapW Mp
 LoadMenuA mp
 LoadMenuW mp
 LoadAcceleratorsA mp
 LoadAcceleratorsW mp
 LoadStringA mlpl
 LoadStringW mlpl
-LoadImageA mpllll
-LoadImageW mpllll
+LoadImageA Mpllll
+LoadImageW Mpllll
 DialogBoxParamA mplWl
 DialogBoxParamW mplWl
 CreateDialogParamA mplWl
