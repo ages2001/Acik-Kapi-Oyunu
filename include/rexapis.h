@@ -1245,6 +1245,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetMapMode",
     /* batch 450: VerifyConsoleIoHandle (Windows 95 has none) */
     "VerifyConsoleIoHandle",
+    /* batch 27: GetMapMode beside a world transform on 9x */
+    "GetMapMode",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

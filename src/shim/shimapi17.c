@@ -2518,7 +2518,9 @@ int rexsh_region_kind(HDC dc, int t)
 #define C3(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); InterlockedIncrement(&g_dcgen); return r; }
 #define C4(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A, A))f)(dc, a, b, c); InterlockedIncrement(&g_dcgen); return r; }
 #define C5(name) REXAPI A WINAPI rex_##name(HDC dc, A a, A b, A c, A e) { A r; REAL17(f, "GDI32.DLL", #name) r = ((A (WINAPI *)(HDC, A, A, A, A))f)(dc, a, b, c, e); InterlockedIncrement(&g_dcgen); return KIND17(dc, r); }
-C2(SetMapMode)
+int rexsh_mapmode9x(HDC dc, int mode, int *old);                    /* shimapi27.c: beside a world transform */
+REXAPI int WINAPI rex_SetMapMode(HDC dc, int mode)
+{ int r, old; if (rexsh_mapmode9x(dc, mode, &old)) return old; r = (SetMapMode)(dc, mode); InterlockedIncrement(&g_dcgen); return r; }
 C4(SetWindowOrgEx)
 C4(SetViewportOrgEx)
 C4(OffsetWindowOrgEx)

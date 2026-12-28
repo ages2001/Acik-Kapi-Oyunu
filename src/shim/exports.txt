@@ -5747,6 +5747,8 @@ ConvertIpv4MaskToLength                  rex_ConvertIpv4MaskToLength
 GetMapMode                               rex_GetMapMode
 # shimapi450.c: VerifyConsoleIoHandle (Windows 95 has none)
 VerifyConsoleIoHandle                    rex_VerifyConsoleIoHandle
+# shimapi27.c: GetMapMode beside a world transform on 9x
+GetMapMode                               rex_GetMapMode
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
