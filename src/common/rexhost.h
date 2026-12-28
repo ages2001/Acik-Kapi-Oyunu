@@ -923,6 +923,8 @@ static int rexh_joy(const char *fn)
 static int rexh_filedlg(const char *fn)
 {
     DWORD v = GetVersion();
+    if (LOBYTE(LOWORD(v)) == 4 && (!(v & 0x80000000UL) || HIBYTE(LOWORD(v)) < 90))       /* NT 4.0, 95, 98: the structure of Windows 2000 (9x: its wide ones are REXUNI's) */
+        return !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameA") || (!(v & 0x80000000UL) && (!rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameW")));
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
     return !rexl_ncmp(fn, "CommDlgExtendedError") || !rexl_ncmp(fn, "GetOpenFileNameW") || !rexl_ncmp(fn, "GetOpenFileNameA") || !rexl_ncmp(fn, "GetSaveFileNameW") || !rexl_ncmp(fn, "GetSaveFileNameA");
 }
