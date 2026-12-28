@@ -52,9 +52,9 @@ EXP BOOL WINAPI TlsFree(DWORD i) { if (i >= 1088) { SetLastError(ERROR_INVALID_P
 EXP LPVOID WINAPI TlsGetValue(DWORD i) { u64 *p = slot(i, 0); SetLastError(i < 1088 ? 0 : ERROR_INVALID_PARAMETER); return p ? (void*)*p : 0; }
 EXP LPVOID WINAPI TlsGetValue2(DWORD i) { u64 *p = slot(i, 0); return p ? (void*)*p : 0; }
 EXP BOOL WINAPI TlsSetValue(DWORD i, LPVOID v) { u64 *p = slot(i, 1); if (!p) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } *p = (u64)v; return 1; }
-static PFLS_CALLBACK_FUNCTION fls_cb[1088];
-EXP DWORD WINAPI FlsAlloc(PFLS_CALLBACK_FUNCTION f) { DWORD i = TlsAlloc(); if (i != TLS_OUT_OF_INDEXES) fls_cb[i] = f; return i; }
-EXP BOOL WINAPI FlsFree(DWORD i) { if (i < 1088) { void *v = TlsGetValue(i); if (fls_cb[i] && v) fls_cb[i](v); fls_cb[i] = 0; } return TlsFree(i); }
+static PFLS_CALLBACK_FUNCTION fls_cb[1088]; static u8 fls_is[1088];
+EXP DWORD WINAPI FlsAlloc(PFLS_CALLBACK_FUNCTION f) { DWORD i = TlsAlloc(); if (i != TLS_OUT_OF_INDEXES) { fls_cb[i] = f; fls_is[i] = 1; } return i; }
+EXP BOOL WINAPI FlsFree(DWORD i) { if (i < 1088) { void *v = TlsGetValue(i); if (fls_cb[i] && v) fls_cb[i](v); fls_cb[i] = 0; fls_is[i] = 0; } return TlsFree(i); }
 EXP PVOID WINAPI FlsGetValue(DWORD i) { return TlsGetValue(i); }
 EXP PVOID WINAPI FlsGetValue2(DWORD i) { return TlsGetValue2(i); }
 EXP BOOL WINAPI FlsSetValue(DWORD i, PVOID v) { return TlsSetValue(i, v); }
@@ -141,4 +141,6 @@ EXP BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES a, L
 }
 #include "heap.c"
 #include "strings.c"
-BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) { InitializeCriticalSectionAndSpinCount(&tcs, 0); InitializeCriticalSectionAndSpinCount(&hcs, 0); } if (why == 3) fls_end(); return 1; }
+#include "tpool.c"
+#include "fiber.c"
+BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) { InitializeCriticalSectionAndSpinCount(&tcs, 0); InitializeCriticalSectionAndSpinCount(&hcs, 0); InitializeCriticalSectionAndSpinCount(&tp, 0); } if (why == 3) fls_end(); return 1; }

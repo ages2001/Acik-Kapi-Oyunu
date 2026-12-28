@@ -384,6 +384,8 @@ static int ldr_lacks(const char *dll, const char *fn, void *ctx)
      * and got Internet Explorer 4's library from the registry (measured: Java 8's set-up ended in MSHTML) */
     if (ex && (!rex_stricmp(fn, "LoadRegTypeLib") || !strcmp(fn, "#162")) && (!rex_stricmp(dll, "OLEAUT32.DLL") || !rex_stricmp(dll, "RXOLEAUT.DLL")) && rexfix("LoadRegTypeLib")) return 1;
     if (!ex) return rexh_lacks(dll, fn, ctx);
+    /* a prepared copy of the system's OLEAUT32 beside it loads pictures as the system's does (shimapi77.c; the pages of set-ups by Windows Installer on NT 3.51) */
+    if (rexh_pic(fn) && !rex_stricmp(dll, "OLEAUT32.DLL")) return 1;
     if (!rexpe_export_find(ex, fn, &fwd)) return 1;
     return fwd ? fwd_lacks(fwd, ctx) : 0;
 }

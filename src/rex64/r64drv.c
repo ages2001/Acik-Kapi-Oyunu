@@ -69,7 +69,7 @@ static LONG __stdcall h_term(HANDLE p, u32 code)                 /* (REX64_LEVEL
 /* New memory: nothing old may be known there.  Measured with Firefox on XP: 0F5000h bytes of a DIB section had gone with DeleteObject (the kernel's
  * work, no call of NTDLL), the allocator got the address, x64 code wrote to the old pages and later found the new ones empty. */
 typedef LONG (__stdcall *F6)(HANDLE, void**, u32, u32*, u32, u32); typedef LONG (__stdcall *F10)(HANDLE, HANDLE, void**, u32, u32, void*, u32*, u32, u32, u32);
-static LONG __stdcall h_alloc(HANDLE p, void **b, u32 z, u32 *n, u32 t, u32 w) { LONG r = ((F6)tramp[5])(p, b, z, n, t, w); if (p == (HANDLE)-1 && r >= 0 && (t & MEM_RESERVE)) drv_forget((u32)*b, *n); return r; }
+static LONG __stdcall h_alloc(HANDLE p, void **b, u32 z, u32 *n, u32 t, u32 w) { LONG r = ((F6)tramp[5])(p, b, z, n, t, w); if (p == (HANDLE)-1 && r >= 0 && ((t & MEM_RESERVE) || !(w & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))) drv_forget((u32)*b, *n); return r; }
 static LONG __stdcall h_map(HANDLE s, HANDLE p, void **b, u32 z, u32 c, void *o, u32 *n, u32 i, u32 t, u32 w) { LONG r = ((F10)tramp[6])(s, p, b, z, c, o, n, i, t, w); if (p == (HANDLE)-1 && r >= 0) drv_forget((u32)*b, *n); return r; }
 /* the whole piece an address is in goes or has come without NTDLL (r64usr.c: pictures) */
 void drv_gone(u32 a) { MEMORY_BASIC_INFORMATION m; if (r64_direct && a && VirtualQuery((void*)a, &m, sizeof m) && m.AllocationBase) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase)); }

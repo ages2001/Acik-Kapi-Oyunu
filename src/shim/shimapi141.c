@@ -205,11 +205,13 @@ static BYTE *item141(UINT f, LPCVOID p, const DWORD *dw)
     }
     return NULL;
 }
+void rexsh_sys_stale(void);                               /* shimapi50.c */
 REXAPI void WINAPI rex_SHChangeNotify(LONG ev, UINT f, LPCVOID a, LPCVOID b)
 {
     typedef void (WINAPI *P)(LONG, UINT, LPCVOID, LPCVOID);
     P h = (P)SH141("SHChangeNotify"); BYTE *ia, *ib = NULL; DWORD dw[2];
     if (h) { h(ev, f, a, b); return; }
+    if (ev & 0x08000000L /* SHCNE_ASSOCCHANGED */) rexsh_sys_stale();
     if (!g_reg141) return;
     dw[0] = (DWORD)(ULONG_PTR)a; dw[1] = (DWORD)(ULONG_PTR)b;
     ia = item141(f, a, dw);

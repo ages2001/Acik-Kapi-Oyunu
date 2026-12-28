@@ -196,5 +196,9 @@ alftst comctl32.lib user32.lib gdi32.lib
 cmdtst user32.lib gdi32.lib
 stdinh
 rmfind
+gptabt user32.lib gdi32.lib
+trsib
 waitall
 sectext user32.lib gdi32.lib
+recommit
+scrtst ole32.lib uuid.lib

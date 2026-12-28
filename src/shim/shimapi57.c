@@ -68,6 +68,7 @@ typedef struct RQ57 {
     struct RQ57 *next; HANDLE h; int kind, cancel; DWORD tid;                  /* cancel: 1 meant, 2 hit by the way */
     void *in, *out; DWORD nin, nout, code; LPOVERLAPPED ov; void *port; ULONG_PTR key;
     HANDLE told; volatile LONG *pst; DWORD *pn;                                /* somebody waits for its beginning */
+    DWORD piece, all; IO57 io;                                                 /* a large transfer past the cache that is done in pieces: their size, what is done, the piece's own result */
 } RQ57;
 static RQ57 *g_q, *g_qt, *g_run;                                               /* to be begun, in order; begun */
 static CRITICAL_SECTION g_cs57; static LONG g_i57; static HANDLE g_wake57; static volatile LONG g_up57;
@@ -96,7 +97,26 @@ static void aborted57(RQ57 *r)
     if (ev) SetEvent(ev);
     packet57(r, CANCELLED57, 0);
 }
-static void begin57(RQ57 *r);
+static void begin57(RQ57 *r); static int g_later57;                            /* some wait for the end of others */
+/* A transfer past the cache has its whole buffer locked in memory, and Windows NT 3.1 has a limit for that of about a
+ * megabyte at a time for all of them together (ERROR_INVALID_USER_BUFFER; DiskSpd, CrystalDiskMark's "SEQ1M", has eight such on
+ * their way).  Later systems take them: such a one goes on in pieces, one behind the other, and is one packet all the same. */
+static DWORD total57(const RQ57 *r) { return r->kind == IO_READ ? r->nout : r->nin; }
+static DWORD size57(const RQ57 *r) { DWORD n = total57(r) - r->all; return n > r->piece ? r->piece : n; }
+static int smaller57(RQ57 *r, LONG st)                                                                               /* 1: try it again with r->piece */
+{
+    if ((r->kind != IO_READ && r->kind != IO_WRITE) || (st != (LONG)0xC00000E8L && st != (LONG)0xC000009AL && st != (LONG)0xC00000A1L && st != (LONG)0xC0000017L)) return 0;
+    if (total57(r) <= 0x10000UL || r->ov->OffsetHigh == 0xFFFFFFFFUL || r->piece == 0x10000UL) return 0;
+    r->piece = r->piece ? r->piece / 2 : 0x40000UL; if (r->piece < 0x10000UL) r->piece = 0x10000UL;
+    return 1;
+}
+static void whole57(RQ57 *r, LONG st)                                                                                /* the last piece is there; outside of the lock */
+{
+    HANDLE ev = r->ov->hEvent; DWORD n = r->all;
+    r->ov->InternalHigh = n; r->ov->Internal = (DWORD)st;
+    if (ev) SetEvent(ev);
+    packet57(r, st, n);
+}
 /* the completion routine: runs in the thread below, in its alertable wait */
 static void NTAPI done57(void *ctx, IO57 *io, ULONG res)
 {
@@ -105,6 +125,15 @@ static void NTAPI done57(void *ctx, IO57 *io, ULONG res)
     lock57();
     for (p = &g_run; *p; p = &(*p)->next) if (*p == r) { *p = r->next; break; }
     if (st == CANCELLED57 && r->cancel == 2) { r->cancel = 0; begin57(r); unlock57(); return; }
+    if (r->piece) {
+        DWORD k = size57(r);
+        if (st >= 0) r->all += n;
+        if (st >= 0 && n == k && r->all < total57(r)) { begin57(r); unlock57(); return; }
+        if (st == (LONG)0xC0000011L /* the end of the file */ && r->all) st = 0;
+        unlock57();
+        whole57(r, st);
+        return;
+    }
     unlock57();
     packet57(r, st, n);
 }
@@ -114,12 +143,26 @@ static void begin57(RQ57 *r)                                                    
     off.LowPart = r->ov->Offset; off.HighPart = (LONG)r->ov->OffsetHigh;
     r->ov->Internal = PENDING57; r->ov->InternalHigh = 0;
     r->next = g_run; g_run = r;
-    switch (r->kind) {
+again:
+    if (r->piece) {
+        DWORD k = size57(r);
+        off.LowPart = r->ov->Offset + r->all; off.HighPart = (LONG)r->ov->OffsetHigh + (off.LowPart < r->ov->Offset);
+        st = r->kind == IO_READ ? g_read(r->h, NULL, done57, r, &r->io, (BYTE *)r->out + r->all, k, &off, NULL) : g_write(r->h, NULL, done57, r, &r->io, (BYTE *)r->in + r->all, k, &off, NULL);
+    } else switch (r->kind) {
     case IO_READ: st = g_read(r->h, ev, done57, r, io, r->out, r->nout, &off, NULL); break;
     case IO_WRITE: st = g_write(r->h, ev, done57, r, io, r->in, r->nin, &off, NULL); break;
     case IO_LISTEN: st = g_fs(r->h, ev, done57, r, io, 0x110008UL /* FSCTL_PIPE_LISTEN */, NULL, 0, NULL, 0); break;
     case IO_FS: st = g_fs(r->h, ev, done57, r, io, r->code, r->in, r->nin, r->out, r->nout); break;
     case IO_DEV: st = g_dev(r->h, ev, done57, r, io, r->code, r->in, r->nin, r->out, r->nout); break;
+    }
+    if (BAD57(st) && smaller57(r, st)) { r->ov->Internal = PENDING57; goto again; }
+    if (BAD57(st) && r->piece) {                                               /* (with 64 KB, too: as many are on their way as the system takes - this one waits for its turn) */
+        RQ57 *o; for (o = g_run; o; o = o->next) if (o != r) break;
+        g_run = r->next;
+        if (o && (st == (LONG)0xC00000E8L || st == (LONG)0xC000009AL || st == (LONG)0xC00000A1L || st == (LONG)0xC0000017L)) { put57(r); g_later57 = 1; return; }
+        if (st == (LONG)0xC0000011L && r->all) st = 0;
+        whole57(r, st);
+        return;
     }
     if (r->told) {
         HANDLE t = r->told; int bad = BAD57(st);
@@ -138,8 +181,8 @@ static DWORD WINAPI thread57(LPVOID arg)
     (void)arg;
     for (;;) {
         RQ57 *r;
-        lock57();
-        while ((r = g_q) != NULL) {
+        lock57(); g_later57 = 0;
+        while (!g_later57 && (r = g_q) != NULL) {
             g_q = r->next; if (!g_q) g_qt = NULL;
             if (r->kind != IO_CANCEL) begin57(r);                              /* in the lock: CloseHandle waits, so the handle is the one meant */
             else { IO57 io; HANDLE h = r->h; unlock57(); HeapFree(GetProcessHeap(), 0, r); g_can(h, &io); lock57(); }

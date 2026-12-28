@@ -104,7 +104,9 @@ FARPROC WINAPI rn_GetProcAddress(HMODULE m, LPCSTR name)
 
 /* ---- parts of Windows the modules ask for that are not here --------------------- */
 /* proxy auto-configuration scripts (jsproxy.dll): no script engine */
+#ifndef _WIN64                                  /* (64 bits: names say nothing of the arguments; wininet's own of this name refuses, too) */
 BOOL WINAPI InternetInitializeAutoProxyDll(DWORD v, LPSTR file, LPSTR mime, void *cb, void *buf) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+#endif
 BOOL WINAPI InternetDeInitializeAutoProxyDll(LPSTR mime, DWORD res) { return TRUE; }
 BOOL WINAPI InternetGetProxyInfo(LPCSTR url, DWORD urllen, LPSTR host, DWORD hostlen, LPSTR *proxy, LPDWORD proxylen) { SetLastError(ERROR_CAN_NOT_COMPLETE); return FALSE; }
 /* ActiveX installation from cabinets (advpack.dll) */
@@ -171,6 +173,9 @@ BOOL WINAPI DllMainCRTStartup(HINSTANCE inst, DWORD why, LPVOID r)
         else g_file[0] = 0;
         for (i = 0; i < NMOD; i++)
             if (!g_main[i](inst, why, r)) { rn_dbg_printf(3, "main", "attach", "module %d failed\n", i); ok = FALSE; break; }
+#ifdef _WIN64
+        { static BYTE w[600]; extern int WINAPI WSAStartup(WORD, void *); WSAStartup(0x202, w); }      /* names are looked up with it; for 32-bit programs REXSHIM starts Winsock (shimapi182.c) */
+#endif
         return ok;
     }
     for (i = NMOD - 1; i >= 0; i--) g_main[i](inst, why, r);

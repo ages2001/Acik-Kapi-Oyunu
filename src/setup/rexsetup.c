@@ -46,6 +46,66 @@ static int   g_silent = 0;      /* /S: no UI; optional packs are skipped  */
 static void logline(const char *kind, const char *val)
 { if (g_log) { fprintf(g_log, "%s %s\n", kind, val); fflush(g_log); } }
 
+/* An update writes a new log, and what only the older one knew was forgotten (measured on NT 3.51, 28 Dec 2026: SHLWAPI.DLL and
+ * DBGHELP.DLL that the first Setup had put beside REXLDR stayed after "Remove", and Paintbrush did not get .MSP back, because
+ * the second Setup had found RetroExtender there).  So at the end the older log's lines come in: files, folders and shortcuts
+ * that are still there, keys and font names, and who had a file name extension BEFORE RetroExtender. */
+static char *g_oldlog;
+static char *log_text(const char *path)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n, got = 0; char *t;
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    n = GetFileSize(h, NULL);
+    t = n < 0x400000UL ? (char *)malloc(n + 1) : NULL;
+    if (t) { if (!ReadFile(h, t, n, &got, NULL)) got = 0; t[got] = 0; }
+    CloseHandle(h);
+    return t;
+}
+/* the line at p: its length, *next the one after it */
+static int log_line(const char *p, const char **next)
+{
+    int n = 0, k;
+    while (p[n] && p[n] != '\r' && p[n] != '\n') n++;
+    for (k = n; p[k] == '\r' || p[k] == '\n'; k++) ;
+    *next = p + k;
+    return n;
+}
+/* the line of t that is the same as l in its first n letters and ends there or, with bar, goes on with '|' */
+static const char *log_find(const char *t, const char *l, int n, int bar)
+{
+    const char *nx; int k;
+    for (; t && *t; t = nx) { k = log_line(t, &nx); if ((bar ? k > n && t[n] == '|' : k == n) && !rexl_strnicmp(t, l, n)) return t; }
+    return NULL;
+}
+static int log_key(const char *l, int n)                      /* the length up to the first '|' */
+{ int k; for (k = 0; k < n && l[k] != '|'; k++) ; return k; }
+static int log_is(const char *l, const char *kind) { int n = lstrlenA(kind); return !rexl_strnicmp(l, kind, n) && l[n] == ' '; }
+static void close_log(const char *path)
+{
+    static const char *const keep[] = { "FILE", "DIR", "LNK", "STDKEY", "FONTSUB" }; char *neu, f[MAX_PATH]; const char *p, *nx, *q, *q2; FILE *o; int n, i;
+    if (g_log) fclose(g_log);
+    g_log = NULL;
+    if (!g_oldlog) return;
+    neu = log_text(path); o = neu ? fopen(path, "wb") : NULL;
+    if (o) {
+        for (p = neu; *p; p = nx) {
+            n = log_line(p, &nx); if (!n) continue;
+            q = log_is(p, "ASSOC") || log_is(p, "INIEXT") ? log_find(g_oldlog, p, log_key(p, n), 1) : NULL;
+            if (q) { i = log_line(q, &q2); fprintf(o, "%.*s\n", i, q); } else fprintf(o, "%.*s\n", n, p);
+        }
+        for (p = g_oldlog; *p; p = nx) {
+            n = log_line(p, &nx); if (!n) continue;
+            if (log_is(p, "ASSOC") || log_is(p, "INIEXT")) { if (!log_find(neu, p, log_key(p, n), 1)) fprintf(o, "%.*s\n", n, p); continue; }
+            for (i = 0; i < 5 && !log_is(p, keep[i]); i++) ;
+            if (i == 5 || log_find(neu, p, n, 0)) continue;
+            if (i < 3) { int k = lstrlenA(keep[i]) + 1; if (n - k >= MAX_PATH) continue; rexl_strcpyn(f, p + k, n - k + 1); if (GetFileAttributesA(f) == 0xFFFFFFFFUL) continue; }
+            fprintf(o, "%.*s\n", n, p);
+        }
+        fclose(o);
+    }
+    free(neu); free(g_oldlog); g_oldlog = NULL;
+}
+
 /* What is going on (rexprog.h).  g_work: the amount of the stage, g_done of it. */
 static char g_what[64];                  /* the package's name */
 static long g_work, g_done, g_npe;
@@ -1464,6 +1524,8 @@ again:
         CreateDirectoryA(instdir, NULL);
     }
     rex_path_join(instdir, UNINST_LOG, logpath, MAX_PATH);
+    g_oldlog = log_text(logpath);
+    if (g_oldlog) { char nm[300]; wsprintfA(nm, "NAME %.250s", name); if (!log_find(g_oldlog, nm, lstrlenA(nm), 0)) { free(g_oldlog); g_oldlog = NULL; } }      /* (another package's) */
     g_log = fopen(logpath, "wb");
     fprintf(g_log ? g_log : stderr, "; RetroExtender uninstall log for %s\n", name);
     logline("NAME", name);
@@ -1485,7 +1547,7 @@ again:
         if (g_cancel) {
             wsprintfA(buf, "%s is not completely installed. Start this Setup again when the file is no longer in use.", name);
             err(buf);
-            if (g_log) fclose(g_log);
+            close_log(logpath);
             rex_ini_free(pkg);
             return 7;
         }
@@ -1500,7 +1562,7 @@ again:
             if (nf < 0) {
                 err("The package payload (PAYLOAD.RXA) could not be unpacked; "
                     "the disk may be full.");
-                if (g_log) fclose(g_log);
+                close_log(logpath);
                 rex_ini_free(pkg);
                 return 5;
             }
@@ -1870,7 +1932,7 @@ bind:
         }
     }
 
-    if (g_log) fclose(g_log);
+    close_log(logpath);
     rex_ini_free(pkg);
 
     wsprintfA(buf, "%s was installed to:\n%s\n\nHost: %s%s%s", name, instdir,

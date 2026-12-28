@@ -15,8 +15,11 @@
  *       - a file without a path may be in <windows>\Fonts, the system
  *         directory or <windows>\SYSTEM.
  *     rexdw_system_font_paths() returns the TrueType/OpenType files of all
- *     of these, plus the REXFONTS folder beside REXDW.DLL on hosts older
- *     than Windows 2000 (the same fonts REXSHIM gives GDI there).
+ *     of these, plus the fonts of RetroExtender's REXFONTS folder that
+ *     REXSHIM gives GDI there: all of them before Windows 2000, the
+ *     stand-ins for Segoe UI and its signs (REXUI*, REXSYM, SEG*) on
+ *     2000 and XP.  The folder is beside REXDW.DLL, or some folders up
+ *     (REX64\SYSTEM64), or beside the loader (REX_LDR).
  *
  *  2. GetFontRealizationInfo / GetFontFileInfo / GetFontFileData.  These
  *     undocumented gdi32 functions (Vista and later) tell dwrite which font
@@ -194,6 +197,29 @@ static DWORD host_version(void)
     return hv ? hv() : GetVersion();
 }
 
+static int begins(const char *s, const char *t) { while (*t) { char c = *s++; if (c >= 'a' && c <= 'z') c -= 32; if (c != *t++) return 0; } return 1; }
+static int rex_fontdir(char *dir)                              /* RetroExtender's REXFONTS folder, with \ at the end */
+{
+    int n, up;
+
+    n = (int)GetModuleFileNameA((HMODULE)&__ImageBase, dir, MAX_PATH - 24);
+    for (up = 0; up < 3 && n > 0; up++) {
+        while (n > 0 && dir[n - 1] != '\\') n--;
+        if (n <= 0) break;
+        strcpy(dir + n, "REXFONTS");
+        if (GetFileAttributesA(dir) != 0xFFFFFFFFUL) { strcat(dir, "\\"); return 1; }
+        dir[--n] = 0;
+    }
+    n = (int)GetEnvironmentVariableA("REX_LDR", dir, MAX_PATH - 24);
+    if (n <= 0 || n >= MAX_PATH - 24) return 0;
+    while (n > 0 && dir[n - 1] != '\\') n--;
+    if (n <= 0) return 0;
+    strcpy(dir + n, "REXFONTS");
+    if (GetFileAttributesA(dir) == 0xFFFFFFFFUL) return 0;
+    strcat(dir, "\\");
+    return 1;
+}
+
 HRESULT rexdw_system_font_paths(WCHAR ***ret, unsigned int *ret_count)
 {
     struct pathlist l; int i; DWORD v = host_version();
@@ -212,17 +238,14 @@ HRESULT rexdw_system_font_paths(WCHAR ***ret, unsigned int *ret_count)
         }
         RegCloseKey(k);
     }
-    /* REXFONTS beside this DLL: only where REXSHIM also adds them to GDI */
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5) {
-        char dir[MAX_PATH], pat[MAX_PATH], path[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE f; int n;
-        n = (int)GetModuleFileNameA((HMODULE)&__ImageBase, dir, MAX_PATH - 24);
-        while (n > 0 && dir[n - 1] != '\\') n--;
-        if (n > 0) {
-            dir[n] = 0; strcat(dir, "REXFONTS\\");
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) {
+        char dir[MAX_PATH], pat[MAX_PATH], path[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE f; int few = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5;
+        if (rex_fontdir(dir)) {
             strcpy(pat, dir); strcat(pat, "*.TTF");
             f = FindFirstFileA(pat, &fd);
             if (f != INVALID_HANDLE_VALUE) {
                 do {
+                    if (few && !begins(fd.cFileName, "REXUI") && !begins(fd.cFileName, "REXSY") && !begins(fd.cFileName, "SEG")) continue;
                     if (strlen(dir) + strlen(fd.cFileName) < MAX_PATH) {
                         strcpy(path, dir); strcat(path, fd.cFileName);
                         add_path(&l, path);

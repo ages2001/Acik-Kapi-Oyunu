@@ -19,3 +19,4 @@ x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/NT64.EXE nt64.c -lole32 -luser32 -lkernel32 -luuid -lgcc
 python3 -I mkbad.py $O/HELLO64.EXE $O/BAD                       # damaged files that have to be refused
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/PAGE64.EXE page64.c -luser32 -lkernel32 -lgcc
+x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/TP64.EXE tp64.c -lwinmm -ladvapi32 -luser32 -lkernel32 -lgcc
