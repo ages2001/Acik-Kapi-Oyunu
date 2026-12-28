@@ -126,11 +126,19 @@ int api_there(API *a)
     if (r64_trace) { MEMORY_BASIC_INFORMATION m; char p[MAX_PATH]; u32 k; if (VirtualQuery(a->proc, &m, sizeof m) && GetModuleFileNameA(m.AllocationBase, p, MAX_PATH)) { for (k = xlen(p); k && p[k - 1] != '\\'; k--) ; if ((p[k] | 32) == 'r') trace("%s!%s is %s's", f, a->name, p + k); } }
     return 1;
 }
+/* "not there" in the language of the function: an error number, a status or an HRESULT where 0 would say that all went well */
+static u32 refusal(API *a)
+{
+    const char *d = r64_dlls[a->dll], *n = a->name; if (!xicmp(d, "IPHLPAPI.DLL") || !xicmp(d, "MPR.DLL") || !xicmp(d, "TDH.DLL")) return !xcmp(n, "Icmp", 4) ? 0 : ERROR_CALL_NOT_IMPLEMENTED;
+    if (!xicmp(d, "GDIPLUS.DLL")) return 6; if (!xicmp(d, "OLEACC.DLL") || !xicmp(d, "DWMAPI.DLL") || !xicmp(d, "UXTHEME.DLL")) return 0x80004001u; if (!xicmp(d, "SETUPAPI.DLL")) return !xcmp(n, "CM_", 3) ? 0x20 : 0;
+    if (!xicmp(d, "NTDLL.DLL") && (n[0] == 'N' || n[0] == 'Z') && (n[1] == 't' || n[1] == 'w')) return 0xC0000002u; if (!xicmp(d, "ADVAPI32.DLL") && !xcmp(n, "Reg", 3) && n[3] >= 'A' && n[3] <= 'Z' && xcmp(n, "RegisterEv", 10) && xcmp(n, "RegisterSe", 10)) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!xicmp(d, "SHELL32.DLL") && (!xcmp(n, "SHCreate", 8) || !xcmp(n, "SHGetKnown", 10) || !xcmp(n, "SHGetMalloc", 12) || !xcmp(n, "SHGetDesktopFolder", 19) || !xcmp(n, "SHBind", 6) || !xcmp(n, "SHParse", 7) || !xcmp(n, "DllGetClass", 11))) return 0x80004001u; return 0;
+}
 void generic(CPU *c, API *a)
 {
     u32 v[40]; int n = 0, i, k, no = 0; const char *s = a->sig; u64 x, r; THR *t = thr_cur(); u32 buf[400], used = 0, tmp[8];
     struct { const char *f; u32 at64; u8 *at32; char how; } o[8]; float ff; double fd;
-    if (!api_there(a)) { trace("%s: not there on this Windows", a->name); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; RET(0); return; }
+    if (!api_there(a)) { trace("%s: not there on this Windows", a->name); TEB64(t, 0x68, u32) = ERROR_CALL_NOT_IMPLEMENTED; { u32 e = refusal(a); if (e >> 31) RETS(e); else RET(e); } return; }
     for (i = 0; *s && *s != '>' && *s != '~'; s++, i++) {
         if (*s == '-') break;
         if (*s == 'f' || *s == 'd') { x = i < 4 ? c->x[i].q[0] : ARG(c, i); v[n++] = (u32)x; if (*s == 'd') v[n++] = (u32)(x >> 32); continue; }
