@@ -28,7 +28,7 @@
 #include "../common/rexlegacy.h"
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
-void rexsh_prepsys(const WCHAR *file);                         /* shimapi95.c */
+void rexsh_prepsys(const WCHAR *file); DWORD rexsh_prepsys_rc(const WCHAR *file);      /* shimapi95.c */
 static HANDLE volatile g_h159;                                 /* the one being written */
 static WCHAR g_sys159[MAX_PATH];                               /* ... its name, when it is a driver */
 
@@ -67,6 +67,34 @@ static void run159(void)
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { WaitForSingleObject(pi.hProcess, INFINITE); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
     rexsh_trace("a new Control Panel item: REXLDR /CPL", "", 0, 0);
     SetLastError(e);
+}
+/* A set-up is about to write over a driver that is there, to move it away or to delete it: Windows' own is kept once, as
+ * _REX\\<name>.WIN.  The new one may be a later Windows' driver that this one cannot load; then REXLDR /PREPSYS puts Windows'
+ * own back (rexsys.c, no_library). */
+void rexsh_sys_before(const WCHAR *p)
+{
+    WCHAR w[MAX_PATH]; int n, b; DWORD e = GetLastError();
+    if (!sys159(p) || GetFileAttributesW(p) == 0xFFFFFFFFUL || (n = lstrlenW(p)) > MAX_PATH - 8) { SetLastError(e); return; }
+    for (b = n; b > 0 && p[b - 1] != '\\' && p[b - 1] != '/'; b--) ;
+    memcpy(w, p, b * sizeof(WCHAR)); w[b] = '_'; w[b + 1] = 'R'; w[b + 2] = 'E'; w[b + 3] = 'X'; w[b + 4] = 0;
+    CreateDirectoryW(w, NULL); w[b + 4] = '\\'; lstrcpyW(w + b + 5, p + b);
+    if (GetFileAttributesW(w) == 0xFFFFFFFFUL) {                /* (prepared by RetroExtender: a program's, not Windows') */
+        n = lstrlenW(w); w[n - 3] = 'W'; w[n - 2] = 'I'; w[n - 1] = 'N';
+        if (CopyFileW(p, w, TRUE)) { char a[MAX_PATH]; WideCharToMultiByte(CP_ACP, 0, w, -1, a, MAX_PATH, NULL, NULL); a[MAX_PATH - 1] = 0; rexsh_trace("kernel driver: Windows' own is kept", a, 0, 0); }
+    }
+    SetLastError(e);
+}
+void rexsh_sys_before_a(const char *p)
+{
+    WCHAR w[MAX_PATH]; int n = p ? lstrlenA(p) : 0;
+    if (n > 4 && n < MAX_PATH && (p[n - 1] | 32) == 's' && (p[n - 2] | 32) == 'y' && MultiByteToWideChar(CP_ACP, 0, p, -1, w, MAX_PATH)) rexsh_sys_before(w);
+}
+/* p is to become the driver d when Windows starts next: prepared now.  0: it cannot be loaded here, d stays as it is */
+int rexsh_sys_later(const WCHAR *p, const WCHAR *d)
+{
+    if (!sys159(d) || rexsh_prepsys_rc(p) != 6) return 1;
+    rexsh_trace("kernel driver: not put in at the next start", "", 0, 0);
+    return 0;
 }
 /* p was copied or moved there */
 void rexsh_cpl_put(const WCHAR *p) { if (ours159(p)) run159(); else if (sys159(p)) rexsh_prepsys(p); }

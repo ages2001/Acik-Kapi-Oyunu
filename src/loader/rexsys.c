@@ -318,6 +318,7 @@ static int needs_realign(const SYSPE *p)
     DWORD fa = p->nt->OptionalHeader.FileAlignment, sa = p->nt->OptionalHeader.SectionAlignment;
     IMAGE_SECTION_HEADER *sh; int i;
     if ((GetVersion() & 0xFF) != 3) return 0;            /* NT 4.0 and later load such drivers */
+    if (p->nt->OptionalHeader.MajorOperatingSystemVersion == 3 && p->nt->OptionalHeader.MinorOperatingSystemVersion <= ((GetVersion() >> 8) & 0xFF)) return 0;     /* made for this Windows: its own */
     if ((fa & 0x1FF) || fa == 0 || sa < fa) return 1;
     /* a section with less file data than memory (zero-initialised data):
      * NT 3.1's loader leaves that tail as it finds it - measured with GPU-Z
@@ -504,7 +505,73 @@ static int rexk_running(const char *instdir)
     return ok;
 }
 
+static int prep_one(const char *instdir, const char *path);
+/* A driver can import another one's functions, and where that file is not there, the kernel of Windows NT 3.x stops the computer:
+ * "STOP: c0000034 Object Name not found", at every start from then on.  Measured: VMware 1.0's set-up puts Windows NT 4.0's
+ * CDAUDIO.SYS over the system's own on NT 3.51; it wants CLASS2.SYS, which came with NT 4.0.  1: such a driver; in the system's
+ * folder Windows' own is put back, if one was there (_REX\\<name>.WIN, shimapi159.c), and otherwise, on NT 3.x, the new one is
+ * taken away.  The set-up's file stays in _REX. */
+static int no_library(SYSPE *p, const char *path)
+{
+    IMAGE_IMPORT_DESCRIPTOR *d; char sys[MAX_PATH], f[MAX_PATH], dirp[MAX_PATH], bak[MAX_PATH], own[MAX_PATH], *fp = NULL; int n, m;
+    if (!p->nt->OptionalHeader.DataDirectory[1].VirtualAddress) return 0;
+    GetSystemDirectoryA(sys, MAX_PATH - 80);
+    for (d = (IMAGE_IMPORT_DESCRIPTOR *)rva_ptr(p, p->nt->OptionalHeader.DataDirectory[1].VirtualAddress, sizeof *d); d && d->Name; d++) {
+        const char *dn = (const char *)rva_ptr(p, d->Name, 1);
+        if (!dn) return 0;
+        if (lstrlenA(dn) > 60 || !lstrcmpiA(dn, "ntoskrnl.exe") || !lstrcmpiA(dn, "hal.dll") || !lstrcmpiA(dn, "REXK.SYS")) continue;
+        wsprintfA(f, "%s\\DRIVERS\\%s", sys, dn); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        wsprintfA(f, "%s\\%s", sys, dn); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        break;
+    }
+    if (!d || !d->Name) return 0;
+    rexsys_trace("PREPSYS: the driver needs another one that is not there", f, 0, 0);
+    if (!GetFullPathNameA(path, MAX_PATH - 8, dirp, &fp) || !fp) return 1;
+    wsprintfA(f, "%s\\DRIVERS\\", sys); m = (int)(fp - dirp);
+    lstrcpyA(own, dirp); own[m] = 0;
+    if (lstrcmpiA(own, f)) return 1;                                      /* not in the system's folder (yet) */
+    memcpy(bak, dirp, m); lstrcpyA(bak + m, "_REX"); CreateDirectoryA(bak, NULL);
+    lstrcatA(bak, "\\"); lstrcatA(bak, fp); lstrcpyA(own, bak); n = lstrlenA(own);
+    if (n < 4 || own[n - 4] != '.') return 1;
+    lstrcpyA(own + n - 3, "WIN"); lstrcpyA(bak + n - 3, "NEW");
+    SetFileAttributesA(path, FILE_ATTRIBUTE_NORMAL);
+    if (GetFileAttributesA(own) != 0xFFFFFFFFUL) {
+        CopyFileA(path, bak, FALSE);
+        if (CopyFileA(own, path, FALSE)) rexsys_trace("PREPSYS: Windows' own driver is back", path, 0, 0);
+        else rexsys_trace("PREPSYS: Windows' own driver could not be put back", path, GetLastError(), 0);
+    } else if ((GetVersion() & 0xFF) == 3 && CopyFileA(path, bak, FALSE) && DeleteFileA(path))
+        rexsys_trace("PREPSYS: taken away, the kernel would stop at it", path, 0, 0);
+    return 1;
+}
+/* A driver is there: is it the one that others wait for?  (A set-up copies its files in any order.) */
+static void waiting(const char *instdir)
+{
+    char dir[MAX_PATH], pat[MAX_PATH], from[MAX_PATH], to[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE h; static int busy;
+    GetSystemDirectoryA(dir, MAX_PATH - 80); lstrcatA(dir, "\\DRIVERS\\");
+    if (busy) return;
+    busy = 1;
+    lstrcpyA(pat, dir); lstrcatA(pat, "_REX\\*.NEW");
+    if ((h = FindFirstFileA(pat, &fd)) != INVALID_HANDLE_VALUE) {
+        do {
+            DWORD n; BYTE *b; SYSPE p; int still = 1, k = lstrlenA(fd.cFileName);
+            if (k > 60 || k < 5) continue;
+            wsprintfA(from, "%s_REX\\%s", dir, fd.cFileName);
+            if ((b = load_file(from, &n)) != NULL) { still = !open_pe(&p, b, n) || no_library(&p, from); HeapFree(GetProcessHeap(), 0, b); }
+            if (still) continue;
+            wsprintfA(to, "%s%s", dir, fd.cFileName); lstrcpyA(to + lstrlenA(to) - 3, "SYS");
+            if (CopyFileA(from, to, FALSE) && DeleteFileA(from)) { rexsys_trace("PREPSYS: what the driver needs is there now", to, 0, 0); prep_one(instdir, to); }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    busy = 0;
+}
 int rexsys_prep(const char *instdir, const char *path)
+{
+    int r = prep_one(instdir, path);
+    if (r != 6) waiting(instdir);
+    return r;
+}
+static int prep_one(const char *instdir, const char *path)
 {
     char sys[MAX_PATH], kpath[MAX_PATH], hpath[MAX_PATH], npath[MAX_PATH], miss[200];
     BYTE *b; DWORD n, dir; SYSPE p; EXPSET k, h, nd; IMAGE_IMPORT_DESCRIPTOR *d; int have_nd;
@@ -534,6 +601,7 @@ int rexsys_prep(const char *instdir, const char *path)
         if (b) HeapFree(GetProcessHeap(), 0, b);
         return 1;                                     /* no 32-bit x86 driver: not ours to judge */
     }
+    if (no_library(&p, path)) { HeapFree(GetProcessHeap(), 0, b); return 6; }
     if (needs_realign(&p)) {
         DWORD nn; BYTE *nb = realign(b, n, &nn);
         if (!nb) { HeapFree(GetProcessHeap(), 0, b); return 2; }
