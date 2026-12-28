@@ -5704,6 +5704,16 @@ VirtualQuery                             rex_VirtualQuery
 VirtualQueryEx                           rex_VirtualQueryEx
 # shimapi98.c: INF installation
 RexInfReady                              rex_RexInfReady
+# shimapi510.c: sockets inside the computer without TCP/IP
+gethostbyname                            rex_gethostbyname
+gethostbyaddr                            rex_gethostbyaddr
+gethostname                              rex_gethostname
+getservbyname                            rex_getservbyname
+getservbyport                            rex_getservbyport
+getprotobyname                           rex_getprotobyname
+getprotobynumber                         rex_getprotobynumber
+# shimapi441.c: windows in destruction (NT 3.x)
+IsWindowVisible                          rex_IsWindowVisible
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9945,4 +9955,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-IsWindowVisible                          rex_IsWindowVisible

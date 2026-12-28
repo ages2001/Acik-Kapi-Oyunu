@@ -458,7 +458,9 @@ typedef unsigned short (WINAPI *HTONS)(unsigned short);
 
 static FARPROC wsproc(const char *fn)
 {
-    FARPROC f = proc("WS2_32.DLL", fn);
+    int rexsh_sock_init(void); FARPROC rexsh_lo_proc(const char *n); FARPROC f;
+    if (rexsh_sock_init() == 1 && (f = rexsh_lo_proc(fn)) != NULL) return f;      /* no TCP/IP: shimapi510.c */
+    f = proc("WS2_32.DLL", fn);
     return f ? f : proc("WSOCK32.DLL", fn);
 }
 
