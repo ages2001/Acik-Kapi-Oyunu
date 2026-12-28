@@ -10,4 +10,4 @@ prog_tasklist prog_timeout prog_where from:
   Wine 11.0, programs/cmd, findstr, reg, taskkill, tasklist, timeout, where
       https://dl.winehq.org/wine/source/
       GNU Lesser General Public License 2.1 or later
-      changed by src/wine/prog_cmd.patch of the RetroExtender sources
+      changed by src/wine/prog_cmd.patch and prog_reg.patch of the RetroExtender sources

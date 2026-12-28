@@ -4,7 +4,7 @@
  *
  *   FRONTGO        This program has a main window, and a second one that nobody owns.  Another program's window (Program Manager, or
  *                  the shell's) lies between them.  The second one goes, in several ways, and whoever has the foreground afterwards
- *                  is named.  Windows 2000 and later take the main window (run it there for comparison), NT 3.x the next one below.
+ *                  is named.  NT 3.51 (measured) takes the next one below, Program Manager.  Run it on a later Windows for comparison.
  */
 #include <windows.h>
 #include <stdio.h>
