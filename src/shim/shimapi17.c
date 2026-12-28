@@ -1173,13 +1173,32 @@ int rexsh_dib_bits(HDC dc, BYTE **bits, int *w, int *h, int *bpp, DWORD *stride,
 /* ------------------------------------------------------------------------ */
 /*  CreateDIBSection and the object functions                               */
 /* ------------------------------------------------------------------------ */
+/* A new section on 95, 98 and ME: Windows NT gives it cleared memory; 9x takes
+ * small ones from a heap as they are (measured on 98 with src/test/dibzero.c: 200 of
+ * 200 up to 48x48 pixels of 32 bits, none from 64x64 on).  Libraries count on
+ * cleared ones (cairo draws a small picture with an alpha channel straight into
+ * it): coloured dots around the close button of Pale Moon's tabs. */
+static void clear9x17(const BITMAPINFO *bi, void *bits)
+{
+    const BITMAPCOREHEADER *c = (const BITMAPCOREHEADER *)bi; LONG w, h, n; WORD bc;
+    if (bi->bmiHeader.biSize == sizeof *c) w = c->bcWidth, h = c->bcHeight, bc = c->bcBitCount;
+    else w = bi->bmiHeader.biWidth, h = bi->bmiHeader.biHeight, bc = bi->bmiHeader.biBitCount;
+    if (h < 0) h = -h;
+    if (w <= 0 || h <= 0 || w > 0x80000 || h > 0x10000) return;
+    n = (w * bc + 31) / 32 * 4;
+    if (n > 0 && n <= 0x10000 / h) memset(bits, 0, (size_t)(n * h));      /* (larger ones are pages of their own) */
+}
 REXAPI HBITMAP WINAPI rex_CreateDIBSection(HDC dc, const BITMAPINFO *bi, UINT use, void **bits, HANDLE sec, DWORD off)
 {
     typedef HBITMAP (WINAPI *P)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
     P n = (P)host_cds17();
     const BITMAPINFOHEADER *h; DWORD stride, size, ncol, bisz, full; BYTE *mem, *base = NULL; HBITMAP bm = NULL;
     HDC sc; int i, hh, mapped = 0, mk; RX17_DIB *d = NULL; MASK17 k;
-    if (n) { BF17 b; const BITMAPINFO *q = bi ? short17(bi, use, &b) : NULL; return n(dc, q ? q : bi, use, bits, sec, off); }
+    if (n) { BF17 b; const BITMAPINFO *q = bi ? short17(bi, use, &b) : NULL;
+        bm = n(dc, q ? q : bi, use, bits, sec, off);
+        if (bm && !sec && bits && *bits && (GetVersion() & 0x80000000UL)) clear9x17(bi, *bits);
+        return bm;
+    }
     GTR("CreateDIBSection", NULL, NULL, 3, dc);
     if (bits) *bits = NULL;
     if (!bi || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER) || use != DIB_RGB_COLORS ||
