@@ -197,6 +197,7 @@ static DWORD host_version(void)
     return hv ? hv() : GetVersion();
 }
 
+static int begins(const char *s, const char *t) { while (*t) { char c = *s++; if (c >= 'a' && c <= 'z') c -= 32; if (c != *t++) return 0; } return 1; }
 static int rex_fontdir(char *dir)                              /* RetroExtender's REXFONTS folder, with \ at the end */
 {
     int n, up;
@@ -244,7 +245,7 @@ HRESULT rexdw_system_font_paths(WCHAR ***ret, unsigned int *ret_count)
             f = FindFirstFileA(pat, &fd);
             if (f != INVALID_HANDLE_VALUE) {
                 do {
-                    if (few && _strnicmp(fd.cFileName, "REXUI", 5) && _strnicmp(fd.cFileName, "REXSY", 5) && _strnicmp(fd.cFileName, "SEG", 3)) continue;
+                    if (few && !begins(fd.cFileName, "REXUI") && !begins(fd.cFileName, "REXSY") && !begins(fd.cFileName, "SEG")) continue;
                     if (strlen(dir) + strlen(fd.cFileName) < MAX_PATH) {
                         strcpy(path, dir); strcat(path, fd.cFileName);
                         add_path(&l, path);
