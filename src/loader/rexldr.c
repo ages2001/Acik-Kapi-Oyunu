@@ -2210,6 +2210,7 @@ static unsigned long prep_base(const char *file, const char *path, const char *d
 }
 /* ---- a folder that cannot be written (rexcd.h) ---- */
 static int prep_locked(const char *instdir, const char *arg);
+static const char *other_machine(const char *f);         /* "x64" ...: not for this Windows */
 /* what is free on a file's drive, in megabytes (-1: not known) */
 static long room_mb(const char *path)
 {
@@ -2339,6 +2340,12 @@ static int prep_locked(const char *instdir, const char *arg)
         char up[MAX_PATH], q[MAX_PATH];
         rex_dirname(dir, up, MAX_PATH); rex_path_join(up, rex_basename(path), q, MAX_PATH);
         if (GetFileAttributesA(q) != 0xFFFFFFFF) return 1;
+    }
+    if (other_machine(path)) {                       /* a program or DLL this Windows cannot run at all, 64-bit ones on a 32-bit system: */
+        char o[MAX_PATH];                            /* never touched - and put right where an older RetroExtender did prepare it (Steam found its */
+        rex_path_join(dir, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(path), backup, MAX_PATH);       /* gldriverquery64.exe changed and loaded everything again) */
+        if (has_rex_section(path) && GetFileAttributesA(backup) != 0xFFFFFFFFUL && !has_rex_section(backup) && CopyFileA(backup, path, FALSE)) { DeleteFileA(backup); ldr_trace("REXLDR: not for this machine, as it was again", path, 0, 0); }
+        return 1;
     }
     if (rexpe_is_dll(path) != 1) SetEnvironmentVariableA("REX_PROGDIR", dir);      /* a program: its own folder is the one, for its DLLs too */
     if (GetEnvironmentVariableA("REX_PROGDIR", g_pdir, MAX_PATH - 16) >= MAX_PATH - 16 || !rex_stricmp(g_pdir, instdir)) g_pdir[0] = 0;
