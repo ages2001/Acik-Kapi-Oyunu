@@ -426,6 +426,44 @@ EXP LONG WINAPI RtlUnicodeStringToAnsiString(ANSI_STRING *d, const UNICODE_STRIN
     int n = s->Length ? WideCharToMultiByte(0, 0, s->Buffer, s->Length / 2, 0, 0, 0, 0) : 0; if (n > 0xfffe) return 0xC00000F0; if (make) { d->Buffer = HeapAlloc(HEAP, 0, n + 1); if (!d->Buffer) return 0xC0000017; d->MaximumLength = (USHORT)(n + 1); } else if (d->MaximumLength < n + 1) return 0x80000005;
     if (n) WideCharToMultiByte(0, 0, s->Buffer, s->Length / 2, d->Buffer, n, 0, 0); d->Buffer[n] = 0; d->Length = (USHORT)n; return 0;
 }
+EXP void WINAPI RtlInitString(ANSI_STRING *u, PCSTR s) { RtlInitAnsiString(u, s); }
+EXP WCHAR WINAPI RtlDowncaseUnicodeChar(WCHAR c) { return c < 128 ? (c >= 'A' && c <= 'Z' ? c + 32 : c) : (WCHAR)(u64)CharLowerW((LPWSTR)(u64)c); }
+EXP LONG WINAPI RtlCompareString(const ANSI_STRING *a, const ANSI_STRING *b, BOOLEAN ci) { u32 i, n = a->Length < b->Length ? a->Length : b->Length; for (i = 0; i < n; i++) { u8 x = a->Buffer[i], y = b->Buffer[i]; if (ci) { if (x >= 'a' && x <= 'z') x -= 32; if (y >= 'a' && y <= 'z') y -= 32; } if (x != y) return (LONG)x - y; } return (LONG)a->Length - b->Length; }
+EXP BOOLEAN WINAPI RtlCreateUnicodeStringFromAsciiz(UNICODE_STRING *d, PCSTR s) { ANSI_STRING a; RtlInitAnsiString(&a, s); return !RtlAnsiStringToUnicodeString(d, &a, 1); }
+EXP LONG WINAPI RtlUnicodeToMultiByteSize(PULONG n, PWCH s, ULONG b) { *n = b ? WideCharToMultiByte(0, 0, s, b / 2, 0, 0, 0, 0) : 0; return 0; }
+EXP LONG WINAPI RtlUnicodeToMultiByteN(char *d, DWORD max, DWORD *got, const WCHAR *s, DWORD b)      /* what has room, no more */
+{
+    u32 i = 0, k = 0; b /= 2; while (i < b) { char t[8]; u32 z = b - i > 1 && (s[i] & 0xfc00) == 0xd800 ? 2 : 1; int n = WideCharToMultiByte(0, 0, s + i, z, t, 8, 0, 0), j; if (n <= 0 || k + n > max) break; for (j = 0; j < n; j++) d[k++] = t[j]; i += z; } if (got) *got = k; return 0;
+}
+static int hexv(WCHAR c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+EXP LONG WINAPI RtlGUIDFromString(const UNICODE_STRING *s, GUID *g)
+{
+    static const char f[] = "{33221100-5544-7766-8899-aabbccddeeff}"; u32 i; const WCHAR *p = s->Buffer; u8 *o = (u8*)g; if (s->Length < 76) return 0xC000000D;
+    for (i = 0; i < 38; i++) { if (f[i] == '{' || f[i] == '}' || f[i] == '-') { if (p[i] != f[i]) return 0xC000000D; } else { int a = hexv(p[i]), b = hexv(p[i + 1]); if (a < 0 || b < 0) return 0xC000000D; o[hexv(f[i])] = (u8)(a << 4 | b); i++; } } return 0;
+}
+/* addresses of IPv6 as text and back (RFC 5952; the longest row of zeros is ::, IPv4 at the end where it belongs there) */
+EXP LONG WINAPI RtlIpv6AddressToStringExW(const u8 *a, ULONG scope, USHORT port, WCHAR *out, ULONG *size)
+{
+    WCHAR t[80], *p = t; u16 w[8]; int i, at = -1, len = 0, n = 8; if (!a || !size || (!out && *size)) return 0xC000000D; for (i = 0; i < 8; i++) w[i] = (u16)(a[2 * i] << 8 | a[2 * i + 1]);
+    for (i = 0; i < 8; ) { int k = i; while (k < 8 && !w[k]) k++; if (k - i > len && k - i > 1) { at = i; len = k - i; } i = k + 1; }
+    if (!w[0] && !w[1] && !w[2] && !w[3] && ((!w[4] && w[5] == 0xffff) || (!w[4] && !w[5] && w[6]))) n = 6;
+    if (port) *p++ = '['; for (i = 0; i < n; i++) { if (i == at) { *p++ = ':'; if (!i) *p++ = ':'; i += len - 1; if (i >= n) i = n - 1; continue; } { int s, on = 0; for (s = 12; s >= 0; s -= 4) { int d = w[i] >> s & 15; if (d || on || !s) { *p++ = "0123456789abcdef"[d]; on = 1; } } } if (i < 7) *p++ = ':'; }
+    if (n == 6) for (i = 12; i < 16; i++) { u32 v = a[i]; if (v >= 100) *p++ = '0' + v / 100; if (v >= 10) *p++ = '0' + v / 10 % 10; *p++ = '0' + v % 10; if (i < 15) *p++ = '.'; }
+    { u32 v[2]; WCHAR c[2] = { '%', ':' }; int k; v[0] = scope; v[1] = (u16)(port << 8 | port >> 8); for (k = 0; k < 2; k++) { WCHAR b[12]; int m = 0; u32 x = v[k]; if (!x) continue; if (k) *p++ = ']'; *p++ = c[k]; while (x) { b[m++] = '0' + x % 10; x /= 10; } while (m) *p++ = b[--m]; } }
+    *p++ = 0; n = p - t; if (*size < (u32)n) { *size = n; return 0xC000000D; } *size = n; for (i = 0; i < n; i++) out[i] = t[i]; return 0;
+}
+EXP LONG WINAPI RtlIpv6StringToAddressW(const WCHAR *s, const WCHAR **end, u8 *a)
+{
+    u16 w[8]; int n = 0, gap = -1, i, k; const WCHAR *p = s; for (i = 0; i < 8; i++) w[i] = 0; if (end) *end = s;
+    if (p[0] == ':') { if (p[1] != ':') return 0xC000000D; gap = 0; p += 2; }
+    while (n < 8 && hexv(*p) >= 0) {
+        const WCHAR *q = p; u32 v = 0; for (k = 0; k < 4 && hexv(*p) >= 0; k++) v = v << 4 | hexv(*p++);
+        if (*p == '.' && n <= 6) { u8 b[4]; p = q; for (k = 0; k < 4; k++) { u32 x = 0; int d = 0; while (*p >= '0' && *p <= '9' && d < 3) { x = x * 10 + *p++ - '0'; d++; } if (!d || x > 255 || (k < 3 && *p++ != '.')) return 0xC000000D; b[k] = (u8)x; } w[n++] = (u16)(b[0] << 8 | b[1]); w[n++] = (u16)(b[2] << 8 | b[3]); break; }
+        w[n++] = (u16)v; if (*p != ':') break; if (p[1] == ':') { if (gap >= 0) return 0xC000000D; gap = n; p += 2; } else if (n < 8 && hexv(p[1]) >= 0) p++; else break;
+    }
+    if (gap < 0 && n < 8) return 0xC000000D; if (gap >= 0) { int z = 8 - n; for (i = 7; i >= gap + z; i--) w[i] = w[i - z]; for (i = gap; i < gap + z; i++) w[i] = 0; }
+    for (i = 0; i < 8; i++) { a[2 * i] = (u8)(w[i] >> 8); a[2 * i + 1] = (u8)w[i]; } if (end) *end = p; return 0;
+}
 /* C:\X -> \??\C:\X, \\server\x -> \??\UNC\server\x, \\.\x and \\?\x -> \??\x  (NT 3.x and 4.0 say \DosDevices for \??) */
 DWORD WINAPI GetFullPathNameW(LPCWSTR, DWORD, LPWSTR, LPWSTR*);
 EXP LONG WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR s, UNICODE_STRING *d, PWSTR *part, void *cur)

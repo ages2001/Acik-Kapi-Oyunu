@@ -5,6 +5,7 @@
 #
 #   tools/mknet.sh [OUT_DIR]             (default: runtime/net)
 #   X64=0 tools/mknet.sh                 the 32-bit DLL only
+#   X86=0 tools/mknet.sh                 the 64-bit DLL only (for REX64: SYSTEM64)
 #   RN_TRACE=1 tools/mknet.sh            with Wine's TRACE lines (REX_TRACE + REX_NETTRACE=1)
 #
 # One file with, from Wine (LGPL 2.1 or later): wininet, winhttp, urlmon,
@@ -91,6 +92,7 @@ build() {   # <triplet> <subdir> <cpu flags> <entry symbol>
     fi
     cc() {   # <object group> <flags> <source>...      only what is out of date
         local grp="$1" fl="$2" s o; shift 2; mkdir -p "$O/$grp"
+        [ "$D" != x64 ] || fl="${fl//-fno-asynchronous-unwind-tables/}"      # (exceptions find their way by these tables there)
         for s in "$@"; do
             o="$O/$grp/$(basename "$s" .c).o"
             [ -f "$o" ] && [ "$o" -nt "$s" ] && [ "$o" -nt "$0" ] && [ "$o" -nt "$G/compat/rn_pre.h" ] && [ "$o" -nt "$G/rnmbed.h" ] && continue
@@ -130,7 +132,7 @@ build() {   # <triplet> <subdir> <cpu flags> <entry symbol>
     list=""
     for f in $MODS; do "$T-ld" -r -o "$O/$f.o" "$O/$f"/*.o; list="$list $O/$f.o"; done
     python3 -I "$HERE/tools/mknetdef.py" def "$P" "$T-nm" "$O/REXNET.def" "$O/keep.txt" $list
-    for f in $MODS; do "$T-nm" "$O/$f.o" | awk '$2=="T" && $3 ~ /_DllMain(@|$)|urlmon_DllGetClassObject|_wt_/ {print $3}'; done >> "$O/keep.txt"
+    for f in $MODS; do "$T-nm" "$O/$f.o" | awk '$2=="T" && $3 ~ /_DllMain(@|$)|urlmon_DllGetClassObject|(^|_)wt_/ {print $3}'; done >> "$O/keep.txt"
     for f in $MODS; do "$T-objcopy" --keep-global-symbols="$O/keep.txt" "$O/$f.o"; done
     "$T-ld" -r -o "$O/wbase.o" "$O"/wbase/*.o; list="$list $O/wbase.o"
     "$T-nm" "$O/wbase.o" | awk '$2=="T" && $3 ~ /^_?(ParseURLW|UrlCanonicalize[AW]|UrlCombine[AW]|UrlCompareW|UrlGetPartW|CreateBindCtx)(@|$)/ {print $3}' > "$O/keep2.txt"
@@ -151,8 +153,8 @@ build() {   # <triplet> <subdir> <cpu flags> <entry symbol>
     ls -l "$OUT/$D/REXNET.DLL"
 }
 # 32-bit: plain Pentium code (no CMOV / SSE)
-build i686-w64-mingw32   x86 "-march=i586 -mtune=generic" "_DllMainCRTStartup@12"
-[ "${X64:-1}" = 0 ] || build x86_64-w64-mingw32 x64 "" "DllMainCRTStartup"
+[ "${X86:-1}" = 0 ] || build i686-w64-mingw32   x86 "-march=i586 -mtune=generic" "_DllMainCRTStartup@12"
+[ "${X64:-1}" = 0 ] || build x86_64-w64-mingw32 x64 "-mcmodel=small" "DllMainCRTStartup"
 
 cp "$W/COPYING.LIB" "$OUT/WINELGPL.TXT"; cp "$W/AUTHORS" "$OUT/WINEAUTH.TXT"; cp "$M/LICENSE" "$OUT/MBEDTLS.TXT"
 cat > "$OUT/SOURCES.TXT" <<EOF
