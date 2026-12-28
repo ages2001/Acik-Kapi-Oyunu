@@ -5743,6 +5743,10 @@ GetAnycastIpAddressTable                 rex_GetAnycastIpAddressTable
 # shimapi511.c: network masks
 ConvertLengthToIpv4Mask                  rex_ConvertLengthToIpv4Mask
 ConvertIpv4MaskToLength                  rex_ConvertIpv4MaskToLength
+# shimapi27.c: GetMapMode beside a world transform on 9x
+GetMapMode                               rex_GetMapMode
+# shimapi450.c: VerifyConsoleIoHandle (Windows 95 has none)
+VerifyConsoleIoHandle                    rex_VerifyConsoleIoHandle
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
