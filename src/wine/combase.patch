@@ -3,7 +3,18 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
 
 --- a/apartment.c
 +++ b/apartment.c
-@@ -531,6 +531,7 @@
+@@ -127,7 +127,9 @@
+     if (*ret) return S_OK;
+ 
+     /* Load outside of dlls lock to avoid dependency on the loader lock */
+-    hLibrary = LoadLibraryExW(library_name, 0, LOAD_WITH_ALTERED_SEARCH_PATH);
++    /* REX: a class that is registered by the file's name alone ("oleaut32.dll") has no folder of its own to begin with;
++     * and with folders set by SetDefaultDllDirectories (every Chromium program) the flag asks for just that: refused */
++    hLibrary = LoadLibraryExW(library_name, 0, wcschr(library_name, '\\') || wcschr(library_name, '/') ? LOAD_WITH_ALTERED_SEARCH_PATH : 0);
+     if (!hLibrary)
+     {
+         ERR("couldn't load in-process dll %s\n", debugstr_w(library_name));
+@@ -531,6 +533,7 @@
              free(apartment_loaded_dll);
          }
  
@@ -11,7 +22,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
          DeleteCriticalSection(&apt->cs);
  
          free(apt);
-@@ -1112,6 +1113,9 @@
+@@ -1112,6 +1115,9 @@
      case DM_EXECUTERPC:
          rpc_execute_call((struct dispatch_params *)lParam);
          return 0;
