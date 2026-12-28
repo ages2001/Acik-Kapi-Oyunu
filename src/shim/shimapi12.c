@@ -609,7 +609,7 @@ REXAPI BOOL WINAPI rex_GetMenuItemInfoW(HMENU h, UINT item, BOOL bypos, RX12_MII
     if (m->fMask & MIIM_ID_) m->wID = kid;
     if (m->fMask & MIIM_SUBMENU_) m->hSubMenu = sub;
     if (m->fMask & (MIIM_TYPE_ | MIIM_STRING_)) {
-        if (st & MF_SEPARATOR) { m->cch = 0; if (m->dwTypeData) m->dwTypeData[0] = 0; }
+        if (st & MF_SEPARATOR) { if (m->dwTypeData && m->cch) m->dwTypeData[0] = 0; m->cch = 0; }      /* (without room the pointer may be anything: SHELL32 of NT 4.0) */
         else if (own && (m->fMask & MIIM_STRING_)) {      /* an owner-drawn item's text is still there (shimapi88.c) */
             WCHAR t[256]; UINT i;
             rexsh_mi_get(h, sub, sub ? 0 : GetMenuItemID(h, pos), NULL, NULL, NULL, t, 256);
