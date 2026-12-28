@@ -1773,6 +1773,11 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
+    {   /* whose Internet functions: rex, system, or nothing (by the program's age, shimapi385.c); a description says, else the starting program's profile */
+        char nw[16]; known_get(app, "Network", nw, sizeof nw);
+        if (!nw[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", nw, sizeof nw, par);
+        if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Network", nw, prof);
+    }
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
     if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
         char ip[MAX_PATH], aa[1024];

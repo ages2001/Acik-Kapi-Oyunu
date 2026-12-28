@@ -707,8 +707,30 @@ static const WCHAR *orig11(const WCHAR *f, WCHAR *b, WCHAR *o)
     p = rexsh_devpath(f, b, MAX_PATH * 2); q = rexsh_orig_w(p, o);
     return q != p ? q : f;
 }
+/* NT 4.0, 2000, XP: a program that looks after its own files - Steam's client at each start - is told the size and the
+ * time a program or DLL had before REX prepared it, as NT 3.x's functions have done all along: "steam.exe is 4722688 bytes,
+ * expected 4718744", and it loaded its update again (measured on XP).  What it reads in the file is REX's, as before. */
+static int was11(LPCWSTR f, WIN32_FIND_DATAW *o)
+{
+    WCHAR b[MAX_PATH * 2]; const WCHAR *q; HANDLE h; int n = f ? lstrlenW(f) : 0; DWORD v = GetVersion(), e;
+    static const WCHAR X[][4] = { { 'e','x','e',0 }, { 'd','l','l',0 }, { 'o','c','x',0 }, { 'c','p','l',0 } }; int i, k;
+    if (n < 5 || n >= MAX_PATH || f[n - 4] != '.' || LOBYTE(LOWORD(v)) < 4 || LOBYTE(LOWORD(v)) > 5) return 0;
+    for (i = 0; i < 4; i++) { for (k = 0; k < 3 && (f[n - 3 + k] | 32) == X[i][k]; k++) ; if (k == 3) break; }
+    if (i == 4) return 0;
+    q = rexsh_orig_w(f, b); if (q == f) return 0;
+    e = GetLastError(); h = FindFirstFileW(q, o); SetLastError(e);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h); return 1;
+}
 REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
 {
+    typedef BOOL (WINAPI *PX)(LPCWSTR, int, LPVOID); PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "GetFileAttributesExW") : NULL;
+    if (x) {
+        WIN32_FIND_DATAW o; WIN32_FILE_ATTRIBUTE_DATA *a = (WIN32_FILE_ATTRIBUTE_DATA *)info; BOOL r = x(f, lvl, info);
+        if (r && !lvl && was11(f, &o)) { a->nFileSizeHigh = o.nFileSizeHigh; a->nFileSizeLow = o.nFileSizeLow; a->ftLastWriteTime = o.ftLastWriteTime; }
+        return r;
+    }
+    {
     WCHAR b11[MAX_PATH * 2], o11[MAX_PATH * 2]; WIN32_FIND_DATAW fd; HANDLE h; WIN32_FILE_ATTRIBUTE_DATA *d = (WIN32_FILE_ATTRIBUTE_DATA *)info;
     DWORD at; char a[MAX_PATH * 2];
     if (!is_nt11()) return rex_GetFileAttributesExA(pa11(f, a, sizeof a), lvl, info);
@@ -725,6 +747,7 @@ REXAPI BOOL WINAPI rex_GetFileAttributesExW(LPCWSTR f, int lvl, LPVOID info)
         d->nFileSizeHigh = fd.nFileSizeHigh; d->nFileSizeLow = fd.nFileSizeLow;
     }
     return TRUE;
+    }
 }
 
 /* FindExInfoBasic (no short names) and FIND_FIRST_EX_LARGE_FETCH are of Windows 7: the systems from NT 4.0 on that have the
@@ -741,7 +764,12 @@ REXAPI HANDLE WINAPI rex_FindFirstFileExW(LPCWSTR p, int lvl, LPVOID fd, int op,
 {
     typedef HANDLE (WINAPI *P)(LPCWSTR, LPWIN32_FIND_DATAW); typedef HANDLE (WINAPI *PX)(LPCWSTR, int, LPVOID, int, LPVOID, DWORD);
     P u; PX x = is_nt11() ? (PX)p11("KERNEL32.DLL", "FindFirstFileExW") : NULL;
-    if (x) { rexsh_find_flags(&lvl, &fl); return x(p, lvl, fd, op, filt, fl); }
+    if (x) {
+        HANDLE h; WIN32_FIND_DATAW o, *d = (WIN32_FIND_DATAW *)fd;
+        rexsh_find_flags(&lvl, &fl); h = x(p, lvl, fd, op, filt, fl);
+        if (h != INVALID_HANDLE_VALUE && d && !(d->dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && was11(p, &o)) { d->nFileSizeHigh = o.nFileSizeHigh; d->nFileSizeLow = o.nFileSizeLow; d->ftLastWriteTime = o.ftLastWriteTime; }
+        return h;
+    }
     (void)lvl; (void)op; (void)filt; (void)fl;
     if (is_nt11()) return FindFirstFileW(p, (LPWIN32_FIND_DATAW)fd);
     u = (P)p11("REXUNI.DLL", "FindFirstFileW");
