@@ -194,6 +194,10 @@ static DWORD host_version(void)
     typedef DWORD (WINAPI *HV)(void);
     HMODULE core = GetModuleHandleA("REXCORE.DLL");
     HV hv = core ? (HV)GetProcAddress(core, "RexHostVersion") : NULL;
+#ifdef _WIN64
+    /* (an x64 program on 32-bit Windows, REX64: there is no REXCORE, and it is told "10" - fonts that Windows has itself come first anyway) */
+    if (!hv) return 5;
+#endif
     return hv ? hv() : GetVersion();
 }
 
@@ -239,7 +243,7 @@ HRESULT rexdw_system_font_paths(WCHAR ***ret, unsigned int *ret_count)
         RegCloseKey(k);
     }
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6) {
-        char dir[MAX_PATH], pat[MAX_PATH], path[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE f; int few = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5;
+        char dir[MAX_PATH], pat[MAX_PATH], path[MAX_PATH]; WIN32_FIND_DATAA fd; HANDLE f; int few = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 && l.n >= 20;
         if (rex_fontdir(dir)) {
             strcpy(pat, dir); strcat(pat, "*.TTF");
             f = FindFirstFileA(pat, &fd);
