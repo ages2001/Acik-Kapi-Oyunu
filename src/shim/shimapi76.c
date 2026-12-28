@@ -180,18 +180,33 @@ static int on76(void)
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
+/* A window that is no dialog box but uses IsDialogMessage (the set-ups made
+ * with WiX): since Windows 95 Enter presses the push button that has the
+ * focus; NT 3.x asks the window for its default button only, and an ordinary
+ * window has none (Python's set-up on NT 3.51: Enter on "Close" did nothing). */
+static int enter76(HWND dlg, MSG *m)
+{
+    HWND b = m->hwnd, top; LRESULT c;
+    if (m->message != WM_KEYDOWN || m->wParam != VK_RETURN || !dlg || !b || b == dlg || !IsChild(dlg, b)) return 0;
+    top = top76(b);
+    if (!top || isdlg76(top) || isdlg76(dlg)) return 0;
+    c = SendMessageA(b, WM_GETDLGCODE, m->wParam, (LPARAM)m);
+    if ((c & (DLGC_WANTALLKEYS | DLGC_WANTMESSAGE)) || !(c & (DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON))) return 0;
+    if (IsWindowEnabled(b)) PostMessageA(GetParent(b), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(b), BN_CLICKED), (LPARAM)b);
+    return 1;
+}
 int rexsh_dlgnav_on(void) { return on76(); }
 int rexsh_dlgnav_msg(MSG *m) { return m && nav76(m); }
 
 /* a program's own message loop: the same keys, then the system's function */
 REXAPI BOOL WINAPI rex_IsDialogMessageA(HWND dlg, LPMSG m)
 {
-    if (m && on76() && nav76(m)) return TRUE;
+    if (m && on76() && (nav76(m) || enter76(dlg, m))) return TRUE;
     return IsDialogMessageA(dlg, m);
 }
 REXAPI BOOL WINAPI rex_IsDialogMessageW(HWND dlg, LPMSG m)
 {
-    if (m && on76() && nav76(m)) return TRUE;
+    if (m && on76() && (nav76(m) || enter76(dlg, m))) return TRUE;
     return IsDialogMessageW(dlg, m);
 }
 int rexsh_dlgnav_override(const char *name)
