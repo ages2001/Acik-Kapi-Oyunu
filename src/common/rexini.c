@@ -151,6 +151,8 @@ rex_ini *rex_ini_load(const char *path)
     return ini;
 }
 
+int rex_ini_count(const rex_ini *ini) { return ini ? ini->count : 0; }
+
 void rex_ini_free(rex_ini *ini)
 {
     int i;
