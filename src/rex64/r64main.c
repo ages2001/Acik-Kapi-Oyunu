@@ -246,7 +246,7 @@ SYS(CreateThread)
     t = thr_new(sz); if (!t) { RET(0); TEB64(thr_cur(), 0x68, u32) = ERROR_NOT_ENOUGH_MEMORY; return; }
     t->start = ARG(c, 2); t->param = ARG(c, 3);
     h = CreateThread(0, 0x20000, thr_main, t, fl & CREATE_SUSPENDED, &id);
-    if (!h) { TEB64(thr_cur(), 0x68, u32) = GetLastError(); RET(0); return; }
+    if (!h) { lasterr(GetLastError()); RET(0); return; }
     if (ARG(c, 5)) *PA(u32, 5) = id;
     RETS(h);
 }

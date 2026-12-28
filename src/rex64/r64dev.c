@@ -39,7 +39,7 @@ static u32 dos_err(u32 st)                                      /* Windows' own 
 /* one request; the status of the driver, or C0000184h.. when the host is gone */
 static u32 talk(HANDLE h, int lock, DVREQ *q, const void *in, void *out, u64 *info)
 {
-    DVREP r; u32 st = 0xC00000AEu; q->magic = DV_MAGIC; q->pid = GetCurrentProcessId(); q->tid = GetCurrentThreadId(); *info = 0; if (q->in > DV_MAX || q->out > DV_MAX) return 0xC000009Au;
+    DVREP r; u32 st = 0xC000009Du; q->magic = DV_MAGIC; q->pid = GetCurrentProcessId(); q->tid = GetCurrentThreadId(); *info = 0; if (q->in > DV_MAX || q->out > DV_MAX) return 0xC000009Au;
     if (lock >= 0) EnterCriticalSection(&pcs[lock]);
     if (wr(h, q, sizeof *q) && wr(h, in, q->in) && (q->same || wr(h, out, q->outin)) && rd(h, &r, sizeof r) && r.magic == DV_MAGIC && r.out <= q->out && rd(h, out, r.out)) { st = r.status; *info = r.info; }
     if (lock >= 0) LeaveCriticalSection(&pcs[lock]); return st;
@@ -119,7 +119,7 @@ static u32 start_host(const WCHAR *svc, const WCHAR *file)      /* 0: the driver
     if (w == WAIT_OBJECT_0 + 1) { GetExitCodeProcess(h[1], &e); trace("DRIVER %S: the host has ended (%x)", svc, e); e = e ? dos_err(e) : ERROR_GEN_FAILURE; if (e == ERROR_MR_MID_NOT_FOUND) e = ERROR_GEN_FAILURE; } else if (w != WAIT_OBJECT_0) { e = ERROR_SERVICE_REQUEST_TIMEOUT; trace("DRIVER %S: no answer after 60 seconds", svc); TerminateProcess(h[1], 1); }
     CloseHandle(h[0]); CloseHandle(h[1]); CloseHandle(pi.hThread); xfree(line); return e;
 }
-#define LE_(e) (TEB64(thr_cur(), 0x68, u32) = (e))
+#define LE_(e) lasterr(e)                                      /* (a function: TlsGetValue in thr_cur clears the error, so it is read first) */
 static WCHAR *wide(const char *s, WCHAR *d, u32 n) { if (!s) return 0; MultiByteToWideChar(CP_ACP, 0, s, -1, d, n); return d; }
 static void open_svc(CPU *c, int w) { WCHAR b[260], *n = w ? PA(WCHAR, 1) : wide(PA(char, 1), b, 260); SC_HANDLE h = ((OPENS)adv("OpenServiceW"))((SC_HANDLE)A32(0), n, (u32)ARG(c, 2)); LE_(GetLastError()); if (h) note(h, n); RET((u32)h); }
 SYS(OpenServiceW) { open_svc(c, 1); }
