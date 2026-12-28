@@ -340,8 +340,25 @@ static int needs_realign(const SYSPE *p)
  *     jmp [IAT RexKDriverEntry] (FF 25 imm32, relocated)
  * the entry point now points at.  The relocation table gets the two new
  * addresses (its section is rebuilt as the section after). */
+/* A driver library that is there and has not all the driver wants (NDIS.SYS before NT 4.0), while REXK has it.  The kernel of NT 3.51
+ * takes the names from the table of addresses, up to its end, so one descriptor cannot be divided between two files (seen: "could not
+ * locate the entry point NdisFreePacket in driver NDIS.SYS").  The missing name becomes one the library has, and a table behind
+ * the stub ("RXFX", count, { where the address belongs, name }) tells REXK's RexKDriverEntry to put its own function there before
+ * the driver runs. */
+static EXPSET g_lib; static char g_libname[16];             /* NDIS.SYS, when something is missing in it */
+static int lib_lacks(const SYSPE *p, DWORD thunk)
+{
+    const char *fn = thunk & 0x80000000UL ? NULL : (const char *)rva_ptr(p, thunk + 2, 1);
+    return fn && !exp_has(&g_lib, fn) && rexk_kind_of(fn) == 'I';
+}
+static DWORD *lib_names(const SYSPE *p, const IMAGE_IMPORT_DESCRIPTOR *d)
+{
+    const char *dn = (const char *)rva_ptr(p, d->Name, 1);
+    return g_libname[0] && dn && !lstrcmpiA(dn, g_libname) ? (DWORD *)rva_ptr(p, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk, 4) : NULL;
+}
 static BYTE *entry_shim(BYTE *b, DWORD n, DWORD *outn)
 {
+    SYSPE q; DWORD ents = 0, put, from;
     SYSPE p; IMAGE_NT_HEADERS32 *nt; IMAGE_SECTION_HEADER *s, *last, *ns, *rs; IMAGE_DATA_DIRECTORY *dd;
     DWORD ndesc = 0, i, fa, sa, va, fo, size, oldrel, oldrelsz, rva, base, total, relva, relfo, relsz, relraw;
     BYTE *o, *sec; IMAGE_IMPORT_DESCRIPTOR *od, *nd;
@@ -355,14 +372,19 @@ static BYTE *entry_shim(BYTE *b, DWORD n, DWORD *outn)
         return NULL;
     }
     od = (IMAGE_IMPORT_DESCRIPTOR *)rva_ptr(&p, dd[1].VirtualAddress, sizeof *od);
-    while (od && od[ndesc].Name) ndesc++;
+    while (od && od[ndesc].Name) {
+        DWORD *t = lib_names(&p, &od[ndesc]), k;
+        if (t) for (k = 0; t[k]; k++) if (lib_lacks(&p, t[k])) ents++;
+        ndesc++;
+    }
+    q = p;
     /* the relocation section must be the last one: it is moved after the new section */
     last = &s[nt->FileHeader.NumberOfSections - 1];
     oldrel = dd[5].VirtualAddress; oldrelsz = dd[5].Size;
     if (last->VirtualAddress != oldrel) { rexsys_trace("PREPSYS: the relocations are not the driver's last section", "", 0, 0); return NULL; }
     va = last->VirtualAddress; fo = last->PointerToRawData;                 /* the new section takes .reloc's place */
     /* new section: descriptors (ndesc + 2), the ILT and IAT (2 each), hint/name, DLL name, stub */
-    size = (ndesc + 2) * 20 + 8 + 8 + 20 + 12 + 16;
+    size = (ndesc + 2) * 20 + 8 + 8 + 20 + 12 + 16 + 8 + ents * 8;
     relsz = oldrelsz + 12;
     relva = (va + size + sa - 1) & ~(sa - 1);
     relfo = (fo + size + fa - 1) & ~(fa - 1);
@@ -380,6 +402,21 @@ static BYTE *entry_shim(BYTE *b, DWORD n, DWORD *outn)
     nd = (IMAGE_IMPORT_DESCRIPTOR *)sec;
     memcpy(nd, od, ndesc * 20);                                             /* od points into the old file */
     rva = va + (ndesc + 2) * 20;                                            /* ILT */
+    put = rva + 8 + 8 + 20 + 12 + 16;
+    memcpy(sec + (put - va), "RXFX", 4); *(DWORD *)(sec + (put - va) + 4) = ents; put += 8;
+    for (from = 0; from < ndesc && ents; from++) {
+        DWORD *t = lib_names(&q, &od[from]), k, there = 0, *n1, *n2;
+        if (!t) continue;
+        for (k = 0; t[k]; k++) if (!lib_lacks(&q, t[k])) { there = t[k]; break; }
+        if (!there) { HeapFree(GetProcessHeap(), 0, o); return NULL; }
+        for (k = 0; t[k]; k++) {
+            if (!lib_lacks(&q, t[k])) continue;
+            *(DWORD *)(sec + (put - va)) = od[from].FirstThunk + k * 4; *(DWORD *)(sec + (put - va) + 4) = t[k] + 2; put += 8;
+            n1 = od[from].OriginalFirstThunk ? (DWORD *)rva_ptr(&p, od[from].OriginalFirstThunk + k * 4, 4) : NULL; n2 = (DWORD *)rva_ptr(&p, od[from].FirstThunk + k * 4, 4);
+            if (n1) *n1 = there;
+            if (n2) *n2 = there;
+        }
+    }
     nd[ndesc].OriginalFirstThunk = rva; nd[ndesc].FirstThunk = rva + 8; nd[ndesc].Name = rva + 16 + 20;
     *(DWORD *)(sec + (rva - va)) = rva + 16;                                /* -> hint/name */
     *(DWORD *)(sec + (rva - va) + 8) = rva + 16;                            /* IAT, the same until bound */
@@ -411,6 +448,7 @@ static BYTE *entry_shim(BYTE *b, DWORD n, DWORD *outn)
     rs->Characteristics = IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_DISCARDABLE | IMAGE_SCN_MEM_READ;
     nt->FileHeader.NumberOfSections++;
     dd[1].VirtualAddress = va; dd[1].Size = (ndesc + 2) * 20;
+    if (ents) rexsys_trace("PREPSYS: what this driver library has not is REXK's", g_libname, ents, 0);
     dd[5].VirtualAddress = relva; dd[5].Size = relsz;
     dd[4].VirtualAddress = dd[4].Size = 0;
     dd[11].VirtualAddress = dd[11].Size = 0;
@@ -505,7 +543,7 @@ static int rexk_running(const char *instdir)
     return ok;
 }
 
-static int prep_one(const char *instdir, const char *path);
+static int prep_one(const char *instdir, const char *path); static int prep_two(const char *instdir, const char *path);
 /* A driver can import another one's functions, and where that file is not there, the kernel of Windows NT 3.x stops the computer:
  * "STOP: c0000034 Object Name not found", at every start from then on.  Measured: VMware 1.0's set-up puts Windows NT 4.0's
  * CDAUDIO.SYS over the system's own on NT 3.51; it wants CLASS2.SYS, which came with NT 4.0.  1: such a driver; in the system's
@@ -573,6 +611,12 @@ int rexsys_prep(const char *instdir, const char *path)
 }
 static int prep_one(const char *instdir, const char *path)
 {
+    if (g_lib.file) { HeapFree(GetProcessHeap(), 0, g_lib.file); memset(&g_lib, 0, sizeof g_lib); }
+    g_libname[0] = 0;
+    return prep_two(instdir, path);
+}
+static int prep_two(const char *instdir, const char *path)
+{
     char sys[MAX_PATH], kpath[MAX_PATH], hpath[MAX_PATH], npath[MAX_PATH], miss[200];
     BYTE *b; DWORD n, dir; SYSPE p; EXPSET k, h, nd; IMAGE_IMPORT_DESCRIPTOR *d; int have_nd;
     IMAGE_IMPORT_DESCRIPTOR *dk = NULL, *dh = NULL; int i, lacking = 0, refused = 0, already = 0, rc = 1, realigned = 0;
@@ -627,6 +671,12 @@ static int prep_one(const char *instdir, const char *path)
         if (!dn) break;
         isk = !lstrcmpiA(dn, "ntoskrnl.exe"); ish = !lstrcmpiA(dn, "hal.dll");
         if (!lstrcmpiA(dn, "REXK.SYS")) { already = 1; continue; }
+        if (!lstrcmpiA(dn, "NDIS.SYS") && (GetVersion() & 0xFF) == 3 && !g_lib.file) {
+            char lp[MAX_PATH]; wsprintfA(lp, "%s\\DRIVERS\\NDIS.SYS", sys);
+            if (exp_load(&g_lib, lp) && (t = (DWORD *)rva_ptr(&p, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk, 4)) != NULL)
+                for (; *t; t++) if (lib_lacks(&p, *t)) { lstrcpyA(g_libname, "NDIS.SYS"); lacking++; }
+            continue;
+        }
         if (!isk && !ish) continue;
         if (isk) dk = d; else dh = d;
         t = (DWORD *)rva_ptr(&p, d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk, 4);

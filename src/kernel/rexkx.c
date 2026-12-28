@@ -367,6 +367,16 @@ NTSTATUS FASTCALL rk_impl_IofCallDriver(PDEVICE_OBJECT d, PIRP irp) { return cal
 NTSTATUS NTAPI rk_impl_PoCallDriver(PDEVICE_OBJECT d, PIRP irp) { return call_driver(d, irp); }
 VOID NTAPI rk_impl_PoStartNextPowerIrp(PIRP irp) { (void)irp; }          /* NT 3.x sends no power IRPs */
 LONG NTAPI rk_impl_PoSetPowerState(PDEVICE_OBJECT d, ULONG type, ULONG state) { (void)d; (void)type; (void)state; return 1; /* PowerDeviceD0 / PowerSystemWorking */ }
+/* NDIS.SYS before Windows NT 4.0: these two were macros of its header and not functions (VMware 1.0's VMNET.SYS on NT 3.51).
+ * A pool is { spin lock (8 bytes), first free packet, length of a packet, the packets }; NdisAllocatePacket takes the first free
+ * one and has the next in the packet's Head (at 8); at 10h a packet has its pool. */
+VOID NTAPI rk_impl_NdisFreePacket(PUCHAR k)
+{
+    PUCHAR pool = *(PUCHAR *)(k + 0x10); KIRQL o = rx_lock((PKSPIN_LOCK)pool);
+    *(PVOID *)(k + 8) = *(PVOID *)(pool + 8); *(PVOID *)(pool + 8) = k;
+    rx_unlock((PKSPIN_LOCK)pool, o);
+}
+VOID NTAPI rk_impl_NdisFreePacketPool(PVOID pool) { s_ExFreePool(pool); }
 LONG_PTR FASTCALL rk_impl_ObfReferenceObject(PVOID o) { s_ObReferenceObjectByPointer(o, 0, NULL, KernelMode); return 1; }
 LONG_PTR FASTCALL rk_impl_ObfDereferenceObject(PVOID o) { s_ObDereferenceObject(o); return 0; }
 
@@ -1352,10 +1362,23 @@ static NTSTATUS in_system(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING re
     cl(h);
     return r.st;
 }
+static PVOID own_impl(const char *n);
+/* what the driver wants of a library that has it not (NDIS.SYS): REXLDR /PREPSYS left a table behind the entry stub (rexsys.c) */
+static void lib_fix(PDRIVER_OBJECT drv)
+{
+    PUCHAR b = (PUCHAR)drv->DriverStart, t; ULONG at, sz, i, n; PVOID f;
+    if (!b || *(PUSHORT)b != 0x5A4D) return;
+    at = *(PULONG)(b + *(PULONG)(b + 0x3C) + 0x80); sz = *(PULONG)(b + *(PULONG)(b + 0x3C) + 0x84);          /* the import directory */
+    if (!at || at + sz + 72 > drv->DriverSize) return;
+    t = b + at + sz + 8 + 8 + 20 + 12 + 16;
+    if (*(PULONG)t != 0x58465852UL /* RXFX */ || (n = *(PULONG)(t + 4)) > 64) return;
+    for (i = 0, t += 8; i < n; i++, t += 8) if ((f = own_impl((const char *)b + *(PULONG)(t + 4))) != NULL) *(PVOID *)(b + *(PULONG)t) = f;
+}
 NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 {
     RX_DRVEXT **slot = (RX_DRVEXT **)((PUCHAR)drv + 0x18);
     PVOID *dt = (PVOID *)rk_find("IoDriverObjectType");
+    lib_fix(drv);
     if (dt && !*dt && head_type_off()) *dt = *(PVOID *)((PUCHAR)drv - head_type_off());       /* NT 3.1 exports none: the type of this very object */
     if (!*slot) {
         USHORT n = 0, at = 0, i;
@@ -1772,7 +1795,7 @@ const RX_IMPL rkx_impl[] = {
     I(KeRestoreFloatingPointState), I(ExIsProcessorFeaturePresent), I(ExSetTimerResolution),
     I(PsGetCurrentThread), I(PsGetProcessId), I(PsGetCurrentThreadId), I(PsGetThreadId), I(PsGetThreadProcessId),
     I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess), I(KePulseEvent), I(MmAllocatePagesForMdl), I(MmFreePagesFromMdl),
-    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(IoAssignResources), I(HalAssignSlotResources), I(strncpy_s),
+    I(NdisFreePacket), I(NdisFreePacketPool), I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(IoAssignResources), I(HalAssignSlotResources), I(strncpy_s),
     I(RtlGetVersion), I(VerSetConditionMask), I(RtlVerifyVersionInfo), I(RtlTestBit), I(RtlSetBit), I(RtlClearBit),
     I(RtlFindMostSignificantBit), I(RtlFindLeastSignificantBit), I(RtlCreateUnicodeString), I(RtlDowncaseUnicodeString),
     I(RtlUnicodeStringToInteger), I(RtlInt64ToUnicodeString), I(RtlStringFromGUID), I(RtlGUIDFromString), I(RtlHashUnicodeString),
@@ -1783,6 +1806,7 @@ const RX_IMPL rkx_impl[] = {
     I(PsSetCreateProcessNotifyRoutine), I(IoEnumerateDeviceObjectList), I(IoGetDeviceAttachmentBaseRef), I(IoGetDeviceProperty),
     { NULL, NULL }
 };
+static PVOID own_impl(const char *n) { int i; for (i = 0; rkx_impl[i].n; i++) if (!rk_strcmp97(n, rkx_impl[i].n)) return rkx_impl[i].f; return NULL; }
 
 /* the system's functions, the version, and KTHREAD's KernelApcDisable
  * (read from the first instructions of the system's KeLeaveCriticalRegion) */

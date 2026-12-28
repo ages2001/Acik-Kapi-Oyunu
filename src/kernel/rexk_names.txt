@@ -894,6 +894,8 @@ D NlsMbOemCodePageTag
 D NlsOemCodePage
 D NlsOemLeadByteInfo
 Z NtAddAtom 12
+I NdisFreePacket
+I NdisFreePacketPool
 F NtAdjustPrivilegesToken
 F NtAllocateLocallyUniqueId
 Z NtAllocateUuids 16

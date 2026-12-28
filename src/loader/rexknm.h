@@ -885,6 +885,8 @@ static const char *const rexk_names[] = {
     "DNlsOemCodePage",
     "DNlsOemLeadByteInfo",
     "ZNtAddAtom",
+    "INdisFreePacket",
+    "INdisFreePacketPool",
     "FNtAdjustPrivilegesToken",
     "FNtAllocateLocallyUniqueId",
     "ZNtAllocateUuids",
