@@ -321,4 +321,16 @@ static int rexl_soft_gl(const char *dll)
     for (i = 0; n[i]; i++) if ((dll[i] >= 'a' && dll[i] <= 'z' ? dll[i] - 32 : dll[i]) != n[i]) return 0;
     return !dll[i] && !GetEnvironmentVariableA("REX_SYSTEM_GL", e, sizeof e);
 }
+/* Was this image made for something newer than the Windows it runs on?  The linkers write the wanted version twice, as that of
+ * the operating system too, and REXLDR lowers only the subsystem's; or it was linked with Visual C++ 2015 or later (LLVM's
+ * linker says the same), or in 2016 or later. */
+static int rexl_young_image(const IMAGE_NT_HEADERS *n)
+{
+    DWORD v = GetVersion(), host = (DWORD)LOBYTE(LOWORD(v)) << 16 | HIBYTE(LOWORD(v)), t = n->FileHeader.TimeDateStamp;
+    DWORD os = (DWORD)n->OptionalHeader.MajorOperatingSystemVersion << 16 | n->OptionalHeader.MinorOperatingSystemVersion, sub = (DWORD)n->OptionalHeader.MajorSubsystemVersion << 16 | n->OptionalHeader.MinorSubsystemVersion;
+    if (os > host && os < 0x00100000UL) return 1;
+    if (sub > host && sub < 0x00100000UL) return 1;
+    if (n->OptionalHeader.MajorLinkerVersion >= 14 && n->OptionalHeader.MajorLinkerVersion < 48) return 1;
+    return t >= 0x5685C180UL /* 1 January 2016 */ && t < 0x80000000UL;
+}
 #endif /* REXLEGACY_H */

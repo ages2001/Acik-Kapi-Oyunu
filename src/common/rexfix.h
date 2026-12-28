@@ -100,6 +100,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
     { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_W2K | FX_XP },
     /* access lists with an integrity level (shimapi38.c) */
+    { "FDICopy", 0xFF },                                                  /* no path (NULL): the older CABINET.DLL faults (shimapi389.c) */
+    { "ConvertStringSidToSidW", FX_W2K | FX_XP }, { "ConvertStringSidToSidA", FX_W2K | FX_XP },     /* names of SIDs the system does not know (shimapi38.c) */
     { "ConvertStringSecurityDescriptorToSecurityDescriptorW", FX_W2K | FX_XP }, { "ConvertStringSecurityDescriptorToSecurityDescriptorA", FX_W2K | FX_XP },
     /* flags of Windows 7 for looking through a folder (shimapi11.c, shimapi12.c) */
     { "CreateFileW", FX_W2K | FX_XP }, { "CreateFileA", FX_W2K | FX_XP },

@@ -1535,6 +1535,7 @@ static void ldr_from_registry(void)
  * process it started), and so is Windows 9x, where this was not tried. */
 static int older_rex(const char *f);
 static DWORD run_ldr(const char *verb, const char *arg);
+static int own_msi(void);
 static int service_exe(const char *base)
 {
     HKEY k, s; char name[128], img[2 * MAX_PATH]; DWORD i, cb, ty; FILETIME ft; int r = 0, a, n = lstrlenA(base);
@@ -1847,6 +1848,13 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
     } else if (reason == DLL_PROCESS_DETACH) {
         rexc_trace("process end", reserved ? "ExitProcess" : "FreeLibrary", GetCurrentProcessId(), 0);
+        if (own_msi()) {                              /* what it installed is removed by RetroExtender's MSIEXEC (REXLDR, msi_uninst_fix) */
+            char c[MAX_PATH + 16]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
+            if (n > 0 && n < MAX_PATH) {
+                c[0] = '"'; lstrcpyA(c + n + 1, "\" /MSIFIX"); memset(&si, 0, sizeof si); si.cb = sizeof si;
+                if ((CreateProcessA)(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+            }
+        }
         if (reserved && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 4) {
             /* NT 3.x: REXK tells drivers' process-notify routines, here, in this
              * process (PsSetCreateProcessNotifyRoutine, rexkx.c) */
@@ -2102,6 +2110,13 @@ static int program_dll(const WCHAR *p)
     if (!SearchPathA(NULL, a, ".dll", MAX_PATH, full, &fp)) return 0;
     return !rexl_windows_file(full);
 }
+/* is RetroExtender's Windows Installer in this process - beside the program, not the system's MSI.DLL? */
+static int own_msi(void)
+{
+    char f[MAX_PATH]; HMODULE m = GetModuleHandleA("RXMSI.DLL");       /* (its name where the system has an older one) */
+    if (!m) m = GetModuleHandleA("MSI.DLL");
+    return m && GetModuleFileNameA(m, f, MAX_PATH) && !rexl_windows_file(f);
+}
 static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
 {
     const WCHAR *p, *t; WCHAR name[MAX_PATH], base[MAX_PATH]; int n = 0, k; char probe[MAX_PATH], *fpa, ldr[MAX_PATH], rund[MAX_PATH];
@@ -2138,7 +2153,7 @@ static int rundll_w(LPCWSTR app, LPCWSTR cmd, WCHAR *out, int cap)
          * runs with RetroExtender (measured on NT 4.0 SP1: Winamp's setup,
          * "RUNDLL: Error loading ...\\ShellDispatch.dll") */
         if (SearchPathA(NULL, a, NULL, MAX_PATH, probe, &fpa) && rexl_strnicmp(probe, rund, n) &&
-            !((k == 0 || g_tools[k].none == 2) && program_dll(p))) return 0;
+            !((k == 0 || g_tools[k].none == 2) && program_dll(p)) && !(k == 1 && own_msi())) return 0;      /* (MSIEXEC goes with the MSI.DLL that asks for it) */
     }
     if (GetFileAttributesA(ldr) == 0xFFFFFFFFUL || GetFileAttributesA(rund) == 0xFFFFFFFFUL) {
         rexc_trace("CreateProcess: system tool asked for, RetroExtender's not found", rund, 0, 0);
@@ -2769,6 +2784,9 @@ static DWORD run_ldr(const char *verb, const char *arg)
     char ldr[MAX_PATH], cmd[2 * MAX_PATH + 32];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0xFFFFFFFFUL;
     if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return code;
+    {   /* a DLL prepared for a process that has RetroExtender's Windows Installer gets the same one (custom actions) */
+        static int msi; int now = own_msi();
+        if (now != msi) { msi = now; SetEnvironmentVariableA("REX_MSI", now ? "1" : NULL); } }
     {   /* the folder of this program: a DLL of another folder finds what it imports there */
         static int said; int k;
         if (!said) {

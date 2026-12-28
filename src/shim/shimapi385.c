@@ -62,17 +62,8 @@ int rexsh_netgrp_override(const char *name)
 /* was the program made for something newer than this Windows? */
 static int young385(void)
 {
-    const BYTE *b = (const BYTE *)GetModuleHandleA(NULL); const IMAGE_NT_HEADERS *n; DWORD v = GetVersion(), host = LOBYTE(LOWORD(v)) << 16 | HIBYTE(LOWORD(v)), os, sub, t;
-    if (!b || *(const WORD *)b != IMAGE_DOS_SIGNATURE) return 0;
-    n = (const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew);
-    /* (REXLDR lowers the version of the subsystem; the linkers write the same one as that of the operating system, which stays) */
-    os  = (DWORD)n->OptionalHeader.MajorOperatingSystemVersion << 16 | n->OptionalHeader.MinorOperatingSystemVersion;
-    sub = (DWORD)n->OptionalHeader.MajorSubsystemVersion << 16 | n->OptionalHeader.MinorSubsystemVersion;
-    if (os > host && os < 0x00100000UL) return 1;
-    if (sub > host && sub < 0x00100000UL) return 1;
-    if (n->OptionalHeader.MajorLinkerVersion >= 14 && n->OptionalHeader.MajorLinkerVersion < 48) return 1;
-    t = n->FileHeader.TimeDateStamp;
-    return t >= 0x5685C180UL /* 1 January 2016 */ && t < 0x80000000UL;
+    const BYTE *b = (const BYTE *)GetModuleHandleA(NULL);
+    return b && *(const WORD *)b == IMAGE_DOS_SIGNATURE && rexl_young_image((const IMAGE_NT_HEADERS *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew));
 }
 /* is the web browser control registered here RetroExtender's own? (REXLDR, com_servers: only where the system has none) */
 int rexsh_net_control(void)

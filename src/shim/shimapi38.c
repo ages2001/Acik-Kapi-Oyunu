@@ -145,7 +145,8 @@ REXAPI BOOL WINAPI rex_ConvertStringSidToSidW(LPCWSTR s, PSID *out)
     typedef BOOL (WINAPI *P)(LPCWSTR, PSID *);
     P h = (P)host38("ConvertStringSidToSidW");
     BYTE b[8 + 60]; const WCHAR *p = s; int r; BYTE *m;
-    if (h) return h(s, out);
+    /* (2000's knows "S-1-..." only, XP's not the names that came later: "BA" of Java 8's installer was no valid SID on 2000) */
+    if (h) { if (h(s, out)) return TRUE; if (GetLastError() != ERROR_INVALID_SID) return FALSE; }
     if (!s || !out) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     *out = NULL;
     r = sidparse38(&p, b);
@@ -161,7 +162,7 @@ REXAPI BOOL WINAPI rex_ConvertStringSidToSidA(LPCSTR s, PSID *out)
     typedef BOOL (WINAPI *P)(LPCSTR, PSID *);
     P h = (P)host38("ConvertStringSidToSidA");
     WCHAR *w; BOOL r;
-    if (h) return h(s, out);
+    if (h) { if (h(s, out)) return TRUE; if (GetLastError() != ERROR_INVALID_SID) return FALSE; }
     if (!s || !out) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     w = a2w38(s);
     if (!w) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
