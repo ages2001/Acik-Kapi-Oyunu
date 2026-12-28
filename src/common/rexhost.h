@@ -844,11 +844,11 @@ static int rexh_objns(const char *fn)
     return 0;
 }
 /* CreateProcessAsUserW without a token means CreateProcess since Windows
- * XP; the older function wants one (shimapi11.c) */
+ * Vista; the older function wants one (shimapi62.c): Windows Installer 5 waited for its server for ever on 2000 */
 static int rexh_asuser(const char *fn)
 {
     DWORD v = GetVersion();
-    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5 && !rexl_ncmp(fn, "CreateProcessAsUserW");
+    return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !rexl_ncmp(fn, "CreateProcessAsUserW");
 }
 /* shimapi183.c: Winsock 2 on a system with Winsock 1.1 only (NT 3.x, Windows 95):
  * the calls WSOCK32 has too go through REXSHIM's layer when the program imports
@@ -1029,6 +1029,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
         unsigned o = 0; const char *p = fn + 1;
         while (*p >= '0' && *p <= '9') o = o * 10 + (unsigned)(*p++ - '0');
         if (rexh_shell_ns_ord(dll, o, m)) return 1;
+        if (rexl_own_subclass(dll, o)) return 1;
         { int i; for (i = 0; i < (int)(sizeof g_ordmap / sizeof g_ordmap[0]); i++) if (g_ordmap[i].ord == o && rexl_ord_dll(dll, g_ordmap[i].dll) && rexl_ord_other(m, o, g_ordmap[i].name)) return 1; }
         return GetProcAddress(m, (LPCSTR)(ULONG_PTR)o) == NULL;
     }

@@ -1,5 +1,4 @@
 msi.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/msi, LGPL 2.1 or later
-
 * table.c: the search for a row by its primary key compares the key columns in place and begins
   behind the row found last; new rows move pointers, not rows.  One patch of the .NET Framework
   2.0 SP2 took 13 minutes in it.
@@ -9,6 +8,9 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * files.c, media.c, action.c, msipriv.h: a failed or cancelled installation puts files, registry values
   and services back that were there before (msi_undo.c).  Before, they were removed with its own.
 * package.c, msi.c: the log has every message its mode asks for, also those the program shows itself.
+* media.c: every opening of a cabinet inside a package has its own position (the CABINET.DLL of Windows opens
+  it twice; Wine's once), a path that is not NULL and no complaint about fdintENUMERATE.
+* custom.c: a custom action server that cannot be started is an error, not a wait for ever.
 
 --- a/action.c
 +++ b/action.c
@@ -236,6 +238,50 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
          free_custom_action_data( info );
      }
+@@ -597,6 +610,7 @@
+     HANDLE token;
+     void *cookie;
+     HANDLE pipe;
++    BOOL started;
+ 
+     if ((arch == SCS_32BIT_BINARY && package->custom_server_32_process) ||
+         (arch == SCS_64BIT_BINARY && package->custom_server_64_process))
+@@ -621,12 +635,20 @@
+     if (is_wow64 && arch == SCS_64BIT_BINARY)
+     {
+         Wow64DisableWow64FsRedirection(&cookie);
+-        CreateProcessAsUserW(token, path, cmdline, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
++        started = CreateProcessAsUserW(token, path, cmdline, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+         Wow64RevertWow64FsRedirection(cookie);
+     }
+     else
+-        CreateProcessAsUserW(token, path, cmdline, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
++        started = CreateProcessAsUserW(token, path, cmdline, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+ 
++    if (!started)   /* REX: nobody would ever connect to the pipe */
++    {
++        DWORD err = GetLastError();
++        ERR("failed to start the custom action server: %lu\n", err);
++        if (token) CloseHandle(token);
++        CloseHandle(pipe);
++        return err ? err : ERROR_INSTALL_SERVICE_FAILURE;
++    }
+     if (token) CloseHandle(token);
+ 
+     CloseHandle(pi.hThread);
+@@ -819,7 +841,11 @@
+         return NULL;
+     }
+ 
+-    custom_start_server(package, info->arch);
++    if (custom_start_server(package, info->arch) != ERROR_SUCCESS)   /* REX: reported, not waited for */
++    {
++        free_custom_action_data( info );
++        return NULL;
++    }
+ 
+     info->handle = CreateThread(NULL, 0, custom_client_thread, info, 0, NULL);
+     if (!info->handle)
 --- a/database.c
 +++ b/database.c
 @@ -180,6 +180,11 @@
@@ -434,7 +480,99 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
 --- a/media.c
 +++ b/media.c
-@@ -421,6 +421,7 @@
+@@ -182,6 +182,31 @@
+ 
+ static struct package_disk package_disk;
+ 
++/* REX: the CABINET.DLL of Windows opens a cabinet twice and reads the list of files with one handle, the data
++ * with the other: each needs a position of its own.  Wine's opens it once, and the same stream was given for
++ * both (measured on Windows 2000: Java 8's package, "corrupt cabinet" after the first file).  A patch's stream
++ * can be opened only once at a time: the first one is kept until the cabinet is done. */
++static struct { MSICABINETSTREAM *cab; IStream *stream; } patch_stream;
++
++static void patch_stream_done( void )
++{
++    if (patch_stream.stream) IStream_Release( patch_stream.stream );
++    patch_stream.stream = NULL;
++    patch_stream.cab = NULL;
++}
++
++static IStream *own_position( IStream *stream )
++{
++    LARGE_INTEGER pos;
++    IStream *own;
++
++    if (FAILED(IStream_Clone( stream, &own ))) return stream;
++    IStream_Release( stream );
++    pos.QuadPart = 0;
++    IStream_Seek( own, pos, STREAM_SEEK_SET, NULL );
++    return own;
++}
++
+ static INT_PTR CDECL cabinet_open_stream( char *pszFile, int oflag, int pmode )
+ {
+     MSICABINETSTREAM *cab;
+@@ -206,20 +231,28 @@
+         HRESULT hr;
+         WCHAR *encoded;
+ 
+-        if (!(encoded = encode_streamname( FALSE, cab->stream + 1 )))
+-        {
+-            WARN("failed to encode stream name\n");
+-            return -1;
+-        }
+-        hr = IStorage_OpenStream( cab->storage, encoded, NULL, STGM_READ|STGM_SHARE_EXCLUSIVE, 0, &stream );
+-        free( encoded );
+-        if (FAILED(hr))
++        if (patch_stream.cab != cab)
+         {
+-            WARN( "failed to open stream %#lx\n", hr );
+-            return -1;
++            patch_stream_done();
++            if (!(encoded = encode_streamname( FALSE, cab->stream + 1 )))
++            {
++                WARN("failed to encode stream name\n");
++                return -1;
++            }
++            hr = IStorage_OpenStream( cab->storage, encoded, NULL, STGM_READ|STGM_SHARE_EXCLUSIVE, 0, &stream );
++            free( encoded );
++            if (FAILED(hr))
++            {
++                WARN( "failed to open stream %#lx\n", hr );
++                return -1;
++            }
++            patch_stream.cab = cab;
++            patch_stream.stream = stream;
+         }
++        stream = patch_stream.stream;
++        IStream_AddRef( stream );
+     }
+-    return (INT_PTR)stream;
++    return (INT_PTR)own_position( stream );
+ }
+ 
+ static UINT CDECL cabinet_read_stream( INT_PTR hf, void *pv, UINT cb )
+@@ -235,9 +268,19 @@
+     return 0;
+ }
+ 
++/* REX: when a file cannot be written (disk full) CABINET.DLL closes it with this function, not with
++ * fdintCLOSE_FILE_INFO: that is a file handle, no stream */
++static INT_PTR stream_target;
++
+ static int CDECL cabinet_close_stream( INT_PTR hf )
+ {
+     IStream *stm = (IStream *)hf;
++    if (hf && hf == stream_target)
++    {
++        stream_target = 0;
++        CloseHandle( (HANDLE)hf );
++        return 0;
++    }
+     IStream_Release( stm );
+     return 0;
+ }
+@@ -421,6 +464,7 @@
      attrs = attrs & (FILE_ATTRIBUTE_READONLY|FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM);
      if (!attrs) attrs = FILE_ATTRIBUTE_NORMAL;
  
@@ -442,7 +580,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      handle = msi_create_file( data->package, path, GENERIC_READ | GENERIC_WRITE, 0, CREATE_ALWAYS, attrs );
      if (handle == INVALID_HANDLE_VALUE)
      {
-@@ -441,6 +442,13 @@
+@@ -441,6 +485,13 @@
              if (handle != INVALID_HANDLE_VALUE) goto done;
              err = GetLastError();
          }
@@ -456,6 +594,45 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          if (err == ERROR_SHARING_VIOLATION || err == ERROR_USER_MAPPED_FILE)
          {
              WCHAR *tmpfileW, *tmppathW, *p;
+@@ -550,12 +601,15 @@
+         return cabinet_next_cabinet_stream( fdint, pfdin );
+ 
+     case fdintCOPY_FILE:
+-        return cabinet_copy_file( fdint, pfdin );
++        stream_target = cabinet_copy_file( fdint, pfdin );
++        return stream_target;
+ 
+     case fdintCLOSE_FILE_INFO:
++        stream_target = 0;
+         return cabinet_close_file_info( fdint, pfdin );
+ 
+     case fdintCABINET_INFO:
++    case fdintENUMERATE:   /* REX: Windows' CABINET.DLL sends it, Wine's does not */
+         return 0;
+ 
+     default:
+@@ -607,6 +661,7 @@
+ static BOOL extract_cabinet_stream( MSIPACKAGE *package, MSIMEDIAINFO *mi, LPVOID data )
+ {
+     static char filename[] = {'<','S','T','R','E','A','M','>',0};
++    static char empty[] = "";
+     HFDI hfdi;
+     ERF erf;
+     BOOL ret = FALSE;
+@@ -624,10 +679,11 @@
+     package_disk.package = package;
+     package_disk.id      = mi->disk_id;
+ 
+-    ret = FDICopy( hfdi, filename, NULL, 0, cabinet_notify_stream, NULL, data );
+-    if (!ret) ERR("FDICopy failed\n");
++    ret = FDICopy( hfdi, filename, empty, 0, cabinet_notify_stream, NULL, data );   /* REX: Windows 2000's faults without a path */
++    if (!ret) ERR("FDICopy failed: %d, type %d\n", erf.erfOper, erf.erfType);
+ 
+     FDIDestroy( hfdi );
++    patch_stream_done();
+     if (ret) mi->is_extracted = TRUE;
+     return ret;
+ }
 --- a/msi.c
 +++ b/msi.c
 @@ -1901,6 +1901,7 @@

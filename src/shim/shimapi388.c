@@ -86,7 +86,6 @@ int rexsh_html_class(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
 
 /* ---- the control's type libraries: the registered ones are Internet Explorer 5's ---- */
 typedef HRESULT (WINAPI *LRTL)(const GUID *, WORD, WORD, LCID, void **); typedef HRESULT (WINAPI *LTLE)(LPCWSTR, int, void **);
-HRESULT WINAPI rexg_LoadRegTypeLib(DWORD, DWORD, DWORD, DWORD, DWORD);
 REXAPI HRESULT WINAPI rexd_LoadRegTypeLib(const GUID *id, WORD maj, WORD mnr, LCID lc, void **out)
 {
     static const GUID html = { 0x3050F1C5, 0x98B5, 0x11CF, { 0xBB, 0x82, 0x00, 0xAA, 0x00, 0xBD, 0xCE, 0x0B } };
@@ -97,9 +96,6 @@ REXAPI HRESULT WINAPI rexd_LoadRegTypeLib(const GUID *id, WORD maj, WORD mnr, LC
         if (GetFileAttributesA(a) != 0xFFFFFFFFUL && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH)) { hr = x(w, 2 /* REGKIND_NONE */, out); if (SUCCEEDED(hr)) return hr; }
     }
     if (f) return f(id, maj, mnr, lc, out);
-#ifdef _WIN64
-    return (HRESULT)0x80004001L;
-#else
-    return rexg_LoadRegTypeLib((DWORD)id, maj, mnr, lc, (DWORD)out);
-#endif
+    if (out) *out = NULL;
+    return (HRESULT)0x80004001L;                                        /* no OLE Automation in this system */
 }

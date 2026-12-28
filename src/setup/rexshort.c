@@ -158,7 +158,6 @@ int rex_progman_begin(const char *group)
     return 1;
 }
 
-int rex_progman_slot = -1;
 int rex_progman_additem(const char *cmdline, const char *name,
                         const char *iconpath, int iconindex)
 {
@@ -176,8 +175,6 @@ int rex_progman_additem(const char *cmdline, const char *name,
         wsprintfA(cmd, "[AddItem(%s,%s,%s,%d)]", cmdline, name, iconpath, iconindex);
     else
         wsprintfA(cmd, "[AddItem(%s,%s)]", cmdline, name);
-    if (rex_progman_slot >= 0 && iconpath && *iconpath)
-        wsprintfA(cmd + lstrlenA(cmd) - 2, ",%d,0)]", rex_progman_slot * GetSystemMetrics(SM_CXICONSPACING));
     return dde_exec(cmd);
 }
 

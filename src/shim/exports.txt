@@ -5681,6 +5681,10 @@ timeSetEvent                             rex_timeSetEvent
 # shimapi440.c: compound files newer than the system's OLE32
 StgOpenStorage                           rex_StgOpenStorage
 StgOpenStorageOnILockBytes               rex_StgOpenStorageOnILockBytes
+# shimapi388.c: the web browser control of programs of today
+LoadRegTypeLib                           rexd_LoadRegTypeLib
+# shimapi389.c: FDICopy without a path, for the CABINET.DLL of older systems
+FDICopy                                  rexd_FDICopy
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9914,7 +9918,6 @@ LresultFromObject                        rexg_LresultFromObject
 ObjectFromLresult                        rexg_ObjectFromLresult
 CreateStdDispatch                        rexg_CreateStdDispatch
 DispGetIDsOfNames                        rexg_DispGetIDsOfNames
-LoadRegTypeLib                           rexg_LoadRegTypeLib
 UrlCanonicalizeW                         rexg_UrlCanonicalizeW
 UrlCombineW                              rexg_UrlCombineW
 UrlCompareW                              rexg_UrlCompareW
