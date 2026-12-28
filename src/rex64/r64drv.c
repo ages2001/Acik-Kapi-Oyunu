@@ -141,6 +141,7 @@ int long_mode(void)                                             /* has the proce
     __asm__ __volatile__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "0"(0x80000000u)); if (a < 0x80000001u) return 0;
     __asm__ __volatile__("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "0"(0x80000001u)); return d >> 29 & 1;
 }
+static u32 by0[8];
 int drv_start(void)                                             /* 1: programs run on the processor itself */
 {
     u32 e, most; R64QUERY q; MEMORYSTATUS ms; int i;
@@ -157,9 +158,15 @@ int drv_start(void)                                             /* 1: programs r
     trp = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot) || !hook(4, "NtTerminateThread", (void*)h_tthr)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
     if (r64_trace > 1) hook(3, "NtTerminateProcess", (void*)h_term);
+    { u32 k; for (k = 0; k < 8; k++) by0[k] = q.by[k]; }
     r64_direct = 1; trace("REX64.SYS: long mode, %d processors%s, at most %d pages", q.cpus, q.pae ? ", PAE" : "", most); return 1;
 }
-void drv_stats(void) { R64QUERY q; if (r64_direct && !ctl(R64_QUERY, 0, 0, &q, sizeof q)) trace("REX64.SYS: %d pages held, %d at most, %d switches, given back %d times", q.held, q.most, q.switches, q.squeezed); }
+void drv_stats(void)
+{
+    R64QUERY q; u32 i; if (!r64_direct || ctl(R64_QUERY, 0, 0, &q, sizeof q)) return;
+    trace("REX64.SYS: %d pages held, %d at most, %d switches, given back %d times", q.held, q.most, q.switches, q.squeezed);
+    if (q.cpus > 1) for (i = 0; i < q.cpus && i < 8; i++) trace("REX64.SYS: processor %d: %d switches while this program ran", i, q.by[i] - by0[i]);
+}
 
 static int flt(CPU *c, u32 code, u64 a, u64 b) { c->code = code; c->info[0] = a; c->info[1] = b; return EV_FAULT; }
 /* which pages to hand over for the address of a page fault; 0: the access is wrong */
