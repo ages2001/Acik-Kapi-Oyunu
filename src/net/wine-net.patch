@@ -2009,6 +2009,39 @@
      if (!(wire_req = build_wire_request( request, &len )))
      {
          ret = ERROR_OUTOFMEMORY;
+@@ -2619,12 +2717,13 @@
+     return ERROR_SUCCESS;
+ }
+ 
+-#define MAX_REPLY_LEN   1460
++/* RetroExtender: a header line of any length up to Windows' own limit for all of them.  Google signs its answers with
++ * ML-DSA-44 now, 4926 characters in one line; cut at 1460 the signature was wrong and its updater trusted nothing */
++#define MAX_REPLY_LEN   65536
+ #define INITIAL_HEADER_BUFFER_LEN  512
+ 
+-static DWORD read_reply( struct request *request )
++static DWORD read_reply_lines( struct request *request, char *buffer )
+ {
+-    char buffer[MAX_REPLY_LEN];
+     DWORD ret, buflen, len, offset, crlf_len = 2; /* lstrlenW(crlf) */
+     const char *status_text, *ptr;
+     WCHAR *versionW, *status_textW, *raw_headers;
+@@ -2740,6 +2839,15 @@
+     return ret;
+ }
+ 
++static DWORD read_reply( struct request *request )
++{
++    char *buffer = malloc( MAX_REPLY_LEN ); DWORD ret;
++    if (!buffer) return ERROR_OUTOFMEMORY;
++    ret = read_reply_lines( request, buffer );
++    free( buffer );
++    return ret;
++}
++
+ static void record_cookies( struct request *request )
+ {
+     unsigned int i;
 --- a/winhttp/session.c
 +++ b/winhttp/session.c
 @@ -297,6 +297,29 @@
@@ -2288,6 +2321,78 @@
      INTERNET_SendCallback(&request->hdr, request->hdr.dwContext,
                    INTERNET_STATUS_RECEIVING_RESPONSE, NULL, 0);
  
+@@ -5986,6 +6049,8 @@
+     LeaveCriticalSection( &request->headers_section );
+ }
+ 
++/* RetroExtender: as in WINHTTP - signatures of today are thousands of characters in one line */
++#define HEADER_LINE_LEN 65536
+ /***********************************************************************
+  *           HTTP_GetResponseHeaders (internal)
+  *
+@@ -5999,15 +6064,16 @@
+ static DWORD HTTP_GetResponseHeaders(http_request_t *request, INT *len)
+ {
+     INT cbreaks = 0;
+-    WCHAR buffer[MAX_REPLY_LEN];
+-    DWORD buflen = MAX_REPLY_LEN;
++    WCHAR *buffer = malloc( HEADER_LINE_LEN * sizeof(WCHAR) );
++    DWORD buflen = HEADER_LINE_LEN;
+     INT  rc = 0;
+-    char bufferA[MAX_REPLY_LEN];
++    char *bufferA = malloc( HEADER_LINE_LEN );
+     LPWSTR status_code = NULL, status_text = NULL;
+     DWORD res = ERROR_HTTP_INVALID_SERVER_RESPONSE;
+     BOOL codeHundred = FALSE;
+ 
+     TRACE("-->\n");
++    if (!buffer || !bufferA) { res = ERROR_OUTOFMEMORY; goto lend; }
+ 
+     if(!is_valid_netconn(request->netconn))
+         goto lend;
+@@ -6020,14 +6086,14 @@
+         /*
+          * We should first receive 'HTTP/1.x nnn OK' where nnn is the status code.
+          */
+-        buflen = MAX_REPLY_LEN;
++        buflen = HEADER_LINE_LEN;
+         if ((res = read_line(request, bufferA, &buflen)))
+             goto lend;
+ 
+         if (!buflen) goto lend;
+ 
+         rc += buflen;
+-        MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, MAX_REPLY_LEN );
++        MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, HEADER_LINE_LEN );
+         /* check is this a status code line? */
+         if (!wcsncmp(buffer, L"HTTP/1.0", 4))
+         {
+@@ -6082,7 +6148,7 @@
+     /* Parse each response line */
+     do
+     {
+-        buflen = MAX_REPLY_LEN;
++        buflen = HEADER_LINE_LEN;
+         if (!read_line(request, bufferA, &buflen) && buflen)
+         {
+             LPWSTR * pFieldAndValue;
+@@ -6090,7 +6156,7 @@
+             TRACE("got line %s, now interpreting\n", debugstr_a(bufferA));
+ 
+             if (!bufferA[0]) break;
+-            MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, MAX_REPLY_LEN );
++            MultiByteToWideChar( CP_ACP, 0, bufferA, buflen, buffer, HEADER_LINE_LEN );
+ 
+             pFieldAndValue = HTTP_InterpretHttpHeader(buffer);
+             if (pFieldAndValue)
+@@ -6112,6 +6178,7 @@
+ 
+ lend:
+ 
++    free( buffer ); free( bufferA );
+     *len = rc;
+     TRACE("<--\n");
+     return res;
 --- a/wininet/internet.c
 +++ b/wininet/internet.c
 @@ -55,6 +55,12 @@
