@@ -2916,6 +2916,8 @@ static void type_libs(const char *instdir)
         ldr_trace("REXLDR type library", dst, 0, 0);
     }
 }
+#define PG_LOG ldr_trace
+#include "rexpage.h"
 /* performance counters of products whose DLLs the system's own programs cannot
  * load (rexperf.h): LODCTR sees to that; those that were there before, or whose
  * library was entered later, are looked for here */
@@ -3255,6 +3257,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
+    {   /* REXLDR /PAGE <megabytes>: the service that REXCORE starts for a moment (rexpage.h) */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/PAGE ", 6) == 0) ExitProcess((UINT)pg_service((DWORD)atoi(p + 6)));
+    }
     {   /* REXLDR /PREPSYS <driver.sys>: called by REXSHIM, src/loader/rexsys.c */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
