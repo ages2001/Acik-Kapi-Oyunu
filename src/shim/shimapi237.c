@@ -38,6 +38,14 @@ typedef struct { UINT32 type, size; R237 ad; UINT32 id; } HEAD237;
 #define TARGET237 0x100UL                                                             /* id of the screen; 0 is the desktop's */
 static LONG bpp237(void) { HDC d = GetDC(NULL); int b = GetDeviceCaps(d, BITSPIXEL) * GetDeviceCaps(d, PLANES); ReleaseDC(NULL, d); return b; }
 static UINT32 rate237(void) { HDC d = GetDC(NULL); int r = GetDeviceCaps(d, 116 /* VREFRESH */); ReleaseDC(NULL, d); return r > 1 && r < 1000 ? (UINT32)r : 60; }           /* (no driver of NT 3.x tells it; 60 is what Windows calls its default) */
+/* both, kept for some seconds while the screen has its size: Chrome asks at every picture it draws, and each question
+ * was a DC from CSRSS and back (a third of the time of its compositor on NT 3.1) */
+static void mode237(int cx, int cy, LONG *b, UINT32 *r)
+{
+    static int kx, ky; static LONG kb; static UINT32 kr; static DWORD t; DWORD now = GetTickCount();
+    if (!kb || kx != cx || ky != cy || now - t > 5000) { kb = 0; kr = rate237(); kx = cx; ky = cy; t = now; kb = bpp237(); }
+    *b = kb ? kb : bpp237(); *r = kr;
+}
 static int flags237(UINT32 fl) { UINT32 k = fl & 7; return k == 1 || k == 2 || k == 4; }                              /* QDC_ALL_PATHS, QDC_ONLY_ACTIVE_PATHS, QDC_DATABASE_CURRENT: one of them */
 REXAPI LONG WINAPI rex_GetDisplayConfigBufferSizes(UINT32 fl, UINT32 *np, UINT32 *nm)
 {
@@ -53,7 +61,7 @@ REXAPI LONG WINAPI rex_QueryDisplayConfig(UINT32 fl, UINT32 *np, PATH237 *p, UIN
     if (f) return f(fl, np, p, nm, m, topo);
     if (!np || !nm || !p || !m || !*np || !*nm || !flags237(fl) || ((fl & 4) != 0) != (topo != NULL)) return ERROR_INVALID_PARAMETER;
     if (*np < 1 || *nm < 2) return ERROR_INSUFFICIENT_BUFFER;
-    b = bpp237(); r = rate237(); memset(p, 0, sizeof *p); memset(m, 0, 2 * sizeof *m);
+    mode237(cx, cy, &b, &r); memset(p, 0, sizeof *p); memset(m, 0, 2 * sizeof *m);
     p->sad.a = p->tad.a = m[0].ad.a = m[1].ad.a = 1; p->smode = 1; p->sflags = 1;     /* DISPLAYCONFIG_SOURCE_IN_USE */
     p->tid = TARGET237; p->tmode = 0; p->tech = 0xFFFFFFFFUL; p->rot = 1; p->scale = 1; p->rate.a = r; p->rate.b = 1; p->scan = 1; p->avail = TRUE; p->tflags = 1;       /* technology "other", not turned, one to one, line by line */
     p->flags = 1;                                                                     /* DISPLAYCONFIG_PATH_ACTIVE */

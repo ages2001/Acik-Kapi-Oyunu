@@ -352,6 +352,7 @@ static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Crea
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;
+    if (rexh_isos(dll, fn)) return 1;                 /* (its copy is the program's own SHLWAPI.DLL, no alias) */
     for (i = 0; i < g_nal; i++) {
         if (rex_stricmp(dll, g_al[i][0]) && rex_stricmp(dll, g_al[i][1])) continue;
         if (rex_stricmp(g_al[i][1], "RXCOMCTL.DLL")) return 0;

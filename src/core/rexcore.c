@@ -524,7 +524,13 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
  * for imports (rexldr.c, ros_over); its DllGetVersion too (shimapi153.c) */
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
-    const char *n;
+    const char *n; DWORD v;
+    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's (rexhost.h, rexh_isos) */
+    if ((((ULONG_PTR)name >> 16) == 0 ? (unsigned)(ULONG_PTR)name == 437 : !rexl_ncmp(name, "IsOS")) && mod && mod == GetModuleHandleA("SHLWAPI.DLL") &&
+        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
+    }
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
     else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") ? name :
              !rexl_ncmp(name, "DllGetVersion") ? "RexCcVersion" : NULL;

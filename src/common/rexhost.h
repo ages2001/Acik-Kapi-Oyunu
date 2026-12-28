@@ -941,6 +941,13 @@ static int rexh_dlglook(const char *fn)
     if (LOBYTE(LOWORD(v)) == 4) return !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos");      /* NT 4.0: the colours and that */
     return !rexl_ncmp(fn, "MapDialogRect") || !rexl_ncmp(fn, "CreateSolidBrush") || !rexl_ncmp(fn, "SetWindowPos") || !rexl_ncmp(fn, "DeferWindowPos");
 }
+/* SHLWAPI's IsOS on systems without a SHLWAPI of their own: REXSHIM's, which knows (shimapi14.c) */
+static int rexh_isos(const char *dll, const char *fn)
+{
+    DWORD v = GetVersion();
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5) return 0;
+    return (!rexl_ncmp(fn, "#437") || !rexl_ncmp(fn, "IsOS")) && !rexl_strnicmp(dll, "shlwapi", 7);
+}
 static int rexh_lacks(const char *dll, const char *fn, void *ctx)
 {
     HMODULE m;
@@ -960,7 +967,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_lfn(fn)) return 1;
     if (fn[0] != '#' && rexh_path31(fn)) return 1;
     if (fn[0] != '#' && rexh_mci(fn)) return 1;
-    if (rexh_defsub(dll, fn)) return 1;
+    if (rexh_defsub(dll, fn) || rexh_isos(dll, fn)) return 1;
     if (fn[0] != '#' && rexh_menu(fn)) return 1;
     if (fn[0] != '#' && rexh_filedlg(fn)) return 1;
     if (fn[0] != '#' && rexh_nt3_misfit(fn)) return 1;
