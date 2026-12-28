@@ -1530,12 +1530,17 @@ REXAPI HBRUSH WINAPI rex_GetSysColorBrush(int i)
 }
 int rexsh_sysbrush_is(HGDIOBJ o) { int i; for (i = 0; i < 31; i++) if (o == (HGDIOBJ)g_sb11[i].b) return o != NULL; return 0; }      /* (shimapi81.c) */
 /* LoadImageW: shimapi41.c */
+int rexsh_no_msgonly(void); HWND rexsh_find_msgwnd(HWND after, LPCSTR cls, LPCSTR title, LPCWSTR clsw, LPCWSTR titlew, int wide);     /* shimapi142.c */
+HWND WINAPI rex_FindWindowExA(HWND, HWND, LPCSTR, LPCSTR);
 REXAPI HWND WINAPI rex_FindWindowExW(HWND p, HWND after, LPCWSTR cls, LPCWSTR title)
 {
     /* NT 3.1: top-level search only (child windows by enumeration) */
-    char c[256], t[512]; HWND h;
+    char c[256], t[512]; HWND h; typedef HWND (WINAPI *P)(HWND, HWND, LPCWSTR, LPCWSTR); P f;
     LPCSTR cn = ((ULONG_PTR)cls >> 16) ? wa11(cls, c, sizeof c) : (LPCSTR)cls;
     LPCSTR tn = title ? wa11(title, t, sizeof t) : NULL;
+    if (GetVersion() & 0x80000000UL) return rex_FindWindowExA(p, after, cn, tn);
+    if (p == (HWND)(LONG_PTR)-3 && rexsh_no_msgonly()) return rexsh_find_msgwnd(after, NULL, NULL, cls, title, 1);
+    if ((f = (P)rexl_proc("USER32.DLL", "FindWindowExW")) != NULL) return f(p, after, cls, title);
     if (!p && !after) return FindWindowA(cn, tn);
     h = after ? GetWindow(after, GW_HWNDNEXT) : GetWindow(p ? p : GetDesktopWindow(), GW_CHILD);
     for (; h; h = GetWindow(h, GW_HWNDNEXT)) {

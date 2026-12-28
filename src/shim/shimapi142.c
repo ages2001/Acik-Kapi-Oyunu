@@ -177,9 +177,38 @@ REXAPI HWND WINAPI rex_RealChildWindowFromPoint(HWND p, POINT pt)
     return box ? box : p;
 }
 HWND WINAPI rex_FindWindowExW(HWND, HWND, LPCWSTR, LPCWSTR);
+/* FindWindowEx(HWND_MESSAGE, ...): the message-only windows of all programs,
+ * Windows 2000's.  Before it REXCORE makes them hidden windows of their own
+ * (rexcore.c, no_msgonly), so they are looked for among those.  Chrome finds
+ * the browser that is running this way; without an answer the second start
+ * ended with "profile in use", and no link of another program was opened. */
+#define MSGWND142 ((HWND)(LONG_PTR)-3)
+int rexsh_no_msgonly(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5; }
+HWND rexsh_find_msgwnd(HWND after, LPCSTR cls, LPCSTR title, LPCWSTR clsw, LPCWSTR titlew, int wide)
+{
+    HWND c; char b[512]; WCHAR w[512];
+    if (wide && (GetVersion() & 0x80000000UL)) return NULL;                         /* (the caller converts) */
+    if (!after) {                                                                 /* the system compares by itself: no message to a program that is busy */
+        c = wide ? FindWindowW(clsw, titlew) : FindWindowA(cls, title);
+        if (c && !IsWindowVisible(c) && !GetWindow(c, GW_OWNER)) return c;
+    }
+    for (c = after ? GetWindow(after, GW_HWNDNEXT) : GetWindow(GetDesktopWindow(), GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        if (IsWindowVisible(c) || GetWindow(c, GW_OWNER)) continue;
+        if (wide) {
+            if (clsw) { if (!GetClassNameW(c, w, 512)) continue; if (((ULONG_PTR)clsw >> 16) == 0) { WCHAR a[256]; if (!GlobalGetAtomNameW((ATOM)(ULONG_PTR)clsw, a, 256) || lstrcmpiW(a, w)) continue; } else if (lstrcmpiW(w, clsw)) continue; }
+            if (titlew) { w[0] = 0; GetWindowTextW(c, w, 512); if (lstrcmpiW(w, titlew)) continue; }
+        } else {
+            if (cls) { if (!GetClassNameA(c, b, sizeof b)) continue; if (((ULONG_PTR)cls >> 16) == 0) { char a[256]; if (!GlobalGetAtomNameA((ATOM)(ULONG_PTR)cls, a, sizeof a) || lstrcmpiA(a, b)) continue; } else if (lstrcmpiA(b, cls)) continue; }
+            if (title) { b[0] = 0; GetWindowTextA(c, b, sizeof b); if (lstrcmpiA(b, title)) continue; }
+        }
+        return c;
+    }
+    return NULL;
+}
 REXAPI HWND WINAPI rex_FindWindowExA(HWND p, HWND after, LPCSTR cls, LPCSTR title)
 {
     typedef HWND (WINAPI *P)(HWND, HWND, LPCSTR, LPCSTR); HWND c; char b[512]; HOST142(P, "FindWindowExA");
+    if (p == MSGWND142 && rexsh_no_msgonly()) return rexsh_find_msgwnd(after, cls, title, NULL, NULL, 0);
     if (f) return f(p, after, cls, title);
     if (!p) p = GetDesktopWindow();
     if (after && GetParent(after) != p && p != GetDesktopWindow()) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return NULL; }

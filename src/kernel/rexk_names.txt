@@ -331,7 +331,7 @@ F HalAllocateAdapterChannel
 F HalAllocateCommonBuffer
 F HalAllocateCrashDumpRegisters
 F HalAllProcessorsStarted
-F HalAssignSlotResources
+I HalAssignSlotResources
 F HalBeginSystemInterrupt
 F HalCalibratePerformanceCounter
 F HalClearSoftwareInterrupt
@@ -406,7 +406,7 @@ F IoAllocateIrp
 F IoAllocateMdl
 I IoAllocateWorkItem
 F IoAssignDriveLetters
-F IoAssignResources
+I IoAssignResources
 F IoAttachDevice
 F IoAttachDeviceByPointer
 I IoAttachDeviceToDeviceStack
@@ -894,6 +894,8 @@ D NlsMbOemCodePageTag
 D NlsOemCodePage
 D NlsOemLeadByteInfo
 Z NtAddAtom 12
+I NdisFreePacket
+I NdisFreePacketPool
 F NtAdjustPrivilegesToken
 F NtAllocateLocallyUniqueId
 Z NtAllocateUuids 16

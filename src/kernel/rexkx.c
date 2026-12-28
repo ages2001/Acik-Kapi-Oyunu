@@ -341,10 +341,42 @@ VOID FASTCALL rk_impl_KeAcquireInStackQueuedSpinLockAtDpcLevel(PKSPIN_LOCK l, RX
 VOID FASTCALL rk_impl_KeReleaseInStackQueuedSpinLockFromDpcLevel(RX_LQH *h) { s_KeReleaseSpinLockFromDpcLevel(h->lock); }
 VOID FASTCALL rk_impl_KeAcquireInStackQueuedSpinLockRaiseToSynch(PKSPIN_LOCK l, RX_LQH *h) { h->next = NULL; h->lock = l; h->old = rx_lock(l); }
 
-NTSTATUS FASTCALL rk_impl_IofCallDriver(PDEVICE_OBJECT d, PIRP irp) { return s_IoCallDriver(d, irp); }
-NTSTATUS NTAPI rk_impl_PoCallDriver(PDEVICE_OBJECT d, PIRP irp) { return s_IoCallDriver(d, irp); }
+/* NT 3.1's driver object has room for the requests 0 to 15h only; a driver of
+ * today puts its functions for 16h (power), 17h (WMI) and 1Bh (Plug and Play)
+ * behind it, and a request with such a number jumps to whatever stands there
+ * (measured: USBHUB.SYS sends one of 1Bh to its own device and counts on the
+ * system's "invalid request" - STOP 1E at address 0).  rk_driver_entry_c keeps
+ * those functions (RX_MORE); these requests are dispatched here. */
+#define RX_ENTRIES(drv) (((int)*(PUSHORT)((PUCHAR)(drv) + 2) - 0x38) / 4)              /* DRIVER_OBJECT: Size at 2, MajorFunction[] at 38h */
+static PVOID rx_more(PVOID drv, int major);
+static PVOID (*s_host)(const char *);
+static NTSTATUS call_driver(PDEVICE_OBJECT d, PIRP irp)
+{
+    static VOID (NTAPI *done)(PIRP, CCHAR); PIO_STACK_LOCATION sl; int n = RX_ENTRIES(d->DriverObject); NTSTATUS (NTAPI *f)(PDEVICE_OBJECT, PIRP);
+    if (n >= 0x1C || n <= 0) return s_IoCallDriver(d, irp);
+    sl = irp->Tail.Overlay.CurrentStackLocation - 1;
+    if (sl->MajorFunction < n) return s_IoCallDriver(d, irp);
+    irp->CurrentLocation--; irp->Tail.Overlay.CurrentStackLocation = sl; sl->DeviceObject = d;
+    f = (NTSTATUS (NTAPI *)(PDEVICE_OBJECT, PIRP))rx_more(d->DriverObject, sl->MajorFunction);
+    if (f) return f(d, irp);
+    if (!done) done = (VOID (NTAPI *)(PIRP, CCHAR))s_host("IoCompleteRequest");
+    irp->IoStatus.Status = STATUS_INVALID_DEVICE_REQUEST; irp->IoStatus.Information = 0; done(irp, IO_NO_INCREMENT);
+    return STATUS_INVALID_DEVICE_REQUEST;
+}
+NTSTATUS FASTCALL rk_impl_IofCallDriver(PDEVICE_OBJECT d, PIRP irp) { return call_driver(d, irp); }
+NTSTATUS NTAPI rk_impl_PoCallDriver(PDEVICE_OBJECT d, PIRP irp) { return call_driver(d, irp); }
 VOID NTAPI rk_impl_PoStartNextPowerIrp(PIRP irp) { (void)irp; }          /* NT 3.x sends no power IRPs */
 LONG NTAPI rk_impl_PoSetPowerState(PDEVICE_OBJECT d, ULONG type, ULONG state) { (void)d; (void)type; (void)state; return 1; /* PowerDeviceD0 / PowerSystemWorking */ }
+/* NDIS.SYS before Windows NT 4.0: these two were macros of its header and not functions (VMware 1.0's VMNET.SYS on NT 3.51).
+ * A pool is { spin lock (8 bytes), first free packet, length of a packet, the packets }; NdisAllocatePacket takes the first free
+ * one and has the next in the packet's Head (at 8); at 10h a packet has its pool. */
+VOID NTAPI rk_impl_NdisFreePacket(PUCHAR k)
+{
+    PUCHAR pool = *(PUCHAR *)(k + 0x10); KIRQL o = rx_lock((PKSPIN_LOCK)pool);
+    *(PVOID *)(k + 8) = *(PVOID *)(pool + 8); *(PVOID *)(pool + 8) = k;
+    rx_unlock((PKSPIN_LOCK)pool, o);
+}
+VOID NTAPI rk_impl_NdisFreePacketPool(PVOID pool) { s_ExFreePool(pool); }
 LONG_PTR FASTCALL rk_impl_ObfReferenceObject(PVOID o) { s_ObReferenceObjectByPointer(o, 0, NULL, KernelMode); return 1; }
 LONG_PTR FASTCALL rk_impl_ObfDereferenceObject(PVOID o) { s_ObDereferenceObject(o); return 0; }
 
@@ -1296,12 +1328,57 @@ PVOID rkx_seexports(void)
  * Drivers read DriverObject->DriverExtension (ServiceKeyName, AddDevice);
  * NT 3.x leaves that field empty.  REXK fills it before the driver's own
  * DriverEntry runs (RexKDriverEntry in rexka.S calls this). */
-typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; ULONG spare[8]; } RX_DRVEXT;
+typedef struct { PDRIVER_OBJECT drv; PVOID adddevice; ULONG count; UNICODE_STRING service; PVOID more[8]; ULONG magic; } RX_DRVEXT;      /* more: the functions 16h to 1Bh */
+#define RX_MORE 0x65726F4DUL
+static PVOID rx_more(PVOID drv, int major)
+{
+    RX_DRVEXT *x = *(RX_DRVEXT **)((PUCHAR)drv + 0x18);
+    return x && (ULONG_PTR)x >= 0x80000000UL && x->magic == RX_MORE && x->drv == drv && major >= 0x16 && major < 0x1E ? x->more[major - 0x16] : NULL;
+}
 typedef NTSTATUS (NTAPI *RX_ENTRY)(PDRIVER_OBJECT, PUNICODE_STRING);
+/* Since NT 3.5 a driver's DriverEntry runs in the System process, whoever
+ * asked for the driver; on NT 3.1 in the caller's - the service controller -
+ * and the handles it opens and closes are that program's.  (Measured with
+ * IONPNP.SYS of Inside Out Networks: right after its start the controller's
+ * connection to its caller was gone, error 1726.)  A system thread runs it. */
+#define IS_NT31() (s_major == 3 && s_minor < 50)                          /* Windows NT 3.1 */
+typedef struct { RX_ENTRY entry; PDRIVER_OBJECT drv; PUNICODE_STRING reg; NTSTATUS st; KEVENT done; } RX_RUN;
+static VOID NTAPI run_entry(PVOID c)
+{
+    RX_RUN *r = (RX_RUN *)c; NTSTATUS (NTAPI *end)(NTSTATUS) = (NTSTATUS (NTAPI *)(NTSTATUS))s_host("PsTerminateSystemThread");
+    r->st = r->entry(r->drv, r->reg);
+    s_KeSetEvent(&r->done, 0, FALSE);
+    end(STATUS_SUCCESS);
+}
+static NTSTATUS in_system(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
+{
+    NTSTATUS (NTAPI *ct)(PHANDLE, ULONG, PVOID, HANDLE, PVOID, PKSTART_ROUTINE, PVOID) = (NTSTATUS (NTAPI *)(PHANDLE, ULONG, PVOID, HANDLE, PVOID, PKSTART_ROUTINE, PVOID))s_host("PsCreateSystemThread");
+    NTSTATUS (NTAPI *cl)(HANDLE) = (NTSTATUS (NTAPI *)(HANDLE))s_host("ZwClose"); PVOID (NTAPI *cur)(VOID) = (PVOID (NTAPI *)(VOID))s_host("IoGetCurrentProcess");
+    PVOID *sys = (PVOID *)s_host("PsInitialSystemProcess"); RX_RUN r; HANDLE h;
+    if (!IS_NT31() || !ct || !cl || !cur || !s_host("PsTerminateSystemThread") || (sys && cur() == *sys) || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return entry(drv, reg);
+    r.entry = entry; r.drv = drv; r.reg = reg; r.st = STATUS_UNSUCCESSFUL; s_KeInitializeEvent(&r.done, NotificationEvent, FALSE);
+    if (!NT_SUCCESS(ct(&h, 0x1F03FF, NULL, NULL, NULL, (PKSTART_ROUTINE)run_entry, &r))) return entry(drv, reg);
+    s_KeWaitForSingleObject(&r.done, Executive, KernelMode, FALSE, NULL);
+    cl(h);
+    return r.st;
+}
+static PVOID own_impl(const char *n);
+/* what the driver wants of a library that has it not (NDIS.SYS): REXLDR /PREPSYS left a table behind the entry stub (rexsys.c) */
+static void lib_fix(PDRIVER_OBJECT drv)
+{
+    PUCHAR b = (PUCHAR)drv->DriverStart, t; ULONG at, sz, i, n; PVOID f;
+    if (!b || *(PUSHORT)b != 0x5A4D) return;
+    at = *(PULONG)(b + *(PULONG)(b + 0x3C) + 0x80); sz = *(PULONG)(b + *(PULONG)(b + 0x3C) + 0x84);          /* the import directory */
+    if (!at || at + sz + 72 > drv->DriverSize) return;
+    t = b + at + sz + 8 + 8 + 20 + 12 + 16;
+    if (*(PULONG)t != 0x58465852UL /* RXFX */ || (n = *(PULONG)(t + 4)) > 64) return;
+    for (i = 0, t += 8; i < n; i++, t += 8) if ((f = own_impl((const char *)b + *(PULONG)(t + 4))) != NULL) *(PVOID *)(b + *(PULONG)t) = f;
+}
 NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 {
     RX_DRVEXT **slot = (RX_DRVEXT **)((PUCHAR)drv + 0x18);
     PVOID *dt = (PVOID *)rk_find("IoDriverObjectType");
+    lib_fix(drv);
     if (dt && !*dt && head_type_off()) *dt = *(PVOID *)((PUCHAR)drv - head_type_off());       /* NT 3.1 exports none: the type of this very object */
     if (!*slot) {
         USHORT n = 0, at = 0, i;
@@ -1313,13 +1390,21 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
         if (*slot) {
             RX_DRVEXT *x = *slot; PWCHAR name = (PWCHAR)(x + 1);
             rk_impl_memset(x, 0, sizeof *x);
-            x->drv = drv;
+            x->drv = drv; x->magic = RX_MORE;
             for (i = at; i < n; i++) name[i - at] = reg->Buffer[i];
             name[n - at] = 0;
             x->service.Buffer = name; x->service.Length = (USHORT)((n - at) * 2); x->service.MaximumLength = x->service.Length + 2;
         }
     }
-    return entry(drv, reg);
+    {   /* what the driver writes behind the object belongs to somebody else: kept, and put back as it was */
+        PVOID *t = (PVOID *)((PUCHAR)drv + 0x38), was[8]; int n = RX_ENTRIES(drv), i; NTSTATUS st; PUCHAR a = (PUCHAR)drv->DriverStart;
+        if (n < 0x16 || n >= 0x1C || !*slot) return in_system(entry, drv, reg);
+        for (i = n; i < 0x1C; i++) was[i - n] = t[i];
+        st = in_system(entry, drv, reg);
+        for (i = n; i < 0x1C; i++)
+            if (t[i] != was[i - n] && (PUCHAR)t[i] >= a && (PUCHAR)t[i] < a + drv->DriverSize) { (*slot)->more[i - 0x16] = t[i]; t[i] = was[i - n]; }
+        return st;
+    }
 }
 extern void rk_impl_RexKDriverEntry(void);
 
@@ -1373,12 +1458,135 @@ LARGE_INTEGER NTAPI rk_impl_KeQueryPerformanceCounter(PLARGE_INTEGER freq)
     r.QuadPart = (LONGLONG)rdtsc97();
     return r;
 }
+/* ===================== the PCI bus of Windows NT 3.1 ===================== */
+/* NT 3.1's HAL knows Isa, Eisa and Internal; PCIBus came with NT 3.5.  A
+ * driver for a PCI card asks it with InterfaceType 5 (measured with USBD.SYS
+ * of Inside Out Networks).  On a PC the bus addresses of a PCI card are the
+ * processor's, and its interrupt line is an input of the interrupt
+ * controllers like one of ISA. */
+typedef BOOLEAN (NTAPI *t_HalTranslateBusAddress)(INTERFACE_TYPE, ULONG, PHYSICAL_ADDRESS, PULONG, PPHYSICAL_ADDRESS);
+typedef ULONG (NTAPI *t_HalGetInterruptVector)(INTERFACE_TYPE, ULONG, ULONG, ULONG, PKIRQL, PKAFFINITY);
+typedef PVOID (NTAPI *t_HalGetAdapter)(PDEVICE_DESCRIPTION, PULONG);
+ULONG NTAPI rk_impl_HalGetBusDataByOffset(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG, ULONG);       /* rexk.c */
+ULONG NTAPI rk_impl_HalSetBusDataByOffset(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG, ULONG);
+ULONG NTAPI rk_impl_HalGetBusData(BUS_DATA_TYPE t, ULONG bus, ULONG slot, PVOID buf, ULONG len)
+{
+    static ULONG (NTAPI *f)(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG);
+    if (t == PCIConfiguration) return rk_impl_HalGetBusDataByOffset(t, bus, slot, buf, 0, len);
+    if (!f) f = (ULONG (NTAPI *)(BUS_DATA_TYPE, ULONG, ULONG, PVOID, ULONG))s_host("HalGetBusData");
+    return f(t, bus, slot, buf, len);
+}
+BOOLEAN NTAPI rk_impl_HalTranslateBusAddress(INTERFACE_TYPE t, ULONG bus, PHYSICAL_ADDRESS a, PULONG space, PPHYSICAL_ADDRESS out)
+{
+    static t_HalTranslateBusAddress f;
+    if (t == PCIBus) { *out = a; return TRUE; }                /* (the kind of address stays: 1 ports, 0 memory) */
+    if (!f) f = (t_HalTranslateBusAddress)s_host("HalTranslateBusAddress");
+    return f(t, bus, a, space, out);
+}
+ULONG NTAPI rk_impl_HalGetInterruptVector(INTERFACE_TYPE t, ULONG bus, ULONG level, ULONG vec, PKIRQL irql, PKAFFINITY aff)
+{
+    static t_HalGetInterruptVector f;
+    if (!f) f = (t_HalGetInterruptVector)s_host("HalGetInterruptVector");
+    return t == PCIBus ? f(Isa, 0, level, level, irql, aff) : f(t, bus, level, vec, irql, aff);
+}
+PVOID NTAPI rk_impl_HalGetAdapter(PDEVICE_DESCRIPTION d, PULONG regs)
+{
+    static t_HalGetAdapter f; DEVICE_DESCRIPTION c; PVOID a;
+    if (!f) f = (t_HalGetAdapter)s_host("HalGetAdapter");
+    if (d->InterfaceType != PCIBus) return f(d, regs);
+    /* a bus master with 32 address lines: as one of EISA, else of ISA */
+    c = *d; c.Version = 0; c.InterfaceType = Eisa; c.BusNumber = 0; c.DmaWidth = Width32Bits;
+    a = f(&c, regs);
+    if (!a) { c.InterfaceType = Isa; a = f(&c, regs); }
+    return a;
+}
+/* HalAssignSlotResources (NT 3.5): what the BIOS gave the card, read from its
+ * configuration space - the interrupt first, then the address ranges, as NT's
+ * own list has them.  The card's decoders are switched on.  Nothing is moved,
+ * and nothing is written into the registry's list of used resources. */
+NTSTATUS NTAPI rk_impl_HalAssignSlotResources(PUNICODE_STRING reg, PUNICODE_STRING cls, PDRIVER_OBJECT drv, PDEVICE_OBJECT dev,
+                                              INTERFACE_TYPE t, ULONG bus, ULONG slot, PCM_RESOURCE_LIST *out)
+{
+    ULONG id = 0, v, m, n = 0, i, bars; USHORT cmd = 0, on = 0; UCHAR hdr = 0, irq[2]; PCM_RESOURCE_LIST l; PCM_PARTIAL_RESOURCE_DESCRIPTOR p; PHYSICAL_ADDRESS z;
+    (void)reg; (void)cls; (void)drv; (void)dev; *out = NULL;
+    if (t != PCIBus) return STATUS_NOT_SUPPORTED;
+    if (rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &id, 0, 4) != 4 || (id & 0xFFFF) == 0xFFFF) return STATUS_NO_SUCH_DEVICE;
+    l = (PCM_RESOURCE_LIST)s_ExAllocatePool(PagedPool, sizeof(CM_RESOURCE_LIST) + 8 * sizeof(CM_PARTIAL_RESOURCE_DESCRIPTOR));
+    if (!l) return STATUS_INSUFFICIENT_RESOURCES;
+    l->Count = 1; l->List[0].InterfaceType = PCIBus; l->List[0].BusNumber = bus;
+    l->List[0].PartialResourceList.Version = l->List[0].PartialResourceList.Revision = 1;
+    p = l->List[0].PartialResourceList.PartialDescriptors;
+    rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, irq, 0x3C, 2);          /* line, pin */
+    if (irq[1] && irq[0] && irq[0] != 0xFF) {
+        p[n].Type = CmResourceTypeInterrupt; p[n].ShareDisposition = CmResourceShareShared; p[n].Flags = CM_RESOURCE_INTERRUPT_LEVEL_SENSITIVE;
+        p[n].u.Interrupt.Level = p[n].u.Interrupt.Vector = irq[0]; p[n].u.Interrupt.Affinity = 0xFFFFFFFFUL; n++;
+    }
+    rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &hdr, 0x0E, 1);
+    bars = (hdr & 0x7F) == 0 ? 6 : (hdr & 0x7F) == 1 ? 2 : 0;
+    rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &cmd, 4, 2);
+    on = cmd & ~3; rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &on, 4, 2);              /* (not decoding while the sizes are asked) */
+    on = cmd;
+    for (i = 0; i < bars; i++) {
+        ULONG o = 0x10 + 4 * i, all = 0xFFFFFFFFUL; int wide = 0;
+        rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &v, o, 4);
+        rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &all, o, 4);
+        rk_impl_HalGetBusDataByOffset(PCIConfiguration, bus, slot, &m, o, 4);
+        rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &v, o, 4);
+        if (!m) continue;
+        z.QuadPart = 0;
+        if (m & 1) {
+            m = (m & 0xFFFC) | 0xFFFF0000UL; if (!(v & 0xFFFC)) continue;
+            z.LowPart = v & 0xFFFC; p[n].Type = CmResourceTypePort; p[n].Flags = CM_RESOURCE_PORT_IO; p[n].u.Port.Start = z; p[n].u.Port.Length = ~m + 1; on |= 1;
+        } else {
+            wide = (m & 6) == 4; m &= ~15UL; if (!(v & ~15UL)) { i += wide; continue; }
+            z.LowPart = v & ~15UL; p[n].Type = CmResourceTypeMemory; p[n].Flags = 0; p[n].u.Memory.Start = z; p[n].u.Memory.Length = ~m + 1; on |= 2;
+        }
+        p[n].ShareDisposition = CmResourceShareDeviceExclusive; n++; i += wide;
+    }
+    rk_impl_HalSetBusDataByOffset(PCIConfiguration, bus, slot, &on, 4, 2);
+    l->List[0].PartialResourceList.Count = n;
+    if (!n) { s_ExFreePool(l); return STATUS_INSUFFICIENT_RESOURCES; }
+    *out = l;
+    return STATUS_SUCCESS;
+}
+/* IoAssignResources (NT 3.5): the first choice of every requirement, where it
+ * begins.  NT 3.1 has no arbiter to ask whether somebody else has it. */
+NTSTATUS NTAPI rk_impl_IoAssignResources(PUNICODE_STRING reg, PUNICODE_STRING cls, PDRIVER_OBJECT drv, PDEVICE_OBJECT dev,
+                                         PIO_RESOURCE_REQUIREMENTS_LIST q, PCM_RESOURCE_LIST *out)
+{
+    PCM_RESOURCE_LIST l; PCM_PARTIAL_RESOURCE_DESCRIPTOR p; PIO_RESOURCE_DESCRIPTOR d; ULONG i, n = 0, c;
+    (void)reg; (void)cls; (void)drv; (void)dev;
+    if (!q) return STATUS_SUCCESS;                             /* (the driver gives back what it had) */
+    if (!out || !q->AlternativeLists) return STATUS_INVALID_PARAMETER;
+    *out = NULL; c = q->List[0].Count; d = q->List[0].Descriptors;
+    l = (PCM_RESOURCE_LIST)s_ExAllocatePool(PagedPool, sizeof(CM_RESOURCE_LIST) + c * sizeof(CM_PARTIAL_RESOURCE_DESCRIPTOR));
+    if (!l) return STATUS_INSUFFICIENT_RESOURCES;
+    l->Count = 1; l->List[0].InterfaceType = q->InterfaceType; l->List[0].BusNumber = q->BusNumber;
+    l->List[0].PartialResourceList.Version = l->List[0].PartialResourceList.Revision = 1;
+    p = l->List[0].PartialResourceList.PartialDescriptors;
+    for (i = 0; i < c; i++) {
+        if (d[i].Option & IO_RESOURCE_ALTERNATIVE) continue;
+        p[n].Type = d[i].Type; p[n].ShareDisposition = d[i].ShareDisposition; p[n].Flags = d[i].Flags;
+        switch (d[i].Type) {
+            case CmResourceTypePort: p[n].u.Port.Start = d[i].u.Port.MinimumAddress; p[n].u.Port.Length = d[i].u.Port.Length; break;
+            case CmResourceTypeMemory: p[n].u.Memory.Start = d[i].u.Memory.MinimumAddress; p[n].u.Memory.Length = d[i].u.Memory.Length; break;
+            case CmResourceTypeInterrupt: p[n].u.Interrupt.Level = p[n].u.Interrupt.Vector = d[i].u.Interrupt.MinimumVector; p[n].u.Interrupt.Affinity = 0xFFFFFFFFUL; break;
+            case CmResourceTypeDma: p[n].u.Dma.Channel = d[i].u.Dma.MinimumChannel; p[n].u.Dma.Port = 0; p[n].u.Dma.Reserved1 = 0; break;
+            default: continue;
+        }
+        n++;
+    }
+    l->List[0].PartialResourceList.Count = n; *out = l;
+    return STATUS_SUCCESS;
+}
 /* functions REXK answers itself even where the system has them */
 const struct { const char *n; PVOID f; } rkx_over[] = {
     { "KeQueryPerformanceCounter", (PVOID)rk_impl_KeQueryPerformanceCounter },
+    { "HalGetBusData", (PVOID)rk_impl_HalGetBusData }, { "HalTranslateBusAddress", (PVOID)rk_impl_HalTranslateBusAddress },
+    { "HalGetInterruptVector", (PVOID)rk_impl_HalGetInterruptVector }, { "HalGetAdapter", (PVOID)rk_impl_HalGetAdapter },
     { NULL, NULL }
 };
-int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : 0; }
+int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : n[0] == 'H' ? IS_NT31() : 0; }
 
 /* ===================== setup ===================== */
 typedef struct { const char *n; PVOID f; } RX_IMPL;
@@ -1587,7 +1795,7 @@ const RX_IMPL rkx_impl[] = {
     I(KeRestoreFloatingPointState), I(ExIsProcessorFeaturePresent), I(ExSetTimerResolution),
     I(PsGetCurrentThread), I(PsGetProcessId), I(PsGetCurrentThreadId), I(PsGetThreadId), I(PsGetThreadProcessId),
     I(PsGetCurrentProcessSessionId), I(PsGetProcessSessionId), I(PsLookupProcessByProcessId), I(IoThreadToProcess), I(KePulseEvent), I(MmAllocatePagesForMdl), I(MmFreePagesFromMdl),
-    I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(strncpy_s),
+    I(NdisFreePacket), I(NdisFreePacketPool), I(KeStackAttachProcess), I(KeUnstackDetachProcess), I(SePrivilegeCheck), I(ObCloseHandle), I(ObOpenObjectByName), I(ObReferenceObjectByName), I(IoSetThreadHardErrorMode), I(IoAssignResources), I(HalAssignSlotResources), I(strncpy_s),
     I(RtlGetVersion), I(VerSetConditionMask), I(RtlVerifyVersionInfo), I(RtlTestBit), I(RtlSetBit), I(RtlClearBit),
     I(RtlFindMostSignificantBit), I(RtlFindLeastSignificantBit), I(RtlCreateUnicodeString), I(RtlDowncaseUnicodeString),
     I(RtlUnicodeStringToInteger), I(RtlInt64ToUnicodeString), I(RtlStringFromGUID), I(RtlGUIDFromString), I(RtlHashUnicodeString),
@@ -1598,6 +1806,7 @@ const RX_IMPL rkx_impl[] = {
     I(PsSetCreateProcessNotifyRoutine), I(IoEnumerateDeviceObjectList), I(IoGetDeviceAttachmentBaseRef), I(IoGetDeviceProperty),
     { NULL, NULL }
 };
+static PVOID own_impl(const char *n) { int i; for (i = 0; rkx_impl[i].n; i++) if (!rk_strcmp97(n, rkx_impl[i].n)) return rkx_impl[i].f; return NULL; }
 
 /* the system's functions, the version, and KTHREAD's KernelApcDisable
  * (read from the first instructions of the system's KeLeaveCriticalRegion) */

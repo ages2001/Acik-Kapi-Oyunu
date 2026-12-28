@@ -143,6 +143,28 @@ void rexsh_orig_moved(const WCHAR *from, const WCHAR *to)
     SetLastError(e);
 }
 
+/* A runtime DLL that a program still has loaded cannot be deleted, but moved (Windows NT): out of the folder that is to
+ * go, into <RetroExtender's folder>\OLD, or \REXOLD of another drive.  It is deleted the next time this comes by, or at
+ * the next start of Windows.  Chrome's uninstaller is one: it runs from the folder it removes - it moves its own .EXE
+ * away before, but it does not know of the DLLs beside it. */
+int rexsh_home(char *out);                                              /* shimapi140.c: RetroExtender's folder, with the backslash */
+static int aside167(const WCHAR *f)
+{
+    static LONG n; char h[MAX_PATH]; WCHAR d[MAX_PATH], t[MAX_PATH]; WIN32_FIND_DATAW fd; HANDLE s; int k;
+    if ((GetVersion() & 0x80000000UL) || !f[0] || f[1] != ':') return 0;
+    d[0] = 0;
+    if (rexsh_home(h) && lstrlenA(h) < MAX_PATH - 32 && ((h[0] ^ (char)f[0]) & 0xDF) == 0) { MultiByteToWideChar(CP_ACP, 0, h, -1, d, MAX_PATH); lstrcatW(d, L"OLD"); }
+    if (!d[0]) { d[0] = f[0]; d[1] = 0; lstrcatW(d, L":\\REXOLD"); }
+    CreateDirectoryW(d, NULL); k = lstrlenW(d);
+    lstrcpyW(t, d); lstrcatW(t, L"\\*.OLD"); s = FindFirstFileW(t, &fd);
+    if (s != INVALID_HANDLE_VALUE) { do { if (lstrlenW(fd.cFileName) < 16) { lstrcpyW(t + k + 1, fd.cFileName); DeleteFileW(t); } } while (FindNextFileW(s, &fd)); FindClose(s); }
+    wsprintfW(t + k, L"\\%08lX.OLD", GetTickCount() * 16 + (InterlockedIncrement(&n) & 15));
+    if (!MoveFileW(f, t)) return 0;
+    MoveFileExW(t, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+    tr167("in use, moved out of the folder that goes:", f);
+    return 1;
+}
+
 /* Is all that is left in a folder REX's?  Then it goes (1), so that the folder can be removed. */
 static int drop167(const WCHAR *dir, int any)            /* any: every file in it, and the folder; else only look */
 {
@@ -167,7 +189,7 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
             if (i < 7 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) continue;
             /* a runtime DLL: REX's section, and no original (the program's own files have one) */
             if ((kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) || has167(f) != 1) { ok = 0; break; }
-        } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f)) ok = 0; }
+        } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f) && !aside167(f)) ok = 0; }
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     if (any && lstrlenW(dir) > 5) { int k = base167(dir); if (!lstrcmpiW(dir + k, L"_REX") || !lstrcmpiW(dir + k, L"INUSE")) RemoveDirectoryW(dir); }

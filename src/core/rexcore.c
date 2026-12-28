@@ -147,6 +147,7 @@ static void *patch_iat(HMODULE mod, const char *dllhint,
                 DWORD old;
                 void **slot = (void **)&ft->u1.Function;
                 if (slot_taken(base, imp, slot)) continue;
+                if (ft->u1.Function == oft->u1.Function) continue;      /* the loader has not been here yet and reads it as a name of the file (NT 3.1, see early_open) */
                 if (VirtualProtect(slot, sizeof(void *), PAGE_READWRITE, &old)) {
                     original = *slot;
                     *slot = newfn;
@@ -424,11 +425,21 @@ static int early_pending(HMODULE m)
     if (*(DWORD *)(b + 0x2C) >= nt->OptionalHeader.SizeOfImage || *(DWORD *)(b + 0x30) >= nt->OptionalHeader.SizeOfImage - 3) return 0;
     return !IsBadReadPtr(b + *(DWORD *)(b + 0x30), 4) && !*(DWORD *)(b + *(DWORD *)(b + 0x30));
 }
+/* The loader is still at the imports of m: some of its lists hold what the file has.  An import that is a forwarded export makes NT 3.1's
+ * loader load the other DLL and run every start code there is, in the middle of that work (UsbTray.exe, OLEPRO32 #253 -> OLEAUT32); what
+ * is written into the lists then it takes for names of the file afterwards (c0000005 in NTDLL).  m's own start code does it later. */
+static int early_open(HMODULE m)
+{
+    BYTE *b = (BYTE *)m; DWORD at = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->OptionalHeader.DataDirectory[1].VirtualAddress; IMAGE_IMPORT_DESCRIPTOR *d;
+    if (at) for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + at); d->Name; d++)
+        if (d->OriginalFirstThunk && d->FirstThunk && *(DWORD *)(b + d->OriginalFirstThunk) && *(DWORD *)(b + d->OriginalFirstThunk) == *(DWORD *)(b + d->FirstThunk)) return 1;
+    return 0;
+}
 static void early_one(HMODULE m) { ((void (*)(void))((BYTE *)m + *(DWORD *)((BYTE *)m + 0x2C)))(); }
 static void early_needed(HMODULE m, int deep)
 {
     BYTE *b = (BYTE *)m; IMAGE_IMPORT_DESCRIPTOR *d; DWORD at;
-    if (!early_pending(m)) return;
+    if (!early_pending(m) || early_open(m)) return;
     early_one(m);
     at = ((IMAGE_NT_HEADERS *)(b + *(LONG *)(b + 0x3C)))->OptionalHeader.DataDirectory[1].VirtualAddress;
     if (at && deep < 32) for (d = (IMAGE_IMPORT_DESCRIPTOR *)(b + at); d->Name; d++) early_needed(GetModuleHandleA((const char *)(b + d->Name)), deep + 1);
@@ -436,7 +447,7 @@ static void early_needed(HMODULE m, int deep)
 static void early_imports(void)
 {
     int i, n = 0;
-    for (i = 0; i < g_nperm; i++) if (early_pending(g_perm[i])) { early_one(g_perm[i]); n++; }
+    for (i = 0; i < g_nperm; i++) if (early_pending(g_perm[i]) && !early_open(g_perm[i])) { early_one(g_perm[i]); n++; }
     if (n) rexc_trace("imports filled in before the first start code", "", (DWORD)n, (DWORD)g_nperm);
 }
 #endif
@@ -524,7 +535,13 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
  * for imports (rexldr.c, ros_over); its DllGetVersion too (shimapi153.c) */
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
-    const char *n;
+    const char *n; DWORD v;
+    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's (rexhost.h, rexh_isos) */
+    if ((((ULONG_PTR)name >> 16) == 0 ? (unsigned)(ULONG_PTR)name == 437 : !rexl_ncmp(name, "IsOS")) && mod && mod == GetModuleHandleA("SHLWAPI.DLL") &&
+        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5)) {
+        if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+        return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
+    }
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
     else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") ? name :
              !rexl_ncmp(name, "DllGetVersion") ? "RexCcVersion" : NULL;
@@ -786,6 +803,14 @@ static void load_profile(HINSTANCE self)
      * COM, whose service has nothing of the set-up's environment - the first
      * leaves the set-up's answer in the profile for the second. */
     for (v = exe; *v && rexl_strnicmp(v, "\\InstallShield\\", 15); v++) ;
+    /* ... and the engine of version 5, TEMP\_ISTMPn.DIR\_INS5576._MP: the set-up's profile said Windows NT 4.0, the engine asked NT 3.1
+     * itself for its Service Pack ("Service Pack 3 or higher should be installed") */
+    if (!*v) {
+        const char *b = exe + lstrlenA(exe); int L;
+        while (b > exe && b[-1] != '\\') b--;
+        L = lstrlenA(b);
+        if (L > 8 && !rexl_strnicmp(b, "_INS", 4) && !lstrcmpiA(b + L - 4, "._MP")) v = b;
+    }
     if (*v && GetFileAttributesA(prof) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_PROFILE", envp, MAX_PATH) > 0 && lstrcmpiA(envp, prof) && (ini = rex_ini_load(envp)) != NULL) {
         const char *m = rex_ini_get(ini, REX_PROFILE_SECTION, "CompatMode", NULL);
         if (m && *m) WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", m, prof);
@@ -1990,6 +2015,41 @@ static int quoted_app_a(LPCSTR cmd, char *app, int cap)
     i = (int)SearchPathA(NULL, name, ".exe", (DWORD)cap, app, &part);
     return i > 0 && i < cap;
 }
+/* A quoted 16-bit program on Windows NT 3.1: its WOW looks for a file whose name has the quotation marks and all that follows
+ * ("Cannot find file "C:\\TEMP\\...\\SETUP.EXE" /SMS /s" - an InstallShield 3 set-up started by the one of Inside Out Networks' drivers;
+ * NT 3.51 takes them).  out: the line without them.  1: there is one. */
+static int cmd16(LPCSTR app, LPCSTR cmd, char *out, int cap)
+{
+    DWORD v = GetVersion(), got = 0, pe; BYTE h[64], s2[2]; HANDLE f; int n, r = 0, q; char one[MAX_PATH];
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 51 || !cmd || !cmd[0]) return 0;
+    q = cmd[0] == '"';
+    if (q) { for (n = 1; cmd[n] && cmd[n] != '"'; n++) ; if (!cmd[n]) return 0; }
+    else {
+        for (n = 0; cmd[n] && cmd[n] != ' '; n++) ;
+        if (n < 5 || n >= MAX_PATH || cmd[1] != ':') return 0;
+        if (!app) { memcpy(one, cmd, (size_t)n); one[n] = 0; app = one; }
+        n--;
+    }
+    if (!app || strchr(app, ' ') || lstrlenA(app) + lstrlenA(cmd + n) >= cap) return 0;
+    f = CreateFileA(app, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(f, h, 64, &got, NULL) && got == 64 && h[0] == 'M' && h[1] == 'Z') {
+        pe = *(DWORD *)(h + 60);
+        r = SetFilePointer(f, (LONG)pe, NULL, FILE_BEGIN) != pe || !ReadFile(f, s2, 2, &got, NULL) || got != 2 || s2[0] != 'P' || s2[1] != 'E';
+    }
+    CloseHandle(f);
+    if (r) {                                                   /* one of InstallShield 5 beside its packed 32-bit engine: by REXLDR (rexis5.c) */
+        char e[MAX_PATH], ldr[MAX_PATH]; int k = lstrlenA(app);
+        while (k && app[k - 1] != '\\') k--;
+        memcpy(e, app, (size_t)k); lstrcpyA(e + k, "_INST32I.EX_");
+        if (k < MAX_PATH - 14 && GetFileAttributesA(e) != 0xFFFFFFFFUL && GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) && lstrlenA(ldr) + lstrlenA(cmd) + 4 < cap) {
+            wsprintfA(out, "%s %s", ldr, cmd); rexc_trace("16-bit InstallShield 5 set-up: by REXLDR", out, 0, 0);
+            return 2;
+        }
+    }
+    if (!q || HIBYTE(LOWORD(v)) >= 50) return 0;
+    if (r) { lstrcpyA(out, app); lstrcatA(out, cmd + n + 1); rexc_trace("16-bit program: command line without quotation marks", out, 0, 0); }
+    return r;
+}
 /* CREATE_UNICODE_ENVIRONMENT on Windows NT 3.1: the flag is not known
  * there.  CreateProcess starts the child and reads the UTF-16 block as ANSI,
  * so the child has none of the variables (measured with ENVTEST,
@@ -2686,6 +2746,7 @@ static BOOL cp2_a(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_AT
         if (app != found && child_exe_a(app, cmd, f) && winshadow_a(f, sb) == sb) { lstrcpyA(found, sb); app = found; }
     }
     if (!app && nt3x() && quoted_app_a(cmd, found, MAX_PATH)) app = found;
+    { static char c16[1024]; int k = cmd16(app, cmd, c16, sizeof c16); if (k) cmd = c16; if (k == 2) app = NULL; }
     {
         STARTUPINFOA nsi; void *pty = pty_now(); int nw = no_window(app, cmd, &flags); char *ea = env_nt31(env, &flags); BOOL ok;
         if (nw && !pty) { memset(&nsi, 0, sizeof nsi); if (si) memcpy(&nsi, si, sizeof nsi); nsi.cb = sizeof nsi; nsi.dwFlags |= STARTF_USESHOWWINDOW; nsi.wShowWindow = SW_HIDE; if (!(nsi.dwFlags & STARTF_USEFILLATTRIBUTE)) nsi.dwFillAttribute = NOWIN_MARK; /* (shown_first) */ si = &nsi; }
@@ -3575,6 +3636,12 @@ static BOOL cp2_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_
             if (child_exe_a(app ? ca : NULL, cc, ce) && (t = cd_twin(ce)) != NULL && MultiByteToWideChar(CP_ACP, 0, t, -1, wcd, MAX_PATH)) app = wcd;
         }
         if (!app && nt3x() && quoted_app_w(cmd, found, MAX_PATH)) app = found;
+        if (cmd && nt3x()) {
+            char a16[MAX_PATH], q16[1024], o16[1024]; static WCHAR w16[1024]; int k = 0;
+            a16[0] = 0; if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a16, MAX_PATH, NULL, NULL);
+            if (WideCharToMultiByte(CP_ACP, 0, cmd, -1, q16, sizeof q16, NULL, NULL) &&
+                (k = cmd16(a16[0] ? a16 : NULL, q16, o16, sizeof o16)) != 0 && MultiByteToWideChar(CP_ACP, 0, o16, -1, w16, 1024)) { cmd = w16; if (k == 2) app = NULL; }
+        }
         {
             static WCHAR fcmd[2048]; HANDLE rd = NULL, nul = NULL; STARTUPINFOW fsi;
             if (fmt31_w(app, cmd, fcmd, 2048)) {

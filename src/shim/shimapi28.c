@@ -226,7 +226,9 @@ static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
 {
     /* the line around it first: what is drawn between the two looks is seen as a change then (Chrome's window went from
      * black to white just there, its first bubble kept a black edge) */
-    DWORD *ring = ring28(x, y, w, h); BYTE *nb = grab28(x, y, w, h);
+    DWORD *ring; BYTE *nb; RECT was;
+    if (!hidden && e->back && GetWindowRect(e->h, &was) && was.left == e->x && was.top == e->y && was.right - was.left == e->w && was.bottom - was.top == e->hgt) edge28(e);     /* still at the old place: bring it up to date */
+    ring = ring28(x, y, w, h); nb = grab28(x, y, w, h);
     if (nb && !hidden && e->back) {
         int ix0 = x > e->x ? x : e->x, iy0 = y > e->y ? y : e->y;
         int ix1 = (x + w < e->x + e->w) ? x + w : e->x + e->w;
@@ -242,6 +244,16 @@ static void backdrop28(LW28 *e, int x, int y, int w, int h, int hidden)
     e->back = nb; e->x = x; e->y = y; e->w = w; e->hgt = h;
     if (e->ring) HeapFree(GetProcessHeap(), 0, e->ring);
     if (!nb && ring) { HeapFree(GetProcessHeap(), 0, ring); ring = NULL; }
+    if (ring && !hidden) {
+        /* A window that is there already moved or changed its size: what is under it is taken over from before, and may be
+         * older than what is beside it (Chrome's bubble grew while its window was painted for the first time, and kept the
+         * black edge).  Its own border is what the next look compares with, then. */
+        int i;
+        for (i = 0; i < (w + h) * 2; i++) {
+            int px = i < 2 * w ? i % w : i < 2 * w + h ? 0 : w - 1, py = i < w ? 0 : i < 2 * w ? h - 1 : (i - 2 * w) % h; const BYTE *c = nb + (DWORD)(h - 1 - py) * stride24(w) + (DWORD)px * 3;
+            if (ring[i] != NONE28) ring[i] = c[0] | (DWORD)c[1] << 8 | (DWORD)c[2] << 16;
+        }
+    }
     e->ring = ring; e->rw = w; e->rh = h;
 }
 
