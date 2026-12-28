@@ -48,6 +48,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "Shell_NotifyIconA", FX_9X | FX_NT4 }, { "Shell_NotifyIconW", FX_9X | FX_NT4 },          /* hidden icons (shimapi46.c) */
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
     { "SetDIBits", FX_9X }, { "StretchDIBits", FX_9X }, { "SetDIBitsToDevice", FX_9X }, { "CreateDIBitmap", FX_9X }, { "LoadBitmapA", FX_9X }, { "LoadBitmapW", FX_9X },      /* their colours at 16 (shimapi333.c) */
+    { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
+    { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
+    { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
+    { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
     { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
     /* where the pattern of an edit field begins (shimapi331.c) */
@@ -55,6 +59,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */
     { "EnumPropsA", FX_NT3 }, { "EnumPropsW", FX_NT3 }, { "EnumPropsExA", FX_NT3 }, { "EnumPropsExW", FX_NT3 },
     /* the apartment of a thread, where programs look for it without a call (shimapi11.c) */
+    /* compound files with sectors of 4096 bytes (shimapi440.c) */
+    { "StgOpenStorage", FX_NT35 | FX_NT351 | FX_NT4 | FX_9X }, { "StgOpenStorageOnILockBytes", FX_NT35 | FX_NT351 | FX_NT4 | FX_9X },
     { "CoInitializeEx", FX_NT31 }, { "CoInitialize", FX_NT31 }, { "CoUninitialize", FX_NT31 }, { "OleInitialize", FX_NT31 }, { "OleUninitialize", FX_NT31 },
     /* the current folder last, when the program asks for it (SetSearchPathMode, shimapi211.c) */
     { "GetCurrentPackageFullName", FX_ALLNT }, { "GetCurrentPackageFamilyName", FX_ALLNT }, { "GetCurrentPackageId", FX_ALLNT }, { "GetCurrentPackageInfo", FX_ALLNT }, { "GetCurrentApplicationUserModelId", FX_ALLNT },
@@ -89,6 +95,10 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "ExitThread", FX_ALLNT | FX_9X },
     /* they write to REX_TRACE who ended whom and how, no more (shimapi.c) */
     { "ExitProcess", FX_NT3 }, { "TerminateProcess", FX_ALLNT }, { "GetExitCodeProcess", FX_ALLNT },
+    /* flags of Windows 7 for looking through a folder (shimapi11.c, shimapi12.c) */
+    { "FindFirstFileExW", FX_NT4 | FX_W2K | FX_XP }, { "FindFirstFileExA", FX_NT4 | FX_W98 | FX_W2K | FX_XP },
+    /* a flag of Windows 7 for new sockets (shimapi183.c) */
+    { "WSASocketA", FX_NT4 | FX_9X | FX_W2K | FX_XP }, { "WSASocketW", FX_NT4 | FX_9X | FX_W2K | FX_XP },
     /* the CryptoAPI provider with AES and SHA-256 beside the system's (shimapi328.c) */
     { "CryptAcquireContextA", FX_AES }, { "CryptAcquireContextW", FX_AES }, { "CryptContextAddRef", FX_AES }, { "CryptCreateHash", FX_AES }, { "CryptDecrypt", FX_AES },
     { "CryptDeriveKey", FX_AES }, { "CryptDestroyHash", FX_AES }, { "CryptDestroyKey", FX_AES }, { "CryptDuplicateHash", FX_AES }, { "CryptDuplicateKey", FX_AES },
@@ -176,7 +186,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetClassLongW", FX_OLDNT }, { "GetClassLongA", FX_OLDNT },
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
-    { "ChoosePixelFormat", FX_NT31 }, { "DescribePixelFormat", FX_NT31 }, { "GetPixelFormat", FX_NT31 }, { "SetPixelFormat", FX_NT31 }, { "SwapBuffers", FX_NT31 },
+    { "ChoosePixelFormat", FX_NT3 }, { "DescribePixelFormat", FX_NT3 }, { "GetPixelFormat", FX_NT3 }, { "SetPixelFormat", FX_NT3 }, { "SwapBuffers", FX_NT3 },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };

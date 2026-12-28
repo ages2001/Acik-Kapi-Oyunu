@@ -117,7 +117,7 @@ char *rexpe_delay_dlls(const char *path);  /* ... and the DLLs it delay-loads */
 int rexpe_low_resids(const char *path, int *changed);
 /* Windows 9x: sections holding import address tables become writable (pages
  * of a read-only section come back from the file, unbound); *changed = sections */
-int rexpe_iat_writable(const char *path, int *changed);
+int rexpe_iat_writable(const char *path, int nodir, int *changed);     /* nodir: only a file whose IAT has no data directory of its own */
 /* make an export return at once ("ret" / "ret argbytes") */
 int rexpe_neuter_export(const char *path, const char *name, int argbytes);
 

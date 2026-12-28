@@ -19,8 +19,8 @@
  * it) or from RetroExtender's own, where it is bound to the running system
  * on first use like REXDW.DLL (REXCORE's LoadLibrary does that).
  *
- * A DLL the system has is the system's, whole: REXNET's handles and the
- * system's would not mix.  Only ADVAPI32 is there on every system and may
+ * A program gets the system's DLLs or REXNET's, whole: handles of the two
+ * would not mix.  Which of them says shimapi385.c.  Only ADVAPI32 is there on every system and may
  * lack just the CryptoAPI.
  */
 #include <windows.h>
@@ -39,6 +39,8 @@ static const char *const D182[] = { "WININET.DLL", "WINHTTP.DLL", "URLMON.DLL", 
 #define D_BCRYPT 8
 #define D_CRYPT32 3                     /* CRYPT32, CRYPTNET, CRYPTUI, WINTRUST */
 #define D_WINTRUST 6
+#define D_URLMON 2
+#define D_SECUR32 7
 int rexsh_oldcrypt(const char *fn);     /* shimlook.c */
 #define NF 900
 #define NONE182 ((FARPROC)(ULONG_PTR)1)
@@ -47,6 +49,7 @@ static FARPROC g_f182[NF];
 /* REXNET.DLL itself, NULL when there is none.  No lock: a thread inside a
  * DllMain and one inside this function would wait for each other; LoadLibrary
  * does the serialising, and twice loaded is once loaded. */
+DWORD rexsh_net_binds;                  /* the thread in which REXNET binds its own packages */
 static HMODULE net182(void)
 {
     static HMODULE m; static int tried;
@@ -67,6 +70,14 @@ static HMODULE net182(void)
         if (GetFileAttributesA(p) == 0xFFFFFFFFUL) continue;
         m = ll(p);
         rexsh_trace("REXNET.DLL", p, (DWORD)(ULONG_PTR)m, m ? 0 : GetLastError());
+    }
+    if (m) {
+        /* its SChannel is bound at first use: it loads SCHANNEL.DLL, asks that for the table of functions and expects its
+         * own (Wine's SCHANNEL.DLL hands it on).  Once, now, so that nobody else's gets in: the system's, or the one of
+         * shimapi385.c, which calls REXNET again (measured on XP: until the stack ran out) */
+        typedef LONG (WINAPI *PQ)(LPCSTR, void **); typedef LONG (WINAPI *PF)(void *); PQ q = (PQ)GetProcAddress(m, "QuerySecurityPackageInfoA"); PF fr = (PF)GetProcAddress(m, "FreeContextBuffer"); void *i = NULL;
+        rexsh_net_binds = GetCurrentThreadId(); if (q && q("Schannel", &i) >= 0 && i && fr) fr(i);
+        rexsh_net_binds = 0;
     }
     if (!m) rexsh_trace("no REXNET.DLL: network and certificate functions as before it", NULL, 0, 0);
     tried = 1;
@@ -92,16 +103,41 @@ static HMODULE host182(int dll)
     return h[dll];
 }
 
+/* the system's own function, or DLL (name NULL) */
+FARPROC rexsh_net_host(int dll, const char *name) { HMODULE h = host182(dll); return !h ? NULL : name ? GetProcAddress(h, name) : (FARPROC)h; }
+int rexsh_net_control(void);            /* the same: RetroExtender's own web browser control */
+int rexsh_net_own(void);                /* shimapi385.c: a program that gets the whole group from REXNET.DLL */
+/* URLMON's functions that download; the others are Internet Explorer's (shimapi385.c) */
+static int loads182(const char *n) { return !strncmp(n, "URLDownloadTo", 13) || !strncmp(n, "URLOpen", 7); }
+
+/* Wine's WININET and WINHTTP look up a server's name before they start Winsock: Wine's does not mind, the system's says "not
+ * initialised" (measured on XP: every address "could not be resolved" in a program that has no use for Winsock itself) */
+static void sock182(void)
+{
+    typedef int (WINAPI *P)(WORD, void *); static int done; static BYTE data[1024]; HMODULE m; P f;
+    if (done) return;
+    done = 1; m = GetModuleHandleA("WS2_32.DLL"); if (!m) return;     /* (REXNET is linked to it; where there is none it is REXSHIM's) */
+    f = (P)GetProcAddress(m, "WSAStartup"); if (f) { int r = f(MAKEWORD(2, 2), data); rexsh_trace("Winsock started for REXNET.DLL", NULL, (DWORD)r, 0); }
+}
+
 FARPROC rexsh_net(int i, const char *name, int dll)
 {
     FARPROC f; HMODULE h, n; DWORD e;
     if (i >= 0 && i < NF && g_f182[i]) return g_f182[i] == NONE182 ? NULL : g_f182[i];
     e = GetLastError();
+    if ((dll < D_SECUR32 || (dll == D_SECUR32 && !host182(dll))) && rexsh_net_own()) {
+        f = dll == D_URLMON && !loads182(name) && !rexsh_net_control() ? rexsh_net_host(dll, name) : NULL;
+        if (!f) { f = GetProcAddress(net182(), name); if (f && dll <= D_URLMON) sock182(); }
+        if (i >= 0 && i < NF) g_f182[i] = f ? f : NONE182;
+        SetLastError(e);
+        return f;
+    }
     h = host182(dll);
     f = h ? GetProcAddress(h, name) : NULL;
     if (!f && (!h || dll == D_ADVAPI)) {
         n = net182();
         if (n) f = GetProcAddress(n, name);
+        if (f && dll <= D_URLMON) sock182();
     }
     if (i >= 0 && i < NF) g_f182[i] = f ? f : NONE182;
     SetLastError(e);
@@ -165,7 +201,7 @@ HRESULT rexsh_net_class(REFCLSID c, REFIID i, void **o)
                                    0x7B8A2D94UL, 0x7B8A2D95UL, 0x8F6B0360UL };      /* the protocols, the URL moniker, zone and security manager, gzip filter */
     P f; HMODULE m; int k;
     for (k = 0; k < (int)(sizeof first / sizeof first[0]) && c->Data1 != first[k]; k++) ;
-    if (k == (int)(sizeof first / sizeof first[0]) || host182(2)) return (HRESULT)0x80040154L;   /* REGDB_E_CLASSNOTREG */
+    if (k == (int)(sizeof first / sizeof first[0]) || (host182(2) && !(rexsh_net_own() && rexsh_net_control()))) return (HRESULT)0x80040154L;   /* REGDB_E_CLASSNOTREG */
     m = net182();
     f = m ? (P)GetProcAddress(m, "RexNetGetClassObject") : NULL;
     return f ? f(c, i, o) : (HRESULT)0x80040154L;

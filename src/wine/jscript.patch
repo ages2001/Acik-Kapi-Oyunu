@@ -1,0 +1,28 @@
+--- a/number.c
++++ b/number.c
+@@ -347,7 +347,7 @@
+     WCHAR buf[316], decimal[8], thousands[8], *numstr;
+     NUMBERFMTW *format = NULL, format_buf;
+     LCID lcid = ctx->lcid;
+-    _locale_t locale;
++    void *locale = NULL;
+     unsigned convlen;
+     jsstr_t *str;
+     int len;
+@@ -361,10 +361,12 @@
+        fraction even if they are zero (likely default numDigits) and always returns them,
+        while mshtml's jscript uses 3 digits and trims trailing zeros (on same locale).
+        This is even for very small numbers, such as 0.0000999, which will simply be 0. */
+-    if(!(locale = _create_locale(LC_ALL, "C")))
+-        return E_OUTOFMEMORY;
+-    len = _swprintf_l(buf, ARRAY_SIZE(buf), L"%.3f", locale, val);
+-    _free_locale(locale);
++    {   /* RetroExtender: MSVCRT.DLL of these systems has no functions with a locale of their own */
++        char tmp[64]; int k; (void)locale;
++        len = _snprintf(tmp, sizeof(tmp), "%.3f", val);
++        for(k = 0; k < len; k++) buf[k] = tmp[k] == localeconv()->decimal_point[0] ? '.' : (unsigned char)tmp[k];
++        buf[len < 0 ? 0 : len] = 0;
++    }
+ 
+     if(new_format) {
+         WCHAR grouping[10];

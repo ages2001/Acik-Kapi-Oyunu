@@ -27,6 +27,11 @@
  * On NT the real functions are called and nothing else happens.
  *
  *   gdi32     SetWorldTransform GetWorldTransform ModifyWorldTransform
+ *             SetGraphicsMode GetGraphicsMode (cairo gives up on a DC that
+ *             has no GM_ADVANCED: Firefox 4 - 40 had no text at all, and all
+ *             widths were 0.  The transforms work as described, so the mode is
+ *             kept per DC.  Not done: Rectangle, Ellipse and the like include
+ *             the right and bottom edge in this mode)
  *   (REXSHIM) RexXformText
  *
  * Further down: the REXFONTS folder (fonts a package brings) and fonts
@@ -238,6 +243,39 @@ REXAPI BOOL WINAPI rex_ModifyWorldTransform(HDC dc, const XFORM *x, DWORD mode)
     get27(dc, &cur);
     if (mode == MWT_LEFTMULTIPLY) mul27(x, &cur, &n); else mul27(&cur, x, &n);
     return set27(dc, &n);
+}
+
+#define GM_SLOTS 256
+static HDC g_adv27[GM_SLOTS];                            /* the DCs in GM_ADVANCED (none twice) */
+REXAPI int WINAPI rex_GetGraphicsMode(HDC dc)
+{
+    typedef int (WINAPI *P)(HDC);
+    P h = (P)host27("GetGraphicsMode"); int i, r;
+    if (!is9x27()) return h ? h(dc) : 0;
+    if (!alive27(dc)) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    lock27();
+    for (i = 0; i < GM_SLOTS && g_adv27[i] != dc; i++) ;
+    r = i < GM_SLOTS ? GM_ADVANCED : GM_COMPATIBLE;
+    unlock27();
+    return r;
+}
+REXAPI int WINAPI rex_SetGraphicsMode(HDC dc, int mode)
+{
+    typedef int (WINAPI *P)(HDC, int);
+    P h = (P)host27("SetGraphicsMode"); int i, k = -1, at = -1; XFORM x;
+    if (!is9x27()) return h ? h(dc, mode) : 0;
+    if (!alive27(dc)) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    if (mode != GM_ADVANCED && mode != GM_COMPATIBLE) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+    if (mode == GM_COMPATIBLE) { get27(dc, &x); if (!ident27(&x)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } }   /* (as on NT) */
+    lock27();
+    for (i = 0; i < GM_SLOTS; i++) { if (g_adv27[i] == dc) at = i; else if (!g_adv27[i] && k < 0) k = i; }
+    if (at >= 0) { if (mode == GM_COMPATIBLE) g_adv27[at] = NULL; unlock27(); return GM_ADVANCED; }
+    if (mode == GM_COMPATIBLE) { unlock27(); return GM_COMPATIBLE; }
+    if (k < 0) for (i = 0; i < GM_SLOTS; i++) if (!alive27(g_adv27[i])) { g_adv27[i] = NULL; if (k < 0) k = i; }
+    if (k >= 0) g_adv27[k] = dc;
+    unlock27();
+    if (k < 0) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; }
+    return GM_COMPATIBLE;
 }
 
 static FIXED fix27(float f)

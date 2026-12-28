@@ -1,0 +1,632 @@
+--- a/intshcut.c
++++ b/intshcut.c
+@@ -49,6 +49,11 @@
+     IUniformResourceLocatorW IUniformResourceLocatorW_iface;
+     IPersistFile IPersistFile_iface;
+     IPropertySetStorage IPropertySetStorage_iface;
++    IShellLinkA IShellLinkA_iface;                      /* RetroExtender: from here */
++    IShellLinkW IShellLinkW_iface;
++    WCHAR *workdir, *description;
++    WORD hotkey;
++    int showcmd;                                        /* ... to here */
+ 
+     LONG refCount;
+ 
+@@ -80,66 +85,6 @@
+     return CONTAINING_RECORD(iface, InternetShortcut, IPropertySetStorage_iface);
+ }
+ 
+-static BOOL run_winemenubuilder( const WCHAR *args )
+-{
+-    static const WCHAR menubuilder[] = L"\\winemenubuilder.exe";
+-    LONG len;
+-    LPWSTR buffer;
+-    STARTUPINFOW si;
+-    PROCESS_INFORMATION pi;
+-    BOOL ret;
+-    WCHAR app[MAX_PATH];
+-    void *redir;
+-
+-    GetSystemDirectoryW( app, MAX_PATH - ARRAY_SIZE( menubuilder ));
+-    lstrcatW( app, menubuilder );
+-
+-    len = (lstrlenW( app ) + lstrlenW( args ) + 1) * sizeof(WCHAR);
+-    buffer = malloc( len );
+-    if( !buffer )
+-        return FALSE;
+-
+-    lstrcpyW( buffer, app );
+-    lstrcatW( buffer, args );
+-
+-    TRACE("starting %s\n",debugstr_w(buffer));
+-
+-    memset(&si, 0, sizeof(si));
+-    si.cb = sizeof(si);
+-
+-    Wow64DisableWow64FsRedirection( &redir );
+-    ret = CreateProcessW( app, buffer, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi );
+-    Wow64RevertWow64FsRedirection( redir );
+-
+-    free( buffer );
+-
+-    if (ret)
+-    {
+-        CloseHandle( pi.hProcess );
+-        CloseHandle( pi.hThread );
+-    }
+-
+-    return ret;
+-}
+-
+-static BOOL StartLinkProcessor( LPCOLESTR szLink )
+-{
+-    static const WCHAR szFormat[] = L" -w -u \"%s\"";
+-    LONG len;
+-    LPWSTR buffer;
+-    BOOL ret;
+-
+-    len = sizeof(szFormat) + lstrlenW( szLink ) * sizeof(WCHAR);
+-    buffer = malloc( len );
+-    if( !buffer )
+-        return FALSE;
+-
+-    swprintf( buffer, len / sizeof(WCHAR), szFormat, szLink );
+-    ret = run_winemenubuilder( buffer );
+-    free( buffer );
+-    return ret;
+-}
+-
+ /* interface functions */
+ 
+ static HRESULT Unknown_QueryInterface(InternetShortcut *This, REFIID riid, PVOID *ppvObject)
+@@ -157,15 +102,9 @@
+     else if (IsEqualGUID(&IID_IPropertySetStorage, riid))
+         *ppvObject = &This->IPropertySetStorage_iface;
+     else if (IsEqualGUID(&IID_IShellLinkA, riid))
+-    {
+-        FIXME("The IShellLinkA interface is not yet supported by InternetShortcut\n");
+-        return E_NOINTERFACE;
+-    }
++        *ppvObject = &This->IShellLinkA_iface;
+     else if (IsEqualGUID(&IID_IShellLinkW, riid))
+-    {
+-        FIXME("The IShellLinkW interface is not yet supported by InternetShortcut\n");
+-        return E_NOINTERFACE;
+-    }
++        *ppvObject = &This->IShellLinkW_iface;
+     else
+     {
+         FIXME("Interface with GUID %s not yet implemented by InternetShortcut\n", debugstr_guid(riid));
+@@ -190,6 +129,8 @@
+     {
+         CoTaskMemFree(This->url);
+         CoTaskMemFree(This->currentFile);
++        CoTaskMemFree(This->workdir);
++        CoTaskMemFree(This->description);
+         IPropertySetStorage_Release(This->property_set_storage);
+         free(This);
+         unlock_module();
+@@ -491,6 +432,21 @@
+     This->url = url;
+     This->isDirty = FALSE;
+ 
++    {
++        WCHAR *str;
++
++        CoTaskMemFree(This->workdir);
++        if (get_profile_string(L"InternetShortcut", L"WorkingDirectory", pszFileName, &This->workdir) != S_OK)
++        {
++            CoTaskMemFree(This->workdir);
++            This->workdir = NULL;
++        }
++        This->hotkey = get_profile_string(L"InternetShortcut", L"HotKey", pszFileName, &str) == S_OK ? wcstol(str, NULL, 10) : 0;
++        CoTaskMemFree(str);
++        This->showcmd = get_profile_string(L"InternetShortcut", L"ShowCommand", pszFileName, &str) == S_OK ? wcstol(str, NULL, 10) : SW_SHOWNORMAL;
++        CoTaskMemFree(str);
++    }
++
+     /* Now we're going to read in the iconfile and iconindex.
+        If we don't find them, that's not a failure case -- it's possible
+        that they just aren't in there. */
+@@ -586,6 +542,35 @@
+             WriteFile(file, url, lstrlenA(url), &bytesWritten, NULL);
+             WriteFile(file, str_eol, ARRAY_SIZE(str_eol) - 1, &bytesWritten, NULL);
+ 
++            if (This->workdir && *This->workdir)
++            {
++                char *dir;
++
++                len = WideCharToMultiByte(CP_ACP, 0, This->workdir, -1, NULL, 0, 0, 0);
++                if ((dir = malloc(len)))
++                {
++                    WideCharToMultiByte(CP_ACP, 0, This->workdir, -1, dir, len, 0, 0);
++                    WriteFile(file, "WorkingDirectory=", 17, &bytesWritten, NULL);
++                    WriteFile(file, dir, lstrlenA(dir), &bytesWritten, NULL);
++                    WriteFile(file, str_eol, ARRAY_SIZE(str_eol) - 1, &bytesWritten, NULL);
++                    free(dir);
++                }
++            }
++            if (This->hotkey)
++            {
++                char num[32];
++
++                sprintf(num, "HotKey=%d\r\n", This->hotkey);
++                WriteFile(file, num, lstrlenA(num), &bytesWritten, NULL);
++            }
++            if (This->showcmd != SW_SHOWNORMAL)
++            {
++                char num[32];
++
++                sprintf(num, "ShowCommand=%d\r\n", This->showcmd);
++                WriteFile(file, num, lstrlenA(num), &bytesWritten, NULL);
++            }
++
+             hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READ|STGM_SHARE_EXCLUSIVE, &pPropStgRead);
+             if (SUCCEEDED(hr))
+             {
+@@ -631,7 +616,6 @@
+             CloseHandle(file);
+             if (pszFileName == NULL || fRemember)
+                 This->isDirty = FALSE;
+-            StartLinkProcessor(pszFileName);
+         }
+         else
+             hr = E_FAIL;
+@@ -742,6 +726,447 @@
+     return E_NOTIMPL;
+ }
+ 
++/* RetroExtender: the shell link's side of an Internet shortcut (Java 8's set-up gives its Start menu entries their icons so).
++ * The path is the address; the icon is in the property storage, where Load and Save keep it.  What such a shortcut
++ * does not have - an item list, arguments, a relative path - is refused. */
++static inline InternetShortcut* impl_from_IShellLinkA(IShellLinkA *iface)
++{
++    return CONTAINING_RECORD(iface, InternetShortcut, IShellLinkA_iface);
++}
++
++static inline InternetShortcut* impl_from_IShellLinkW(IShellLinkW *iface)
++{
++    return CONTAINING_RECORD(iface, InternetShortcut, IShellLinkW_iface);
++}
++
++static HRESULT link_get(const WCHAR *str, WCHAR *w, char *a, int len)
++{
++    if ((!w && !a) || len <= 0)
++        return E_INVALIDARG;
++    if (!str) str = L"";
++    if (w)
++        lstrcpynW(w, str, len);
++    else if (!WideCharToMultiByte(CP_ACP, 0, str, -1, a, len, NULL, NULL))
++        a[len - 1] = 0;
++    return S_OK;
++}
++
++static HRESULT link_set(InternetShortcut *This, WCHAR **field, const WCHAR *w, const char *a)
++{
++    WCHAR *str = w ? co_strdupW(w) : a ? co_strdupAtoW(a) : NULL;
++
++    if ((w || a) && !str)
++        return E_OUTOFMEMORY;
++    CoTaskMemFree(*field);
++    *field = str;
++    This->isDirty = TRUE;
++    return S_OK;
++}
++
++static HRESULT link_get_icon(InternetShortcut *This, WCHAR *w, char *a, int len, int *index)
++{
++    IPropertyStorage *stg;
++    PROPSPEC ps[2];
++    PROPVARIANT pv[2];
++    HRESULT hr;
++
++    if (!index)
++        return E_INVALIDARG;
++    hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READ | STGM_SHARE_EXCLUSIVE, &stg);
++    if (FAILED(hr))
++        return hr;
++    ps[0].ulKind = ps[1].ulKind = PRSPEC_PROPID;
++    ps[0].propid = PID_IS_ICONFILE;
++    ps[1].propid = PID_IS_ICONINDEX;
++    memset(pv, 0, sizeof(pv));
++    hr = IPropertyStorage_ReadMultiple(stg, 2, ps, pv);
++    IPropertyStorage_Release(stg);
++    if (FAILED(hr))
++        return hr;
++    *index = pv[1].vt == VT_I4 ? pv[1].lVal : 0;
++    hr = link_get(pv[0].vt == VT_LPWSTR ? pv[0].pwszVal : NULL, w, a, len);
++    PropVariantClear(&pv[0]);
++    PropVariantClear(&pv[1]);
++    return hr;
++}
++
++static HRESULT link_set_icon(InternetShortcut *This, const WCHAR *file, int index)
++{
++    IPropertyStorage *stg;
++    PROPSPEC ps[2];
++    PROPVARIANT pv[2];
++    HRESULT hr;
++
++    hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READWRITE | STGM_SHARE_EXCLUSIVE, &stg);
++    if (FAILED(hr))
++        return hr;
++    ps[0].ulKind = ps[1].ulKind = PRSPEC_PROPID;
++    ps[0].propid = PID_IS_ICONFILE;
++    ps[1].propid = PID_IS_ICONINDEX;
++    pv[0].vt = VT_LPWSTR;
++    pv[0].pwszVal = (WCHAR *)(file ? file : L"");
++    pv[1].vt = VT_I4;
++    pv[1].lVal = index;
++    hr = IPropertyStorage_WriteMultiple(stg, 2, ps, pv, 0);
++    IPropertyStorage_Release(stg);
++    if (SUCCEEDED(hr))
++        This->isDirty = TRUE;
++    return hr;
++}
++
++static HRESULT WINAPI linkA_QueryInterface(IShellLinkA *iface, REFIID riid, void **ppv)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return Unknown_QueryInterface(This, riid, ppv);
++}
++
++static ULONG WINAPI linkA_AddRef(IShellLinkA *iface)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return Unknown_AddRef(This);
++}
++
++static ULONG WINAPI linkA_Release(IShellLinkA *iface)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return Unknown_Release(This);
++}
++
++static HRESULT WINAPI linkA_GetPath(IShellLinkA *iface, char *str, int len, WIN32_FIND_DATAA *data, DWORD flags)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    if (data)
++        memset(data, 0, sizeof(*data));
++    return link_get(This->url, NULL, str, len);
++}
++
++static HRESULT WINAPI linkA_GetIDList(IShellLinkA *iface, PIDLIST_ABSOLUTE *pidl)
++{
++    if (pidl)
++        *pidl = NULL;
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI linkA_SetIDList(IShellLinkA *iface, PCIDLIST_ABSOLUTE pidl)
++{
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI linkA_GetDescription(IShellLinkA *iface, char *str, int len)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return link_get(This->description, NULL, str, len);
++}
++
++static HRESULT WINAPI linkA_SetDescription(IShellLinkA *iface, const char *str)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return link_set(This, &This->description, NULL, str);
++}
++
++static HRESULT WINAPI linkA_GetWorkingDirectory(IShellLinkA *iface, char *str, int len)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return link_get(This->workdir, NULL, str, len);
++}
++
++static HRESULT WINAPI linkA_SetWorkingDirectory(IShellLinkA *iface, const char *str)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return link_set(This, &This->workdir, NULL, str);
++}
++
++static HRESULT WINAPI linkA_GetArguments(IShellLinkA *iface, char *str, int len)
++{
++    return link_get(NULL, NULL, str, len);
++}
++
++static HRESULT WINAPI linkA_SetArguments(IShellLinkA *iface, const char *str)
++{
++    return str && *str ? E_NOTIMPL : S_OK;
++}
++
++static HRESULT WINAPI linkA_GetHotkey(IShellLinkA *iface, WORD *key)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    if (!key)
++        return E_INVALIDARG;
++    *key = This->hotkey;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkA_SetHotkey(IShellLinkA *iface, WORD key)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    This->hotkey = key;
++    This->isDirty = TRUE;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkA_GetShowCmd(IShellLinkA *iface, int *cmd)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    if (!cmd)
++        return E_INVALIDARG;
++    *cmd = This->showcmd;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkA_SetShowCmd(IShellLinkA *iface, int cmd)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    This->showcmd = cmd;
++    This->isDirty = TRUE;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkA_GetIconLocation(IShellLinkA *iface, char *str, int len, int *index)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return link_get_icon(This, NULL, str, len, index);
++}
++
++static HRESULT WINAPI linkA_SetIconLocation(IShellLinkA *iface, const char *str, int index)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    WCHAR *file = str ? co_strdupAtoW(str) : NULL;
++    HRESULT hr;
++
++    if (str && !file)
++        return E_OUTOFMEMORY;
++    hr = link_set_icon(This, file, index);
++    CoTaskMemFree(file);
++    return hr;
++}
++
++static HRESULT WINAPI linkA_SetRelativePath(IShellLinkA *iface, const char *str, DWORD reserved)
++{
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI linkA_Resolve(IShellLinkA *iface, HWND hwnd, DWORD flags)
++{
++    return S_OK;                /* an address: nothing to look for */
++}
++
++static HRESULT WINAPI linkA_SetPath(IShellLinkA *iface, const char *str)
++{
++    InternetShortcut *This = impl_from_IShellLinkA(iface);
++
++    return link_set(This, &This->url, NULL, str);
++}
++
++static const IShellLinkAVtbl shellLinkAVtbl = {
++    linkA_QueryInterface,
++    linkA_AddRef,
++    linkA_Release,
++    linkA_GetPath,
++    linkA_GetIDList,
++    linkA_SetIDList,
++    linkA_GetDescription,
++    linkA_SetDescription,
++    linkA_GetWorkingDirectory,
++    linkA_SetWorkingDirectory,
++    linkA_GetArguments,
++    linkA_SetArguments,
++    linkA_GetHotkey,
++    linkA_SetHotkey,
++    linkA_GetShowCmd,
++    linkA_SetShowCmd,
++    linkA_GetIconLocation,
++    linkA_SetIconLocation,
++    linkA_SetRelativePath,
++    linkA_Resolve,
++    linkA_SetPath
++};
++
++static HRESULT WINAPI linkW_QueryInterface(IShellLinkW *iface, REFIID riid, void **ppv)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return Unknown_QueryInterface(This, riid, ppv);
++}
++
++static ULONG WINAPI linkW_AddRef(IShellLinkW *iface)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return Unknown_AddRef(This);
++}
++
++static ULONG WINAPI linkW_Release(IShellLinkW *iface)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return Unknown_Release(This);
++}
++
++static HRESULT WINAPI linkW_GetPath(IShellLinkW *iface, WCHAR *str, int len, WIN32_FIND_DATAW *data, DWORD flags)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    if (data)
++        memset(data, 0, sizeof(*data));
++    return link_get(This->url, str, NULL, len);
++}
++
++static HRESULT WINAPI linkW_GetIDList(IShellLinkW *iface, PIDLIST_ABSOLUTE *pidl)
++{
++    if (pidl)
++        *pidl = NULL;
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI linkW_SetIDList(IShellLinkW *iface, PCIDLIST_ABSOLUTE pidl)
++{
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI linkW_GetDescription(IShellLinkW *iface, WCHAR *str, int len)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_get(This->description, str, NULL, len);
++}
++
++static HRESULT WINAPI linkW_SetDescription(IShellLinkW *iface, const WCHAR *str)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_set(This, &This->description, str, NULL);
++}
++
++static HRESULT WINAPI linkW_GetWorkingDirectory(IShellLinkW *iface, WCHAR *str, int len)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_get(This->workdir, str, NULL, len);
++}
++
++static HRESULT WINAPI linkW_SetWorkingDirectory(IShellLinkW *iface, const WCHAR *str)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_set(This, &This->workdir, str, NULL);
++}
++
++static HRESULT WINAPI linkW_GetArguments(IShellLinkW *iface, WCHAR *str, int len)
++{
++    return link_get(NULL, str, NULL, len);
++}
++
++static HRESULT WINAPI linkW_SetArguments(IShellLinkW *iface, const WCHAR *str)
++{
++    return str && *str ? E_NOTIMPL : S_OK;
++}
++
++static HRESULT WINAPI linkW_GetHotkey(IShellLinkW *iface, WORD *key)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    if (!key)
++        return E_INVALIDARG;
++    *key = This->hotkey;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkW_SetHotkey(IShellLinkW *iface, WORD key)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    This->hotkey = key;
++    This->isDirty = TRUE;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkW_GetShowCmd(IShellLinkW *iface, int *cmd)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    if (!cmd)
++        return E_INVALIDARG;
++    *cmd = This->showcmd;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkW_SetShowCmd(IShellLinkW *iface, int cmd)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    This->showcmd = cmd;
++    This->isDirty = TRUE;
++    return S_OK;
++}
++
++static HRESULT WINAPI linkW_GetIconLocation(IShellLinkW *iface, WCHAR *str, int len, int *index)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_get_icon(This, str, NULL, len, index);
++}
++
++static HRESULT WINAPI linkW_SetIconLocation(IShellLinkW *iface, const WCHAR *str, int index)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_set_icon(This, str, index);
++}
++
++static HRESULT WINAPI linkW_SetRelativePath(IShellLinkW *iface, const WCHAR *str, DWORD reserved)
++{
++    return E_NOTIMPL;
++}
++
++static HRESULT WINAPI linkW_Resolve(IShellLinkW *iface, HWND hwnd, DWORD flags)
++{
++    return S_OK;                /* an address: nothing to look for */
++}
++
++static HRESULT WINAPI linkW_SetPath(IShellLinkW *iface, const WCHAR *str)
++{
++    InternetShortcut *This = impl_from_IShellLinkW(iface);
++
++    return link_set(This, &This->url, str, NULL);
++}
++
++static const IShellLinkWVtbl shellLinkWVtbl = {
++    linkW_QueryInterface,
++    linkW_AddRef,
++    linkW_Release,
++    linkW_GetPath,
++    linkW_GetIDList,
++    linkW_SetIDList,
++    linkW_GetDescription,
++    linkW_SetDescription,
++    linkW_GetWorkingDirectory,
++    linkW_SetWorkingDirectory,
++    linkW_GetArguments,
++    linkW_SetArguments,
++    linkW_GetHotkey,
++    linkW_SetHotkey,
++    linkW_GetShowCmd,
++    linkW_SetShowCmd,
++    linkW_GetIconLocation,
++    linkW_SetIconLocation,
++    linkW_SetRelativePath,
++    linkW_Resolve,
++    linkW_SetPath
++};
++
+ static const IUniformResourceLocatorWVtbl uniformResourceLocatorWVtbl = {
+     UniformResourceLocatorW_QueryInterface,
+     UniformResourceLocatorW_AddRef,
+@@ -796,6 +1221,9 @@
+         newshortcut->IUniformResourceLocatorW_iface.lpVtbl = &uniformResourceLocatorWVtbl;
+         newshortcut->IPersistFile_iface.lpVtbl = &persistFileVtbl;
+         newshortcut->IPropertySetStorage_iface.lpVtbl = &propertySetStorageVtbl;
++        newshortcut->IShellLinkA_iface.lpVtbl = &shellLinkAVtbl;
++        newshortcut->IShellLinkW_iface.lpVtbl = &shellLinkWVtbl;
++        newshortcut->showcmd = SW_SHOWNORMAL;
+         newshortcut->refCount = 1;
+         hr = StgCreateStorageEx(NULL, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE | STGM_DELETEONRELEASE,
+                                 STGFMT_STORAGE, 0, NULL, NULL, &IID_IPropertySetStorage, (void **) &newshortcut->property_set_storage);

@@ -175,9 +175,12 @@ static HRESULT getpath51(L51 *o, WIN32_FIND_DATAW *fdw, WIN32_FIND_DATAA *fda)
 }
 static void setpath51(L51 *o, const WCHAR *p)
 {
-    WCHAR full[MAX_PATH];
+    WCHAR full[MAX_PATH], q[MAX_PATH];
     o->dirty = 1;
     if (!p || !p[0]) { o->path[0] = 0; return; }
+    /* a quoted path loses its quotes, as the shell's SetPath does - before it is made a full one (GoldWave 5.70's set-up:
+     * "C:\users\default\"C:\Program Files\...""; Program Manager's group stayed empty) */
+    if (p[0] == '"') { int n; wcpy51(q, p + 1, MAX_PATH); n = wlen51(q); if (n > 0 && q[n - 1] == '"') q[n - 1] = 0; p = q; }
     full[0] = 0;
     if (is9x51()) {
         char a[MAX_PATH], b[MAX_PATH], *f;
@@ -187,9 +190,7 @@ static void setpath51(L51 *o, const WCHAR *p)
         WCHAR *f;
         if (!GetFullPathNameW(p, MAX_PATH, full, &f)) full[0] = 0;
     }
-    /* a quoted path loses its quotes, as the shell's SetPath does */
     if (!full[0]) wcpy51(full, p, MAX_PATH);
-    if (full[0] == '"') { int n = wlen51(full); memmove(full, full + 1, n * sizeof(WCHAR)); n--; if (n > 0 && full[n - 1] == '"') full[n - 1] = 0; }
     wcpy51(o->path, full, MAX_PATH);
 }
 
@@ -424,7 +425,7 @@ static void getprops51(L51 *o, const BYTE *d, DWORD n)  /* d: behind the signatu
  * or digits and four hex digits of a hash of the long name, the extension's
  * first three - the same for Save and Load, so a link saved there loads again
  * by its long name.  The Program Manager item keeps the long name.  (With
- * FATNT, or on NTFS, the long name itself is used.)  Measured on NT 3.1 / FAT:
+ * FATWIN, or on NTFS, the long name itself is used.)  Measured on NT 3.1 / FAT:
  * SHTEST's IPersistFile::Save of "SHTEST probe.lnk" failed with 0x8007007B. */
 static int is83c51(const WCHAR *c, int n)
 {
@@ -746,6 +747,9 @@ void rexsh_link_deleted_w(const WCHAR *file)
         back51(fg);
     }
 }
+#define REXICON_ONLY2
+#include "../setup/rexicon.h"
+int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
 static void progman51(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
@@ -794,8 +798,18 @@ static void progman51(L51 *o, const WCHAR *file)
             if (GetFileAttributesA(org) != 0xFFFFFFFFUL) lstrcpyA(v->tmp, org);
         }
     }
+    {   /* Program Manager takes the smallest picture and stretches it, and gives transparent corners a colour (seen: Firefox 115's
+         * own items on NT 3.51): the icon as an .ICO of 32 x 32 in 16 colours (rexicon.h) */
+        char home[MAX_PATH], ic[MAX_PATH + 24]; int n;
+        if (rexsh_home(home) && (n = lstrlenA(home)) > 1 && n < MAX_PATH - 24) {
+            if (home[n - 1] == '\\') home[n - 1] = 0;
+            rex_icon_name(home, v->tmp, o->iconidx, ic);
+            if (rex_icon_file2(v->tmp, o->iconidx, ic) && lstrlenA(ic) < (int)sizeof v->tmp) { lstrcpyA(v->tmp, ic); ix = 0; goto have_icon; }
+        }
+    }
     ix = o->iconidx < 0 ? 0 : o->iconidx;
     rexsh_safe_icon(v->tmp, (int)sizeof v->tmp, &ix);   /* NT 3.1: no 24/32-bit or PNG icon (shimapi92.c) */
+have_icon:
     if (rex_GetShortPathNameA(v->tmp, v->tgt, MAX_PATH) && v->tgt[0]) strcpy(v->tmp, v->tgt);
     arg51(v->icon, sizeof v->icon, v->tmp);
     /* the working directory too: Program Manager refuses one with a blank in

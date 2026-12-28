@@ -83,6 +83,18 @@ static void multi155(OPENFILENAMEW *o)
     memcpy(s, t, (SIZE_T)(n + 1) * sizeof(WCHAR));
     HeapFree(GetProcessHeap(), 0, t);
 }
+/* Windows NT 4.0, 95 and 98 know the structure of 76 bytes only and refuse the one of Windows 2000 (88): the dialog never came,
+ * without a word (CDERR_STRUCTSIZE; GoldWave 5.70 on NT 4.0, which asks for the version before it chooses the size) */
+static int four155(void) { DWORD v = GetVersion(); return LOBYTE(LOWORD(v)) == 4 && (!(v & 0x80000000UL) || HIBYTE(LOWORD(v)) < 90); }
+static BOOL clip155(BOOL (WINAPI *f)(void *), void *o)
+{
+    BYTE c[SIZE155]; BOOL r;
+    if (!o || !four155() || *(DWORD *)o <= SIZE155) return f(o);
+    memcpy(c, o, SIZE155); *(DWORD *)c = SIZE155;
+    r = f(c);
+    memcpy((BYTE *)o + sizeof(DWORD), c + sizeof(DWORD), SIZE155 - sizeof(DWORD));
+    return r;
+}
 int rexsh_filedlg(OPENFILENAMEW *o, void *orig, int ansi, int save);        /* shimapi156.c: the dialog of Windows 95; -1 = not for this request */
 void rexsh_filedlg_other(void);
 static BOOL ofw155(OPENFILENAMEW *o, const char *fn, void *orig, int ansi)
@@ -91,7 +103,7 @@ static BOOL ofw155(OPENFILENAMEW *o, const char *fn, void *orig, int ansi)
     if (o && nt3_155() && o->lStructSize >= SIZE155 && o->lpstrFile && o->nMaxFile) { int k = rexsh_filedlg(o, orig, ansi, fn[3] == 'S'); if (k >= 0) return k; }
     rexsh_filedlg_other();
     if (!f) return FALSE;
-    if (!o || !nt3_155() || o->lStructSize < SIZE155) return f(o);
+    if (!o || !nt3_155() || o->lStructSize < SIZE155) return clip155((BOOL (WINAPI *)(void *))f, o);
     memset(&c, 0, sizeof c); memcpy(&c, o, SIZE155);
     ex = (o->Flags & EXPLORER155) != 0;
     c.lStructSize = SIZE155;
@@ -135,7 +147,7 @@ static BOOL ofa155(OPENFILENAMEA *o, int save)
 {
     OPENFILENAMEW c; BOOL r; WCHAR *file, *title = NULL; int n;
     OFA155 f = (OFA155)cdlg155(save ? "GetSaveFileNameA" : "GetOpenFileNameA");
-    if (!o || !nt3_155() || o->lStructSize < SIZE155 || !o->lpstrFile || !o->nMaxFile) return f ? f(o) : FALSE;
+    if (!o || !nt3_155() || o->lStructSize < SIZE155 || !o->lpstrFile || !o->nMaxFile) return f ? clip155((BOOL (WINAPI *)(void *))f, o) : FALSE;
     if (!(o->Flags & EXPLORER155) && (o->Flags & (OFN_ENABLEHOOK | OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE))) return f ? f(o) : FALSE;     /* made for the old dialog, its hook is an ANSI one */
     memset(&c, 0, sizeof c); memcpy(&c, o, SIZE155);
     c.lStructSize = SIZE155;
@@ -161,5 +173,7 @@ REXAPI BOOL WINAPI rex_GetSaveFileNameA(OPENFILENAMEA *o) { return ofa155(o, 1);
 
 int rexsh_filedlg_override(const char *name)
 {
+    if (four155()) return !rexl_ncmp(name, "GetOpenFileNameA") || !rexl_ncmp(name, "GetSaveFileNameA") ||
+                          (!(GetVersion() & 0x80000000UL) && (!rexl_ncmp(name, "GetOpenFileNameW") || !rexl_ncmp(name, "GetSaveFileNameW")));      /* (9x: the wide ones are REXUNI's) */
     return nt3_155() && (!rexl_ncmp(name, "CommDlgExtendedError") || !rexl_ncmp(name, "GetOpenFileNameW") || !rexl_ncmp(name, "GetOpenFileNameA") || !rexl_ncmp(name, "GetSaveFileNameW") || !rexl_ncmp(name, "GetSaveFileNameA"));
 }

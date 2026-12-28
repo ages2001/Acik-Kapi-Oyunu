@@ -417,12 +417,14 @@ static BOOL sync30(HANDLE h, int kind, BYTE *buf, DWORD n, DWORD *done, DWORD *e
 }
 
 /* ---- pending overlapped operations ---------------------------------------- */
+/* io: an operation of the native functions (NtFsControlFile): the result goes there, ov is ours */
+typedef struct { LONG Status; ULONG_PTR Information; } IOSB30;
 typedef struct p9_op {
     struct p9_op *next;
     int kind, cancel;
     HANDLE h; DWORD tid;
     BYTE *buf; DWORD n, done;
-    LPOVERLAPPED ov; HANDLE appev;
+    LPOVERLAPPED ov; HANDLE appev; IOSB30 *io;
     void *port; ULONG_PTR key; int has_port;
     HANDLE ev;
     char self[P9_KEY];
@@ -433,19 +435,21 @@ static HANDLE g_wake, g_pump;
 static void olock30(void) { rexl_cs_once(&g_ocsi, &g_ocs); EnterCriticalSection(&g_ocs); }
 #define ounlock30() LeaveCriticalSection(&g_ocs)
 
-static void complete30(LPOVERLAPPED ov, HANDLE appev, int has_port, void *port, ULONG_PTR key, DWORD err, DWORD bytes)
+static void complete30(LPOVERLAPPED ov, IOSB30 *io, HANDLE appev, int has_port, void *port, ULONG_PTR key, DWORD err, DWORD bytes)
 {
+    if (io) { io->Information = bytes; io->Status = (LONG)status30(err); }
     ov->InternalHigh = bytes;
     ov->Internal = status30(err);
     if ((ULONG_PTR)appev & ~(ULONG_PTR)1) SetEvent((HANDLE)((ULONG_PTR)appev & ~(ULONG_PTR)1));
     if (has_port) rexsh_port_queue(port, bytes, key, ov, err);
+    if (io) HeapFree(GetProcessHeap(), 0, ov);
 }
 static void finish30(P9_OP *o, DWORD err)        /* list lock held: off the list, reported, freed */
 {
     P9_OP **pp;
     for (pp = &g_ops; *pp && *pp != o; pp = &(*pp)->next) ;
     if (*pp) *pp = o->next;
-    complete30(o->ov, o->appev, o->has_port, o->port, o->key, err, o->done);
+    complete30(o->ov, o->io, o->appev, o->has_port, o->port, o->key, err, o->done);
     if (o->ev) CloseHandle(o->ev);
     HeapFree(GetProcessHeap(), 0, o);
 }
@@ -526,11 +530,11 @@ int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread)
     return n;
 }
 
-static BOOL async30(HANDLE h, const char *self, int kind, BYTE *buf, DWORD n, LPDWORD xfer, LPOVERLAPPED ov)
+static BOOL async30(HANDLE h, const char *self, int kind, BYTE *buf, DWORD n, LPDWORD xfer, LPOVERLAPPED ov, IOSB30 *io)
 {
     void *port = NULL; ULONG_PTR key = 0; HANDLE appev = ov->hEvent, ev = NULL, lk; P9 *me;
     int has_port, r = 0, queued = 0, nowait = 0; DWORD done = 0, err = 0; P9_OP *o, **pp;
-    has_port = rexsh_port_find(h, &port, &key) && !((ULONG_PTR)appev & 1);
+    has_port = !io && rexsh_port_find(h, &port, &key) && !((ULONG_PTR)appev & 1);
     ov->Internal = ST_PENDING; ov->InternalHigh = 0;
     if ((ULONG_PTR)appev & ~(ULONG_PTR)1) ResetEvent((HANDLE)((ULONG_PTR)appev & ~(ULONG_PTR)1));
     olock30();
@@ -549,7 +553,7 @@ static BOOL async30(HANDLE h, const char *self, int kind, BYTE *buf, DWORD n, LP
     UnmapViewOfFile(me);
     if (r > 0) {                                   /* done at once: reported like a completed operation */
         if (ev) CloseHandle(ev);
-        complete30(ov, appev, has_port, port, key, err, done);
+        complete30(ov, io, appev, has_port, port, key, err, done);
         ounlock30();
         if (xfer) *xfer = done;
         if (err) { SetLastError(err); return FALSE; }
@@ -575,7 +579,7 @@ static BOOL async30(HANDLE h, const char *self, int kind, BYTE *buf, DWORD n, LP
         return FALSE;
     }
     o->kind = kind; o->h = h; o->tid = GetCurrentThreadId(); o->buf = buf; o->n = n; o->done = done;
-    o->ov = ov; o->appev = appev; o->port = port; o->key = key; o->has_port = has_port; o->ev = ev;
+    o->ov = ov; o->io = io; o->appev = appev; o->port = port; o->key = key; o->has_port = has_port; o->ev = ev;
     lstrcpyA(o->self, self);
     for (pp = &g_ops; *pp; pp = &(*pp)->next) ;
     *pp = o;
@@ -611,7 +615,7 @@ static int io30(HANDLE h, int kind, LPVOID buf, DWORD n, LPDWORD xfer, LPOVERLAP
     if ((kind == K_READ && !(acc & 1)) || (kind == K_WRITE && !(acc & 2))) {
         SetLastError(ERROR_ACCESS_DENIED); *ret = FALSE; return 1;
     }
-    if (ov && ovl) { *ret = async30(h, self, kind, (BYTE *)buf, n, xfer, ov); return 1; }
+    if (ov && ovl) { *ret = async30(h, self, kind, (BYTE *)buf, n, xfer, ov, NULL); return 1; }
     ok = sync30(h, kind, (BYTE *)buf, n, &done, &err);
     if (xfer) *xfer = done;
     if (ov) {
@@ -629,6 +633,20 @@ int rexsh_p9_connect(HANDLE h, LPOVERLAPPED ov, BOOL *ret)
     DWORD dummy = 0;
     if (!is9x30()) return 0;
     return io30(h, K_CONN, NULL, 0, &dummy, ov, ret);
+}
+/* NtFsControlFile(FSCTL_PIPE_LISTEN) with an event: the thread does not wait for the client (it did, and the RPC server's thread
+ * never told that it was ready: Firefox stood still on Windows 95 as soon as it took part in dragging).  0 = not a pipe of ours */
+int rexsh_p9_listen(HANDLE h, HANDLE ev, void *io, DWORD *err)
+{
+    P9 *me; char self[P9_KEY]; LPOVERLAPPED ov; DWORD dummy = 0;
+    if (!is9x30() || (me = view_h30(h)) == NULL) return 0;
+    lstrcpyA(self, me->self); UnmapViewOfFile(me); note30(h);
+    ov = (LPOVERLAPPED)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *ov);
+    if (!ov) { *err = ERROR_NOT_ENOUGH_MEMORY; return 1; }
+    ov->hEvent = ev; ((IOSB30 *)io)->Status = (LONG)ST_PENDING; ((IOSB30 *)io)->Information = 0;
+    if (async30(h, self, K_CONN, NULL, 0, &dummy, ov, (IOSB30 *)io)) *err = 0;       /* (ov is gone already) */
+    else if ((*err = GetLastError()) != ERROR_IO_PENDING) HeapFree(GetProcessHeap(), 0, ov);
+    return 1;
 }
 /* CloseHandle: 0 = not ours; 1 = closed, *ret is the result */
 int rexsh_p9_close(HANDLE h, BOOL *ret)

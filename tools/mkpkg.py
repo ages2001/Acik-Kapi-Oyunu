@@ -6,7 +6,7 @@ by the Retro Driver Consortium (initial development: ages2001)
     python3 tools/mkpkg.py RECIPE_DIR PAYLOAD_DIR OUT_DIR ICON_EXE ICON_BASE
                            [--rex FILE ...] [--winsimd WINSIMD_DIR] [--rxa]
                            [--rosrt REACTOS_DLL_DIR] [--rosrt-need DLL=EXPORT]...
-                           [--fatnt FATNT_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
+                           [--fatwin FATWIN_DIR] [--fonts FONT_DIR] [--dwrite DWRITE_DIR]
                            [--net NET_DIR]
                            [--ucrt UCRT_DIR] [--vcrt VCRT_DIR]
 
@@ -22,10 +22,11 @@ that loads a kernel driver of its own (REXLDR /PREPSYS binds it).  --winsimd put
 WINSIMD release) into OUT_DIR/winsimd/ for a PACKS.INI that lists "winsimd".  Nothing in the payload is modified here -
 patching happens on the target machine, at install time, by REXSETUP.
 
---fatnt puts the FATNT file system driver (github.com/ages2001/FATNT, GPLv3;
-a checkout or its bin/ folder) into OUT_DIR/FATNT/: on Windows NT 3.1, whose
-own FAT driver keeps 8.3 names only, REXSETUP offers to install it when a
-LongNames=1 package is to go on a FAT volume (see docs/NT31-NOTES.md).
+--fatwin puts the FATWIN file system driver (Retro Driver Consortium, GPLv2;
+runtime/fatwin or an unpacked FATWIN release) into OUT_DIR/FATWIN/: on Windows
+NT 3.1, whose own FAT driver keeps 8.3 names only, REXSETUP asks whether to
+install it when neither FATWIN nor its older version FATNT is there (see
+docs/NT31-NOTES.md).  No other system is asked, or gets the folder.
 
 --rosrt puts the ReactOS runtime DLLs (LGPL; from a ReactOS release, see
 tools/fetchpacks.sh) into OUT_DIR/ROSRT/ with ROSRT.INI: REXSETUP copies each
@@ -98,8 +99,9 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("quartz.dll", ""), ("devenum.dll", ""), ("msdmo.dll", ""), ("rexmedia.dll", ""), ("qedit.dll", ""), ("qcap.dll", ""), ("amstream.dll", ""), ("qasf.dll", ""), ("wmvcore.dll", ""),
              # Video for Windows, the ACM, MCI's films (Windows NT 3.1 has an early MSVFW32 without MCIWnd, ICOpenFunction ...)
              ("avifil32.dll", ""), ("msvfw32.dll", "MCIWndCreateA"), ("msacm32.dll", ""), ("mciqtz32.dll", ""), ("rexdoor.dll", ""),
-             # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser), without the pages themselves
-             ("ieframe.dll", ""),
+             # Wine's: the web browser control (Internet Explorer's window in a program: Delphi's TWebBrowser, set-ups made of HTML), the pages
+             # (MSHTML, shown by the Gecko in GECKO\\: tools/mkgecko.sh) and their scripts
+             ("ieframe.dll", ""), ("mshtml.dll", ""), ("jscript.dll", ""), ("vbscript.dll", ""),
              # Wine's (FAudio): the sound of DirectX's last issue, June 2010 (XAudio 2.7 and XACT 3.7 are COM classes), and Windows 8's XAudio 2.8
              ("xaudio2_7.dll", ""), ("xaudio2_8.dll", ""), ("xaudio2_9.dll", ""), ("x3daudio1_7.dll", ""), ("xapofx1_5.dll", ""), ("xactengine3_7.dll", ""),
              # Wine's: DirectMusic (GameMaker 8 plays its music with it, and calls a system without it one without sound)
@@ -110,7 +112,9 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # one file for all versions (ROSRT_FROM)
              ("d3dx9_43.dll", ""), ("d3dcompiler_47.dll", ""), ("d3dxof.dll", ""),
              # the running object table's server (REXSHIM batch 360 starts it)
-             ("rxrpcss.dll", ""), ("rxmscor.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
+             ("rxrpcss.dll", ""), ("rxmscor.dll", ""),
+             # compound files with sectors of 4096 bytes, for an OLE32 that refuses them (REXSHIM batch 440)
+             ("rxstg.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
 ROSRT_OWN = ["rexnls.dll"]
 # copied only beside a program that imports them, directly or through another
@@ -121,7 +125,7 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexpthr.dll", "rexgh.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "rxrpcss.dll", "rxmscor.dll",
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
                 "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll",
                 "d3dx9_43.dll", "d3dcompiler_47.dll", "d3dxof.dll"]
@@ -133,7 +137,8 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
              ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name"),
              ("actxprxy.dll", "{B8DA6310-E19B-11D0-933C-00A0C90DCAA9}"),
-             ("ieframe.dll", "{8856F961-340A-11D0-A96B-00C04FD705A2}"),
+             ("ieframe.dll", "{8856F961-340A-11D0-A96B-00C04FD705A2}"), ("mshtml.dll", "{25336920-03F9-11CF-8FD0-00AA00686F13}"),
+             ("jscript.dll", "{F414C260-6AC0-11CF-B6D1-00AA00BBBB58}"), ("vbscript.dll", "{B54F3741-5B07-11CF-A4B0-00AA004A55E8}"),
              ("xaudio2_7.dll", "{5A508685-A254-4FBA-9B82-9A24B00306AF}"),
              ("xactengine3_7.dll", "{BCC782BC-6492-4C22-8C35-F5D72FE73C6E}"),
              ("dmusic.dll", "{636B9F10-0C7D-11D1-95B2-0020AFDC7421}"), ("dmsynth.dll", "{58C2B4D0-46E7-11D1-89AC-00A0C9054129}"),
@@ -143,7 +148,8 @@ ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("dswave.dll", "{8A667154-F9CB-11D2-AD8A-0060B0575ABC}"), ("dxdiagn.dll", "{A65B8071-3BFE-4213-9A5B-491DA4461CA7}")]
 # type libraries a system may lack: registered by REXLDR from <REX>\COM\
 ROSRT_TYPELIB = [("stdole2.tlb", "{00020430-0000-0000-C000-000000000046},2.0,OLE Automation"),
-                 ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation")]
+                 ("stdole32.tlb", "{00020430-0000-0000-C000-000000000046},1.0,OLE Automation"),
+                 ("mshtml.tlb", "{3050F1C5-98B5-11CF-BB82-00AA00BDCE0B},4.0,Microsoft HTML Object Library")]
 # servers whose registration only their own DllRegisterServer can write: the
 # registry key (below HKEY_CLASSES_ROOT) that shows they are registered;
 # REXCORE calls it once when the DLL is loaded and the key is not there.  GDI+
@@ -220,7 +226,7 @@ def main(argv):
     sysdrv = False
     rosrt = None
     need_over = {}
-    fatnt = None
+    fatwin = None
     fonts = None
     dwrite = None
     net = None
@@ -236,8 +242,8 @@ def main(argv):
             rxa = True
         elif a == "--rosrt":
             rosrt = next(it)
-        elif a == "--fatnt":
-            fatnt = next(it)
+        elif a == "--fatwin":
+            fatwin = next(it)
         elif a == "--fonts":
             fonts = next(it)
         elif a == "--dwrite":
@@ -328,17 +334,21 @@ def main(argv):
         os.makedirs(vd, exist_ok=True)
         for f in os.listdir(vcrt):
             shutil.copy(os.path.join(vcrt, f), os.path.join(vd, f.upper()))
-    if fatnt:
-        fb = os.path.join(fatnt, "bin") if os.path.isdir(os.path.join(fatnt, "bin")) else fatnt
-        fd = os.path.join(out, "FATNT")
+    if fatwin:
+        fb = next((d for d in (os.path.join(fatwin, "bin", "NT"), os.path.join(fatwin, "bin"), fatwin)
+                   if os.path.exists(os.path.join(d, "fatwin.sys"))), None)
+        if fb is None:
+            sys.exit("no fatwin.sys in %s" % fatwin)
+        fd = os.path.join(out, "FATWIN")
         os.makedirs(fd, exist_ok=True)
-        for f in ("fatnt.sys", "fatinst.exe", "fatchk.exe", "fatfmt.exe"):
+        for f in ("fatwin.sys", "fatinst.exe", "fatchk.exe", "fatfmt.exe"):
             shutil.copy(os.path.join(fb, f), os.path.join(fd, f.upper()))
-        for f, t in (("LICENSE", "LICENSE"), ("README.md", "README.MD")):
-            for base in (fatnt, fb):
-                if os.path.exists(os.path.join(base, f)):
-                    shutil.copy(os.path.join(base, f), os.path.join(fd, t))
-                    break
+        for f, t in (("LICENSE", "LICENSE.TXT"), ("README.md", "README.TXT"), ("SOURCES.TXT", "SOURCES.TXT")):
+            if os.path.exists(os.path.join(fatwin, f)):      # (Notepad's line ends)
+                with open(os.path.join(fatwin, f), "rb") as fh:
+                    d = fh.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                with open(os.path.join(fd, t), "wb") as fh:
+                    fh.write(d)
     if rosrt:
         rd = os.path.join(out, "ROSRT")
         os.makedirs(rd, exist_ok=True)
@@ -375,6 +385,14 @@ def main(argv):
         for dll, cls in ROSRT_COM:                        # (COM servers only: MSXML 3)
             if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
                 shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, ROSRT_83.get(dll, dll).upper()))
+        for dll, cls in ROSRT_TYPELIB:                    # (their lines in ROSRT.INI come from the files that are there)
+            if base.upper() == "REX" and os.path.exists(os.path.join(rosrt, dll)):
+                shutil.copy(os.path.join(rosrt, dll), os.path.join(rd, dll.upper()))
+        if base.upper() == "REX":                         # nothing of runtime/rosrt may be left out without a word
+            lost = [f for f in os.listdir(rosrt) if f.lower().endswith((".dll", ".tlb")) and f.lower() != "msiexec.exe"
+                    and not os.path.exists(os.path.join(rd, ROSRT_83.get(f.lower(), f).upper()))]
+            if lost:
+                sys.exit("mkpkg: in runtime/rosrt but in no list of this script: " + " ".join(sorted(lost)))
         with open(os.path.join(rd, "ROSRT.INI"), "w", newline="") as fh:
             fh.write(rosrt_ini(rd, base.upper() == "REX", need_over))
     for f in (rex or DEFAULT_REX) + (["REXLDR.exe", "REXK.SYS"] if sysdrv else []):
@@ -385,7 +403,7 @@ def main(argv):
         if f.startswith("_") and f.endswith(".png"):
             os.remove(os.path.join(out, f))
     if rxa:
-        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATNT", "VCRT"}
+        keep = {"REXSETUP.EXE", "REXPKG.INI", "PACKS.INI", "ROSRT", "FATWIN", "VCRT"}
         stage = out + ".rxa-stage"
         shutil.rmtree(stage, ignore_errors=True)
         os.makedirs(stage)
