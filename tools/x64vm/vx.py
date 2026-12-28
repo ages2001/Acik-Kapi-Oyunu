@@ -120,7 +120,7 @@ def run(n, a, more=False):
         o = a.pop(0)
         if o == '-f': files.append(a.pop(0))
         elif o == '-R':                                                  # into the folder of the RetroExtender the disk has
-            r = 'C:\\REXAPPS\\REX\\'; files += ['%s/%s=%s%s' % (B, x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sSYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + ['/home/claude/RetroExtender/bin/x86/%s.dll=%s%s.DLL' % (x, r, x) for x in ('REXSHIM', 'REXCORE')]
+            r = 'C:\\REXAPPS\\REX\\'; files += ['%s/%s=%s%s' % (B, x, r, x) for x in ('REX64.EXE', 'REX64W.EXE', 'REX64.SYS')] + ['%s/SYSTEM64/%s=%sSYSTEM64\\%s' % (B, x, r, x) for x in sorted(os.listdir(B + '/SYSTEM64'))] + ['%s/%s.dll=%s%s.DLL' % (B if os.path.exists(B + '/REXSHIM.dll') else '/home/claude/RetroExtender/bin/x86', x, r, x) for x in ('REXSHIM', 'REXCORE')]
         elif o == '-t': tmo = int(a.pop(0))
         elif o == '-s': pics.append((None, a.pop(0)))
         elif o == '-S': pics.append((float(a.pop(0)), a.pop(0)))

@@ -104,7 +104,8 @@ int api_there(API *a)
     if (*a->sig == '!') { a->proc = (void*)1; return 0; }
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
-    if (h) a->proc = a->name[0] == '#' ? 0 : (void*)GetProcAddress(h, a->name);
+    if (r64_lacks(f, a->name) && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
         char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_dir); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
         if (!a->proc && (n = LoadLibraryA("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }

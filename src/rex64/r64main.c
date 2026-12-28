@@ -319,6 +319,8 @@ void __cdecl r64_start(void)
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
     { u64 b = mod_proc(mod_find("NTDLL.DLL"), "RexBuild", 0, 0); if (!b || *(u32*)h32(b) != r64_build) die("SYSTEM64 belongs to another version of REX64.EXE"); }
+    /* RetroExtender's tests of this Windows (some make a window): now, not in the middle of the program's own hooks and messages */
+    { DWORD t0 = GetTickCount(); for (i = 0; i < r64_napi; i++) if (!r64_api[i].sys && (!xicmp(r64_dlls[r64_api[i].dll], "USER32.DLL") || !xicmp(r64_dlls[r64_api[i].dll], "GDI32.DLL"))) r64_lacks(r64_dlls[r64_api[i].dll], r64_api[i].name); trace("tests of this Windows: %d ms", GetTickCount() - t0); }
     r64_main = 0;
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
