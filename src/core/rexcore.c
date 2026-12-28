@@ -6436,6 +6436,22 @@ static HWND winlog(HWND w, const void *cls, int wide, HINSTANCE asked, HINSTANCE
     SetLastError(e);
     return w;
 }
+/* A window of a common control's class in a program that never loaded COMCTL32: from Vista
+ * on it is there all the same; 2000 and XP say 1407 (shimapi25.c does it for dialogs).
+ * 1: loaded now, try again. */
+static int cc_late(const void *cls, int wide)
+{
+    static const char *const pre[] = { "msctls_", "Sys", "ToolbarWindow32", "ComboBoxEx32", "ReBarWindow32", "tooltips_class32", "NativeFontCtl" };
+    static int done; DWORD e = GetLastError(), v = GetVersion(), icc[2]; char c[64]; int i; HMODULE m; BOOL (WINAPI *ex)(const void *);
+    if (done || (e != 1407 && e != 1411) || ((ULONG_PTR)cls >> 16) == 0 || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 5) return 0;
+    for (i = 0; i < 63; i++) { c[i] = wide ? (char)((const WCHAR *)cls)[i] : ((const char *)cls)[i]; if (!c[i]) break; }
+    c[i] = 0;
+    for (i = 0; i < (int)(sizeof pre / sizeof pre[0]); i++) if (!rexl_strnicmp(c, pre[i], lstrlenA(pre[i]))) break;
+    if (i == (int)(sizeof pre / sizeof pre[0])) return 0;
+    done = 1; m = LoadLibraryA("COMCTL32.DLL"); *(FARPROC *)&ex = m ? p_GetProcAddress(m, "InitCommonControlsEx") : NULL;
+    icc[0] = sizeof icc; icc[1] = 0x3FFF; if (!ex || !ex(icc)) { SetLastError(e); return 0; }
+    rexc_trace("common controls loaded for a program that uses them without", c, 0, 0); return 1;
+}
 HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, int x, int y, int w, int h,
                                  HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
@@ -6455,6 +6471,7 @@ HWND WINAPI rexc_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD st, 
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
+            if (!r && cc_late(cls, 1)) r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (!r) { char c[128]; rexc_trace("CreateWindowExW failed", rexc_wname(cls, c, sizeof c), (DWORD)(ULONG_PTR)inst, st); }
             else { edge_note(r, ex); ml_button(r, st, cls, TRUE); tab_fix(r, st, inst, name, TRUE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, TRUE); }
             return winlog(r, cls, 1, asked, inst);
@@ -6480,6 +6497,7 @@ HWND WINAPI rexc_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD st, in
         default_place(st, &x, &y, &w, &h);
         {
             HWND r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
+            if (!r && cc_late(cls, 0)) r = real(rexl_exstyle(ex), cls, name, st, x, y, w, h, parent, menu, inst, param);
             if (r) { edge_note(r, ex); ml_button(r, st, cls, FALSE); tab_fix(r, st, inst, name, FALSE, cls); if (cm && !menu && IsWindow(r)) class_menu_fix(r, inst, cls, FALSE); }
             return winlog(r, cls, 0, asked, inst);
         }

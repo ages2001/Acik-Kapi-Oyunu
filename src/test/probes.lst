@@ -192,3 +192,4 @@ lcmtst
 pfptst
 uinitst
 spthtst
+dlgpb user32.lib

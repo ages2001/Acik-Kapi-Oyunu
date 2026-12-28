@@ -254,7 +254,7 @@ static int rexh_res(const char *fn)
     DWORD v = GetVersion(); int i;
     /* before Windows XP: the dialog functions (the first eight names) - a
      * template that names a common-control class gets the class registered
-     * first, which XP's activation contexts do by themselves (shimapi25.c);
+     * first, which Vista does by itself (shimapi25.c);
      * XP and 2003: for the font of a template alone ("Segoe UI Symbol" was
      * Tahoma Bold there: Rufus' window was a quarter too wide) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5)

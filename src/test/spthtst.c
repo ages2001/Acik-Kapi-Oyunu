@@ -35,7 +35,7 @@ static void hooked(const char *what, LPCWSTR dll, DWORD flags)
 int main(int c, char **v)
 {
     o = c > 1 ? fopen(v[1], "w") : stdout; if (!o) return 2;
-    one("no path, USER32.dll", NULL, L"USER32.dll"); one("no path, USER32", NULL, L"USER32"); one("system folder, USER32.dll", L"C:\\WINNT4\\System32;C:\\WINNT4", L"USER32.dll");
+    one("no path, USER32.dll", NULL, L"USER32.dll"); one("no path, USER32", NULL, L"USER32"); { WCHAR d[MAX_PATH + 8]; GetSystemDirectoryW(d, MAX_PATH); lstrcatW(d, L";C:\\"); one("system folder, USER32.dll", d, L"USER32.dll"); }
     hooked("LoadLibraryW(USER32.dll)", L"USER32.dll", 0); hooked("LoadLibraryExW(WINMM.dll, 0)", L"WINMM.dll", 0); hooked("LoadLibraryExW(WINMM.dll, system32 only)", L"WINMM.dll", 0x800);
     fprintf(o, "%d wrong\n", bad); if (o != stdout) fclose(o); return bad != 0;
 }
