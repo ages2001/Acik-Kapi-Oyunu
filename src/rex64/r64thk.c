@@ -99,7 +99,7 @@ static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX
 /* The system DLL's own function, from its export table: REXCORE answers our GetProcAddress with RetroExtender's version of many (dialogs,
    fonts, bitmaps, windows: what 32-bit programs of today need).  From Windows 2000 on x64 programs do better with Windows' own - seen on
    XP: PuTTY with the system font and white fields, 7-Zip's File Manager fell. */
-static void *own_proc(HMODULE h, const char *n)
+void *own_proc(HMODULE h, const char *n)
 {
     u8 *b = (u8*)h; u32 pe = *(u32*)(b + 0x3C), d = *(u32*)(b + pe + 0x78), z = *(u32*)(b + pe + 0x7C), lo = 0, hi; u32 *e, *names, *fn; u16 *ord;
     if (!d) return 0; e = (u32*)(b + d); fn = (u32*)(b + e[7]); names = (u32*)(b + e[8]); ord = (u16*)(b + e[9]); hi = e[6];

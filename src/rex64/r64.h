@@ -68,7 +68,7 @@ void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f,
 extern int r64_direct; int drv_start(void); int drv_service(int what); int long_mode(void); extern char r64_rex[]; int drv_run(CPU *c); void drv_stats(void);
 int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
 
-extern int r64_host; int priv_fast(CPU *c); HANDLE dev_open(const WCHAR *name, u32 acc, u32 share, u32 flags, u32 *err); int dev_ioctl(CPU *c); int pass_ioctl(CPU *c); int dev_rw(CPU *c, int write); void dev_dup(HANDLE from, HANDLE to, u32 opt); int dev_of(HANDLE h);
+void *own_proc(HMODULE h, const char *n); extern int r64_host; int priv_fast(CPU *c); HANDLE dev_open(const WCHAR *name, u32 acc, u32 share, u32 flags, u32 *err); int dev_ioctl(CPU *c); int pass_ioctl(CPU *c); int dev_rw(CPU *c, int write); void dev_dup(HANDLE from, HANDLE to, u32 opt); int dev_of(HANDLE h);
 
 /* the arguments of a call of the 64-bit DLLs */
 static inline u64 ARG(CPU *c, int i)

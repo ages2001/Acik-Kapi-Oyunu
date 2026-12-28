@@ -146,7 +146,8 @@ static u32 control(const WCHAR *svc, u32 op, u64 *info, u32 *pid) /* asks the ho
 static u32 start_host(const WCHAR *svc, const WCHAR *file)      /* 0: the driver runs; else the error */
 {
     WCHAR *line = xalloc(4096), *a; char ev[40]; HANDLE h[2]; STARTUPINFOW si; PROCESS_INFORMATION pi; u64 i; u32 pid; DWORD w, e; static LONG no;
-    BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");
+    BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateProcessW");      /* Windows' own: RetroExtender's looks after the window of the new program, and this one has none */
+    if (!create) create = k32("CreateProcessW"); SetEnvironmentVariableA("REX_PAR", 0);
     if (!control(svc, DV_QUERY, &i, &pid)) { xfree(line); return ERROR_SERVICE_ALREADY_RUNNING; }
     fmt(ev, 40, "REX64R%x-%x", GetCurrentProcessId(), InterlockedIncrement(&no)); h[0] = CreateEventA(0, 1, 0, ev); { char d[MAX_PATH + 40]; fmt(d, sizeof d, "\"%sREX64W.EXE\"%s \"%sSYSTEM64\\REX64DRV.EXE\" \"", r64_dir, r64_direct ? "" : " /I", r64_dir); for (a = line, w = 0; d[w]; w++) *a++ = (u8)d[w]; *a = 0; }
     wcat(line, svc); wcat(line, L"\" \""); wcat(line, file); wcat(line, L"\" "); a = line + wlen(line); for (w = 0; ev[w]; w++) *a++ = (u8)ev[w]; *a = 0;
