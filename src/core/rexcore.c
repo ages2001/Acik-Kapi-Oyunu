@@ -4691,7 +4691,7 @@ static HMODULE load_ex_a(LPCSTR name, HANDLE h, DWORD f)
      * ERROR_NOACCESS (measured: Firefox 115's mozglue on NT 3.1) */
     if (name && lstrlenA(name) < MAX_PATH) { lstrcpyA(nbuf, name); name = nbuf; }
     pre.n = 0;
-    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; pre_deps(name, &pre, 0); } }
+    if (!(f & 0x62)) { char shb[MAX_PATH]; const char *s2 = ros_alias_a(name, f, shb) == shb ? name : winshadow_a(name, shb); if (s2 == shb) { lstrcpyA(nbuf, shb); name = nbuf; pre_deps(name, &pre, 0); } }
     {
         DWORD f2; HMODULE r; char abuf[MAX_PATH], lb[MAX_PATH * 2];
         if ((f & 0x800) && !(f & 0x1100) && name && !has_dir_a(name) && ll_flags(f, 0) != f) {
@@ -4998,7 +4998,8 @@ static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
         char an[MAX_PATH], shb[MAX_PATH]; int i;
         for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
         an[i] = 0;
-        if (!name[i] && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; pre_deps(shb, &pre, 0); }
+        /* (first RetroExtender's own beside the program: its MSFTEDIT.DLL asked for "riched20.dll", got NT 3.51's 2.0 and had no class RICHEDIT50W - Inno Setup's licence was empty) */
+        if (!name[i] && ros_alias_a(an, f, shb) != shb && winshadow_a(an, shb) == shb) { for (i = 0; shb[i] && i < MAX_PATH - 1; i++) nbuf[i] = (WCHAR)(BYTE)shb[i]; nbuf[i] = 0; name = nbuf; pre_deps(shb, &pre, 0); }
     }
     if (name && !has_dir_w(name) && lstrlenW(name) < 40) {   /* the ReactOS alias (see ros_alias_a) */
         char an[48], ab[MAX_PATH]; const char *r2; int i;
