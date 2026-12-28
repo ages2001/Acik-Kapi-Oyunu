@@ -5675,6 +5675,8 @@ StgOpenStorage                           rex_StgOpenStorage
 StgOpenStorageOnILockBytes               rex_StgOpenStorageOnILockBytes
 # shimapi388.c: the web browser control of programs of today
 LoadRegTypeLib                           rexd_LoadRegTypeLib
+# shimapi389.c: FDICopy without a path, for the CABINET.DLL of older systems
+FDICopy                                  rexd_FDICopy
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
