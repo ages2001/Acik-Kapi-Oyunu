@@ -117,10 +117,13 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
     { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_NT4 | FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_9X | FX_NT4 | FX_W2K | FX_XP } /* (the shells of 9x and NT 4.0 do not know Local Application Data, Program Files, ...) */,
     /* access lists with an integrity level (shimapi38.c) */
-    /* a program's files do not come in the place of Windows' own drivers (shimapi460.c) */
-    { "CopyFileExW", FX_NT4 }, { "CopyFileExA", FX_NT4 }, { "RegSetValueExW", FX_NT4 }, { "RegSetValueExA", FX_NT4 }, { "VerInstallFileA", FX_9X | FX_OLDNT }, { "VerInstallFileW", FX_OLDNT },
-    { "LZOpenFileA", FX_9X | FX_OLDNT }, { "LZOpenFileW", FX_OLDNT }, { "LZClose", FX_9X | FX_OLDNT },
-    { "SetupDefaultQueueCallback", FX_9X | FX_NT4 }, { "SetupDefaultQueueCallbackA", FX_9X | FX_NT4 }, { "SetupDefaultQueueCallbackW", FX_9X | FX_NT4 },
+    /* a program's files do not come in the place of Windows' own drivers (shimapi460.c); Windows 2000 and XP put theirs back after some seconds, here they are not touched at all */
+#define FX_SFP (FX_W2K | FX_XP)
+    { "CopyFileW", FX_SFP }, { "CopyFileA", FX_SFP }, { "MoveFileW", FX_SFP }, { "MoveFileA", FX_SFP }, { "MoveFileExW", FX_SFP }, { "MoveFileExA", FX_SFP }, { "MoveFileWithProgressW", FX_SFP }, { "MoveFileWithProgressA", FX_SFP },
+    { "DeleteFileW", FX_SFP }, { "DeleteFileA", FX_SFP }, { "CloseHandle", FX_SFP }, { "ReplaceFileW", FX_SFP }, { "ReplaceFileA", FX_SFP },
+    { "CopyFileExW", FX_NT4 | FX_SFP }, { "CopyFileExA", FX_NT4 | FX_SFP }, { "RegSetValueExW", FX_NT4 | FX_SFP }, { "RegSetValueExA", FX_NT4 | FX_SFP }, { "VerInstallFileA", FX_9X | FX_ALLNT }, { "VerInstallFileW", FX_ALLNT },
+    { "LZOpenFileA", FX_9X | FX_ALLNT }, { "LZOpenFileW", FX_ALLNT }, { "LZClose", FX_9X | FX_ALLNT },
+    { "SetupDefaultQueueCallback", FX_9X | FX_NT4 | FX_SFP }, { "SetupDefaultQueueCallbackA", FX_9X | FX_NT4 | FX_SFP }, { "SetupDefaultQueueCallbackW", FX_9X | FX_NT4 | FX_SFP },
     /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
     /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */

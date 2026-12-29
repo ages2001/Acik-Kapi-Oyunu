@@ -154,6 +154,7 @@ REXAPI BOOL WINAPI rex_MoveFileWithProgressW(LPCWSTR s, LPCWSTR d, PVOID prog, P
 REXAPI BOOL WINAPI rex_MoveFileWithProgressA(LPCSTR s, LPCSTR d, PVOID prog, PVOID data, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(LPCSTR, LPCSTR, PVOID, PVOID, DWORD); K218(P, "MoveFileWithProgressA"); WCHAR *a, *b; BOOL r; DWORD e;
+    { int o = s ? rex_RexOsFile(2, s, d, fl) : 0; if (o) return o > 0; }
     if (f) return f(s, d, prog, data, fl);
     if (nine218()) return MoveFileA(s, d);
     a = wide218(s); b = wide218(d); r = rex_MoveFileWithProgressW(a, b, prog, data, fl); e = GetLastError(); free218(a); free218(b); SetLastError(e);

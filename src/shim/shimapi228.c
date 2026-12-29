@@ -56,9 +56,9 @@ REXAPI BOOL WINAPI rex_ReplaceFileW(LPCWSTR to, LPCWSTR from, LPCWSTR keep, DWOR
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, LPCWSTR, DWORD, LPVOID, LPVOID); K228(P, "ReplaceFileW");
     HANDLE h; DWORD at; FILETIME made; BOOL timed = FALSE; WCHAR dir[PL228], tmp[PL228], *part;
+    if (to && from) { int o = rexsh_osf_replace(to, from, keep); if (o) return o > 0; }
     if (f && !nine228()) return f(to, from, keep, fl, ex, res);
     if (!to || !from) return no228(ERROR_INVALID_PARAMETER);
-    { int o = rexsh_osf_replace(to, from, keep); if (o) return o > 0; }
     if (nine228()) {
         char a[MAX_PATH]; at = WideCharToMultiByte(CP_ACP, 0, to, -1, a, MAX_PATH, NULL, NULL) ? GetFileAttributesA(a) : 0xFFFFFFFFUL;
         if (at == 0xFFFFFFFFUL) return FALSE;
