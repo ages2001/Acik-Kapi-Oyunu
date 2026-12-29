@@ -139,8 +139,15 @@ Idea: the processor runs the x64 code itself, no translation.
     6. CR4.PSE and the PAT are left as they were found at each switch back.
     Test: a pattern written over all of X: while an x64 program fills its
     memory, then compared, on NT 3.1, 4.0 and 2000.
-  - Needed from the user: the source of PSE36NT (rdc-pse36nt cannot be read
-    from here), for the control code and the memory map.
+  - The source of PSE36NT is here now, and its development is ours since
+    29 December: /home/claude/keep/pse36nt (backup branch dev-pse36nt).  Its
+    next version, 1.1, gets points 2 and 3: a setting for the part it leaves,
+    the control code, the look at what REX64.SYS holds.  The copyright and
+    version texts are already those of the RDC in its source; the binaries of
+    1.0 still say ages2001 until 1.1 is built (and signed where it applies).
+  - WINSIMD is ours too: /home/claude/keep/winsimd14 (dev-winsimd).  Next
+    build: version resources with the RDC's name, the driver for XP x64
+    signed.  Its LICENSE is GPL version 3, the user's rule is GPL-2.0: ask.
 
 ### C. Programs and games added
 - WordPad and programs like it (Write, Jarte, AbiWord, RichEdit-based ones).
