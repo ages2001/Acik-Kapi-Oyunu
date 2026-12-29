@@ -311,7 +311,8 @@ static const struct { int type; BYTE auth; BYTE n; DWORD sub[2]; } g_wks[] = {
     {30, 5, 2, {32, 548} }, {31, 5, 2, {32, 549} }, {32, 5, 2, {32, 550} },
     {33, 5, 2, {32, 551} }, {34, 5, 2, {32, 552} },
     {65, 16, 1, {0} },  {66, 16, 1, {0x1000} }, {67, 16, 1, {0x2000} },
-    {68, 16, 1, {0x3000} }, {69, 16, 1, {0x4000} }      /* integrity labels */
+    {68, 16, 1, {0x3000} }, {69, 16, 1, {0x4000} },     /* integrity labels */
+    {70, 5, 1, {33} }, {71, 3, 1, {4} }, {79, 16, 1, {0x2100} }, {84, 15, 2, {2, 1} }      /* write restricted, owner rights, medium plus, all packages */
 };
 
 REXAPI BOOL WINAPI rex_CreateWellKnownSid(int type, PSID domain, PSID sid, DWORD *cb)

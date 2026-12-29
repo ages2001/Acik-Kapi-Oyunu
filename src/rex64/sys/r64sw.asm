@@ -40,6 +40,7 @@ baH      equ D+510h
 gCR3    equ D+518h
 nmi     equ D+520h              ; an NMI came while Windows could not have it
 hasSEP  equ D+524h
+NXE     equ D+528h              ; 800h: pages that cannot run (EFER.NXE), 0: this processor has none
 hESP    equ D+530h
 hCR0    equ D+534h
 hCR3    equ D+538h
@@ -128,6 +129,7 @@ enter:  pop eax                 ; the near return becomes a far one: the way bac
         mov [ebx+hEFER], eax
         and eax, ~1             ; no SYSCALL
         or eax, 100h            ; LME
+        or eax, [ebx+NXE]
         mov [ebx+nEFER], eax
         lgdt [ebx+kGDT]
         lea esp, [ebx+STK]

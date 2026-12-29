@@ -91,7 +91,7 @@ static u32 dioc(DIOC *d)                                        /* 0, or the num
     if (d->code == 0xFFFFFFFFu) { f = find(d->h, d->tag, 0); if (f) { gone(f); f->used = 0; } return 0; }          /* the handle is closed, or its process has ended */
     f = find(d->h, d->tag, d->code == R64_OPEN); p = f ? f->f.FsContext : 0;
     switch (d->code) {
-    case R64_QUERY: { R64QUERY q; if (d->ol < sizeof q) return 122; zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; q.by[0] = nby[0]; if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user(d->out, &q, sizeof q); n = sizeof q; break; }
+    case R64_QUERY: { R64QUERY q; if (d->ol < sizeof q) return 122; zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; q.nx = has_nx; q.seed = seed; q.by[0] = nby[0]; if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user(d->out, &q, sizeof q); n = sizeof q; break; }
     case R64_OPEN: { u32 m; if (!f) return 8; if (d->il < 4) return 87; st = why ? 0xC00000BBu : from_user(&m, d->in, 4); if (!st) st = proc_new(&f->f, m); break; }
     case R64_RUN: if (d->il < sizeof(R64RUN) || !p) return 87; st = run(&f->f, d->in); break;
     case R64_UNMAP: { u64 r[2]; if (d->il < 16 || !p) return 87; st = from_user(r, d->in, 16); if (!st) { lock(&p->lock); unmap(p, r[0], r[1]); unlock(&p->lock); } break; }
