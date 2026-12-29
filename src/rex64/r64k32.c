@@ -40,14 +40,13 @@ SYS(RexHeapReAlloc)
 SYS(RexHeapFree)
 {
     u32 q = A32(2), d; if (!q) { RET(1); return; } d = hdist(q); if (d) ((u32*)q)[-2] = 0;
-    if (HeapFree((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (void*)(q - d))) RET(1); else { LE(GetLastError()); RET(0); }
+    if (HeapFree((HANDLE)A32(0), hflags((u32)ARG(c, 1)), (void*)(q - d))) RET(1); else { LE(GetLastError()); mit_heap((void*)(q - d)); RET(0); }
 }
 SYS(RexHeapSize) { u32 q = A32(2), d = q ? hdist(q) : 0; u32 n = q ? HeapSize((HANDLE)A32(0), 0, (void*)(q - d)) : ~0u; if (n == ~0u) RET(~0ull); else { /* the size asked for: the 24 bytes more are ours */ RET(d ? n - 24 : n); } }
 /* (NT 3.1 has none of the next three) */
 SYS(RexHeapValidate) { u32 q = A32(2), d = q ? hdist(q) : 0; BOOL (WINAPI *p)(HANDLE, DWORD, const void*) = k32("HeapValidate"); RET(p ? p((HANDLE)A32(0), 0, q ? (void*)(q - d) : 0) : 1); }
 SYS(RexHeapCreate) { u64 m = ARG(c, 2), i = ARG(c, 1); HANDLE h = HeapCreate((u32)ARG(c, 0) & HEAP_NO_SERIALIZE, i > 0x1000000 ? 0x100000 : (u32)i, 0); (void)m; if (!h) LE(GetLastError()); RET((u32)h); }
 SYS(RexHeapDestroy) { BOOL r = HeapDestroy((HANDLE)A32(0)); if (!r) LE(GetLastError()); RET(r); }
-SYS(HeapSetInformation) { RET(1); }                             /* a hint: low fragmentation, end at corruption */
 SYS(HeapQueryInformation) { u32 *p = PA(u32, 2); if (ARG(c, 3) >= 4 && p) { *p = 0; if (ARG(c, 4)) *PA(u64, 4) = 4; RET(1); } else { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); } }
 static void hlock(CPU *c, const char *n) { BOOL (WINAPI *p)(HANDLE) = k32(n); if (p) { RET(p((HANDLE)A32(0))); } else { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); } }
 SYS(HeapLock) { hlock(c, "HeapLock"); }
@@ -99,13 +98,13 @@ static BOOL big_free(BIG *b)
 SYS(VirtualProtect)
 {
     u64 a = ARG(c, 0), n = ARG(c, 1); DWORD o = 0; BOOL r; BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (n >> 32) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
-    if (!ARG(c, 3)) { LE(ERROR_NOACCESS); RET(0); return; } r = b ? big_do(b, a, n, 2, (u32)ARG(c, 2), &o) : shr_protect((void*)h32(a), (u32)n, (u32)ARG(c, 2), &o); if (r) *PA(u32, 3) = o; else LE(GetLastError()); RET(r);
+    if (!ARG(c, 3)) { LE(ERROR_NOACCESS); RET(0); return; } { int x = b ? mit_newcode((u32)ARG(c, 2)) : mit_tocode(h32(a), (u32)n, (u32)ARG(c, 2)); if (x) { LE(x); RET(0); return; } } r = b ? big_do(b, a, n, 2, (u32)ARG(c, 2), &o) : shr_protect((void*)h32(a), (u32)n, (u32)ARG(c, 2), &o); if (r) *PA(u32, 3) = o; else LE(GetLastError()); RET(r);
 }
 SYS(VirtualAlloc)
 {
     u64 a = ARG(c, 0), n = ARG(c, 1), lo; u32 ty = (u32)ARG(c, 2) & ~(MEM_TOP_DOWN | 0x20000000u | 0x200000u), pr = (u32)ARG(c, 3); void *p; u32 h = h32(a);
     if ((ty & 0x80000) && !(ty & (MEM_COMMIT | MEM_RESERVE))) { RET(a); return; }                                                  /* MEM_RESET: a hint */
-    ty &= MEM_COMMIT | MEM_RESERVE;
+    ty &= MEM_COMMIT | MEM_RESERVE; { int e = mit_newcode(pr); if (e) { LE(e); RET(0); return; } }
     { BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (b) { if (ty & MEM_RESERVE) { LE(ERROR_INVALID_ADDRESS); RET(0); return; } if (big_do(b, a, n, 0, pr, 0)) RET(a & ~0xfffull); else { LE(GetLastError()); RET(0); } return; } }
     if (ty == MEM_RESERVE && n >= 0x18000000) { u64 r = big_new(a, n); if (!r) LE(ERROR_NOT_ENOUGH_MEMORY); RET(r); return; }
     if (n > 0x7fff0000u) { LE(ERROR_NOT_ENOUGH_MEMORY); RET(0); return; }
@@ -118,7 +117,7 @@ SYS(VirtualAlloc)
     }
     if (ty == MEM_COMMIT && !a) ty |= MEM_RESERVE;
     if (a && (s32)h < 0) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
-    p = commit((void*)h, (u32)n, ty, pr);
+    p = commit((void*)h, (u32)n, ty, pr); __sync_fetch_and_add(&r64_xgen, 1);
     if (!p && ty == MEM_RESERVE && !a && n >= 0x1000000) { u64 r = big_new(0, n); if (r) { RET(r); return; } SetLastError(ERROR_NOT_ENOUGH_MEMORY); }
     if (!p) LE(GetLastError());
     if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
@@ -131,7 +130,7 @@ SYS(VirtualFree)
 {
     { u64 at = ARG(c, 0), n = ARG(c, 1); BIG *b = (u32)(at >> 32) ? big_of(at) : 0; if (b) { BOOL r = (u32)ARG(c, 2) == MEM_RELEASE ? at == b->lo && !n && big_free(b) : big_do(b, at, n ? n : b->hi - at, 1, 0, 0); if (!r) LE((u32)ARG(c, 2) == MEM_RELEASE ? ERROR_INVALID_ADDRESS : GetLastError()); RET(r); return; } }
     u64 a = ARG(c, 0); u32 h = h32(a), t = (u32)ARG(c, 2); int i; BOOL r = VirtualFree((void*)h, (u32)ARG(c, 1), t);
-    if (!r) LE(GetLastError()); else if (t == MEM_RELEASE && (u32)(a >> 32)) for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == a) { r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; break; }
+    __sync_fetch_and_add(&r64_xgen, 1); if (!r) LE(GetLastError()); else if (t == MEM_RELEASE && (u32)(a >> 32)) for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == a) { r64_win[i] = r64_win[r64_nwin - 1]; r64_nwin--; break; }
     RET(r);
 }
 SYS(VirtualQuery)
@@ -234,7 +233,7 @@ static DWORD no_count;
 #define CNT(i) (A32(i) ? PA(DWORD, i) : ovarg ? &no_count : 0)
 SYS(ReadFile)  { u64 ovarg = ARG(c, 4); VIA(ReadFile); if (dev_rw(c, 0)) return; IO(f((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), CNT(3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
 SYS(WriteFile) { u64 ovarg = ARG(c, 4); VIA(WriteFile); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(f((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), CNT(3), ov)); }
-SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); VIA(DeviceIoControl); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(f((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), CNT(6), ov)); }
+SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (mit_fsctl((u32)ARG(c, 1))) { LE(ERROR_ACCESS_DENIED); RET(0); return; } VIA(DeviceIoControl); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(f((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), CNT(6), ov)); }
 SYS(ReadDirectoryChangesW)
 {
     u64 ovarg = ARG(c, 6); static BOOL (WINAPI *p)(HANDLE, void*, DWORD, BOOL, DWORD, DWORD*, OVERLAPPED*, void*); if (!p) p = k32("ReadDirectoryChangesW"); if (!p || ARG(c, 7)) { if (p) trace("ReadDirectoryChangesW with a function at its end: refused"); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
@@ -376,6 +375,11 @@ SYS(GetTokenInformation)
 {
     typedef BOOL (WINAPI *P)(HANDLE, u32, void*, DWORD, DWORD*); P f = (P)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetTokenInformation"); u32 cl = (u32)ARG(c, 1), have = (u32)ARG(c, 3), n = 0, h32_, h64, k = 0, i, stp = 0; u8 *b, *o = PA(u8, 2); DWORD x; BOOL r;
     if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (cl == 25) { u8 *q = o; if (PA(DWORD, 4)) *PA(DWORD, 4) = 28; if (have < 28 || !q) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; } xset(q, 0, 28); *(u64*)q = (u32)q + 16; *(u32*)(q + 8) = 0x60; q[16] = q[17] = 1; q[23] = 16; *(u32*)(q + 24) = il_token((HANDLE)A32(0)); RET(1); return; }      /* the level (r64il.c) */
+    if (cl == 28) {                                              /* the logon's own SID (Vista): among the groups it is the one with this mark */
+        u32 *g = xalloc(0x8000), i, l; u8 *q = o, *sid = 0; DWORD z; if (!g || !f((HANDLE)A32(0), 2, g, 0x8000, &z)) { LE(GetLastError()); if (g) xfree(g); RET(0); return; } for (i = 0; i < g[0]; i++) if ((g[2 + 2 * i] & 0xC0000000u) == 0xC0000000u) { sid = (u8*)g[1 + 2 * i]; break; }
+        if (!sid) { xfree(g); LE(1168 /* ERROR_NOT_FOUND */); RET(0); return; } l = 8 + 4 * sid[1]; if (PA(DWORD, 4)) *PA(DWORD, 4) = 24 + l; if (have < 24 + l || !q) { xfree(g); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+        xset(q, 0, 24); *(u32*)q = 1; *(u64*)(q + 8) = (u32)q + 24; *(u32*)(q + 16) = g[2 + 2 * i]; xcpy(q + 24, sid, l); xfree(g); RET(1); return; }
     if (cl != 1 && cl != 2 && cl != 4 && cl != 5 && cl != 6 && cl != 11) { SetLastError(0); r = f((HANDLE)A32(0), cl, o, have, PA(DWORD, 4)); LE(GetLastError()); RET(r); return; }
     f((HANDLE)A32(0), cl, 0, 0, (DWORD*)&n); if (!n) { LE(GetLastError()); RET(0); return; } b = xalloc(n + 16); if (!f((HANDLE)A32(0), cl, b, n, &x)) { LE(GetLastError()); xfree(b); RET(0); return; }
     if (cl == 2 || cl == 11) { k = *(u32*)b; stp = 4; h32_ = 4 + 8 * k; h64 = 8 + 16 * k; } else if (cl == 1) { k = 1; h32_ = 8; h64 = 16; } else { h32_ = 4; h64 = 8; }

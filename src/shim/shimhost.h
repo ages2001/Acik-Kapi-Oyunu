@@ -21,6 +21,12 @@
 #include <windows.h>
 
 /* (shimlook.c, where each answer for a DLL that stays is kept) */
+/* Names of DLLs, classes, files compared without a look at capital letters.  Windows NT 3.1's lstrcmpiA makes two strings from the
+ * process heap for it: a window's thread that asked REXSHIM something at every message stood still for minutes, because a thread of the
+ * background had the heap's lock and did not get the processor (Chrome 159; src/test/heaphot.c).  And it goes by the user's language: in
+ * Turkish "i" and "I" are two letters.  (lstrcmpiA)(a, b) is the system's: for texts of a person, and where the order counts. */
+int rexsh_cmpia(LPCSTR a, LPCSTR b);                                      /* shimlook.c */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 #undef GetProcAddress
 FARPROC rexsh_gpa(HMODULE m, LPCSTR n);
 #define GetProcAddress rexsh_gpa

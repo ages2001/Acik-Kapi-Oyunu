@@ -471,6 +471,9 @@ EXP LONG WINAPI RtlDosPathNameToNtPathName_U_WithStatus(PCWSTR s, UNICODE_STRING
 {
     static const WCHAR pn[] = L"\\??\\", po[] = L"\\DosDevices\\"; const WCHAR *pre = *(u32*)(PEBP + 0x118) >= 5 ? pn : po, *q; WCHAR *b; u32 n, k = 0, i, skip = 0, unc = 0; if (cur) return 0xC00000BB; if (!s || !*s) return 0xC0000033;
     if (s[0] == '\\' && (s[1] == '\\' || s[1] == '?') && s[2] == '?' && s[3] == '\\') { for (n = 0; s[n]; n++) ; b = HeapAlloc(HEAP, 0, 2 * n + 40); if (!b) return 0xC0000017; for (q = pre; *q; q++) b[k++] = *q; for (i = 4; i <= n; i++) b[k++] = s[i]; k--; goto have; }
+    {   /* a device by its old name, wherever one is (Windows 9x makes a file name of it) */
+        static const char dv[] = "CON\0PRN\0AUX\0NUL\0COM\0LPT"; u32 e, f; for (n = f = 0; s[n]; n++) if (s[n] == '\\' || s[n] == '/' || (s[n] == ':' && n == 1)) f = n + 1; for (e = f; e < f + 3 && s[e]; e++) ;
+        if (e == f + 3) for (i = 0; i < 6; i++) if ((s[f] & ~32) == dv[4 * i] && (s[f + 1] & ~32) == dv[4 * i + 1] && (s[f + 2] & ~32) == dv[4 * i + 2]) { if (i > 3 && !(s[e] >= '1' && s[e] <= '9')) break; n = e + (i > 3); if (s[n] && s[n] != '.' && s[n] != ' ' && s[n] != ':') break; if (!(b = HeapAlloc(HEAP, 0, 60))) return 0xC0000017; for (q = pre; *q; q++) b[k++] = *q; for (i = f; i < n; i++) b[k++] = s[i]; b[k] = 0; goto have; } }
     n = GetFullPathNameW(s, 0, 0, 0); if (!n) return 0xC0000033; b = HeapAlloc(HEAP, 0, 2 * n + 60); if (!b) return 0xC0000017;
     { WCHAR *t = HeapAlloc(HEAP, 0, 2 * n + 2); u32 m; if (!t) { RexHeapFree(HEAP, 0, b); return 0xC0000017; } m = GetFullPathNameW(s, n, t, 0); if (!m || m >= n) { RexHeapFree(HEAP, 0, t); RexHeapFree(HEAP, 0, b); return 0xC0000033; }
       if (t[0] == '\\' && t[1] == '\\') { if (t[2] == '.' && t[3] == '\\') skip = 4; else { skip = 2; unc = 1; } }

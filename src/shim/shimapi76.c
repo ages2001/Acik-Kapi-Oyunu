@@ -29,6 +29,8 @@
 #include <windows.h>
 #include "rex.h"
 #include "../common/rexlegacy.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 
 #define MAXC 256
 typedef struct { HWND w[MAXC]; int n, nested; } LIST76;

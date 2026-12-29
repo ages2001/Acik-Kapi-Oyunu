@@ -11,6 +11,7 @@
  */
 #include "r64.h"
 u32 *ov_iosb(u64 at, u64 who, u32 h); void ov_status(u32 *io, u32 st); u32 *ov_find(u64 at);
+int il_procaccess(u32 pid, u32 acc, int thr);
 #define NOTIMPL 0xC0000002u
 #define BADCLASS 0xC0000003u
 #define SHORT_ 0xC0000004u                                      /* STATUS_INFO_LENGTH_MISMATCH */
@@ -20,8 +21,10 @@ typedef struct { u16 n, max; WCHAR *p; } US32;
 typedef struct { u32 len; HANDLE root; US32 *name; u32 attr; void *sd, *qos; } OA32;
 static void *nt(const char *n) { void *p = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), n); if (!p) trace("NTDLL.DLL!%s: not there on this Windows", n); return p; }
 #define NT(f, name, ...) LONG (WINAPI *f)(__VA_ARGS__) = nt(name); if (!f) { RETS(NOTIMPL); return; }
+static void *adv(const char *n) { HMODULE h = LoadLibraryA("ADVAPI32.DLL"); void *p = h ? (void*)GetProcAddress(h, n) : 0; return p && !((r64_ver() >> 31) && r64_shim()) ? p : r64_shim() && GetProcAddress(r64_shim(), n) ? (void*)GetProcAddress(r64_shim(), n) : p; }
 static HANDLE hd(u32 h) { return h < 0xfffffffeu || !(r64_ver() >> 31) ? (HANDLE)h : h == 0xffffffffu ? GetCurrentProcess() : GetCurrentThread(); }
 #define HD(i) hd(A32(i))                                        /* (-1, -2: this process, this thread; Windows 9x has other numbers for them) */
+void sys_CloseHandle(CPU *c);
 #define STK(i) ((u32)ARG(c, i))
 
 /* OBJECT_ATTRIBUTES { length, root, name, attributes, security, quality } */
@@ -34,17 +37,27 @@ static void iosb(u64 a, const u32 *io) { u8 *p = (u8*)h32(a); if (!a) return; *(
 static void hout(u64 a, HANDLE h, LONG r) { if (a && r >= 0) *(u64*)h32(a) = (u32)h; }
 #define LEN(i, v) do { if (ARG(c, i)) *PA(u32, i) = (v); } while (0)
 
-SYS(NtClose) { NT(f, "NtClose", HANDLE); RETS(f(HD(0))); }
+SYS(NtClose) { NT(f, "NtClose", HANDLE); if (dev_of(HD(0)) >= 0) { sys_CloseHandle(c); RETS(c->r[RAX] ? 0 : 0xC0000008u); return; } job_closing(HD(0)); RETS(f(HD(0))); }
 SYS(NtDuplicateObject) { HANDLE h = 0; LONG r; NT(f, "NtDuplicateObject", HANDLE, HANDLE, HANDLE, HANDLE*, u32, u32, u32); r = f(HD(0), HD(1), HD(2), &h, STK(4), STK(5), STK(6)); hout(ARG(c, 3), h, r); RETS(r); }
+/* may a program of low integrity open it for writing?  0: no; 1: yes; 2: look at the handle (r64il.c).  path: what it is called by Windows' other functions */
+#define WRITES 0x520D0156u
+static int may(const OA32 *o, u32 a, WCHAR *path)
+{
+    const WCHAR *n; u32 k; path[0] = 0; if (!il_low() || !(a & WRITES) || !o) return 1; if (o->root) return il_opened(o->root, ~0u, ~0u, "a file below a folder") ? 0 : 1;
+    n = o->name ? o->name->p : 0; k = o->name ? o->name->n / 2 : 0; if (k > 4 && n[0] == '\\' && n[1] == '?' && n[2] == '?' && n[3] == '\\') { n += 4; k -= 4; } if (k < 2 || n[1] != ':') return 2; if (k >= MAX_PATH) return 0; xcpy(path, n, 2 * k); path[k] = 0; return !il_path(path, GENERIC_WRITE);
+}
 SYS(NtOpenFile)
 {
-    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtOpenFile", HANDLE*, u32, void*, u32*, u32, u32);
+    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; WCHAR path[MAX_PATH]; int m; NT(f, "NtOpenFile", HANDLE*, u32, void*, u32*, u32, u32); if (!(m = may(oa(ARG(c, 2), &o, &u), STK(1), path))) { RETS(0xC0000022u); return; }
+    if (m == 2) { r = f(&h, STK(1) | READ_CONTROL, &o, io, STK(4), STK(5)); if (r < 0 || il_opened(h, ~0u, ~0u, "a device or pipe")) { if (r >= 0) CloseHandle(h); RETS(r < 0 ? r : (LONG)0xC0000022); return; } hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r); return; }
     r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), io, STK(4), STK(5)); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
 }
 SYS(NtCreateFile)
 {
-    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtCreateFile", HANDLE*, u32, void*, u32*, void*, u32, u32, u32, u32, void*, u32);
-    r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), io, PA(void, 4), STK(5), STK(6), STK(7), STK(8), PA(void, 9), STK(10)); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
+    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; WCHAR path[MAX_PATH]; int m; NT(f, "NtCreateFile", HANDLE*, u32, void*, u32*, void*, u32, u32, u32, u32, void*, u32);
+    if (!(m = may(oa(ARG(c, 2), &o, &u), STK(1), path))) { RETS(0xC0000022u); return; }
+    r = f(&h, STK(1) | (m == 2 ? READ_CONTROL : 0), oa(ARG(c, 2), &o, &u), io, PA(void, 4), STK(5), STK(6), STK(7), STK(8), PA(void, 9), STK(10)); if (r >= 0 && m == 2 && il_opened(h, ~0u, ~0u, "a device or pipe")) { CloseHandle(h); RETS(0xC0000022u); return; }
+    if (r >= 0 && io[1] == 2 && path[0]) il_newfile(path); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
 }
 SYS(NtOpenDirectoryObject) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtOpenDirectoryObject", HANDLE*, u32, void*); r = f(&h, STK(1), oa(ARG(c, 2), &o, &u)); hout(ARG(c, 0), h, r); RETS(r); }
 /* handle, event, function to call when it is over (refused: it would be called with 32-bit code), its argument, status block ... */
@@ -79,13 +92,14 @@ SYS(NtMapViewOfSection)
 {
     u64 *b = PA(u64, 2), *vs = PA(u64, 6); u32 at = b ? h32(*b) : 0, size = vs ? (u32)*vs : 0; LONG r; NT(f, "NtMapViewOfSection", HANDLE, HANDLE, u32*, u32, u32, void*, u32*, u32, u32, u32);
     if (!b || !vs) { RETS(0xC0000005u); return; } if (*vs >> 32 || ARG(c, 4) >> 32) { RETS(0xC0000017u); return; } if (*b >> 32 && at == (u32)*b) { RETS(0xC0000018u); return; }
+    if (here(c, 1) && mit_newcode(STK(9))) { RETS(0xC0000604u); return; }
     r = f(HD(0), HD(1), &at, 0, STK(4), PA(void, 5), &size, STK(7), STK(8), STK(9)); if (r >= 0) { *b = g64(at); *vs = size; } RETS(r);
 }
 SYS(NtProtectVirtualMemory)
 {
     u64 *b = PA(u64, 1), *z = PA(u64, 2); u32 at, n; DWORD o = 0; LONG r; if (!b || !z || !ARG(c, 4)) { RETS(0xC0000005u); return; } at = h32(*b); n = (u32)*z;
     if (*z >> 32 || (*b >> 32 && at == (u32)*b)) { RETS(0xC0000141u); return; }
-    if (here(c, 0)) { if (!shr_protect((void*)at, n, STK(3), &o)) { u32 e = GetLastError(); RETS(e == ERROR_COMMITMENT_LIMIT ? 0xC000012Du : e == ERROR_INVALID_PARAMETER ? 0xC0000045u : 0xC0000018u); return; } n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; r = 0; }
+    if (here(c, 0)) { if (mit_tocode(at, n, STK(3))) { RETS(0xC0000604u); return; } if (!shr_protect((void*)at, n, STK(3), &o)) { u32 e = GetLastError(); RETS(e == ERROR_COMMITMENT_LIMIT ? 0xC000012Du : e == ERROR_INVALID_PARAMETER ? 0xC0000045u : 0xC0000018u); return; } n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; r = 0; }
     else { r = shr_protect_in(HD(0), (void*)at, n, STK(3), &o) ? 0 : 0xC0000022u; n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; }
     if (r >= 0) { *b = g64(at); *z = n; *PA(u32, 4) = o; } RETS(r);
 }
@@ -153,8 +167,8 @@ SYS(NtQueryInformationProcess)
 {
     u32 cls = STK(1), n = STK(3), k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQueryInformationProcess", HANDLE, u32, void*, u32, u32*);
     if (cls == 0) { u32 b[6]; if (n != 48) { RETS(SHORT_); return; } r = f(HD(0), 0, b, 24, &k); if (r < 0) { RETS(r); return; }
-        *(u32*)d = b[0]; *(u32*)(d + 4) = 0; *(u64*)(d + 8) = b[4] == GetCurrentProcessId() ? g64(r64_peb) : shr_peb(HD(0));       /* (of another process: only if it is an x64 program; else that is a 32-bit block, not what is asked for) */
-        *(u64*)(d + 16) = b[2]; *(u32*)(d + 24) = b[3]; *(u32*)(d + 28) = 0; *(u64*)(d + 32) = b[4]; *(u64*)(d + 40) = b[5]; LEN(4, 48); RETS(0); return; }
+        *(u32*)d = b[0]; *(u32*)(d + 4) = 0; *(u64*)(d + 8) = (b[4] == GetCurrentProcessId() || ~b[4] == GetCurrentProcessId()) ? g64(r64_peb) : shr_peb(HD(0));       /* (of another process: only if it is an x64 program; else that is a 32-bit block, not what is asked for) */
+        *(u64*)(d + 16) = b[2]; *(u32*)(d + 24) = b[3]; *(u32*)(d + 28) = 0; *(u64*)(d + 32) = (r64_ver() >> 31) && (b[4] >> 31) ? ~b[4] : b[4]; *(u64*)(d + 40) = b[5]; LEN(4, 48); RETS(0); return; }
     if (cls == 7 || cls == 30) { u32 v = 0; if (n != 8) { RETS(SHORT_); return; } r = f(HD(0), cls, &v, 4, &k); if (r >= 0) { *(u64*)d = v; LEN(4, 8); } RETS(r); return; }        /* debugger's port, object */
     if (cls == 26) { if (n != 8) { RETS(SHORT_); return; } if (!here(c, 0) && !shr_peb(HD(0))) { RETS(NOTSUP); return; } *(u64*)d = 0; LEN(4, 8); RETS(0); return; }       /* the 32-bit block of a 64-bit process: none */
     if (cls == 27 || cls == 43) { u8 b[1100]; US32 *u = (US32*)b; u32 z; r = f(HD(0), cls, b, sizeof b, &k); if (r >= 0) { z = ustr(d, ARG(c, 2), n, u, 16); LEN(4, 16 + u->n + 2); if (!z) r = SHORT_; } RETS(r); return; }     /* the file's name */
@@ -209,4 +223,157 @@ SYS(NtQuerySection)
 {
     u32 b[4], k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQuerySection", HANDLE, u32, void*, u32, u32*); if (STK(1) != 0) { trace("NtQuerySection: class %d refused", STK(1)); RETS(BADCLASS); return; } if ((u32)ARG(c, 3) < 24) { RETS(SHORT_); return; }
     r = f(HD(0), 0, b, 16, &k); if (r >= 0) { *(u64*)d = b[0]; *(u32*)(d + 8) = b[1]; *(u32*)(d + 12) = 0; *(u64*)(d + 16) = *(u64*)(b + 2); if (ARG(c, 4)) *PA(u64, 4) = 24; } RETS(r);
+}
+
+/* ---- a function of KERNEL32 as REX64.EXE has it, with other arguments and the answer as NTDLL gives it ----
+ * The arguments go below the program's stack; the thread's last error stays what it was: native functions do not touch it */
+static u32 kerr(u32 e)
+{
+    static const struct { u16 e; u32 s; } m[] = { { 5, 0xC0000022u }, { 6, 0xC0000008u }, { 8, 0xC0000017u }, { 14, 0xC0000017u }, { 1455, 0xC000012Du }, { 87, 0xC000000Du }, { 487, 0xC0000018u }, { 998, 0xC0000005u }, { 1655, 0xC0000604u }, { 299, 0x8000000Du }, { 120, NOTIMPL }, { 50, NOTSUP } }; u32 i;
+    for (i = 0; i < sizeof m / sizeof *m; i++) if (m[i].e == e) return m[i].s; return 0xC0000001u;
+}
+static u64 via(CPU *c, void (*f)(CPU*), u32 *err, int n, const u64 *a)
+{
+    u64 k[5] = { c->r[RCX], c->r[RDX], c->r[R8], c->r[R9], c->r[RSP] }, r, sp = (k[4] - 0x100) & ~15ull; u32 was = TEB64(thr_cur(), 0x68, u32); int i;
+    for (i = 4; i < n; i++) *(u64*)((u32)sp + 8 + 8 * i) = a[i]; c->r[RSP] = sp; c->r[RCX] = a[0]; c->r[RDX] = n > 1 ? a[1] : 0; c->r[R8] = n > 2 ? a[2] : 0; c->r[R9] = n > 3 ? a[3] : 0;
+    f(c); r = c->r[RAX]; *err = TEB64(thr_cur(), 0x68, u32); TEB64(thr_cur(), 0x68, u32) = was; c->r[RCX] = k[0]; c->r[RDX] = k[1]; c->r[R8] = k[2]; c->r[R9] = k[3]; c->r[RSP] = k[4]; return r;
+}
+void sys_VirtualAllocEx(CPU *c); void sys_VirtualFreeEx(CPU *c);
+SYS(NtAllocateVirtualMemory)                                    /* (process, address, zero bits, size, kind, protection) */
+{
+    u64 *b = PA(u64, 1), *z = PA(u64, 3), r, bits = ARG(c, 2), a[5]; u32 e; if (!b || !z) { RETS(0xC0000005u); return; } if (!*z) { RETS(0xC000000Du); return; }
+    a[0] = here(c, 0) ? ~0ull : ARG(c, 0); a[1] = *b; a[2] = *z; a[3] = STK(4); a[4] = STK(5); r = via(c, sys_VirtualAllocEx, &e, 5, a); if (!r) { RETS(kerr(e)); return; }
+    if (bits && !*b && (bits < 32 ? r >> (64 - bits > 32 ? 32 : 64 - bits) && r >> (32 - (bits > 31 ? 31 : bits)) : r & ~bits)) { a[1] = r; a[2] = 0; a[3] = MEM_RELEASE; via(c, sys_VirtualFreeEx, &e, 4, a); RETS(0xC0000017u); return; }
+    *z = ((*b ? *b + *z : r + *z) + 0xfff & ~0xfffull) - (r & ~0xfffull); *b = r & ~0xfffull; RETS(0);
+}
+SYS(NtFreeVirtualMemory)                                        /* (process, address, size, kind) */
+{
+    u64 *b = PA(u64, 1), *z = PA(u64, 2), r, a[4]; u32 e; MEMORY_BASIC_INFORMATION m; if (!b || !z) { RETS(0xC0000005u); return; }
+    if (!*z && here(c, 0) && !(*b >> 32) && VirtualQuery((void*)(u32)*b, &m, sizeof m)) r = m.RegionSize; else r = (*b + *z + 0xfff & ~0xfffull) - (*b & ~0xfffull);
+    a[0] = here(c, 0) ? ~0ull : ARG(c, 0); a[1] = *b; a[2] = *z; a[3] = STK(3); if (!via(c, sys_VirtualFreeEx, &e, 4, a)) { RETS(kerr(e)); return; } *z = r; *b &= ~0xfffull; RETS(0);
+}
+
+/* ---- objects with a name ---- */
+static void opener(CPU *c, const char *n)
+{
+    OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, n, HANDLE*, u32, void*); if (!ARG(c, 0)) { RETS(0xC0000005u); return; } { int low = il_low() && (STK(1) & WRITES); r = f(&h, STK(1) | (low ? READ_CONTROL : 0), oa(ARG(c, 2), &o, &u)); if (r >= 0 && low && il_opened(h, ~0u, ~0u, n)) { CloseHandle(h); RETS(0xC0000022u); return; } } hout(ARG(c, 0), h, r); RETS(r);
+}
+SYS(NtOpenSection) { opener(c, "NtOpenSection"); }
+SYS(NtOpenEvent) { opener(c, "NtOpenEvent"); }
+SYS(NtOpenMutant) { opener(c, "NtOpenMutant"); }
+SYS(NtOpenSemaphore) { opener(c, "NtOpenSemaphore"); }
+SYS(NtOpenSymbolicLinkObject) { opener(c, "NtOpenSymbolicLinkObject"); }
+SYS(NtCreateSection)                                            /* (handle, rights, name, size, protection, kind, file) */
+{
+    OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtCreateSection", HANDLE*, u32, void*, void*, u32, u32, HANDLE); if (!ARG(c, 0)) { RETS(0xC0000005u); return; }
+    r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), PA(void, 3), STK(4), STK(5), ARG(c, 6) ? HD(6) : 0); hout(ARG(c, 0), h, r); RETS(r);
+}
+SYS(NtCreateEvent) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtCreateEvent", HANDLE*, u32, void*, u32, u32); r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), STK(3), (u8)STK(4)); hout(ARG(c, 0), h, r); RETS(r); }
+SYS(NtCreateMutant) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtCreateMutant", HANDLE*, u32, void*, u32); r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), (u8)STK(3)); hout(ARG(c, 0), h, r); RETS(r); }
+SYS(NtCreateSemaphore) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtCreateSemaphore", HANDLE*, u32, void*, u32, u32); r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), STK(3), STK(4)); hout(ARG(c, 0), h, r); RETS(r); }
+SYS(NtSetEvent) { NT(f, "NtSetEvent", HANDLE, u32*); RETS(f(HD(0), PA(u32, 1))); }
+SYS(NtResetEvent) { NT(f, "NtResetEvent", HANDLE, u32*); RETS(f(HD(0), PA(u32, 1))); }
+SYS(NtPulseEvent) { NT(f, "NtPulseEvent", HANDLE, u32*); RETS(f(HD(0), PA(u32, 1))); }
+SYS(NtClearEvent) { NT(f, "NtResetEvent", HANDLE, u32*); RETS(f(HD(0), 0)); }
+SYS(NtQueryEvent) { NT(f, "NtQueryEvent", HANDLE, u32, void*, u32, u32*); if (STK(1)) { RETS(BADCLASS); return; } RETS(f(HD(0), 0, PA(void, 2), STK(3), PA(u32, 4))); }
+SYS(NtReleaseMutant) { NT(f, "NtReleaseMutant", HANDLE, u32*); RETS(f(HD(0), PA(u32, 1))); }
+SYS(NtReleaseSemaphore) { NT(f, "NtReleaseSemaphore", HANDLE, u32, u32*); RETS(f(HD(0), STK(1), PA(u32, 2))); }
+SYS(NtMakeTemporaryObject) { NT(f, "NtMakeTemporaryObject", HANDLE); RETS(f(HD(0))); }
+SYS(NtQuerySymbolicLinkObject)                                  /* (link, text with room, size it has) */
+{
+    u8 *d = PA(u8, 1); US32 u; LONG r; NT(f, "NtQuerySymbolicLinkObject", HANDLE, US32*, u32*); if (!d) { RETS(0xC0000005u); return; } us_in(ARG(c, 1), &u); r = f(HD(0), &u, PA(u32, 2)); if (r >= 0) *(u16*)d = u.n; RETS(r);
+}
+
+/* ---- waiting ---- */
+SYS(NtWaitForSingleObject) { LONG r; NT(f, "NtWaitForSingleObject", HANDLE, u32, void*); r = f(HD(0), (u8)STK(1), PA(void, 2)); ov_sweep(); RETS(r); }
+SYS(NtWaitForMultipleObjects)                                   /* (how many, handles, 0 all / 1 one, may functions be called, until when) */
+{
+    HANDLE h[64]; u32 n = STK(0), i; u64 *p = PA(u64, 1); LONG r; NT(f, "NtWaitForMultipleObjects", u32, HANDLE*, u32, u32, void*); if (!n || n > 64) { RETS(0xC00000EFu); return; } if (!p) { RETS(0xC0000005u); return; }
+    for (i = 0; i < n; i++) h[i] = hd(h32(p[i])); r = f(n, h, STK(2), (u8)STK(3), PA(void, 4)); ov_sweep(); RETS(r);
+}
+SYS(NtSignalAndWaitForSingleObject) { LONG r; NT(f, "NtSignalAndWaitForSingleObject", HANDLE, HANDLE, u32, void*); r = f(HD(0), HD(1), (u8)STK(2), PA(void, 3)); ov_sweep(); RETS(r); }
+SYS(NtDelayExecution) { LONG r; NT(f, "NtDelayExecution", u32, void*); r = f((u8)STK(0), PA(void, 1)); ov_sweep(); RETS(r); }
+SYS(NtYieldExecution) { NT(f, "NtYieldExecution", void); RETS(f()); }
+SYS(NtQueryPerformanceCounter) { NT(f, "NtQueryPerformanceCounter", void*, void*); RETS(f(PA(void, 0), PA(void, 1))); }
+SYS(NtQueryTimerResolution) { NT(f, "NtQueryTimerResolution", u32*, u32*, u32*); RETS(f(PA(u32, 0), PA(u32, 1), PA(u32, 2))); }
+SYS(NtSetTimerResolution) { NT(f, "NtSetTimerResolution", u32, u32, u32*); RETS(f(STK(0), (u8)STK(1), PA(u32, 2))); }
+
+/* ---- processes, threads and who they are for the system ---- */
+u32 thread_pid(u32 id);
+static void opener2(CPU *c, const char *n)
+{
+    OA32 o; US32 u; HANDLE h = 0; LONG r; u64 *id = PA(u64, 3); u32 i[2]; NT(f, n, HANDLE*, u32, void*, void*); if (!ARG(c, 0)) { RETS(0xC0000005u); return; } if (!id) { RETS(0xC000000Du); return; }
+    i[0] = (u32)id[0]; i[1] = (u32)id[1];
+    if (il_low() && STK(1) && !(n[6] == 'P' ? il_procaccess(i[0], STK(1), 0) : il_procaccess(thread_pid(i[1]), STK(1), 1))) { RETS(0xC0000022u); return; }
+    if (!oa(ARG(c, 2), &o, &u) || (!o.root && !o.name)) {       /* by its number: KERNEL32 knows the rights that later systems have added */
+        HANDLE (WINAPI *k)(DWORD, BOOL, DWORD) = k32(n + 2); if (k) { h = k(STK(1), ARG(c, 2) && (o.attr & 2), n[6] == 'P' ? i[0] : i[1]); r = h ? 0 : GetLastError() == 87 ? (LONG)0xC000000B : (LONG)kerr(GetLastError()); hout(ARG(c, 0), h, r); RETS(r); return; } }
+    r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), i); hout(ARG(c, 0), h, r); RETS(r);
+}
+SYS(NtOpenProcess) { opener2(c, "NtOpenProcess"); }
+SYS(NtOpenThread) { opener2(c, "NtOpenThread"); }
+/* (Windows 9x: no such native functions.  RetroExtender's ADVAPI32 has tokens for 32-bit programs; the same ones here) */
+static LONG tokp(HANDLE p, u32 a, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, HANDLE*) = nt("NtOpenProcessToken"); BOOL (WINAPI *g)(HANDLE, DWORD, HANDLE*); if (f && !(r64_ver() >> 31)) return f(p, a, h); g = adv("OpenProcessToken"); return !g ? (LONG)NOTIMPL : g(p, a, h) ? 0 : (LONG)kerr(GetLastError()); }
+static LONG tokt(HANDLE t, u32 a, u32 self, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenThreadToken"); BOOL (WINAPI *g)(HANDLE, DWORD, BOOL, HANDLE*); if (f && !(r64_ver() >> 31)) return f(t, a, self, h); g = adv("OpenThreadToken"); return !g ? (LONG)NOTIMPL : g(t, a, self, h) ? 0 : GetLastError() == ERROR_NO_TOKEN ? (LONG)0xC000007C : (LONG)kerr(GetLastError()); }
+SYS(NtOpenProcessToken) { HANDLE h = 0; LONG r; if (!ARG(c, 2)) { RETS(0xC0000005u); return; } r = tokp(HD(0), STK(1), &h); hout(ARG(c, 2), h, r); RETS(r); }
+SYS(NtOpenThreadToken) { HANDLE h = 0; LONG r; if (!ARG(c, 3)) { RETS(0xC0000005u); return; } r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 3), h, r); RETS(r); }
+/* with attributes for the handle: the functions are Windows XP's.  They take one attribute only, "a handle of the kernel", which says nothing to a program (measured on XP: every other one is C000000D) */
+SYS(NtOpenProcessTokenEx)
+{
+    HANDLE h = 0; LONG r; LONG (WINAPI *x)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenProcessTokenEx"); if (!ARG(c, 3)) { RETS(0xC0000005u); return; } if (STK(2) & ~0x200u) { RETS(0xC000000Du); return; }
+    if (x && !(r64_ver() >> 31)) r = x(HD(0), STK(1), STK(2), &h); else r = tokp(HD(0), STK(1), &h); hout(ARG(c, 3), h, r); RETS(r);
+}
+SYS(NtOpenThreadTokenEx)
+{
+    HANDLE h = 0; LONG r; LONG (WINAPI *x)(HANDLE, u32, u32, u32, HANDLE*) = nt("NtOpenThreadTokenEx"); if (!ARG(c, 4)) { RETS(0xC0000005u); return; } if (STK(3) & ~0x200u) { RETS(0xC000000Du); return; }
+    if (x && !(r64_ver() >> 31)) r = x(HD(0), STK(1), (u8)STK(2), STK(3), &h); else r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 4), h, r); RETS(r);
+}
+SYS(NtImpersonateAnonymousToken) { NT(f, "NtImpersonateAnonymousToken", HANDLE); RETS(f(HD(0))); }
+SYS(NtSetInformationThread)
+{
+    u32 cls = STK(1), n = STK(3), v; void *d = PA(void, 2); NT(f, "NtSetInformationThread", HANDLE, u32, void*, u32);
+    switch (cls) {
+    case 2: case 3: case 13: case 14: case 18: RETS(f(HD(0), cls, d, n)); return;       /* priority, the difference to it, processor, boost, break at its end: numbers */
+    case 17: RETS(f(HD(0), cls, 0, 0)); return;                 /* hidden from a debugger */
+    case 4: case 5: if (n != 8 || !d) { RETS(SHORT_); return; } if (*(u64*)d >> 32) { RETS(cls == 4 ? 0xC000000Du : 0xC0000008u); return; } v = (u32)*(u64*)d; RETS(f(HD(0), cls, &v, 4)); return;      /* processors; whose rights */
+    }
+    trace("NtSetInformationThread: class %d refused", cls); RETS(BADCLASS);
+}
+
+/* ---- files ---- */
+static int mayname(CPU *c, int i, u32 a, OA32 *o, US32 *u) { WCHAR p[MAX_PATH]; return may(oa(ARG(c, i), o, u), a, p) != 0; }
+SYS(NtQueryAttributesFile) { OA32 o; US32 u; NT(f, "NtQueryAttributesFile", void*, void*); if (!ARG(c, 0) || !ARG(c, 1)) { RETS(0xC0000005u); return; } RETS(f(oa(ARG(c, 0), &o, &u), PA(void, 1))); }
+SYS(NtQueryFullAttributesFile)                                  /* (NT 3.x: asked of the file itself) */
+{
+    OA32 o; US32 u; LONG (WINAPI *x)(void*, void*) = nt("NtQueryFullAttributesFile"); u64 *d = PA(u64, 1); if (!ARG(c, 0) || !d) { RETS(0xC0000005u); return; } oa(ARG(c, 0), &o, &u); if (x) { RETS(x(&o, d)); return; }
+    { HANDLE h = 0; u32 io[2]; u64 b[5], s[3]; LONG r, q; NT(op, "NtOpenFile", HANDLE*, u32, void*, u32*, u32, u32); NT(qi, "NtQueryInformationFile", HANDLE, u32*, void*, u32, u32); r = op(&h, 0x100080, &o, io, 7, 0x20); if (r < 0) { RETS(r); return; }
+      r = qi(h, io, b, 40, 4); q = qi(h, io, s, 24, 5); CloseHandle(h); if (r >= 0) r = q; if (r >= 0) { d[0] = b[0]; d[1] = b[1]; d[2] = b[2]; d[3] = b[3]; d[4] = s[0]; d[5] = s[1]; d[6] = (u32)b[4]; } RETS(r); }
+}
+SYS(NtDeleteFile) { OA32 o; US32 u; NT(f, "NtDeleteFile", void*); if (!mayname(c, 0, DELETE, &o, &u)) { RETS(0xC0000022u); return; } RETS(f(oa(ARG(c, 0), &o, &u))); }
+SYS(NtFlushBuffersFile) { u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtFlushBuffersFile", HANDLE, u32*); r = f(HD(0), io); iosb(ARG(c, 1), io); RETS(r); }
+SYS(NtSetInformationFile)                                       /* (file, status block, what, size, class) */
+{
+    u32 cls = STK(4), n = STK(3), io[2] = { 0, 0 }, *b; u8 *d = PA(u8, 2); LONG r; NT(f, "NtSetInformationFile", HANDLE, u32*, void*, u32, u32); if (!d) { RETS(0xC0000005u); return; }
+    switch (cls) {
+    case 4: case 13: case 14: case 16: case 19: case 20: case 23: case 25: case 39: r = f(HD(0), io, d, n, cls); break;     /* times, to be deleted, place, mode, room, end, pipe, mailslot, end of what is valid */
+    case 10: case 11: case 31:                                  /* a new name, a second one, moved: { replace, folder, length, text } */
+        if (n < 24 || *(u32*)(d + 16) > n - 20) { RETS(SHORT_); return; } if (!(b = xalloc(16 + *(u32*)(d + 16)))) { RETS(0xC0000017u); return; }
+        b[0] = *(u32*)d; b[1] = h32(*(u64*)(d + 8)); b[2] = *(u32*)(d + 16); xcpy(b + 3, d + 20, b[2]); r = f(HD(0), io, b, 12 + b[2] < 16 ? 16 : 12 + b[2], cls); xfree(b); break;
+    case 30: { u32 p[2]; if (n != 16) { RETS(SHORT_); return; } p[0] = h32(*(u64*)d); p[1] = pkey(*(u64*)(d + 8)); r = f(HD(0), io, p, 8, 30); break; }
+    default: trace("NtSetInformationFile: class %d refused", cls); RETS(BADCLASS); return;
+    }
+    iosb(ARG(c, 1), io); RETS(r);
+}
+SYS(NtQueryVolumeInformationFile) { u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtQueryVolumeInformationFile", HANDLE, u32*, void*, u32, u32); r = f(HD(0), io, PA(void, 2), STK(3), STK(4)); iosb(ARG(c, 1), io); RETS(r); }        /* (numbers and texts: alike in both) */
+SYS(NtQueryDirectoryFile)                                       /* (folder, event, function, its argument, status block, room, size, class, one, mask, from the start) */
+{
+    u32 *io; US32 u; LONG r; NT(f, "NtQueryDirectoryFile", HANDLE, HANDLE, void*, void*, u32*, void*, u32, u32, u32, void*, u32); if (ARG(c, 2)) { trace("NtQueryDirectoryFile with a function to call: refused"); RETS(NOTSUP); return; } if (!ARG(c, 4)) { RETS(0xC0000005u); return; }
+    io = ov_iosb(ARG(c, 4), ARG(c, 3), A32(0)); if (!io) { RETS(0xC0000017u); return; }
+    r = f(HD(0), ARG(c, 1) ? HD(1) : 0, 0, (void*)(ARG(c, 3) ? (u32)io : 0), io, PA(void, 5), STK(6), STK(7), (u8)STK(8), us_in(ARG(c, 9), &u), (u8)STK(10)); ov_status(io, (u32)r); RETS(r);
+}
+SYS(NtFsControlFile)
+{
+    u32 *io, code = STK(5), t = code >> 16; LONG r; NT(f, "NtFsControlFile", HANDLE, HANDLE, void*, void*, u32*, u32, void*, u32, void*, u32); if (ARG(c, 2)) { trace("NtFsControlFile with a function to call: refused"); RETS(NOTSUP); return; } if (!ARG(c, 4)) { RETS(0xC0000005u); return; }
+    if ((t != 9 && t != 0x11) ) { trace("NtFsControlFile(%x): refused", code); RETS(NOTSUP); return; } if (mit_fsctl(code)) { RETS(0xC0000022u); return; }
+    io = ov_iosb(ARG(c, 4), ARG(c, 3), A32(0)); if (!io) { RETS(0xC0000017u); return; }
+    r = f(HD(0), ARG(c, 1) ? HD(1) : 0, 0, (void*)(ARG(c, 3) ? (u32)io : 0), io, code, PA(void, 6), STK(7), PA(void, 8), STK(9)); ov_status(io, (u32)r); RETS(r);
 }

@@ -109,6 +109,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_desc_thread(); rexsh_stack_thread(); rexsh_raw_thread();
         rexsh_apc_thread();
     } else if (reason == DLL_PROCESS_DETACH) {
+        { void rexsh_tls0_end(void); rexsh_tls0_end(); }            /* shimapi300.c */
         rexsh_job_exit();
         rexsh_lo_exit();                  /* shimapi510.c */
         rexsh_tray_exit();

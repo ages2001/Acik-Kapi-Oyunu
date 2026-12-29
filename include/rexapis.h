@@ -43,7 +43,7 @@ static const char *const REX_SHIM_APIS[] = {
     "ImageList_Destroy",
     /* batch 12 (shimapi12.c) */
     "LoadIconMetric", "LoadIconWithScaleDown", "SHRestricted",
-    "GetLocaleInfoA", "CompareStringA", "LCMapStringA", "GetStringTypeExA", "GetStringTypeA",
+    "GetLocaleInfoA", "CompareStringA", "LCMapStringA", "GetStringTypeExA", "GetStringTypeA", "GetStringTypeW",
     "lstrcpynA", "IsDBCSLeadByteEx", "ConvertDefaultLocale", "GetUserDefaultUILanguage",
     "GetSystemDefaultUILanguage", "InterlockedExchangeAdd", "GetCPInfoExW", "GetNumberFormatW",
     "GetCompressedFileSizeW", "MoveFileWithProgressW", "FindFirstFileExA",
@@ -389,7 +389,7 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumDisplaySettingsA", "EnumDisplaySettingsExA", "ChangeDisplaySettingsA", "ChangeDisplaySettingsW",
     "ChangeDisplaySettingsExA", "ChangeDisplaySettingsExW",
     "GetGUIThreadInfo", "GetLastInputInfo", "InSendMessageEx", "CreateWindowStationW",
-    "CloseWindowStation", "CreateDesktopW", "OpenInputDesktop", "RegisterDeviceNotificationW",
+    "CloseWindowStation", "CreateDesktopW", "CreateDesktopA", "CreateWindowStationA", "OpenInputDesktop", "RegisterDeviceNotificationW",
     "UnregisterDeviceNotification", "SetWinEventHook", "UnhookWinEvent", "AddFontResourceExW",
     "RemoveFontMemResourceEx", "GetFontUnicodeRanges", "GetTextExtentPointI", "SetLayout",
     "GetICMProfileW", "ChoosePixelFormat", "SetPixelFormat", "SwapBuffers", "PrintDlgExW",
@@ -1256,8 +1256,14 @@ static const char *const REX_SHIM_APIS[] = {
     "SetConsoleOutputCP", "GetConsoleOutputCP", "WriteConsoleA",
     /* batch 460: a program does not put its files in the place of Windows' own */
     "RexOsFile",
+    /* batch 300: index 0 of the thread local storage */
+    "TlsGetValue", "TlsFree",
+    /* batch 51: the targets of the system's shell links */
+    "RexLinkWatch",
     /* batch 461: a Gecko program's child process gets its pipe on the way */
     "RexLineBefore", "RexLineAfter",
+    /* batch 462: names of NTDLL of Windows XP to 7 */
+    "NtSetEventBoostPriority", "ZwSetEventBoostPriority", "NtIsProcessInJob", "ZwIsProcessInJob", "NtCancelSynchronousIoFile", "ZwCancelSynchronousIoFile", "NtCompareObjects", "ZwCompareObjects", "RtlInitUnicodeStringEx", "RtlInitAnsiStringEx", "RtlUnicodeToUTF8N", "RtlUTF8ToUnicodeN", "RtlQueryEnvironmentVariable", "RtlFlsAlloc", "RtlFlsFree", "RtlFlsGetValue", "RtlFlsSetValue", "RtlIsProcessorFeaturePresent", "RtlInitializeCriticalSectionEx", "RtlIsCriticalSectionLocked", "RtlIsCriticalSectionLockedByThread", "RtlSetUnhandledExceptionFilter", "RtlGetSystemTimePrecise", "RtlRandomEx", "RtlCopyMemory", "RtlSetHeapInformation", "RtlQueryHeapInformation", "RtlActivateActivationContext", "RtlDeactivateActivationContext", "RtlGetActiveActivationContext", "RtlWow64EnableFsRedirection", "RtlWow64EnableFsRedirectionEx", "WinSqmIsOptedIn", "RtlEncodePointer", "RtlDecodePointer", "RtlEncodeSystemPointer", "RtlDecodeSystemPointer", "NtFlushProcessWriteBuffers", "ZwFlushProcessWriteBuffers", "NtGetCurrentProcessorNumber", "ZwGetCurrentProcessorNumber", "RtlGetCurrentProcessorNumberEx", "RtlInterlockedCompareExchange64", "RtlGetProductInfo", "RtlAddRefActivationContext", "RtlReleaseActivationContext", "EtwEventRegister", "EtwEventUnregister", "EtwEventWrite", "EtwEventWriteEx", "EtwEventWriteString", "EtwEventWriteTransfer", "EtwEventEnabled", "EtwEventProviderEnabled", "EtwEventActivityIdControl", "EtwEventSetInformation", "EtwRegisterTraceGuidsA", "EtwRegisterTraceGuidsW", "EtwUnregisterTraceGuids", "EtwGetTraceLoggerHandle", "EtwGetTraceEnableLevel", "EtwGetTraceEnableFlags", "EtwLogTraceEvent", "EtwTraceMessage", "EtwTraceMessageVa",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

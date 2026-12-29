@@ -131,8 +131,9 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */
     { "CreateFileA", FX_9X }, { "GetFileAttributesA", FX_9X }, { "SetFileAttributesA", FX_9X }, { "FindFirstFileA", FX_9X }, { "DeleteFileA", FX_9X }, { "CreateDirectoryA", FX_9X }, { "RemoveDirectoryA", FX_9X },
     { "SetCurrentDirectoryA", FX_9X }, { "GetTempFileNameA", FX_9X }, { "GetShortPathNameA", FX_9X }, { "CopyFileA", FX_9X }, { "MoveFileA", FX_9X }, { "GetFullPathNameA", FX_9X },
-    { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
-    { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
+    /* what was kept of a prepared file goes, moves and is copied with it, everywhere (shimapi167.c) */
+    { "RemoveDirectoryW", FX_NT4 | FX_W2K | FX_XP }, { "RemoveDirectoryA", FX_NT4 | FX_W2K | FX_XP }, { "DeleteFileW", FX_NT4 | FX_W2K | FX_XP }, { "DeleteFileA", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileW", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileA", FX_NT4 | FX_W2K | FX_XP },
+    { "MoveFileExW", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileExA", FX_NT4 | FX_W2K | FX_XP | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 | FX_W2K | FX_XP }, { "CopyFileA", FX_NT4 | FX_W2K | FX_XP }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
     { "VirtualQuery", FX_9X }, { "VirtualQueryEx", FX_9X },                /* a module's memory is MEM_IMAGE (shimapi391.c) */
     { "CreateDIBSection", FX_9X },                                         /* new sections up to some 10 KB hold what lay there before (shimapi17.c) */
     { "GetRandomRgn", FX_9X },                                             /* the paint region counted from the corner of the DC (shimapi391.c) */
@@ -167,6 +168,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "MsgWaitForMultipleObjectsEx", FX_NT4 },
     /* index 0 is a system DLL's, and programs write to it by mistake (shimapi300.c) */
     { "TlsAlloc", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsSetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
+    { "TlsGetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsFree", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
     /* NT 4.0 has no names for device interfaces ("\\?\usbstor#disk...") and volumes ("\\?\Volume{...}\") either (shimapi26.c) */
     { "CloseHandle", FX_NT4 } /* (what REXSHIM knows of a handle goes with it, its number comes again) */, { "CreateFileA", FX_NT4 }, { "CreateFileW", FX_NT4 }, { "GetVolumeInformationA", FX_NT4 }, { "GetVolumeInformationW", FX_NT4 }, { "GetDriveTypeA", FX_NT4 }, { "GetDriveTypeW", FX_NT4 },
@@ -237,6 +239,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
     { "ChoosePixelFormat", FX_ALLNT | FX_9X }, { "DescribePixelFormat", FX_ALLNT | FX_9X }, { "GetPixelFormat", FX_ALLNT | FX_9X }, { "SetPixelFormat", FX_ALLNT | FX_9X }, { "SwapBuffers", FX_ALLNT | FX_9X },
+    /* NT 3.1 ends the program when the device is not named, and what it wants instead is not known (shimapi233.c) */
+    { "CreateDesktopA", FX_NT31 },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
