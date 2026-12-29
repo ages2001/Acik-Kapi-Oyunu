@@ -253,8 +253,6 @@ GetProcessWorkingSetSize lHH
 GetProcessWorkingSetSizeEx lHHp
 GetSystemFileCacheSize HHp
 K32GetPerformanceInfo {>PERFI}l
-K32QueryWorkingSet !
-K32QueryWorkingSetEx !
 K32EnumPageFilesA !
 K32EnumPageFilesW !
 K32EnumDeviceDrivers !
@@ -495,6 +493,8 @@ ScriptPlaceOpenType !
 GradientFill lplpll
 AlphaBlend llllllllllp
 [USER32]
+GetPointerFrameTouchInfo !
+InjectSyntheticPointerInput !
 SetUserObjectSecurity lpS
 RegisterClassA {<WNDCLASS}
 RegisterClassW {<WNDCLASS}

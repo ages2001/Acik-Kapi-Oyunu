@@ -24,7 +24,7 @@ static void *nt(const char *n) { void *p = (void*)GetProcAddress(GetModuleHandle
 static void *adv(const char *n) { HMODULE h = LoadLibraryA("ADVAPI32.DLL"); void *p = h ? (void*)GetProcAddress(h, n) : 0; return p && !((r64_ver() >> 31) && r64_shim()) ? p : r64_shim() && GetProcAddress(r64_shim(), n) ? (void*)GetProcAddress(r64_shim(), n) : p; }
 static HANDLE hd(u32 h) { return h < 0xfffffffeu || !(r64_ver() >> 31) ? (HANDLE)h : h == 0xffffffffu ? GetCurrentProcess() : GetCurrentThread(); }
 #define HD(i) hd(A32(i))                                        /* (-1, -2: this process, this thread; Windows 9x has other numbers for them) */
-void sys_CloseHandle(CPU *c);
+void sys_CloseHandle(CPU *c); void hnd_mark(int started);
 #define STK(i) ((u32)ARG(c, i))
 
 /* OBJECT_ATTRIBUTES { length, root, name, attributes, security, quality } */
@@ -163,6 +163,21 @@ SYS(NtQueryInformationThread)
     switch (cls) { case 1: case 12: case 14: case 16: case 17: case 20: case 35: r = f(HD(0), cls, d, n, &k); LEN(4, k); RETS(r); return; }     /* times, the last one, boost, I/O under way, hidden, break, suspended how often: numbers */
     trace("NtQueryInformationThread: class %d refused", cls); RETS(BADCLASS);
 }
+/* The handles of this process (class 58; Windows 8 and later): from the system's list of all.  REX64.EXE's own - what it opened between its start and
+ * the program's - are not among them: a sandbox closes what it finds and does not know, and without those nothing would run any more */
+static u8 *hown; enum { HMAX = 0x4000 };
+static u32 hlist(u32 *out, u32 room, int own)                   /* how many; 0: the system does not say */
+{
+    LONG (WINAPI *f)(u32, void*, u32, u32*) = nt("NtQuerySystemInformation"); u32 cap = 0x10000, k, n = 0, i, me = GetCurrentProcessId() & 0xffff; u8 *b, *e; LONG r = -1; if (!f || (r64_ver() >> 31)) return 0;
+    for (;;) { if (!(b = xalloc(cap))) return 0; r = f(16, b, cap, &k); if ((u32)r != SHORT_ || cap >= 0x400000) break; xfree(b); cap *= 2; }
+    if (r >= 0) for (e = b + 4, i = *(u32*)b; i && e + 16 <= b + cap; i--, e += 16) if (*(u16*)e == me) { u32 h = *(u16*)(e + 6); if (!own && hown && h / 4 < HMAX && (hown[h / 4] & 2)) continue; if (n < room) out[n] = h; n++; }
+    xfree(b); return n;
+}
+void hnd_mark(int started)
+{
+    u32 *v, n, i; if ((r64_ver() >> 31) || (!hown && !(hown = VirtualAlloc(0, HMAX, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE))) || !(v = xalloc(4 * HMAX))) return;
+    n = hlist(v, HMAX, 1); if (n > HMAX) n = HMAX; for (i = 0; i < n; i++) if (v[i] / 4 < HMAX) { if (!started) hown[v[i] / 4] |= 1; else if (!(hown[v[i] / 4] & 1)) hown[v[i] / 4] |= 2; } xfree(v);
+}
 SYS(NtQueryInformationProcess)
 {
     u32 cls = STK(1), n = STK(3), k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQueryInformationProcess", HANDLE, u32, void*, u32, u32*);
@@ -171,6 +186,7 @@ SYS(NtQueryInformationProcess)
         *(u64*)(d + 16) = b[2]; *(u32*)(d + 24) = b[3]; *(u32*)(d + 28) = 0; *(u64*)(d + 32) = (r64_ver() >> 31) && (b[4] >> 31) ? ~b[4] : b[4]; *(u64*)(d + 40) = b[5]; LEN(4, 48); RETS(0); return; }
     if (cls == 7 || cls == 30) { u32 v = 0; if (n != 8) { RETS(SHORT_); return; } r = f(HD(0), cls, &v, 4, &k); if (r >= 0) { *(u64*)d = v; LEN(4, 8); } RETS(r); return; }        /* debugger's port, object */
     if (cls == 26) { if (n != 8) { RETS(SHORT_); return; } if (!here(c, 0) && !shr_peb(HD(0))) { RETS(NOTSUP); return; } *(u64*)d = 0; LEN(4, 8); RETS(0); return; }       /* the 32-bit block of a 64-bit process: none */
+    if (cls == 58) { u32 z; if (!here(c, 0)) { RETS(NOTSUP); return; } z = hlist((u32*)d, n / 4, 0); if (!z) { RETS(NOTSUP); return; } LEN(4, 4 * z); RETS(4 * z > n ? (s32)SHORT_ : 0); return; }
     if (cls == 27 || cls == 43) { u8 b[1100]; US32 *u = (US32*)b; u32 z; r = f(HD(0), cls, b, sizeof b, &k); if (r >= 0) { z = ustr(d, ARG(c, 2), n, u, 16); LEN(4, 16 + u->n + 2); if (!z) r = SHORT_; } RETS(r); return; }     /* the file's name */
     switch (cls) { case 4: case 12: case 18: case 20: case 24: case 29: case 31: case 34: case 36: r = f(HD(0), cls, d, n, &k); LEN(4, k); RETS(r); return; }        /* times, error mode, priority, handles, session, break, debug flags, execution, cookie: no pointers */
     trace("NtQueryInformationProcess: class %d refused", cls); RETS(BADCLASS);
@@ -376,4 +392,11 @@ SYS(NtFsControlFile)
     if ((t != 9 && t != 0x11) ) { trace("NtFsControlFile(%x): refused", code); RETS(NOTSUP); return; } if (mit_fsctl(code)) { RETS(0xC0000022u); return; }
     io = ov_iosb(ARG(c, 4), ARG(c, 3), A32(0)); if (!io) { RETS(0xC0000017u); return; }
     r = f(HD(0), ARG(c, 1) ? HD(1) : 0, 0, (void*)(ARG(c, 3) ? (u32)io : 0), io, code, PA(void, 6), STK(7), PA(void, 8), STK(9)); ov_status(io, (u32)r); RETS(r);
+}
+SYS(NtSetEventBoostPriority) { LONG (WINAPI *x)(HANDLE) = nt("NtSetEventBoostPriority"); if (x) { RETS(x(HD(0))); return; } { NT(f, "NtSetEvent", HANDLE, u32*); RETS(f(HD(0), 0)); } }       /* (before XP: set, without the hint to the scheduler) */
+SYS(NtRenameKey) { US32 u; NT(f, "NtRenameKey", HANDLE, void*); if (!ARG(c, 1)) { RETS(0xC0000005u); return; } if (il_low()) { RETS(0xC0000022u); return; } RETS(f(HD(0), us_in(ARG(c, 1), &u))); }
+SYS(NtCreateNamedPipeFile)                                      /* (handle, rights, name, status block, sharing, how, options, kind, mode, waiting, how many, room in, room out, timeout) */
+{
+    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtCreateNamedPipeFile", HANDLE*, u32, void*, u32*, u32, u32, u32, u32, u32, u32, u32, u32, u32, void*); if (!ARG(c, 0)) { RETS(0xC0000005u); return; }
+    r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), io, STK(4), STK(5), STK(6), STK(7), STK(8), STK(9), STK(10), STK(11), STK(12), PA(void, 13)); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
 }

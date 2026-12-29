@@ -430,6 +430,28 @@ static void pmem(CPU *c)
     xset(b, 0, sizeof b); b[0] = 8 + 4 * k; r = f((HANDLE)A32(0), b, b[0]); if (!r && k == 9) { b[0] = 40; r = f((HANDLE)A32(0), b, 40); b[10] = b[8]; } if (!r) { LE(GetLastError()); RET(0); return; }        /* (2000 has no private size: what it has of the pagefile) */
     *(u32*)o = 8 + 8 * k; *(u32*)(o + 4) = b[1]; for (i = 0; i < k; i++) *(u64*)(o + 8 + 8 * i) = b[2 + i]; RET(1);
 }
+/* the pages a process has in memory: { how many, page | bits ... }, 32-bit numbers in 32-bit Windows, 64-bit ones here; the bits have the same places */
+static u32 *wset(HANDLE h, u32 *n)
+{
+    BOOL (WINAPI *f)(HANDLE, void*, DWORD) = psapi("QueryWorkingSet"); u32 cap = 0x20000, *b; if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    for (;;) { if (!(b = xalloc(cap))) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; } if (f(h, b, cap)) { *n = b[0]; return b; } if (GetLastError() != ERROR_BAD_LENGTH || cap >= 0x1000000) { DWORD e = GetLastError(); xfree(b); SetLastError(e); return 0; } cap *= 2; xfree(b); }
+}
+static void qws(CPU *c)
+{
+    u32 n, i, *b = wset((HANDLE)A32(0), &n), z = (u32)ARG(c, 2); u64 *d = PA(u64, 1); if (!b) { LE(GetLastError()); RET(0); return; } if (!d || z < 8) { xfree(b); LE(ERROR_BAD_LENGTH); RET(0); return; }
+    d[0] = n; if ((u64)n * 8 + 8 > z) { xfree(b); LE(ERROR_BAD_LENGTH); RET(0); return; } for (i = 0; i < n; i++) d[1 + i] = b[1 + i]; xfree(b); RET(1);
+}
+SYS(QueryWorkingSet) { qws(c); }
+SYS(K32QueryWorkingSet) { qws(c); }
+/* the same for addresses that are named: { address, bits }.  Bit 0: in memory; 1-3 how many share it; 4-14 its protection; 15 shared */
+static void qwx(CPU *c)
+{
+    u32 n, i, k, z = (u32)ARG(c, 2) / 16, *b; u64 *d = PA(u64, 1); if (!d || !z) { LE(ERROR_BAD_LENGTH); RET(0); return; } if (!(b = wset((HANDLE)A32(0), &n))) { LE(GetLastError()); RET(0); return; }
+    for (i = 0; i < z; i++) { u32 pg = h32(d[2 * i]) >> 12; d[2 * i + 1] = 0; if (d[2 * i] >> 32 && h32(d[2 * i]) == (u32)d[2 * i]) continue; for (k = 1; k <= n; k++) if (b[k] >> 12 == pg) { static const u16 pr[8] = { 0, 2, 0x10, 0x20, 4, 8, 0x40, 0x80 }; d[2 * i + 1] = 1 | (b[k] >> 5 & 7) << 1 | (u32)pr[b[k] & 7] << 4 | (b[k] >> 8 & 1) << 15; break; } }
+    xfree(b); RET(1);
+}
+SYS(QueryWorkingSetEx) { qwx(c); }
+SYS(K32QueryWorkingSetEx) { qwx(c); }
 SYS(K32GetProcessMemoryInfo) { pmem(c); }
 SYS(GetProcessMemoryInfo) { pmem(c); }
 SYS(WaitCommEvent) { u64 ovarg = ARG(c, 2); IO(WaitCommEvent((HANDLE)A32(0), PA(DWORD, 1), ov)); }

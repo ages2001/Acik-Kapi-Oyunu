@@ -137,6 +137,8 @@ EXP HRESULT WINAPI PropVariantCopy(PROPVARIANT *d, const PROPVARIANT *s)
 }
 EXP HRESULT WINAPI FreePropVariantArray(ULONG n, PROPVARIANT *v) { ULONG i; for (i = 0; i < n; i++) PropVariantClear(&v[i]); return S_OK; }
 /* ==== the part of COMBASE.DLL ==== */
+/* a number for the apartment: the thread's for one of its own, one for all others */
+EXP HRESULT WINAPI CoGetContextToken(ULONG_PTR *t) { u64 n = cnt(); if (!t) return E_POINTER; if (!n) { *t = 0; return CO_E_NOTINITIALIZED; } *t = n >> 32 ? (ULONG_PTR)TEBP : (ULONG_PTR)&tls; return S_OK; }
 EXP HRESULT WINAPI CoGetApartmentType(APTTYPE *t, APTTYPEQUALIFIER *q) { u64 n = cnt(); if (!t || !q) return E_INVALIDARG; *q = 0; if (!n) { *t = APTTYPE_CURRENT; return CO_E_NOTINITIALIZED; } *t = n >> 32 ? APTTYPE_STA : APTTYPE_MTA; return S_OK; }
 /* (there is no apartment that could go away: COM objects here are 64-bit code of this process only) */
 EXP HRESULT WINAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE *k) { static LONG n; if (!k) return E_INVALIDARG; *k = (CO_MTA_USAGE_COOKIE)(u64)(u32)InterlockedIncrement(&n); return S_OK; }
