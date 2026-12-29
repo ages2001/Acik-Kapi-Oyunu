@@ -2083,6 +2083,7 @@ static void scrfmt17(HDC dc)
 
 /* h rows of w pixels, the first at `top`, the next `step` bytes on, to
  * (dx, dy) of a display DC.  0 = not done (the caller uses the system). */
+static int g_nomix17;                   /* (under the lock: the nearest colours only, as GDI does it) */
 static int present17(HDC dc, int dx, int dy, int w, int h, const BYTE *top, long step)
 {
     typedef int (WINAPI *P_GO)(HGDIOBJ, int, void *);
@@ -2112,7 +2113,7 @@ static int present17(HDC dc, int dx, int dy, int w, int h, const BYTE *top, long
             g_pr.bufsz = g_pr.buf ? need : 0;
         }
         if (g_pr.buf) {
-            if (g_scr.bpp > 8 || !mixall17(top, step, w, h, g_pr.buf, p->rowbytes, dx, dy))
+            if (g_scr.bpp > 8 || g_nomix17 || !mixall17(top, step, w, h, g_pr.buf, p->rowbytes, dx, dy))
                 for (y = 0; y < h; y++) conv17((const DWORD *)(top + (long)y * step), g_pr.buf + (DWORD)y * p->rowbytes, w);
             if (r_SetBitmapBits(p->bm, need, g_pr.buf) == (LONG)need) {
                 old = r_SelectObject(g_pr.mdc, p->bm);
@@ -2759,11 +2760,33 @@ static int onto17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, i
     picend17(&p);
     return ok;
 }
-REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
+/* A section of the system's own (Windows NT 3.5 and later) with 32 bits, unscaled, straight onto a display of 16 or 256 colours: GDI looks
+ * for the nearest colour of each point there.  Google Chrome 159 shows its whole window like that for each step of its waiting wheel -
+ * 612 x 447 points, a third of the processor's time on NT 3.51, and its threads for the network came too late for the server
+ * (probe sectblt).  The rows go by way of the table of colours here, as those of SetDIBitsToDevice do. */
+int rexsh_section_down(HDC dc, BYTE *bits, DWORD st, int h, int bpp, LONG sign);          /* shimapi28.c */
+static int section17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy)
+{
+    static int few = -1; DIBSECTION ds; HGDIOBJ b; POINT v, o; int X, Y, down; BYTE *bits; long st;
+    if (few < 0) { HDC sc = GetDC(NULL); few = GetDeviceCaps(sc, BITSPIXEL) * GetDeviceCaps(sc, PLANES) <= 8; ReleaseDC(NULL, sc); }
+    if (!few || w < 16 || h < 1 || w * h < 1024 || !src || GetObjectType(dc) != OBJ_DC || GetObjectType(src) != OBJ_MEMDC) return 0;
+    if (!(b = GetCurrentObject(src, OBJ_BITMAP)) || GetObjectA(b, sizeof ds, &ds) != sizeof ds || !ds.dsBm.bmBits || ds.dsBm.bmBitsPixel != 32) return 0;
+    if (ds.dsBmih.biCompression != BI_RGB && !(ds.dsBmih.biCompression == BI_BITFIELDS && ((!ds.dsBitfields[0] && !ds.dsBitfields[1] && !ds.dsBitfields[2]) || (ds.dsBitfields[0] == 0xFF0000UL && ds.dsBitfields[1] == 0xFF00UL && ds.dsBitfields[2] == 0xFFUL)))) return 0;      /* (NT 3.51 says so of every section of 32 bits, with masks of 0 where the program gave none) */
+    if (GetMapMode(dc) != MM_TEXT || GetMapMode(src) != MM_TEXT || !GetViewportOrgEx(src, &v) || !GetWindowOrgEx(src, &o)) return 0;
+    X = sx + v.x - o.x; Y = sy + v.y - o.y; if (X < 0 || Y < 0 || X + w > ds.dsBm.bmWidth || Y + h > ds.dsBm.bmHeight) return 0;
+    GdiFlush();                                                 /* (what GDI has still to draw into it) */
+    bits = (BYTE *)ds.dsBm.bmBits; st = ds.dsBm.bmWidthBytes; down = rexsh_section_down(src, bits, (DWORD)st, ds.dsBm.bmHeight, 32, ds.dsBmih.biHeight);
+    lock17(); g_nomix17 = 1;                                     /* (a search for pictures in every frame costs more than GDI's own way) */
+    down = present17(dc, x, y, w, h, bits + st * (long)(down ? Y : ds.dsBm.bmHeight - 1 - Y) + (long)X * 4, down ? st : -st);
+    g_nomix17 = 0; unlock17();
+    return down;
+}
+static BOOL blt17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     RX17_DIB *d; BOOL r; int direct = 0;
     REAL17(f, "GDI32.DLL", "BitBlt")
     GTR("BitBlt", dc, src, 8, x);
+    if (rop == SRCCOPY && !g_n && !nine17() && section17(dc, x, y, w, h, src, sx, sy)) return TRUE;
     if (src && nine17() && (rexsh_blit9(dc, x, y, w, h, src, sx, sy, rop) || rexsh_mono95(dc, x, y, w, h, src, sx, sy, rop))) return TRUE;
     if (g_n && blit17(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
     if (g_n && rop == SRCCOPY && onto17(dc, x, y, w, h, src, sx, sy, &direct)) return TRUE;
@@ -2772,6 +2795,13 @@ REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int s
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, rop);
     post17(d);
     if (r && rop == SRCCOPY && src && nine17() && !rexsh_src32_9(src)) rexsh_nofourth9(dc, NULL, x, y, w, h);
+    return r;
+}
+int rexsh_show_in(int w, int h, DWORD *t); void rexsh_show_out(DWORD t);            /* shimapi470.c: who draws all the time leaves some to others */
+REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
+{
+    DWORD t; int in = src != NULL && rexsh_show_in(w, h, &t) && GetObjectType(dc) == OBJ_DC; BOOL r = blt17(dc, x, y, w, h, src, sx, sy, rop);
+    if (in) rexsh_show_out(t);
     return r;
 }
 /* a section's true colours, drawn larger or smaller (scale17) */

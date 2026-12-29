@@ -42,6 +42,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
     { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
+    { "NtOpenSymbolicLinkObject", FX_OLDNT }, { "NtQuerySymbolicLinkObject", FX_OLDNT }, { "ZwOpenSymbolicLinkObject", FX_OLDNT }, { "ZwQuerySymbolicLinkObject", FX_OLDNT },      /* \\Device\\Harddisk0\\Partition0 is no link (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "RtlNtStatusToDosError", FX_ALLNT },                    /* a Windows error kept as a status (shimapi11.c) */
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
@@ -66,7 +67,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "SHAutoComplete", FX_NT3 | FX_NT4 | FX_9X },                                                /* without BROWSEUI (shimapi79.c) */
     { "timeSetEvent", FX_NT3 },                                                                   /* timers that set an event (shimapi383.c) */
     { "AlphaBlend", FX_W98 },                                                                     /* reads outside of the picture (shimapi12.c) */
-    { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_9X }, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
+    { "GetDIBits", FX_9X } /* (the colour table alone: shimapi17.c) */, { "CommandLineToArgvW", FX_9X } /* (there, and does nothing: shimapi14.c) */, { "BitBlt", FX_FEW } /* (NT: 32 bits onto few colours, shimapi17.c) */, { "StretchBlt", FX_9X }, { "SetupDiGetDeviceRegistryPropertyA", FX_W2K }, { "SetupDiGetDeviceRegistryPropertyW", FX_W2K },
     /* where the pattern of an edit field begins (shimapi331.c) */
     { "CreatePatternBrush", FX_OLDNT | FX_W2K | FX_9X },
     /* a window's properties without REXSHIM's own second entries (shimapi188.c) */

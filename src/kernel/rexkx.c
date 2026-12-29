@@ -1381,6 +1381,30 @@ PVOID rkx_seexports(void)
     return &rx_seexports;
 }
 
+/* "\\Device\\Harddisk0\\DR0": the whole disk's device from Windows 2000 on.  Before, it is "...\\Partition0"; a link of the later name
+ * leads to it, so that a bound driver and its program find the disk under both (AOMEI's looks for "\\DR").  Who opens it is
+ * asked by the device itself, as ever. */
+static void disk_links(void)
+{
+    t_ZwOpenDir od = (t_ZwOpenDir)rk_find("ZwOpenDirectoryObject"); t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
+    NTSTATUS (NTAPI *mk)(PUNICODE_STRING, PUNICODE_STRING) = (NTSTATUS (NTAPI *)(PUNICODE_STRING, PUNICODE_STRING))s_host("IoCreateSymbolicLink");
+    static const WCHAR base[] = L"\\Device\\Harddisk"; WCHAR a[48], b[48]; UNICODE_STRING d, l, t; OBJECT_ATTRIBUTES oa; HANDLE h; int i, k, n;
+    if (s_major >= 5 || !od || !cl || !mk) return;
+    for (i = 0; i < 16; i++) {
+        for (n = 0; base[n]; n++) a[n] = b[n] = base[n];
+        if (i > 9) { a[n] = b[n] = L'1'; n++; }
+        a[n] = b[n] = (WCHAR)(L'0' + i % 10); n++;
+        d.Buffer = a; d.Length = d.MaximumLength = (USHORT)(n * 2);
+        InitializeObjectAttributes(&oa, &d, OBJ_CASE_INSENSITIVE, NULL, NULL);
+        if (!NT_SUCCESS(od(&h, 1 /* DIRECTORY_QUERY */, &oa))) continue;
+        cl(h); k = n;
+        a[k++] = L'\\'; a[k++] = L'D'; a[k++] = L'R'; if (i > 9) a[k++] = L'1'; a[k++] = (WCHAR)(L'0' + i % 10);
+        l.Buffer = a; l.Length = l.MaximumLength = (USHORT)(k * 2);
+        { static const WCHAR p0[] = L"\\Partition0"; for (k = 0; p0[k]; k++) b[n + k] = p0[k]; }
+        t.Buffer = b; t.Length = t.MaximumLength = (USHORT)((n + k) * 2);
+        mk(&l, &t);                                          /* (there already: nothing to do) */
+    }
+}
 /* ===================== a driver's start on NT 3.x =====================
  * Drivers read DriverObject->DriverExtension (ServiceKeyName, AddDevice);
  * NT 3.x leaves that field empty.  REXK fills it before the driver's own
@@ -1538,6 +1562,7 @@ NTSTATUS NTAPI rk_driver_entry_c(RX_ENTRY entry, PDRIVER_OBJECT drv, PUNICODE_ST
         for (i = n; i < 0x1C; i++) (*slot)->was[i - 0x16] = t[i];
         sp_imports(drv);
         (*slot)->entering = 1; s_enter = drv;
+        disk_links();
         st = in_system(entry, drv, reg);
         rx_grab(); (*slot)->entering = 0; s_enter = before;
         return st;
