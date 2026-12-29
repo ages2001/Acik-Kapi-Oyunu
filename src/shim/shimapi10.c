@@ -415,14 +415,26 @@ REXAPI RXSTATUS WINAPI rex_NtQueryDirectoryObject(HANDLE h, PVOID b, ULONG l, BO
 /* ======================================================================== */
 typedef struct { DWORD dwLength, dwMemoryLoad; ULONGLONG ullTotalPhys, ullAvailPhys, ullTotalPageFile,
                  ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual; } RX10_MSEX;
+/* the share of the memory in use, as documented; Windows NT 3.1 says 0 with a fifth of 512 MB taken (HWMonitor) */
+static DWORD load10(const MEMORYSTATUS *s)
+{
+    DWORD l = s->dwMemoryLoad;
+    if (!(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) < 5 && s->dwTotalPhys >= 100 && s->dwAvailPhys <= s->dwTotalPhys) l = (s->dwTotalPhys - s->dwAvailPhys) / (s->dwTotalPhys / 100);
+    return l > 100 ? 100 : l;
+}
+REXAPI void WINAPI rex_GlobalMemoryStatus(LPMEMORYSTATUS s) { (GlobalMemoryStatus)(s); if (s) s->dwMemoryLoad = load10(s); }
 REXAPI BOOL WINAPI rex_GlobalMemoryStatusEx(RX10_MSEX *m)
 {
     MEMORYSTATUS s;
     if (!m || m->dwLength != sizeof *m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     s.dwLength = sizeof s;
     GlobalMemoryStatus(&s);
+<<<<<<< HEAD
     m->dwMemoryLoad = s.dwMemoryLoad;
     if (!s.dwMemoryLoad && s.dwTotalPhys >= 100 && s.dwAvailPhys <= s.dwTotalPhys) m->dwMemoryLoad = (s.dwTotalPhys - s.dwAvailPhys) / (s.dwTotalPhys / 100);        /* NT 3.1 says 0 always */
+=======
+    m->dwMemoryLoad = load10(&s);
+>>>>>>> wk-usb
     m->ullTotalPhys = s.dwTotalPhys; m->ullAvailPhys = s.dwAvailPhys;
     m->ullTotalPageFile = s.dwTotalPageFile; m->ullAvailPageFile = s.dwAvailPageFile;
     m->ullTotalVirtual = s.dwTotalVirtual; m->ullAvailVirtual = s.dwAvailVirtual;

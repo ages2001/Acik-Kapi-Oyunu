@@ -35,6 +35,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
     { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
+    { "GlobalMemoryStatus", FX_NT31 },                                              /* (dwMemoryLoad is 0 there: shimapi10.c) */
     { "WaitForMultipleObjects", FX_OLDNT }, { "MsgWaitForMultipleObjects", FX_OLDNT },      /* (NT 3.1 and 4.0 measured with WAITALL: RXCMD lost the exit code of every pipe) */
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
