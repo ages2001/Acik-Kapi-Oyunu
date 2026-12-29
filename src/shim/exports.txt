@@ -5444,6 +5444,9 @@ InitPropVariantFromFileTime              rex_InitPropVariantFromFileTime
 PSCoerceToCanonicalValue                 rex_PSCoerceToCanonicalValue
 PSGetNameFromPropertyKey                 rex_PSGetNameFromPropertyKey
 PSGetPropertyKeyFromName                 rex_PSGetPropertyKeyFromName
+PSGetPropertyDescription                 rex_PSGetPropertyDescription
+PSGetPropertyDescriptionByName           rex_PSGetPropertyDescriptionByName
+PSGetPropertyDescriptionListFromString   rex_PSGetPropertyDescriptionListFromString
 PSPropertyKeyFromString                  rex_PSPropertyKeyFromString
 PSStringFromPropertyKey                  rex_PSStringFromPropertyKey
 # shimapi62.c: programs started with an attribute list
@@ -9094,9 +9097,6 @@ PSGetImageReferenceForValue                      rexb_PSGetImageReferenceForValu
 PSGetItemPropertyHandler                         rexb_PSGetItemPropertyHandler
 PSGetItemPropertyHandlerWithCreateObject         rexb_PSGetItemPropertyHandlerWithCreateObject
 PSGetNamedPropertyFromPropertyStorage            rexb_PSGetNamedPropertyFromPropertyStorage
-PSGetPropertyDescription                         rexb_PSGetPropertyDescription
-PSGetPropertyDescriptionByName                   rexb_PSGetPropertyDescriptionByName
-PSGetPropertyDescriptionListFromString           rexb_PSGetPropertyDescriptionListFromString
 PSGetPropertyFromPropertyStorage                 rexb_PSGetPropertyFromPropertyStorage
 PSGetPropertySystem                              rexb_PSGetPropertySystem
 PSGetPropertyValue                               rexb_PSGetPropertyValue

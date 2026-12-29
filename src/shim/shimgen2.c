@@ -3398,9 +3398,6 @@ HRESULT WINAPI rexb_PSGetImageReferenceForValue(DWORD a0, DWORD a1, DWORD a2) { 
 HRESULT WINAPI rexb_PSGetItemPropertyHandler(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSGetItemPropertyHandlerWithCreateObject(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSGetNamedPropertyFromPropertyStorage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_PSGetPropertyDescription(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_PSGetPropertyDescriptionByName(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_PSGetPropertyDescriptionListFromString(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSGetPropertyFromPropertyStorage(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSGetPropertySystem(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_PSGetPropertyValue(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }

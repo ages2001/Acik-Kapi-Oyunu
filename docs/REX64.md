@@ -206,7 +206,25 @@ What is different from NT:
 * Memory: a process has 2 GB of addresses as on NT; what an x64 program may only reserve on NT costs address space here too. Each thread
   has a 32-bit and a 64-bit stack.
 
-## Windows 95 / 98 / ME: REX64.VXD (design; nothing of this is written or seen yet)
+## Windows 95 / 98 / ME: REX64.VXD
+First step: written, seen on Windows 98 (first edition, 256 MB, QEMU with `-cpu core2duo`) only, and used only when the environment has
+`REX64_VXD=1`; otherwise the interpreter runs, on every processor. 95, ME and real computers: not tried.
+
+What was seen with it: HELLO64, TEST64 17 of 17 (also for 50 seconds while a DOS box lists folders, in a window and in full screen), NT64 78 of
+90 (the same as with the interpreter), 7-Zip 23.01 (`a`, `t` of 2.8 MB in seconds, `b`), its File Manager, Notepad++ 8.6.9, three such programs
+at once, 24 programs ended by TerminateProcess in the middle of x64 code: free memory afterwards the same. WINSIMD's VxD was loaded all the time.
+
+`sys/r64vxd.c` includes `sys/r64sys.c`: tables, block and switch are the same source; `sys/r64vxd.h` has the services of VMM. What came out differently
+from the design below, which is kept as it was written:
+* The driver compares, before each entry into x64 code and with interrupts off, the entry of every page it holds with Windows' own table (VMM shows
+  its tables from FF800000h on). Without that TEST64 fell: KERNEL32 gives pages of its heaps and thread stacks back, and nothing of
+  that can be watched on 9x. Nothing has to be dropped at DeleteObject and the like then. The price grows with the pages held; not measured.
+* The switch loads our GDT after our IDT there as well, so for a few instructions a non-maskable interrupt would find a wrong selector. On these systems
+  that is a memory error, which ends them anyway.
+* The way back ends with a far return, because flat code has the selector 28h there, not 08h.
+* A page that is gone when it is unlocked is left alone; whether VMM keeps something of it is not known (24 ended programs cost nothing visible).
+
+### The design, as it was before
 The interpreter needs no driver; this is about running x64 code on the processor itself.
 
 **What stays as it is.** `r64sw.asm`: the switch asks nothing of Windows. It wants ring 0, interrupts off, one block of 8 pages

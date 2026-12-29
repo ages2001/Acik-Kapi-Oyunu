@@ -179,7 +179,7 @@ static int  g_nal = 0;
  * ucrtbase they are bound to it directly, as REXSETUP does - Windows NT 3.1's
  * loader does not follow export forwarders (measured: Firefox 115's
  * AccessibleMarshal.dll from its installer, imports unbound, setup gone). */
-static char g_ldir[3][MAX_PATH];
+static char g_ldir[4][MAX_PATH];       /* the file's, its original's, the program's, the package's (set_ldirs) */
 /* the folder of the program that asked for a DLL in another folder (REXCORE
  * says it in REX_PROGDIR): the system's loader looks there for what the DLL
  * imports (measured on NT 3.1: Java's bin\client\jvm.dll imports
@@ -284,7 +284,7 @@ static void add83(const char *dir, const char *sh, const char *name)
 static const char *local_file(const char *dll, char *out)
 {
     int d, i;
-    for (d = 0; d < 3; d++) {
+    for (d = 0; d < 4; d++) {
         if (!g_ldir[d][0]) continue;
         if (g_nrset && !rex_stricmp(g_ldir[d], g_rsrc)) {
             for (i = 0; i < g_nrset && rex_stricmp(g_rset[i], dll); i++) ;
@@ -448,6 +448,17 @@ static void set_ldirs(const char *dstdir, const char *src)
     rex_strlcpy(g_ldir[0], dstdir ? dstdir : "", MAX_PATH);
     rex_dirname(src, g_ldir[1], MAX_PATH);
     rex_strlcpy(g_ldir[2], rex_stricmp(g_pdir, g_ldir[0]) && rex_stricmp(g_pdir, g_ldir[1]) ? g_pdir : "", MAX_PATH);
+    {   /* a Store package: its programs lie in a folder of it (Notepad, Notepad.exe), the DLLs of its frameworks in the uppermost one,
+         * and Windows looks there as well (measured on NT 3.1: MSVCP140_APP.dll of Notepad's own DLL was not taken by its short name) */
+        char up[MAX_PATH], f[MAX_PATH], t[MAX_PATH]; int i;
+        g_ldir[3][0] = 0; rex_strlcpy(up, g_ldir[0], MAX_PATH);
+        for (i = 0; i < 5 && lstrlenA(up) > 3; i++) {
+            rex_path_join(up, "REXAPPX.XML", f, MAX_PATH);
+            if (GetFileAttributesA(f) != 0xFFFFFFFFUL) { if (i) rex_strlcpy(g_ldir[3], up, MAX_PATH); break; }
+            rex_dirname(up, t, MAX_PATH); if (!t[0] || !rex_stricmp(t, up)) break;
+            rex_strlcpy(up, t, MAX_PATH);
+        }
+    }
 }
 /* a DLL's name in a list of names (each with its NUL, an empty one at the end) */
 static int ldr_named(const char *list, const char *dll)
@@ -573,7 +584,7 @@ static int patch_one(const char *src, const char *dst, rex_ini *ini, const char 
                     if (!rexl_strnicmp(q, "api-ms-", 7) || !rexl_strnicmp(q, "ext-ms-", 7)) continue;
                     for (f = 0; f < nl && rex_stricmp(lg[f], q); f++) ;
                     if (f < nl) continue;
-                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl])) || (!w && sys83(q, ssn, sh[nl]) && (note83(q, ssn, sh[nl]), 1))) {      /* (a delay-loaded one goes through REXCORE) */
+                    if ((g_ldir[0][0] && lfn83(g_ldir[0], q, sh[nl])) || (g_ldir[1][0] && lfn83(g_ldir[1], q, sh[nl])) || (g_ldir[2][0] && lfn83(g_ldir[2], q, sh[nl])) || (g_ldir[3][0] && lfn83(g_ldir[3], q, sh[nl])) || (!w && sys83(q, ssn, sh[nl]) && (note83(q, ssn, sh[nl]), 1))) {      /* (a delay-loaded one goes through REXCORE) */
                         rex_strlcpy(lg[nl], q, 64); ren[nr][0] = lg[nl]; ren[nr][1] = sh[nl]; nr++; nl++;
                         ldr_trace("REXLDR: import by its short name", q, 0, 0);
                     }

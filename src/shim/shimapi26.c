@@ -1159,6 +1159,7 @@ static int stor26(void)
 }
 int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
+void rexsh_diskcyl(HANDLE h, void *geo); void rexsh_partnum(HANDLE h, DWORD code, void *out, DWORD got);                                              /* shimapi324.c */
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
 int rexsh_smart9(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen, LPDWORD ret);
@@ -1351,7 +1352,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         rexsh_trace("disk property: the driver said yes and gave nothing, not taken", NULL, prop26, outlen);
         if (ret) *ret = 0; ok = FALSE; SetLastError(ERROR_INVALID_FUNCTION);      /* (what the disk itself has told is asked for below: shimapi324.c) */
     }
-    if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); return ok; }
+    if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); if (code == 0x00070000UL && !ov && out && outlen >= 24) rexsh_diskcyl(h, out); else if ((code == 0x0007400CUL || code == 0x00074004UL) && !ov && out && ret) rexsh_partnum(h, code, out, *ret); return ok; }
     if ((e = GetLastError()) == ERROR_IO_PENDING) return ok;
     r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);
     if (!r) { SetLastError(e); r = rexsh_atactl(h, code, in, inlen, out, outlen, ret); }

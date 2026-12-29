@@ -200,6 +200,7 @@ static const char *bykey(const KEY *key, int *len_)
     for (i = 0; i < (int)(sizeof PROPKEYS / sizeof PROPKEYS[0]); i++) if (is(&key->f, &PROPKEYS[i].f)) for (p = PROPKEYS[i].n; (q = entry(p, &k, &pid)) != NULL; p = q) if (pid == key->pid) { *len_ = k; return p; }
     return NULL;
 }
+USHORT rexsh_prop_vt(const void *key) { int k; const char *p = bykey((const KEY *)key, &k); return p ? kindof(p, k) : 31; }      /* shimapi455.c */
 static FARPROC psys(const char *fn) { return rexl_proc("PROPSYS.DLL", fn); }
 REXAPI HRESULT WINAPI rex_PSGetPropertyKeyFromName(LPCWSTR n, KEY *key)
 { typedef HRESULT (WINAPI *P)(LPCWSTR, KEY *); P f = (P)psys("PSGetPropertyKeyFromName"); if (f) return f(n, key); if (!n || !key) return EARG; memset(key, 0, sizeof *key); return byname(n, key, NULL) ? S_OK : NOPROP; }
