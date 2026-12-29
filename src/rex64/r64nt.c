@@ -36,15 +36,25 @@ static void hout(u64 a, HANDLE h, LONG r) { if (a && r >= 0) *(u64*)h32(a) = (u3
 
 SYS(NtClose) { NT(f, "NtClose", HANDLE); RETS(f(HD(0))); }
 SYS(NtDuplicateObject) { HANDLE h = 0; LONG r; NT(f, "NtDuplicateObject", HANDLE, HANDLE, HANDLE, HANDLE*, u32, u32, u32); r = f(HD(0), HD(1), HD(2), &h, STK(4), STK(5), STK(6)); hout(ARG(c, 3), h, r); RETS(r); }
+/* may a program of low integrity open it for writing?  0: no; 1: yes; 2: look at the handle (r64il.c).  path: what it is called by Windows' other functions */
+#define WRITES 0x520D0156u
+static int may(const OA32 *o, u32 a, WCHAR *path)
+{
+    const WCHAR *n; u32 k; path[0] = 0; if (!il_low() || !(a & WRITES) || !o) return 1; if (o->root) return il_opened(o->root, ~0u, ~0u, "a file below a folder") ? 0 : 1;
+    n = o->name ? o->name->p : 0; k = o->name ? o->name->n / 2 : 0; if (k > 4 && n[0] == '\\' && n[1] == '?' && n[2] == '?' && n[3] == '\\') { n += 4; k -= 4; } if (k < 2 || n[1] != ':') return 2; if (k >= MAX_PATH) return 0; xcpy(path, n, 2 * k); path[k] = 0; return !il_path(path, GENERIC_WRITE);
+}
 SYS(NtOpenFile)
 {
-    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtOpenFile", HANDLE*, u32, void*, u32*, u32, u32);
+    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; WCHAR path[MAX_PATH]; int m; NT(f, "NtOpenFile", HANDLE*, u32, void*, u32*, u32, u32); if (!(m = may(oa(ARG(c, 2), &o, &u), STK(1), path))) { RETS(0xC0000022u); return; }
+    if (m == 2) { r = f(&h, STK(1) | READ_CONTROL, &o, io, STK(4), STK(5)); if (r < 0 || il_opened(h, ~0u, ~0u, "a device or pipe")) { if (r >= 0) CloseHandle(h); RETS(r < 0 ? r : (LONG)0xC0000022); return; } hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r); return; }
     r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), io, STK(4), STK(5)); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
 }
 SYS(NtCreateFile)
 {
-    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; NT(f, "NtCreateFile", HANDLE*, u32, void*, u32*, void*, u32, u32, u32, u32, void*, u32);
-    r = f(&h, STK(1), oa(ARG(c, 2), &o, &u), io, PA(void, 4), STK(5), STK(6), STK(7), STK(8), PA(void, 9), STK(10)); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
+    OA32 o; US32 u; HANDLE h = 0; u32 io[2] = { 0, 0 }; LONG r; WCHAR path[MAX_PATH]; int m; NT(f, "NtCreateFile", HANDLE*, u32, void*, u32*, void*, u32, u32, u32, u32, void*, u32);
+    if (!(m = may(oa(ARG(c, 2), &o, &u), STK(1), path))) { RETS(0xC0000022u); return; }
+    r = f(&h, STK(1) | (m == 2 ? READ_CONTROL : 0), oa(ARG(c, 2), &o, &u), io, PA(void, 4), STK(5), STK(6), STK(7), STK(8), PA(void, 9), STK(10)); if (r >= 0 && m == 2 && il_opened(h, ~0u, ~0u, "a device or pipe")) { CloseHandle(h); RETS(0xC0000022u); return; }
+    if (r >= 0 && io[1] == 2 && path[0]) il_newfile(path); hout(ARG(c, 0), h, r); iosb(ARG(c, 3), io); RETS(r);
 }
 SYS(NtOpenDirectoryObject) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtOpenDirectoryObject", HANDLE*, u32, void*); r = f(&h, STK(1), oa(ARG(c, 2), &o, &u)); hout(ARG(c, 0), h, r); RETS(r); }
 /* handle, event, function to call when it is over (refused: it would be called with 32-bit code), its argument, status block ... */
@@ -79,13 +89,14 @@ SYS(NtMapViewOfSection)
 {
     u64 *b = PA(u64, 2), *vs = PA(u64, 6); u32 at = b ? h32(*b) : 0, size = vs ? (u32)*vs : 0; LONG r; NT(f, "NtMapViewOfSection", HANDLE, HANDLE, u32*, u32, u32, void*, u32*, u32, u32, u32);
     if (!b || !vs) { RETS(0xC0000005u); return; } if (*vs >> 32 || ARG(c, 4) >> 32) { RETS(0xC0000017u); return; } if (*b >> 32 && at == (u32)*b) { RETS(0xC0000018u); return; }
+    if (here(c, 1) && mit_newcode(STK(9))) { RETS(0xC0000604u); return; }
     r = f(HD(0), HD(1), &at, 0, STK(4), PA(void, 5), &size, STK(7), STK(8), STK(9)); if (r >= 0) { *b = g64(at); *vs = size; } RETS(r);
 }
 SYS(NtProtectVirtualMemory)
 {
     u64 *b = PA(u64, 1), *z = PA(u64, 2); u32 at, n; DWORD o = 0; LONG r; if (!b || !z || !ARG(c, 4)) { RETS(0xC0000005u); return; } at = h32(*b); n = (u32)*z;
     if (*z >> 32 || (*b >> 32 && at == (u32)*b)) { RETS(0xC0000141u); return; }
-    if (here(c, 0)) { if (!shr_protect((void*)at, n, STK(3), &o)) { u32 e = GetLastError(); RETS(e == ERROR_COMMITMENT_LIMIT ? 0xC000012Du : e == ERROR_INVALID_PARAMETER ? 0xC0000045u : 0xC0000018u); return; } n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; r = 0; }
+    if (here(c, 0)) { if (mit_tocode(at, n, STK(3))) { RETS(0xC0000604u); return; } if (!shr_protect((void*)at, n, STK(3), &o)) { u32 e = GetLastError(); RETS(e == ERROR_COMMITMENT_LIMIT ? 0xC000012Du : e == ERROR_INVALID_PARAMETER ? 0xC0000045u : 0xC0000018u); return; } n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; r = 0; }
     else { r = shr_protect_in(HD(0), (void*)at, n, STK(3), &o) ? 0 : 0xC0000022u; n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; }
     if (r >= 0) { *b = g64(at); *z = n; *PA(u32, 4) = o; } RETS(r);
 }

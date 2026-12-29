@@ -18,8 +18,8 @@ static u32 num(const char **f) { u32 n = 0; while (**f >= '0' && **f <= '9') n =
 /* a security descriptor of the program: in one piece it is the same in both worlds, else its four pointers have 8 bytes there (dll/secdesc.c) */
 u32 sd32(u64 a)
 {
-    static u32 ring[256][5]; static LONG at; u8 *s = (u8*)h32(a); u32 *d; int i; if (!s || (*(u16*)(s + 2) & 0x8000)) return (u32)s;
-    d = ring[InterlockedIncrement(&at) & 255]; d[0] = *(u32*)s; for (i = 0; i < 4; i++) d[1 + i] = h32(*(u64*)(s + 8 + 8 * i)); return (u32)d;
+    static u32 ring[256][5], mark[256][5]; static LONG at; u8 *s = (u8*)h32(a); u32 *d; int i, k; if (!s) return 0; k = InterlockedIncrement(&at) & 255; if (*(u16*)(s + 2) & 0x8000) return il_descr((u32)s, mark[k]);
+    d = ring[k]; d[0] = *(u32*)s; for (i = 0; i < 4; i++) d[1 + i] = h32(*(u64*)(s + 8 + 8 * i)); return il_descr((u32)d, mark[k]);         /* (a label in it: r64il.c) */
 }
 /* sizes of both layouts */
 void str_size(const char *f, u32 *s64_, u32 *s32_)

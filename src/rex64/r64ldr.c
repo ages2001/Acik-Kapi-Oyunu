@@ -100,7 +100,7 @@ static int locate(const WCHAR *name, const char *up, const WCHAR *from, WCHAR *o
         { u32 k = wlen(out); for (i = k; i > 0 && out[i - 1] != '\\' && out[i - 1] != '.'; i--) ; if ((i == 0 || out[i - 1] == '\\') && k < MAX_PATH - 5) { wcat(out, L".dll"); return exists(out); } }
         return 0;
     }
-    if (!redist && exists(sys)) { xcpy(out, sys, 2 * wlen(sys) + 2); return 1; }
+    if ((!redist || mit_sys32()) && exists(sys)) { xcpy(out, sys, 2 * wlen(sys) + 2); return 1; }
     a2w(w, up);
     if (r64_main) { dirof(out, r64_main->path); wcat(out, w); if (exists(out)) return 1; } else if (from) { dirof(out, from); wcat(out, w); if (exists(out)) return 1; }
     if (from) { dirof(out, from); wcat(out, w); if (exists(out)) return 1; }
@@ -170,7 +170,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
 static void protect(MOD *m)
 {
     u8 *h = (u8*)m->host, *s = OPT(h) + W16(h + W32(h + 0x3C) + 20); int i, n = W16(h + W32(h + 0x3C) + 6); DWORD o;
-    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v && !(c & 0x80000000u)) shr_protect(h + W32(s + 12), v, c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
+    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v) shr_protect(h + W32(s + 12), v, c & 0x80000000u ? (c & 0x20000000 ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE) : c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
 }
 /* a data entry holds an RVA.  What lies in the copied section moves with it; what lies elsewhere in the image (UPX leaves it there) is
  * reached where it is: the distance from the small head, modulo 4 GB */
@@ -284,6 +284,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
         why("%S is not for x64 processors (machine %x)", path, W16(hd + pe + 4));
         /* (Windows' own x86 DLL: 64-bit programs do not see that directory, for them there is none) */
         { WCHAR sd[MAX_PATH]; char x[MAX_PATH], y[MAX_PATH]; u32 z = GetSystemDirectoryW(sd, MAX_PATH); if (z && z < MAX_PATH) { w2a(x, sd, MAX_PATH); w2a(y, path, MAX_PATH); y[z] = 0; if (!xicmp(x, y)) *err = ERROR_MOD_NOT_FOUND; } } goto bad; }
+    if (!(up[0] == 'N' && !xicmp(up, "NTDLL.DLL")) && (k = mit_image(path, hd)) != 0) { *err = k; why("%S is not allowed in this process (its protections)", path); goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
     if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { why("%S is damaged (sizes in its header)", path); goto bad; }
     h = 0; pref = (u32)base; if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {

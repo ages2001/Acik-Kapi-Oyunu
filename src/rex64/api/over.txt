@@ -243,7 +243,6 @@ K32GetWsChanges !
 K32GetWsChangesEx !
 SetProcessInformation !
 GetProcessInformation !
-SetThreadInformation !
 GetThreadInformation !
 AllocateUserPhysicalPages !
 FreeUserPhysicalPages !
@@ -322,7 +321,6 @@ AccessCheckAndAuditAlarmW ppppSlplppp
 RegSetKeySecurity llS
 SetFileSecurityA plS
 SetFileSecurityW plS
-SetKernelObjectSecurity llS
 SetServiceObjectSecurity llS
 SetPrivateObjectSecurity lSHpl
 SetPrivateObjectSecurityEx lSHlpl
@@ -350,8 +348,6 @@ RegQueryMultipleValuesA !
 RegQueryMultipleValuesW !
 OpenProcessToken llH
 OpenThreadToken lllH
-DuplicateToken llH
-DuplicateTokenEx ll{<SA}llH
 LogonUserA pppllH
 LogonUserW pppllH
 AllocateAndInitializeSid plllllllllH
@@ -375,8 +371,6 @@ BuildTrusteeWithSidA {=TRUSTEE}p
 BuildTrusteeWithSidW {=TRUSTEE}p
 ConvertSidToStringSidA pH
 ConvertSidToStringSidW pH
-ConvertStringSecurityDescriptorToSecurityDescriptorA plHp
-ConvertStringSecurityDescriptorToSecurityDescriptorW plHp
 ConvertStringSidToSidA pH
 ConvertStringSidToSidW pH
 CreateProcessAsUserA !
@@ -417,7 +411,6 @@ GetExplicitEntriesFromAclA !
 GetExplicitEntriesFromAclW !
 GetNamedSecurityInfoA pllHHHHH
 GetNamedSecurityInfoW pllHHHHH
-GetSecurityInfo lllHHHHH
 GetTrusteeFormA {<TRUSTEE}
 GetTrusteeFormW {<TRUSTEE}
 GetTrusteeNameA {<TRUSTEE}

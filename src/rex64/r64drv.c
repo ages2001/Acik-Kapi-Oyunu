@@ -173,7 +173,7 @@ int drv_start(void)                                             /* 1: programs r
         if ((e = ctl(R64_QUERY, 0, 0, &q, sizeof q)) || q.version != R64_VERSION || !q.longmode) { trace("REX64.VXD cannot work here: %s (error %d): interpreter", e ? "no answer" : q.version != R64_VERSION ? "another version" : why[q.why < 5 ? q.why : 0], e); CloseHandle(drv); return 0; }
         ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); most = (u32)(ms.dwTotalPhys >> 12) / 3;
         if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.VXD: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
-        hostend = 0xC0000000u; r64_direct = 1; trace("REX64.VXD: long mode, at most %d pages", most); return 1;
+        hostend = 0xC0000000u; r64_nx = q.nx; r64_seed = q.seed; r64_direct = 1; trace("REX64.VXD: long mode, at most %d pages", most); return 1;
     }
     /* overlapped: with a handle that is not, Windows lets one thread in after the other, and a thread is "in" as long as x64 code runs.  The driver
        ends each request before it returns, so nothing has to be waited for */
@@ -188,7 +188,7 @@ int drv_start(void)                                             /* 1: programs r
     trp = VirtualAlloc(0, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     if (!trp || !hook(0, "NtFreeVirtualMemory", (void*)h_free) || !hook(1, "NtUnmapViewOfSection", (void*)h_unmap) || !hook(2, "NtProtectVirtualMemory", (void*)h_prot) || !hook(4, "NtTerminateThread", (void*)h_tthr) || !hook(5, "NtAllocateVirtualMemory", (void*)h_alloc) || !hook(6, "NtMapViewOfSection", (void*)h_map)) { trace("NTDLL looks different: interpreter"); CloseHandle(drv); return 0; }
     if (r64_trace > 1) hook(3, "NtTerminateProcess", (void*)h_term);
-    { u32 k; for (k = 0; k < 8; k++) by0[k] = q.by[k]; }
+    { u32 k; for (k = 0; k < 8; k++) by0[k] = q.by[k]; } r64_nx = q.nx; r64_seed = q.seed;
     r64_direct = 1; trace("REX64.SYS: long mode, %d processors%s, at most %d pages", q.cpus, q.pae ? ", PAE" : "", most); return 1;
 }
 void drv_stats(void)
@@ -210,7 +210,7 @@ static u32 want(R64RUN *q, u64 at, u32 err)
     if (p & PAGE_GUARD) { DWORD o; VirtualProtect((void*)(h & ~0xfffu), 0x1000, p & ~PAGE_GUARD, &o); return 0x80000001u; }
     p &= 0xff; if (p == PAGE_NOACCESS) return 0xC0000005u;
     q->write = p == PAGE_READWRITE || p == PAGE_EXECUTE_READWRITE || p == PAGE_WRITECOPY || p == PAGE_EXECUTE_WRITECOPY;
-    if ((err & 2) && !q->write) return 0xC0000005u;
+    if ((err & 2) && !q->write) return 0xC0000005u; if (p & 0xF0) q->write |= 2; else if ((err & 16) && r64_nx) return 0xC0000005u;
     lo = h & ~0xffffu; hi = lo + 0x10000; if (lo < (u32)m.BaseAddress) lo = (u32)m.BaseAddress; if (hi > (u32)m.BaseAddress + m.RegionSize) hi = (u32)m.BaseAddress + m.RegionSize;
     q->host = lo; q->guest = at - (h - lo); q->npages = (hi - lo) >> 12; __sync_fetch_and_or(&bits[lo >> 21], 1u << (lo >> 16 & 31)); return 0;
 }

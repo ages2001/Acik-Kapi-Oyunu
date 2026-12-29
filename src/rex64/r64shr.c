@@ -34,6 +34,7 @@ typedef struct { u32 magic, n; SHI e[96]; } DIRY;                /* what a new p
    nochild: it may start no other program.  build and peb are this program's own */
 typedef struct { u32 magic, build, dir, ready, go, parent, peb, nochild; } SHARE;
 volatile SHARE r64_share = { MAGIC, 0, 0, 0, 0, 0, 0, 0 };
+volatile u32 r64_il = IL_MEDIUM, r64_mit[18];                    /* its level and protections: read by others, written by the one that starts it */
 static SHI shi[96]; static int nshi; static CRITICAL_SECTION cs; static int have = -1;
 static LONG (__stdcall *mk)(HANDLE*, u32, void*, u64*, u32, u32, HANDLE), (__stdcall *mp)(HANDLE, HANDLE, void**, u32, u32, u64*, u32*, u32, u32, u32), (__stdcall *um)(HANDLE, void*);
 
@@ -97,8 +98,13 @@ int shr_done(u32 sec, u32 base, u32 size, const WCHAR *path, HANDLE f, const u8 
 }
 void shr_drop(u32 sec, u32 base) { um((HANDLE)-1, (void*)base); CloseHandle((HANDLE)sec); }
 
+static BOOL protect(void *at, u32 n, u32 pr, DWORD *was);
 /* VirtualProtect for all memory of the program.  An image may be several pieces here, and what becomes writable is copied */
 BOOL shr_protect(void *at, u32 n, u32 pr, DWORD *was)
+{
+    BOOL ok = protect(at, n, pr, was); __sync_fetch_and_add(&r64_xgen, 1); return ok;
+}
+static BOOL protect(void *at, u32 n, u32 pr, DWORD *was)
 {
     MOD *m; u32 a = (u32)at & ~0xfffu, e = ((u32)at + n + 0xfff) & ~0xfffu, z, k; int first = 1; MEMORY_BASIC_INFORMATION q; DWORD o, p;
     for (m = r64_mods; m && !(m->shared && a >= m->host && a < m->host + m->size); m = m->next) ;
@@ -182,3 +188,9 @@ BOOL shr_write(HANDLE h, u32 at, const void *s, u32 n, u32 *done)
     MEMORY_BASIC_INFORMATION q; DWORD o, x, k = 0; BOOL r; int ro = ex() && shr_peb(h) && vqx(h, (void*)at, &q, sizeof q) && q.Type == MEM_MAPPED && (q.Protect & 0x32);
     if (ro && !shr_protect_in(h, (void*)at, n, PAGE_EXECUTE_READWRITE, &o)) return 0; r = WriteProcessMemory(h, (void*)at, s, n, &k); if (ro) { DWORD e = GetLastError(); shr_protect_in(h, (void*)at, n, o, &x); SetLastError(e); } if (done) *done = k; return r;
 }
+
+/* ---- level and protections: of another x64 program, and for a new one ---- */
+static int ours(HANDLE h) { SHARE r; DWORD k; return ReadProcessMemory(h, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && (r.build == r64_build || !r.build); }      /* (0: it has just been started; its rules are there already) */
+int shr_mit_of(HANDLE h, u32 *out) { DWORD k; return ours(h) && ReadProcessMemory(h, (void*)r64_mit, out, sizeof r64_mit, &k) && k == sizeof r64_mit; }
+u32 shr_il_of(HANDLE h) { u32 v; DWORD k; return ours(h) && ReadProcessMemory(h, (void*)&r64_il, &v, 4, &k) && k == 4 ? v : IL_MEDIUM; }
+void shr_rules(HANDLE child, u32 il, const u32 *mit) { SHARE r; DWORD k; if (!ReadProcessMemory(child, (void*)&r64_share, &r, sizeof r, &k) || r.magic != MAGIC || r.build) return; WriteProcessMemory(child, (void*)&r64_il, &il, 4, &k); if (mit) WriteProcessMemory(child, (void*)r64_mit, mit, sizeof r64_mit, &k); }

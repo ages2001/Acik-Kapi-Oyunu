@@ -10,7 +10,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
-typedef struct API { const char *name, *sig; void (*sys)(CPU *c); void *proc; int dll; char ret, num; } API;
+typedef struct API { const char *name, *sig; void (*sys)(CPU *c); void *proc; int dll; char ret, num; u8 chk; } API;
 extern API r64_api[]; extern const int r64_napi; extern const char *const r64_dlls[]; extern const u32 r64_build;
 
 /* one thread of the program */
@@ -21,6 +21,7 @@ typedef struct THR {
     u32 depth;                                                  /* calls from Windows back into the program */
     struct FRAME *frame;
     u64 start, param; u32 tlsn; int foreign; u32 calls;
+    u32 codeout;                                                /* it may make code where the process may not (r64mit.c) */
     u32 ctx;                                                    /* RUNCTX of the driver */
     struct HF *hooks; u32 ncw;                                   /* ncw: the window whose frame the program paints now (WM_NCPAINT ... in its procedure) */
     const API *api;                                             /* the call being done (trace, faults) */
@@ -70,9 +71,18 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v); int fmt(char *d, u
 u64 g64s(u32 v); u32 cb_make(u64 fn, int n); u64 cb_orig(u32 p); u32 wnd_call(u64 fn, u32 *a); int api_there(API *a); u32 hook_call(u64 fn, int id, u32 *a); u32 proc32(u64 fn); u64 proc64(u32 p);
 void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f, const u8 *s, u8 *d); void str_to64(const char *f, const u8 *s, u8 *d);
 u32 sd32(u64 a);
+/* r64mit.c: protections of the process; r64il.c: levels of integrity */
+#define IL_LOW 0x1000u
+#define IL_MEDIUM 0x2000u
+#define W16_(p) (*(const u16*)(p))
+#define W32_(p) (*(const u32*)(p))
+#define ERROR_INVALID_IMAGE_HASH_ 577
+extern u32 r64_mit_on; extern int r64_nx; extern u32 r64_seed; void mit_start(void); int mit_words(const u64 *w, int n, u32 *out); int mit_newcode(u32 prot); int mit_tocode(u32 at, u32 n, u32 prot); int mit_font(const WCHAR *w); int mit_image(const WCHAR *path, const u8 *hd); int mit_sys32(void); int mit_ktm(void); int mit_fsctl(u32 code); void mit_heap(const void *p); int mit_call(CPU *c, API *a); void mit_after(CPU *c, API *a, u64 h);
+u32 il_self(void); u32 il_token(HANDLE t); void il_made(HANDLE from, HANDLE t); int il_set(HANDLE t, const u8 *sid); u32 il_descr(u32 sd, u32 *d); u32 il_file(const WCHAR *p); int il_low(void); int il_path(const WCHAR *p, u32 access); int il_opened(HANDLE h, u32 access, u32 bits, const char *what); int il_newfile(const WCHAR *p); int il_before(CPU *c, API *a, u32 *was); void il_after(CPU *c, API *a, u32 was);
+int shr_mit_of(HANDLE h, u32 *out); u32 shr_il_of(HANDLE h); void shr_rules(HANDLE child, u32 il, const u32 *mit);
 /* r64shr.c: images in common */
 u32 shr_find(const WCHAR *path, HANDLE f, const u8 *hd, u32 size); u32 shr_new(void **at, u32 size); int shr_done(u32 sec, u32 base, u32 size, const WCHAR *path, HANDLE f, const u8 *hd); void shr_drop(u32 sec, u32 base);
-BOOL shr_protect(void *at, u32 n, u32 pr, DWORD *was); void shr_writable(void *at, u32 n); void shr_give(HANDLE child); void shr_take(void); void shr_start(u32 peb); int shr_until(HANDLE process, HANDLE thread, HANDLE tok); void shr_with(HANDLE process); void shr_nochild(HANDLE process); void sbx_nochild(void); int sbx_lacks(u32 k); void sys_VirtualAlloc(CPU *c); void sys_VirtualFree(CPU *c); u64 shr_peb(HANDLE process); BOOL shr_protect_in(HANDLE h, void *at, u32 n, u32 pr, DWORD *was); BOOL shr_write(HANDLE h, u32 at, const void *s, u32 n, u32 *done);
+BOOL shr_protect(void *at, u32 n, u32 pr, DWORD *was); void shr_writable(void *at, u32 n); void shr_give(HANDLE child); void shr_take(void); void shr_start(u32 peb); int shr_until(HANDLE process, HANDLE thread, HANDLE tok); void shr_with(HANDLE process); void shr_nochild(HANDLE process); void sbx_nochild(void); void sys_VirtualAlloc(CPU *c); void sys_VirtualFree(CPU *c); u64 shr_peb(HANDLE process); BOOL shr_protect_in(HANDLE h, void *at, u32 n, u32 pr, DWORD *was); BOOL shr_write(HANDLE h, u32 at, const void *s, u32 n, u32 *done);
 u32 pkey(u64 k); void job_closing(HANDLE h); int job_kills(HANDLE h); void drv_forget(u32 host, u32 n);
 u32 r64_ver(void); void mod_gone9(void); void *r64_high(u32 size, u32 type, u32 prot); void *r64_io(const char *n, void *own); void r64_fresh(const char *f); extern int r64_direct; int drv_start(void); int drv_service(int what); int long_mode(void); extern char r64_rex[]; int drv_run(CPU *c); void drv_stats(void); void drv_gone(u32 a);
 int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void big_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at, u32 h); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);

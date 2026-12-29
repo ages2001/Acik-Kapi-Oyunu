@@ -100,7 +100,7 @@ BOOL WINAPI QueryUnbiasedInterruptTime(PULONGLONG); EXP void WINAPI QueryUnbiase
 /* ==== what a new process gets beside its start information.  Known here: the list of handles it inherits, the jobs it is put
    into, whether it may start others (REX64.EXE, r64sbx.c).  All others - another
    parent, protections, consoles - are refused, as by the systems that do not know them ==== */
-u64 WINAPI RexNotEnforced(u32 what);
+u64 WINAPI RexMitigation(const void *w, u64 n);
 typedef struct { u64 attr, size; void *p; } PTA; typedef struct { u32 mark, n, max, x; PTA a[1]; } PTL;
 #undef InitializeProcThreadAttributeList
 #undef UpdateProcThreadAttribute
@@ -108,9 +108,10 @@ typedef struct { u64 attr, size; void *p; } PTA; typedef struct { u32 mark, n, m
 EXP BOOL WINAPI InitializeProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST l, DWORD n, DWORD f, PSIZE_T z) { u64 need = 16 + (u64)n * sizeof(PTA); PTL *p = (PTL*)l; if (!z || f || n > 64) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } if (!p || *z < need) { *z = need; SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } p->mark = 0x4C415450; p->n = 0; p->max = n; p->x = 0; return 1; }
 EXP BOOL WINAPI UpdateProcThreadAttribute(LPPROC_THREAD_ATTRIBUTE_LIST l, DWORD f, DWORD_PTR a, PVOID v, SIZE_T z, PVOID was, PSIZE_T rz)
 {
-    PTL *p = (PTL*)l; if (!p || p->mark != 0x4C415450 || f || was) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } if (a == 0x20007 || a == 0x20018) { if (RexNotEnforced(1)) return 1; SetLastError(ERROR_NOT_SUPPORTED); return 0; }
-    if (a != 0x20002 && a != 0x2000D && a != 0x2000E) { RexTrace("UpdateProcThreadAttribute: this one is refused", (u32)a); SetLastError(ERROR_NOT_SUPPORTED); return 0; }
-    if (!v || !z || (a == 0x2000E ? z != 4 && z != 8 : z & 7)) { SetLastError(ERROR_BAD_LENGTH); return 0; } if (p->n == p->max) { SetLastError(ERROR_GEN_FAILURE); return 0; } p->a[p->n].attr = a; p->a[p->n].size = z; p->a[p->n++].p = v; return 1;
+    PTL *p = (PTL*)l; if (!p || p->mark != 0x4C415450 || f || was) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } if (a == 0x20007) { if (!v || (z != 8 && z != 16)) { SetLastError(ERROR_BAD_LENGTH); return 0; } if (RexMitigation(v, z / 8)) { SetLastError(ERROR_INVALID_PARAMETER); return 0; } }
+    if (a == 0x2001A && v && z == 4 && (*(u32*)v & ~1u)) { SetLastError(ERROR_NOT_SUPPORTED); return 0; }      /* parts of the kernel: transactions only */
+    if (a != 0x20002 && a != 0x2000D && a != 0x2000E && a != 0x20007 && a != 0x2001A) { RexTrace("UpdateProcThreadAttribute: this one is refused", (u32)a); SetLastError(ERROR_NOT_SUPPORTED); return 0; }
+    if (!v || !z || (a == 0x2000E ? z != 4 && z != 8 : a == 0x2001A ? z != 4 : z & 7)) { SetLastError(ERROR_BAD_LENGTH); return 0; } if (p->n == p->max) { SetLastError(ERROR_GEN_FAILURE); return 0; } p->a[p->n].attr = a; p->a[p->n].size = z; p->a[p->n++].p = v; return 1;
 }
 EXP void WINAPI DeleteProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LIST l) { if (l) ((PTL*)l)->mark = 0; }
 /* ==== functions whose structures or arrays differ ==== */

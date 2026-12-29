@@ -217,6 +217,9 @@ static int fault(THR *t, CPU *c)                                /* 1: repaired, 
 /* REX64_PROF=1: every 10 seconds the trace names the 30 functions whose calls took most of the time since then */
 static struct PROF { u32 n, sum, max; } *prof;                  /* one for each function; time in 1024 counts of the processor's clock */
 static u32 clock10(void) { u32 a, d; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(d)); return a >> 10 | d << 22; }
+/* the interpreter asks before it goes on in memory it has not seen: may it run?  (The processor does that by itself, r64sys.c) */
+volatile u32 r64_xgen = 1; int r64_nx; u32 r64_seed;
+int r64_canrun(u32 at, u32 *lo, u32 *n) { MEMORY_BASIC_INFORMATION m; if (r64_ver() >> 31) { *lo = 0; *n = ~0u; return 1; } if (!VirtualQuery((void*)at, &m, sizeof m) || m.State != MEM_COMMIT || !(m.Protect & 0xF0)) return 0; *lo = (u32)m.BaseAddress; *n = m.RegionSize; return 1; }        /* (Windows 9x does not keep the difference) */
 static void run(THR *t, u64 *ret)
 {
     CPU *c = t->c; u32 n; API *a;
@@ -227,9 +230,15 @@ static void run(THR *t, u64 *ret)
             if (n == N_RETURN) { *ret = c->r[R10]; return; }
             if (n >= (u32)r64_napi) { trace("call number %x at %I?", n, c->rip); raise64(c, 0xC000001C, 0, 0, 0, 0); break; }
             a = &r64_api[n]; t->api = a; t->calls++;
-            { u32 t0 = prof ? clock10() : 0;
+            { u32 t0 = prof ? clock10() : 0, was = 0, e0 = 0; u64 h0 = c->r[RCX]; int strict = r64_mit_on >> 3 & 1;
+            if (r64_mit_on && mit_call(c, a)) goto done;
+            if (il_low() && il_before(c, a, &was)) goto done;
+            if (strict) { e0 = TEB64(t, 0x68, u32); TEB64(t, 0x68, u32) = 0; }
             if (a->sys) { if (r64_trace > 1) trace("%s(%I, %I, %I, %I)", a->name, c->r[RCX], c->r[RDX], c->r[R8], c->r[R9]); a->sys(c); if (r64_trace > 2) trace("  = %I", c->r[RAX]); }
             else generic(c, a);
+            if (was) il_after(c, a, was);
+            if (strict) { if (!TEB64(t, 0x68, u32)) TEB64(t, 0x68, u32) = e0; else mit_after(c, a, h0); }
+        done:;
             if (prof) { u32 d = clock10() - t0; prof[n].n++; prof[n].sum += d; if (d > prof[n].max) prof[n].max = d; } }
             break;
         case EV_FAULT:
@@ -428,7 +437,7 @@ void __cdecl r64_start(void)
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
-    if (!opt_flat) drv_start();
+    if (!opt_flat) drv_start(); if (!r64_direct) r64_nx = 1;        /* (the interpreter looks itself) */ mit_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     shr_take();
