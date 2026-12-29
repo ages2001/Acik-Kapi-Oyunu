@@ -86,9 +86,16 @@ static LONG __stdcall h_map(HANDLE s, HANDLE p, void **b, u32 z, u32 c, void *o,
 /* the whole piece an address is in goes or has come without NTDLL (r64usr.c: pictures) */
 int drv_marked(u32 a) { return a < hostend && r64_direct ? bits[a >> 21] >> (a >> 16 & 31) & 1 : 0; }
 void drv_gone(u32 a) { MEMORY_BASIC_INFORMATION m; if (r64_direct && a && VirtualQuery((void*)a, &m, sizeof m) && m.AllocationBase) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase)); }
+/* the function in NTDLL itself, from its own table: GetProcAddress may answer with REXSHIM's (NtAllocateVirtualMemory on NT 3.1), which calls this one in its turn */
+static u8 *ntcode(const char *name)
+{
+    u8 *b = (u8*)GetModuleHandleA("NTDLL.DLL"), *d = b + *(u32*)(b + 0x3C) + 24 + 96; u32 *x = (u32*)(b + *(u32*)d), i, r;
+    for (i = 0; i < x[6]; i++) if (!lstrcmpA((char*)b + ((u32*)(b + x[8]))[i], name)) { r = ((u32*)(b + x[7]))[((u16*)(b + x[9]))[i]]; return r - *(u32*)d < *(u32*)(d + 4) ? 0 : b + r; }
+    return 0;
+}
 static int hook(int i, const char *name, void *to)
 {
-    u8 *f = (u8*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), name); DWORD o; if (!f || f[0] != 0xB8) return 0;                  /* mov eax, service number: every NT for x86 */
+    u8 *f = ntcode(name); DWORD o; if (!f || f[0] != 0xB8) { trace("NTDLL!%s at %x begins with %x %x", name, f, f ? *(u32*)f : 0, f ? *(u32*)(f + 4) : 0); return 0; }                  /* mov eax, service number: every NT for x86 */
     xcpy(trp, f, 5); trp[5] = 0xE9; *(u32*)(trp + 6) = (u32)(f + 5) - (u32)(trp + 10); tramp[i] = (u32)trp; trp += 16;
     if (!VirtualProtect(f, 5, PAGE_EXECUTE_READWRITE, &o)) return 0;
     f[0] = 0xE9; *(u32*)(f + 1) = (u32)to - (u32)(f + 5); VirtualProtect(f, 5, o, &o); return 1;

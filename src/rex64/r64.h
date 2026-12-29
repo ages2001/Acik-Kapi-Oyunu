@@ -31,7 +31,7 @@ typedef struct FRAME { struct FRAME *up; u64 rsp; void *jb[5]; } FRAME;
 /* one module */
 typedef struct MOD {
     struct MOD *next; WCHAR path[MAX_PATH]; char name[64];      /* name: upper case, with .DLL */
-    u64 base; u32 host, size; u64 entry; int refs, own, inited, tlsidx, nothread, shared; u32 res32, tlsdir; u32 ldr;
+    u64 base; u32 host, size; u64 entry; int refs, own, inited, tlsidx, nothread, shared; u32 res32, tlsdir; u32 ldr; int data;      /* data: opened for its resources only */
 } MOD;
 extern MOD *r64_mods, *r64_main;
 extern THR *r64_thrs; extern CRITICAL_SECTION r64_cs;
