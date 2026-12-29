@@ -156,8 +156,46 @@ static void cxx229(const EXCEPTION_RECORD *r, const CONTEXT *c)
 #else
 static void cxx229(const EXCEPTION_RECORD *r, const CONTEXT *c) { (void)r; (void)c; }
 #endif
+#if defined(_M_IX86) || defined(__i386__)
+/* Windows NT 3.1 writes the addresses of the imported functions into a DLL without looking whether the page may be written; NT 3.5 and later
+ * make it writable for that moment.  The DLLs of .NET 5 and later (coreclr.dll loads those with machine code by LoadLibrary) have that table
+ * in .text, read only: error 1114, "Failed to initialize assembly ... mscorlib.dll".  Here the page becomes writable and NTDLL goes on.
+ * And their first code is a jump to MSCOREE.DLL's _CorDllMain, the older .NET: later Windows does not run it for such a DLL. */
+static int iat229(const EXCEPTION_RECORD *r, const CONTEXT *c)
+{
+    MEMORY_BASIC_INFORMATION m, e; BYTE *b, *q; const IMAGE_NT_HEADERS32 *h; DWORD a, va, old, off; const IMAGE_IMPORT_DESCRIPTOR *d; int i; static int is = -1;
+    if (r->ExceptionCode != 0xC0000005UL || r->NumberParameters < 2 || r->ExceptionInformation[0] != 1) return 0;
+    if (is < 0) is = LOWORD(GetVersion()) == 0x0A03 && !(GetVersion() & 0x80000000UL);
+    a = (DWORD)r->ExceptionInformation[1];
+    if (!is || a < 0x10000 || !VirtualQuery((LPCVOID)(ULONG_PTR)c->Eip, &e, sizeof e) || (HMODULE)e.AllocationBase != GetModuleHandleA("NTDLL.DLL")) return 0;
+    if (!VirtualQuery((LPCVOID)(ULONG_PTR)a, &m, sizeof m) || m.State != MEM_COMMIT || !m.AllocationBase || (m.Protect != PAGE_READONLY && m.Protect != PAGE_EXECUTE && m.Protect != PAGE_EXECUTE_READ)) return 0;
+    b = (BYTE *)m.AllocationBase;
+    if (IsBadReadPtr(b, 0x400) || b[0] != 'M' || b[1] != 'Z' || *(DWORD *)(b + 0x3C) > 0x300) return 0;
+    h = (const IMAGE_NT_HEADERS32 *)(b + *(DWORD *)(b + 0x3C)); off = a - (DWORD)(ULONG_PTR)b;
+    if (h->Signature != IMAGE_NT_SIGNATURE || off >= h->OptionalHeader.SizeOfImage || (va = h->OptionalHeader.DataDirectory[1].VirtualAddress) == 0) return 0;
+    for (i = 0, d = (const IMAGE_IMPORT_DESCRIPTOR *)(b + va); i < 300 && !IsBadReadPtr(d, sizeof *d) && d->Name; i++, d++) {
+        const DWORD *t = (const DWORD *)(b + d->FirstThunk), *l = d->OriginalFirstThunk ? (const DWORD *)(b + d->OriginalFirstThunk) : t; DWORD n = 0;
+        if (off < d->FirstThunk || off - d->FirstThunk > 0x40000) continue;
+        while (!IsBadReadPtr(l + n, 4) && l[n]) n++;
+        if (off - d->FirstThunk >= n * 4) continue;
+        if (!VirtualProtect((LPVOID)t, n * 4, PAGE_EXECUTE_WRITECOPY, &old) && !VirtualProtect((LPVOID)t, n * 4, PAGE_WRITECOPY, &old) && !VirtualProtect((LPVOID)t, n * 4, PAGE_READWRITE, &old)) return 0;
+        va = h->OptionalHeader.AddressOfEntryPoint;
+        if (h->OptionalHeader.NumberOfRvaAndSizes > 14 && h->OptionalHeader.DataDirectory[14].VirtualAddress && (h->FileHeader.Characteristics & IMAGE_FILE_DLL) && va && GetModuleHandleA("CORECLR.DLL")) {
+            q = b + va;
+            if (!IsBadReadPtr(q, 6) && q[0] == 0xFF && q[1] == 0x25 && (VirtualProtect(q, 6, PAGE_EXECUTE_WRITECOPY, &old) || VirtualProtect(q, 6, PAGE_WRITECOPY, &old))) { static const BYTE yes[] = { 0xB0, 0x01, 0xC2, 0x0C, 0x00, 0x90 }; CopyMemory(q, yes, 6); }      /* mov al,1; ret 12 */
+        }
+        rexsh_trace("import table on a read-only page: writable now", NULL, a, (DWORD)(ULONG_PTR)b);
+        return 1;
+    }
+    return 0;
+}
+#endif
 static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
+#if defined(_M_IX86) || defined(__i386__)
+    if (iat229(r, c)) return 1;
+#endif
+    {
     EXCEPTION_POINTERS p; BYTE ok; static LONG n;
     if (n < 200) { char t[64]; n++; wsprintfA(t, "at %08lx, info %lx %lx", (DWORD)(ULONG_PTR)r->ExceptionAddress, r->NumberParameters ? (DWORD)r->ExceptionInformation[0] : 0, r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0); rexsh_trace("exception", t, r->ExceptionCode, c->Esp); }
     if (n < 200) { static LONG in; if (InterlockedIncrement(&in) == 1) cxx229(r, c); InterlockedDecrement(&in); }      /* (a fault in the look round is not looked round for) */
@@ -165,6 +203,7 @@ static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c)
     ok = (BYTE)(ask229(0, &p) || g_dp229(r, c));
     if (ok) ask229(1, &p);
     return ok;
+    }
 }
 static int hook229(void)                                                              /* (inside the lock) */
 {
@@ -192,7 +231,8 @@ void rexsh_xmm_init(void)
 {
 #if !defined(_WIN64)
     DWORD v = GetVersion();
-    if (nine229() || LOBYTE(LOWORD(v)) > 4 || !(cpu229() & 0x02000000UL)) return;
+    if (nine229() || LOBYTE(LOWORD(v)) > 4) return;
+    if (!(cpu229() & 0x02000000UL)) { if (LOWORD(v) == 0x0A03) { lock229(); hook229(); unlock229(); } return; }      /* (NT 3.1: for iat229) */
     g_xmm229 = -1; lock229(); if (!hook229()) g_xmm229 = 0; unlock229();
 #endif
 }

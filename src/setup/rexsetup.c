@@ -606,11 +606,29 @@ static void setup_mark(const char *instdir, int on)
     if (h == INVALID_HANDLE_VALUE) return;
     WriteFile(h, "RetroExtender's Setup did not come to its end. Please start it again.\r\n", 71, &n, NULL); FlushFileBuffers(h); CloseHandle(h);
 }
+/* when a driver file was built (its header says so); 0: cannot be told */
+static DWORD built_at(const char *f)
+{
+    BYTE b[1024]; DWORD n = 0, pe, r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 12 <= n && *(DWORD *)(b + pe) == IMAGE_NT_SIGNATURE) r = *(DWORD *)(b + pe + 8);
+    CloseHandle(h); return r;
+}
+/* an older FATWIN in the place of Fastfat.sys gets the one of this package: before 29 December 2026 it did not notice another floppy disk */
+static int fatwin_old(const char *newer)
+{
+    char f[MAX_PATH]; DWORD a, b;
+    if (!fat_ours("fastfat.sys")) return 0;
+    GetSystemDirectoryA(f, MAX_PATH - 40); lstrcatA(f, "\\drivers\\fastfat.sys");
+    a = built_at(f); b = built_at(newer);
+    return a && b && a < b;
+}
 static int fatwin_step(const char *srcdir, const char *name, int consent)
 {
     char dir[MAX_PATH], exe[MAX_PATH], sys[MAX_PATH], cmd[MAX_PATH + 8], q[1400];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 1;
-    if (fatwin_there()) return FW_HAVE;
+    rex_path_join(srcdir, "FATWIN\\FATWIN.SYS", sys, MAX_PATH);
+    if (fatwin_there()) { if (!fatwin_old(sys)) return FW_HAVE; consent = 1; }
     if (!fat_drive()) return FW_NONE;
     rex_path_join(srcdir, "FATWIN", dir, MAX_PATH);
     rex_path_join(dir, "FATINST.EXE", exe, MAX_PATH);
