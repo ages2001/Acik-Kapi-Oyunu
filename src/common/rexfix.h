@@ -125,6 +125,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "CopyFileExW", FX_NT4 | FX_SFP }, { "CopyFileExA", FX_NT4 | FX_SFP }, { "RegSetValueExW", FX_NT4 | FX_SFP }, { "RegSetValueExA", FX_NT4 | FX_SFP }, { "VerInstallFileA", FX_9X | FX_ALLNT }, { "VerInstallFileW", FX_ALLNT },
     { "LZOpenFileA", FX_9X | FX_ALLNT }, { "LZOpenFileW", FX_ALLNT }, { "LZClose", FX_9X | FX_ALLNT },
     { "SetupDefaultQueueCallback", FX_9X | FX_NT4 | FX_SFP }, { "SetupDefaultQueueCallbackA", FX_9X | FX_NT4 | FX_SFP }, { "SetupDefaultQueueCallbackW", FX_9X | FX_NT4 | FX_SFP },
+    /* the system's title bar over that of a window that draws its own (shimapi80.c; NT 3.x: rexhost.h; the W form of 9x: REXUNI) */
+    { "DefWindowProcW", FX_NT4 | FX_SFP }, { "DefWindowProcA", FX_NT4 | FX_SFP | FX_9X },
     /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
     /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */
