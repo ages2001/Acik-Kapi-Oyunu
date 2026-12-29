@@ -1294,6 +1294,8 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 30: named pipes on Windows 9x */
     "CreateNamedPipeA", "DisconnectNamedPipe", "PeekNamedPipe", "WaitNamedPipeA", "SetNamedPipeHandleState", "GetNamedPipeHandleStateA", "GetNamedPipeInfo",
     "TransactNamedPipe", "CallNamedPipeA", "FlushFileBuffers", "GetFileType", "GetOverlappedResult", "GetNamedPipeClientProcessId", "GetNamedPipeServerProcessId",
+    /* batch 455: descriptions of the shell's properties */
+    "PSGetPropertyDescription", "PSGetPropertyDescriptionByName", "PSGetPropertyDescriptionListFromString"
 };
 #define REX_SHIM_API_COUNT (int)(sizeof(REX_SHIM_APIS)/sizeof(REX_SHIM_APIS[0]))
 

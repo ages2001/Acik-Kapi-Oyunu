@@ -29,6 +29,10 @@ Consortium; its initial development was done by ages2001.
   and so six addresses into the kernel's memory behind it. Whether, when and where Windows stopped depended on what lay there; it looked
   like the fault of another driver, WINVBE for example. Found by ages2001. The size the system gives is used now.
 - **FATWIN (NT 3.1): a changed floppy disk is noticed.** Setup renews an older FATWIN.
+- **Store programs**: title bars inside a program's own window ("glass": Notepad of Windows 11), the DLLs of a package's frameworks for
+  programs in a folder of it, descriptions of properties (PSGetPropertyDescription..., "Save as" of Notepad opens).
+- x64 programs on Windows 98: Setup installs REX64 there; a trial driver (REX64.VXD) with REX64_VXD=1.
+- Office 2007's set-up on plain Windows 2000 SP4: MSXML got no CreateUri ("a required file is either corrupted or not available").
 - **.NET 5 and later on NT 3.1**: DLLs with their import table on a read-only page load (.NET 11 "Failed to initialize assembly").
 - **Uninstalling RetroExtender** (NT 3.x): its drivers REXK.SYS and WINSIMD.SYS go as well, and on NT 3.1 it asks whether the FAT
   driver of Windows comes back in the place of FATWIN. A new installation right after it, without a restart, stays complete.

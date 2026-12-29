@@ -1231,6 +1231,25 @@ static void *const g_cust243[] = {
 };
 static void *const g_wind243[] = { (void *)ow_QI, (void *)ow_AddRef, (void *)ow_Release, (void *)ow_GetWindow, (void *)ow_ContextSensitiveHelp };
 
+#if defined(_M_IX86) || defined(__i386__)
+/* REX_TRACE: each method that is called, by its place in the table */
+static void __cdecl said243(int slot) { DWORD e = GetLastError(); rexsh_trace("the file dialog: method", "", (DWORD)slot, 0); SetLastError(e); }
+static void *const *told243(void *const *v, int n)
+{
+    static void **made[2]; static int k; void **t; BYTE *c; int i; char x[4]; DWORD old;
+    if (!GetEnvironmentVariableA("REX_TRACE", x, sizeof x) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) return v;
+    for (i = 0; i < k; i++) if (made[i][-1] == (void *)v) return made[i];
+    if (k == 2 || (t = (void **)VirtualAlloc(NULL, 4096, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) == NULL) return v;
+    c = (BYTE *)(t + n + 1); *t++ = (void *)v;
+    for (i = 0; i < n; i++, c += 20) {             /* pushad; push i; call said243; add esp, 4; popad; jmp the method */
+        t[i] = i < 3 ? v[i] : (void *)c; c[0] = 0x60; c[1] = 0x6A; c[2] = (BYTE)i; c[3] = 0xE8; *(DWORD *)(c + 4) = (DWORD)(ULONG_PTR)said243 - (DWORD)(ULONG_PTR)(c + 8);
+        c[8] = 0x83; c[9] = 0xC4; c[10] = 4; c[11] = 0x61; c[12] = 0xE9; *(DWORD *)(c + 13) = (DWORD)(ULONG_PTR)v[i] - (DWORD)(ULONG_PTR)(c + 17);
+    }
+    VirtualProtect(t - 1, 4096, PAGE_EXECUTE_READWRITE, &old); made[k++] = t; return t;
+}
+#else
+#define told243(v, n) (v)
+#endif
 HRESULT rexsh_filedlg_create(const GUID *clsid, const GUID *iid, void **out)       /* shimapi16.c's list of classes */
 {
     FD243 *t; HRESULT hr; int save;
@@ -1239,7 +1258,7 @@ HRESULT rexsh_filedlg_create(const GUID *clsid, const GUID *iid, void **out)    
     else return H_NOCLASS;
     t = (FD243 *)mem243(sizeof *t);
     if (!t) return H_OOM;
-    t->v = save ? g_save243 : g_open243; t->vc = g_cust243; t->vw = g_wind243; t->ref = 1; t->save = save; t->group = -1;
+    t->v = save ? told243(g_save243, (int)(sizeof g_save243 / sizeof g_save243[0])) : told243(g_open243, (int)(sizeof g_open243 / sizeof g_open243[0])); t->vc = g_cust243; t->vw = g_wind243; t->ref = 1; t->save = save; t->group = -1;
     t->opts = save ? O_OVERWRITE | O_NOREADONLY | O_PATHEXIST | O_NOCHDIR : O_PATHEXIST | O_FILEEXIST | O_NOCHDIR;                /* the documented defaults */
     hr = fd_QI(t, iid, out);
     rexsh_trace("a file dialog of Vista's kind is made", save ? "(save)" : "(open)", (DWORD)hr, iid->Data1);

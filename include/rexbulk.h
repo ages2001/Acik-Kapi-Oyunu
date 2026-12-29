@@ -860,7 +860,6 @@ static const char *const REX_BULK_APIS[] = {
     "PSEnumeratePropertyDescriptions", "PSFormatForDisplay", "PSFormatForDisplayAlloc",
     "PSFormatPropertyValue", "PSGetImageReferenceForValue", "PSGetItemPropertyHandler",
     "PSGetItemPropertyHandlerWithCreateObject", "PSGetNamedPropertyFromPropertyStorage",
-    "PSGetPropertyDescription", "PSGetPropertyDescriptionByName", "PSGetPropertyDescriptionListFromString",
     "PSGetPropertyFromPropertyStorage", "PSGetPropertySystem", "PSGetPropertyValue",
     "PSLookupPropertyHandlerCLSID", "PSPropertyBag_Delete", "PSPropertyBag_ReadBOOL",
     "PSPropertyBag_ReadBSTR", "PSPropertyBag_ReadDWORD", "PSPropertyBag_ReadGUID", "PSPropertyBag_ReadInt",
