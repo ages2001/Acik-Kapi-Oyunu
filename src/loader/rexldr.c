@@ -348,8 +348,9 @@ static int fwd_lacks(const char *fwd, void *ctx)
  * Explorer's process list had no icons; its GetWindowSubclass writes the
  * reference data through the pointer given, also when that is NULL - "is it
  * subclassed?" - and Notepad++'s Plugins Admin ended there; ImageList_Create:
- * lists of a 16-colour display's depth, shimapi11.c) */
-static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Create", "GetWindowSubclass", "#411", NULL };
+ * lists of a 16-colour display's depth, shimapi11.c; ImageList_Add and
+ * AddMasked: a bitmap still selected into a DC, shimapi104.c) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Create", "ImageList_Add", "ImageList_AddMasked", "GetWindowSubclass", "#411", NULL };
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;
@@ -1066,12 +1067,24 @@ static int rosrt_local(const char *file, const char *dir, const char *rini, char
     free(im);
     return n;
 }
+/* "RXCOMCTL.DLL", the name a prepared file has for the runtime's COMCTL32.DLL: that name */
+static const char *rx_key(const char *q, const char *rini)
+{
+    static char keys[4096]; const char *k; int i;
+    if (rexl_strnicmp(q, "RX", 2) || lstrlenA(q) > 12 || ini_has("copy", q, rini)) return q;
+    if (!keys[0]) GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini);
+    for (k = keys; *k; k += lstrlenA(k) + 1) {
+        for (i = 0; i < 6 && k[i] && k[i] != '.' && (k[i] | 32) == (q[2 + i] | 32); i++) ;
+        if (i && (i == 6 || !k[i] || k[i] == '.') && q[2 + i] == '.') return k;
+    }
+    return q;
+}
 static int rosrt_need(const char *file, const char *dir, const char *rdir, const char *rini, char (*set)[40])
 {
     int n = 0, i; char *im, *q, f[MAX_PATH];
     if (g_rt_want[0]) { rex_strlcpy(set[n++], g_rt_want, 40); file = NULL; }
     im = file ? rexpe_import_dlls(file) : NULL;
-    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, q, rini);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, rx_key(q, rini), rini);
     free(im);
     if (file && rexpe_is_dll(file) == 0) n = rosrt_local(file, dir, rini, set, n, 0);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
@@ -1426,6 +1439,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                         FlushFileBuffers(t);
                         CloseHandle(t);
                     }
+                    to_disk(d);                            /* (that flush is of a handle nothing was written with.  Measured on NT 3.1 with FATWIN: Total
+                                                            * Commander, just prepared, "failed to initialize properly (0xc0000005)"; at the next start right) */
                 }
             }
             for (ik = 0; ik < nown; ik++) {                                /* the program's own under their other names */
@@ -1440,6 +1455,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 {
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL); SYSTEMTIME st; FILETIME ft;
                     if (t != INVALID_HANDLE_VALUE) { GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); CloseHandle(t); }
+                    to_disk(d);
                 }
             }
             g_nrset = 0;
@@ -2286,6 +2302,7 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
             SYSTEMTIME st; FILETIME ft;
             GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); FlushFileBuffers(t); CloseHandle(t);
         }
+        to_disk(d);
     }
     deploy(instdir, dir, "REXSHIM.DLL");
     deploy(instdir, dir, "REXCORE.DLL");
@@ -2747,7 +2764,9 @@ static int prep_locked(const char *instdir, const char *arg)
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
         if (is9x) deploy(instdir, dir, "REXUNI.DLL");
-        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, NULL);   /* (copies of an older REX are renewed) */
+        /* (copies of an older REX are renewed.  A prepared program that was copied to another folder, without _REX and the DLLs, gets them
+         * anew: measured on NT 3.1, "ole32.dll could not be found") */
+        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, GetFileAttributesA(backup) == 0xFFFFFFFF ? path : NULL);
         prep_deps(instdir, path, path, dir);     /* (a preparation that was cut short is completed) */
         return 1;
     }

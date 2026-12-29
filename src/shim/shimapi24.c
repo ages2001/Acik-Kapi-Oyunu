@@ -380,11 +380,19 @@ REXAPI BOOL WINAPI rex_LockFileEx(HANDLE h, DWORD fl, DWORD res, DWORD lo, DWORD
     if (!r) rexsh_trace("LockFileEx", (fl & LOCKFILE_EXCLUSIVE_LOCK) ? "exclusive" : "shared", ov ? ov->Offset : 0, lo);
     return r;
 }
+/* "The whole file" (Rust's File::lock and others: FFFFFFFFh:FFFFFFFFh bytes) is error 87 to Windows 9x, whose files end at
+ * 4 GB: Firefox 162's crash reporter gave up on it.  All up to 2 GB is locked then, where every other lock of such a
+ * file is taken too (FAR24 turns the two halves round) */
+static void whole24(DWORD off, DWORD *lo, DWORD *hi)
+{
+    DWORD at = off & 0x7FFFFFFFUL;
+    if (*hi || *lo > 0x7FFFFFFFUL - at) { *hi = 0; *lo = 0x7FFFFFFFUL - at; if (!*lo) *lo = 1; }
+}
 static BOOL lock9x24(HANDLE h, DWORD fl, DWORD lo, DWORD hi, LPOVERLAPPED ov)
 {
     DWORD olo, ohi; int i, tries;
     if (!ov) return fail24(ERROR_INVALID_PARAMETER);
-    olo = ov->Offset; ohi = ov->OffsetHigh;
+    olo = ov->Offset; ohi = ov->OffsetHigh; whole24(olo, &lo, &hi);
     if (!(fl & LOCKFILE_EXCLUSIVE_LOCK) && !hi && lo > 1) {
         static DWORD seed;
         shl24();
@@ -418,7 +426,7 @@ REXAPI BOOL WINAPI rex_UnlockFileEx(HANDLE h, DWORD res, DWORD lo, DWORD hi, LPO
     int i; DWORD b = 0; BOOL shared = FALSE;
     if (host) return host(h, res, lo, hi, ov);
     if (!ov) return fail24(ERROR_INVALID_PARAMETER);
-    shl24();
+    whole24(ov->Offset, &lo, &hi); shl24();
     EnterCriticalSection(&g_shlcs);
     for (i = 0; i < 64; i++)
         if (g_shl[i].h == h && g_shl[i].lo == ov->Offset && g_shl[i].hi == ov->OffsetHigh && g_shl[i].len == lo) {

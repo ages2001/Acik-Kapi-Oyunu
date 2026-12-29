@@ -36,6 +36,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rexknm.h"
+#include "../common/rexfresh.h"
 
 void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* rexldr.c */
 
@@ -536,6 +537,7 @@ static int rexk_running(const char *instdir)
             if (h2 == INVALID_HANDLE_VALUE) { rexsys_trace("REXK.SYS copy failed", dst, GetLastError(), 0); return 0; }
             rexk_swap(src, dst);
         }
+        if (LOBYTE(LOWORD(GetVersion())) < 4) rexfr_to_disk(dst);     /* (NT 3.1 makes a driver's image from the disk: zeros in REX64.SYS once, STOP 1E) */
     }
     {   /* the device class key drivers built with the WDK's IoCreateDeviceSecure
          * (wdmsec.lib) open; Windows NT 3.x has none - an empty key, as NT 4.0 has */

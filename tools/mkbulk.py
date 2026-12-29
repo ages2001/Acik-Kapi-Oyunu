@@ -132,6 +132,7 @@ SKIP_TYPES = {"void", "VOID", "ULONGLONG", "LONGLONG", "DWORD64", "ULONG64", "LO
               "float", "LARGE_INTEGER", "ULARGE_INTEGER", "TRACEHANDLE", "__int64", "unsigned __int64",
               "long long", "unsigned long long", "INT64", "UINT64", "FLOAT", "DATE", "CY"}
 TYPED = {
+    "PDH_STATUS": ("DWORD", "0xC0000BD3UL /* PDH_NOT_IMPLEMENTED */", False),      # (not a pointer: NULL would be ERROR_SUCCESS)
     "WINBOOL": ("BOOL", "FALSE", True), "BOOL": ("BOOL", "FALSE", True), "BOOLEAN": ("BOOLEAN", "FALSE", True),
     "HRESULT": ("HRESULT", "(HRESULT)0x80004001L /* E_NOTIMPL */", False),
     "NTSTATUS": ("LONG", "(LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */", False),

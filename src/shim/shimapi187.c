@@ -31,6 +31,7 @@
 
 #define REXAPI
 int rexsh_font_has(HDC dc, WCHAR c);                             /* shimapi18.c */
+#define TYPO187(c) ((c) >= 0x2010 && (c) <= 0x2026)
 #define SUSPECT187(c) ((c) >= 0x100 || ((c) >= 0x80 && (c) < 0xA0))
 
 static int nt3_187(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; } return is; }
@@ -90,7 +91,7 @@ static int kind187(HWND h)
     return (st & WS_CAPTION) == WS_CAPTION ? 2 : 0;
 }
 /* the text the system can show, from HeapAlloc; NULL: as given */
-static WCHAR *fix187(HWND h, const WCHAR *in)
+static WCHAR *fixn187(HWND h, const WCHAR *in, int young)       /* young: the window has just been made */
 {
     int i, k, n, o = 0, grow = 0, changed = 0; WCHAR *out; HDC dc; HGDIOBJ f = NULL, old;
     if (!nt3_187() || !h || !in || !((ULONG_PTR)in >> 16)) return NULL;
@@ -100,11 +101,14 @@ static WCHAR *fix187(HWND h, const WCHAR *in)
     if (!out) return NULL;
     dc = GetDC(h);
     if (k == 1) f = (HGDIOBJ)SendMessageA(h, WM_GETFONT, 0, 0);
+    /* on NT 4.0 most programs hand a font over after this, often one with every letter: only the dots, dashes
+     * and quotation marks then, which read the same in any font */
+    young = young && !f && LOBYTE(LOWORD(GetVersion())) == 4;
     if (!f) f = GetStockObject(SYSTEM_FONT);
     old = SelectObject(dc, f);
     for (i = 0; i < n; i++) {
         const char *s;
-        if (SUSPECT187(in[i]) && (s = near187(in[i])) != NULL && !rexsh_font_has(dc, in[i])) { while (*s) out[o++] = (WCHAR)(BYTE)*s++; changed = 1; }
+        if (SUSPECT187(in[i]) && (!young || TYPO187(in[i])) && (s = near187(in[i])) != NULL && !rexsh_font_has(dc, in[i])) { while (*s) out[o++] = (WCHAR)(BYTE)*s++; changed = 1; }
         else out[o++] = in[i];
     }
     out[o] = 0;
@@ -112,6 +116,35 @@ static WCHAR *fix187(HWND h, const WCHAR *in)
     ReleaseDC(h, dc);
     if (!changed) { HeapFree(GetProcessHeap(), 0, out); return NULL; }
     return out;
+}
+static WCHAR *fix187(HWND h, const WCHAR *in) { return fixn187(h, in, 0); }
+/* the text of a menu item with the dots, dashes and quotation marks its font has; IN: as given.  (A menu on NT 3.x and
+ * 4.0 is drawn with MS Sans Serif, which has none: "Save as|") */
+const WCHAR *rexsh_menutext(const WCHAR *in, WCHAR *out, int cap)
+{
+    static signed char have[0x20]; int i, o = 0, hit = 0, k;
+    if (!nt3_187() || !in || !((ULONG_PTR)in >> 16)) return in;
+    for (i = 0; in[i]; i++) if (TYPO187(in[i])) hit = 1;
+    if (!hit || i + 1 >= cap) return in;
+    for (hit = i = 0; in[i]; i++) {
+        const char *s = NULL;
+        if (TYPO187(in[i]) && (s = near187(in[i])) != NULL) {
+            if (!have[k = in[i] - 0x2010]) {
+                NONCLIENTMETRICSA m; HFONT f = NULL; HDC dc = GetDC(NULL); HGDIOBJ old;
+                m.cbSize = sizeof m; if (SystemParametersInfoA(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0)) f = CreateFontIndirectA(&m.lfMenuFont);
+                old = SelectObject(dc, f ? (HGDIOBJ)f : GetStockObject(SYSTEM_FONT));
+                have[k] = (signed char)(rexsh_font_has(dc, in[i]) ? 1 : -1);
+                if (old) SelectObject(dc, old);
+                if (f) DeleteObject(f);
+                ReleaseDC(NULL, dc);
+            }
+            if (have[k] > 0) s = NULL;
+        }
+        if (o + 4 >= cap) return in;
+        if (s) { while (*s) out[o++] = (WCHAR)(BYTE)*s++; hit = 1; } else out[o++] = in[i];
+    }
+    out[o] = 0;
+    return hit ? out : in;
 }
 static WCHAR *fixa187(HWND h, const char *in)
 {
@@ -143,7 +176,7 @@ void rexsh_textfix(HWND h)
     if (!nt3_187() || !h || !kind187(h)) return;
     n = GetWindowTextW(h, b, 600);
     if (n <= 0 || n >= 599) return;
-    t = fix187(h, b);
+    t = fixn187(h, b, 1);
     if (!t) return;
     SetWindowTextW(h, t);
     HeapFree(GetProcessHeap(), 0, t);

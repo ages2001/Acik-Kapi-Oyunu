@@ -1517,7 +1517,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
     if (patchone[0]) pages = 0;
-    if (pages) {                                      /* there already?  the folder it was put in, or would be put in */
+    if (pages || (!patchone[0] && !instdir[0])) {     /* there already?  the folder it was put in, or would be put in (without pages: put over it) */
         char d[MAX_PATH], t[96]; int r; HKEY k; DWORD cb = sizeof d, ty = 0;
         rex_strlcpy(d, instdir, MAX_PATH);
         if (!d[0]) {
@@ -1530,9 +1530,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (!d[0]) was_put(appId, d);
         if (!d[0]) { GetWindowsDirectoryA(d, MAX_PATH); wsprintfA(d + 3, "REXAPPS\\%s", appId); }
         wsprintfA(t, "%.70s - Setup", name);
-        r = GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
+        r = pages && GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
         if (r != 1) { wiz_close(); rex_ini_free(pkg); return r ? 0 : 8; }
-        {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH); if (GetFileAttributesA(lg) != 0xFFFFFFFFUL) { there = wiz.w != NULL; if (!instdir[0]) rex_strlcpy(instdir, d, MAX_PATH); } }
+        {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH); if (GetFileAttributesA(lg) != 0xFFFFFFFFUL) { there = pages && wiz.w != NULL; if (!instdir[0]) rex_strlcpy(instdir, d, MAX_PATH); } }
     }
 again:
     if (pages && !pg_first(srcdir, name, ver, back | there)) { wiz_close(); rex_ini_free(pkg); return 8; }
@@ -1563,6 +1563,16 @@ again:
         if (!go) { wiz_close(); rex_ini_free(pkg); return 8; }
         wsprintfA(buf, "%.80s is being installed. This takes some minutes on a slow computer.", name);
         if (wiz.w) wiz_progress("Installing", buf);
+    }
+    else if (!patchone[0]) {     /* without pages: the same drive as with them, and an end before the first file when there is no room */
+        unsigned long need; char r[4];
+        g_work = 0; g_npe = 0; count_tree(srcdir); need = (unsigned long)g_work; need += need / 3 + 2048;
+        if (usual) room_elsewhere(instdir, need, longnames);
+        r[0] = instdir[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
+        if (instdir[1] == ':' && GetFileAttributesA(instdir) == 0xFFFFFFFF && free_kb(r) && free_kb(r) < need) {
+            wsprintfA(buf, "%.80s needs %lu MB on drive %c:, and there are %lu MB.\n\nMake room there, or name another folder: REXSETUP REXPKG.INI d:\\folder", name, need / 1024 + 1, instdir[0], free_kb(r) / 1024);
+            err(buf); rex_ini_free(pkg); return 7;
+        }
     }
     if (longnames && vol_maxname(instdir) < 255) {
         if (fw == FW_NEW || fw == FW_HAVE) {
@@ -1623,9 +1633,20 @@ again:
         stage("Copying files.", g_work);
         copy_tree2(srcdir, instdir, inplace);
         if (g_cancel) {
+            char part2[MAX_PATH];
             wsprintfA(buf, "%s is not completely installed. Start this Setup again when the file is no longer in use.", name);
-            err(buf);
             close_log(logpath);
+            rex_path_join(srcdir, "REXUNINS.EXE", part2, MAX_PATH);
+            if (g_silent || g_oldlog || GetFileAttributesA(part2) == 0xFFFFFFFF) err(buf);
+            else {                                       /* a first installation that stopped on its way: nothing stays, if that is wanted */
+                wsprintfA(buf, "%.80s is not completely installed. You can start this Setup again when there is room, or when the file is no longer in use.\n\nRemove what was copied so far?", name);
+                rexg_end();
+                if (MessageBoxA(wiz.w, buf, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    static char cl[3 * MAX_PATH]; STARTUPINFOA si; PROCESS_INFORMATION pi;
+                    wsprintfA(cl, "\"%s\" \"%s\" /S", part2, logpath); ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+                    if (CreateProcessA(part2, cl, NULL, NULL, FALSE, 0, NULL, srcdir, &si, &pi)) { WaitForSingleObject(pi.hProcess, INFINITE); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+                }
+            }
             rex_ini_free(pkg);
             return 7;
         }
