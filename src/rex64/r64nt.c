@@ -118,7 +118,37 @@ SYS(NtQueryVirtualMemory)                                       /* (process, add
     trace("NtQueryVirtualMemory: class %d refused", cls); RETS(BADCLASS);
 }
 
+/* ---- the registry ----  (its answers, KEY_..._INFORMATION, have no pointers: the same in both worlds) */
+static US32 *us_in(u64 a, US32 *u) { u8 *q = (u8*)h32(a); if (!a) return 0; u->n = *(u16*)q; u->max = *(u16*)(q + 2); u->p = (WCHAR*)h32(*(u64*)(q + 8)); return u; }
+#define VIEW 0x300                                              /* KEY_WOW64_64KEY, _32KEY: this Windows has one registry */
+SYS(NtOpenKey) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtOpenKey", HANDLE*, u32, void*); r = f(&h, STK(1) & ~VIEW, oa(ARG(c, 2), &o, &u)); hout(ARG(c, 0), h, r); RETS(r); }
+SYS(NtOpenKeyEx) { OA32 o; US32 u; HANDLE h = 0; LONG r; NT(f, "NtOpenKey", HANDLE*, u32, void*); if (STK(3) & ~0xCu) { RETS(0xC000000Du); return; } r = f(&h, STK(1) & ~VIEW, oa(ARG(c, 2), &o, &u)); hout(ARG(c, 0), h, r); RETS(r); }       /* (8: a link itself, 4: with the right to back up) */
+SYS(NtCreateKey) { OA32 o; US32 u, v; HANDLE h = 0; LONG r; NT(f, "NtCreateKey", HANDLE*, u32, void*, u32, void*, u32, u32*); r = f(&h, STK(1) & ~VIEW, oa(ARG(c, 2), &o, &u), 0, us_in(ARG(c, 4), &v), STK(5), PA(u32, 6)); hout(ARG(c, 0), h, r); RETS(r); }
+SYS(NtDeleteKey) { NT(f, "NtDeleteKey", HANDLE); RETS(f(HD(0))); }
+SYS(NtFlushKey) { NT(f, "NtFlushKey", HANDLE); RETS(f(HD(0))); }
+SYS(NtDeleteValueKey) { US32 u; NT(f, "NtDeleteValueKey", HANDLE, void*); RETS(f(HD(0), us_in(ARG(c, 1), &u))); }
+SYS(NtSetValueKey) { US32 u; NT(f, "NtSetValueKey", HANDLE, void*, u32, u32, void*, u32); RETS(f(HD(0), us_in(ARG(c, 1), &u), 0, STK(3), PA(void, 4), STK(5))); }
+SYS(NtQueryValueKey) { US32 u; NT(f, "NtQueryValueKey", HANDLE, void*, u32, void*, u32, u32*); RETS(f(HD(0), us_in(ARG(c, 1), &u), STK(2), PA(void, 3), STK(4), PA(u32, 5))); }
+SYS(NtQueryKey) { NT(f, "NtQueryKey", HANDLE, u32, void*, u32, u32*); if (STK(1) > 4) { RETS(BADCLASS); return; } RETS(f(HD(0), STK(1), PA(void, 2), STK(3), PA(u32, 4))); }
+SYS(NtEnumerateKey) { NT(f, "NtEnumerateKey", HANDLE, u32, u32, void*, u32, u32*); if (STK(2) > 4) { RETS(BADCLASS); return; } RETS(f(HD(0), STK(1), STK(2), PA(void, 3), STK(4), PA(u32, 5))); }
+SYS(NtEnumerateValueKey) { NT(f, "NtEnumerateValueKey", HANDLE, u32, u32, void*, u32, u32*); RETS(f(HD(0), STK(1), STK(2), PA(void, 3), STK(4), PA(u32, 5))); }
+SYS(RtlFormatCurrentUserKeyPath)
+{
+    US32 u = { 0, 0, 0 }; u8 *o = PA(u8, 0); LONG r; void (WINAPI *fr)(US32*) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "RtlFreeUnicodeString"); WCHAR *w; NT(f, "RtlFormatCurrentUserKeyPath", US32*); if (!o) { RETS(0xC0000005u); return; }
+    r = f(&u); if (r < 0) { RETS(r); return; } w = xalloc(u.n + 2); if (w) { xcpy(w, u.p, u.n); w[u.n / 2] = 0; } if (fr) fr(&u); if (!w) { RETS(0xC0000017u); return; }      /* (the program frees it with its RtlFreeUnicodeString) */
+    *(u16*)o = u.n; *(u16*)(o + 2) = u.n + 2; *(u32*)(o + 4) = 0; *(u64*)(o + 8) = (u32)w; RETS(0);
+}
+
 /* ---- questions ---- */
+SYS(NtQueryInformationThread)
+{
+    u32 cls = STK(1), n = STK(3), k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQueryInformationThread", HANDLE, u32, void*, u32, u32*);
+    if (cls == 0) { u32 b[7]; THR *t; if (n != 48) { RETS(SHORT_); return; } r = f(HD(0), 0, b, 28, &k); if (r < 0) { RETS(r); return; } xset(d, 0, 48); *(u32*)d = b[0]; EnterCriticalSection(&r64_cs); for (t = r64_thrs; t && t->tid != b[3]; t = t->next) ; if (t) *(u64*)(d + 8) = t->teb; LeaveCriticalSection(&r64_cs);        /* (the 64-bit block; of a foreign thread none) */
+        *(u64*)(d + 16) = b[2]; *(u64*)(d + 24) = b[3]; *(u64*)(d + 32) = b[4]; *(u32*)(d + 40) = b[5]; *(u32*)(d + 44) = b[6]; LEN(4, 48); RETS(0); return; }
+    if (cls == 9) { THR *t; u32 b[7]; if (n != 8) { RETS(SHORT_); return; } r = f(HD(0), 0, b, 28, &k); if (r < 0) { RETS(r); return; } EnterCriticalSection(&r64_cs); for (t = r64_thrs; t && t->tid != b[3]; t = t->next) ; if (t) *(u64*)d = t->start; LeaveCriticalSection(&r64_cs); if (!t) { RETS(NOTSUP); return; } LEN(4, 8); RETS(0); return; }
+    switch (cls) { case 1: case 12: case 14: case 16: case 17: case 20: case 35: r = f(HD(0), cls, d, n, &k); LEN(4, k); RETS(r); return; }     /* times, the last one, boost, I/O under way, hidden, break, suspended how often: numbers */
+    trace("NtQueryInformationThread: class %d refused", cls); RETS(BADCLASS);
+}
 SYS(NtQueryInformationProcess)
 {
     u32 cls = STK(1), n = STK(3), k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQueryInformationProcess", HANDLE, u32, void*, u32, u32*);

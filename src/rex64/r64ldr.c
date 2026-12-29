@@ -117,7 +117,25 @@ int ldr_locate(const WCHAR *name, const WCHAR *from, WCHAR *out) { char up[64]; 
 const char *img_check(const u8 *h, u32 size);
 
 static const API *api_of(u64 a);
-static int rd(HANDLE f, u32 at, void *to, u32 n) { DWORD k; return SetFilePointer(f, at, 0, FILE_BEGIN) == at && ReadFile(f, to, n, &k, 0) && k == n; }
+/* why the last DLL was not loaded, for the message (one thread at a time: the loader's caller shows it at once) */
+char ldr_why[500];
+static void why(const char *f, ...) { __builtin_va_list v; __builtin_va_start(v, f); xfmt(ldr_why, sizeof ldr_why, f, v); __builtin_va_end(v); trace("%s", ldr_why); }
+/* A megabyte at a time: how much a file system takes in one go is its own affair.  Folders of another computer (VMware's Shared Folders, reported with a
+ * LIBCEF.DLL of 262 MB on Windows 2000) or Windows' own network client can refuse hundreds.  What fails is asked for again in smaller pieces, the
+ * smallest by way of a buffer of ordinary memory */
+static const WCHAR *rd_path = L"the file";
+static int rd(HANDLE f, u32 at, void *to, u32 n)
+{
+    u32 done = 0, step = 1u << 20, k; u8 *b = 0; int ok = 1; DWORD e = 0;
+    while (done < n) {
+        u32 z = n - done < step ? n - done : step; k = 0;
+        if (SetFilePointer(f, at + done, 0, FILE_BEGIN) == at + done && ReadFile(f, b ? b : (u8*)to + done, z, (DWORD*)&k, 0) && k) { if (b) xcpy((u8*)to + done, b, k); done += k; continue; }
+        e = GetLastError(); if (!k && !e) e = ERROR_HANDLE_EOF; trace("reading %d bytes at %x: error %d", z, at + done, e);
+        if (step > 4096) { step >>= 2; if (step <= 65536 && !b) b = xalloc(65536); continue; }
+        why("%S could not be read at byte %d (error %d)", rd_path, at + done, e); ok = 0; break;
+    }
+    if (b) xfree(b); SetLastError(e); return ok;
+}
 static u64 sym_import(MOD *t, const char *dll, const char *n, u32 ord)
 {
     u64 a = 0; int i, err; WCHAR w[64];
@@ -137,7 +155,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
     for (d = h + rva; W32(d + 12); d += 20) {
         const char *dn = (char*)h + W32(d + 12); u64 *in = (u64*)(h + (W32(d) ? W32(d) : W32(d + 16))), *at = (u64*)(h + W32(d + 16)); WCHAR w[128]; char up[64]; MOD *t = 0; u32 i;
         a2w(w, dn); upname(up, w);
-        if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own && !dyn) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); return 0; } }
+        if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own && !dyn) { if (*err == ERROR_MOD_NOT_FOUND || !ldr_why[0]) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); die("%s needs %s. The file is there, but it cannot be used: %s", m->name, dn, ldr_why); } return 0; } }
         if (m->shared) { for (i = 0; in[i]; i++) ; shr_writable(at, 8 * i); }
         for (i = 0; in[i]; i++) {
             u64 a; const char *n = 0; u32 o = 0;
@@ -246,6 +264,7 @@ static void ldr_entry(MOD *m)                                   /* PEB->Ldr: pro
 }
 void peb_modules(void) { }
 
+static u32 largest(void) { MEMORY_BASIC_INFORMATION q; u32 a = 0x10000, r = 0; while (a < 0x7fff0000 && VirtualQuery((void*)a, &q, sizeof q) && q.RegionSize) { if (q.State == MEM_FREE && q.RegionSize > r) r = q.RegionSize; a = (u32)q.BaseAddress + q.RegionSize; } return r; }
 MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
 {
     char up[64]; WCHAR path[MAX_PATH]; MOD *m, **q; HANDLE f; u8 hd[0x1000], *o, *s, *h; u32 pe, n, i, size, hs, pref, sec = 0, had = 0; DWORD k; u64 base; int hi = 0;
@@ -257,26 +276,29 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     if (up[0] == 'K' && !xicmp(up, "KERNELBASE.DLL") && !locate(name, up, from, path)) { WCHAR w[16]; a2w(w, "KERNEL32.DLL"); return mod_load(w, from, err); }
     if (!is_apiset(up) && !locate(!xicmp(up, "KERNEL32.DLL") ? L"KERNEL32.DLL" : name, up, from, path)) return 0;
     for (m = r64_mods; m; m = m->next) { char a[MAX_PATH], b[MAX_PATH]; w2a(a, m->path, MAX_PATH); w2a(b, path, MAX_PATH); if (!xicmp(a, b)) { m->refs++; return m; } }
-    *err = ERROR_BAD_EXE_FORMAT;
-    f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) { *err = GetLastError(); return 0; }
-    xset(hd, 0, sizeof hd); if (!ReadFile(f, hd, sizeof hd, &k, 0) || k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550) goto bad;
+    *err = ERROR_BAD_EXE_FORMAT; ldr_why[0] = 0;
+    f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) { *err = GetLastError(); why("%S cannot be opened (error %d)", path, *err); return 0; }
+    xset(hd, 0, sizeof hd); if (!ReadFile(f, hd, sizeof hd, &k, 0)) { *err = GetLastError(); why("%S cannot be read (error %d)", path, *err); goto bad; }
+    if (k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550) { why("%S is no program file (its first %d bytes)", path, k); goto bad; }
     o = hd + pe + 24; if (W16(hd + pe + 4) != 0x8664 || W16(o) != 0x20B) { if (!r64_main && W16(hd + pe + 4) != 0x8664) trace("machine %x, not x64", W16(hd + pe + 4));
+        why("%S is not for x64 processors (machine %x)", path, W16(hd + pe + 4));
         /* (Windows' own x86 DLL: 64-bit programs do not see that directory, for them there is none) */
         { WCHAR sd[MAX_PATH]; char x[MAX_PATH], y[MAX_PATH]; u32 z = GetSystemDirectoryW(sd, MAX_PATH); if (z && z < MAX_PATH) { w2a(x, sd, MAX_PATH); w2a(y, path, MAX_PATH); y[z] = 0; if (!xicmp(x, y)) *err = ERROR_MOD_NOT_FOUND; } } goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
-    if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { trace("%S: damaged (sizes in the header)", path); goto bad; }
+    if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { why("%S is damaged (sizes in its header)", path); goto bad; }
     h = 0; pref = (u32)base; if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!h && !W32(o + 112 + 40) && (W16(hd + pe + 22) & 1)) {                              /* no relocations: a window at its own address */
-        if (!(u32)(base >> 32)) { trace("%S must be at %x, which is taken", path, pref); *err = 487; goto bad; }
+        if (!(u32)(base >> 32)) { why("%S must be at address %x, which is taken", path, pref); *err = 487; goto bad; }
         hi = 1; h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     } else if (!h) { if (pref >= 0x10000000 && pref < 0x70000000) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); if (!h) h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); }
     if (h && !hi) { void *p = h; sec = shr_new(&p, size); h = p; }
-    if (!h || (!sec && !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE))) { *err = ERROR_NOT_ENOUGH_MEMORY; trace("%S: no memory for %d KB (error %d)", path, size >> 10, GetLastError()); goto bad; }
-    if (!rd(f, 0, h, hs)) goto bad2;
+    if (!h) { *err = ERROR_NOT_ENOUGH_MEMORY; why("%S needs %d MB in one piece, and the largest free piece of the 2 GB that a program has here is %d MB", path, size >> 20, largest() >> 20); goto bad; }
+    if (!sec && !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) { *err = ERROR_NOT_ENOUGH_MEMORY; why("%S needs %d MB of memory, which Windows does not give (error %d)", path, size >> 20, GetLastError()); SetLastError(ERROR_COMMITMENT_LIMIT); no_memory("One of its parts could not be loaded."); goto bad; }
+    rd_path = path; if (!rd(f, 0, h, hs)) { *err = GetLastError(); goto bad2; }
     s = OPT(h) + W16(h + pe + 20);
-    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) goto bad2; if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) goto bad2; }
-    { const char *w = img_check(h, size); if (w) { trace("%S: damaged (%s)", path, w); goto bad2; } }
+    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) { why("%S is damaged (part %d lies outside)", path, i + 1); goto bad2; } if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) { *err = GetLastError(); goto bad2; } }
+    { const char *w = img_check(h, size); if (w) { why("%S is damaged (%s)", path, w); goto bad2; } }
     }
     m = xalloc(sizeof *m); xcpy(m->path, path, 2 * wlen(path) + 2); xcpy(m->name, up, xlen(up) + 1); m->host = (u32)h; m->size = size; m->refs = 1; m->base = hi ? base : (u32)h; m->tlsidx = -1;
     if (hi) add_window(base, size, (u32)h);
@@ -303,7 +325,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
         if (m->entry && !(u32)gcall(m->entry, m->base, DLL_PROCESS_ATTACH, 0, 0)) { trace("%s: its start function failed", m->name); m->inited = 0; m->name[0] = 0; *err = ERROR_DLL_INIT_FAILED; return 0; }
     }
     *err = 0; return m;
-bad2: if (sec) shr_drop(sec, (u32)h); else VirtualFree(h, 0, MEM_RELEASE);
+bad2: rd_path = L"the file"; if (sec) shr_drop(sec, (u32)h); else VirtualFree(h, 0, MEM_RELEASE);
 bad: if (f) CloseHandle(f); return 0;
 }
 
