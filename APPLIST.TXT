@@ -150,3 +150,21 @@ ADDED 29 DEC, evening (reports of testers, user 22:21 to 22:46)
   NOW   e3k's Firefox 153.10.0 and 164.0a1, win32 (os) and win64 (x64)
   OPEN  sandbox of 32-bit Firefox and Chrome switched on (all systems as far
         as the kernel allows)
+
+Evening reports of 29 Dec (testers' pictures, NT 3.51 Russian on VMware)
+  OPEN  Google Chrome's newest online set-up: 'your version of Windows is not
+        supported' with the first settings; REXSHIM.DLL not found after the drive
+        was full; 'is not a valid Windows NT application' for its own set-up part
+  OPEN  2GIS 3.16.3 (set-up: 'ODBC can't load the resource'; unpacked: wants
+        HKEY_CURRENT_USER\Software\Classes)
+  WORKS CFF Explorer / Explorer Suite (seen by the tester)
+
+NTFS to FAT32 and FAT16 converters, 29 Dec
+AOMEI Partition Assistant 11.0.0 Standard   SEEN 31 (window, disks, letters, sizes), XP. Its NTFS to FAT32 converter: PART - right for a volume made by XP (129 of 129 files);
+        a volume made by NT 3.1 comes out EMPTY although it reports success (NT 3.1, and XP after the upgrade). REX asks before.
+IM-Magic Partition Resizer Free 9.1.0       SEEN XP without REX: starts, NTFS to FAT32 is free. Refuses a volume made by NT 3.1 (error 3258, files stay). On a volume made by XP
+        the contents were right, but files with plain 8.3 names lost the last letter (BIG.BIN became BIG.BI_, 6 of 129). Not tried on 31.
+MiniTool Partition Wizard Free              its own help says: no NTFS to FAT in the free edition. Not run.
+DiskGenius 6.2.0 x86                        no NTFS to FAT32 function found; protected program file. Not run on 31 with this version.
+EaseUS Partition Master                     not measured (a licence would have to be accepted).
+NTFS2FAT 0.1 TEST (our own)                 SEEN 31: NTFS 1.1 to FAT16, 129 of 129 files, one power cut survived. More tests to do.
