@@ -851,7 +851,9 @@ static HRESULT WINAPI ue_delh(WF *t, void *ev, IUnknown *h) { WO *r = wo_of(ev);
 /* ---- windows --------------------------------------------------------------------------------------------------------- */
 XW *xw_list;
 XW *xw_here(void) { XW *w; CVIEW *v = wc_view(); DWORD t = GetCurrentThreadId(); if (v && v->xw && v->h) return (XW *)v->xw; for (w = xw_list; w; w = w->next) if (w->v->tid == t && w->v->h) return w; return NULL; }
-void xw_dirty(XW *w) { if (!w || !w->v->h) return; w->dirty = 1; if (!w->posted) { w->posted = 1; PostMessageA(w->v->h, WM_LAYOUT, 0, 0); } }
+DWORD xw_gen = 1;                                            /* counts what may have changed anything: every element is measured again */
+void xw_dirty(XW *w) { xw_gen++; xw_post(w); }
+void xw_post(XW *w) { if (!w || !w->v->h) return; w->dirty = 1; if (!w->posted) { w->posted = 1; PostMessageA(w->v->h, WM_LAYOUT, 0, 0); } }
 void xw_redraw(XW *w) { if (w && w->v->h) { InvalidateRect(w->v->h, NULL, FALSE); isle_redraw(w); } }
 #define redraw(w) xw_redraw(w)
 static int hook(CVIEW *v, UINT m, WPARAM w, LPARAM l, LRESULT *r)
@@ -1027,9 +1029,9 @@ int xe_custom(XE *e, int arrange, float w, float h, float *rw, float *rh)
 }
 static HRESULT WINAPI ue_want(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->dw : 0; s->h = e ? e->dh : 0; return S_OK; }
 static HRESULT WINAPI ue_size(WF *t, FSIZE *s) { XE *e = xe_of(t->o); if (!s) return E_POINTER; s->w = e ? e->w : 0; s->h = e ? e->h : 0; return S_OK; }
-static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (e) xe_measure(e, w, h); return S_OK; }
+static HRESULT WINAPI ue_meas(WF *t, float w, float h) { XE *e = xe_of(t->o); ROOM(w); ROOM(h); if (e) { XW *q = xe_win(e); float a = e->dw, b = e->dh; xe_measure(e, w, h); if (e->up && (!q || q->busy != 1) && (e->dw != a || e->dh != b)) xe_mark(e->up, 0, 0); } return S_OK; }
 static HRESULT WINAPI ue_arr(WF *t, FRECT r) { XE *e = xe_of(t->o); if (e) xe_arrange(e, r.x, r.y, r.w, r.h); return S_OK; }
-static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || (w->busy != 1 && w->busy != 2)) xe_dirty(e); return S_OK; }       /* (while everything is measured and arranged: it is on its way) */
+static HRESULT WINAPI ue_inva(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (!w || (w->busy != 1 && w->busy != 2)) { xe_mark(e, 1, 0); xw_post(w); } return S_OK; }       /* (while everything is measured and arranged: it is on its way) */
 static HRESULT WINAPI ue_inval(WF *t) { xe_dirty(xe_of(t->o)); return S_OK; }
 static HRESULT WINAPI ue_update(WF *t) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; if (w && w->dirty) { xw_layout(w); redraw(w); } return S_OK; }
 static HRESULT WINAPI ue_capt(WF *t, void *p, BYTE *ok) { XE *e = xe_of(t->o); XW *w = e ? xe_win(e) : NULL; (void)p; if (!ok) return E_POINTER; *ok = 0; if (w) { w->hold = e; SetCapture(w->v->h); *ok = 1; } return S_OK; }

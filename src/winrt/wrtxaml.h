@@ -42,6 +42,8 @@ typedef struct XE {
     float z;                                                 /* Viewbox: how much larger */
     DWORD based;                                             /* which of its class's own methods have been reached (wrtxaml.c, over_()) */
     float slot[4];                                           /* the room it was given, with the margin */
+    BYTE md, ad, nm; DWORD gen; float mc[2][6], ca, ch, ra, rh, aw, ah;      /* md, ad: to be measured, arranged again; mc: the last two answers of xe_measure; ca/ch: the room asked with last, ra/rh: really measured with; aw/ah: arranged to */
+    struct XE *was;                                          /* what it was in last */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
 typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown, busy; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs;  WO *xroot, *uictx; } XW;       /* what a view has of XAML */
@@ -52,7 +54,7 @@ XW  *xw_here(void);                                          /* of this thread *
 XW  *xw_make(CVIEW *v); XW *xw_for(WO *o); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
 int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); COLORREF isle_ground(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
-void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
+void xe_dirty(XE *e); void xe_mark(XE *e, int arr, int deep); void xw_post(XW *w); void xw_dirty(XW *w); extern DWORD xw_gen; void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
 void xe_changed(WO *o, const char *key); void xe_toggled(XE *e, int sw);
 void xe_where(XE *e, float *x, float *y);                    /* its place in the window */
 XE  *xe_hit(XE *e, float x, float y); WO *xe_link(XE *e, float px, float py); int wrt_go(void *uri);          /* wrtsys.c: opens an address */

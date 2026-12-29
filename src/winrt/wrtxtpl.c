@@ -317,10 +317,10 @@ static void adapt(XW *w, XE *e)
 void xt_adapt(XW *w) { if (w->root) adapt(w, w->root); }
 
 /* ---- the template of a control ---------------------------------------------------------------------------------------------- */
-void xt_presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds */
+void xt_presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds; only those of the template (*tp), not one inside of what it shows */
 {
     XE *k; BD *b; const char *c = xa_key(NULL, "Content");
-    if ((e->type == ET_PRESENT || (e->type == ET_SCROLL && wo_is(e->o, WUC "ContentPresenter"))) && wo_is(tp, WUC "ContentControl") && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
+    if ((e->type == ET_PRESENT || (e->type == ET_SCROLL && wo_is(e->o, WUC "ContentPresenter"))) && wo_is(tp, WUC "ContentControl") && (WO *)wrt_get_i(e->o, "*tp", 0) == tp && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
     if (!e->tpl) for (k = e->kid; k; k = k->next) xt_presenters(k, tp);
 }
 static void bar_ready(XE *e)                                 /* a CommandBar's buttons go into its two lists */
@@ -361,6 +361,7 @@ void xt_apply(XE *e)
 {
     WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL; XTC c; HRESULT hr; XE *k;
     if (!t) { xt_icon(e); return; } if (wrt_get_o(o, "*tdone") == wo_def(t)) return;
+    if (wrt_tracing) { char n[80]; HS h = wrt_get_s(o, "Name"); n[0] = 0; if (h) hs_to_a(h, n, 80); wrt_log("template for %s \"%s\" (stack at %p)", o->c ? NM(o->c->name) : "?", n, (void *)&k); }
     if (wo_is(o, WUC "MenuFlyoutItem")) acc_text(o); if (e->type == ET_SPLIT) split_set(e); wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);

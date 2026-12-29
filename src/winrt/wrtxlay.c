@@ -59,7 +59,7 @@ static void *templated(XE *e, WO *t, void *data)             /* what a DataTempl
     wrt_put_o(e->o, "*made", r); wrt_put_o(e->o, "*madeof", data); wrt_put_o(e->o, "*madeby", wo_def(t)); RELEASE(r); r = wrt_get_o(e->o, "*made"); if ((k = xe_from(r)) != NULL) { wrt_put_o(k->o, "DataContext", data); k->ctxed = 0; }
     return r;
 }
-void xe_kids(XE *e)
+static void kids_of(XE *e)
 {
     XE *k, *n, **pp = &e->kid; WO *v; DWORD i; void *p = NULL; int t = kind(e); XE *old = e->kid;
     for (k = old; k; k = n) { n = k->next; if (k->up == e) k->up = NULL; k->next = NULL; }
@@ -87,6 +87,8 @@ void xe_kids(XE *e)
         if (!k->up) { k->up = e; k->next = NULL; e->kid = k; }
     }
 }
+static void xe_all(XE *e);
+void xe_kids(XE *e) { XE *k; kids_of(e); for (k = e->kid; k; k = k->next) if (k->was != e) { k->was = e; k->md = k->ad = 1; xe_all(k->kid); } }          /* (new here: other fonts, other data) */
 void xe_gone(XE *x)                                          /* (the object is going: x is the WO, see xe_of) */
 {
     WO *o = (WO *)x; XE *e = (XE *)o->d, *k, *n; XW *w; WP *p; void *c;
@@ -100,14 +102,27 @@ void xe_gone(XE *x)                                          /* (the object is g
     if (e->type == ET_IMAGE && e->x_) DeleteObject((HGDIOBJ)e->x_); else wrt_free(e->x_);
     wrt_free(e); o->d = NULL;
 }
-static int g_tree = -1;
-void xe_dirty(XE *e) { XW *w = e ? xe_win(e) : NULL; if (w) { if (g_tree > 0 && !w->dirty) wrt_log("T?layout for a %s", e->o->c ? NM(e->o->c->name) : "?"); xw_dirty(w); } }
+static int g_tree = -1; static DWORD g_did;                  /* how often something has really been measured or arranged */
+static void xe_all(XE *e) { for (; e; e = e->next) { e->md = e->ad = 1; xe_all(e->kid); } }
+void xe_mark(XE *e, int arr, int deep)                       /* what it is in is measured again with it (arr: only arranged); deep: and all that is in it */
+{ if (deep && e) xe_all(e->kid); for (; e; e = e->up) { if (!arr) e->md = 1; e->ad = 1; } }
+void xe_dirty(XE *e) { XW *w = e ? xe_win(e) : NULL; if (e) xe_mark(e, 0, 0); if (w) { if (g_tree > 0 && !w->dirty) wrt_log("T?layout for a %s", e->o->c ? NM(e->o->c->name) : "?"); xw_post(w); } }
+static int xe_far(const char *k)                             /* 2: may matter anywhere below; 0: only its own room and that of what it is in; 1: also for what its template made */
+{
+    static const char *const own[] = { "Width", "Height", "MinWidth", "MinHeight", "MaxWidth", "MaxHeight", "Margin", "HorizontalAlignment", "VerticalAlignment", "Visibility", "Children", "Text", NULL }; int i;
+    if (!strncmp(k, "Font", 4) || !strcmp(k, "FlowDirection") || !strcmp(k, "Language") || !strcmp(k, "Resources") || !strcmp(k, "Style") || !strncmp(k, "Character", 9) || !strncmp(k, "TextElement.", 12) || !strncmp(k, "IsTextScale", 11)) return 2;
+    if (!strncmp(k, "Canvas.", 7) || !strncmp(k, "Grid.", 5) || !strncmp(k, "RelativePanel.", 14)) return 0; for (i = 0; own[i]; i++) if (!strcmp(k, own[i])) return 0; return 1;
+}
 void xe_changed(WO *o, const char *key)
 {
     XE *e = xe_of(o); XW *w; char b[160]; static const char *const look[] = { "Background", "Foreground", "BorderBrush", "Fill", "Stroke", "Opacity", "IsChecked", "*caret", "Name", "Tag" }; int i;
     if (o->e) { wsprintfA(b, "*cb.%.140s", key); if (wrt_has(o, b) && o->c) { WO *d = xa_prop(NM(o->c->name), key); wrt_fire(o, b, o->outer ? (void *)o->outer : wo_def(o), d ? wo_def(d) : NULL); } }
     if (!strcmp(key, "RequestedTheme")) { xa_theme_of(o); return; }
-    if (!e) { for (w = xw_list; w; w = w->next) xw_dirty(w); return; }       /* a brush, a row ...: whoever uses it */
+    if (!e) {                                                /* a brush, a transform: only the picture; a row, a piece of text, a picture's source, an outline: whoever uses it; the rest is nobody's room */
+        const char *n = o->c ? NM(o->c->name) : ""; int l = !strncmp(n, WUX "Controls.", 25) || !strncmp(n, WUX "Documents.", 26) || !strcmp(n, WUX "Setter") || !strcmp(n, WUX "Style"), m = !strncmp(n, WUX "Media.", 22);
+        if (m && !strstr(n, "Brush") && !strstr(n, "Transform") && !strstr(n, "Animation.") && !strstr(n, "Projection") && !strstr(n, "Shadow")) l = 1; if (!l && !m) return;
+        for (w = xw_list; w; w = w->next) if (l) xw_dirty(w); else xw_redraw(w); return;
+    }
     if (!strcmp(key, "Children") || !strcmp(key, "Content") || !strcmp(key, "Child") || !strcmp(key, "Items") || !strcmp(key, "Header") || !strcmp(key, "ContentTemplate") || !strcmp(key, "Pane")) xe_kids(e);
     if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "OpenPaneLength") || !strcmp(key, "CompactPaneLength"))) split_set(e);
     if (!strcmp(key, "Style")) { xa_redress(e); if (e->live && !e->waits) xt_apply(e); }
@@ -118,11 +133,13 @@ void xe_changed(WO *o, const char *key)
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE && (!strcmp(key, "IsChecked") || !strcmp(key, "IsOn"))) xe_toggled(e, key[2] == 'O');
     if (!strcmp(key, "DataContext") && e->up) { XE *q = e->up; void *c = NULL; for (; q && !c; q = q->up) c = wrt_get_o(q->o, "DataContext"); xt_sync(e, c); }
     if (e->type == ET_IMAGE && !strcmp(key, "Source") && e->x_) { DeleteObject((HGDIOBJ)e->x_); e->x_ = NULL; }
-    if ((w = xe_win(e)) == NULL) return;
+    w = xe_win(e);
     if (!strncmp(key, "Automation", 10) || !strncmp(key, "KeyTip", 6) || !strncmp(key, "AccessKey", 9)) return;         /* (nothing that can be seen) */
-    for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { xw_redraw(w); return; }
+    if (!strncmp(key, "RenderTransform", 15) || !strcmp(key, "Clip") || !strcmp(key, "Projection") || !strcmp(key, "Canvas.ZIndex") || !strcmp(key, "Shadow")) { if (w) xw_redraw(w); return; }       /* (a program may do that while it is arranged) */
+    for (i = 0; i < 10; i++) if (!strcmp(key, look[i])) { if (w) xw_redraw(w); return; }
+    i = xe_far(key); if (i == 2) xw_gen++; xe_mark(e, 0, i); if (!w) return;
     if (g_tree > 0 && !w->dirty) wrt_log("T?layout for %s of %s", key, o->c ? NM(o->c->name) : "?");
-    xw_dirty(w);
+    xw_post(w);
 }
 void xe_where(XE *e, float *x, float *y) { *x = *y = 0; for (; e; e = e->up) { *x += e->x; *y += e->y; if (e->up && e->up->type == ET_SCROLL) { *x -= e->up->sx; *y -= e->up->sy; } if (e->up && e->up->type == ET_VIEWBOX && e->up->z > 0) { *x *= e->up->z; *y *= e->up->z; } } }
 
@@ -448,7 +465,7 @@ static void retake(XE *e)                                    /* what a presenter
     XE *k = xe_from(wrt_get_o(e->o, "Content")), *u; if (!k || !k->up || k->up == e) return;
     for (u = k->up; u; u = u->up) if (u->type >= 0 && !xe_seen(u)) { for (u = e->up; u; u = u->up) if (u == k || !xe_seen(u)) return; xe_kids(e); return; }
 }
-int xe_measure(XE *e, float aw, float ah)
+static int measured(XE *e, float aw, float ah)
 {
     float m[4], iw, ih, x, y; double w = xe_d(e, "Width", 1e300), h = xe_d(e, "Height", 1e300), a = xe_d(e, "MinWidth", 0), b = xe_d(e, "MinHeight", 0), c = xe_d(e, "MaxWidth", 1e300), d = xe_d(e, "MaxHeight", 1e300); int fw = w < 1e29 && num(w), fh = h < 1e29 && num(h);
     kind(e); if (!e->live) { e->live = 1; xa_dress(e, 1); if (e->tab || xe_seen(e)) xt_apply(e); else e->waits = 1; w = xe_d(e, "Width", 1e300); h = xe_d(e, "Height", 1e300); a = xe_d(e, "MinWidth", 0); b = xe_d(e, "MinHeight", 0); c = xe_d(e, "MaxWidth", 1e300); d = xe_d(e, "MaxHeight", 1e300); fw = w < 1e29 && num(w); fh = h < 1e29 && num(h); }
@@ -462,6 +479,16 @@ int xe_measure(XE *e, float aw, float ah)
     x = fw ? (float)w : e->uw; y = fh ? (float)h : e->uh; if (num(c) && c < 1e29 && x > c) x = (float)c; if (num(d) && d < 1e29 && y > d) y = (float)d; if (x < a) x = (float)a; if (y < b) y = (float)b;
     e->dw = MAXF(x + m[0] + m[2], 0); e->dh = MAXF(y + m[1] + m[3], 0); if (e->dw > aw) e->dw = aw; if (e->dh > ah) e->dh = ah;
     return 1;
+}
+static int below(XE *e, int arr) { XE *k; if (e->type == ET_POPUP) return 0; for (k = e->kid; k; k = k->next) if ((arr ? k->ad : k->md) && k->live && xe_seen(k)) return 1; return 0; }
+int xe_measure(XE *e, float aw, float ah)                    /* what has not changed since and is asked the same again answers what it did: a program's own classes count on that */
+{
+    int i, r; float *c; if (e->tab) return measured(e, aw, ah);
+    if (!e->md && e->live && !e->waits && e->gen == xw_gen) for (i = 0; i < 2; i++) if ((e->nm & (1 << i)) && e->mc[i][0] == aw && e->mc[i][1] == ah) { c = e->mc[i]; e->dw = c[2]; e->dh = c[3]; e->uw = c[4]; e->uh = c[5]; e->ca = aw; e->ch = ah; return xe_seen(e); }
+    if (e->md || e->gen != xw_gen) e->nm = 0; e->gen = xw_gen; e->ad = 1; g_did++;
+    r = measured(e, aw, ah); e->md = (BYTE)below(e, 0); e->ca = e->ra = aw; e->ch = e->rh = ah;
+    i = (e->nm & 4) ? 1 : 0; c = e->mc[i]; c[0] = aw; c[1] = ah; c[2] = e->dw; c[3] = e->dh; c[4] = e->uw; c[5] = e->uh; e->nm = (BYTE)(((e->nm & 3) | (1 << i)) | (i ? 0 : 4));
+    return r;
 }
 static float place(int al, float room, float want, float *size) { if (al == 3) { *size = room; return 0; } *size = MINF(want, room); return al == 1 ? (room - *size) / 2 : al == 2 ? room - *size : 0; }
 static void inner(XE *e, float w, float h)                   /* its children get their places */
@@ -481,7 +508,7 @@ static void inner(XE *e, float w, float h)                   /* its children get
     case ET_SPLIT: { float pw, le; XE *z = xe_from(wrt_get_o(e->o, "Content")), *q = xe_from(wrt_get_o(e->o, "Pane")); int right = xe_i(e, "PanePlacement", 0); split_room(e, w, &pw, &le); if (z && z->up == e) xe_arrange(z, right ? 0 : le, 0, MAXF(w - le, 0), h); if (q && q->up == e) xe_arrange(q, right ? w - pw : 0, 0, pw > 0 ? (float)xe_d(e, "OpenPaneLength", 320) : 0, h); return; }
     case ET_CANVAS: for (k = e->kid; k; k = k->next) xe_arrange(k, (float)xe_d(k, "Canvas.Left", 0), (float)xe_d(k, "Canvas.Top", 0), k->dw, k->dh); return;
     case ET_REL: for (k = e->kid; k; k = k->next) { int bo = xe_b(k, "RelativePanel.AlignBottomWithPanel", 0), ri = xe_b(k, "RelativePanel.AlignRightWithPanel", 0), le = xe_b(k, "RelativePanel.AlignLeftWithPanel", 0), to = xe_b(k, "RelativePanel.AlignTopWithPanel", 0); s = le && ri ? w : k->dw; t = bo && to ? h : k->dh; x = ri && !le ? w - s : xe_b(k, "RelativePanel.AlignHorizontalCenterWithPanel", 0) ? (w - s) / 2 : 0; y = bo && !to ? h - t : xe_b(k, "RelativePanel.AlignVerticalCenterWithPanel", 0) ? (h - t) / 2 : 0; xe_arrange(k, x, y, s, t); } return;
-    case ET_PANEL: for (k = e->kid; k; k = k->next) xe_arrange(k, 0, 0, w, h); return;
+    case ET_PANEL: if (!e->tab) for (k = e->kid; k; k = k->next) xe_arrange(k, 0, 0, w, h); return;          /* (its base method, called at the end of its own one, leaves alone what that has placed) */
     case ET_SCROLL: if ((k = e->kid) == NULL) return; if (xe_viewer(e) == e) thick(e, "Padding", p); else p[0] = p[1] = p[2] = p[3] = 0; w = MAXF(w - p[0] - p[2], 0); h = MAXF(h - p[1] - p[3], 0); e->mx = MAXF(k->dw - w, 0); e->my = MAXF(k->dh - h, 0); if (e->sx > e->mx) e->sx = e->mx; if (e->sy > e->my) e->sy = e->my; xe_arrange(k, p[0], p[1], MAXF(w, k->dw), MAXF(h, k->dh)); return;
     case ET_BORDER: case ET_PRESENT: case ET_CONTENT: case ET_BUTTON: case ET_CHECK: case ET_RADIO: case ET_TOGGLE: case ET_VIEWBOX:
         if ((k = e->kid) == NULL) return; if (e->type == ET_VIEWBOX) { e->z = zoom(e, w, h, k->dw, k->dh); xe_arrange(k, (w / e->z - k->dw) / 2, (h / e->z - k->dh) / 2, k->dw, k->dh); return; }
@@ -501,6 +528,7 @@ void xe_arrange(XE *e, float x, float y, float w, float h)
 {
     float m[4], iw, ih, s, t, q, r; double a = xe_d(e, "Width", 1e300), b = xe_d(e, "Height", 1e300), c = xe_d(e, "MaxWidth", 1e300), d = xe_d(e, "MaxHeight", 1e300); int ha, va, fw = a < 1e29 && num(a), fh = b < 1e29 && num(b);
     if (e->tab) { inner(e, w, h); return; }
+    if ((e->ca != e->ra || e->ch != e->rh) && e->gen == xw_gen && xe_seen(e)) { e->nm = 0; e->md = 1; xe_measure(e, e->ca, e->ch); }          /* its parts still stand as for the other room it was asked with */
     e->slot[0] = x; e->slot[1] = y; e->slot[2] = w; e->slot[3] = h; if (!xe_seen(e)) { e->w = e->h = 0; return; }
     thick(e, "Margin", m); iw = MAXF(w - m[0] - m[2], 0); ih = MAXF(h - m[1] - m[3], 0); ha = xe_i(e, "HorizontalAlignment", 3); va = xe_i(e, "VerticalAlignment", 3);
     s = fw ? (float)a : ha == 3 ? iw : MINF(e->dw - m[0] - m[2], iw); t = fh ? (float)b : va == 3 ? ih : MINF(e->dh - m[1] - m[3], ih);
@@ -509,7 +537,10 @@ void xe_arrange(XE *e, float x, float y, float w, float h)
     e->x = x + m[0] + (ha == 0 ? 0 : ha == 2 ? iw - s : (iw - s) / 2); e->y = y + m[1] + (va == 0 ? 0 : va == 2 ? ih - t : (ih - t) / 2);
     if (s == iw) e->x = x + m[0]; if (t == ih) e->y = y + m[1];
     if (e->w != s || e->h != t) { if (!e->stamp) { e->stamp = 1; e->ow = e->w; e->oh = e->h; } e->w = s; e->h = t; }
+    if (!e->ad && !e->md && s == e->aw && t == e->ah && e->gen == xw_gen) return;
+    e->aw = s; e->ah = t; g_did++;
     if (!xe_custom(e, 1, s, t, &q, &r)) inner(e, s, t);
+    e->ad = (BYTE)below(e, 1);
 }
 static void viewport(XE *e)                                 /* EffectiveViewportChanged: what of it can be seen, in its own coordinates */
 {
@@ -546,12 +577,12 @@ static void updated(XE *e, WO **l, int *n)                   /* everybody who li
 { XE *k; if (e->live && wrt_has(e->o, "LayoutUpdated") && *n < 200) { l[(*n)++] = e->o; wo_ref(e->o); } for (k = e->kid; k; k = k->next) updated(k, l, n); }
 void xw_layout(XW *w)
 {
-    WO *a; XE *pa[16]; int np, i; if (!w->root) { w->dirty = 0; return; } if (w->busy) { w->dirty = 1; return; } w->busy = 1;          /* (never one inside the other: what a handler changes comes with the next one) */
-    xt_adapt(w); xt_sync(w->root, NULL);
+    WO *a; XE *pa[16]; int np, i; DWORD did; if (!w->root) { w->dirty = 0; return; } if (w->busy) { w->dirty = 1; return; } w->busy = 1;          /* (never one inside the other: what a handler changes comes with the next one) */
+    did = g_did; xt_adapt(w); xt_sync(w->root, NULL);
     EnterCriticalSection(&w->cs); w->dirty = 0; xe_measure(w->root, w->w, w->h); w->busy = 2; xe_arrange(w->root, 0, 0, w->w, w->h); np = pop_all(w, pa); for (i = 0; i < np; i++) { if (!pa[i]->up || pa[i]->ctx == NULL) xt_sync(pa[i], pa[i]->up ? pa[i]->up->ctx : NULL); pop_place(w, pa[i]); } covers(w, w->root); LeaveCriticalSection(&w->cs);
     { char q[8]; if (g_tree < 0) g_tree = wrt_tracing && GetEnvironmentVariableA("REX_XTREE", q, sizeof q); if (g_tree > 0) { wrt_log("T|--- %d x %d", (int)w->w, (int)w->h); dump(w->root, 0); for (i = 0; i < np; i++) dump(pa[i]->kid ? pa[i]->kid : pa[i], 0); } }
     w->busy = 3; told(w->root); for (i = 0; i < np; i++) if (pa[i]->kid) told(pa[i]->kid); (void)a;
-    w->busy = 0; if (w->root) { WO *l[200]; int n = 0; updated(w->root, l, &n); for (i = 0; i < np; i++) if (pa[i]->kid && pa[i]->kid->up == pa[i]) updated(pa[i]->kid, l, &n); for (i = 0; i < n; i++) { wrt_fire(l[i], "LayoutUpdated", NULL, NULL); wo_rel(l[i]); } }
+    w->busy = 0; if (w->root && g_did != did) { WO *l[200]; int n = 0; updated(w->root, l, &n); for (i = 0; i < np; i++) if (pa[i]->kid && pa[i]->kid->up == pa[i]) updated(pa[i]->kid, l, &n); for (i = 0; i < n; i++) { wrt_fire(l[i], "LayoutUpdated", NULL, NULL); wo_rel(l[i]); } }
     if (w->v->prime) isle_popups(w);
 }
 static void load(XE *e)
