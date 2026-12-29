@@ -222,3 +222,5 @@ pmlong user32.lib ole32.lib uuid.lib
 cmpflg
 shexerr
 ilstr user32.lib gdi32.lib comctl32.lib
+sectdir user32.lib gdi32.lib
+sectblt user32.lib gdi32.lib
