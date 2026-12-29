@@ -86,6 +86,7 @@ int rexsh_html_class(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
 
 /* ---- the control's type libraries: the registered ones are Internet Explorer 5's ---- */
 typedef HRESULT (WINAPI *LRTL)(const GUID *, WORD, WORD, LCID, void **); typedef HRESULT (WINAPI *LTLE)(LPCWSTR, int, void **);
+typedef HRESULT (WINAPI *LTLO)(LPCWSTR, void **); int rexsh_user_typelib(const GUID *id, WORD maj, WORD mnr, LCID lc, WCHAR *path, int cap);
 REXAPI HRESULT WINAPI rexd_LoadRegTypeLib(const GUID *id, WORD maj, WORD mnr, LCID lc, void **out)
 {
     static const GUID html = { 0x3050F1C5, 0x98B5, 0x11CF, { 0xBB, 0x82, 0x00, 0xAA, 0x00, 0xBD, 0xCE, 0x0B } };
@@ -97,7 +98,11 @@ REXAPI HRESULT WINAPI rexd_LoadRegTypeLib(const GUID *id, WORD maj, WORD mnr, LC
         lstrcpyA(a, g_com); k = lstrlenA(a) - 4; lstrcpyA(a + k, "ROSRT\\MSHTML.TLB");
         if (GetFileAttributesA(a) != 0xFFFFFFFFUL && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH)) { hr = x(w, 2 /* REGKIND_NONE */, out); if (SUCCEEDED(hr)) return hr; }
     }
-    if (f) return f(id, maj, mnr, lc, out);
+    if (f) {
+        HRESULT hr = f(id, maj, mnr, lc, out); WCHAR w[MAX_PATH]; LTLO y = (LTLO)GetProcAddress(m, "LoadTypeLib");
+        if (hr == (HRESULT)0x8002801DL /* TYPE_E_LIBNOTREGISTERED */ && y && rexsh_user_typelib(id, maj, mnr, lc, w, MAX_PATH)) hr = y(w, out);        /* registered for this user (shimapi494.c) */
+        return hr;
+    }
     if (out) *out = NULL;
     return (HRESULT)0x80004001L;                                        /* no OLE Automation in this system */
 }

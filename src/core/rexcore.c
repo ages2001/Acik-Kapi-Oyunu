@@ -7555,6 +7555,37 @@ static LONG class_folder(LONG r, HKEY k, const void *sub, int wide, REGSAM sam, 
     if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a + i, (int)sizeof a - i, NULL, NULL)) return r; } else { if (lstrlenA((const char *)sub) + i >= (int)sizeof a) return r; lstrcpyA(a + i, (const char *)sub); }
     return RegOpenKeyExA(HKEY_CURRENT_USER, a, 0, sam & ~RX_WOW64_KEYS, out) == ERROR_SUCCESS ? ERROR_SUCCESS : r;
 }
+/* HKEY_CURRENT_USER\Software\Classes is there for every user since Windows 2000; before, only when something was written in it.  2GIS 3.16 opens
+ * it with all rights and gives up ("you need full access to HKEY_CURRENT_USER/Software/Classes", a tester on NT 3.51): it is made then */
+static int user_classes_root(const void *sub, int wide)
+{
+    static const char N[] = "software\\classes"; int i, c; HKEY h; DWORD d;
+    if (!sub || !rexl_pre2k()) return 0;
+    for (i = 0; ; i++) {
+        c = wide ? (int)((const WCHAR *)sub)[i] : (int)((const BYTE *)sub)[i]; if (c >= 'A' && c <= 'Z') c |= 32;
+        if (!N[i]) { if (c == '\\') c = wide ? (int)((const WCHAR *)sub)[i + 1] : (int)((const BYTE *)sub)[i + 1]; if (c) return 0; break; }
+        if (c != N[i]) return 0;
+    }
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Classes", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &d) != ERROR_SUCCESS) return 0;
+    RegCloseKey(h); rexc_trace("the user's own classes: the key is made", NULL, 0, 0);
+    return 1;
+}
+/* RegOverridePredefKey (since Windows 2000): one of the great keys means another key for this process.  Set-ups register "for this user" with it */
+static struct { HKEY k, to; } g_ovk[6]; static volatile LONG g_ovn;
+static HKEY ovk(HKEY k) { int i; if (g_ovn) for (i = 0; i < 6; i++) if (g_ovk[i].to && g_ovk[i].k == k) return g_ovk[i].to; return k; }
+LONG WINAPI rexc_RegOverridePredefKey(HKEY k, HKEY to)
+{
+    typedef LONG (WINAPI *P)(HKEY, HKEY); static P real; static int asked; static const HKEY G[6] = { HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS, HKEY_PERFORMANCE_DATA, (HKEY)(ULONG_PTR)0x80000005UL };
+    int i; HKEY d = NULL, old; LONG r;
+    if (!asked) { HMODULE a = GetModuleHandleA("ADVAPI32.DLL"); real = a && p_GetProcAddress ? (P)p_GetProcAddress(a, "RegOverridePredefKey") : NULL; asked = 1; }
+    if (real) return real(k, to);
+    for (i = 0; i < 6 && G[i] != k; i++) ;
+    if (i == 6) return ERROR_INVALID_HANDLE;
+    if (to && (r = RegOpenKeyExA(to, "", 0, KEY_READ | KEY_WRITE, &d)) != ERROR_SUCCESS && (r = RegOpenKeyExA(to, "", 0, KEY_READ, &d)) != ERROR_SUCCESS) return r;      /* (its own: the caller may close his) */
+    g_ovk[i].k = k; old = g_ovk[i].to; g_ovk[i].to = d; if (!old && d) InterlockedIncrement((LONG *)&g_ovn); else if (old && !d) InterlockedDecrement((LONG *)&g_ovn);
+    if (old) RegCloseKey(old);
+    return ERROR_SUCCESS;
+}
 static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt, REGSAM sam, PHKEY out)
 {
     WCHAR nb[512]; LONG r; const void *name; REGSAM mask;
@@ -7562,22 +7593,58 @@ static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt,
     name = nt9_name(k, sub, wide, nb, 512); mask = pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam;
     r = real(k, name, opt, mask, out);
     if (r == ERROR_FILE_NOT_FOUND && zones_made(name, wide)) r = real(k, name, opt, mask, out);
+    if (r == ERROR_FILE_NOT_FOUND && k == HKEY_CURRENT_USER && user_classes_root(sub, wide)) r = real(k, name, opt, mask, out);
     return class_folder(user_class(r, k, sub, wide, sam, out), k, sub, wide, sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
-{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }
+{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, ovk(k), sub, 1, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegCreateKeyExA(HKEY k, LPCSTR sub, DWORD res, LPSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
-{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, k, sub, 0, res, cls, opt, sam, sa, out, disp); }
+{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, ovk(k), sub, 0, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegOpenKeyExW(HKEY k, LPCWSTR sub, DWORD opt, REGSAM sam, PHKEY out)
-{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1); return reg_open(real, k, sub, 1, opt, sam, out); }
+{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1); return reg_open(real, ovk(k), sub, 1, opt, sam, out); }
 LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY out)
-{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0); return reg_open(real, k, sub, 0, opt, sam, out); }
+{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0); return reg_open(real, ovk(k), sub, 0, opt, sam, out); }
 /* the calls of Windows 3.1, which programs and SHLWAPI still use */
 typedef LONG (WINAPI *REX_RO3)(HKEY, const void *, PHKEY);
 LONG WINAPI rexc_RegOpenKeyW(HKEY k, LPCWSTR sub, PHKEY out)
-{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); return real ? user_class(real(k, nt9_name(k, sub, 1, nb, 512), out), k, sub, 1, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); k = ovk(k); return real ? user_class(real(k, nt9_name(k, sub, 1, nb, 512), out), k, sub, 1, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
 LONG WINAPI rexc_RegOpenKeyA(HKEY k, LPCSTR sub, PHKEY out)
-{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); return real ? user_class(real(k, nt9_name(k, sub, 0, nb, 512), out), k, sub, 0, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); k = ovk(k); return real ? user_class(real(k, nt9_name(k, sub, 0, nb, 512), out), k, sub, 0, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+
+typedef LONG (WINAPI *REX_RDK)(HKEY, const void *); typedef LONG (WINAPI *REX_RQ3)(HKEY, const void *, void *, PLONG); typedef LONG (WINAPI *REX_RS3)(HKEY, const void *, DWORD, const void *, DWORD);
+/* a class of this user only is taken out where it is */
+static LONG reg_delete(REX_RDK real, HKEY k, const void *sub, int wide)
+{
+    LONG r; char a[400]; int n; HKEY o = ovk(k);
+    if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    r = real(o, sub);
+    if (r != ERROR_FILE_NOT_FOUND || o != HKEY_CLASSES_ROOT || !sub || !rexl_pre2k()) return r;
+    lstrcpyA(a, "Software\\Classes\\"); n = lstrlenA(a);
+    if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a + n, (int)sizeof a - n, NULL, NULL)) return r; } else { if (lstrlenA((const char *)sub) + n >= (int)sizeof a) return r; lstrcpyA(a + n, (const char *)sub); }
+    return RegDeleteKeyA(HKEY_CURRENT_USER, a) == ERROR_SUCCESS ? ERROR_SUCCESS : r;
+}
+LONG WINAPI rexc_RegDeleteKeyW(HKEY k, LPCWSTR sub) { static REX_RDK real; if (!real) real = (REX_RDK)adv_fn("RegDeleteKeyW", 1); return reg_delete(real, k, sub, 1); }
+LONG WINAPI rexc_RegDeleteKeyA(HKEY k, LPCSTR sub) { static REX_RDK real; if (!real) real = (REX_RDK)adv_fn("RegDeleteKeyA", 0); return reg_delete(real, k, sub, 0); }
+LONG WINAPI rexc_RegCreateKeyW(HKEY k, LPCWSTR sub, PHKEY out)
+{ static REX_RO3 real; if (!real) real = (REX_RO3)adv_fn("RegCreateKeyW", 1); if (sub && *sub && ovk(k) != k) return rexc_RegCreateKeyExW(k, sub, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, out, NULL); return real ? real(k, sub, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegCreateKeyA(HKEY k, LPCSTR sub, PHKEY out)
+{ static REX_RO3 real; if (!real) real = (REX_RO3)adv_fn("RegCreateKeyA", 0); if (sub && *sub && ovk(k) != k) return rexc_RegCreateKeyExA(k, sub, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, out, NULL); return real ? real(k, sub, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegQueryValueW(HKEY k, LPCWSTR sub, LPWSTR v, PLONG n)
+{
+    static REX_RQ3 real; HKEY h; LONG r; if (!real) real = (REX_RQ3)adv_fn("RegQueryValueW", 1); if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!sub || !*sub || (ovk(k) == k && (k != HKEY_CLASSES_ROOT || !rexl_pre2k()))) return real(ovk(k), sub, v, n);
+    if ((r = rexc_RegOpenKeyExW(k, sub, 0, KEY_READ, &h)) != ERROR_SUCCESS) return r;
+    r = real(h, NULL, v, n); RegCloseKey(h); return r;
+}
+LONG WINAPI rexc_RegQueryValueA(HKEY k, LPCSTR sub, LPSTR v, PLONG n)
+{
+    static REX_RQ3 real; HKEY h; LONG r; if (!real) real = (REX_RQ3)adv_fn("RegQueryValueA", 0); if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!sub || !*sub || (ovk(k) == k && (k != HKEY_CLASSES_ROOT || !rexl_pre2k()))) return real(ovk(k), sub, v, n);
+    if ((r = rexc_RegOpenKeyExA(k, sub, 0, KEY_READ, &h)) != ERROR_SUCCESS) return r;
+    r = real(h, NULL, v, n); RegCloseKey(h); return r;
+}
+LONG WINAPI rexc_RegSetValueW(HKEY k, LPCWSTR sub, DWORD t, LPCWSTR v, DWORD n) { static REX_RS3 real; if (!real) real = (REX_RS3)adv_fn("RegSetValueW", 1); return real ? real(ovk(k), sub, t, v, n) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegSetValueA(HKEY k, LPCSTR sub, DWORD t, LPCSTR v, DWORD n) { static REX_RS3 real; if (!real) real = (REX_RS3)adv_fn("RegSetValueA", 0); return real ? real(ovk(k), sub, t, v, n) : ERROR_CALL_NOT_IMPLEMENTED; }
 
 /* CoCreateInstance: COM classes of newer Windows versions that REXSHIM
  * implements itself (the Vista file dialogs, application associations - see
@@ -7609,6 +7676,21 @@ static void com_init(void)
     }
     init = 1;
 }
+/* A class registered for this user only: OLE32 before Windows 2000 looks in the computer's classes alone.  Servers that are DLLs; one that is a program
+ * is not started this way (it answers "not registered", as before). */
+static int user_server(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
+{
+    char k[120], v[MAX_PATH], f[MAX_PATH]; DWORD n = sizeof v - 1, t = 0; HKEY h; HMODULE m; REX_RCI g; LONG r;
+    if (!c || !out || !rexl_pre2k()) return 0;
+    wsprintfA(k, "Software\\Classes\\CLSID\\{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}\\InprocServer32", c->Data1, c->Data2, c->Data3, c->Data4[0], c->Data4[1], c->Data4[2], c->Data4[3], c->Data4[4], c->Data4[5], c->Data4[6], c->Data4[7]);
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, k, 0, KEY_READ, &h) != ERROR_SUCCESS) return 0;
+    r = RegQueryValueExA(h, "", NULL, &t, (BYTE *)v, &n); RegCloseKey(h); if (r != ERROR_SUCCESS || !n || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0;
+    v[n] = 0; if (t == REG_SZ) lstrcpyA(f, v); else if (!ExpandEnvironmentStringsA(v, f, sizeof f)) return 0;
+    if (f[0] == '"') { lstrcpyA(v, f + 1); for (n = 0; v[n] && v[n] != '"'; n++) ; v[n] = 0; lstrcpyA(f, v); }
+    m = rexc_LoadLibraryExA(f, NULL, LOAD_WITH_ALTERED_SEARCH_PATH); g = m ? (REX_RCI)GetProcAddress(m, "DllGetClassObject") : NULL;
+    *out = NULL; *hr = g ? g(c, iid, out) : (HRESULT)0x800401F9L /* CO_E_ERRORINDLL */; rexc_trace("a class of this user", f, c->Data1, (DWORD)*hr);
+    return 1;
+}
 HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, const GUID *iid, void **out)
 {
     HRESULT hr;
@@ -7624,6 +7706,13 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
     /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
      * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
     if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
+    if (hr == (HRESULT)0x80040154L && out && (ctx & 1)) {
+        static const GUID fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *cf = NULL; HRESULT h2;
+        if (user_server(clsid, &fac, &cf, &h2)) {
+            if (h2 < 0) return h2;
+            h2 = ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))(*(void ***)cf)[3])(cf, outer, iid, out); ((ULONG (WINAPI *)(void *))(*(void ***)cf)[2])(cf); return h2;
+        }
+    }
     if (hr >= 0 && out && g_linkw) g_linkw(clsid, *out);                           /* a shell link: its target is prepared when it is saved */
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
@@ -7647,6 +7736,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
     if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
+    if (hr == (HRESULT)0x80040154L && !server && out && (ctx & 1)) { HRESULT h2; if (user_server(clsid, iid, out, &h2)) return h2; }
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;
@@ -7712,6 +7802,15 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "RegOpenKeyExA", (FARPROC)rexc_RegOpenKeyExA },
     { "RegOpenKeyW", (FARPROC)rexc_RegOpenKeyW },
     { "RegOpenKeyA", (FARPROC)rexc_RegOpenKeyA },
+    { "RegDeleteKeyA", (FARPROC)rexc_RegDeleteKeyA },
+    { "RegDeleteKeyW", (FARPROC)rexc_RegDeleteKeyW },
+    { "RegCreateKeyA", (FARPROC)rexc_RegCreateKeyA },
+    { "RegCreateKeyW", (FARPROC)rexc_RegCreateKeyW },
+    { "RegQueryValueA", (FARPROC)rexc_RegQueryValueA },
+    { "RegQueryValueW", (FARPROC)rexc_RegQueryValueW },
+    { "RegSetValueA", (FARPROC)rexc_RegSetValueA },
+    { "RegSetValueW", (FARPROC)rexc_RegSetValueW },
+    { "RegOverridePredefKey", (FARPROC)rexc_RegOverridePredefKey },
 };
 static const struct { const char *n; FARPROC f; } g_over_cc[] = {                    /* (REX_CC_APIS, rexcorel.h) */
     { "RegisterClassW", (FARPROC)rexc_RegisterClassW }, { "RegisterClassExW", (FARPROC)rexc_RegisterClassExW }, { "UnregisterClassW", (FARPROC)rexc_UnregisterClassW },
