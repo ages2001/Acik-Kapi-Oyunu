@@ -27,7 +27,7 @@ static HANDLE hd(u32 h) { return h < 0xfffffffeu || !(r64_ver() >> 31) ? (HANDLE
 /* OBJECT_ATTRIBUTES { length, root, name, attributes, security, quality } */
 static OA32 *oa(u64 a, OA32 *o, US32 *u)
 {
-    u8 *p = (u8*)h32(a); if (!a) return 0; o->len = sizeof *o; o->root = (HANDLE)h32(*(u64*)(p + 8)); o->attr = *(u32*)(p + 24); o->sd = (void*)h32(*(u64*)(p + 32)); o->qos = (void*)h32(*(u64*)(p + 40)); o->name = 0;
+    u8 *p = (u8*)h32(a); if (!a) return 0; o->len = sizeof *o; o->root = (HANDLE)h32(*(u64*)(p + 8)); o->attr = *(u32*)(p + 24); o->sd = (void*)sd32(*(u64*)(p + 32)); o->qos = (void*)h32(*(u64*)(p + 40)); o->name = 0;
     if (*(u64*)(p + 16)) { u8 *q = (u8*)h32(*(u64*)(p + 16)); u->n = *(u16*)q; u->max = *(u16*)(q + 2); u->p = (WCHAR*)h32(*(u64*)(q + 8)); o->name = u; } return o;
 }
 static void iosb(u64 a, const u32 *io) { u8 *p = (u8*)h32(a); if (!a) return; *(u64*)p = io[0]; *(u64*)(p + 8) = io[1]; }
@@ -83,16 +83,16 @@ SYS(NtMapViewOfSection)
 }
 SYS(NtProtectVirtualMemory)
 {
-    u64 *b = PA(u64, 1), *z = PA(u64, 2); u32 at, n; DWORD o = 0; LONG r; NT(f, "NtProtectVirtualMemory", HANDLE, u32*, u32*, u32, DWORD*); if (!b || !z || !ARG(c, 4)) { RETS(0xC0000005u); return; } at = h32(*b); n = (u32)*z;
+    u64 *b = PA(u64, 1), *z = PA(u64, 2); u32 at, n; DWORD o = 0; LONG r; if (!b || !z || !ARG(c, 4)) { RETS(0xC0000005u); return; } at = h32(*b); n = (u32)*z;
     if (*z >> 32 || (*b >> 32 && at == (u32)*b)) { RETS(0xC0000141u); return; }
     if (here(c, 0)) { if (!shr_protect((void*)at, n, STK(3), &o)) { u32 e = GetLastError(); RETS(e == ERROR_COMMITMENT_LIMIT ? 0xC000012Du : e == ERROR_INVALID_PARAMETER ? 0xC0000045u : 0xC0000018u); return; } n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; r = 0; }
-    else r = f(HD(0), &at, &n, STK(3), &o);
+    else { r = shr_protect_in(HD(0), (void*)at, n, STK(3), &o) ? 0 : 0xC0000022u; n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; }
     if (r >= 0) { *b = g64(at); *z = n; *PA(u32, 4) = o; } RETS(r);
 }
 SYS(NtUnmapViewOfSection) { NT(f, "NtUnmapViewOfSection", HANDLE, void*); RETS(f(HD(0), PA(void, 1))); }
 static void mem(CPU *c, const char *n) { u32 k = 0; LONG r; NT(f, n, HANDLE, void*, void*, u32, u32*); if (ARG(c, 3) >> 32) { RETS(0xC0000005u); return; } r = f(HD(0), PA(void, 1), PA(void, 2), (u32)ARG(c, 3), &k); if (ARG(c, 4)) *PA(u64, 4) = k; RETS(r); }
 SYS(NtReadVirtualMemory) { mem(c, "NtReadVirtualMemory"); }
-SYS(NtWriteVirtualMemory) { mem(c, "NtWriteVirtualMemory"); }
+SYS(NtWriteVirtualMemory) { u32 k = 0; if (here(c, 0)) { mem(c, "NtWriteVirtualMemory"); return; } if (ARG(c, 3) >> 32) { RETS(0xC0000005u); return; } { BOOL r = shr_write(HD(0), A32(1), PA(void, 2), (u32)ARG(c, 3), &k); if (ARG(c, 4)) *PA(u64, 4) = k; RETS(r ? 0 : 0x8000000Du); } }
 /* text behind a UNICODE_STRING: 32-bit { len, max, pointer } text  ->  64-bit { len, max, -, pointer } text.  The size it needs, or 0: does not fit */
 static u32 ustr(u8 *to, u64 to64, u32 room, const US32 *u, u32 head)
 {
@@ -123,10 +123,10 @@ SYS(NtQueryInformationProcess)
 {
     u32 cls = STK(1), n = STK(3), k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQueryInformationProcess", HANDLE, u32, void*, u32, u32*);
     if (cls == 0) { u32 b[6]; if (n != 48) { RETS(SHORT_); return; } r = f(HD(0), 0, b, 24, &k); if (r < 0) { RETS(r); return; }
-        *(u32*)d = b[0]; *(u32*)(d + 4) = 0; *(u64*)(d + 8) = b[4] == GetCurrentProcessId() ? g64(r64_peb) : 0;       /* (of another process: that is a 32-bit block, not what is asked for) */
+        *(u32*)d = b[0]; *(u32*)(d + 4) = 0; *(u64*)(d + 8) = b[4] == GetCurrentProcessId() ? g64(r64_peb) : shr_peb(HD(0));       /* (of another process: only if it is an x64 program; else that is a 32-bit block, not what is asked for) */
         *(u64*)(d + 16) = b[2]; *(u32*)(d + 24) = b[3]; *(u32*)(d + 28) = 0; *(u64*)(d + 32) = b[4]; *(u64*)(d + 40) = b[5]; LEN(4, 48); RETS(0); return; }
     if (cls == 7 || cls == 30) { u32 v = 0; if (n != 8) { RETS(SHORT_); return; } r = f(HD(0), cls, &v, 4, &k); if (r >= 0) { *(u64*)d = v; LEN(4, 8); } RETS(r); return; }        /* debugger's port, object */
-    if (cls == 26) { if (n != 8) { RETS(SHORT_); return; } if (!here(c, 0)) { RETS(NOTSUP); return; } *(u64*)d = 0; LEN(4, 8); RETS(0); return; }       /* the 32-bit block of a 64-bit process: none */
+    if (cls == 26) { if (n != 8) { RETS(SHORT_); return; } if (!here(c, 0) && !shr_peb(HD(0))) { RETS(NOTSUP); return; } *(u64*)d = 0; LEN(4, 8); RETS(0); return; }       /* the 32-bit block of a 64-bit process: none */
     if (cls == 27 || cls == 43) { u8 b[1100]; US32 *u = (US32*)b; u32 z; r = f(HD(0), cls, b, sizeof b, &k); if (r >= 0) { z = ustr(d, ARG(c, 2), n, u, 16); LEN(4, 16 + u->n + 2); if (!z) r = SHORT_; } RETS(r); return; }     /* the file's name */
     switch (cls) { case 4: case 12: case 18: case 20: case 24: case 29: case 31: case 34: case 36: r = f(HD(0), cls, d, n, &k); LEN(4, k); RETS(r); return; }        /* times, error mode, priority, handles, session, break, debug flags, execution, cookie: no pointers */
     trace("NtQueryInformationProcess: class %d refused", cls); RETS(BADCLASS);

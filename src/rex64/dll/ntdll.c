@@ -43,6 +43,7 @@ void *WINAPI RexHeapAlloc(HANDLE, DWORD, SIZE_T);
 #define HeapAlloc RexHeapAlloc
 #define HEAP ((HANDLE)gs64_peb(0x30))
 static u64 gs64_peb(u32 o) { return *(u64*)(PEBP + o); }
+#include "secdesc.c"
 static void dyn_add(DYN *d) { DYN *o; do { o = dyns; d->next = o; } while (InterlockedCompareExchangePointer((void**)&dyns, d, o) != o); }
 EXP BOOLEAN WINAPI RtlAddFunctionTable(PRUNTIME_FUNCTION t, DWORD n, DWORD64 base) { DYN *d = HeapAlloc(HEAP, 8, sizeof *d); if (!d) return 0; d->key = (u64)t; d->base = base; d->tab = (RF*)t; d->n = n; dyn_add(d); return 1; }
 EXP BOOLEAN WINAPI RtlInstallFunctionTableCallback(DWORD64 id, DWORD64 base, DWORD len, PGET_RUNTIME_FUNCTION_CALLBACK cb, PVOID ctx, PCWSTR dll) { DYN *d = HeapAlloc(HEAP, 8, sizeof *d); (void)dll; if (!d || (id & 3) != 3) return 0; d->key = id; d->base = base; d->end = base + len; d->cb = cb; d->ctx = ctx; dyn_add(d); return 1; }

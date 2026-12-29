@@ -3,10 +3,11 @@
 ; [DLL]  then  NAME ARGUMENTS  (letters as in tools/mk64api.py) and:
 ;   Fn  function of the program with n arguments, called by Windows (n = 0 - 9)      W  window procedure
 ;   {<S} {>S} {=S}  pointer to a structure S that goes in, comes out, both           m  module handle (0: the program)   M  the same, 0 stays 0 (what belongs to Windows itself)   >m  such a result
+;   S  a security descriptor that goes in (absolute ones differ), also as a field
 ;   !  the function is not offered yet (GetProcAddress says no)
 ; $S fields: d w b q  4 2 1 8 bytes; p pointer or handle; s number of the size of a pointer; h module handle; c the size of the
 ;   structure itself; Fn W as above; Bnnn; nnn bytes
-$SA cpd
+$SA cSd
 $BLOB dp
 $SCTAB ddpd
 $SI cpppddddddddwwpppp
@@ -55,12 +56,15 @@ $ICIXA cdddppwB520;
 $ICIXW cdddppwB1040;
 $MENUBAR cB16;ppd
 [NTDLL]
+NtSetSecurityObject llS
+NtAccessCheck Sllppppp
 RtlNtStatusToDosError l
 RtlAllocateHeap =KERNEL32.HeapAlloc
 RtlReAllocateHeap =KERNEL32.HeapReAlloc
 RtlFreeHeap =KERNEL32.HeapFree
 RtlSizeHeap =KERNEL32.HeapSize
 [KERNEL32]
+RegSetKeySecurity llS
 WakeByAddressAll p
 WakeByAddressSingle p
 PathCchCanonicalize ppp
@@ -137,7 +141,6 @@ Heap32ListNext !
 HeapWalk !
 GetProcessHeaps !
 ReadProcessMemory lppzH
-WriteProcessMemory lppzH
 SetConsoleCtrlHandler F1l
 SetWaitableTimer lplF3pl
 SetWaitableTimerEx lplF3p0l
@@ -242,8 +245,6 @@ SetProcessInformation !
 GetProcessInformation !
 SetThreadInformation !
 GetThreadInformation !
-SetInformationJobObject !
-QueryInformationJobObject !
 AllocateUserPhysicalPages !
 FreeUserPhysicalPages !
 MapUserPhysicalPages !
@@ -267,7 +268,6 @@ CreateFileTransactedW !
 CreateHardLinkTransactedA !
 CreateHardLinkTransactedW !
 CreateProcessAsUserA !
-CreateProcessAsUserW !
 CreatePseudoConsole !
 CreateUmsThreadContext !
 DeleteSynchronizationBarrier !
@@ -316,6 +316,22 @@ Toolhelp32ReadProcessMemory lpplH
 Wow64DisableWow64FsRedirection !
 SetFileCompletionNotificationModes !
 [ADVAPI32]
+AccessCheck Sllppppp
+AccessCheckAndAuditAlarmA ppppSlplppp
+AccessCheckAndAuditAlarmW ppppSlplppp
+RegSetKeySecurity llS
+SetFileSecurityA plS
+SetFileSecurityW plS
+SetKernelObjectSecurity llS
+SetServiceObjectSecurity llS
+SetPrivateObjectSecurity lSHpl
+SetPrivateObjectSecurityEx lSHlpl
+ConvertSecurityDescriptorToStringSecurityDescriptorA SllHp
+ConvertSecurityDescriptorToStringSecurityDescriptorW SllHp
+ConvertToAutoInheritPrivateObjectSecurity SSHplp
+CreatePrivateObjectSecurity SSHllp
+CreatePrivateObjectSecurityEx SSHplllp
+CreatePrivateObjectSecurityWithMultipleInheritance SSHHllllp
 RegOpenKeyA lpH
 RegOpenKeyW lpH
 RegOpenKeyExA lpllH
@@ -339,8 +355,6 @@ DuplicateTokenEx ll{<SA}llH
 LogonUserA pppllH
 LogonUserW pppllH
 AllocateAndInitializeSid plllllllllH
-SetTokenInformation !
-CreateRestrictedToken !
 CreateWellKnownSid lppp
 LookupPrivilegeValueA ppp
 LookupPrivilegeValueW ppp
@@ -359,20 +373,13 @@ BuildTrusteeWithObjectsAndSidA !
 BuildTrusteeWithObjectsAndSidW !
 BuildTrusteeWithSidA {=TRUSTEE}p
 BuildTrusteeWithSidW {=TRUSTEE}p
-ConvertSecurityDescriptorToStringSecurityDescriptorA pllHp
-ConvertSecurityDescriptorToStringSecurityDescriptorW pllHp
 ConvertSidToStringSidA pH
 ConvertSidToStringSidW pH
 ConvertStringSecurityDescriptorToSecurityDescriptorA plHp
 ConvertStringSecurityDescriptorToSecurityDescriptorW plHp
 ConvertStringSidToSidA pH
 ConvertStringSidToSidW pH
-ConvertToAutoInheritPrivateObjectSecurity ppHplp
-CreatePrivateObjectSecurity ppHllp
-CreatePrivateObjectSecurityEx ppHplllp
-CreatePrivateObjectSecurityWithMultipleInheritance ppHHllllp
 CreateProcessAsUserA !
-CreateProcessAsUserW !
 CreateProcessWithLogonW !
 CreateProcessWithTokenW !
 CredEnumerateA !
@@ -410,10 +417,6 @@ GetExplicitEntriesFromAclA !
 GetExplicitEntriesFromAclW !
 GetNamedSecurityInfoA pllHHHHH
 GetNamedSecurityInfoW pllHHHHH
-GetSecurityDescriptorDacl ppHp
-GetSecurityDescriptorGroup pHp
-GetSecurityDescriptorOwner pHp
-GetSecurityDescriptorSacl ppHp
 GetSecurityInfo lllHHHHH
 GetTrusteeFormA {<TRUSTEE}
 GetTrusteeFormW {<TRUSTEE}
@@ -468,8 +471,6 @@ ReportEventW !
 SaferComputeTokenFromLevel ppHlp
 SaferCreateLevel lllHp
 SaferIdentifyLevel !
-SetPrivateObjectSecurity lpHpl
-SetPrivateObjectSecurityEx lpHlpl
 SetThreadToken Hp
 TreeResetNamedSecurityInfoW !
 TreeSetNamedSecurityInfoW !
@@ -482,6 +483,7 @@ ScriptPlaceOpenType !
 GradientFill lplpll
 AlphaBlend llllllllllp
 [USER32]
+SetUserObjectSecurity lpS
 RegisterClassA {<WNDCLASS}
 RegisterClassW {<WNDCLASS}
 RegisterClassExA {<WNDCLASSEX}
