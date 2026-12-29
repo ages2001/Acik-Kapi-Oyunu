@@ -3,8 +3,7 @@
  * by the Retro Driver Consortium (initial development: ages2001)
  *
  * A set-up made for another Windows brings that one's drivers along.  VMware 1.0 put the CDAUDIO.SYS of NT 4.0 over the one of
- * NT 3.51, and Windows did not start any more.  Windows 2000 and later watch over their files themselves; here it is done for every
- * program and every Windows before:
+ * NT 3.51, and Windows did not start any more.  Here it is done for every program, on every Windows up to XP:
  *
  *  which files   the drivers, the kernel and what starts with it (place460); not the DLLs programs share (MFC42, MSVCRT, COMCTL32).
  *  whose         Windows' own: Microsoft's, a product with "Windows" in its name (rexfver.h).  A driver of another maker, the
@@ -40,8 +39,9 @@ typedef struct O460 { struct O460 *next; HANDLE h; int lz; char to[MAX_PATH], pr
 static O460 *g_o460; static CRITICAL_SECTION g_cs460; static LONG g_csi460;
 static void lock460(void) { rexl_cs_once(&g_csi460, &g_cs460); EnterCriticalSection(&g_cs460); }
 
-/* Windows 2000 and later do it themselves (Windows File Protection) */
-static int on460(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5; }
+/* Windows 2000 and XP watch over these files themselves (OSFPROT: the old one is back after 5 or 6 seconds) and do not want this;
+ * it is done there all the same, so that nothing stands in its place meanwhile.  Later ones do not let it happen. */
+static int on460(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5; }
 static int is9x460(void) { return (GetVersion() & 0x80000000UL) != 0; }
 
 /* the full name, without \\?\ and \??\; NULL: none, or not on a drive */
@@ -160,7 +160,7 @@ static int fits460(const char *s, const char *d)
     if (r || !a) return 1;                                      /* (the same; or not to be read: what the system says to it) */
     if (!v.ms) return 0;
     if (!v.os) return !osv_has(v.product, "WINDOWS NT") || !is9x460();       /* DirectX, the multimedia files */
-    nt = osv_has(v.product, "NT(") || osv_has(v.product, " NT");
+    nt = v.major >= 5 || osv_has(v.product, "NT(") || osv_has(v.product, " NT");         /* (from 2000 on without the letters, and 9x never came to 5) */
     if (is9x460() ? nt : !nt) return 0;                         /* NT 4.0 and Windows 95 are both 4.0 */
     if (c.found && v.major == c.major && v.minor == c.minor) return 1;       /* (Windows 98 has files of 4.0, 4.71 and 4.80 as well) */
     if (v.major != LOBYTE(LOWORD(w))) return 0;

@@ -790,16 +790,22 @@ static HANDLE dev11(HANDLE h, LPCWSTR f, LPCSTR fa, DWORD acc)            /* a d
     t[i] = 0; rexsh_trace("device opened", t, (DWORD)(ULONG_PTR)h, acc); SetLastError(e);
     return h;
 }
+/* written anew on 2000 and XP: Windows' own files stay (shimapi460.c; on the others shimapi26.c and shimapi451.c ask) */
+int rexsh_osf_new_w(const WCHAR *f, WCHAR *to); int rexsh_osf_new_a(const char *f, char *to); int rexsh_osf_gone_w(const WCHAR *f); int rexsh_osf_gone_a(const char *f);
+void rexsh_osf_opened_w(HANDLE h, const WCHAR *f, const WCHAR *prg); void rexsh_osf_opened_a(HANDLE h, const char *f, const char *prg);
+#define ANEW11(disp, acc, gone) (((disp) == CREATE_ALWAYS || (disp) == TRUNCATE_EXISTING || ((disp) != OPEN_EXISTING && gone(f))) && ((acc) & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA)))
 REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR b[MAX_PATH * 2];
     if (ASKS11(acc, disp, fl)) f = exe11(f, b);
+    else if (nt5_11() && ANEW11(disp, acc, rexsh_osf_gone_w) && rexsh_osf_new_w(f, b)) { HANDLE h = CreateFileW(b, acc, share, sa, CREATE_ALWAYS, fl, t); rexsh_osf_opened_w(h, f, b); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; }
     return dev11(nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t), f, NULL, acc);
 }
 REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR w[MAX_PATH], b[MAX_PATH * 2]; const WCHAR *q;
     if (ASKS11(acc, disp, fl) && is_nt11() && f && MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH) && (q = exe11(w, b)) != w) return CreateFileW(q, acc, share, sa, disp, fl, t);
+    if (nt5_11() && ANEW11(disp, acc, rexsh_osf_gone_a)) { char o[MAX_PATH]; HANDLE h; if (rexsh_osf_new_a(f, o)) { h = CreateFileA(o, acc, share, sa, CREATE_ALWAYS, fl, t); rexsh_osf_opened_a(h, f, o); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; } }
     return dev11(nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t), NULL, f, acc);
 }
 #define CreateFileW rex_CreateFileW
