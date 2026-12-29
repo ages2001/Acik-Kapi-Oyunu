@@ -240,4 +240,7 @@ LOADXMM) is kept for reference only; 1.2 replaces it.
 
 Copyright (C) 2026 Retro Driver Consortium. Initial development by ages2001.
 
-Source lineage: https://github.com/ages2001/WINSIMD, v1.1. LICENSE retained.
+Licence: GNU General Public License, version 2 (see LICENSE).
+
+Source lineage: https://github.com/ages2001/WINSIMD, v1.1 (published under
+version 3; relicensed by its author).
