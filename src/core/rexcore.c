@@ -5055,15 +5055,20 @@ static void dlst_go(void)                                       /* the process s
     }
     SetLastError(e);
 }
+/* A DLL asked for at run time that lacks a part: Windows up to XP shows a box ("The dynamic link library ... could not be found"),
+ * Windows since Vista says it to the program alone, and the programs of today try for one without fear of it.  What the program or
+ * the DLL sets meanwhile stays. */
+static UINT box_off(void) { UINT m = SetErrorMode(SEM_FAILCRITICALERRORS); SetErrorMode(m | SEM_FAILCRITICALERRORS); return m; }
+static void box_back(UINT m) { UINT n = SetErrorMode(m); if (n != (m | SEM_FAILCRITICALERRORS)) SetErrorMode(n); }
 static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
 {
-    int s = dlst_in(name, f); void *mk = ldr_mark(); HMODULE m = real_a(real, name, h, f);
+    UINT em = box_off(); int s = dlst_in(name, f); void *mk = ldr_mark(); HMODULE m = real_a(real, name, h, f);
     if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real_a(real, name, h, f); if (!m) ldr_sweep(mk); } }
-    dlst_out(s, m); return m;
+    dlst_out(s, m); { DWORD e = GetLastError(); box_back(em); SetLastError(e); } return m;
 }
 static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
 {
-    void *mk; HMODULE m; char dn[MAX_PATH]; int s;
+    void *mk; HMODULE m; char dn[MAX_PATH]; int s; UINT em = box_off();
     if (!name || !WideCharToMultiByte(CP_ACP, 0, name, -1, dn, MAX_PATH, NULL, NULL)) dn[0] = 0;
     s = dn[0] ? dlst_in(dn, f) : -1; mk = ldr_mark(); m = real(name, h, f);
     if (!m) {
@@ -5075,6 +5080,7 @@ static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
         }
     }
     dlst_out(s, m);
+    { DWORD e = GetLastError(); box_back(em); SetLastError(e); }
     return m;
 }
 static LONG fcx_now(void);        /* below: the exception a DLL's start ended in (REX_TRACE) */

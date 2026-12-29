@@ -82,7 +82,8 @@ static HMODULE mod43(const char *dll)
     int i;
     for (i = 0; i < 4; i++)
         if (!lstrcmpiA(names[i], dll)) {
-            if (!tried[i]) { mods[i] = GetModuleHandleA(dll); if (!mods[i]) mods[i] = LoadLibraryA(dll); tried[i] = 1; }
+            if (!tried[i]) { mods[i] = GetModuleHandleA(dll); if (!mods[i]) { UINT em = SetErrorMode(SEM_FAILCRITICALERRORS); mods[i] = LoadLibraryA(dll); SetErrorMode(em); }
+                tried[i] = 1; }          /* (no box: NT 4.0 SP6a has IPHLPAPI.DLL also without TCP/IP, but not the ICMP.DLL it wants) */
             return mods[i];
         }
     return GetModuleHandleA(dll);
