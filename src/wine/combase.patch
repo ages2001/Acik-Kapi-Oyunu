@@ -22,6 +22,24 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
          DeleteCriticalSection(&apt->cs);
  
          free(apt);
+@@ -659,7 +662,7 @@
+     EnterCriticalSection(&apt_cs);
+     LIST_FOR_EACH_ENTRY(apt, &apts, struct apartment, entry)
+     {
+-        if (apt != mta && apt->tid == tid)
++        if (apt != mta && (USHORT)apt->tid == (USHORT)tid)     /* (an IPID has 16 bits of it; the numbers of Windows 9x are larger) */
+         {
+             result = apt;
+             apartment_addref(result);
+@@ -667,7 +670,7 @@
+         }
+     }
+ 
+-    if (!result && mta && mta->tid == tid)
++    if (!result && mta && (USHORT)mta->tid == (USHORT)tid)
+     {
+         result = mta;
+         apartment_addref(result);
 @@ -1112,6 +1115,9 @@
      case DM_EXECUTERPC:
          rpc_execute_call((struct dispatch_params *)lParam);

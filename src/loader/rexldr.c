@@ -1088,8 +1088,9 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
         free(im);
         /* who gets the runtime's OLE32 gets its OLEAUT32 too: the system's marshals the objects of a type library's interfaces with
          * the system's OLE32, where nobody called CoInitialize.  (Measured on NT 3.51 with Chrome's updater and the probe comsrv: a
-         * call that gives an object back ended with CO_E_NOTINITIALIZED.  Later systems: not measured, left as they are.) */
-        if (!rex_stricmp(set[i], "OLE32.DLL") && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) == 3) n = rosrt_add(set, n, "OLEAUT32.DLL", rini);
+         * call that gives an object back ended with CO_E_NOTINITIALIZED; on 95, whose OLEAUT32 cannot read the type library: 80004002.
+         * Later systems: not measured, left as they are.) */
+        if (!rex_stricmp(set[i], "OLE32.DLL") && ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) == 3)) n = rosrt_add(set, n, "OLEAUT32.DLL", rini);
     }
     return n;
 }
@@ -1246,7 +1247,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
         }
     }
     if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
-    if (!use && !rex_stricmp(k, "OLEAUT32.DLL") && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) == 3) use = 1;      /* (the same: rosrt_need, with the runtime's OLE32) */
+    if (!use && !rex_stricmp(k, "OLEAUT32.DLL") && ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) == 3)) use = 1;      /* (the same: rosrt_need, with the runtime's OLE32) */
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (rexl_nt31_gl()) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
