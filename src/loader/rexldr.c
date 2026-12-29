@@ -2538,6 +2538,7 @@ static void gone_meanwhile(const char *dir, const char *bdir)
     rex_path_join(bdir, "REXBASE.INI", b, MAX_PATH); DeleteFileA(b); RemoveDirectoryA(bdir);
     ldr_trace("REXLDR: the program is gone, so are RetroExtender's files beside it", dir, 0, 0);
 }
+#include "rexboot.h"
 static const char *other_machine(const char *f);         /* "x64" ...: not for this Windows */
 /* what is free on a file's drive, in megabytes (-1: not known) */
 static long room_mb(const char *path)
@@ -2974,11 +2975,31 @@ static void say_full(const char *path)
     }
     SetLastError(err);
 }
+/* A set-up's copy of itself in a folder of its own that Windows deletes at its next start (NSIS' uninstaller: ~nsu1.tmp\Un.exe, marked
+ * before it is started): what was put beside it goes then, too, and the folder.  It stayed, 5 MB for each. */
+static void goes_with_it(const char *arg)
+{
+    char f[MAX_PATH], dir[MAX_PATH], d[MAX_PATH], p[MAX_PATH], t[MAX_PATH], u[MAX_PATH], *fp; WIN32_FIND_DATAA fd; HANDLE h; int pass, n;
+    if (!GetFullPathNameA(arg, MAX_PATH, f, &fp) || !GetTempPathA(MAX_PATH, t) || !rexb_short(t, u) || !rexb_short(f, d)) return;
+    n = lstrlenA(u); if (n < 4 || rexl_strnicmp(d, u, n)) return;
+    rex_dirname(f, dir, MAX_PATH); if (lstrlenA(dir) <= 3 || !rexb_short(dir, d) || lstrlenA(d) <= n || !rexb_going(dir) || !rexb_going(f)) return;
+    for (pass = 0; pass < 2; pass++) {
+        rex_strlcpy(d, dir, MAX_PATH); if (pass) rex_path_join(dir, "_REX", d, MAX_PATH);
+        rex_path_join(d, "*.*", p, MAX_PATH); h = FindFirstFileA(p, &fd); if (h == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            rex_path_join(d, fd.cFileName, p, MAX_PATH); n = lstrlenA(fd.cFileName);
+            if (pass || has_rex_section(p) || (n > 4 && !rex_stricmp(fd.cFileName + n - 4, REX_PROFILE_EXT)) || !rex_stricmp(fd.cFileName, "REXSHIM.DLL") || !rex_stricmp(fd.cFileName, "REXCORE.DLL") || !rex_stricmp(fd.cFileName, "REXUNI.DLL")) if (!rexb_going(p)) rexb_delete(p);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h); if (pass) rexb_delete(d);
+    }
+    rexb_delete(dir); ldr_trace("REXLDR: goes at the next start of Windows, with what is beside it", f, 0, 0);
+}
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r;
     if (m) WaitForSingleObject(m, 600000);
-    r = prep_locked(instdir, arg);
+    r = prep_locked(instdir, arg); if (!r) goes_with_it(arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
     if (r == 2) say_full(arg);
     return r;
@@ -3823,6 +3844,55 @@ static void msi_uninst_fix(const char *self, const char *instdir)
     RegCloseKey(root);
 }
 
+/* The program a removal entry names is started by Control Panel, not by REXLDR.  Office 2007's is a file the set-up had put on the
+ * disk itself, and Windows 2000 said "The specified program requires a newer version of Windows": Office could not be removed.  After
+ * a program of RetroExtender's that wrote such entries (rexcore.c uninst_new) the programs they name are prepared, as the targets of
+ * its shortcuts are (shimapi51.c).  SINCE: when that program was started; entries written before are not its.  Windows 95 to Me keep
+ * no times: there it is every program that wants a later Windows than this one and so could not be started at all. */
+static int wants_later(const char *f)
+{
+    BYTE b[1024]; DWORD n = 0, pe, v = GetVersion(); int r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n >= 0x100 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) < n - 0x80)
+        r = *(WORD *)(b + pe + 24 + 48) > LOBYTE(LOWORD(v)) || (*(WORD *)(b + pe + 24 + 48) == LOBYTE(LOWORD(v)) && *(WORD *)(b + pe + 24 + 50) > HIBYTE(LOWORD(v)));
+    CloseHandle(h);
+    return r;
+}
+static void uninst_prep(const char *instdir, const char *since)
+{
+    static const char *const vals[] = { "UninstallString", "ModifyPath" }; char win[MAX_PATH], sub[260], v[1024], f[MAX_PATH]; HKEY root, k; DWORD i, cb, ty; int t, j, n; FILETIME from, at;
+    from.dwHighDateTime = from.dwLowDateTime = 0; while (*since == ' ') since++;
+    for (n = 0; since[n] && n < 16; n++) {                                      /* 16 digits of the time */
+        char c = since[n]; DWORD x = c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : 0;
+        if (n < 8) from.dwHighDateTime = from.dwHighDateTime << 4 | x; else from.dwLowDateTime = from.dwLowDateTime << 4 | x;
+    }
+    if (!GetWindowsDirectoryA(win, MAX_PATH)) return;
+    for (t = 0; t < 2; t++) {
+        if (RegOpenKeyExA(t ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0, KEY_READ, &root) != ERROR_SUCCESS) continue;
+        for (i = 0; cb = sizeof sub, memset(&at, 0, sizeof at), RegEnumKeyExA(root, i, sub, &cb, NULL, NULL, NULL, &at) == ERROR_SUCCESS; i++) {
+            if (at.dwHighDateTime && CompareFileTime(&at, &from) < 0) continue;
+            if (RegOpenKeyExA(root, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+            for (j = 0; j < 2; j++) {
+                const char *p = v; cb = sizeof v - 1; ty = 0;
+                if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
+                v[cb] = 0; while (*p == ' ') p++;
+                if (*p == '"') { for (p++, n = 0; p[n] && p[n] != '"' && n < MAX_PATH - 1; n++) f[n] = p[n]; f[n] = 0; }
+                else for (n = 0, f[0] = 0; p[n] && n < MAX_PATH - 1; ) {         /* (a path with blanks and no quotation marks: up to the first program there is) */
+                    f[n] = p[n]; f[++n] = 0;
+                    if ((p[n] == ' ' || !p[n]) && n > 4 && !lstrcmpiA(f + n - 4, ".exe") && GetFileAttributesA(f) != 0xFFFFFFFFUL) break;
+                }
+                n = lstrlenA(f);
+                if (n < 7 || f[1] != ':' || lstrcmpiA(f + n - 4, ".exe") || GetFileAttributesA(f) == 0xFFFFFFFFUL || under_dir(f, win) || under_dir(f, instdir) || has_rex_section(f)) continue;
+                if (!at.dwHighDateTime && !wants_later(f)) continue;
+                prep_window(f, 0); n = prep_inplace(instdir, f);
+                ldr_trace("REXLDR: the program a removal entry names is prepared", f, (DWORD)n, 0);
+            }
+            RegCloseKey(k);
+        }
+        RegCloseKey(root);
+    }
+}
+
 /* a console program (subsystem 3)? */
 static int console_exe(const char *f)
 {
@@ -4140,10 +4210,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 
-    {   /* REXLDR /MSIFIX: a program that used RetroExtender's Windows Installer has ended (REXCORE) */
+    {   /* REXLDR /MSIFIX <when it was started>: a program that used RetroExtender's Windows Installer, or wrote removal entries, has ended (REXCORE) */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
-        if (rexl_strnicmp(p, "/MSIFIX", 7) == 0) { Sleep(500); msi_uninst_fix(self, instdir); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/MSIFIX", 7) == 0) { Sleep(500); msi_uninst_fix(self, instdir); uninst_prep(instdir, p + 7); ExitProcess(0); }
     }
     {   /* REXLDR /FRESH <file>: called by REXCORE, see fresh_copy() */
         const char *p = cmdline;

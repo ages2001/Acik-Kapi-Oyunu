@@ -5774,6 +5774,11 @@ DefFrameProcA                            rex_DefFrameProcA
 DefFrameProcW                            rex_DefFrameProcW
 # shimapi460.c: a program does not put its files in the place of Windows' own
 RexOsFile                                rex_RexOsFile
+# shimapi300.c: index 0 of the thread local storage
+TlsGetValue                              rex_TlsGetValue
+TlsFree                                  rex_TlsFree
+# shimapi51.c: the targets of the system's shell links
+RexLinkWatch                             rex_RexLinkWatch
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
