@@ -50,7 +50,7 @@ u32  h32(u64 v);                                                /* program's poi
 u64  g64(u32 p);                                                /* our pointer -> what the program knows it as */
 void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1);
 void trace(const char *f, ...);
-void die(const char *f, ...); int no_memory(const char *what);
+void die(const char *f, ...); int no_memory(const char *what); void trace_after(void);
 int  add_window(u64 lo, u32 size, u32 host);
 
 MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err); extern char ldr_why[];
@@ -77,7 +77,7 @@ u32 sd32(u64 a);
 #define W16_(p) (*(const u16*)(p))
 #define W32_(p) (*(const u32*)(p))
 #define ERROR_INVALID_IMAGE_HASH_ 577
-extern u32 r64_mit_on; extern int r64_nx; extern u32 r64_seed; void mit_start(void); int mit_words(const u64 *w, int n, u32 *out); int mit_newcode(u32 prot); int mit_tocode(u32 at, u32 n, u32 prot); int mit_font(const WCHAR *w); int mit_image(const WCHAR *path, const u8 *hd); int mit_sys32(void); int mit_ktm(void); int mit_fsctl(u32 code); void mit_heap(const void *p); int mit_call(CPU *c, API *a); void mit_after(CPU *c, API *a, u64 h);
+extern u32 r64_mit_on; extern int r64_nx; extern volatile u32 r64_ui; void mit_ui(void); int shr_ui(HANDLE child, u32 f); extern u32 r64_seed; extern volatile u32 r64_aslr; u32 mit_moved(const u8 *hd); void mit_start(void); int mit_words(const u64 *w, int n, u32 *out); int mit_newcode(u32 prot); int mit_tocode(u32 at, u32 n, u32 prot); int mit_font(const WCHAR *w); int mit_image(const WCHAR *path, const u8 *hd); int mit_sys32(void); int mit_ktm(void); int mit_fsctl(u32 code); void mit_heap(const void *p); int mit_call(CPU *c, API *a); void mit_after(CPU *c, API *a, u64 h);
 extern volatile u32 r64_il, r64_mit[]; int tok_mine(HANDLE t); int tok_isgone(HANDLE t); void tok_gone(HANDLE t); u32 il_self(void); void il_start(void); u32 il_token(HANDLE t); void il_made(HANDLE from, HANDLE t); int il_set(HANDLE t, const u8 *sid); u32 il_descr(u32 sd, u32 *d); u32 il_file(const WCHAR *p); int il_low(void); int il_path(const WCHAR *p, u32 access); int il_opened(HANDLE h, u32 access, u32 bits, const char *what); int il_newfile(const WCHAR *p); int il_before(CPU *c, API *a, u32 *was); void il_after(CPU *c, API *a, u32 was);
 int shr_mit_of(HANDLE h, u32 *out); u32 shr_il_of(HANDLE h); void shr_rules(HANDLE child, u32 il, const u32 *mit);
 /* r64shr.c: images in common */

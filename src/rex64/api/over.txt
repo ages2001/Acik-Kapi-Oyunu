@@ -63,7 +63,26 @@ RtlAllocateHeap =KERNEL32.HeapAlloc
 RtlReAllocateHeap =KERNEL32.HeapReAlloc
 RtlFreeHeap =KERNEL32.HeapFree
 RtlSizeHeap =KERNEL32.HeapSize
+RtlCreateHeap =KERNEL32.RexRtlCreateHeap
+RtlDestroyHeap =KERNEL32.RexRtlDestroyHeap
 [KERNEL32]
+; "Raw...": the same function under a name of its own, for the 64-bit code that stands in front of it (dll/files.c)
+RawCreateFileA pll{<SA}lll
+RawCreateFileW pll{<SA}lll
+RawGetFileAttributesA p
+RawGetFileAttributesW p
+RawGetFileAttributesExA plp
+RawGetFileAttributesExW plp
+RawDeleteFileA p
+RawDeleteFileW p
+RawCreateDirectoryA p{<SA}
+RawCreateDirectoryW p{<SA}
+RawRemoveDirectoryA p
+RawRemoveDirectoryW p
+RawMoveFileExA ppl
+RawMoveFileExW ppl
+RawOpenProcess lll
+RawOpenThread lll
 RegSetKeySecurity llS
 WakeByAddressAll p
 WakeByAddressSingle p

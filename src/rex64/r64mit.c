@@ -14,8 +14,10 @@
  */
 #include "r64.h"
 #include "../common/rexmitig.h"
+#include "../common/rexuilim.h"
 #define LE(e) lasterr(e)
 #define BLOCKED 1655                                            /* ERROR_DYNAMIC_CODE_BLOCKED */
+int inj_can(int what, int start); int inj_system(const WCHAR *path);
 extern volatile u32 r64_mit[]; u32 r64_mit_on;      /* the state is in r64_share (r64shr.c): others may ask */
 #define NOW ((REXMIT*)r64_mit)
 
@@ -25,19 +27,36 @@ static const REXMIT *can(void)
     c.f[MP_DEP] = r64_nx ? MF_DEP_ON | MF_DEP_NOATL : 0;                                      /* (a processor without NX: no) */
     c.f[MP_ASLR] = MF_ASLR_BOTTOMUP | MF_ASLR_FORCE | MF_ASLR_NOSTRIPPED;                     /* MF_ASLR_HIGH: a 32-bit process has no room for it */
     c.f[MP_CODE] = MF_CODE_NONE | MF_CODE_THREADS; c.f[MP_HANDLE] = MF_HANDLE_RAISE | MF_HANDLE_FOREVER; c.f[MP_SYSCALL] = MF_SYS_NOWIN32K | MF_SYS_NOFSCTL; c.f[MP_FONT] = MF_FONT_SYSTEM;
-    c.f[MP_IMAGE] = MF_IMG_NOREMOTE | MF_IMG_NOLOW | MF_IMG_SYS32; c.f[MP_CHILD] = MF_CHILD_NONE; c.f[MP_START] = MF_START_HEAPEND | MF_START_SEHOP | MF_START_NOKTM; t = 1; return &c;
+    c.f[MP_IMAGE] = MF_IMG_NOREMOTE | MF_IMG_NOLOW | MF_IMG_SYS32; c.f[MP_CHILD] = MF_CHILD_NONE; if (!(r64_ver() >> 31)) { c.f[MP_EXTPOINT] = MF_EXT_NONE; c.f[MP_SIGNED] = MF_SIGNED_MS; }
+    c.f[MP_START] = MF_START_HEAPEND | MF_START_SEHOP | MF_START_NOKTM; t = 1; return &c;
 }
 static const char *const kinds[MP_NUM] = { "DEP", "ASLR", "dynamic code", "strict handles", "system calls", "", "extension points", "control flow guard", "signatures", "fonts", "images", "system call filter", "payload restrictions", "child processes", "side channels", "shadow stacks", "redirection" };
-static void on(void) { u32 i, a = 0; for (i = 0; i <= MP_NUM; i++) if (NOW->f[i]) a |= 1u << i; r64_mit_on = a; }
-void mit_start(void) { NOW->f[MP_ASLR] |= MF_ASLR_BOTTOMUP | MF_ASLR_FORCE; if (r64_nx) NOW->f[MP_DEP] |= MF_DEP_ON | MF_DEP_NOATL; if (NOW->f[MP_CHILD] & MF_CHILD_NONE) sbx_nochild(); on(); il_start(); }
+static void on(void) { u32 i, a = 0; for (i = 0; i <= MP_NUM; i++) if (NOW->f[i]) a |= 1u << i; r64_mit_on = a | (r64_ui & UIL_PARAMS ? 1u << 31 : 0); }
+/* Where things lie.  Images that can be moved are moved up by 0 to 255 times 64 KB, all by the same, another one after each start of Windows
+ * (REX64.SYS keeps the number; without it, one for a program and those that it starts) - as 32-bit Windows does since Vista.  What a program gets
+ * from the lowest free place on (memory, stacks) begins 0 to 255 times 64 KB higher, another number for each process.  The images at the top
+ * of the 2 GB lie lower by the first number */
+u32 mit_moved(const u8 *hd)                                     /* by how much this one */
+{
+    u32 o = W32_(hd + 0x3C) + 24; if ((W16_(hd + o - 2) & 1) || !((W16_(hd + o + 70) & 0x40) || (NOW->f[MP_ASLR] & MF_ASLR_FORCE))) return 0; return (r64_aslr & 0xff) << 16;
+}
+static void aslr(void)
+{
+    u32 a, b, k; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(b)); a ^= GetTickCount() * 2654435761u ^ GetCurrentProcessId() * 0x9E3779B1u ^ b; a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12;
+    if (!r64_aslr) { b = r64_seed ? r64_seed : a * 0x85EBCA6Bu; b ^= b >> 16; b ^= b >> 8; r64_aslr = 0x10000 | (b & 0xffff); }
+    k = a >> 24; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE, PAGE_NOACCESS); k = r64_aslr >> 8 & 0x7f; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE | MEM_TOP_DOWN, PAGE_NOACCESS); trace("images moved by %x0000, memory by %x0000", r64_aslr & 0xff, a >> 24);
+}
+void mit_ui(void) { static u32 done; u32 l; if (r64_ui == done) return; done = r64_ui; l = uil_on(r64_ui) & ~UIL_PARAMS; if (l) die("The limits of this program's job cannot be put in place (%x).", l); on(); trace("limits of the user interface: %x", r64_ui); }
+void mit_start(void) { mit_ui(); aslr(); NOW->f[MP_ASLR] |= MF_ASLR_BOTTOMUP; if (r64_nx) NOW->f[MP_DEP] |= MF_DEP_ON | MF_DEP_NOATL; if (NOW->f[MP_CHILD] & MF_CHILD_NONE) sbx_nochild(); if (NOW->f[MP_EXTPOINT] & 1) inj_can(MP_EXTPOINT, 0); if (NOW->f[MP_SIGNED] & 1) inj_can(MP_SIGNED, 0); on(); il_start(); }
 
+static int brings(const REXMIT *m) { return ((m->f[MP_EXTPOINT] & 1) && !inj_can(MP_EXTPOINT, 1)) || ((m->f[MP_SIGNED] & 1) && !inj_can(MP_SIGNED, 1)); }       /* (r64inj.c) */
 /* UpdateProcThreadAttribute (KERNEL32, 64-bit code) asks before it takes the words; r64sbx.c hands them over */
-SYS(RexMitigation) { REXMIT m; int r; xset(&m, 0, sizeof m); r = rexmit_attr(PA(u64, 0), (int)ARG(c, 1), can(), &m); if (r) trace("a new process shall have a protection that is not enforced here: word %d, bit %d: refused", r / 100, r % 100 - 1); RET(r); }
-int mit_words(const u64 *w, int n, u32 *out) { return rexmit_attr(w, n, can(), (REXMIT*)out); }
+SYS(RexMitigation) { REXMIT m; int r; xset(&m, 0, sizeof m); r = rexmit_attr(PA(u64, 0), (int)ARG(c, 1), can(), &m); if (!r && brings(&m)) r = 101; if (r) trace("a new process shall have a protection that is not enforced here: word %d, bit %d: refused", r / 100, r % 100 - 1); RET(r); }
+int mit_words(const u64 *w, int n, u32 *out) { int r = rexmit_attr(w, n, can(), (REXMIT*)out); return r ? r : brings((REXMIT*)out); }
 SYS(SetProcessMitigationPolicy)
 {
     u32 k = (u32)ARG(c, 0), n = (u32)ARG(c, 2); u8 *p = PA(u8, 1); int e; if (!p || k >= MP_NUM || n != (k == MP_DEP ? 8u : 4u)) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
-    e = rexmit_set(NOW, can(), k, *(u32*)p); if (e) { trace("SetProcessMitigationPolicy(%s, %x): %s", kinds[k], *(u32*)p, e == 5 ? "would take something back" : "not enforced here, refused"); LE(e); RET(0); return; }
+    if ((k == MP_EXTPOINT || k == MP_SIGNED) && (*(u32*)p & 1) && !inj_can(k, 0)) e = ERROR_NOT_SUPPORTED; else e = rexmit_set(NOW, can(), k, *(u32*)p); if (e) { trace("SetProcessMitigationPolicy(%s, %x): %s", kinds[k], *(u32*)p, e == 5 ? "would take something back" : "not enforced here, refused"); LE(e); RET(0); return; }
     if (k == MP_CHILD && (NOW->f[k] & MF_CHILD_NONE)) sbx_nochild(); on(); RET(1);
 }
 SYS(GetProcessMitigationPolicy)
@@ -80,6 +99,7 @@ int mit_image(const WCHAR *path, const u8 *hd)                  /* may it be loa
     if ((f & MF_IMG_NOREMOTE) && remote(path)) { trace("no images of other computers in this process: %S refused", path); return ERROR_ACCESS_DENIED; }
     if ((f & MF_IMG_NOLOW) && il_file(path) < IL_MEDIUM) { trace("no images that a program of low integrity may have written: %S refused", path); return ERROR_ACCESS_DENIED; }
     if ((NOW->f[MP_ASLR] & MF_ASLR_NOSTRIPPED) && (W16_(hd + pe + 22) & 1)) { trace("no images that cannot be moved: %S refused", path); return ERROR_INVALID_IMAGE_HASH_; }
+    if ((NOW->f[MP_SIGNED] & MF_SIGNED_MS) && (W16_(hd + pe + 22) & 0x2000) && !inj_system(path)) { trace("only DLLs of the system in this process: %S refused", path); return ERROR_INVALID_IMAGE_HASH_; }
     return 0;
 }
 int mit_sys32(void) { return (NOW->f[MP_IMAGE] & MF_IMG_SYS32) != 0; }
@@ -90,6 +110,7 @@ void mit_heap(const void *p) { if (!(NOW->f[MP_START] & MF_START_HEAPEND) || !p)
 int mit_call(CPU *c, API *a)
 {
     const char *d = r64_dlls[a->dll];
+    if ((r64_ui & UIL_PARAMS) && !xicmp(d, "USER32.DLL") && ((!xcmp(a->name, "SystemParametersInfo", 20) && uil_sets((u32)ARG(c, 0))) || !xicmp(a->name, "SetSysColors") || !xicmp(a->name, "SetDoubleClickTime") || !xicmp(a->name, "SwapMouseButton") || !xicmp(a->name, "SetCaretBlinkTime"))) { trace("%s: not in this job", a->name); LE(ERROR_ACCESS_DENIED); RET(0); return 1; }
     if (a->name[0] == 'A' && (NOW->f[MP_FONT] & 1) && !xcmp(a->name, "AddFont", 7)) {
         WCHAR w[MAX_PATH]; const char *n = a->name; int ex = !xcmp(n, "AddFontMem", 10); w[0] = 0; if (!ex && n[xlen(n) - 1] == 'A') MultiByteToWideChar(CP_ACP, 0, PA(char, 0), -1, w, MAX_PATH);
         if (ex || mit_font(n[xlen(n) - 1] == 'A' ? w : PA(WCHAR, 0))) { LE(ERROR_ACCESS_DENIED); RET(0); return 1; } }

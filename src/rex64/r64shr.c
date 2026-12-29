@@ -33,6 +33,8 @@ typedef struct { u32 magic, n; SHI e[96]; } DIRY;                /* what a new p
    parent: end with it (a job that ends with its last handle, on Windows 2000);
    nochild: it may start no other program.  build and peb are this program's own */
 typedef struct { u32 magic, build, dir, ready, go, parent, peb, nochild; } SHARE;
+volatile u32 r64_held = 0;                                      /* waits at its start (CREATE_SUSPENDED): what is set now is still in time */
+volatile u32 r64_aslr = 0;                                     /* how far images are moved (r64mit.c): the same in programs that start each other, or nothing could be in common */
 volatile SHARE r64_share = { MAGIC, 0, 0, 0, 0, 0, 0, 0 };
 volatile u32 r64_il = IL_MEDIUM, r64_mit[18];                    /* its level and protections: read by others, written by the one that starts it */
 static SHI shi[96]; static int nshi; static CRITICAL_SECTION cs; static int have = -1;
@@ -104,11 +106,14 @@ BOOL shr_protect(void *at, u32 n, u32 pr, DWORD *was)
 {
     BOOL ok = protect(at, n, pr, was); __sync_fetch_and_add(&r64_xgen, 1); return ok;
 }
+/* "copied when written" is for images and views of files.  An x64 image that lies in private memory here has its own copy already */
+static u32 plain(u32 pr) { return (pr & 0xff) == PAGE_WRITECOPY ? (pr & ~0xffu) | PAGE_READWRITE : (pr & 0xff) == PAGE_EXECUTE_WRITECOPY ? (pr & ~0xffu) | PAGE_EXECUTE_READWRITE : pr; }
 static BOOL protect(void *at, u32 n, u32 pr, DWORD *was)
 {
     MOD *m; u32 a = (u32)at & ~0xfffu, e = ((u32)at + n + 0xfff) & ~0xfffu, z, k; int first = 1; MEMORY_BASIC_INFORMATION q; DWORD o, p;
     for (m = r64_mods; m && !(m->shared && a >= m->host && a < m->host + m->size); m = m->next) ;
-    if (!m) return VirtualProtect(at, n, pr, was);
+    if (!m) { MEMORY_BASIC_INFORMATION b; if (plain(pr) != pr && VirtualQuery(at, &b, sizeof b) && b.Type == MEM_PRIVATE) pr = plain(pr); return VirtualProtect(at, n, pr, was); }
+    pr = plain(pr);
     if (e > ((m->host + m->size + 0xfff) & ~0xfffu)) { SetLastError(ERROR_INVALID_ADDRESS); return 0; }
     for (; a < e; a = z) {
         if (!VirtualQuery((void*)a, &q, sizeof q)) return 0; z = (u32)q.BaseAddress + q.RegionSize; if (z > e) z = e;
@@ -149,7 +154,7 @@ void shr_start(u32 peb)                                         /* in the new pr
 {
     HANDLE a = (HANDLE)r64_share.ready, b = (HANDLE)r64_share.go; DWORD id; r64_share.peb = peb; r64_share.build = r64_build; if (r64_share.nochild) sbx_nochild();
     if (r64_share.parent) { CloseHandle(CreateThread(0, 0x10000, with_parent, (void*)r64_share.parent, 0, &id)); r64_share.parent = 0; }
-    if (!a) return; r64_share.ready = r64_share.go = 0; trace("waiting for the program that started this one"); SetEvent(a); WaitForSingleObject(b, INFINITE); CloseHandle(a); CloseHandle(b); trace("goes on");
+    if (!a) return; r64_share.ready = r64_share.go = 0; trace("waiting for the program that started this one"); r64_held = 1; SetEvent(a); WaitForSingleObject(b, INFINITE); r64_held = 0; CloseHandle(a); CloseHandle(b); mit_ui(); trace("goes on");
 }
 /* in the one that starts it: until then.  tok: what the first thread shall be allowed meanwhile (0: what the process is).  0: it has ended */
 int shr_until(HANDLE process, HANDLE thread, HANDLE tok)
@@ -174,7 +179,7 @@ static int ex(void) { if (!vpx) { vqx = (void*)k32("VirtualQueryEx"); vpx = (voi
 BOOL shr_protect_in(HANDLE h, void *at, u32 n, u32 pr, DWORD *was)
 {
     u32 a = (u32)at & ~0xfffu, e = ((u32)at + n + 0xfff) & ~0xfffu, z; MEMORY_BASIC_INFORMATION q; DWORD o, p, k; int first = 1; u8 v; if (!ex()) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-    if (!shr_peb(h)) return vpx(h, at, n, pr, was);
+    if (!shr_peb(h)) return vpx(h, at, n, pr, was); pr = plain(pr);
     for (; a < e; a = z) {
         if (!vqx(h, (void*)a, &q, sizeof q)) return 0; z = (u32)q.BaseAddress + q.RegionSize; if (z > e) z = e; p = pr;
         if (q.Type == MEM_MAPPED && (q.Protect & 0x32) && (pr & 0x44)) p = pr & 4 ? PAGE_WRITECOPY : PAGE_EXECUTE_WRITECOPY;
@@ -193,4 +198,6 @@ BOOL shr_write(HANDLE h, u32 at, const void *s, u32 n, u32 *done)
 static int ours(HANDLE h) { SHARE r; DWORD k; return ReadProcessMemory(h, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && (r.build == r64_build || !r.build); }      /* (0: it has just been started; its rules are there already) */
 int shr_mit_of(HANDLE h, u32 *out) { DWORD k; return ours(h) && ReadProcessMemory(h, (void*)r64_mit, out, sizeof r64_mit, &k) && k == sizeof r64_mit; }
 u32 shr_il_of(HANDLE h) { u32 v; DWORD k; return ours(h) && ReadProcessMemory(h, (void*)&r64_il, &v, 4, &k) && k == 4 ? v : IL_MEDIUM; }
-void shr_rules(HANDLE child, u32 il, const u32 *mit) { SHARE r; DWORD k; if (!ReadProcessMemory(child, (void*)&r64_share, &r, sizeof r, &k) || r.magic != MAGIC || r.build) return; WriteProcessMemory(child, (void*)&r64_il, &il, 4, &k); if (mit) WriteProcessMemory(child, (void*)r64_mit, mit, sizeof r64_mit, &k); }
+volatile u32 r64_ui = 0;                                        /* limits on the user interface, from the program that made the job (rexuilim.h) */
+int shr_ui(HANDLE child, u32 f) { SHARE r; DWORD k; u32 o; if (!ReadProcessMemory(child, (void*)&r64_share, &r, sizeof r, &k) || k != sizeof r || r.magic != MAGIC) return 0; if (r.build && (r.build != r64_build || !ReadProcessMemory(child, (void*)&r64_held, &o, 4, &k) || !o)) return 0; if (!ReadProcessMemory(child, (void*)&r64_ui, &o, 4, &k)) return 0; f |= o; return WriteProcessMemory(child, (void*)&r64_ui, &f, 4, &k); }
+void shr_rules(HANDLE child, u32 il, const u32 *mit) { SHARE r; DWORD k; if (!ReadProcessMemory(child, (void*)&r64_share, &r, sizeof r, &k) || r.magic != MAGIC || r.build) return; WriteProcessMemory(child, (void*)&r64_il, &il, 4, &k); { u32 a = r64_aslr; WriteProcessMemory(child, (void*)&r64_aslr, &a, 4, &k); } if (mit) WriteProcessMemory(child, (void*)r64_mit, mit, sizeof r64_mit, &k); }

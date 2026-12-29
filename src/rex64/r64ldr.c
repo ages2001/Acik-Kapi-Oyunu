@@ -287,7 +287,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     if (!(up[0] == 'N' && !xicmp(up, "NTDLL.DLL")) && (k = mit_image(path, hd)) != 0) { *err = k; why("%S is not allowed in this process (its protections)", path); goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
     if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { why("%S is damaged (sizes in its header)", path); goto bad; }
-    h = 0; pref = (u32)base; if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {
+    h = 0; pref = (u32)base; { u32 mv = mit_moved(hd); if (mv && pref < 0x70000000 && pref + mv + size < 0x7F000000) pref += mv; } if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!h && !W32(o + 112 + 40) && (W16(hd + pe + 22) & 1)) {                              /* no relocations: a window at its own address */
         if (!(u32)(base >> 32)) { why("%S must be at address %x, which is taken", path, pref); *err = 487; goto bad; }

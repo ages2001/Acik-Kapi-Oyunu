@@ -173,7 +173,7 @@ static const struct { const char *n; u8 k, p, q; } wr[] = {
 };
 static int xcmpw(const WCHAR *w, const char *a) { for (; *a && (*w == *a || (*w ^ 32) == *a); w++, a++) ; return *w || *a; }
 static WCHAR *wide(CPU *c, int i, WCHAR *t) { char *a = PA(char, i); if (!a || IsBadStringPtrA(a, MAX_PATH)) return 0; t[0] = 0; MultiByteToWideChar(CP_ACP, 0, a, -1, t, MAX_PATH); return t; }
-static u32 thread_pid(u32 id) { HANDLE (WINAPI *op)(DWORD, BOOL, DWORD) = k32("OpenThread"); LONG (WINAPI *q)(HANDLE, u32, void*, u32, u32*) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationThread"); u32 b[7], p = 0; HANDLE h = op ? op(0x40, 0, id) : 0; if (h && q && q(h, 0, b, 28, 0) >= 0) p = b[2]; if (h) CloseHandle(h); return p; }
+u32 thread_pid(u32 id) { HANDLE (WINAPI *op)(DWORD, BOOL, DWORD) = k32("OpenThread"); LONG (WINAPI *q)(HANDLE, u32, void*, u32, u32*) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationThread"); u32 b[7], p = 0; HANDLE h = op ? op(0x40, 0, id) : 0; if (h && q && q(h, 0, b, 28, 0) >= 0) p = b[2]; if (h) CloseHandle(h); return p; }
 /* before the call.  1: refused, and the answer is set.  was: for il_after */
 int il_before(CPU *c, API *a, u32 *was)
 {

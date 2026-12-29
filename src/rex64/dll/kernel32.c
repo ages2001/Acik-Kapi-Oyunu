@@ -144,6 +144,7 @@ EXP BOOL WINAPI CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES a, L
     for (i = 0; i < 5; i++) if (t[i]) HeapFree(GetProcessHeap(), 0, t[i]); SetLastError(e); return r;
 }
 #include "heap.c"
+#include "files.c"
 #include "strings.c"
 #include "tpool.c"
 #include "fiber.c"

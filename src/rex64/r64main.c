@@ -50,10 +50,12 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v)
     d[k < n ? k : n - 1] = 0; return k < n ? k : n - 1;
 }
 int fmt(char *d, u32 n, const char *f, ...) { __builtin_va_list v; int r; __builtin_va_start(v, f); r = xfmt(d, n, f, v); __builtin_va_end(v); return r; }
+/* REX64_AFTER=1: all calls of the thread that has just started a program with fewer rights (r64sbx.c), 1500 lines of them */
+static u32 loud, loudn; void trace_after(void) { char v[4]; static int done; if (r64_trace == 1 && done < 2 && GetEnvironmentVariableA("REX64_AFTER", v, 4)) { done++; loudn = 1500; loud = GetCurrentThreadId(); r64_trace = 3; } }
 void trace(const char *f, ...)
 {
     char b[600]; int n; DWORD w, e; __builtin_va_list v;
-    if (!r64_trace) return;
+    if (!r64_trace) return; if (loud) { if (GetCurrentThreadId() != loud) return; if (!--loudn) { loud = 0; r64_trace = 1; } }
     e = GetLastError(); n = fmt(b, 20, "%x ", GetCurrentThreadId());
     __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
     SetFilePointer(tr_file, 0, 0, FILE_END); WriteFile(tr_file, b, n, &w, 0); SetLastError(e);      /* (several processes may write to it: a program and its driver) */
@@ -450,6 +452,8 @@ void __cdecl r64_start(void)
     peb_modules();
     /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
     if ((r64_ver() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
+    { char v[64], a[1024]; u32 k = GetEnvironmentVariableA("REX64_ONLY", v, 64), n = wlen(prog_cmd), i, j; if (r64_trace && k && k < 64) {       /* all calls of the one process whose command line ends with this */
+        i = n > 1000 ? n - 1000 : 0; for (j = 0; prog_cmd[i]; i++) a[j++] = (char)prog_cmd[i]; while (j && a[j - 1] == ' ') j--; a[j] = 0; r64_trace = j >= k && !xicmp(a + j - k, v) ? 3 : 1; } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }

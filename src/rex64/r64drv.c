@@ -25,11 +25,19 @@ static u32 hostend = 0x7fff0000u;
 int r64_direct;
 
 static u32 ctl(u32 code, void *in, u32 n, void *out, u32 on) { DWORD k; return DeviceIoControl(drv, code, in, n, out, on, &k, 0) ? 0 : GetLastError(); }
+/* What VirtualQuery has said about large pieces.  Windows finds the end of a piece page by page, with a lock for each: for a library of 182 MB
+ * that is 45000 steps for every 64 KB that x64 code touches first.  Measured on 2000 with Firefox 162: three quarters of the time.  Only "yes" is
+ * taken from here; every change of memory in this process passes drv_forget */
+static struct { u32 lo, hi, p; } big[16]; static volatile LONG biglock; static volatile u32 biggen; static u32 bigat;
+static void biglk(void) { while (InterlockedExchange(&biglock, 1)) Sleep(0); }
+static int big_ask(u32 h, u32 *lo, u32 *hi, u32 *p) { int i, r = 0; biglk(); for (i = 0; i < 16; i++) if (h >= big[i].lo && h < big[i].hi) { *lo = big[i].lo; *hi = big[i].hi; *p = big[i].p; r = 1; break; } biglock = 0; return r; }
+static void big_put(u32 lo, u32 hi, u32 p, u32 gen) { int i; if (hi - lo < 0x100000) return; biglk(); if (gen == biggen) { for (i = 0; i < 16; i++) if (big[i].lo >= lo && big[i].hi <= hi) big[i].lo = big[i].hi = 0; i = bigat++ & 15; big[i].lo = lo; big[i].hi = hi; big[i].p = p; } biglock = 0; }
+static void big_drop(u32 lo, u32 hi) { int i; biglk(); biggen++; for (i = 0; i < 16; i++) if (big[i].lo < hi && big[i].hi > lo) { if (lo > big[i].lo && lo - big[i].lo >= big[i].hi - (hi < big[i].hi ? hi : big[i].hi)) big[i].hi = lo & ~0xfffu; else if (hi < big[i].hi) big[i].lo = (hi + 0xfff) & ~0xfffu; else big[i].lo = big[i].hi = 0; } biglock = 0; }
 void drv_forget(u32 host, u32 n)                                /* [host, host + n) of this process */
 {
     u64 r[2]; u32 i, any = 0; int k; DWORD e;
     if (!r64_direct || !n || host >= hostend) return;
-    if (n > hostend - host) n = hostend - host;
+    if (n > hostend - host) n = hostend - host; big_drop(host, host + n);
     for (i = host >> 16; i <= (host + n - 1) >> 16; i++) if (bits[i >> 5] >> (i & 31) & 1) { any = 1; break; }
     if (!any) return;
     e = GetLastError();
@@ -72,7 +80,7 @@ static LONG __stdcall h_term(HANDLE p, u32 code)                 /* (REX64_LEVEL
 /* New memory: nothing old may be known there.  Measured with Firefox on XP: 0F5000h bytes of a DIB section had gone with DeleteObject (the kernel's
  * work, no call of NTDLL), the allocator got the address, x64 code wrote to the old pages and later found the new ones empty. */
 typedef LONG (__stdcall *F6)(HANDLE, void**, u32, u32*, u32, u32); typedef LONG (__stdcall *F10)(HANDLE, HANDLE, void**, u32, u32, void*, u32*, u32, u32, u32);
-static LONG __stdcall h_alloc(HANDLE p, void **b, u32 z, u32 *n, u32 t, u32 w) { LONG r = ((F6)tramp[5])(p, b, z, n, t, w); if (p == (HANDLE)-1 && r >= 0 && ((t & MEM_RESERVE) || !(w & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))) drv_forget((u32)*b, *n); return r; }
+static LONG __stdcall h_alloc(HANDLE p, void **b, u32 z, u32 *n, u32 t, u32 w) { LONG r = ((F6)tramp[5])(p, b, z, n, t, w); if (p == (HANDLE)-1 && r >= 0) big_drop((u32)*b, (u32)*b + *n); if (p == (HANDLE)-1 && r >= 0 && ((t & MEM_RESERVE) || !(w & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))) drv_forget((u32)*b, *n); return r; }
 static LONG __stdcall h_map(HANDLE s, HANDLE p, void **b, u32 z, u32 c, void *o, u32 *n, u32 i, u32 t, u32 w) { LONG r = ((F10)tramp[6])(s, p, b, z, c, o, n, i, t, w); if (p == (HANDLE)-1 && r >= 0) drv_forget((u32)*b, *n); return r; }
 /* the whole piece an address is in goes or has come without NTDLL (r64usr.c: pictures) */
 void drv_gone(u32 a) { MEMORY_BASIC_INFORMATION m; if (r64_direct && a && VirtualQuery((void*)a, &m, sizeof m) && m.AllocationBase) drv_forget((u32)m.AllocationBase, region((u32)m.AllocationBase)); }
@@ -202,10 +210,11 @@ static int flt(CPU *c, u32 code, u64 a, u64 b) { c->code = code; c->info[0] = a;
 /* which pages to hand over for the address of a page fault; 0: the access is wrong */
 static u32 want(R64RUN *q, u64 at, u32 err)
 {
-    MEMORY_BASIC_INFORMATION m; u32 h, lo, hi, p; int i;
+    MEMORY_BASIC_INFORMATION m; u32 h, lo, hi, p, a, z, g; int i;
     if (!(u32)(at >> 32)) { h = (u32)at; if (h >= hostend || h < 0x10000) return 0xC0000005u; }
     else { h = 0; for (i = 0; i < r64_nwin; i++) if (at >= r64_win[i].lo && at < r64_win[i].hi) h = r64_win[i].host + (u32)(at - r64_win[i].lo); if (!h) return 0xC0000005u; }
-    if (!VirtualQuery((void*)h, &m, sizeof m) || m.State != MEM_COMMIT) return 0xC0000005u;
+    if (big_ask(h, &a, &z, &p) && ((p & 0xCC) || !(err & 2)) && ((p & 0xF0) || !(err & 16) || !r64_nx)) { m.BaseAddress = (void*)a; m.RegionSize = z - a; m.Protect = p; }
+    else { g = biggen; if (!VirtualQuery((void*)h, &m, sizeof m) || m.State != MEM_COMMIT) return 0xC0000005u; if (!(m.Protect & (PAGE_GUARD | PAGE_NOACCESS))) big_put((u32)m.BaseAddress, (u32)m.BaseAddress + m.RegionSize, m.Protect, g); }
     p = m.Protect;
     if (p & PAGE_GUARD) { DWORD o; VirtualProtect((void*)(h & ~0xfffu), 0x1000, p & ~PAGE_GUARD, &o); return 0x80000001u; }
     p &= 0xff; if (p == PAGE_NOACCESS) return 0xC0000005u;
