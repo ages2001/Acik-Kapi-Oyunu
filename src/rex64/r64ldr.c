@@ -294,7 +294,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     } else if (!h) { if (pref >= 0x10000000 && pref < 0x70000000) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); if (!h) h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); }
     if (h && !hi) { void *p = h; sec = shr_new(&p, size); h = p; }
     if (!h) { *err = ERROR_NOT_ENOUGH_MEMORY; why("%S needs %d MB in one piece, and the largest free piece of the 2 GB that a program has here is %d MB", path, size >> 20, largest() >> 20); goto bad; }
-    if (!sec && !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) { *err = ERROR_NOT_ENOUGH_MEMORY; why("%S needs %d MB of memory, which Windows does not give (error %d)", path, size >> 20, GetLastError()); no_memory("One of its parts could not be loaded."); goto bad; }
+    if (!sec && !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) { *err = ERROR_NOT_ENOUGH_MEMORY; why("%S needs %d MB of memory, which Windows does not give (error %d)", path, size >> 20, GetLastError()); SetLastError(ERROR_COMMITMENT_LIMIT); no_memory("One of its parts could not be loaded."); goto bad; }
     rd_path = path; if (!rd(f, 0, h, hs)) { *err = GetLastError(); goto bad2; }
     s = OPT(h) + W16(h + pe + 20);
     for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) { why("%S is damaged (part %d lies outside)", path, i + 1); goto bad2; } if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) { *err = GetLastError(); goto bad2; } }

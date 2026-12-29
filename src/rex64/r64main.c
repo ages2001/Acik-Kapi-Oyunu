@@ -63,22 +63,22 @@ void trace(const char *f, ...)
 int no_memory(const char *what)
 {
     static const char ev[] = "RetroExtender x64: memory is used up"; MEMORYSTATUS m; char b[700]; HANDLE one; DWORD w; HANDLE h = GetStdHandle(STD_ERROR_HANDLE); int (WINAPI *mb)(HWND, LPCSTR, LPCSTR, UINT);
-    m.dwLength = sizeof m; GlobalMemoryStatus(&m); if (m.dwAvailPageFile > 24u << 20) return 0;
+    w = GetLastError(); m.dwLength = sizeof m; GlobalMemoryStatus(&m); if (m.dwAvailPageFile > 48u << 20 && !(w == ERROR_COMMITMENT_LIMIT && m.dwAvailPageFile < 512u << 20)) return 0;      /* (others may have ended meanwhile and given some back) */
     fmt(b, sizeof b, "Windows has no memory left: %d MB are in use, and there are %d MB in all (RAM and paging file). %s\r\n\r\nClose other programs or windows, or make the paging file larger: Control Panel, System, performance settings, virtual memory. "
         "For browsers of today 2000 MB or more in all are a good size.", (m.dwTotalPageFile - m.dwAvailPageFile) >> 20, m.dwTotalPageFile >> 20, what);
     trace("%s", b); one = CreateMutexA(0, 1, ev); if (!one || GetLastError() == ERROR_ALREADY_EXISTS) { if (one) CloseHandle(one); return 1; }
     if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, xlen(b), &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
-    else if ((mb = (void*)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+    else if ((mb = (void*)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND | 0x40000 /* MB_TOPMOST */);
     CloseHandle(one); return 1;
 }
 void die(const char *f, ...)
 {
     char b[600]; int n; DWORD w; __builtin_va_list v; HANDLE h; typedef int (WINAPI *MB)(HWND, LPCSTR, LPCSTR, UINT); MB mb;
     __builtin_va_start(v, f); n = xfmt(b, sizeof b - 2, f, v); __builtin_va_end(v);
-    trace("END: %s", b); if (no_memory("This program had to end.")) ExitProcess(0xC0000017);
+    { DWORD e = GetLastError(); trace("END: %s", b); SetLastError(e); } if (no_memory("This program had to end.")) ExitProcess(0xC0000017);
     h = GetStdHandle(STD_ERROR_HANDLE);
     if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, n, &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
-    else if ((mb = (MB)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+    else if ((mb = (MB)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND | 0x40000 /* MB_TOPMOST */);
     ExitProcess(0xC0000005);
 }
 
