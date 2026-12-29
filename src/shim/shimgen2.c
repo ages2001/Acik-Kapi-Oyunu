@@ -1202,18 +1202,18 @@ BOOL WINAPI rexb_GetICMProfileA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)
 BOOL WINAPI rexb_GetLogColorSpaceA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_GetLogColorSpaceA); return FALSE; }
 BOOL WINAPI rexb_GetTextExtentExPointI(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; rexsh_ni((const void *)rexb_GetTextExtentExPointI); return FALSE; }
 BOOL WINAPI rexb_RemoveFontResourceExA(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; rexsh_ni((const void *)rexb_RemoveFontResourceExA); return FALSE; }
-HRESULT WINAPI rexb_ScriptApplyDigitSubstitution(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptApplyDigitSubstitution(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptApplyLogicalWidth(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ScriptCPtoX(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptCPtoX(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptCacheGetHeight(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptGetFontAlternateGlyphs(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptGetFontFeatureTags(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptGetFontLanguageTags(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ScriptGetFontProperties(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptGetFontProperties(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptGetFontScriptTags(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptGetGlyphABCWidth(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ScriptGetLogicalWidths(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ScriptGetProperties(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptGetLogicalWidths(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptGetProperties(DWORD a0, DWORD a1) { (void)a0; (void)a1; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptIsComplex(DWORD a0, DWORD a1, DWORD a2) { (void)a0; (void)a1; (void)a2; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptItemizeOpenType(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 HRESULT WINAPI rexb_ScriptJustify(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
@@ -1235,8 +1235,8 @@ PVOID WINAPI rexb_ScriptString_pLogAttr(DWORD a0) { (void)a0; rexsh_ni((const vo
 PVOID WINAPI rexb_ScriptString_pSize(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_ScriptString_pSize); return NULL; }
 PVOID WINAPI rexb_ScriptString_pcOutChars(DWORD a0) { (void)a0; rexsh_ni((const void *)rexb_ScriptString_pcOutChars); return NULL; }
 HRESULT WINAPI rexb_ScriptSubstituteSingleGlyph(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ScriptTextOut(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
-HRESULT WINAPI rexb_ScriptXtoCP(void) { return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptTextOut(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9, DWORD a10, DWORD a11, DWORD a12, DWORD a13) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9; (void)a10; (void)a11; (void)a12; (void)a13; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
+HRESULT WINAPI rexb_ScriptXtoCP(DWORD a0, DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8) { (void)a0; (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; return (HRESULT)0x80004001L /* E_NOTIMPL */; }
 PVOID WINAPI rexb_SetColorSpace(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetColorSpace); return NULL; }
 BOOL WINAPI rexb_SetICMProfileA(DWORD a0, DWORD a1) { (void)a0; (void)a1; rexsh_ni((const void *)rexb_SetICMProfileA); return FALSE; }
 BOOL WINAPI rexb_UpdateICMRegKeyA(DWORD a0, DWORD a1, DWORD a2, DWORD a3) { (void)a0; (void)a1; (void)a2; (void)a3; rexsh_ni((const void *)rexb_UpdateICMRegKeyA); return FALSE; }

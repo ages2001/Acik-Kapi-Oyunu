@@ -214,10 +214,22 @@ SYS(CreateIoCompletionPort)
     if (h != 0xffffffffu) { ov_lock(); ports = 1; if ((h >> 2) < 65536) port_of[h >> 7] |= 1u << ((h >> 2) & 31); LeaveCriticalSection(&ov_cs); } r = f((HANDLE)h, (HANDLE)A32(1), pkey(ARG(c, 2)), (u32)ARG(c, 3)); if (!r) LE(GetLastError()); RET((u32)r);
 }
 SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = k32("PostQueuedCompletionStatus"); BOOL r; if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } r = f((HANDLE)A32(0), (u32)ARG(c, 1), pkey(ARG(c, 2)), PA(void, 3)); if (!r) LE(GetLastError()); RET(r); }
+/* Windows without completion ports of its own (NT 3.1; Windows 9x, whose overlapped operations are missing too): the ports are REXSHIM's, and
+ * so are the functions which put an operation on them.  The system's own would do the work and nobody would hear of it. */
+HMODULE r64_shim(void);
+void *r64_io(const char *n, void *own)
+{
+    static int ours = -1; void *p; if (ours < 0) ours = (GetVersion() >> 31) || !own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateIoCompletionPort");
+    p = ours && r64_shim() ? (void*)GetProcAddress(r64_shim(), n) : 0; return p ? p : own;
+}
+#define VIA(n) static __typeof__(n) *f; if (!f) f = r64_io(#n, n)
 #define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg, A32(0)); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
-SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
-SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
-SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
+/* the number of bytes: a program may leave it out when it gives an OVERLAPPED; KERNEL32 of NT 3.1 writes a 0 there first, without looking */
+static DWORD no_count;
+#define CNT(i) (A32(i) ? PA(DWORD, i) : ovarg ? &no_count : 0)
+SYS(ReadFile)  { u64 ovarg = ARG(c, 4); VIA(ReadFile); if (dev_rw(c, 0)) return; IO(f((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), CNT(3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
+SYS(WriteFile) { u64 ovarg = ARG(c, 4); VIA(WriteFile); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(f((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), CNT(3), ov)); }
+SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); VIA(DeviceIoControl); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(f((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), CNT(6), ov)); }
 SYS(ReadDirectoryChangesW)
 {
     u64 ovarg = ARG(c, 6); static BOOL (WINAPI *p)(HANDLE, void*, DWORD, BOOL, DWORD, DWORD*, OVERLAPPED*, void*); if (!p) p = k32("ReadDirectoryChangesW"); if (!p || ARG(c, 7)) { if (p) trace("ReadDirectoryChangesW with a function at its end: refused"); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
@@ -225,13 +237,13 @@ SYS(ReadDirectoryChangesW)
 }
 SYS(LockFileEx) { u64 ovarg = ARG(c, 5); typedef BOOL (WINAPI *P)(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED*); P p = (P)k32("LockFileEx"); if (!p) { u8 *o = PA(u8, 5); BOOL r = LockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 3), (u32)ARG(c, 4)); LE(GetLastError()); RET(r); return; } IO(p((HANDLE)A32(0), (u32)ARG(c, 1), 0, (u32)ARG(c, 3), (u32)ARG(c, 4), ov)); }
 SYS(UnlockFileEx) { u64 ovarg = ARG(c, 4); u8 *o = PA(u8, 4); BOOL r = UnlockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 2), (u32)ARG(c, 3)); (void)ovarg; LE(GetLastError()); RET(r); }
-SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0), ov)); }
+SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); VIA(ConnectNamedPipe); IO(f((HANDLE)A32(0), ov)); }
 SYS(GetOverlappedResult)
 {
-    u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e;
+    u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e; VIA(GetOverlappedResult);
     ov_lock(); for (o = ovs; o && !(o->busy && o->at == at); o = o->next) ; LeaveCriticalSection(&ov_cs);
     if (!o) { u32 st = *(u32*)p; if (PA(u32, 2)) *PA(u32, 2) = *(u32*)(p + 8); if (st == 0x103) { LE(ERROR_IO_INCOMPLETE); RET(0); } else if ((s32)st < 0) { LE(st == 0xC0000011u ? ERROR_HANDLE_EOF : ERROR_GEN_FAILURE); RET(0); } else RET(1); return; }
-    r = GetOverlappedResult((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
+    r = f((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
     if (PA(u32, 2)) *PA(u32, 2) = n; LE(e); RET(r);
 }
 SYS(GetQueuedCompletionStatus)
@@ -412,7 +424,7 @@ SYS(RexVarChange)
 }
 
 /* sizes of memory: { cb, faults, 8 sizes [, private] } */
-extern HMODULE r64_shim(void);
+
 static void pmem(CPU *c)
 {
     u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
