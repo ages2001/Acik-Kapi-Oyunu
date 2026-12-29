@@ -4430,12 +4430,26 @@ static int younger(const char *a, const char *b)
     FindClose(h);
     return CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) > 0;
 }
+/* A program on coreclr.dll, .NET 5 and later: the older Windows wants MSCOREE.DLL for its DLLs, and must not get the .NET Framework's (src/clr/cordoor.c) */
+static void core_door(void)
+{
+    static int done; char f[MAX_PATH]; int n; DWORD v = GetVersion(), e = GetLastError(); HMODULE m;
+    if (done || !GetModuleHandleA("CORECLR.DLL")) return;
+    done = 1;
+    if ((!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v))))) || GetModuleHandleA("MSCOREE.DLL") || !GetEnvironmentVariableA("REX_LDR", f, MAX_PATH - 20)) { SetLastError(e); return; }
+    for (n = lstrlenA(f); n > 0 && f[n - 1] != '\\'; n--) ;
+    lstrcpyA(f + n, "CLR\\MSCOREE.DLL");
+    m = (LoadLibraryA)(f);
+    rexc_trace("the door of .NET's own DLLs", f, (DWORD)(ULONG_PTR)m, m ? 0 : GetLastError());
+    SetLastError(e);
+}
 static void follow_pre_dll_a(LPCSTR name, DWORD flags)
 {
     static char seen[48][MAX_PATH]; static int nseen;
     static CRITICAL_SECTION cs; static long cs_st;
     char f[MAX_PATH], *fp; int i;
     if (!name || !name[0] || (flags & (0x2 | 0x20 | 0x40)) || !follow_on()) return;
+    core_door();
     if (GetModuleHandleA(name)) return;
     if (!SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return;
     /* one thread at a time, and the others wait for it: a second thread
