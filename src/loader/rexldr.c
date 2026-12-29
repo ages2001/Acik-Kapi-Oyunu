@@ -1531,6 +1531,27 @@ static void data_env(const char *progdir, char *out, int cb)
     if (3 * lstrlenA(tmp) + 32 < cb) wsprintfA(out, "REX_DATADIR=%s;TEMP=%s;TMP=%s", dd, tmp, tmp);
 }
 
+/* A disk tool must not have its data on a volume it may have to lock, and the only drive with long names is often just the one it is to
+ * work on (AOMEI's NTFS to FAT32 converter, NT 3.1 on FAT with one NTFS volume: "failed to lock the volume", its own cookies were open
+ * there).  Such a program asks for the administrator in its manifest and names raw disks. */
+static int disk_tool(const char *exe)
+{
+    static const char A[] = "requireAdministrator", P[] = "PhysicalDrive"; BYTE *b; DWORD got, keep = 0, i, n; int adm = 0, raw = 0; HANDLE h;
+    h = CreateFileA(exe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, 65536 + 64);
+    while (b && !(adm && raw) && ReadFile(h, b + keep, 65536, &got, NULL) && got) {
+        n = keep + got;
+        for (i = 0; i + 32 <= n; i++) {
+            if (b[i] == 'r' && !adm) adm = !memcmp(b + i, A, sizeof A - 1);
+            else if (b[i] == 'P' && !raw) { DWORD k; for (k = 0; k < sizeof P - 1 && b[i + 2 * k] == (BYTE)P[k] && !b[i + 2 * k + 1]; k++) ; raw = k == sizeof P - 1 || !memcmp(b + i, P, sizeof P - 1); }
+        }
+        keep = n < 32 ? n : 32; memmove(b, b + n - keep, keep);
+    }
+    if (b) HeapFree(GetProcessHeap(), 0, b);
+    CloseHandle(h);
+    return adm && raw;
+}
+
 /* ---- known programs ---------------------------------------------------------
  * A REXSETUP package says what its program needs besides the patch: the
  * compatibility mode, environment variables (a browser's sandbox switches),
@@ -2065,7 +2086,8 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         q = strstr(pe, "REX_DATADIR=");
         if (q && lstrlenA(q) < (int)sizeof de) lstrcpyA(de, q);        /* REX_DATADIR, TEMP, TMP: the tail data_env wrote */
     }
-    if (!de[0]) data_env(dir, de, sizeof de);
+    if (disk_tool(exe)) { de[0] = 0; ldr_trace("REXLDR: a disk tool, its data stay on the Windows drive", exe, 0, 0); }
+    else if (!de[0]) data_env(dir, de, sizeof de);
     if (de[0] && lstrlenA(env) + lstrlenA(de) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, de); }
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
