@@ -81,6 +81,17 @@ static int layout324(HANDLE h, BYTE *b, DWORD bps)
     }
     return k;
 }
+/* DISK_GET_DRIVE_LAYOUT, _PARTITION_INFO that the system answered: the numbers NT 3.1 leaves at 0.  A program finds the volume of a
+ * partition by them ("\\Device\\Harddisk1\\Partition2") and took the whole disk for each one (AOMEI Partition Assistant: no drive letters) */
+void rexsh_partnum(HANDLE h, DWORD code, void *out, DWORD got)
+{
+    PI324 *p = (PI324 *)((BYTE *)out + 8); int i, k, n = 0; DWORD e = GetLastError(), num, part; WCHAR nm[300];
+    if (LOBYTE(LOWORD(GetVersion())) >= 4) return;
+    if (code == O_LAYOUT) {
+        for (k = got >= 8 ? *(int *)out : 0, i = 0; i < k && 8 + 32 * (DWORD)(i + 1) <= got; i++) if (p[i].type && !container324(p[i].type)) { n++; if (!p[i].num) p[i].num = (DWORD)n; }
+    } else if (got >= 28 && !((PI324 *)out)->num && rexsh_devname(h, nm, &k, &num, &part) && part != 0xFFFFFFFFUL) ((PI324 *)out)->num = part;
+    SetLastError(e);
+}
 static int whole324(HANDLE h) { WCHAR n[300]; int k; DWORD num, part; return !rexsh_devname(h, n, &k, &num, &part) || k != 7 || !part || part == 0xFFFFFFFFUL; }        /* the handle of a whole disk (or of what has no partitions) */
 /* can the sector that ends at END be read from the disk? */
 static int read324(HANDLE h, LARGE_INTEGER at, BYTE *m, DWORD bps)
