@@ -17,6 +17,8 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 
 #define REXAPI
 typedef struct { DWORD role, flags; LPWSTR flat, dns, forest; GUID guid; } ROLE191;       /* DSROLE_PRIMARY_DOMAIN_INFO_BASIC */

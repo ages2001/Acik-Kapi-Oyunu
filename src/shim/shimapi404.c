@@ -24,6 +24,8 @@
  */
 #include <windows.h>
 #include "rex.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 
 #define RX_EM_GETLIMITTEXT 0x00D5
 #define RX_EM_POSFROMCHAR  0x00D6

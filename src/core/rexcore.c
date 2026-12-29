@@ -22,6 +22,21 @@
 #include "rexpid.h"
 #include "rexppid.h"
 #include "rexlegacy.h"
+/* names compared without a look at capital letters, without the heap: the reasons are in src/shim/shimhost.h */
+static int rexc_cmpia(LPCSTR a, LPCSTR b)
+{
+    LPCSTR p = a, q = b; int x, y;
+    if (!a || !b) return (lstrcmpiA)(a, b);
+    for (;; p++, q++) {
+        x = (unsigned char)*p; y = (unsigned char)*q;
+        if ((x | y) & 0x80) return (lstrcmpiA)(a, b);
+        if (x >= 'A' && x <= 'Z') x += 32;
+        if (y >= 'A' && y <= 'Z') y += 32;
+        if (x != y) return x < y ? -1 : 1;
+        if (!x) return 0;
+    }
+}
+#define lstrcmpiA(a, b) rexc_cmpia(a, b)
 #include "rexcd.h"
 #include "rexclass.h"
 #include "rexwdir.h"

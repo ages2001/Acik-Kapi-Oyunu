@@ -35,6 +35,8 @@ HANDLE rexsh_prop_remove(HWND h, LPCSTR k);
 #define RemovePropA rexsh_prop_remove
 #include <string.h>
 #include "rex.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 
 #define RX_STM_SETICON   0x0170
 #define RX_STM_GETICON   0x0171
