@@ -110,12 +110,12 @@ REXAPI HANDLE WINAPI rex_CreateWaitableTimerW(LPSECURITY_ATTRIBUTES sa, BOOL man
     typedef HANDLE (WINAPI *P)(LPSECURITY_ATTRIBUTES, BOOL, LPCWSTR);
     P h = (P)k110("CreateWaitableTimerW");
     if (h && !(GetVersion() & 0x80000000UL)) return h(sa, manual, name);
-    if (name && (GetVersion() & 0x80000000UL)) {
+    if (GetVersion() & 0x80000000UL) {         /* Windows 98's own SetWaitableTimer takes 98's own timers only, one without a name too (Firefox 162: MOZ_RELEASE_ASSERT) */
         char a[MAX_PATH]; typedef HANDLE (WINAPI *PA)(LPSECURITY_ATTRIBUTES, BOOL, LPCSTR); PA ha = (PA)k110("CreateWaitableTimerA");
-        if (!WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof a, NULL, NULL)) return NULL;
-        return ha ? ha(sa, manual, a) : made110(CreateEventA(sa, manual, FALSE, a));
+        if (name && !WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof a, NULL, NULL)) return NULL;
+        return ha ? ha(sa, manual, name ? a : NULL) : made110(CreateEventA(sa, manual, FALSE, name ? a : NULL));
     }
-    return made110((GetVersion() & 0x80000000UL) ? CreateEventA(sa, manual, FALSE, NULL) : CreateEventW(sa, manual, FALSE, name));
+    return made110(CreateEventW(sa, manual, FALSE, name));
 }
 REXAPI HANDLE WINAPI rex_CreateWaitableTimerA(LPSECURITY_ATTRIBUTES sa, BOOL manual, LPCSTR name)
 {
@@ -134,6 +134,11 @@ REXAPI HANDLE WINAPI rex_OpenWaitableTimerW(DWORD acc, BOOL inh, LPCWSTR name)
     typedef HANDLE (WINAPI *P)(DWORD, BOOL, LPCWSTR);
     P h = (P)k110("OpenWaitableTimerW");
     if (h && !(GetVersion() & 0x80000000UL)) return h(acc, inh, name);
+    if (name && (GetVersion() & 0x80000000UL)) {
+        char a[MAX_PATH]; typedef HANDLE (WINAPI *PA)(DWORD, BOOL, LPCSTR); PA ha = (PA)k110("OpenWaitableTimerA");
+        if (!WideCharToMultiByte(CP_ACP, 0, name, -1, a, sizeof a, NULL, NULL)) return NULL;
+        return ha ? ha(acc, inh, a) : made110(OpenEventA(EVENT_ALL_ACCESS, inh, a));
+    }
     return made110(OpenEventW(EVENT_ALL_ACCESS, inh, name));
 }
 REXAPI HANDLE WINAPI rex_OpenWaitableTimerA(DWORD acc, BOOL inh, LPCSTR name)
