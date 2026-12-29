@@ -53,7 +53,7 @@ XW  *xw_make(CVIEW *v); XW *xw_for(WO *o); void xw_content(XW *w, void *p); void
 int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); COLORREF isle_ground(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
 void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
-void xe_changed(WO *o, const char *key);
+void xe_changed(WO *o, const char *key); void xe_toggled(XE *e, int sw);
 void xe_where(XE *e, float *x, float *y);                    /* its place in the window */
 XE  *xe_hit(XE *e, float x, float y);
 void xe_gone(XE *e);
@@ -80,7 +80,7 @@ HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                
 const char *xb_typename(int stable); HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out);         /* what a DataTemplate or ControlTemplate describes, made once more; names: String -> Object of its named parts */
 WO *xb_deferred(XE *from, HS name); HRESULT xb_unload(void *obj); void xt_presenters(XE *e, WO *tp);
 void xa_dress(XE *e, int implicit);                          /* its Style, or the one for all of its type */
-extern int xa_dark; void xa_theme_of(WO *o); void xa_theme_in(XW *w);          /* the theme: light or dark */
+extern int xa_dark; void xa_theme_of(WO *o); void xa_theme_in(XW *w); void xa_theme_key(void *brush, const char *key);          /* the theme: light or dark */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
 /* ---- wrtxaml.c, for wrtxtpl.c ---- */
 typedef struct XSV { struct XSV *next; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */
