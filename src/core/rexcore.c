@@ -1738,7 +1738,9 @@ static void ldr_from_registry(void)
  * A console program keeps its console and its files: it is prepared here
  * (REXLDR /PREP) and started from this process, which waits for it and passes
  * its exit code on.  Services are left alone (their manager waits for the very
- * process it started), and so is Windows 9x, where this was not tried. */
+ * process it started), and so are console programs on Windows 9x: a DLL in use cannot be moved aside there (REXLDR keeps
+ * their files as they are then, kept_dir).  Measured on 98: without this Firefox 13 ended in "illegal operation" at every
+ * start from its icon after an update. */
 static int older_rex(const char *f);
 static DWORD run_ldr(const char *verb, const char *arg);
 static int home_path(const char *f, char *out);
@@ -1768,13 +1770,15 @@ static void update_start(const char *ldr)
     char exe[MAX_PATH], sh[MAX_PATH], *c; const char *a = GetCommandLineA(); const BYTE *b = (const BYTE *)GetModuleHandleA(NULL);
     STARTUPINFOA si; PROCESS_INFORMATION pi; int k; DWORD code = 0;
     CPA cpa = (CPA)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "CreateProcessA");
-    if ((GetVersion() & 0x80000000UL) || !cpa || !a || !b) return;
+    int is9x = (GetVersion() & 0x80000000UL) != 0, newer = 0;
+    if (!cpa || !a || !b) return;
+    if (is9x && *(const WORD *)(b + *(const DWORD *)(b + 0x3C) + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_CUI) return;
     k = (int)GetModuleFileNameA(NULL, exe, MAX_PATH);
     if (k <= 0 || k >= MAX_PATH - 14) return;
     lstrcpyA(sh, exe);
     while (k > 0 && sh[k - 1] != '\\') k--;
     lstrcpyA(sh + k, "REXSHIM.DLL");
-    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL || !older_rex(sh)) return;
+    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL) return;
     {   /* the very file of RetroExtender's folder is as new as it can be, whatever REXPREP.TXT says (it is written by the first
          * REXLDR after an update, later than any file of RetroExtender was built: every start from an icon went round
          * through REXLDR, and Node.js, started by Visual Studio Code's debugger, came a second time in a console window) */
@@ -1783,10 +1787,12 @@ static void update_start(const char *ldr)
         lstrcpyA(src + n, "REXSHIM.DLL"); h = n + 12 < MAX_PATH ? FindFirstFileA(src, &x) : INVALID_HANDLE_VALUE;
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h); h = FindFirstFileA(sh, &y);
-            if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (x.nFileSizeLow == y.nFileSizeLow && !CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime)) return; }
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (x.nFileSizeLow == y.nFileSizeLow && !CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime)) return;
+                newer = CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime) > 0; }         /* (the first start after an update: REXPREP.TXT is not written yet) */
         }
     }
-    if (service_exe(exe + k)) return;
+    if (!newer && !older_rex(sh)) return;
+    if (!is9x && service_exe(exe + k)) return;
     rexc_trace("RetroExtender is newer than the one beside this program: brought up to date first", exe, 0, 0);
     memset(&si, 0, sizeof si); memset(&pi, 0, sizeof pi);
     GetStartupInfoA(&si); si.cb = sizeof si;
@@ -1810,8 +1816,9 @@ static void update_start(const char *ldr)
         if (!c) return;
         lstrcpyA(c, "\""); lstrcatA(c, ldr); lstrcatA(c, "\" \""); lstrcatA(c, exe); lstrcatA(c, "\" "); lstrcatA(c, a);
         SetEnvironmentVariableA("REX_LDR", NULL);             /* (REXLDR would wait for the program's end) */
+        SetEnvironmentVariableA("REX_UPD", "1");              /* (it waits until this process is gone and its runtime can be replaced) */
         k = cpa(ldr, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
-        if (!k) { SetEnvironmentVariableA("REX_LDR", ldr); HeapFree(GetProcessHeap(), 0, c); return; }
+        if (!k) { SetEnvironmentVariableA("REX_UPD", NULL); SetEnvironmentVariableA("REX_LDR", ldr); HeapFree(GetProcessHeap(), 0, c); return; }
     }
     TerminateProcess(GetCurrentProcess(), code);
 }
