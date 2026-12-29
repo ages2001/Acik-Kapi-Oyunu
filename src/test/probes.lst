@@ -232,5 +232,7 @@ osfprot advapi32.lib
 kidshare user32.lib
 staleclip user32.lib gdi32.lib
 cliplook user32.lib gdi32.lib
+hostgd advapi32.lib
 ntnames
 dllhang
+heaphot user32.lib

@@ -371,6 +371,15 @@ static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
     for (i = 0; i < 1500 && k < 40 && !IsBadReadPtr(sp + i, 4); i++) if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && (m.Protect & 0xF0) && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %s + %x", i * 4, nm, sp[i] - (u32)m.AllocationBase); k++; }
     return EXCEPTION_CONTINUE_SEARCH;
 }
+/* a fault of REX64.EXE's own code that nobody handles: a box that says so, not Windows' "has generated errors" */
+static LPTOP_LEVEL_EXCEPTION_FILTER before;
+static LONG WINAPI own_fault(EXCEPTION_POINTERS *e)
+{
+    CONTEXT *c = e->ContextRecord; EXCEPTION_RECORD *r = e->ExceptionRecord; u32 me = (u32)GetModuleHandleA(0); LONG v = before && before != own_fault ? before(e) : EXCEPTION_CONTINUE_SEARCH; char nm[MAX_PATH]; static LONG once;
+    if (v == EXCEPTION_CONTINUE_EXECUTION || c->Eip < me || c->Eip >= me + *(u32*)(me + *(u32*)(me + 0x3C) + 0x50) || InterlockedIncrement(&once) > 1) return v;
+    GetModuleFileNameA(0, nm, MAX_PATH);
+    die("A fault in RetroExtender itself, not in the program: %x at %s + %x, address %x. To tell us what happened, start the program again from a command prompt after SET REX64_TRACE=C:\\REX64.TXT and send that file.", r->ExceptionCode, nm, c->Eip - me, r->NumberParameters > 1 ? (u32)r->ExceptionInformation[1] : 0); return v;
+}
 /* ---- command line: REX64 [/T] [/I] PROGRAM.EXE arguments... ---- */
 /* The look: a program that asks for the Common Controls of version 6 in its manifest gets USER32's controls drawn by them (Windows XP and
    later; before, there is no CreateActCtx).  Windows reads the manifest of the program it starts, and that is REX64. */
@@ -443,6 +452,7 @@ void __cdecl r64_start(void)
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
     if (!opt_flat) drv_start(); if (!r64_direct) r64_nx = !(r64_ver() >> 31);        /* (the interpreter looks itself) */ mit_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
+    before = SetUnhandledExceptionFilter(own_fault); { char v[4]; if (r64_trace && GetEnvironmentVariableA("REX64_FALL", v, 4)) *(volatile u32*)4 = 1; }        /* (to see the box) */
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     shr_take();
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);

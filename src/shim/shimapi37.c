@@ -439,7 +439,7 @@ REXAPI int WINAPI rex_VariantCompare(const BYTE *a, const BYTE *b)
     case 30: {                                          /* VT_LPSTR */
         LPCSTR x = *(LPCSTR const *)(a + 8), y = *(LPCSTR const *)(b + 8); int r;
         if (!x || !y) return x == y ? 0 : (!x ? -1 : 1);
-        r = lstrcmpiA(x, y);
+        r = (lstrcmpiA)(x, y);
         return r < 0 ? -1 : r > 0;
     }
     case 72: {                                          /* VT_CLSID */

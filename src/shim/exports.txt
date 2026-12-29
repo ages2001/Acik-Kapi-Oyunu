@@ -846,6 +846,8 @@ InSendMessageEx                          rex_InSendMessageEx
 CreateWindowStationW                     rex_CreateWindowStationW
 CloseWindowStation                       rex_CloseWindowStation
 CreateDesktopW                           rex_CreateDesktopW
+CreateDesktopA                           rex_CreateDesktopA
+CreateWindowStationA                     rex_CreateWindowStationA
 OpenInputDesktop                         rex_OpenInputDesktop
 RegisterDeviceNotificationW              rex_RegisterDeviceNotificationW
 UnregisterDeviceNotification             rex_UnregisterDeviceNotification
@@ -5777,6 +5779,11 @@ DefFrameProcA                            rex_DefFrameProcA
 DefFrameProcW                            rex_DefFrameProcW
 # shimapi460.c: a program does not put its files in the place of Windows' own
 RexOsFile                                rex_RexOsFile
+# shimapi300.c: index 0 of the thread local storage
+TlsGetValue                              rex_TlsGetValue
+TlsFree                                  rex_TlsFree
+# shimapi51.c: the targets of the system's shell links
+RexLinkWatch                             rex_RexLinkWatch
 RexProgramResources                      rex_RexProgramResources
 # shimapi461.c: a Gecko program's child process gets its pipe on the way
 RexLineBefore                            rex_RexLineBefore
@@ -10079,10 +10086,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-DefMDIChildProcA                         rex_DefMDIChildProcA
-DefMDIChildProcW                         rex_DefMDIChildProcW
-DefFrameProcA                            rex_DefFrameProcA
-DefFrameProcW                            rex_DefFrameProcW
-RexProgramResources                      rex_RexProgramResources
-CreateDesktopA                           rex_CreateDesktopA
-CreateWindowStationA                     rex_CreateWindowStationA

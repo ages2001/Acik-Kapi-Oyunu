@@ -11,7 +11,23 @@ Consortium; its initial development was done by ages2001.
 ### Fixed
 
 - **Firefox 115: "Your tab just crashed", no pages, no Settings.** Firefox gives each new process ten seconds to open the pipe to the
-  main one; on a slow machine it needed longer, because it loads its large library first. The pipe is opened before that now.
+  main one; on a slow machine it needed longer, because it loads its large library first. The main process gives it the pipe now.
+- **x64 programs on Windows 2000 SP4 and XP SP3: REX64W.EXE ended at once** (every program of 256 KB or more, Firefox 162 for
+  example). These service packs refuse to make a page of a common image writable in one step.
+- **Sandboxes of x64 programs** work with REX64: job limits (also those for windows and the clipboard), restricted tokens, integrity
+  levels, desktops, process mitigations, as far as the system or REX64 can enforce them; the rest is refused and said
+  (docs/REX64.md). Firefox 162 x64 opens pages on 2000 with its sandbox on.
+- **Windows stood still for seconds or minutes on NT 3.1** in programs with many threads (Chrome): RetroExtender compared names of
+  modules with a function that takes memory from the common heap, at every message.
+- **Office 2007 on Windows 2000 SP4**: set-up, start and removal; several faults of the installer engine.
+- **Names of NTDLL** that programs for Windows 7 import directly (65, NtSetEventBoostPriority for example: Firefox 153).
+- **Disk tools on NT 3.1**: opening a volume only to ask something emptied its cache each time and could stop the disk for ever.
+- **A question before an old NTFS volume (1.x) is written** by a tool that locks it: some lose all files and report success.
+- **Direct2D**: 57 effects, command lists, image brushes, targets on DXGI surfaces; pictures a Store program draws itself
+  (SurfaceImageSource).
+- Kinds of characters (GetStringTypeW) by Unicode's own table before Windows Vista; Windows NT 3.1 knows only 4700 of them.
+- Clock of Windows 11 on NT 3.1: digits, stopwatch, World clock.
+- With REX_TRACE set, the start of each DLL is written down, also when it hangs.
 - **Notepad of Windows 11**: the question whether to save had no "Save" button and a grey "Don't save"; it stands over the whole
   window now, with the page behind it.
 - **NT 3.51 on NTFS: "The file or directory \REXAPPS\REX is corrupt and unreadable"** during

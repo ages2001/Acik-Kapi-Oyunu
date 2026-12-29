@@ -22,6 +22,21 @@
 #include <windows.h>
 #include "rex.h"
 #include "rexlegacy.h"
+/* names compared without a look at capital letters: the reasons are in shimhost.h */
+int rexsh_cmpia(LPCSTR a, LPCSTR b)
+{
+    LPCSTR p = a, q = b; int x, y;
+    if (!a || !b) return (lstrcmpiA)(a, b);
+    for (;; p++, q++) {
+        x = (unsigned char)*p; y = (unsigned char)*q;
+        if ((x | y) & 0x80) return (lstrcmpiA)(a, b);
+        if (x >= 'A' && x <= 'Z') x += 32;
+        if (y >= 'A' && y <= 'Z') y += 32;
+        if (x != y) return x < y ? -1 : 1;
+        if (!x) return 0;
+    }
+}
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 #undef GetProcAddress
 #undef GetModuleHandleA
 #undef GetModuleFileNameA

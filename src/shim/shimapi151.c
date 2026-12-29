@@ -22,6 +22,7 @@ typedef struct { LONG st; ULONG info; } IOSB151;
 
 static FARPROC nt151(const char *fn) { HMODULE m = GetModuleHandleA("NTDLL.DLL"); return m ? GetProcAddress(m, fn) : NULL; }
 /* the device behind a handle: kind 7 disk, 2 CD-ROM (DEVICE_TYPE), number, partition; name: 260 characters */
+LONG rexsh_objname(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret);
 int rexsh_devname(HANDLE h, WCHAR *name, int *kind, DWORD *num, DWORD *part)
 {
     typedef LONG (WINAPI *Q)(HANDLE, int, PVOID, ULONG, PULONG); Q q = (Q)nt151("NtQueryObject");
@@ -30,7 +31,7 @@ int rexsh_devname(HANDLE h, WCHAR *name, int *kind, DWORD *num, DWORD *part)
      * behind the device name) but has put the name there (measured) */
     memset(&n, 0, sizeof n);
     if (!q) return 0;
-    q(h, 1 /* ObjectNameInformation */, &n, sizeof n, &got);
+    rexsh_objname(h, 1 /* ObjectNameInformation */, &n, sizeof n, &got);        /* (shimapi492.c: safe on NT 3.1) */
     if (!n.u.n || (BYTE *)n.u.s < (BYTE *)&n || (BYTE *)n.u.s + n.u.n > (BYTE *)&n + sizeof n) return 0;
     k = n.u.n / (int)sizeof(WCHAR); if (k > 258) return 0;
     for (i = 0; i < k; i++) { name[i] = n.u.s[i]; a[i] = (char)(n.u.s[i] < 128 ? n.u.s[i] : '?'); }

@@ -137,7 +137,7 @@ static BOOL protect(void *at, u32 n, u32 pr, DWORD *was)
     }
     return 1;
 }
-void shr_writable(void *at, u32 n) { MEMORY_BASIC_INFORMATION q; DWORD o; if (n && VirtualQuery(at, &q, sizeof q) && !((q.Protect & 0x44) && (u32)at + n <= (u32)q.BaseAddress + q.RegionSize)) { if (!shr_protect(at, n, PAGE_EXECUTE_READWRITE, &o)) trace("%x + %x cannot be made writable: error %d (piece %x + %x, protection %x, kind %x)", at, n, GetLastError(), q.BaseAddress, q.RegionSize, q.Protect, q.Type); } }
+int shr_writable(void *at, u32 n) { MEMORY_BASIC_INFORMATION q; DWORD o; if (n && VirtualQuery(at, &q, sizeof q) && !((q.Protect & 0x44) && (u32)at + n <= (u32)q.BaseAddress + q.RegionSize)) { if (!shr_protect(at, n, PAGE_EXECUTE_READWRITE, &o)) { trace("%x + %x cannot be made writable: error %d (piece %x + %x, protection %x, kind %x)", at, n, GetLastError(), q.BaseAddress, q.RegionSize, q.Protect, q.Type); return 0; } } return 1; }
 
 /* ---- from one program to the next ---- */
 void shr_give(HANDLE child)                                     /* it is suspended and has done nothing yet */
