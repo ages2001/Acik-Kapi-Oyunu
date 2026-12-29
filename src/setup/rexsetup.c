@@ -523,6 +523,31 @@ static int fat_drive(void)
 }
 /* SETUP.RUN in RetroExtender's folder: its files are being copied.  When Setup is cut off - the power, a restart - it stays,
  * and REXLDR knows that what it prepared in between has to be prepared again (unfinished(), rexldr.c) */
+/* The folder a package was put in before.  Where there is no list of installed programs (Program Manager) nothing else says it, and
+ * Setup proposed drive C: for a new version of what lies on D:.  Packages of before this note: RetroExtender's own loader is noted
+ * for the programs, and the usual folder is looked for on every hard disk. */
+#define FOLDERS "Software\\RetroExtender\\Folders"             /* (REXUNINS takes the note away) */
+static int put_there(const char *d) { char f[MAX_PATH]; rex_path_join(d, UNINST_LOG, f, MAX_PATH); return GetFileAttributesA(f) != 0xFFFFFFFFUL; }
+static void was_put(const char *id, char *d)
+{
+    HKEY k; DWORD cb = MAX_PATH, ty = 0; int i; UINT em;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, FOLDERS, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        if (RegQueryValueExA(k, id, NULL, &ty, (BYTE *)d, &cb) != ERROR_SUCCESS || ty != REG_SZ) d[0] = 0;
+        RegCloseKey(k); if (d[0] && put_there(d)) return;
+    }
+    d[0] = 0; cb = MAX_PATH;
+    if (!lstrcmpiA(id, "REX") && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        if (RegQueryValueExA(k, "Loader", NULL, &ty, (BYTE *)d, &cb) != ERROR_SUCCESS || ty != REG_SZ) d[0] = 0;
+        RegCloseKey(k); for (i = lstrlenA(d); i > 0 && d[i] != '\\'; i--) ; d[i] = 0;
+        if (d[0] && put_there(d)) return;
+    }
+    em = SetErrorMode(SEM_FAILCRITICALERRORS);
+    for (i = 'C'; i <= 'Z'; i++) {
+        char r[4]; wsprintfA(r, "%c:\\", i); if (GetDriveTypeA(r) != DRIVE_FIXED) continue;
+        wsprintfA(d, "%sREXAPPS\\%s", r, id); if (put_there(d)) { SetErrorMode(em); return; }
+    }
+    SetErrorMode(em); d[0] = 0;
+}
 static void setup_mark(const char *instdir, int on)
 {
     char p[MAX_PATH]; HANDLE h; DWORD n;
@@ -1453,6 +1478,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 RegCloseKey(k);
             }
         }
+        if (!d[0]) was_put(appId, d);
         if (!d[0]) { GetWindowsDirectoryA(d, MAX_PATH); wsprintfA(d + 3, "REXAPPS\\%s", appId); }
         wsprintfA(t, "%.70s - Setup", name);
         r = GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
@@ -1531,6 +1557,7 @@ again:
     logline("NAME", name);
     logline("APPID", appId);
     logline("DIR", instdir);     /* first: the reversed walk removes it last */
+    { HKEY k; if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, FOLDERS, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) { RegSetValueExA(k, appId, 0, REG_SZ, (const BYTE *)instdir, lstrlenA(instdir) + 1); RegCloseKey(k); } }
 
     if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) setup_mark(instdir, 1);      /* (until all files are there) */
 

@@ -238,6 +238,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (!nsub && !nval) RegDeleteKeyA(root, bar);
     }
 
+    /* the note of the folder a package was put in (rexsetup.c, was_put): for every one whose log is gone now or is this one */
+    {
+        HKEY k; char v[MAX_PATH], d[MAX_PATH], f[MAX_PATH]; DWORD q = 0, vc, dc, ty;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Folders", 0, KEY_READ | KEY_WRITE, &k) == ERROR_SUCCESS) {
+            while (vc = MAX_PATH, dc = MAX_PATH, RegEnumValueA(k, q, v, &vc, NULL, &ty, (BYTE *)d, &dc) == ERROR_SUCCESS) {
+                rex_path_join(d, "UNINST.LOG", f, MAX_PATH);
+                if (ty == REG_SZ && (!lstrcmpiA(f, logpath) || GetFileAttributesA(f) == 0xFFFFFFFFUL)) RegDeleteValueA(k, v); else q++;
+            }
+            RegCloseKey(k); if (!q) RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Folders");
+        }
+    }
+
     /* RetroExtender's own loader, recorded by REXLDR and REXSETUP for
      * programs started without it: forgotten when its file goes */
     {
