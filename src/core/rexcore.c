@@ -3942,6 +3942,39 @@ static BOOL open_ex(LPCSTR ca, LPCWSTR cw, DWORD mask, INT show, HINSTANCE *inst
 }
 /* SEE_MASK_CLASSNAME: NT 3.x has no ShellExecuteEx, and REXSHIM's asks ShellExecute, which takes no class */
 #define NAMED(m, x) (((m) & 3) == 1 && (x)->cls && (x)->cls[0])
+/* A document that is not there.  Windows 95 and later look for the file before they start the program registered for it, and answer 2 or 3;
+ * NT 3.x starts it with the name of nothing and says all went well (probe shexerr.c: Notepad for "NOTHERE.TXT").  Programs (.exe ...) are looked
+ * for by the system itself; addresses, class names and item lists are no files.  0: it is there, or that cannot be said */
+static DWORD gone_a(LPCSTR file, LPCSTR dir)
+{
+    char f[MAX_PATH], t[MAX_PATH * 2 + 2], l[MAX_PATH * 2]; const char *x = NULL, *q; char *w; int n, i, slash = 0; DWORD e;
+    static const char *const run[] = { ".exe", ".com", ".bat", ".cmd", ".pif" };
+    if (!nt3x() || !file || address_a(file)) return 0;
+    if (*file == '"') file++;
+    n = lstrlenA(file); if (n >= MAX_PATH) return 0;
+    lstrcpyA(f, file); while (n && (f[n - 1] == ' ' || f[n - 1] == '"')) f[--n] = 0;
+    for (q = f; *q; q++) { if (*q == '\\' || *q == '/') { x = NULL; slash = 1; } else if (*q == '.') x = q; else if (*q == '"' || *q == '*' || *q == '?' || *q == '%' || (*q == '@' && !slash)) return 0; }
+    if (!x || !x[1] || f[0] == ':' || !_strnicmp(f, "www.", 4) || !_strnicmp(f, "shell:", 6)) return 0;
+    for (i = 0; i < 5; i++) if (!lstrcmpiA(x, run[i])) return 0;
+    if (GetFileAttributesA(lfn_a(f, l) ? l : f) != 0xFFFFFFFFUL) return 0;
+    if ((e = GetLastError()) != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) return 0;
+    if (f[1] != ':' && f[0] != '\\' && f[0] != '/') {
+        if (dir && *dir && lstrlenA(dir) < MAX_PATH - 1) {
+            lstrcpyA(t, dir); i = lstrlenA(t); if (t[i - 1] != '\\' && t[i - 1] != '/') lstrcatA(t, "\\"); lstrcatA(t, f);
+            if (GetFileAttributesA(lfn_a(t, l) ? l : t) != 0xFFFFFFFFUL) return 0;
+        }
+        if (SearchPathA(NULL, f, NULL, sizeof t, t, &w)) return 0;
+    }
+    rexc_trace("ShellExecute: the document is not there", f, e, 0);
+    return e;
+}
+static DWORD gone_w(LPCWSTR file, LPCWSTR dir)
+{
+    char f[MAX_PATH], d[MAX_PATH]; BOOL u = FALSE; d[0] = 0;
+    if (!nt3x() || !file || lstrlenW(file) >= MAX_PATH / 2 || !WideCharToMultiByte(CP_ACP, 0, file, -1, f, MAX_PATH, NULL, &u) || u) return 0;      /* (letters the code page has not: not said) */
+    if (dir && !WideCharToMultiByte(CP_ACP, 0, dir, -1, d, MAX_PATH, NULL, NULL)) d[0] = 0;
+    return gone_a(f, d);
+}
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
@@ -3954,8 +3987,9 @@ BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
         if (b) {
             LPCWSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_w(b, &e->file, &e->dir, &e->params);
-            {   REX_SEIWX *x = e->cb >= sizeof(REX_SEIWX) ? (REX_SEIWX *)e : NULL; int named = x && NAMED(e->mask, x);
-                if (named && nt3x() && verb_runs_w(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
+            {   REX_SEIWX *x = e->cb >= sizeof(REX_SEIWX) ? (REX_SEIWX *)e : NULL; int named = x && NAMED(e->mask, x); DWORD no = e->mask & 4 /* SEE_MASK_IDLIST */ || named ? 0 : gone_w(f, d);
+                if (no) { SetLastError(no); if (x) x->inst = (HINSTANCE)(ULONG_PTR)no; r = FALSE; x = NULL; }
+                else if (named && nt3x() && verb_runs_w(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
                 if (!r && x) r = open_ex(NULL, named ? x->cls : NULL, e->mask, x->show, &x->inst, &x->proc, NULL, NULL, NULL, e->verb, e->file, e->dir);
             }
             e->file = f; e->dir = d; e->params = p;
@@ -3977,8 +4011,9 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
         if (b) {
             LPCSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_a(b, &e->file, &e->dir, &e->params);
-            {   REX_SEIAX *x = e->cb >= sizeof(REX_SEIAX) ? (REX_SEIAX *)e : NULL; int named = x && NAMED(e->mask, x);
-                if (named && nt3x() && verb_runs_a(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
+            {   REX_SEIAX *x = e->cb >= sizeof(REX_SEIAX) ? (REX_SEIAX *)e : NULL; int named = x && NAMED(e->mask, x); DWORD no = e->mask & 4 /* SEE_MASK_IDLIST */ || named ? 0 : gone_a(f, d);
+                if (no) { SetLastError(no); if (x) x->inst = (HINSTANCE)(ULONG_PTR)no; r = FALSE; x = NULL; }
+                else if (named && nt3x() && verb_runs_a(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
                 if (!r && x) r = open_ex(named ? x->cls : NULL, NULL, e->mask, x->show, &x->inst, &x->proc, e->verb, e->file, e->dir, NULL, NULL, NULL);
             }
             e->file = f; e->dir = d; e->params = p;
@@ -3997,6 +4032,7 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     {
         SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); LPCWSTR f0 = file; HINSTANCE r;
+        { DWORD no = gone_w(file, dir); if (no) { if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(no); return (HINSTANCE)(ULONG_PTR)no; } }
         if (b) shl_w(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
         if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class_w(NULL, verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
@@ -4019,6 +4055,7 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     {
         SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); HINSTANCE r;
+        { DWORD no = gone_a(file, dir); if (no) { if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(no); return (HINSTANCE)(ULONG_PTR)no; } }
         if (b) shl_a(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
         if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class(NULL, verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
@@ -6344,13 +6381,34 @@ static int action_server(void)
     for (c = GetCommandLineA(), n = lstrlenA("-Embedding"); *c; c++) if (!rexl_strnicmp(c, "-Embedding", n)) { r = 1; break; }
     return r;
 }
+#include "rexsimd.h"
 /* Windows NT 3.1 - 4.0 leave SSE off.  Without WINSIMD a program of today ends at its
  * first such instruction, many without a word (measured: the set-up of Firefox 115 on
  * NT 4.0, its own start code ends the process).  Then the user is told why. */
+/* WINSIMD here: 0 not installed, 1 installed and not running, 2 running, -1 this Windows has SSE switched on itself */
+static int simd_state(void)
+{
+    HKEY k; DWORD v = GetVersion(), t; HANDLE h; int r;
+    if (!(v & 0x80000000UL)) {
+        if (LOBYTE(LOWORD(v)) >= 5) return -1;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\winsimd", 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+        RegCloseKey(k); r = rex_simd_start(); if (r == 1) { t = 1; rexc_trace("WINSIMD was not running: started", NULL, t, 0); }
+        return r ? 1 : 2;
+    }
+    if (LOBYTE(LOWORD(v)) == 4 && (HIBYTE(LOWORD(v)) > 10 || (HIBYTE(LOWORD(v)) == 10 && (HIWORD(v) & 0x7FFF) >= 2222))) return -1;       /* 98 Second Edition, ME */
+    h = CreateFileA("\\\\.\\WINSIMD", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL); if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); return 2; }
+    { char f[MAX_PATH]; UINT n = GetSystemDirectoryA(f, MAX_PATH - 16); if (!n || n > MAX_PATH - 16) return 0; lstrcatA(f, "\\WINSIMD.VXD"); return GetFileAttributesA(f) != 0xFFFFFFFFUL; }
+}
+/* the short question at the start of every program: may an SSE instruction end it? */
 static int no_simd(void)
 {
-    HKEY k; DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    HKEY k; DWORD v = GetVersion(); HANDLE h;
+    if (v & 0x80000000UL) {
+        if (LOBYTE(LOWORD(v)) != 4 || HIBYTE(LOWORD(v)) > 10 || (HIBYTE(LOWORD(v)) == 10 && (HIWORD(v) & 0x7FFF) >= 2222)) return 0;
+        h = CreateFileA("\\\\.\\WINSIMD", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL); if (h == INVALID_HANDLE_VALUE) return 1;
+        CloseHandle(h); return 0;
+    }
+    if (LOBYTE(LOWORD(v)) >= 5) return 0;
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\winsimd\\Runtime", 0, KEY_READ, &k) != ERROR_SUCCESS) return 1;
     RegCloseKey(k); return 0;
 }
@@ -6367,14 +6425,37 @@ static void sse_word(const EXCEPTION_RECORD *er)
 {
     typedef HWINSTA (WINAPI *P_WS)(void); typedef BOOL (WINAPI *P_UI)(HANDLE, int, PVOID, DWORD, LPDWORD); typedef int (WINAPI *P_MB)(HWND, LPCSTR, LPCSTR, UINT);
     char f[MAX_PATH], t[MAX_PATH + 400]; const char *b; HMODULE u; P_WS ws; P_UI ui; P_MB mb; DWORD fl[3], n;
-    if (er->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION || !no_simd() || !sse_at((const BYTE *)er->ExceptionAddress) || (u = LoadLibraryA("USER32.DLL")) == NULL) return;
+    if (er->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION || !sse_at((const BYTE *)er->ExceptionAddress) || (u = LoadLibraryA("USER32.DLL")) == NULL) return;
     ws = (P_WS)p_GetProcAddress(u, "GetProcessWindowStation"); ui = (P_UI)p_GetProcAddress(u, "GetUserObjectInformationA"); mb = (P_MB)p_GetProcAddress(u, "MessageBoxA");
     fl[2] = 1; if (ws && ui && ui(ws(), 1 /* UOI_FLAGS */, fl, sizeof fl, &n) && !(fl[2] & 1)) return;       /* a service: nobody would see it */
     if (!mb || !GetModuleFileNameA(NULL, f, MAX_PATH)) return;
     for (b = f + lstrlenA(f); b > f && b[-1] != '\\'; b--) ;
-    wsprintfA(t, "%s uses SSE instructions of the processor, and this Windows has them switched off.\n\n"
-        "Install WINSIMD (RetroExtender's Setup offers it) and start the program again. A processor without SSE2 cannot run most programs of today.", b);
-    mb(NULL, t, "RetroExtender", MB_ICONSTOP | MB_OK | MB_SETFOREGROUND);
+    {   /* the driver is in RetroExtender's folder: it can be installed now (Firefox 10 on NT 3.51: its crash reporter came, and nobody knew why) */
+        char e[MAX_PATH + 40], d[MAX_PATH]; int k, r, was, st = simd_state(), dos = (GetVersion() & 0x80000000UL) != 0; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD x = 1; UINT how = MB_ICONSTOP | MB_OK | MB_SETFOREGROUND;
+        static const char *const off = "%s uses SSE instructions of the processor, and this Windows has them switched off. It cannot go on.\n\n";
+        if (st == -1 || st == 2) {
+            wsprintfA(t, "%s uses SSE instructions that this processor does not have. It cannot run on this computer.", b); mb(NULL, t, "RetroExtender", how); return;
+        }
+        k = wsprintfA(t, off, b);
+        if (st == 1) {                                                                  /* (simd_state has just tried to start it) */
+            r = !dos && rex_simd_start() == 0;
+            lstrcpyA(t + k, r ? "WINSIMD, the driver that switches them on, was not running. It is running now: start the program again."
+                              : "WINSIMD, the driver that switches them on, is installed but not running. Restart Windows, then start the program again.");
+            mb(NULL, t, "RetroExtender", how); return;
+        }
+        k = (int)GetEnvironmentVariableA("REX_LDR", d, sizeof d); if (k >= MAX_PATH - 24) k = 0; e[0] = 0;
+        while (k > 0 && d[k - 1] != '\\') k--;
+        if (k > 0) { lstrcpyA(d + k, "WINSIMD"); wsprintfA(e, "%s\\WINSIMD.EXE", d); }
+        if (!e[0] || GetFileAttributesA(e) == 0xFFFFFFFFUL) { lstrcpyA(t + lstrlenA(t), "Install WINSIMD (RetroExtender's Setup has it) and start the program again."); mb(NULL, t, "RetroExtender", how); return; }
+        lstrcpyA(t + lstrlenA(t), "WINSIMD, a driver of the Retro Driver Consortium, switches them on. Do you want to install it now?");
+        if (mb(NULL, t, "RetroExtender", MB_ICONSTOP | MB_YESNO | MB_DEFBUTTON2 | MB_SETFOREGROUND) != IDYES) return;
+        wsprintfA(t, strchr(e, ' ') ? "\"%s\" /silent" : "%s /silent", e); memset(&si, 0, sizeof si); si.cb = sizeof si; SetEnvironmentVariableA("REX_LDR", NULL);
+        was = CreateProcessA(NULL, t, NULL, NULL, FALSE, 0, NULL, d, &si, &pi);
+        if (was) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &x); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+        st = simd_state(); r = st && !dos && rex_simd_start() == 0; rexc_trace("WINSIMD installed at the user's wish (its exit code, state)", e, x, (DWORD)st);
+        mb(NULL, r ? "WINSIMD is installed and running. Start the program again." : st ? "WINSIMD is installed. Restart Windows, then start the program again."
+            : "WINSIMD could not be installed. This needs an administrator.", "RetroExtender", (st ? MB_ICONINFORMATION : MB_ICONSTOP) | MB_OK | MB_SETFOREGROUND);
+    }
 }
 static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {

@@ -193,6 +193,9 @@ static int fat_driver(const char *dir, int silent)
 }
 /* REXK.SYS, the functions of later systems for drivers (REXLDR copied it to Windows' drivers).  A driver prepared by RetroExtender
  * that Windows starts by itself (ImDisk) does not load without it: then it stays, and the user hears why. */
+/* how many keys and values a key has.  NT 3.1 writes through every pointer without looking whether it is NULL: an access violation in RegQueryInfoKey */
+static LONG key_counts(HKEY k, DWORD *keys, DWORD *values)
+{ char c[MAX_PATH]; DWORD n = sizeof c, d[8]; FILETIME f; return RegQueryInfoKeyA(k, c, &n, NULL, keys, &d[0], &d[1], values, &d[2], &d[3], &d[4], &f); }
 static void kernel_layer(int silent)
 {
     typedef SC_HANDLE (WINAPI *OM)(LPCSTR, LPCSTR, DWORD); typedef SC_HANDLE (WINAPI *OS)(SC_HANDLE, LPCSTR, DWORD); typedef BOOL (WINAPI *DS)(SC_HANDLE); typedef BOOL (WINAPI *CS)(SC_HANDLE, DWORD, LPSERVICE_STATUS);
@@ -344,7 +347,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         *bar++ = 0;
         root = !lstrcmpA(stdkeys[i], "HKCU") ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
         if (RegOpenKeyExA(root, bar, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
-        if (RegQueryInfoKeyA(k, NULL, NULL, NULL, &nsub, NULL, NULL, &nval, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) nsub = 1;
+        if (key_counts(k, &nsub, &nval) != ERROR_SUCCESS) nsub = 1;
         RegCloseKey(k);
         if (!nsub && !nval) RegDeleteKeyA(root, bar);
     }
@@ -406,7 +409,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                     break;
                 }
             {   /* nothing in it any more: the key too (Windows 9x would take keys in it along, so look first) */
-                DWORD ns = 1, nv = 1; if (RegQueryInfoKeyA(k, NULL, NULL, NULL, &ns, NULL, NULL, &nv, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) ns = 1;
+                DWORD ns = 1, nv = 1; if (key_counts(k, &ns, &nv) != ERROR_SUCCESS) ns = 1;
                 RegCloseKey(k); if (!ns && !nv) RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender");
             }
         }

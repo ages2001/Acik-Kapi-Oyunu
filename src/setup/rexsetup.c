@@ -386,6 +386,7 @@ static void copy_file(const char *s, const char *d)
         if (g_silent) return;
         wsprintfA(q, e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED || e == ERROR_USER_MAPPED_FILE ?
                      "%s\nis in use and cannot be replaced.\n\nClose the programs that run with RetroExtender, then choose Retry." :
+                     e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL ? "%s\ncould not be written: the drive is full.\n\nMake room on it, then choose Retry." :
                      "%s\ncould not be written (error %lu).", d, (unsigned long)e);
         rexg_end();
         if (MessageBoxA(wiz.w, q, REX_NAME " - Setup", MB_RETRYCANCEL | MB_ICONEXCLAMATION) != IDRETRY) { g_cancel = 1; return; }

@@ -3,25 +3,38 @@
 All notable changes to RetroExtender are recorded here.
 Format loosely follows Keep a Changelog; versions follow SemVer.
 
-## [1.0] - not released yet
+## [1.0-prerelease2] - 2026-12-30
 
-Reports of the first testers. The project now belongs to the Retro Driver
+Everything since 1.0-prerelease1. The project now belongs to the Retro Driver
 Consortium; its initial development was done by ages2001.
+
+In short:
+
+- 64-bit (x64) programs run on 32-bit Windows, on 2000 for example Firefox 162.
+- Google Chrome 159 installs itself and shows pages on Windows NT 3.1 and 3.51.
+- Firefox 115 ESR shows pages and Settings on 2000 and XP; Office 2007 on 2000 SP4.
+- Store programs of Windows 11 (Notepad, Calculator, Clock) on Windows NT 3.1.
+- OpenGL 4.5 and today's Internet connections (TLS 1.3) on systems without them.
+- Setup and the uninstaller have pages, drivers of programs run after a question.
+- Many reports of the first testers are repaired. What is still wrong: STATUS.TXT.
 
 ### Fixed
 
+- **Chrome 0.2 crashed on NT 3.51** while it took over saved passwords from Internet Explorer: the system has no protected storage
+  (PSTOREC.DLL), which Chrome does not check. It gets an answer now; the import ends and the browser opens.
+- **Firefox 10 ESR and other programs that need SSE** showed only their crash reporter on NT 3.x and 4.0: RetroExtender says why and
+  offers to install and start WINSIMD at once.
+- COM calls between processes were lost when the server was busy or just starting (Chrome on NT 3.1).
+- Windows that draw their own title bar had the system's drawn over it before Windows Vista.
+- Clock of Windows 11 on NT 3.1: the timers' buttons take the mouse, and a timer runs to its end.
 - **Firefox 115: "Your tab just crashed", no pages, no Settings.** Firefox gives each new process ten seconds to open the pipe to the
   main one; on a slow machine it needed longer, because it loads its large library first. The main process gives it the pipe now.
-- **x64 programs on Windows 2000 SP4 and XP SP3: REX64W.EXE ended at once** (every program of 256 KB or more, Firefox 162 for
-  example). These service packs refuse to make a page of a common image writable in one step.
-- **Sandboxes of x64 programs** work with REX64: job limits (also those for windows and the clipboard), restricted tokens, integrity
-  levels, desktops, process mitigations, as far as the system or REX64 can enforce them; the rest is refused and said
-  (docs/REX64.md). Firefox 162 x64 opens pages on 2000 with its sandbox on.
 - **Windows stood still for seconds or minutes on NT 3.1** in programs with many threads (Chrome): RetroExtender compared names of
   modules with a function that takes memory from the common heap, at every message.
 - **Office 2007 on Windows 2000 SP4**: set-up, start and removal; several faults of the installer engine.
 - **Names of NTDLL** that programs for Windows 7 import directly (65, NtSetEventBoostPriority for example: Firefox 153).
 - **Disk tools on NT 3.1**: opening a volume only to ask something emptied its cache each time and could stop the disk for ever.
+- Uninstalling, and updating on a drive with too little room, on Windows NT 3.1 (Setup says so before the first file).
 - **A question before an old NTFS volume (1.x) is written** by a tool that locks it: some lose all files and report success.
 - **Direct2D**: 57 effects, command lists, image brushes, targets on DXGI surfaces; pictures a Store program draws itself
   (SurfaceImageSource).
@@ -53,8 +66,6 @@ Consortium; its initial development was done by ages2001.
   programs in a folder of it, descriptions of properties (PSGetPropertyDescription..., "Save as" of Notepad opens).
 - Store programs: light and dark theme, links and letters of several kinds inside a text, radio buttons, shades of the accent colour;
   Calculator of Windows 11 (11.2607) and Notepad of Windows 11 on NT 3.1.
-- x64 programs share the images of their DLLs between processes (Firefox: about 200 MB less for each).
-- x64 programs on Windows 98: Setup installs REX64 there; a trial driver (REX64.VXD) with REX64_VXD=1.
 - Office 2007's set-up on plain Windows 2000 SP4: MSXML got no CreateUri ("a required file is either corrupted or not available").
 - **.NET 5 and later on NT 3.1**: DLLs with their import table on a read-only page load (.NET 11 "Failed to initialize assembly").
 - **Uninstalling RetroExtender** (NT 3.x): its drivers REXK.SYS and WINSIMD.SYS go as well, and on NT 3.1 it asks whether the FAT
@@ -245,12 +256,7 @@ Consortium; its initial development was done by ages2001.
     Quick Launch; Public Downloads was a wrong folder.
 - On Windows NT 3.x and 4.0 without WINSIMD, on a processor with SSE, the first exception ended a program, also one that is handled (seen on
   NT 3.51, exit code 80h). The test for the XMM registers caught the exception it was handing on, again and again.
-- REX64.SYS: an NMI while the registers of Windows were put back could stop a machine with several processors (seen with WINSIMD on NT 3.1).
-- x64 programs on XP: bold dialog text, icons stored as PNG, Windows' own cursors.
-- x64 programs: a number that Windows gave back (a colour, a handle, the time) could be taken for an address of the program and
-  changed; seen as patches behind the labels of HWiNFO64. GetOutlineTextMetrics, PolyTextOut, any number of modules with
-  thread-local data, files and pipes on completion ports on NT 3.1, icons with alpha on 2000.
-- NT 3.1: a driver file is on the disk before Windows makes its image (STOP 1E in REX64.SYS, seen once).
+- NT 3.1: a driver file is on the disk before Windows makes its image.
 - Seven Uniscribe functions left the caller's stack damaged where Windows has none of them (32-bit programs too).
 - **VLC 3** ended on NT 3.1: WaitOnAddress was offered in KERNEL32, where no Windows has it.
 - **Visual Basic 6 programs** ("Out of memory") on NT 3.1: texts are compared in languages and with flags the system refuses.
@@ -279,6 +285,13 @@ Consortium; its initial development was done by ages2001.
   film through Direct3D 9 on NT 3.1, 2000 and XP; no sound was heard, the test machines have no sound card.
 - **x64 programs on 32-bit Windows (REX64)**: directly on the processor when it has x64, by an interpreter when it has not. No HAL
   or kernel is changed. docs/REX64.md says what was seen on which system, HAL and number of processors, and what is missing.
+  On Windows 98 the interpreter; a trial driver there (REX64.VXD) with REX64_VXD=1. Seen on Windows 2000 SP4: Firefox 162 x64
+  with its sandbox on, pages over HTTPS, Settings; it needs about 640 MB of memory.
+- **Sandboxes of x64 programs**: job limits (also those for windows and the clipboard), restricted tokens, integrity levels, desktops
+  and process mitigations, as far as the system or REX64 can enforce them; the rest is refused and said (docs/REX64.md, with its
+  limits). The sandbox of 32-bit Firefox and Chrome is still switched off.
+- NTFS2FAT.EXE (bin\x86, TEST): NTFS to FAT with a verified copy on another disk first, also for volumes made by Windows NT 3.1. Not
+  part of Setup; use it on test disks only until its tests are finished.
 - **RetroExtender's Windows Installer on Windows 2000 and XP** for packages newer than the system's own can open.
 - **A command interpreter for scripts of today** on NT 3.x, 95, 98 and ME, with WHERE, FINDSTR, TASKLIST, TASKKILL, REG and
   TIMEOUT (from Wine).

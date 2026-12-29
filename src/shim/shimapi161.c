@@ -14,6 +14,11 @@
  * Here the wait is cut into pieces.  After each one that found no instance
  * listening an open says whether the pipe has a server at all: 2 none,
  * 231 all of its instances busy.
+ *
+ * And a name with further parts (\\.\pipe\lrpc\OLE_1) is not found by
+ * WaitNamedPipe although it is there and busy: error 2 at once, where an open
+ * says 231 (measured with comsrv /L: of four COM calls at the same time every
+ * other one failed with "the server is too busy").  Then the open alone tells.
  */
 #define REXAPI
 #include <windows.h>
@@ -40,6 +45,12 @@ static BOOL wait161(LPCSTR a, LPCWSTR w, DWORD tmo)
     if (!nt3_161()) return one161(a, w, tmo);
     for (;;) {
         if (one161(a, w, 1)) return TRUE;
+        if (GetLastError() == ERROR_FILE_NOT_FOUND && served161(a, w)) {        /* (it is there: a name NT does not wait for) */
+            DWORD end = tmo == NMPWAIT_USE_DEFAULT_WAIT ? 5000 : tmo; int s;
+            while ((s = served161(a, w)) == 1 && (tmo == NMPWAIT_WAIT_FOREVER || GetTickCount() - t0 < end)) Sleep(10);
+            if (s != 2) SetLastError(s ? ERROR_SEM_TIMEOUT : ERROR_FILE_NOT_FOUND);
+            return s == 2;
+        }
         if (GetLastError() != ERROR_SEM_TIMEOUT) return FALSE;
         gone = GetTickCount() - t0;
         if (!seen || gone - seen >= 500) {

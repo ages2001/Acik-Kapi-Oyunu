@@ -585,7 +585,7 @@ static void covers(XW *w, XE *e) { XE *k; int seen = 0; if (e->swap) e->swap = (
 static void dump(XE *e, int depth)                           /* REX_XTREE=1: the tree of elements after each layout, into the trace */
 {
     XE *k; char b[300], t[60]; int i; DWORD c = 0; HS s; HS cn = NULL; for (i = 0; i < depth * 2 && i < 80; i++) b[i] = ' '; b[i] = 0; if (e->o->outer) { cn = xa_name(e->o->outer); hs_to_a(cn, t, sizeof t); hs_del(cn); } else { const char *n = e->o->c ? NM(e->o->c->name) : "?", *p; for (p = n; *p; p++) if (*p == '.') n = p + 1; wrt_ncpy(t, n, sizeof t); }
-    lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T"); if (xe_i(e, "HorizontalAlignment", 3) != 3 || xe_i(e, "VerticalAlignment", 3) != 3) wsprintfA(b + lstrlenA(b), " al %d%d", xe_i(e, "HorizontalAlignment", 3), xe_i(e, "VerticalAlignment", 3)); if (e->type == ET_GRID && e->x_) { GRD *g = (GRD *)e->x_; int q; lstrcatA(b, " ["); for (q = 0; q < g->nc && q < 6; q++) wsprintfA(b + lstrlenA(b), "%d%c ", (int)g->c[q].size, "ap*"[g->c[q].type % 3]); lstrcatA(b, "]"); }
+    lstrcatA(b, t); if ((s = wrt_get_s(e->o, "Name")) != NULL) { hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " \"%s\"", t); } wsprintfA(b + lstrlenA(b), " %d,%d %dx%d", (int)e->x, (int)e->y, (int)e->w, (int)e->h); if (!xe_seen(e)) lstrcatA(b, " collapsed"); if (e->tpl) lstrcatA(b, " T"); if (!xe_b(e, "IsHitTestVisible", 1)) lstrcatA(b, " nohit"); if (wo_is(e->o, WUC "Control") && !xe_b(e, "IsEnabled", 1)) lstrcatA(b, " off"); if (xe_i(e, "HorizontalAlignment", 3) != 3 || xe_i(e, "VerticalAlignment", 3) != 3) wsprintfA(b + lstrlenA(b), " al %d%d", xe_i(e, "HorizontalAlignment", 3), xe_i(e, "VerticalAlignment", 3)); if (e->type == ET_GRID && e->x_) { GRD *g = (GRD *)e->x_; int q; lstrcatA(b, " ["); for (q = 0; q < g->nc && q < 6; q++) wsprintfA(b + lstrlenA(b), "%d%c ", (int)g->c[q].size, "ap*"[g->c[q].type % 3]); lstrcatA(b, "]"); }
     { WORD v = 0; if (wrt_get(e->o, "FontWeight", &v, 2) && v != 400) wsprintfA(b + lstrlenA(b), " w%d", v); }
     if (colour_of(e, "Background", &c)) wsprintfA(b + lstrlenA(b), " bg %08lX", c); if (colour_of(e, "Foreground", &c)) wsprintfA(b + lstrlenA(b), " fg %08lX", c); if (colour_of(e, "Fill", &c)) wsprintfA(b + lstrlenA(b), " fill %08lX", c); if (xe_d(e, "Opacity", 1) != 1) wsprintfA(b + lstrlenA(b), " op %d%%", (int)(xe_d(e, "Opacity", 1) * 100)); if ((s = wrt_get_s(e->o, "Text")) != NULL) { UINT L; const WCHAR *q = hs_raw(s, &L); int j; hs_to_a(s, t, sizeof t); wsprintfA(b + lstrlenA(b), " '%s'", t); for (j = 0; j < (int)L && j < 6; j++) if (q[j] > 255) wsprintfA(b + lstrlenA(b), " %04X", q[j]); } wrt_log("T|%s", b);
     if (xe_seen(e)) for (k = e->kid; k; k = k->next) dump(k, depth + 1);
@@ -616,11 +616,22 @@ XE *xw_hit(XW *w, float x, float y)                          /* what is open lie
 { XE *a[16], *h; int n = pop_all(w, a); float px, py; while (n-- > 0) { if (!a[n]->kid) continue; xe_where(a[n], &px, &py); if ((h = xe_hit(a[n]->kid, x - px, y - py)) != NULL) return h; if (wrt_get_i(a[n]->o, "*full", 0)) return a[n]->kid; } return w->root ? xe_hit(w->root, x, y) : NULL; }
 static int order(XE *e, XE **o)                              /* the children by their Canvas.ZIndex; 0: as they stand */
 { XE *k; int n = 0, any = 0, i, j, z[64], v; if (e->type < ET_GRID || e->type > ET_WRAP) return 0; for (k = e->kid; k; k = k->next) { v = xe_i(k, "Canvas.ZIndex", 0); if (v) any = 1; if (n < 64) { o[n] = k; z[n++] = v; } else return 0; } if (!any) return 0; for (i = 1; i < n; i++) for (j = i; j > 0 && z[j - 1] > z[j]; j--) { v = z[j]; z[j] = z[j - 1]; z[j - 1] = v; k = o[j]; o[j] = o[j - 1]; o[j - 1] = k; } return n; }
+static int clip_of(XE *e, float *l, float *t, float *r, float *b)   /* UIElement.Clip, a rectangle that may be moved: 1, and where it is in the element */
+{
+    WO *g = wo_of(wrt_get_o(e->o, "Clip")), *m; float q[4], dx, dy; if (!g || !wo_is(g, WUX "Media.RectangleGeometry")) return 0;
+    if (!wrt_get(g, "Rect", q, 16)) { HS n = wrt_get_s(g, "Name"); XE *p; float pw = e->w, le; if (!n || !hs_isa(n, "PaneClipRectangle")) return 0; for (p = e->up; p && p->type != ET_SPLIT; p = p->up) ; if (!p) return 0; split_room(p, p->w, &pw, &le); if (pw > e->w) pw = e->w; *l = xe_i(p, "PanePlacement", 0) ? e->w - pw : 0; *r = *l + pw; *t = 0; *b = e->h; return 1; }          /* a SplitView moves this one itself: as much of the pane as there is now */
+    m = wo_of(wrt_get_o(g, "Transform")); dx = m ? (float)(wrt_get_d(m, "X", 0) + wrt_get_d(m, "TranslateX", 0)) : 0; dy = m ? (float)(wrt_get_d(m, "Y", 0) + wrt_get_d(m, "TranslateY", 0)) : 0;
+    *l = q[0] + dx; *t = q[1] + dy; *r = *l + q[2]; *b = *t + q[3]; return 1;
+}
+static void moved(XE *e, float *x, float *y)                 /* where its RenderTransform draws it */
+{ WO *t = wo_of(wrt_get_o(e->o, "RenderTransform")); if (t) { *x += (float)(wrt_get_d(t, "X", 0) + wrt_get_d(t, "TranslateX", 0)); *y += (float)(wrt_get_d(t, "Y", 0) + wrt_get_d(t, "TranslateY", 0)); } }
 XE *xe_hit(XE *e, float x, float y)                          /* the last one drawn there that can be touched */
 {
-    XE *k, *h = NULL, *r; float a = x - e->x, b = y - e->y; int in = a >= 0 && b >= 0 && a < e->w && b < e->h;
+    XE *k, *h = NULL, *r; float mx = 0, my = 0, a, b, c[4]; int in; moved(e, &mx, &my); a = x - e->x - mx; b = y - e->y - my; in = a >= 0 && b >= 0 && a < e->w && b < e->h;
     if (!xe_seen(e) || e->type == ET_POPUP || !xe_b(e, "IsHitTestVisible", 1) || (!in && e->type != ET_CANVAS)) return NULL;
+    if (clip_of(e, &c[0], &c[1], &c[2], &c[3]) && (a < c[0] || b < c[1] || a >= c[2] || b >= c[3])) return NULL;
     if (e->type == ET_SCROLL) { a += e->sx; b += e->sy; } if (e->type == ET_VIEWBOX && e->z > 0) { a /= e->z; b /= e->z; }
+    if (e->type == ET_SPLIT && !e->tpl) { float pw, le; XE *q = xe_from(wrt_get_o(e->o, "Pane")), *z = xe_from(wrt_get_o(e->o, "Content")); split_room(e, e->w, &pw, &le); if (q && q->up == e && pw > 0 && (xe_i(e, "PanePlacement", 0) ? a >= e->w - pw : a < pw) && (h = xe_hit(q, a, b)) != NULL) return h; if (z && z->up == e && (h = xe_hit(z, a, b)) != NULL) return h; return in && wrt_get_o(e->o, "Background") ? e : NULL; }         /* the pane is on top, but only as much of it as is drawn */
     { XE *o[64]; int n = order(e, o), i; if (n) for (i = 0; i < n; i++) { if ((r = xe_hit(o[i], a, b)) != NULL) h = r; } else for (k = e->kid; k; k = k->next) if ((r = xe_hit(k, a, b)) != NULL) h = r; }
     if (h) return h;
     if (!in) return NULL;
@@ -748,9 +759,11 @@ static int look(XE *p, XE *b, DWORD *c)                      /* a ListViewItemPr
 static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under);
 static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
 {
-    double op;
+    double op; float c[4], mx = 0, my = 0; int s;
     if (!xe_seen(e)) return; op = xe_d(e, "Opacity", 1); if (!vis_of(e, &ox, &oy, &op) || op < 0.02) return;
+    if ((s = clip_of(e, &c[0], &c[1], &c[2], &c[3])) != 0) { moved(e, &mx, &my); mx = ox + (e->x + mx) * g_z; my = oy + (e->y + my) * g_z; s = SaveDC(dc); IntersectClipRect(dc, (int)(mx + c[0] * g_z + 0.5f), (int)(my + c[1] * g_z + 0.5f), (int)(mx + c[2] * g_z + 0.5f), (int)(my + c[3] * g_z + 0.5f)); }
     if (op < 1) { double was = g_op; g_op *= op; draw_it(w, dc, e, ox, oy, under); g_op = was; } else draw_it(w, dc, e, ox, oy, under);
+    if (s) RestoreDC(dc, s);
 }
 static XE *g_smoke;                                          /* the dialog that is being drawn: what it has over the whole page lets the page through */
 static void veil(HDC dc, const RECT *q, DWORD c)             /* a half transparent colour over what is there already */
@@ -764,7 +777,7 @@ static void veil(HDC dc, const RECT *q, DWORD c)             /* a half transpare
 static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
 {
     XE *k; RECT r; DWORD c; float b[4], cr[4]; int clip = 0, dis, i, rnd; COLORREF oc, back = under; void *ch;
-    ox += e->x * g_z; oy += e->y * g_z; { WO *t = wo_of(wrt_get_o(e->o, "RenderTransform")); if (t) { ox += (float)(wrt_get_d(t, "X", 0) + wrt_get_d(t, "TranslateX", 0)) * g_z; oy += (float)(wrt_get_d(t, "Y", 0) + wrt_get_d(t, "TranslateY", 0)) * g_z; } }
+    ox += e->x * g_z; oy += e->y * g_z; { float mx = 0, my = 0; moved(e, &mx, &my); ox += mx * g_z; oy += my * g_z; }
     r.left = (int)(ox + 0.5f); r.top = (int)(oy + 0.5f); r.right = (int)(ox + e->w * g_z + 0.5f); r.bottom = (int)(oy + e->h * g_z + 0.5f); if ((r.right <= r.left || r.bottom <= r.top) && e->type != ET_CANVAS) { vis_draw(e, dc, ox, oy, under, g_z, g_op); return; }
     if (e->type == ET_POPUP) return; if (e->tpl) { for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
     if (e->type == ET_PRESENT && e->up && e->up->type == ET_ITEM && look(e, e->up, &c)) { under = mix(c, under); fill(dc, &r, under); }

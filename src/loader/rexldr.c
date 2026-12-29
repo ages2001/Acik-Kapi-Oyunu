@@ -3584,6 +3584,9 @@ static void perf_libs(void)
     }
     RegCloseKey(root);
 }
+/* how many keys and values a key has.  NT 3.1 writes through every pointer without looking whether it is NULL: an access violation in RegQueryInfoKey */
+static LONG key_counts(HKEY k, DWORD *keys, DWORD *values)
+{ char c[MAX_PATH]; DWORD n = sizeof c, d[8]; FILETIME f; return RegQueryInfoKeyA(k, c, &n, NULL, keys, &d[0], &d[1], values, &d[2], &d[3], &d[4], &f); }
 static void type_libs_out(void)
 {
     static const char *const part[] = { "\\0\\win32", "\\0", "\\FLAGS", "" };
@@ -3595,7 +3598,7 @@ static void type_libs_out(void)
         for (j = (DWORD)lstrlenA(v); j && v[j] != '\\'; j--) ;                /* TypeLib\\{id}: when no version of it is left (Windows 9x takes keys in it along: look first) */
         if (j < 9) continue;
         v[j] = 0; if (RegOpenKeyExA(HKEY_CLASSES_ROOT, v, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
-        if (RegQueryInfoKeyA(k, NULL, NULL, NULL, &ns, NULL, NULL, &nv, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) ns = 1;
+        if (key_counts(k, &ns, &nv) != ERROR_SUCCESS) ns = 1;
         RegCloseKey(k); if (!ns && !nv) RegDeleteKeyA(HKEY_CLASSES_ROOT, v);
     }
     RegCloseKey(h);
