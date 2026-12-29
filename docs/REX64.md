@@ -172,11 +172,73 @@ WININET, WINHTTP, URLMON, CRYPT32, WINTRUST, SECUR32, BCRYPT ... of SYSTEM64 lea
 (docs of the network layer) as 64-bit code (`tools/mknet.sh`). It takes proxy and root certificates from Windows' own settings and adds
 Mozilla's list of roots. Test NCTEST: 43 right, 0 wrong on XP; damaged or foreign certificates are refused. WinHTTP through a proxy has not been seen.
 
+## Windows 95 / 98 / ME: REX64.VXD (design; nothing of this is written or seen yet)
+The interpreter needs no driver and can run there as it is; this is about running x64 code on the processor itself.
+
+**What stays as it is.** `r64sw.asm`: the switch asks nothing of Windows. It wants ring 0, interrupts off, one block of 8 pages
+that is locked and whose physical address is known, and it gives every register back. REX64.EXE's side of it (`r64drv.c`: enter
+with a RUNCTX, look at the vector that comes back) stays too.
+
+**What each part of REX64.SYS becomes**
+
+| REX64.SYS (NT) | REX64.VXD (VMM) |
+|---|---|
+| IRP_MJ_DEVICE_CONTROL | W32_DEVICEIOCONTROL from VWIN32: ESI = DIOCPARAMS, buffers are the calling process's and can be used at once. Loaded with `CreateFile("\\\\.\\REX64.VXD", ..., FILE_FLAG_DELETE_ON_CLOSE)`, gone with the last handle |
+| MmAllocateContiguousMemory | `_PageAllocate(8, PG_SYS, 0, 0, 0, FFFFFh, &phys, PAGECONTIG + PAGEFIXED + PAGEUSEALIGN)`: linear and physical address |
+| MmProbeAndLockPages, MmGetPhysicalAddress | `_LinPageLock` (it may block: only before the switch, never on the way back), then `_CopyPageTable` for the physical pages. Addresses from 2 to 3 GB (KERNEL32, shared memory) can go into the tables in the same way: many answers of Windows 9x are pointers into them |
+| MmUnlockPages | `_LinPageUnLock` |
+| `KeRaiseIrql`, one block for each processor | one block; VMM runs on one processor and does not switch threads inside a VxD that asks for nothing |
+| hooks of NtFreeVirtualMemory ... in REX64.EXE | there is no NTDLL below KERNEL32: REX64.EXE's own calls of VirtualFree, UnmapViewOfFile, HeapFree of large blocks are known, the rest (GDI's DIB sections, stacks of threads that end) is not. Locked pages stay valid memory until the driver lets go of them, so the danger is an old picture, not a crash; the list of pages is dropped at every CreateDIBSection, DeleteObject and thread end |
+
+**The switch itself: three differences.**
+1. *Selectors.* The way in loads our IDT first and trusts that selector 08h is flat code in Windows' GDT. In VMM's GDT flat ring 0
+   code is 28h and data 30h, and 08h is something else. Order there: our GDT first (its entry 28h is flat code as well, so an NMI
+   between the two instructions still ends in VMM's handler), then our IDT, whose gates name 28h. On the way back the reverse.
+2. *Paging.* VMM uses plain 32-bit paging, never PAE: the 32-bit tables of the way take the form that is there for NT 3.1
+   already (`T32` without PAE). CR4.PSE and PGE as found.
+3. *No SYSENTER, no EFER in use* before us: both are put back as zero. The test for CPUID leaf 80000001h stays.
+
+**Interrupts while x64 code runs.** The same rule as on NT: every vector ends the x64 code, the 32-bit world is put back, and then
+the VxD does `sti; int n` with the vector that came. VPICD has the 8259s at 50h to 5Fh, so `int 50h` to `int 5Fh` run VMM's own first
+level handlers with a ring 0 frame, exactly what they see when a device interrupts a VxD. EOI, virtual interrupts and "someone else is
+to run now" are VMM's business.
+
+**V86 mode and 16-bit parts.** They do not know of us. An interrupt that a DOS box or a 16-bit driver handles is simulated by VMM into
+the VM (nested execution) in the course of that `int n`: at that time the processor is in Windows' own 32-bit state, x64 state lies in the
+RUNCTX of the thread. Long mode has no V86 mode, so *no* VMM code may run inside it, and none does. Two consequences:
+* VMM decides about the next thread when it goes back to ring 3, not inside a VxD. So the VxD leaves DeviceIoControl after every
+  hardware interrupt (after each on NT it goes on in the driver). REX64.EXE comes straight back; the price is one round trip through
+  VWIN32 for each interrupt, about 100 to 1000 in a second.
+* Win16Mutex is never held across the switch: x64 code is entered from REX64.EXE's own code only. A callback from USER into the
+  program (window procedure, hook) does run with it held, as every 32-bit window procedure does.
+
+**Coprocessor, MMX, XMM.** The block saves and restores the whole FXSAVE area with CR0.TS and EM cleared for that time, so VMCPD's
+idea of who owns the coprocessor stays true. What WINSIMD's VxD teaches:
+* CR4.OSFXSR / OSXMMEXCPT cannot be taken for granted before 98 SE: they are switched on for the way and put back, never left on (on 95
+  nobody would save the XMM registers of 32-bit programs then; with WINSIMD its guard does that).
+* FXSAVE's area has to be aligned to 16 bytes also when it comes from VMM's heap (its test results have a protection error from exactly that).
+* The gate for vector 7 belongs to WINSIMD's guard (TS set, saves at the first use). With TS restored as found the guard sees nothing of us.
+* A VxD needs `verP`, `Rsv1` ... in its descriptor block, or 95 says LoadFailed; it must not call a VMM service at Sys_Critical_Init.
+  Its build (PE by lld-link, `pe2le.py` to LE) can be used for REX64.VXD: both projects are GPL-2.0.
+
+**What the VxD must refuse:** a processor without long mode; CR4.PAE found set (somebody else changed the paging); a second open at the
+same time as the first enters (no nesting).  Memory: at most half of the physical memory is locked, as on NT.
+
+**What comes first, and is larger than the VxD:** REX64.EXE itself on Windows 9x. NTDLL.DLL there has a handful of functions, the W
+functions of USER32, GDI32 and KERNEL32 answer "not implemented" (RetroExtender's REXUNI has them), VirtualAlloc cannot give addresses
+that one asks for above 2 GB, and there is no AddVectoredExceptionHandler. The interpreter is the test for all of that; only when
+programs run with it is the VxD worth writing. Order: interpreter with HELLO64, NT64, 7-Zip, Notepad++; the VxD with HELLO64 and STATE32
+beside a DOS box that plays sound; then the rest.
+
+**How it would be tested:** STATE32 (registers, FPU, MMX, XMM, segments, debug registers) before, beside and after x64 programs, a DOS box
+with a timer of its own, a 16-bit program, the floppy (DMA and IRQ 6), WINSIMD loaded and not loaded, 95 and 98 SE and ME; QEMU's TCG and, as
+soon as there is one, a real machine: TLB faults do not show in TCG.
+
 ## Known limits
 * COM within the program: its own classes, WINDOWSCODECS.DLL (pictures; Wine 11.0's), x64 DLLs that are registered. The classes of 32-bit
   Windows and servers in other processes are "not registered" for x64 programs. No drag and drop, no running object table.
 * Visual styles on XP: the controls of USER32 (buttons, fields, boxes); the common controls are drawn in the classic way.
 * Hooks and templates of common dialogs are left out; global hooks are refused.
 * GetThreadContext and debugging are refused (`!`). Thread pools and fibres are own 64-bit code; tested on XP (TP64), not on other systems.
-* Direct3D and DirectSound for x64 programs are refused; OpenGL (above) is there.
+* Direct3D 11 for x64 programs is refused.
 * Exceptions of SSE arithmetic are not reported by the interpreter; denormal results may be off by one unit in the last place.

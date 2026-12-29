@@ -35,6 +35,8 @@ static HMODULE server(REFCLSID c)                               /* the DLL with 
     static const u32 wic[] = { 0x0131be10, 0x0ce7a4a6, 0x114f5598, 0x1767b93a, 0x1a34f5c1, 0x1a3f11dc, 0x1ab78400, 0x27949969, 0x317d06e8, 0x32557d3b, 0x3692ca39, 0x3697790b, 0x381dda3c, 0x389ea17b, 0x41070793, 0x4b59afcc, 0x68e3f2fd, 0x699745c2, 0x69be8bb4, 0x6b462062, 0x7447a267, 0x877a0bb7, 0x8f914656, 0x9053699f, 0x9456a480, 0xa09cca86, 0xa61dde94, 0xb1ebfc28, 0xb54e85d9, 0xb92e345d, 0xc61bfcdf, 0xc9a14cda, 0xcacaf262, 0xcb8c13e4, 0xd9403860, 0xd94edf02, 0xdde33513, 0xe018945b, 0xee366069, 0xf90b5f36 };
     WCHAR k[100], v[300]; HKEY h; DWORD n = sizeof v - 2, t; u32 i, j = 0; const WCHAR *p; HMODULE m; static const WCHAR a[] = L"CLSID\\", b[] = L"\\InprocServer32";
     for (i = 0; i < sizeof wic / sizeof *wic; i++) if (*(u32*)c == wic[i]) return LoadLibraryA("WINDOWSCODECS.DLL");
+    /* DirectSound, DirectSound 8, DirectDraw, DirectDraw 7, DirectInput, DirectInput 8 */
+    { static const u32 dx[] = { 0x47d4d946, 0x3901cc3f, 0xd7b70ee0, 0x3c305196, 0x25e609e0, 0x25e609e4 }; for (i = 0; i < 6; i++) if (*(u32*)c == dx[i]) return LoadLibraryA("REXDX.DLL"); }
     for (p = a; *p; ) k[j++] = *p++; StringFromGUID2(c, k + j, 40); j += 38; for (p = b; *p; ) k[j++] = *p++; k[j] = 0;
     if (RegOpenKeyExW(HKEY_CLASSES_ROOT, k, 0, KEY_READ, &h)) return 0; i = RegQueryValueExW(h, 0, 0, &t, (BYTE*)v, &n); RegCloseKey(h); if (i || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0; v[n / 2] = 0;
     if (t == REG_EXPAND_SZ) { WCHAR w[300]; if (!ExpandEnvironmentStringsW(v, w, 300)) return 0; m = LoadLibraryW(w); } else m = LoadLibraryW(v); return m;        /* (an x86 DLL is refused there) */

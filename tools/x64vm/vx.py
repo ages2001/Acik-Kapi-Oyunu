@@ -16,14 +16,14 @@ VM = os.environ.get('VM', '/home/claude/vm/x64'); SR = '/home/claude/sr'; HERE =
 T = {   # disk, format, memory, processor, logon keys, run keys
  'nt31': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
  'nt31c': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='coreduo', kind='nt31', d='/home/claude/vm/base/d351.raw'),
- 'xp': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='core2duo', kind='xp', args='-global apic.vapic=off'),
+ 'xp': dict(disk='/home/claude/vm/x64/xp.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='xp', args='-global apic.vapic=off'),
  'nt4': dict(disk='/home/claude/vm/nt/nt4/nt4.raw', fmt='raw', mem=192, cpu='core2duo,level=2', kind='nt4', d='/home/claude/vm/nt/nt4/d.raw'),      # (service pack 1: it stops with a processor that says more about itself)
  'nt351': dict(disk='/dev/shm/x64/n351/c.raw', fmt='raw', mem=128, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy of images/ntx/nt351big.raw: MP kernel, HALMPS, the loader pair of NTCPUPAE (its MP table; without it one processor)
  'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
  'nt31p': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/x64/n31/n.raw', args='-global apic.vapic=off'),      # to make the next one: NT 3.1 with a partition that becomes NTFS
  'nt31f': dict(disk='/home/claude/vm/x64/n31/c.qcow2', fmt='qcow2', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/x64/n31/n.qcow2', dfmt='qcow2', args='-global apic.vapic=off'),      # NT 3.1 with programs on an NTFS drive D:, WINVBE
  'w2k': dict(disk='/dev/shm/x64/w2k/w2k.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
- 'xpc': dict(disk='/home/claude/vm/nt/xp/xp.raw', fmt='raw', mem=192, cpu='coreduo', kind='xp'),
+ 'xpc': dict(disk='/home/claude/vm/x64/xp.qcow2', fmt='qcow2', mem=192, cpu='coreduo', kind='xp'),
 }
 GL = ('OPENGL32.DLL', 'REXGAL3.DLL', 'REXGLA.DLL')
 def d(n): p = VM + '/' + n; os.makedirs(p, exist_ok=True); return p
@@ -138,7 +138,7 @@ def base(n):
     fin(n, st0, t0)
 def fin(n, st0, t0):                                                    # the agent is on its way: the state is kept (vx.py keep NAME: for a system one has brought to that point by hand)
     c = cfg(n); D = d(n); b = D + '/base.qcow2'
-    for k in range(3):
+    for k in range(int(os.environ.get('VX_TRY', 3))):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
         if r[0] == 0:
             if os.environ.get('VX_FIRST'): x = os.environ['VX_FIRST']; print(result(n, post(n, 'C:\\J\\' + os.path.basename(x).upper(), [x], wait=60), 90)[1].decode('latin1'))      # a program on the freshly started system
