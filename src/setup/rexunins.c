@@ -136,7 +136,7 @@ static void drop_copies(const char *dir, int own)
 
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
-    char logpath[MAX_PATH], self[MAX_PATH];
+    char logpath[MAX_PATH], self[MAX_PATH]; int simd = 0;
     char name[256] = "this application";
     FILE *f; char line[1024];
     /* collected items */
@@ -183,6 +183,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         else if (!strncmp(line,"PROGID ",7)&&np<4)   rex_strlcpy(progids[np++],line+7,128);
         else if (!strncmp(line,"FONTSUB ",8)&&nfs<4) rex_strlcpy(fontsub[nfs++],line+8,128);
         else if (!strncmp(line,"STDKEY ",7)&&nsk<4)  rex_strlcpy(stdkeys[nsk++],line+7,128);
+        else if (!strncmp(line,"PACK winsimd",12)||!strncmp(line,"PACKKEPT winsimd",16)) simd = 1;
     }
     fclose(f);
 
@@ -201,6 +202,19 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             wiz_progress("Removing", "The files are being removed.");
             rexg_begin(t, "Removing shortcuts and settings.", name);
         } else if (MessageBoxA(NULL, q, REX_NAME " - Uninstall", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES) return 0;
+    }
+
+    /* WINSIMD, the driver Setup installed for SSE (PACKS.INI): it takes itself away, before its files go */
+    if (simd && nd) {
+        char d[MAX_PATH], x[MAX_PATH], cl[MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi; HKEY k; DWORD rc = 1;
+        rex_path_join(dirs[0], "WINSIMD", d, MAX_PATH); rex_path_join(d, "WINSIMD.EXE", x, MAX_PATH);
+        if (GetFileAttributesA(x) != 0xFFFFFFFFUL && !silent &&
+            MessageBoxA(wiz.w, "Setup also installed WINSIMD, a driver that lets programs use the SSE instructions of the processor.\n\nRemove it as well?\n\nChoose No if you use it without RetroExtender.",
+                        REX_NAME " - Uninstall", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            wsprintfA(cl, "\"%s\" /remove /silent", x); ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+            if (CreateProcessA(x, cl, NULL, NULL, FALSE, 0, NULL, d, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+            if (!rc && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs", 0, KEY_WRITE, &k) == ERROR_SUCCESS) { RegDeleteValueA(k, "winsimd"); RegCloseKey(k); RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs"); }
+        }
     }
 
     /* shortcuts */
