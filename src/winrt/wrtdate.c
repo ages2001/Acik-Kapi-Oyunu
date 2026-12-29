@@ -182,11 +182,11 @@ static void make_pic(FMT *f)                                 /* from the parts t
     st(&o, d); if (d[0] && t[0]) ch(&o, ' '); st(&o, t); if (o.n > 198) o.b[198] = 0; memcpy(f->pic, o.b, (lstrlenW(o.b) + 1) * 2);
 }
 static void lit(OUTB *o, WCHAR c) { if (strchr("dMyhHmstg'", (char)c) && c < 128) { ch(o, '\''); ch(o, c); ch(o, '\''); } else ch(o, c); }
-static int pattern(FMT *f, const char *s)                    /* "{month.full} {day.integer}": as a picture; 0: something unknown in it */
+static int pattern(FMT *f, const WCHAR *s)                   /* "{month.full} {day.integer}": as a picture; 0: something unknown in it */
 {
     OUTB o; o.n = 0; o.b[0] = 0; while (*s) {
-        if (*s != '{') { lit(&o, (WCHAR)(BYTE)*s++); continue; }
-        { char t[60]; int n = 0, w = 0; for (s++; *s && *s != '}' && n < 59; s++) t[n++] = *s; t[n] = 0; if (*s) s++; { char *q = strchr(t, '('); if (q) w = atoi(q + 1); }
+        if (*s != '{') { lit(&o, *s++); continue; }          /* (as it is: often marks nobody sees stand there) */
+        { char t[60]; int n = 0, w = 0; for (s++; *s && *s != '}' && n < 59; s++) t[n++] = (char)*s; t[n] = 0; if (*s) s++; { char *q = strchr(t, '('); if (q) w = atoi(q + 1); }
 #define T(x) !strncmp(t, x, sizeof x - 1)
         if (T("year.abb")) as(&o, "yy"); else if (T("year")) as(&o, "yyyy"); else if (T("month.integer")) as(&o, w == 2 ? "MM" : "M"); else if (T("month.abb") || T("month.solo.abb")) as(&o, "MMM"); else if (T("month")) as(&o, "MMMM"); else if (T("dayofweek.abb") || T("dayofweek.solo.abb")) as(&o, "ddd"); else if (T("dayofweek")) as(&o, "dddd"); else if (T("day")) as(&o, w == 2 ? "dd" : "d");
         else if (T("hour")) as(&o, f->clock == 1 || (f->clock < 0 && h24()) ? w == 2 ? "HH" : "H" : w == 2 ? "hh" : "h"); else if (T("minute")) as(&o, w == 2 ? "mm" : "m"); else if (T("second")) as(&o, w == 2 ? "ss" : "s"); else if (T("period")) as(&o, "tt"); else if (T("openbrace")) ch(&o, '{'); else if (T("closebrace")) ch(&o, '}'); else if (T("era")) ; else return 0; }
@@ -195,7 +195,7 @@ static int pattern(FMT *f, const char *s)                    /* "{month.full} {d
 }
 static HRESULT templ(FMT *f, HS s)
 {
-    char b[300], *p, *q; hs_to_a(s, b, sizeof b); if (strchr(b, '{')) return pattern(f, b) ? S_OK : E_INVALIDARG;
+    char b[300], *p, *q; hs_to_a(s, b, sizeof b); if (strchr(b, '{')) return pattern(f, hs_raw(s, NULL)) ? S_OK : E_INVALIDARG;
     for (p = b; *p; ) { while (*p == ' ') p++; for (q = p; *p && *p != ' '; p++) ; if (*p) *p++ = 0; if (!*q) break;
         if (!strcmp(q, "longdate")) f->f[0] = 3, f->f[1] = 3, f->f[2] = 3, f->f[3] = 1; else if (!strcmp(q, "shortdate")) f->f[0] = 1, f->f[1] = 4, f->f[3] = 1; else if (!strcmp(q, "longtime")) f->f[4] = f->f[5] = f->f[6] = 1; else if (!strcmp(q, "shorttime")) f->f[4] = f->f[5] = 1;
         else if (!strncmp(q, "year", 4)) f->f[0] = strstr(q, "abb") ? 2 : strstr(q, "full") ? 3 : 1; else if (!strncmp(q, "month", 5)) f->f[1] = strstr(q, "abb") ? 2 : strstr(q, "num") ? 4 : strstr(q, "full") ? 3 : 1; else if (!strncmp(q, "dayofweek", 9)) f->f[2] = strstr(q, "abb") ? 2 : strstr(q, "full") ? 3 : 1; else if (!strcmp(q, "day")) f->f[3] = 1;
@@ -211,7 +211,7 @@ RAW(ff)
     if (FAILED(hr)) { wo_rel(o); return hr; } return wo_out(o, (void *)a[last[s]]);
 }
 RAW(fs) { static const char *const N[] = { "longdate", "longtime", "shortdate", "shorttime" }; WO *o; int s = SLOT(h) - 6; if (s < 0 || s > 3) return wrt_missing(h, a); if (!a[1]) return E_POINTER; *(void **)a[1] = NULL; return (o = fm_new(N[s])) != NULL ? wo_out(o, (void *)a[1]) : E_OUTOFMEMORY; }
-static HRESULT format(FMT *f, const DWORD *p, HS *out) { TK t; DT d; OUTB o; int x; if (!out) return E_POINTER; memcpy(&t, p, 8); split(to_local(t, 0, &x), &d); o.n = 0; o.b[0] = 0; picture(&o, f->pic, &d, f->clock); { int i, n = 0; for (i = 0; i < o.n; i++) if (o.b[i] != 0x200E) o.b[n++] = o.b[i]; *out = hs_new(o.b, n); } return S_OK; }          /* (marks for "left to right" are left out where all is: Windows Clock takes the first sign behind the hour for the one between hour and minute) */
+static HRESULT format(FMT *f, const DWORD *p, HS *out) { TK t; DT d; OUTB o; int x; if (!out) return E_POINTER; memcpy(&t, p, 8); split(to_local(t, 0, &x), &d); o.n = 0; o.b[0] = 0; picture(&o, f->pic, &d, f->clock); *out = hs_new(o.b, o.n); return S_OK; }
 RAW(fm)
 {
     FMT *f = (FMT *)SELF->d; int s = SLOT(h); char b[32]; if (!f) return E_FAIL; if (!a[1]) return E_POINTER;
