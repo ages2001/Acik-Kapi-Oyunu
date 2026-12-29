@@ -1251,6 +1251,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetFullPathNameA",
     /* batch 27: GetMapMode beside a world transform on 9x */
     "GetMapMode",
+    /* batch 513: UTF-8 as the code page of a console's output */
+    "SetConsoleOutputCP", "GetConsoleOutputCP", "WriteConsoleA",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

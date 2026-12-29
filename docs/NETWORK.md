@@ -125,6 +125,17 @@ completion routines on NT 3.1 (it has no way to queue one), sockets shared
 between processes, keep-alive times per socket, `TransmitFile`,
 `WSASendMsg` / `WSARecvMsg`, quality of service.
 
+Keep-alive times of one socket (`TCP_KEEPIDLE`, `TCP_KEEPINTVL`, `TCP_KEEPCNT`,
+`SIO_KEEPALIVE_VALS`) are taken, but TCP/IP of these systems has one set of
+times for all sockets. `SO_KEEPALIVE` is really switched; when it is on, the
+times of the registry hold (`HKLM\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`:
+`KeepAliveTime`, two hours without it, `KeepAliveInterval`,
+`TcpMaxDataRetransmissions`), and `getsockopt` tells those, not the ones the
+program asked for. A program that wants to notice a dead peer sooner does not
+get that. (Refusing them, as before, made libuv give up every connection it
+wanted to keep alive: Node.js 22's `fetch`.) Where RetroExtender's own sockets
+stand in for a missing TCP/IP, a peer that has gone is noticed at once.
+
 `WS2TEST.EXE` (`src/test/ws2test.c`) checks 62 things over 127.0.0.1; all are
 right on Windows NT 3.1.
 

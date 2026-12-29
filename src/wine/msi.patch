@@ -27,6 +27,9 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * action.c, msipriv.h: components, files and folders are found by a hash of their names.
 * action.c, msipriv.h: the registration of removed components and features goes at the end; after a removal that failed the next one
   found nothing to remove.
+* dialog.c, action.c, install.c, msipriv.h: a button pressed by key takes over the path field that has the focus first; a private
+  folder derived from its parent is derived again at the second costing (Node.js 22 put npm into the folder of before the change).
+* action.c, package.c, msipriv.h: the copy of the package in the Installer folder goes after a rollback.
 * install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
@@ -672,13 +675,21 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8224,16 @@
+@@ -7993,12 +8224,24 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
 +        msi_undo_restore( package );
-     }
++    }
 +    else if (rc != ERROR_SUCCESS && package->need_rollback) msi_undo_restore( package );      /* (a repair: what it wrote over) */
++    if (package->need_rollback && !reinstall && package->localfile && package->ProductCode && !package->delete_on_close)
++    {
++        /* RetroExtender: RegisterProduct made the copy of the package in the Installer folder one that stays; with the
++         * registration gone again nobody would ever delete it */
++        WCHAR known[MAX_PATH];
++        if (msi_get_registered_local_package( package->ProductCode, known ) != ERROR_SUCCESS || wcsicmp( known, package->localfile ))
++            package->delete_on_close = TRUE;
+     }
 +    msi_undo_commit( package );
      free( reinstall );
      free( action );
@@ -1841,7 +1852,15 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  extern HINSTANCE msi_hInstance;
  
  /* action related functions */
-@@ -1106,9 +1121,19 @@
+@@ -1071,6 +1086,7 @@
+ extern BOOL msi_action_is_unique(const MSIPACKAGE *, const WCHAR *);
+ extern UINT msi_set_last_used_source(LPCWSTR product, LPCWSTR usersid,
+                         MSIINSTALLCONTEXT context, DWORD options, LPCWSTR value);
++extern UINT msi_get_registered_local_package( const WCHAR *product, WCHAR *localfile );
+ extern UINT msi_create_empty_local_file(LPWSTR path, LPCWSTR suffix);
+ extern UINT msi_set_sourcedir_props(MSIPACKAGE *package, BOOL replace);
+ extern MSIASSEMBLY *msi_load_assembly(MSIPACKAGE *, MSICOMPONENT *);
+@@ -1106,9 +1122,19 @@
  extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
  extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
  extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );
@@ -1863,6 +1882,24 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  extern WCHAR *msi_get_font_file_version( MSIPACKAGE *,
 --- a/package.c
 +++ b/package.c
+@@ -1252,7 +1252,7 @@
+     return get_property( db, L"ProductVersion" );
+ }
+ 
+-static UINT get_registered_local_package( const WCHAR *product, WCHAR *localfile )
++UINT msi_get_registered_local_package( const WCHAR *product, WCHAR *localfile )
+ {
+     MSIINSTALLCONTEXT context;
+     WCHAR *filename;
+@@ -1305,7 +1305,7 @@
+ 
+     if (!(product_code = get_product_code( db )))
+         return ERROR_INSTALL_PACKAGE_INVALID;
+-    r = get_registered_local_package( product_code, localfile );
++    r = msi_get_registered_local_package( product_code, localfile );
+     free( product_code );
+     return r;
+ }
 @@ -1513,6 +1513,7 @@
      if (gszLogFile)
          package->log_file = CreateFileW( gszLogFile, GENERIC_WRITE, FILE_SHARE_WRITE, NULL,
