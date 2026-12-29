@@ -3591,12 +3591,13 @@ static void cpl_out(void)
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
-    HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH]; DWORD cn, cv, i;
+    HKEY h; char n[64], v[MAX_PATH], src[MAX_PATH], r[MAX_PATH], ini[MAX_PATH], fn[64]; DWORD cn, cv, i;
     type_libs_out(); mci_out(); system_dll_out(instdir);
+    rex_path_join(instdir, "ROSRT", r, MAX_PATH); rex_path_join(r, "ROSRT.INI", ini, MAX_PATH);
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Com", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
     for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
-        rex_path_join(instdir, "ROSRT", r, MAX_PATH);
-        rex_path_join(r, n, src, MAX_PATH);
+        ini_str("file", n, n, fn, sizeof fn, ini);       /* (as com_servers found it: XAUDIO2_7.DLL is XAUDIO27.DLL; its classes stayed) */
+        rex_path_join(r, fn, src, MAX_PATH);
         if (v[1] != ':' && sys_has_dll(n)) continue;     /* (by name, and the system has got one of its own since) */
         rexcom_register(src, v, 1);
     }
