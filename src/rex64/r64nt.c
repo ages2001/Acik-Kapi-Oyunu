@@ -21,6 +21,7 @@ typedef struct { u16 n, max; WCHAR *p; } US32;
 typedef struct { u32 len; HANDLE root; US32 *name; u32 attr; void *sd, *qos; } OA32;
 static void *nt(const char *n) { void *p = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), n); if (!p) trace("NTDLL.DLL!%s: not there on this Windows", n); return p; }
 #define NT(f, name, ...) LONG (WINAPI *f)(__VA_ARGS__) = nt(name); if (!f) { RETS(NOTIMPL); return; }
+static void *adv(const char *n) { HMODULE h = LoadLibraryA("ADVAPI32.DLL"); void *p = h ? (void*)GetProcAddress(h, n) : 0; return p && !((r64_ver() >> 31) && r64_shim()) ? p : r64_shim() && GetProcAddress(r64_shim(), n) ? (void*)GetProcAddress(r64_shim(), n) : p; }
 static HANDLE hd(u32 h) { return h < 0xfffffffeu || !(r64_ver() >> 31) ? (HANDLE)h : h == 0xffffffffu ? GetCurrentProcess() : GetCurrentThread(); }
 #define HD(i) hd(A32(i))                                        /* (-1, -2: this process, this thread; Windows 9x has other numbers for them) */
 void sys_CloseHandle(CPU *c);
@@ -310,18 +311,21 @@ static void opener2(CPU *c, const char *n)
 }
 SYS(NtOpenProcess) { opener2(c, "NtOpenProcess"); }
 SYS(NtOpenThread) { opener2(c, "NtOpenThread"); }
-SYS(NtOpenProcessToken) { HANDLE h = 0; LONG r; NT(f, "NtOpenProcessToken", HANDLE, u32, HANDLE*); if (!ARG(c, 2)) { RETS(0xC0000005u); return; } r = f(HD(0), STK(1), &h); hout(ARG(c, 2), h, r); RETS(r); }
-SYS(NtOpenThreadToken) { HANDLE h = 0; LONG r; NT(f, "NtOpenThreadToken", HANDLE, u32, u32, HANDLE*); if (!ARG(c, 3)) { RETS(0xC0000005u); return; } r = f(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 3), h, r); RETS(r); }
+/* (Windows 9x: no such native functions.  RetroExtender's ADVAPI32 has tokens for 32-bit programs; the same ones here) */
+static LONG tokp(HANDLE p, u32 a, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, HANDLE*) = nt("NtOpenProcessToken"); BOOL (WINAPI *g)(HANDLE, DWORD, HANDLE*); if (f) return f(p, a, h); g = adv("OpenProcessToken"); return !g ? (LONG)NOTIMPL : g(p, a, h) ? 0 : (LONG)kerr(GetLastError()); }
+static LONG tokt(HANDLE t, u32 a, u32 self, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenThreadToken"); BOOL (WINAPI *g)(HANDLE, DWORD, BOOL, HANDLE*); if (f) return f(t, a, self, h); g = adv("OpenThreadToken"); return !g ? (LONG)NOTIMPL : g(t, a, self, h) ? 0 : GetLastError() == ERROR_NO_TOKEN ? (LONG)0xC000007C : (LONG)kerr(GetLastError()); }
+SYS(NtOpenProcessToken) { HANDLE h = 0; LONG r; if (!ARG(c, 2)) { RETS(0xC0000005u); return; } r = tokp(HD(0), STK(1), &h); hout(ARG(c, 2), h, r); RETS(r); }
+SYS(NtOpenThreadToken) { HANDLE h = 0; LONG r; if (!ARG(c, 3)) { RETS(0xC0000005u); return; } r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 3), h, r); RETS(r); }
 /* with attributes for the handle: the functions are Windows XP's.  They take one attribute only, "a handle of the kernel", which says nothing to a program (measured on XP: every other one is C000000D) */
 SYS(NtOpenProcessTokenEx)
 {
     HANDLE h = 0; LONG r; LONG (WINAPI *x)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenProcessTokenEx"); if (!ARG(c, 3)) { RETS(0xC0000005u); return; } if (STK(2) & ~0x200u) { RETS(0xC000000Du); return; }
-    if (x) r = x(HD(0), STK(1), STK(2), &h); else { NT(f, "NtOpenProcessToken", HANDLE, u32, HANDLE*); r = f(HD(0), STK(1), &h); } hout(ARG(c, 3), h, r); RETS(r);
+    if (x) r = x(HD(0), STK(1), STK(2), &h); else r = tokp(HD(0), STK(1), &h); hout(ARG(c, 3), h, r); RETS(r);
 }
 SYS(NtOpenThreadTokenEx)
 {
     HANDLE h = 0; LONG r; LONG (WINAPI *x)(HANDLE, u32, u32, u32, HANDLE*) = nt("NtOpenThreadTokenEx"); if (!ARG(c, 4)) { RETS(0xC0000005u); return; } if (STK(3) & ~0x200u) { RETS(0xC000000Du); return; }
-    if (x) r = x(HD(0), STK(1), (u8)STK(2), STK(3), &h); else { NT(f, "NtOpenThreadToken", HANDLE, u32, u32, HANDLE*); r = f(HD(0), STK(1), (u8)STK(2), &h); } hout(ARG(c, 4), h, r); RETS(r);
+    if (x) r = x(HD(0), STK(1), (u8)STK(2), STK(3), &h); else r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 4), h, r); RETS(r);
 }
 SYS(NtImpersonateAnonymousToken) { NT(f, "NtImpersonateAnonymousToken", HANDLE); RETS(f(HD(0))); }
 SYS(NtSetInformationThread)

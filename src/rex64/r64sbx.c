@@ -59,13 +59,17 @@ static struct { HANDLE h; } kills[64]; static int nkills;
 int job_kills(HANDLE h) { int i; for (i = 0; i < nkills; i++) if (kills[i].h == h) return 1; return 0; }
 /* limits on the user interface that the kernel does not get (rexuilim.h): kept with the job's handle, given to every x64 program that is put into it */
 static struct { HANDLE h; u32 f; } uis[64]; static int nuis;
+/* Windows before 2000 has no jobs: REXSHIM keeps them (src/shim/shimapi40.c), and nothing but this program stands behind their limits */
+static int nojobs(void) { static int t; if (!t) t = own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateJobObjectA") ? 1 : 2; return t == 2; }
 static u32 job_ui(HANDLE h) { int i; for (i = 0; i < nuis; i++) if (uis[i].h == h) return uis[i].f; return 0; }
 static int job_setui(HANDLE h, u32 f) { int i, r = 1; EnterCriticalSection(&r64_cs); for (i = 0; i < nuis && uis[i].h != h; i++) ; if (i == nuis) for (i = 0; i < nuis && uis[i].h; i++) ; if (i < 64) { uis[i].h = f ? h : 0; uis[i].f = f; if (i == nuis) nuis++; } else r = 0; LeaveCriticalSection(&r64_cs); return r; }
 /* a process comes into the job.  One that is not an x64 program at its start gets the kernel's limits, windows and all: better too strict than none */
 static BOOL job_into(HANDLE j, HANDLE p)
 {
-    BOOL (WINAPI *as)(HANDLE, HANDLE) = k32("AssignProcessToJobObject"), (WINAPI *si)(HANDLE, u32, void*, u32) = k32("SetInformationJobObject"); u32 f = job_ui(j); if (!as) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
-    if (f && !shr_ui(p, f)) { if (!si || !si(j, 4, &f, 4)) return 0; job_setui(j, 0); trace("the job %x: limits %x by the kernel", j, f); } return as(j, p);
+    BOOL (WINAPI *as)(HANDLE, HANDLE) = k32("AssignProcessToJobObject"), (WINAPI *si)(HANDLE, u32, void*, u32) = k32("SetInformationJobObject"); u32 f = job_ui(j) | UIL_INJOB, lim[12]; BOOL (WINAPI *qi)(HANDLE, u32, void*, u32, DWORD*) = k32("QueryInformationJobObject"); if (!as) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    if (!shr_ui(p, f) && (f &= ~UIL_INJOB)) { if (nojobs()) { trace("the job %x: its limits cannot be given to a program that runs or is not x64: refused", j); SetLastError(ERROR_ACCESS_DENIED); return 0; } if (!si || !si(j, 4, &f, 4)) return 0; job_setui(j, 0); trace("the job %x: limits %x by the kernel", j, f); }
+    if (nojobs() && qi && qi(j, 2, lim, 48, 0) && (lim[4] & 8) && lim[7] <= 1) shr_nochild(p);        /* (at most one process) */
+    return as(j, p);
 }
 SYS(AssignProcessToJobObject) { BOOL r = job_into((HANDLE)A32(0), (HANDLE)A32(1)); if (!r) LE(GetLastError()); RET(r); }
 void job_closing(HANDLE h) { int i; if (nuis && h) job_setui(h, 0); if (!nkills || !h) return; for (i = 0; i < nkills; i++) if (kills[i].h == h) { BOOL (WINAPI *t)(HANDLE, UINT) = k32("TerminateJobObject"); kills[i].h = 0; if (t) t(h, 0); return; } }
@@ -82,7 +86,7 @@ SYS(SetInformationJobObject)
         r = f(h, cl, b, cl == 2 ? 48 : 112); kill = (*(u32*)(b + 16) & KILL) != 0;
         if (!r && kill && GetLastError() == ERROR_INVALID_PARAMETER && LOWORD(r64_ver()) == 5) { *(u32*)(b + 16) &= ~KILL; if ((r = f(h, cl, b, cl == 2 ? 48 : 112)) != 0 && !job_kills(h)) { int i; EnterCriticalSection(&r64_cs); for (i = 0; i < nkills && kills[i].h; i++) ; if (i < 64) { kills[i].h = h; if (i == nkills) nkills++; } else r = 0; LeaveCriticalSection(&r64_cs); if (!r) SetLastError(ERROR_NOT_ENOUGH_MEMORY); trace("a job that ends with its last handle: by REX64"); } }
         break;
-    case 4: if (n == 4 && uil_ours(*(u32*)p) && !(r64_ver() >> 31)) { u32 zero = 0; r = f(h, cl, &zero, 4) && job_setui(h, *(u32*)p); } else { r = f(h, cl, p, n); if (r) job_setui(h, 0); } break;     /* the user interface: flags */
+    case 4: if (n == 4 && *(u32*)p && (r64_ver() >> 31)) { trace("limits %x on the user interface: Windows 9x has nothing to enforce them with, refused", *(u32*)p); LE(ERROR_NOT_SUPPORTED); RET(0); return; } if (n == 4 && *(u32*)p && (nojobs() ? !(*(u32*)p & ~0xffu) : uil_ours(*(u32*)p)) && !(r64_ver() >> 31)) { u32 zero = 0; r = f(h, cl, &zero, 4) && job_setui(h, *(u32*)p); } else { r = f(h, cl, p, n); if (r) job_setui(h, 0); } break;     /* the user interface: flags */
     case 6: r = f(h, cl, p, n); break;                          /* what happens at the end of its time */
     case 7: if (n != 16) { LE(ERROR_BAD_LENGTH); RET(0); return; } *(u32*)b = pkey(*(u64*)p); *(u32*)(b + 4) = h32(*(u64*)(p + 8)); r = f(h, cl, b, 8); break;      /* key and port */
     default: trace("SetInformationJobObject: class %d refused", cl); LE(ERROR_INVALID_PARAMETER); RET(0); return;
@@ -94,7 +98,7 @@ SYS(QueryInformationJobObject)
     BOOL (WINAPI *f)(HANDLE, u32, void*, u32, DWORD*) = k32("QueryInformationJobObject"); u32 cl = (u32)ARG(c, 1), n = (u32)ARG(c, 3), z = 0, i; u8 *p = PA(u8, 2), b[112]; BOOL r; DWORD k = 0; HANDLE h = (HANDLE)A32(0);
     if (!f) { no(c, "QueryInformationJobObject"); return; } if (!p) { LE(ERROR_NOACCESS); RET(0); return; }
     switch (cl) {
-    case 1: case 4: case 6: case 8: r = f(h, cl, p, n, &k); z = k; if (r && cl == 4) *(u32*)p |= h ? job_ui(h) : r64_ui; break;       /* times and numbers */
+    case 1: case 4: case 6: case 8: r = f(h, cl, p, n, &k); z = k; if (!r && cl == 4 && !h && n >= 4 && (r64_ui & UIL_INJOB)) { r = 1; z = 4; *(u32*)p = 0; } if (r && cl == 4) *(u32*)p |= h ? job_ui(h) : r64_ui & 0xff; break;       /* times and numbers */
     case 2: case 9: z = cl == 2 ? 64 : 144; if (n < z) { LE(ERROR_BAD_LENGTH); RET(0); return; } r = f(h, cl, b, cl == 2 ? 48 : 112, &k); if (!r) break; lim64(b, p); if (job_kills(h)) *(u32*)(p + 16) |= KILL;
         if (cl == 9) { xcpy(p + 64, b + 48, 48); for (i = 0; i < 4; i++) *(u64*)(p + 112 + 8 * i) = *(u32*)(b + 96 + 4 * i); } break;
     case 3: { u32 m = n < 16 ? 0 : (n - 8) / 8, *t; DWORD e; if (!m || m > 65536 || !(t = xalloc(8 + 4 * m))) { LE(ERROR_BAD_LENGTH); RET(0); return; } r = f(h, cl, t, 8 + 4 * m, &k); e = GetLastError();
@@ -192,14 +196,14 @@ static void create(CPU *c, int at)
         if (cmd && !app) wcat(line, cmd); else { WCHAR *p = cmd; wcat(line, L"\""); wcat(line, full); wcat(line, L"\""); if (p) { if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ') p++; wcat(line, p); } }
         app = 0; fl |= CREATE_SUSPENDED;
     } else own = !env || (fl & CREATE_UNICODE_ENVIRONMENT) ? env_x86(env) : 0;
-    if (!w64 && r64_ui) { trace("a 32-bit program would not have the limits of this job: refused"); if (own) xfree(own); xfree(exe); LE(ERROR_ACCESS_DENIED); RET(0); return; }
+    if (!w64 && (r64_ui & 0xff)) { trace("a 32-bit program would not have the limits of this job: refused"); if (own) xfree(own); xfree(exe); LE(ERROR_ACCESS_DENIED); RET(0); return; }
     if (own) { env = own; fl |= CREATE_UNICODE_ENVIRONMENT; } if (jobs) fl |= CREATE_SUSPENDED;
     if (at) { if (w64) { void *q = adv("CreateProcessAsUserW"); if (q) asu = q; } r = asu((HANDLE)A32(0), app, line, 0, 0, (u32)AR(4), fl, env, P_(WCHAR, 7), &si, &pi);
         /* a copy of the own token with a lower level: Windows Vista and later take it, before them it needs a right that nobody has.  The kernel sees no difference to the own one */
         if (!r && GetLastError() == ERROR_PRIVILEGE_NOT_HELD && same_rights((HANDLE)A32(0))) r = cp(app, line, 0, 0, (u32)AR(4), fl, env, P_(WCHAR, 7), &si, &pi); }
     else r = cp(app, line, 0, 0, (u32)AR(4), fl, env, P_(WCHAR, 7), &si, &pi);
     if (!r) e = GetLastError(); trace("CreateProcess%s(%S) = %d, error %d", at ? "AsUser" : "", line ? line : app, r, e);
-    if (r && w64 && r64_ui) shr_ui(pi.hProcess, r64_ui);        /* (in the same job) */
+    if (r && w64 && (r64_ui & 0xff)) shr_ui(pi.hProcess, r64_ui);        /* (in the same job) */
     if (r && w64) { shr_give(pi.hProcess); if (at && tok_isgone((HANDLE)A32(0))) rules[17] |= 8; shr_rules(pi.hProcess, at ? il_token((HANDLE)A32(0)) : il_self(), rules); if (single) shr_nochild(pi.hProcess); }
     for (k = 0; r && k < jobs; k++) {                           /* before it does anything */
         HANDLE j = (HANDLE)h32(jl[k]); if (w64 && job_kills(j)) shr_with(pi.hProcess);

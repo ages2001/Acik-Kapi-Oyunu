@@ -9994,3 +9994,5 @@ DefMDIChildProcW                         rex_DefMDIChildProcW
 DefFrameProcA                            rex_DefFrameProcA
 DefFrameProcW                            rex_DefFrameProcW
 RexProgramResources                      rex_RexProgramResources
+CreateDesktopA                           rex_CreateDesktopA
+CreateWindowStationA                     rex_CreateWindowStationA

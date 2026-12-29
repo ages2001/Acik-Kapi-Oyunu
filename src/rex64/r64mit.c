@@ -31,7 +31,7 @@ static const REXMIT *can(void)
     c.f[MP_START] = MF_START_HEAPEND | MF_START_SEHOP | MF_START_NOKTM; t = 1; return &c;
 }
 static const char *const kinds[MP_NUM] = { "DEP", "ASLR", "dynamic code", "strict handles", "system calls", "", "extension points", "control flow guard", "signatures", "fonts", "images", "system call filter", "payload restrictions", "child processes", "side channels", "shadow stacks", "redirection" };
-static void on(void) { u32 i, a = 0; for (i = 0; i <= MP_NUM; i++) if (NOW->f[i]) a |= 1u << i; r64_mit_on = a | (r64_ui & UIL_PARAMS ? 1u << 31 : 0); }
+static void on(void) { u32 i, a = 0; for (i = 0; i <= MP_NUM; i++) if (NOW->f[i]) a |= 1u << i; r64_mit_on = a | (r64_ui & (UIL_PARAMS | UIL_WINDOWS | UIL_ATOMS) ? 1u << 31 : 0); }
 /* Where things lie.  Images that can be moved are moved up by 0 to 255 times 64 KB, all by the same, another one after each start of Windows
  * (REX64.SYS keeps the number; without it, one for a program and those that it starts) - as 32-bit Windows does since Vista.  What a program gets
  * from the lowest free place on (memory, stacks) begins 0 to 255 times 64 KB higher, another number for each process.  The images at the top
@@ -46,7 +46,7 @@ static void aslr(void)
     if (!r64_aslr) { b = r64_seed ? r64_seed : a * 0x85EBCA6Bu; b ^= b >> 16; b ^= b >> 8; r64_aslr = 0x10000 | (b & 0xffff); }
     k = a >> 24; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE, PAGE_NOACCESS); k = r64_aslr >> 8 & 0x7f; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE | MEM_TOP_DOWN, PAGE_NOACCESS); trace("images moved by %x0000, memory by %x0000", r64_aslr & 0xff, a >> 24);
 }
-void mit_ui(void) { static u32 done; u32 l; if (r64_ui == done) return; done = r64_ui; l = uil_on(r64_ui) & ~UIL_PARAMS; if (l) die("The limits of this program's job cannot be put in place (%x).", l); on(); trace("limits of the user interface: %x", r64_ui); }
+void mit_ui(void) { static u32 done; u32 l; if (r64_ui == done) return; done = r64_ui; l = uil_on(r64_ui & 0xff) & ~(UIL_PARAMS | UIL_WINDOWS | UIL_ATOMS); if (l) die("The limits of this program's job cannot be put in place (%x).", l); on(); trace("limits of the user interface: %x", r64_ui); }
 void mit_start(void) { mit_ui(); aslr(); NOW->f[MP_ASLR] |= MF_ASLR_BOTTOMUP; if (r64_nx) NOW->f[MP_DEP] |= MF_DEP_ON | MF_DEP_NOATL; if (NOW->f[MP_CHILD] & MF_CHILD_NONE) sbx_nochild(); if (NOW->f[MP_EXTPOINT] & 1) inj_can(MP_EXTPOINT, 0); if (NOW->f[MP_SIGNED] & 1) inj_can(MP_SIGNED, 0); on(); il_start(); }
 
 static int brings(const REXMIT *m) { return ((m->f[MP_EXTPOINT] & 1) && !inj_can(MP_EXTPOINT, 1)) || ((m->f[MP_SIGNED] & 1) && !inj_can(MP_SIGNED, 1)); }       /* (r64inj.c) */
@@ -90,7 +90,9 @@ int mit_font(const WCHAR *w)                                    /* a font from t
     WCHAR full[MAX_PATH], dir[MAX_PATH], *fp; char a[MAX_PATH], b[MAX_PATH]; u32 n; if (!(NOW->f[MP_FONT] & 1)) return 0; if (!w) return 1;
     n = GetWindowsDirectoryW(dir, MAX_PATH - 8); if (!n) return 1; wcat(dir, L"\\Fonts\\"); n += 7; if (!GetFullPathNameW(w, MAX_PATH, full, &fp)) return 1; for (fp = full; *fp; fp++) if (*fp == '|') *fp = 0;
     { u32 i; for (i = 0; w[i] && w[i] != '\\'; i++) ; if (!w[i]) return 0; }                   /* (a name alone: Windows looks in its own folder) */
-    w2a(a, full, n + 1); w2a(b, dir, n + 1); if (!xicmp(a, b)) return 0; trace("only fonts of Windows in this process: %S refused", w); return 1;
+    w2a(a, full, n + 1); w2a(b, dir, n + 1); if (!xicmp(a, b)) return 0;
+    dir[n - 1] = 0; if (GetFileAttributesW(dir) == 0xffffffffu) { static const WCHAR *const old[2] = { L"SYSTEM\\", L"SYSTEM32\\" }; int i; for (i = 0; i < 2; i++) { u32 k; dir[n - 6] = 0; wcat(dir, old[i]); k = wlen(dir); w2a(a, full, k + 1); w2a(b, dir, k + 1); if (!xicmp(a, b)) return 0; } }        /* (before Windows 95 and NT 4.0 that folder is not there) */
+    trace("only fonts of Windows in this process: %S refused", w); return 1;
 }
 static int remote(const WCHAR *p) { WCHAR r[4]; if (p[0] == '\\' && p[1] == '\\') return !(p[2] == '?' && p[3] == '\\' && p[4] && p[5] == ':') && p[2] != '.'; if (!p[0] || p[1] != ':') return 0; r[0] = p[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0; return GetDriveTypeW(r) == DRIVE_REMOTE; }
 int mit_image(const WCHAR *path, const u8 *hd)                  /* may it be loaded?  0: yes, else the error */
@@ -106,10 +108,18 @@ int mit_sys32(void) { return (NOW->f[MP_IMAGE] & MF_IMG_SYS32) != 0; }
 int mit_ktm(void) { return (NOW->f[MP_START] & MF_START_NOKTM) != 0; }
 int mit_fsctl(u32 code) { if (!(NOW->f[MP_SYSCALL] & MF_SYS_NOFSCTL) || (code >> 16) != 9) return 0; trace("no FSCTL in this process: %x refused", code); return 1; }
 void mit_heap(const void *p) { if (!(NOW->f[MP_START] & MF_START_HEAPEND) || !p) return; trace("a damaged heap, or %x given back twice: the program ends", p); TerminateProcess(GetCurrentProcess(), 0xC0000374u); }
+/* its first argument is a number, not a window (on NT 3.1 a window can have a number like 58h) */
+static int number(const char *n) { static const char *const k[] = { "GetSystemMetrics", "GetSysColor", "GetKeyState", "GetAsyncKeyState", "MapVirtualKey", "SystemParametersInfo", "VkKeyScan", "keybd_event", "mouse_event", "ToAscii", "ToUnicode", "GetQueueStatus", "PostQuitMessage", "ExitWindows", "MsgWaitForMultiple", "GetDlgCtrl", "GetKeyNameText", "OemKeyScan", "MessageBeep", "SetDoubleClickTime", "SetCaretBlinkTime", "SetCaretPos", "SetCursorPos", "ShowCursor", "GetSystemMetricsForDpi", "PostThreadMessage", "AttachThreadInput", "EnumThreadWindows", "GetClassLong", "CreateWindowEx", "AdjustWindowRect", "GetClipboardData", "SetClipboardData", "IsClipboardFormat", "EnumClipboardFormats", "GetGuiResources", "WaitForInputIdle", "Char", "IsChar", "Load", "Create", "SwapMouseButton", "GetMessageTime", "SetRect", "OffsetRect", "InflateRect", "RegisterHotKey" }; u32 i; for (i = 0; i < sizeof k / sizeof *k; i++) if (!xcmp(n, k[i], xlen(k[i]))) return xicmp(n, "CreateCaret"); return 0; }
 /* before a call: a DLL of the user interface in a process that has none.  1: refused */
 int mit_call(CPU *c, API *a)
 {
     const char *d = r64_dlls[a->dll];
+    if ((r64_ui & UIL_WINDOWS) && !xicmp(d, "USER32.DLL")) {    /* windows of others: there are none (as the kernel of 2000 says it) */
+        int k, two = !xicmp(a->name, "SetParent") || !xicmp(a->name, "MapWindowPoints") || !xicmp(a->name, "FindWindowExW") || !xicmp(a->name, "FindWindowExA"); for (k = 0; k <= two; k++) { u32 w = h32(ARG(c, k)); DWORD p = 0; if ((w == 0xffff || w == 0xffffffffu) && (!xcmp(a->name, "Send", 4) || !xcmp(a->name, "Post", 4))) p = 1; else if (w > 15 && (w >= 0x10000 || !number(a->name)) && IsWindow((HWND)w)) GetWindowThreadProcessId((HWND)w, &p); if (!p || p == GetCurrentProcessId()) continue; if (r64_trace > 1) trace("%s: a window outside of this job", a->name); LE(ERROR_INVALID_WINDOW_HANDLE); RET(0); return 1; } }
+    if ((r64_ui & UIL_ATOMS) && !xicmp(d, "KERNEL32.DLL") && !xcmp(a->name, "Global", 6) && a->name[xlen(a->name) - 1] != 'x') {        /* atoms of its own */
+        const char *n = a->name; int w = n[xlen(n) - 1] == 'W'; SetLastError(0);
+        if (!xcmp(n, "GlobalAddAtomA", 15) || !xcmp(n, "GlobalAddAtomW", 15)) RET(w ? AddAtomW(PA(WCHAR, 0)) : AddAtomA(PA(char, 0))); else if (!xcmp(n, "GlobalFindAtom", 14)) RET(w ? FindAtomW(PA(WCHAR, 0)) : FindAtomA(PA(char, 0))); else if (!xcmp(n, "GlobalDeleteAtom", 17)) RET(DeleteAtom((ATOM)ARG(c, 0))); else if (!xcmp(n, "GlobalGetAtomName", 17)) RET(w ? GetAtomNameW((ATOM)ARG(c, 0), PA(WCHAR, 1), (int)ARG(c, 2)) : GetAtomNameA((ATOM)ARG(c, 0), PA(char, 1), (int)ARG(c, 2))); else goto others; LE(GetLastError()); return 1; }
+others:
     if ((r64_ui & UIL_PARAMS) && !xicmp(d, "USER32.DLL") && ((!xcmp(a->name, "SystemParametersInfo", 20) && uil_sets((u32)ARG(c, 0))) || !xicmp(a->name, "SetSysColors") || !xicmp(a->name, "SetDoubleClickTime") || !xicmp(a->name, "SwapMouseButton") || !xicmp(a->name, "SetCaretBlinkTime"))) { trace("%s: not in this job", a->name); LE(ERROR_ACCESS_DENIED); RET(0); return 1; }
     if (a->name[0] == 'A' && (NOW->f[MP_FONT] & 1) && !xcmp(a->name, "AddFont", 7)) {
         WCHAR w[MAX_PATH]; const char *n = a->name; int ex = !xcmp(n, "AddFontMem", 10); w[0] = 0; if (!ex && n[xlen(n) - 1] == 'A') MultiByteToWideChar(CP_ACP, 0, PA(char, 0), -1, w, MAX_PATH);

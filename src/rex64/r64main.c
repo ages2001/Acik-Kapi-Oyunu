@@ -364,8 +364,9 @@ static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
 {
     CONTEXT *c = e->ContextRecord; EXCEPTION_RECORD *r = e->ExceptionRecord; u32 *sp = (u32*)c->Esp, i, k = 0; char nm[MAX_PATH]; MEMORY_BASIC_INFORMATION m; static LONG times;
     if (r->ExceptionCode < 0x80000000u || r->ExceptionCode == 0xC0000139u || r->ExceptionCode == 0xC0000135u || InterlockedIncrement(&times) > 6) return EXCEPTION_CONTINUE_SEARCH;
-    trace("32-bit fault %x at %x (%x %x) eax %x ebx %x ecx %x edx %x esi %x edi %x ebp %x esp %x", r->ExceptionCode, c->Eip, (u32)r->ExceptionInformation[0], (u32)r->ExceptionInformation[1], c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    trace("32-bit fault (often handled by who caused it) %x at %x (%x %x) eax %x ebx %x ecx %x edx %x esi %x edi %x ebp %x esp %x", r->ExceptionCode, c->Eip, (u32)r->ExceptionInformation[0], (u32)r->ExceptionInformation[1], c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
     if (VirtualQuery((void*)c->Eip, &m, sizeof m) && m.AllocationBase && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) trace("  in %s + %x", nm, c->Eip - (u32)m.AllocationBase);
+    if (r->ExceptionCode == 0xC0000005u && r->NumberParameters > 1 && VirtualQuery((void*)r->ExceptionInformation[1], &m, sizeof m)) { MEMORYSTATUS ms; ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); trace("  there: piece %x + %x of %x, state %x, protection %x (%x at first), kind %x, driver's mark %d; %d MB may still be committed", m.BaseAddress, m.RegionSize, m.AllocationBase, m.State, m.Protect, m.AllocationProtect, m.Type, drv_marked((u32)r->ExceptionInformation[1]), ms.dwAvailPageFile >> 20); }
     for (i = 0; i < 1500 && k < 40 && !IsBadReadPtr(sp + i, 4); i++) if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && (m.Protect & 0xF0) && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %s + %x", i * 4, nm, sp[i] - (u32)m.AllocationBase); k++; }
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -439,7 +440,7 @@ void __cdecl r64_start(void)
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
-    if (!opt_flat) drv_start(); if (!r64_direct) r64_nx = 1;        /* (the interpreter looks itself) */ mit_start();
+    if (!opt_flat) drv_start(); if (!r64_direct) r64_nx = !(r64_ver() >> 31);        /* (the interpreter looks itself) */ mit_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     shr_take();

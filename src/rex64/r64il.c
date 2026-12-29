@@ -112,12 +112,15 @@ u32 il_process(u32 pid) { u32 r = IL_MEDIUM; HANDLE h; if (pid == GetCurrentProc
 /* rights for a process or thread of a higher level: to ask and to wait */
 u32 il_procaccess(u32 pid, u32 a, int thread) { u32 ok = thread ? SYNCHRONIZE | THREAD_QUERY_INFORMATION | THREAD_GET_CONTEXT | READ_CONTROL | 0x800 : SYNCHRONIZE | PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | READ_CONTROL | 0x1000; if (!il_low() || il_process(pid) <= r64_il) return a; return a & ~ok ? 0 : a; }
 /* a message to a window of a higher level: only those that ask (User Interface Privilege Isolation), and what the window has let in */
+/* NT 3.x does not show the properties of a window to other programs (measured on 3.1): there an atom says it */
+static int byatom(void) { u32 v = r64_ver(); return !(v >> 31) && (v & 0xff) < 4; }
+static char *let(char *b, HWND w, u32 m) { fmt(b, 40, "REX64.let.%x.%x", w, m); return b; }
 int il_message(HWND w, u32 m)
 {
-    static const u16 may[] = { 0, 3, 5, 0x0D, 0x0E, 0x33, 0x7F, 0x305, 0x308, 0x30D, 0x31A }; u32 i; DWORD p = 0; char k[24]; if (!il_low() || !w || w == HWND_BROADCAST) return 0; GetWindowThreadProcessId(w, &p); if (!p || p == GetCurrentProcessId() || il_process(p) <= r64_il) return 0;
-    for (i = 0; i < sizeof may / sizeof *may; i++) if (may[i] == m) return 0; fmt(k, sizeof k, "REX64.let.%x", m); if (GetPropA(w, k)) return 0; return no("a window", 0);
+    static const u16 may[] = { 0, 3, 5, 0x0D, 0x0E, 0x33, 0x7F, 0x305, 0x308, 0x30D, 0x31A }; u32 i; DWORD p = 0; char k[24], k2[40]; if (!il_low() || !w || w == HWND_BROADCAST) return 0; GetWindowThreadProcessId(w, &p); if (!p || p == GetCurrentProcessId() || il_process(p) <= r64_il) return 0;
+    for (i = 0; i < sizeof may / sizeof *may; i++) if (may[i] == m) return 0; fmt(k, sizeof k, "REX64.let.%x", m); if (GetPropA(w, k) || (byatom() && GlobalFindAtomA(let(k2, w, m)))) return 0; return no("a window", 0);
 }
-SYS(ChangeWindowMessageFilterEx) { char k[24]; HWND w = (HWND)A32(0); u32 a = (u32)ARG(c, 2), *s = PA(u32, 3); fmt(k, sizeof k, "REX64.let.%x", (u32)ARG(c, 1)); if (!IsWindow(w) || a > 2) { LE(a > 2 ? ERROR_INVALID_PARAMETER : ERROR_INVALID_WINDOW_HANDLE); RET(0); return; } if (a == 1) SetPropA(w, k, (HANDLE)1); else RemovePropA(w, k); if (s && s[0] >= 8) s[1] = 0; RET(1); }
+SYS(ChangeWindowMessageFilterEx) { char k[24]; HWND w = (HWND)A32(0); u32 a = (u32)ARG(c, 2), *s = PA(u32, 3); fmt(k, sizeof k, "REX64.let.%x", (u32)ARG(c, 1)); if (!IsWindow(w) || a > 2) { LE(a > 2 ? ERROR_INVALID_PARAMETER : ERROR_INVALID_WINDOW_HANDLE); RET(0); return; } if (a == 1) SetPropA(w, k, (HANDLE)1); else RemovePropA(w, k); if (byatom()) { char k2[40]; ATOM t = GlobalFindAtomA(let(k2, w, (u32)ARG(c, 1))); if (a == 1 && !t) GlobalAddAtomA(k2); else if (a != 1 && t) GlobalDeleteAtom(t); } if (s && s[0] >= 8) s[1] = 0; RET(1); }
 
 /* ---- asking and setting a label ----  (GetSecurityInfo, SetKernelObjectSecurity ... with LABEL_SECURITY_INFORMATION) */
 u32 il_label_of(HANDLE h, u32 type) { return of_handle(h, type == 7); }
@@ -149,8 +152,9 @@ SYS(GetKernelObjectSecurity)
 }
 SYS(GetSecurityInfo)
 {
-    DWORD (WINAPI *f)(HANDLE, u32, u32, void**, void**, void**, void**, void**) = adv("GetSecurityInfo"); u32 si = (u32)ARG(c, 2), ty = (u32)ARG(c, 1), r, i; void *v[5] = { 0, 0, 0, 0, 0 }; if (!f) { RET(ERROR_CALL_NOT_IMPLEMENTED); return; }
+    DWORD (WINAPI *f)(HANDLE, u32, u32, void**, void**, void**, void**, void**) = adv("GetSecurityInfo"); u32 si = (u32)ARG(c, 2), ty = (u32)ARG(c, 1), r, i; void *v[5] = { 0, 0, 0, 0, 0 };
     if (si == LABEL) { u8 *o; if (!ARG(c, 7)) { RET(ERROR_INVALID_PARAMETER); return; } o = (u8*)LocalAlloc(0, 48); if (!o) { RET(ERROR_NOT_ENOUGH_MEMORY); return; } labelled(o, of_handle((HANDLE)A32(0), ty == 7)); if (ARG(c, 6)) *PA(u64, 6) = (u32)o + 20; *PA(u64, 7) = (u32)o; RET(0); return; }
+    if (!f) { RET(ERROR_CALL_NOT_IMPLEMENTED); return; }
     r = f((HANDLE)A32(0), ty, si & ~LABEL, &v[0], &v[1], &v[2], &v[3], &v[4]); for (i = 0; i < 5; i++) if (ARG(c, 3 + i)) *PA(u64, 3 + i) = (u32)v[i]; RET(r);
 }
 

@@ -27,6 +27,7 @@
 #define UIL_ATOMS 0x20u
 #define UIL_DESKTOP 0x40u
 #define UIL_EXIT 0x80u
+#define UIL_INJOB 0x80000000u       /* (between programs: it is in a job at all) */
 #define UIL_OURS (UIL_READCLIP | UIL_WRITECLIP | UIL_PARAMS | UIL_DISPLAY | UIL_DESKTOP | UIL_EXIT)
 static int uil_ours(DWORD f) { return f && !(f & ~UIL_OURS); }
 static DWORD WINAPI uil_no1(DWORD a) { SetLastError(ERROR_ACCESS_DENIED); return 0; }
