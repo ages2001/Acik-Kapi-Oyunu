@@ -1564,6 +1564,16 @@ again:
         wsprintfA(buf, "%.80s is being installed. This takes some minutes on a slow computer.", name);
         if (wiz.w) wiz_progress("Installing", buf);
     }
+    else if (!patchone[0]) {     /* without pages: the same drive as with them, and an end before the first file when there is no room */
+        unsigned long need; char r[4];
+        g_work = 0; g_npe = 0; count_tree(srcdir); need = (unsigned long)g_work; need += need / 3 + 2048;
+        if (usual) room_elsewhere(instdir, need, longnames);
+        r[0] = instdir[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
+        if (instdir[1] == ':' && GetFileAttributesA(instdir) == 0xFFFFFFFF && free_kb(r) && free_kb(r) < need) {
+            wsprintfA(buf, "%.80s needs %lu MB on drive %c:, and there are %lu MB.\n\nMake room there, or name another folder: REXSETUP REXPKG.INI d:\\folder", name, need / 1024 + 1, instdir[0], free_kb(r) / 1024);
+            err(buf); rex_ini_free(pkg); return 7;
+        }
+    }
     if (longnames && vol_maxname(instdir) < 255) {
         if (fw == FW_NEW || fw == FW_HAVE) {
             wsprintfA(buf, "FATWIN is installed, but it works only after a restart of Windows. "
@@ -1623,9 +1633,20 @@ again:
         stage("Copying files.", g_work);
         copy_tree2(srcdir, instdir, inplace);
         if (g_cancel) {
+            char part2[MAX_PATH];
             wsprintfA(buf, "%s is not completely installed. Start this Setup again when the file is no longer in use.", name);
-            err(buf);
             close_log(logpath);
+            rex_path_join(srcdir, "REXUNINS.EXE", part2, MAX_PATH);
+            if (g_silent || g_oldlog || GetFileAttributesA(part2) == 0xFFFFFFFF) err(buf);
+            else {                                       /* a first installation that stopped on its way: nothing stays, if that is wanted */
+                wsprintfA(buf, "%.80s is not completely installed. You can start this Setup again when there is room, or when the file is no longer in use.\n\nRemove what was copied so far?", name);
+                rexg_end();
+                if (MessageBoxA(wiz.w, buf, REX_NAME " - Setup", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    static char cl[3 * MAX_PATH]; STARTUPINFOA si; PROCESS_INFORMATION pi;
+                    wsprintfA(cl, "\"%s\" \"%s\" /S", part2, logpath); ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+                    if (CreateProcessA(part2, cl, NULL, NULL, FALSE, 0, NULL, srcdir, &si, &pi)) { WaitForSingleObject(pi.hProcess, INFINITE); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+                }
+            }
             rex_ini_free(pkg);
             return 7;
         }

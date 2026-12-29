@@ -427,6 +427,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) { kernel_layer(silent); break; }
 
     DeleteFileA(logpath);                                  /* (this program's own list) */
+    if (nd) { char r[MAX_PATH]; rex_path_join(dirs[0], "SETUP.RUN", r, MAX_PATH); DeleteFileA(r); }      /* (Setup's mark, when it was cut off) */
     /* directories: try now; schedule leftover (incl. this exe) for reboot */
     for (i=nd-1;i>=0;i--) {
         if (!RemoveDirectoryA(dirs[i])) {
