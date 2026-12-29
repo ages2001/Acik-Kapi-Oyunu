@@ -20,15 +20,16 @@
 #define memcmp(a, b, n) xcmp(a, b, n)
 #include "../common/rexfresh.h"
 
-static HANDLE drv; static u32 bits[1024];                       /* 64 KB pieces the driver has */
+static HANDLE drv; static u32 bits[1536];                       /* 64 KB pieces the driver has (up to 3 GB: Windows 9x) */
+static u32 hostend = 0x7fff0000u;
 int r64_direct;
 
 static u32 ctl(u32 code, void *in, u32 n, void *out, u32 on) { DWORD k; return DeviceIoControl(drv, code, in, n, out, on, &k, 0) ? 0 : GetLastError(); }
 void drv_forget(u32 host, u32 n)                                /* [host, host + n) of this process */
 {
     u64 r[2]; u32 i, any = 0; int k; DWORD e;
-    if (!r64_direct || !n || host >= 0x7fff0000u) return;
-    if (n > 0x7fff0000u - host) n = 0x7fff0000u - host;
+    if (!r64_direct || !n || host >= hostend) return;
+    if (n > hostend - host) n = hostend - host;
     for (i = host >> 16; i <= (host + n - 1) >> 16; i++) if (bits[i >> 5] >> (i & 31) & 1) { any = 1; break; }
     if (!any) return;
     e = GetLastError();
@@ -166,6 +167,14 @@ int drv_start(void)                                             /* 1: programs r
     u32 e, most; R64QUERY q; MEMORYSTATUS ms; int i;
     static const char *const why[] = { "", "the processor has no long mode", "too many processors", "no memory for its tables", "no contiguous memory" };
     if (!long_mode()) { trace("the processor has no long mode: interpreter"); return 0; }
+    if (r64_ver() >> 31) {                                      /* Windows 9x: REX64.VXD beside this program, loaded by CreateFile, gone with its last handle.  First step: only when REX64_VXD=1 asks for it (docs/REX64.md) */
+        char p[MAX_PATH + 8], v[4]; if (!GetEnvironmentVariableA("REX64_VXD", v, 4) || v[0] != '1') { trace("interpreter (REX64_VXD=1: REX64.VXD)"); return 0; }
+        fmt(p, sizeof p, "\\\\.\\%sREX64.VXD", r64_dir); drv = CreateFileA(p, 0, 0, 0, OPEN_EXISTING, FILE_FLAG_DELETE_ON_CLOSE, 0); if (drv == INVALID_HANDLE_VALUE) { trace("%s: not loaded (error %d): interpreter", p, GetLastError()); return 0; }
+        if ((e = ctl(R64_QUERY, 0, 0, &q, sizeof q)) || q.version != R64_VERSION || !q.longmode) { trace("REX64.VXD cannot work here: %s (error %d): interpreter", e ? "no answer" : q.version != R64_VERSION ? "another version" : why[q.why < 5 ? q.why : 0], e); CloseHandle(drv); return 0; }
+        ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); most = (u32)(ms.dwTotalPhys >> 12) / 3;
+        if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.VXD: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
+        hostend = 0xC0000000u; r64_direct = 1; trace("REX64.VXD: long mode, at most %d pages", most); return 1;
+    }
     /* overlapped: with a handle that is not, Windows lets one thread in after the other, and a thread is "in" as long as x64 code runs.  The driver
        ends each request before it returns, so nothing has to be waited for */
     for (i = 0; i < 2; i++) { drv = CreateFileA("\\\\.\\REX64", GENERIC_READ | GENERIC_WRITE, 0, 0, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, 0); if (drv != INVALID_HANDLE_VALUE || i || !drv_service(0)) break; }
@@ -185,7 +194,7 @@ int drv_start(void)                                             /* 1: programs r
 void drv_stats(void)
 {
     R64QUERY q; u32 i; if (!r64_direct || ctl(R64_QUERY, 0, 0, &q, sizeof q)) return;
-    trace("REX64.SYS: %d pages held, %d at most, %d switches, given back %d times", q.held, q.most, q.switches, q.squeezed);
+    trace("the driver: %d pages held, %d at most, %d switches, given back %d times", q.held, q.most, q.switches, q.squeezed);
     if (q.cpus > 1) for (i = 0; i < q.cpus && i < 8; i++) trace("REX64.SYS: processor %d: %d switches while this program ran", i, q.by[i] - by0[i]);
 }
 
@@ -194,7 +203,7 @@ static int flt(CPU *c, u32 code, u64 a, u64 b) { c->code = code; c->info[0] = a;
 static u32 want(R64RUN *q, u64 at, u32 err)
 {
     MEMORY_BASIC_INFORMATION m; u32 h, lo, hi, p; int i;
-    if (!(u32)(at >> 32)) { h = (u32)at; if (h >= 0x7fff0000u) return 0xC0000005u; }
+    if (!(u32)(at >> 32)) { h = (u32)at; if (h >= hostend || h < 0x10000) return 0xC0000005u; }
     else { h = 0; for (i = 0; i < r64_nwin; i++) if (at >= r64_win[i].lo && at < r64_win[i].hi) h = r64_win[i].host + (u32)(at - r64_win[i].lo); if (!h) return 0xC0000005u; }
     if (!VirtualQuery((void*)h, &m, sizeof m) || m.State != MEM_COMMIT) return 0xC0000005u;
     p = m.Protect;
