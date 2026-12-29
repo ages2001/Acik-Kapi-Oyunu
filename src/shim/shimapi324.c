@@ -82,6 +82,20 @@ static int layout324(HANDLE h, BYTE *b, DWORD bps)
     return k;
 }
 static int whole324(HANDLE h) { WCHAR n[300]; int k; DWORD num, part; return !rexsh_devname(h, n, &k, &num, &part) || k != 7 || !part || part == 0xFFFFFFFFUL; }        /* the handle of a whole disk (or of what has no partitions) */
+/* can the sector that ends at END be read from the disk? */
+static int read324(HANDLE h, LARGE_INTEGER at, BYTE *m, DWORD bps)
+{ DWORD got = 0; SetLastError(0); return (SetFilePointer(h, (LONG)at.LowPart, &at.HighPart, FILE_BEGIN) != 0xFFFFFFFFUL || !GetLastError()) && ReadFile(h, m, bps, &got, NULL) && got >= bps; }                 /* (that driver says 262144 for 512) */
+static int last324(HANDLE h, LONGLONG end, DWORD bps)
+{   /* through the handle itself, whose place stays (a tool's own driver has names nobody else knows: "\\\\.\\wowrt\\DR1\\DISK1"), else through another one */
+    WCHAR n[300]; int k, ok = 0; DWORD a, b, lo, e = GetLastError(); LONG hi = 0; HANDLE x; LARGE_INTEGER at; BYTE *m;
+    at.QuadPart = end - bps;
+    if (bps < 512 || bps > 65536 || at.QuadPart <= 0 || (m = (BYTE *)VirtualAlloc(NULL, bps, MEM_COMMIT, PAGE_READWRITE)) == NULL) return 0;
+    SetLastError(0); lo = SetFilePointer(h, 0, &hi, FILE_CURRENT);
+    if (lo != 0xFFFFFFFFUL || !GetLastError()) { ok = read324(h, at, m, bps); SetFilePointer(h, (LONG)lo, &hi, FILE_BEGIN); }
+    if (!ok && rexsh_devname(h, n, &k, &a, &b) && (x = rexsh_reopen(n, GENERIC_READ)) != NULL) { ok = read324(x, at, m, bps); CloseHandle(x); }
+    VirtualFree(m, 0, MEM_RELEASE); SetLastError(e);
+    return ok;
+}
 /* the geometry of the disk, and its size */
 static int size324(HANDLE h, GEO324 *g, LARGE_INTEGER *s)
 {
@@ -106,9 +120,25 @@ static int size324(HANDLE h, GEO324 *g, LARGE_INTEGER *s)
         }
     }
     b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, LAY324);
-    if (b) { k = layout324(w, b, 0); p = (PI324 *)(b + 8); for (i = 0; i < k; i++) if (p[i].type) { end = p[i].start.QuadPart + p[i].len.QuadPart; if (end > s->QuadPart && p[i].start.QuadPart < s->QuadPart) s->QuadPart = end; } HeapFree(GetProcessHeap(), 0, b); }
+    if (b) {
+        /* a partition that begins beyond the size known so far is one if its last sector can be read (or the entry is rubbish).  Without that
+         * the second partition of a disk of 1 GB lay "behind the end of the disk" (NT 3.1, AOMEI Partition Assistant) */
+        k = layout324(w, b, 0); p = (PI324 *)(b + 8);
+        for (i = 0; i < k; i++) if (p[i].type) { end = p[i].start.QuadPart + p[i].len.QuadPart; if (end > s->QuadPart && (p[i].start.QuadPart < s->QuadPart || (!container324(p[i].type) && last324(w, end, g->bps)))) s->QuadPart = end; }
+        HeapFree(GetProcessHeap(), 0, b);
+    }
     if (d) CloseHandle(d);
     return 1;
+}
+/* DISK_GET_DRIVE_GEOMETRY that the system answered: ATDISK of NT 3.x gives the BIOS's 1024 cylinders at most, later systems all
+ * cylinders of the disk, and programs work out its size from them (AOMEI Partition Assistant).  Not less than the partitions need */
+void rexsh_diskcyl(HANDLE h, void *geo)
+{
+    GEO324 *g = (GEO324 *)geo, x; LARGE_INTEGER s; LONGLONG c; DWORD e = GetLastError();
+    if (LOBYTE(LOWORD(GetVersion())) < 4 && g->type == 12 /* FixedMedia */ && g->cyl.QuadPart <= 1024 && g->cyl.QuadPart >= 1023 && g->heads && g->secs && g->bps && size324(h, &x, &s)) {
+        c = (LONGLONG)g->heads * g->secs * g->bps; c = (s.QuadPart + c - 1) / c; if (c > g->cyl.QuadPart) g->cyl.QuadPart = c;
+    }
+    SetLastError(e);
 }
 /* the partition behind a volume's handle */
 static int part324(HANDLE h, PI324 *p)
