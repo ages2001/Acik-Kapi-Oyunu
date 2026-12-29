@@ -636,7 +636,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x01A9 && rexsh_listpoint(h, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
-    if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
+    if (m > WM_USER && (m <= WM_USER + 29 || m == WM_USER + 64 || m == WM_USER + 66) && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
@@ -714,7 +714,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x01A9 && rexsh_listpoint(h, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
-    if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
+    if (m > WM_USER && (m <= WM_USER + 29 || m == WM_USER + 64 || m == WM_USER + 66) && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }

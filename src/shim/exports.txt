@@ -9986,3 +9986,7 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
+DefMDIChildProcA                         rex_DefMDIChildProcA
+DefMDIChildProcW                         rex_DefMDIChildProcW
+DefFrameProcA                            rex_DefFrameProcA
+DefFrameProcW                            rex_DefFrameProcW

@@ -198,16 +198,17 @@ static int enter76(HWND dlg, MSG *m)
 int rexsh_dlgnav_on(void) { return on76(); }
 int rexsh_dlgnav_msg(MSG *m) { return m && nav76(m); }
 
-/* a program's own message loop: the same keys, then the system's function */
+/* a program's own message loop: the same keys, then the system's function, which sends the message on (shimapi452.c: the right button) */
+void rexsh_ctx_sent(const MSG *m);
 REXAPI BOOL WINAPI rex_IsDialogMessageA(HWND dlg, LPMSG m)
 {
     if (m && on76() && (nav76(m) || enter76(dlg, m))) return TRUE;
-    return IsDialogMessageA(dlg, m);
+    { MSG c; BOOL r; if (m) c = *m; r = IsDialogMessageA(dlg, m); if (r && m) rexsh_ctx_sent(&c); return r; }
 }
 REXAPI BOOL WINAPI rex_IsDialogMessageW(HWND dlg, LPMSG m)
 {
     if (m && on76() && (nav76(m) || enter76(dlg, m))) return TRUE;
-    return IsDialogMessageW(dlg, m);
+    { MSG c; BOOL r; if (m) c = *m; r = IsDialogMessageW(dlg, m); if (r && m) rexsh_ctx_sent(&c); return r; }
 }
 int rexsh_dlgnav_override(const char *name)
 {

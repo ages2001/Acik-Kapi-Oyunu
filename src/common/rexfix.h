@@ -199,6 +199,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetCursorPos", FX_PRE2K }, { "GetMessagePos", FX_PRE2K }, { "WindowFromPoint", FX_PRE2K },
     { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
     { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
+    { "DefMDIChildProcA", FX_NT3 }, { "DefMDIChildProcW", FX_NT3 }, { "DefFrameProcA", FX_NT3 }, { "DefFrameProcW", FX_NT3 }, { "EndMenu", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
     /* kinds of messages the system does not know yet (shimapi217.c) */
     { "GetQueueStatus", FX_PRE2K | FX_W2K },

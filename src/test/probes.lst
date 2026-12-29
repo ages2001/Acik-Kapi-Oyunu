@@ -218,3 +218,6 @@ dblsep user32.lib
 alphacut user32.lib gdi32.lib
 dbcptest
 selptr user32.lib
+ctxm user32.lib
+ctxed user32.lib gdi32.lib
+sbicon user32.lib gdi32.lib

@@ -1123,6 +1123,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlGetNativeSystemInformation",
     /* batch 361: the caret's timer message on Windows NT 3.x */
     "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA",
+    /* batch 452: the message of the right mouse button on Windows NT 3.x */
+    "DefMDIChildProcA", "DefMDIChildProcW", "DefFrameProcA", "DefFrameProcW",
     /* batch 247: small answers of 9x */
     "GetLogicalDriveStringsA",
     /* batch 248: NTDLL's empty functions of Windows 9x: heaps, image header, strings, performance counter */
