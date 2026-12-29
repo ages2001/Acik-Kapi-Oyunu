@@ -118,8 +118,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_NT4 | FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_9X | FX_NT4 | FX_W2K | FX_XP } /* (the shells of 9x and NT 4.0 do not know Local Application Data, Program Files, ...) */,
     /* access lists with an integrity level (shimapi38.c) */
     /* a program's files do not come in the place of Windows' own drivers (shimapi460.c) */
-    { "CopyFileExW", FX_NT4 }, { "CopyFileExA", FX_NT4 }, { "RegSetValueExW", FX_NT4 }, { "RegSetValueExA", FX_NT4 }, { "VerInstallFileA", FX_9X | FX_NT351 | FX_NT4 }, { "VerInstallFileW", FX_NT351 | FX_NT4 },
-    { "LZOpenFileA", FX_9X | FX_NT351 | FX_NT4 }, { "LZOpenFileW", FX_NT351 | FX_NT4 }, { "LZClose", FX_9X | FX_NT351 | FX_NT4 },
+    { "CopyFileExW", FX_NT4 }, { "CopyFileExA", FX_NT4 }, { "RegSetValueExW", FX_NT4 }, { "RegSetValueExA", FX_NT4 }, { "VerInstallFileA", FX_9X | FX_OLDNT }, { "VerInstallFileW", FX_OLDNT },
+    { "LZOpenFileA", FX_9X | FX_OLDNT }, { "LZOpenFileW", FX_OLDNT }, { "LZClose", FX_9X | FX_OLDNT },
     { "SetupDefaultQueueCallback", FX_9X | FX_NT4 }, { "SetupDefaultQueueCallbackA", FX_9X | FX_NT4 }, { "SetupDefaultQueueCallbackW", FX_9X | FX_NT4 },
     /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
