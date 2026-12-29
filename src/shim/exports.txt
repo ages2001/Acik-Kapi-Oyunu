@@ -846,6 +846,8 @@ InSendMessageEx                          rex_InSendMessageEx
 CreateWindowStationW                     rex_CreateWindowStationW
 CloseWindowStation                       rex_CloseWindowStation
 CreateDesktopW                           rex_CreateDesktopW
+CreateDesktopA                           rex_CreateDesktopA
+CreateWindowStationA                     rex_CreateWindowStationA
 OpenInputDesktop                         rex_OpenInputDesktop
 RegisterDeviceNotificationW              rex_RegisterDeviceNotificationW
 UnregisterDeviceNotification             rex_UnregisterDeviceNotification
