@@ -143,14 +143,33 @@ static void drop_driver(const char *n)
     if (GetFileAttributesA(p) == 0xFFFFFFFFUL) return;
     if (!DeleteFileA(p) && mx) mx(p, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
 }
-static int needs_rexk(const char *path)
+static int file_has(const char *path, const char *what, int wide)
 {
     HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0, k; int r = 0; char *b;
     if (h == INVALID_HANDLE_VALUE) return 0;
     k = GetFileSize(h, NULL);
-    if (k < 0x800000UL && (b = (char *)malloc(k + 1)) != NULL) { if (ReadFile(h, b, k, &n, NULL)) for (k = 0; !r && k + 8 <= n; k++) if (b[k] == 'R' && !memcmp(b + k, "REXK.SYS", 8)) r = 1; free(b); }
+    if (k < 0x800000UL && (b = (char *)malloc(k + 1)) != NULL) { if (ReadFile(h, b, k, &n, NULL)) { DWORD l = (DWORD)lstrlenA(what), j; for (k = 0; !r && k + l * (wide ? 2 : 1) <= n; k++) { for (j = 0; j < l && b[k + j * (wide ? 2 : 1)] == what[j]; j++) ; r = j == l; } } free(b); }
     CloseHandle(h);
     return r;
+}
+/* FATWIN, which Setup put in the place of Windows NT 3.1's Fastfat.sys: the original comes back if the user wants it, else the folder
+ * with the program that can do it later stays.  1: keep that folder */
+static int fat_driver(const char *dir, int silent)
+{
+    char d[MAX_PATH], x[MAX_PATH], f[MAX_PATH], q[600], cl[MAX_PATH + 8]; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 1;
+    rex_path_join(dir, "FATWIN", d, MAX_PATH); rex_path_join(d, "FATINST.EXE", x, MAX_PATH);
+    GetSystemDirectoryA(f, MAX_PATH - 40); lstrcatA(f, "\\drivers\\fastfat.sav"); if (GetFileAttributesA(f) == 0xFFFFFFFFUL || GetFileAttributesA(x) == 0xFFFFFFFFUL) return 0;
+    lstrcpyA(f + lstrlenA(f) - 3, "sys"); if (!file_has(f, "\\FatWin", 1) && !file_has(f, "fatwin.sys", 0)) return 0;
+    if (!silent) {
+        wsprintfA(q, "FATWIN, the driver that keeps long file names on FAT drives, is in the place of Windows' own Fastfat.sys.\n\nPut the driver of Windows back?\n\n"
+                  "Long names are not seen without FATWIN; programs that were installed under one may not find their files. With No, FATWIN stays, and\n    %s /U\nputs the original back later.", x);
+        if (MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return 1;
+    } else return 1;
+    wsprintfA(cl, "\"%s\" /U", x); ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+    if (CreateProcessA(x, cl, NULL, NULL, FALSE, 0, NULL, d, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+    if (!rc) return 0;
+    wsprintfA(q, "The driver of Windows could not be put back (error %lu).\n\n    %s\n\nstays, so that you can try again: FATINST /U.", (unsigned long)rc, d); MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_OK | MB_ICONEXCLAMATION);
+    return 1;
 }
 /* REXK.SYS, the functions of later systems for drivers (REXLDR copied it to Windows' drivers).  A driver prepared by RetroExtender
  * that Windows starts by itself (ImDisk) does not load without it: then it stays, and the user hears why. */
@@ -169,7 +188,7 @@ static void kernel_layer(int silent)
             RegCloseKey(v);
             if (st > 2) continue;
             GetSystemDirectoryA(f, MAX_PATH - 60); lstrcatA(f, "\\drivers\\"); lstrcatA(f, rex_basename(p));
-            if (needs_rexk(f) && lstrlenA(who) < 200) { if (who[0]) lstrcatA(who, ", "); lstrcatA(who, n); }
+            if (file_has(f, "REXK.SYS", 0) && lstrlenA(who) < 200) { if (who[0]) lstrcatA(who, ", "); lstrcatA(who, n); }
         }
         RegCloseKey(k);
     }
@@ -254,6 +273,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         } else if (MessageBoxA(NULL, q, REX_NAME " - Uninstall", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES) return 0;
     }
 
+    if (nd) for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "FATINST.EXE")) {
+        if (fat_driver(dirs[0], silent)) for (i=0;i<nf;i++) { int l = lstrlenA(dirs[0]); if (lstrlenA(files[i]) > l + 8 && !rexl_strnicmp(files[i] + l, "\\FATWIN\\", 8)) files[i][0] = 0; }
+        break;
+    }
     /* WINSIMD, the driver Setup installed for SSE (PACKS.INI): it takes itself away, before its files go */
     if (simd && nd) {
         char d[MAX_PATH], x[MAX_PATH], cl[MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi; HKEY k; DWORD rc = 1;
@@ -382,7 +405,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     if (wiz.w) rexg_begin("", "Removing files.", name);
     for (i=0;i<nf;i++) {
         if (wiz.w && !(i & 7)) { rexg_file(rex_basename(files[i])); rexg_pos(i, nf); }
-        if (lstrcmpiA(files[i], self) == 0) continue;
+        if (!files[i][0] || lstrcmpiA(files[i], self) == 0) continue;
         file_out(files[i]);
     }
 
