@@ -2537,8 +2537,14 @@ W1("GDI32.DLL", FillPath)
 W1("GDI32.DLL", StrokePath)
 W1("GDI32.DLL", StrokeAndFillPath)
 W4("GDI32.DLL", PolyDraw)
-W3("GDI32.DLL", PolyTextOutA)
-W3("GDI32.DLL", PolyTextOutW)
+/* PolyTextOut: Windows 9x has the name only (error 120).  One text after the other there: that is what it does */
+BOOL WINAPI rex_ExtTextOutA(HDC, int, int, UINT, const RECT *, LPCSTR, UINT, const INT *); BOOL WINAPI rex_ExtTextOutW(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, const INT *);      /* shimapi18.c */
+#define PTO(name, one, ch) REXAPI BOOL WINAPI rex_##name(HDC dc, const POLYTEXT##ch *t, int n) \
+{ int i; BOOL r = TRUE; \
+  if (GetVersion() & 0x80000000UL) { for (i = 0; i < n && r; i++) r = rex_##one(dc, t[i].x, t[i].y, t[i].uiFlags, &t[i].rcl, t[i].lpstr, t[i].n, t[i].pdx); return r; } \
+  { RX17_DIB *d; REAL17(f, "GDI32.DLL", #name) GTR(#name, dc, NULL, 2, n); d = pre17(dc, NULL); r = ((BOOL (WINAPI *)(HDC, const POLYTEXT##ch *, int))f)(dc, t, n); post17(d); return r; } }
+PTO(PolyTextOutA, ExtTextOutA, A)
+PTO(PolyTextOutW, ExtTextOutW, W)
 W9("GDI32.DLL", ArcTo)
 W6("GDI32.DLL", AngleArc)
 W2("GDI32.DLL", PlayMetaFile)

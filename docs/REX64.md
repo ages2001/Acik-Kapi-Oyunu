@@ -161,7 +161,7 @@ A virtual machine has no temperature sensors, fans or voltages of its own: how a
 CrystalDiskInfo has no driver; it asks Windows' own disk drivers (ATA and SCSI pass-through, SMART), whose structures are converted.
 
 Not tried: NT 3.5, NT 4.0, 2000 with other HALs, XP without PAE or
-with other HALs, 95 / 98 / ME, a real machine.
+with other HALs, 95, ME, a real machine.
 
 ## PSE36NT (memory above 4 GB as a disk)
 1. REX64.SYS takes no memory above 4 GB by itself: its own pages come from Windows and are
@@ -186,8 +186,22 @@ WININET, WINHTTP, URLMON, CRYPT32, WINTRUST, SECUR32, BCRYPT ... of SYSTEM64 lea
 (docs of the network layer) as 64-bit code (`tools/mknet.sh`). It takes proxy and root certificates from Windows' own settings and adds
 Mozilla's list of roots. Test NCTEST: 43 right, 0 wrong on XP; damaged or foreign certificates are refused. WinHTTP through a proxy has not been seen.
 
+## Windows 98: the interpreter
+Seen on Windows 98 (first edition, 256 MB, 16 colours, QEMU): HELLO64; TEST64 15 of 16 (writing to address 0 is no fault there, for a 32-bit
+program neither); NT64 78 of 90; 7-Zip 23.01 x64 (`7z a` of a file, File Manager with a folder's list); Notepad++ 8.6.9 x64, text typed. It is slow:
+2.8 MB packed with -mx1 were not done after several minutes in this virtual machine. 95 and ME: not tried. REXSETUP does not install REX64 there yet.
+What is different from NT:
+* 9x finds resources (icons, menus, dialogs, texts) only in modules that it has loaded itself. The small 32-bit DLL with a copy of a module's
+  resources, which NT gets as memory, is a file in the TEMP folder there (`R64*.TMP`); it goes when the program ends, or at the next start.
+* Addresses from 2 to 3 GB are real memory (views of files, bitmaps); the heap's blocks begin at multiples of 4.
+* 32-bit answers of the W functions come from REXUNI: text is what the ANSI code page can say.
+* Refused, NT has them: names and kinds of objects, sections of the native API (NtMapViewOfSection, NtOpenDirectoryObject, NtQueryObject),
+  access lists, GetProcessMemoryInfo, drivers of x64 programs.
+* Memory: a process has 2 GB of addresses as on NT; what an x64 program may only reserve on NT costs address space here too. Each thread
+  has a 32-bit and a 64-bit stack.
+
 ## Windows 95 / 98 / ME: REX64.VXD (design; nothing of this is written or seen yet)
-The interpreter needs no driver and can run there as it is; this is about running x64 code on the processor itself.
+The interpreter needs no driver; this is about running x64 code on the processor itself.
 
 **What stays as it is.** `r64sw.asm`: the switch asks nothing of Windows. It wants ring 0, interrupts off, one block of 8 pages
 that is locked and whose physical address is known, and it gives every register back. REX64.EXE's side of it (`r64drv.c`: enter

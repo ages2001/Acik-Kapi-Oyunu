@@ -236,6 +236,16 @@ SYS(wsprintfW) { wspr(c, 1); }
 SYS(wsprintfA) { wspr(c, 0); }
 SYS(wvsprintfW) { RETS(wsp(c, 1, PA(u64, 2), 0, 1)); }
 SYS(wvsprintfA) { RETS(wsp(c, 0, PA(u64, 2), 0, 1)); }
+/* A display with 16 colours has four planes of one bit (VGA on NT 3.x and 9x).  No x64 Windows ever had that; its programs multiply nothing and make
+ * bitmaps of "1 plane, the bits of the screen": black and white here (the pictures of COMCTL32's lists).  They see one plane of 4 bits. */
+static void gdi(CPU *c, API *a);
+static int planes(void) { static int n; if (!n) { HDC d = CreateCompatibleDC(0); n = d ? GetDeviceCaps(d, PLANES) : 1; if (n < 1 || GetDeviceCaps(d, BITSPIXEL) != 1) n = 1; if (d) DeleteDC(d); } return n; }
+SYS(GetDeviceCaps)
+{
+    static API a = { "GetDeviceCaps", "ll", 0, 0, 0, 0, 1 }; u32 i = (u32)ARG(c, 1); HDC d = (HDC)A32(0); gdi(c, &a);
+    if (planes() > 1 && (i == 12 || i == 14)) { int p = GetDeviceCaps(d, PLANES), b = GetDeviceCaps(d, BITSPIXEL); if (p > 1) RET(i == 14 ? 1 : p * b); }
+}
+SYS(CreateBitmap) { static API a = { "CreateBitmap", "llllp", 0, 0, 0, 0, 1 }; if (planes() > 1 && (u32)ARG(c, 2) == 1 && (int)ARG(c, 3) == planes() && !ARG(c, 4)) { c->r[R8] = planes(); c->r[R9] = 1; } gdi(c, &a); }
 /* GetObject: by the size of the object and of the buffer */
 static void gob(CPU *c, int wide)
 {
@@ -243,19 +253,25 @@ static void gob(CPU *c, int wide)
     if (!g) g = LoadLibraryA("GDI32.DLL"); p = (void*)GetProcAddress(g, wide ? "GetObjectW" : "GetObjectA"); ty = (void*)GetProcAddress(g, "GetObjectType"); t = ty(h); xset(b, 0, sizeof b);
     if (t == 7) {                                                /* bitmap: BITMAP 32 bytes, DIBSECTION 104 */
         if (!d) { RET(32); return; } if (n < 32) { RET(0); return; }
-        r = p(h, n >= 104 ? 84 : 24, b); if (!r) { LE(GetLastError()); RET(0); return; } str_to64("ddddwwp", (u8*)b, d); if (r == 84) { xcpy(d + 32, (u8*)b + 24, 52); *(u64*)(d + 88) = b[19]; *(u32*)(d + 96) = b[20]; RET(104); } else RET(32); return; }
+        r = p(h, n >= 104 ? 84 : 24, b); if (!r) { LE(GetLastError()); RET(0); return; } if ((u16)b[4] > 1) { b[3] *= (u16)b[4]; b[4] = 1 | (b[4] >> 16) * (u16)b[4] << 16; } str_to64("ddddwwp", (u8*)b, d); if (r == 84) { xcpy(d + 32, (u8*)b + 24, 52); *(u64*)(d + 88) = b[19]; *(u32*)(d + 96) = b[20]; RET(104); } else RET(32); return; }
     if (t == 2) { if (!d) { RET(16); return; } if (n < 16) { RET(0); return; } r = p(h, 12, b); str_to64("ddp", (u8*)b, d); RET(r ? 16 : 0); return; }        /* brush */
     r = p(h, n, d); if (!r) LE(GetLastError()); RET(r);
 }
 SYS(GetObjectW) { gob(c, 1); }
 SYS(GetObjectA) { gob(c, 0); }
+extern HMODULE r64_uni; HMODULE r64_shim(void);
+static void *gdi32(const char *n)                               /* GDI32's; on Windows 9x, whose W functions only say that they are none, REXUNI's or REXSHIM's */
+{
+    void *p = 0; if (GetVersion() >> 31) { if (r64_uni) p = (void*)GetProcAddress(r64_uni, n); if (!p && r64_shim()) p = (void*)GetProcAddress(r64_shim(), n); }
+    return p ? p : (void*)GetProcAddress(LoadLibraryA("GDI32.DLL"), n);
+}
 /* GetOutlineTextMetrics: the same up to its end, where four pointers stand (offsets from its beginning), and the names behind them.  How a too
  * small buffer is met is left to the Windows below: it gets the size which the 32-bit structure would have. */
 static void otm(CPU *c, int wide)
 {
-    static HMODULE g; UINT (WINAPI *p)(HANDLE, UINT, void*); u32 P = wide ? sizeof(OUTLINETEXTMETRICW) - 16 : sizeof(OUTLINETEXTMETRICA) - 16, Q = (P + 7) & ~7u, D = Q + 32 - (P + 16), i;
+    UINT (WINAPI *p)(HANDLE, UINT, void*); u32 P = wide ? sizeof(OUTLINETEXTMETRICW) - 16 : sizeof(OUTLINETEXTMETRICA) - 16, Q = (P + 7) & ~7u, D = Q + 32 - (P + 16), i;
     u32 n = (u32)ARG(c, 1), all, r, m; u8 *d = PA(u8, 2), *b; HANDLE h = (HANDLE)A32(0);
-    if (!g) g = LoadLibraryA("GDI32.DLL"); p = (void*)GetProcAddress(g, wide ? "GetOutlineTextMetricsW" : "GetOutlineTextMetricsA");
+    p = gdi32(wide ? "GetOutlineTextMetricsW" : "GetOutlineTextMetricsA");
     if (!p) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     all = p(h, 0, 0); if (!all) { LE(GetLastError()); RET(0); return; } if (!d) { RET(all + D); return; }
     m = n <= P ? n : n < Q + 32 ? P : n - D; if (m > all) m = all; b = xalloc(all + 16); xset(b, 0, all + 16); r = p(h, m, b); if (!r) LE(GetLastError());
@@ -279,8 +295,8 @@ SYS(ScriptGetProperties)
 /* PolyTextOut: an array of structures with two pointers in each */
 static void ptxt(CPU *c, int wide)
 {
-    static HMODULE g; BOOL (WINAPI *p)(HANDLE, void*, int); int i, n = (int)ARG(c, 2); u8 *s = PA(u8, 1); u32 *b, *o; BOOL r;
-    if (!g) g = LoadLibraryA("GDI32.DLL"); p = (void*)GetProcAddress(g, wide ? "PolyTextOutW" : "PolyTextOutA"); if (!p || n < 0 || n > 0x100000) { LE(p ? ERROR_INVALID_PARAMETER : ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    BOOL (WINAPI *p)(HANDLE, void*, int); int i, n = (int)ARG(c, 2); u8 *s = PA(u8, 1); u32 *b, *o; BOOL r;
+    p = gdi32(wide ? "PolyTextOutW" : "PolyTextOutA"); if (!p || n < 0 || n > 0x100000) { LE(p ? ERROR_INVALID_PARAMETER : ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     o = b = xalloc(40 * n + 4); for (i = 0; i < n; i++, s += 56, o += 10) { xcpy(o, s, 12); o[3] = h32(*(u64*)(s + 16)); xcpy(o + 4, s + 24, 20); o[9] = h32(*(u64*)(s + 48)); }
     r = p((HANDLE)A32(0), b, n); if (!r) LE(GetLastError()); xfree(b); RET(r);
 }
