@@ -293,16 +293,19 @@ static int svg(const WCHAR *file, PICT *p)
     if (n > 10 && n < 0x800000UL && (d = (char *)wrt_alloc(n + 1)) != NULL) { if (ReadFile(t, d, n, &got, NULL) && got == n) { d[n] = 0; for (i = 0; i < 4 && (d[i] & 0x80 || d[i] == ' ' || d[i] == '\r' || d[i] == '\n'); i++) ; ok = d[i] == '<' && strstr(d, "<svg") && svg_size(d, n, &p->w, &p->h); } if (ok) { p->svg = d; p->n = n; } else wrt_free(d); } CloseHandle(t); return ok;
 }
 static void svg_as(PICT *p, int w, int h) { BYTE *b; if (!p->svg || (p->b && p->bw == w && p->bh == h) || (b = svg_draw(p->svg, p->n, w, h)) == NULL) return; wrt_free(p->b); p->b = b; p->bw = w; p->bh = h; }
+void xp_give(WO *s, int w, int h, BYTE *px)
+{ PICT p; WP *q = wrt_prop(s, "*pic"); XW *x; if (q) { PICT *old = (PICT *)(q->size > 16 ? q->v.p : (void *)&q->v); wrt_free(old->b); } memset(&p, 0, sizeof p); p.w = p.bw = w; p.h = p.bh = h; p.b = px; wrt_put(s, "*pic", 'v', &p, sizeof p); for (x = xw_list; x; x = x->next) xw_dirty(x); }
 static PICT *picture(XE *e)                                  /* what an Image shows; kept with its source */
 {
-    WO *s = wo_of(wrt_get_o(e->o, "Source")); HS f; PICT p, *r; void *u; WO *a;
+    WO *s = wo_inner(wrt_get_o(e->o, "Source")); HS f; PICT p, *r; void *u; WO *a;
     if (!s) return NULL;
     { WP *q = wrt_prop(s, "*pic"); if (q) return (PICT *)(q->size > 16 ? q->v.p : (void *)&q->v); }
+    if (wo_is(s, WUX "Media.Imaging.SurfaceImageSource")) return NULL;          /* (nothing drawn yet: wrtsurf.c) */
     memset(&p, 0, sizeof p); u = wrt_get_o(s, "UriSource"); f = u ? wrt_uri_file(u) : NULL;
     if (f) { if (svg(hs_raw(f, NULL), &p)) svg_as(&p, p.w, p.h); else { p.b = decode(hs_raw(f, NULL), &p.w, &p.h); p.bw = p.w; p.bh = p.h; } if (!p.b) { char n[MAX_PATH]; hs_to_a(f, n, sizeof n); wrt_once("a picture cannot be read:", n); } hs_del(f); }
     wrt_put(s, "*pic", 'v', &p, sizeof p); wrt_put_i(s, "PixelWidth", p.w); wrt_put_i(s, "PixelHeight", p.h);
     if ((a = xa_args(WUX "RoutedEventArgs", NULL)) != NULL) { if (p.b) wrt_fire_own(e->o, "ImageOpened", wo_def(a)); wo_rel(a); }
-    r = (PICT *)&wrt_prop(s, "*pic")->v; return r;
+    { WP *q = wrt_prop(s, "*pic"); r = q ? (PICT *)(q->size > 16 ? q->v.p : (void *)&q->v) : NULL; } return r;
 }
 
 /* ---- Path, Polygon, Polyline: lines and Bezier curves -------------------------------------------- */

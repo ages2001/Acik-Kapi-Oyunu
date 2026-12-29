@@ -13,6 +13,7 @@ RexFlsThreadEnd                          rex_FlsThreadEnd
 RexThreadWrap                            rex_ThreadWrap
 RexCName                                 rex_CName
 RexPngBGRA                               rex_PngBGRA
+RexD2dBits                               rex_RexD2dBits
 # origin: kernel32 ----------------------------------------------------------
 InitializeCriticalSectionAndSpinCount    rex_InitializeCriticalSectionAndSpinCount
 TryEnterCriticalSection                  rex_TryEnterCriticalSection

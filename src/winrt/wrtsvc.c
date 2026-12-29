@@ -65,11 +65,21 @@ RAW(dv_access)                                               /* DeviceAccessInfo
     o->bag = 1; wrt_put_i(o, "CurrentStatus", 3);
     return wo_out(o, (void *)*p);
 }
+RAW(is_none)                                                 /* asked for what there is none of: no list items, no object, "no" */
+{
+    WT t, r; int k = out_at(h, &t); DWORD *p; const MIF *i; DWORD z[2]; HRESULT hr; WO *l = NULL; if (h->op == 'a' || h->op == 'r' || k < 0) return WRT_PASS; p = slot(h, a, k); if (!*p) return E_POINTER; memset(z, 0, sizeof z);
+    if (t.code != 'o') { memset((void *)*p, 0, t.size); return S_OK; } if (wm_ty[t.type].name) return WRT_PASS; i = wm_if + wm_ty[t.type].num; if (i->kind != 3) return WRT_PASS;
+    r = wm_argtype(i, 0); if (r.code == 'o' && !wm_ty[r.type].name) { if ((l = wv_newi(wm_if + wm_ty[r.type].num)) == NULL) return E_OUTOFMEMORY; z[0] = (DWORD)wo_def(l); } hr = wa_readyx(i, NULL, S_OK, z, (void *)*p); if (l) wo_rel(l); return hr;
+}
+static const WM M_NONE[] = { { "Exists", (void *)is_none }, { "FindAllAsync", (void *)is_none }, { "FindAllForApplicationAsync", (void *)is_none }, { "FindAllForPackageAsync", (void *)is_none }, { "FindUriSchemeHandlersAsync", (void *)is_none }, { "FindFileHandlersAsync", (void *)is_none }, { "FindAccountProviderAsync", (void *)is_none }, { NULL, NULL } };          /* tiles on Start, programs for an address, providers of accounts */
+RAW(no_alarm) { WT t; int k = out_at(h, &t), v = 3; if (h->op == 'a' || h->op == 'r' || k != 0) return WRT_PASS; if (!a[1]) return E_POINTER; if (t.code == 'o') return wa_readyx(wm_if + wm_ty[t.type].num, NULL, S_OK, &v, (void *)a[1]); *(int *)a[1] = v; return S_OK; }          /* AlarmAccessStatus.Denied: nothing here wakes a closed program */
+static const WM M_ALM[] = { { "*", (void *)no_alarm }, { NULL, NULL } };
 static const WM M_ADV[] = { { "get_AdvertisingId", (void *)no_text }, { NULL, NULL } };
 static const WM M_DES[] = { { "*", (void *)no_bool }, { NULL, NULL } };
 static const WM M_DEV[] = { { "*", (void *)dv_access }, { NULL, NULL } };
 
 const WI wrt_i_svc[] = {
+    { "Windows.UI.StartScreen.ISecondaryTileStatics*", M_NONE, 1 }, { "Windows.System.ILauncherStatics2", M_NONE, 1 }, { "Windows.Security.Authentication.Web.Core.IWebAuthenticationCoreManagerStatics*", M_NONE, 1 }, { "Windows.ApplicationModel.Background.IAlarmApplicationManagerStatics", M_ALM, 1 },
     { STO "ICurrentApp", M_APP, 1 }, { STO "ICurrentApp*", M_NO, 1 }, { OID "IOnlineIdServiceTicketRequestFactory", M_OIF, 1 }, { OID "IOnlineIdAuthenticator", M_OIA, 1 },
     { "Windows.System.UserProfile.IAdvertisingManagerStatics", M_ADV, 1 }, { "Windows.ApplicationModel.IDesignModeStatics*", M_DES, 1 }, { "Windows.Devices.Enumeration.IDeviceAccessInformationStatics", M_DEV, 1 }, { NULL, NULL, 0 } };
 const WC wrt_c_svc[] = { { OID "OnlineIdAuthenticator", NULL, 1 }, { NULL, NULL, 0 } };

@@ -219,6 +219,7 @@ HRESULT rexsh_d2_block(void *fac, const void *d, void *trp, void **out); HRESULT
 static HRESULT WINAPI f_block(FF *f, void *d, void *t, void **o) { return rexsh_d2_block(f, d, t, o); }
 static HRESULT WINAPI f_hwnd(FF *f, void *p, void *h, void **o) { return rexsh_d2_hwnd(f, p, (const DWORD *)h, o); }
 static HRESULT WINAPI f_dc(FF *f, void *p, void **o) { return rexsh_d2_dc(f, p, o); }
+HRESULT rexsh_d2_dxgi(void *fac, IUnknown *surf, const void *prop, void **o); static HRESULT WINAPI f_dxgi(FF *f, IUnknown *s, void *p, void **o) { return rexsh_d2_dxgi(f, s, p, o); }
 HRESULT rexsh_d2_device(void *fac, IUnknown *dxgi, void **o); HRESULT rexsh_d2_block1(void *fac, const void *d, void *trp, void **out);          /* shimapi428.c */
 static HRESULT WINAPI f_dev(FF *f, IUnknown *d, void **o) { return rexsh_d2_device(f, d, o); }
 static HRESULT WINAPI f_dev1(FF *f, IUnknown *d, void **o) { return rexsh_d2_device(f, d, o); }
@@ -229,7 +230,7 @@ static HRESULT WINAPI f_unreg(FF *f, const GUID *a) { (void)f; (void)a; return (
 static HRESULT WINAPI f_effs(FF *f, GUID *a, UINT n, UINT *back, UINT *all) { (void)f; (void)a; (void)n; if (back) *back = 0; if (all) *all = 0; return S_OK; }
 static HRESULT WINAPI f_eff(FF *f, const GUID *a, void **o) { (void)f; (void)a; if (o) *o = NULL; return (HRESULT)0x88990028L; }
 static void *const V_FF[] = { (void *)f_qi, (void *)f_add, (void *)f_rel, (void *)f_metrics, (void *)f_dpi, (void *)f_rect, (void *)f_round, (void *)f_ell, (void *)f_group, (void *)f_tran, (void *)f_path, (void *)f_stroke,
-    (void *)f_block /* CreateDrawingStateBlock */, (void *)f_no3 /* CreateWicBitmapRenderTarget */, (void *)f_hwnd /* CreateHwndRenderTarget */, (void *)f_no3 /* CreateDxgiSurfaceRenderTarget */, (void *)f_dc /* CreateDCRenderTarget */,
+    (void *)f_block /* CreateDrawingStateBlock */, (void *)f_no3 /* CreateWicBitmapRenderTarget */, (void *)f_hwnd /* CreateHwndRenderTarget */, (void *)f_dxgi /* CreateDxgiSurfaceRenderTarget */, (void *)f_dc /* CreateDCRenderTarget */,
     (void *)f_dev, (void *)f_stroke1, (void *)f_path, (void *)f_block1, (void *)f_no2 /* CreateGdiMetafile */, (void *)f_no5, (void *)f_no5, (void *)f_unreg, (void *)f_effs, (void *)f_eff, (void *)f_dev1 };          /* ID2D1Factory1, ID2D1Factory2 */
 REXAPI HRESULT WINAPI rex_D2D1CreateFactory(int type, REFIID iid, const void *opt, void **out)
 {
