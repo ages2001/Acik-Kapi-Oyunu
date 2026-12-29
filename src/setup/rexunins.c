@@ -441,7 +441,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* RetroExtender itself: the time zones it put into the registry (REXSETUP, time_zones) */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXSHIM.DLL")) {
         int j; HMODULE m = NULL; int (WINAPI *f)(int);
-        for (j=0;j<nf;j++) if (!lstrcmpiA(rex_basename(files[j]), "REXLDR.EXE")) { m = LoadLibraryA(files[i]); break; }
+        for (j=0;j<nf;j++) if (!lstrcmpiA(rex_basename(files[j]), "REXLDR.EXE")) {
+            m = LoadLibraryExA(files[i], NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);      /* (this program may run in another folder, and what REXSHIM needs lies beside it: from_temp) */
+            break;
+        }
         f = m ? (int (WINAPI *)(int))GetProcAddress(m, "RexTimeZones") : NULL;
         if (f) f(2);
         if (m) FreeLibrary(m);
