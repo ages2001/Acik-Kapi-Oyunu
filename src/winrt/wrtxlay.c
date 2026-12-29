@@ -562,40 +562,63 @@ static void rounded(HDC dc, const RECT *r, const float *cr, const float *bt, int
     corner(dc, r->left, r->top, 1, 1, c[0], MAXF(bt[0], bt[1]), hf, f, hb, b, back); corner(dc, r->right - 1, r->top, -1, 1, c[1], MAXF(bt[2], bt[1]), hf, f, hb, b, back);
     corner(dc, r->right - 1, r->bottom - 1, -1, -1, c[2], MAXF(bt[2], bt[3]), hf, f, hb, b, back); corner(dc, r->left, r->bottom - 1, 1, -1, c[3], MAXF(bt[0], bt[3]), hf, f, hb, b, back);
 }
+static HBRUSH plain(HDC dc, const GEO *g, const float *m, HBRUSH b)        /* with 16 colours a mixed one is a pattern of dots: a line two or three wide shall be of one colour */
+{
+    LOGBRUSH l; float w, h; if (!b || GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) > 4 || !GetObjectA(b, sizeof l, &l) || l.lbStyle != BS_SOLID) return NULL;
+    w = (float)fabs(m[0]) * (g->x1 - g->x0) + (float)fabs(m[2]) * (g->y1 - g->y0); h = (float)fabs(m[1]) * (g->x1 - g->x0) + (float)fabs(m[3]) * (g->y1 - g->y0); if (w > 24 && h > 24) return NULL; return CreateSolidBrush(GetNearestColor(dc, l.lbColor));
+}
+/* where there are colours enough the edges are smooth: the shape four times as large in black and white, and what is covered of each pixel (wrttext.c) */
+typedef struct { const GEO *g; float m[6], w; int wind; } SHP;
+static void trace(HDC dc, const GEO *g, const float *m)
+{
+    int i; POINT q[3]; BeginPath(dc);
+#define GX(i) ((int)floor(g->p[2 * (i)] * m[0] + g->p[2 * (i) + 1] * m[2] + m[4] + 0.5f))
+#define GY(i) ((int)floor(g->p[2 * (i)] * m[1] + g->p[2 * (i) + 1] * m[3] + m[5] + 0.5f))
+    for (i = 0; i < g->n; i++) { int k = g->t[i] & 7; if (k == 0) MoveToEx(dc, GX(i), GY(i), NULL); else if (k == 1) LineTo(dc, GX(i), GY(i)); else if (i + 2 < g->n) { int n; for (n = 0; n < 3; n++) { q[n].x = GX(i + n); q[n].y = GY(i + n); } PolyBezierTo(dc, q, 3); i += 2; } if (g->t[i] & 8) CloseFigure(dc); }
+    EndPath(dc);
+}
+static void s_fill(HDC dc, void *v) { SHP *s = (SHP *)v; HGDIOBJ o = SelectObject(dc, GetStockObject(BLACK_BRUSH)); trace(dc, s->g, s->m); SetPolyFillMode(dc, s->wind ? WINDING : ALTERNATE); FillPath(dc); SelectObject(dc, o); }
+static void s_line(HDC dc, void *v) { SHP *s = (SHP *)v; int w = (int)(s->w * 4 + 0.5f); HPEN p = CreatePen(PS_SOLID, w > 1 ? w : 1, 0); HGDIOBJ o = SelectObject(dc, p); trace(dc, s->g, s->m); StrokePath(dc); SelectObject(dc, o); DeleteObject(p); }
+float xg_pen;                                                /* how wide the pen really is (a GDI pen has whole pixels); 0: as it says */
+static int smooth(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind)
+{
+    SHP s; LOGBRUSH l; LOGPEN n; RECT c; float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f; int i, X, Y, W, H, r = 1; COLORREF was; if (!tx_soft() || !g->n) return 0;
+    if (b && (!GetObjectA(b, sizeof l, &l) || l.lbStyle != BS_SOLID)) return 0; if (p && !GetObjectA(p, sizeof n, &n)) return 0; s.w = p ? (xg_pen > 0 ? xg_pen : (float)(n.lopnWidth.x > 1 ? n.lopnWidth.x : 1)) : 0;
+    for (i = 0; i < g->n; i++) { float x = g->p[2 * i] * m[0] + g->p[2 * i + 1] * m[2] + m[4], y = g->p[2 * i] * m[1] + g->p[2 * i + 1] * m[3] + m[5]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    x0 -= s.w + 1; y0 -= s.w + 1; x1 += s.w + 1; y1 += s.w + 1; if (GetClipBox(dc, &c) != ERROR) { if (x0 < c.left - 1) x0 = (float)c.left - 1; if (y0 < c.top - 1) y0 = (float)c.top - 1; if (x1 > c.right + 1) x1 = (float)c.right + 1; if (y1 > c.bottom + 1) y1 = (float)c.bottom + 1; }
+    X = (int)floor(x0); Y = (int)floor(y0); W = (int)ceil(x1) - X; H = (int)ceil(y1) - Y; if (W <= 0 || H <= 0) return 1;
+    s.g = g; s.wind = wind; for (i = 0; i < 6; i++) s.m[i] = m[i] * 4; s.m[4] = (m[4] - X) * 4 - 0.5f; s.m[5] = (m[5] - Y) * 4 - 0.5f; was = GetTextColor(dc);
+    if (b) { SetTextColor(dc, l.lbColor); r = tx_draw(dc, X, Y, W, H, s_fill, &s); } if (p && r) { SetTextColor(dc, n.lopnColor); r = tx_draw(dc, X, Y, W, H, s_line, &s); } SetTextColor(dc, was); return r;
+}
+void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind)        /* m: x' = x m0 + y m2 + m4, y' = x m1 + y m3 + m5 */
+{
+    HGDIOBJ ob, op; HBRUSH b2; if ((b || p) && smooth(dc, g, m, b, p, wind)) return; b2 = plain(dc, g, m, b); if (b2) b = b2;
+    if (!g->n || (!b && !p)) { if (b2) DeleteObject(b2); return; } trace(dc, g, m); ob = SelectObject(dc, b ? (HGDIOBJ)b : GetStockObject(NULL_BRUSH)); op = SelectObject(dc, p ? (HGDIOBJ)p : GetStockObject(NULL_PEN)); SetPolyFillMode(dc, wind ? WINDING : ALTERNATE);
+    if (b && p) StrokeAndFillPath(dc); else if (b) FillPath(dc); else StrokePath(dc);
+    SelectObject(dc, ob); SelectObject(dc, op); if (b2) DeleteObject(b2);
+}
 static void shape(HDC dc, XE *e, const RECT *r, COLORREF under)
 {
     DWORD c; HBRUSH b = NULL, ob; HPEN p = NULL, op; double t = xe_d(e, "StrokeThickness", 1) * g_z;
     if (e->type == ET_RECT && xe_d(e, "RadiusX", 0) * g_z >= 1 && !wrt_get_o(e->o, "Stroke")) { float cr[4], no[4]; int i; for (i = 0; i < 4; i++) { cr[i] = (float)xe_d(e, "RadiusX", 0) * g_z; no[i] = 0; } if (colour_of(e, "Fill", &c) && c >> 24) rounded(dc, r, cr, no, 1, mix(c, under), 0, 0, under); return; }
     if (colour_of(e, "Fill", &c) && c >> 24) { under = mix(c, under); b = CreateSolidBrush(under); } if (colour_of(e, "Stroke", &c) && c >> 24 && t > 0) p = CreatePen(PS_INSIDEFRAME, (int)(t + 0.5), mix(c, under));
     if (!b && !p) return;
+    if (e->type == ET_ELLIPSE && tx_soft()) {
+        GEO g; float m[6], w = p ? (float)t / 2 : 0, x0 = r->left + w, y0 = r->top + w, x1 = r->right - w, y1 = r->bottom - w, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, kx = (x1 - x0) * 0.27614f, ky = (y1 - y0) * 0.27614f; memset(&g, 0, sizeof g); memset(m, 0, sizeof m); m[0] = m[3] = 1;
+        xg_add(&g, x0, cy, 0); xg_add(&g, x0, cy - ky, 2); xg_add(&g, cx - kx, y0, 2); xg_add(&g, cx, y0, 2); xg_add(&g, cx + kx, y0, 2); xg_add(&g, x1, cy - ky, 2); xg_add(&g, x1, cy, 2); xg_add(&g, x1, cy + ky, 2); xg_add(&g, cx + kx, y1, 2); xg_add(&g, cx, y1, 2); xg_add(&g, cx - kx, y1, 2); xg_add(&g, x0, cy + ky, 2); xg_add(&g, x0, cy, 2 | 8);
+        xg_pen = (float)t; xg_draw(dc, &g, m, b, p, 1); xg_pen = 0; xg_free(&g); if (b) DeleteObject(b); if (p) DeleteObject(p); return; }
     ob = SelectObject(dc, b ? b : GetStockObject(NULL_BRUSH)); op = SelectObject(dc, p ? p : GetStockObject(NULL_PEN));
     if (e->type == ET_ELLIPSE) Ellipse(dc, r->left, r->top, r->right + !p, r->bottom + !p);
     else if (e->type == ET_LINE) { MoveToEx(dc, r->left + (int)xe_d(e, "X1", 0), r->top + (int)xe_d(e, "Y1", 0), NULL); LineTo(dc, r->left + (int)xe_d(e, "X2", 0), r->top + (int)xe_d(e, "Y2", 0)); }
     else { int rx = (int)xe_d(e, "RadiusX", 0) * 2, ry = (int)xe_d(e, "RadiusY", 0) * 2; if (rx > 0 && ry > 0) RoundRect(dc, r->left, r->top, r->right + !p, r->bottom + !p, rx, ry); else Rectangle(dc, r->left, r->top, r->right + !p, r->bottom + !p); }
     SelectObject(dc, ob); SelectObject(dc, op); if (b) DeleteObject(b); if (p) DeleteObject(p);
 }
-static HBRUSH plain(HDC dc, const GEO *g, const float *m, HBRUSH b)        /* with 16 colours a mixed one is a pattern of dots: a line two or three wide shall be of one colour */
-{
-    LOGBRUSH l; float w, h; if (!b || GetDeviceCaps(dc, BITSPIXEL) * GetDeviceCaps(dc, PLANES) > 4 || !GetObjectA(b, sizeof l, &l) || l.lbStyle != BS_SOLID) return NULL;
-    w = (float)fabs(m[0]) * (g->x1 - g->x0) + (float)fabs(m[2]) * (g->y1 - g->y0); h = (float)fabs(m[1]) * (g->x1 - g->x0) + (float)fabs(m[3]) * (g->y1 - g->y0); if (w > 24 && h > 24) return NULL; return CreateSolidBrush(GetNearestColor(dc, l.lbColor));
-}
-void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind)        /* m: x' = x m0 + y m2 + m4, y' = x m1 + y m3 + m5 */
-{
-    int i; POINT q[3]; HGDIOBJ ob, op; HBRUSH b2 = plain(dc, g, m, b); if (b2) b = b2;
-#define GX(i) ((int)floor(g->p[2 * (i)] * m[0] + g->p[2 * (i) + 1] * m[2] + m[4] + 0.5f))
-#define GY(i) ((int)floor(g->p[2 * (i)] * m[1] + g->p[2 * (i) + 1] * m[3] + m[5] + 0.5f))
-    if (!g->n || (!b && !p)) { if (b2) DeleteObject(b2); return; } BeginPath(dc);
-    for (i = 0; i < g->n; i++) { int k = g->t[i] & 7; if (k == 0) MoveToEx(dc, GX(i), GY(i), NULL); else if (k == 1) LineTo(dc, GX(i), GY(i)); else if (i + 2 < g->n) { int n; for (n = 0; n < 3; n++) { q[n].x = GX(i + n); q[n].y = GY(i + n); } PolyBezierTo(dc, q, 3); i += 2; } if (g->t[i] & 8) CloseFigure(dc); }
-    EndPath(dc); ob = SelectObject(dc, b ? (HGDIOBJ)b : GetStockObject(NULL_BRUSH)); op = SelectObject(dc, p ? (HGDIOBJ)p : GetStockObject(NULL_PEN)); SetPolyFillMode(dc, wind ? WINDING : ALTERNATE);
-    if (b && p) StrokeAndFillPath(dc); else if (b) FillPath(dc); else StrokePath(dc);
-    SelectObject(dc, ob); SelectObject(dc, op); if (b2) DeleteObject(b2);
-}
 static void poly(HDC dc, XE *e, float x, float y, COLORREF under)
 {
     GEO g; float sx, sy, ox, oy, t = (float)xe_d(e, "StrokeThickness", 1); DWORD c; HBRUSH b = NULL; HPEN p = NULL; g_shape(e, &g); if (!g.n) return;
     if (colour_of(e, "Stroke", &c) && c >> 24 && t > 0) p = CreatePen(PS_SOLID, (int)(t + 0.5) > 1 ? (int)(t + 0.5) : 1, mix(c, under)); else t = 0; if (colour_of(e, "Fill", &c) && c >> 24) b = CreateSolidBrush(mix(c, under)); else if (wrt_get_i(e->o, "*ink", 0)) b = CreateSolidBrush(ink(e, under)); if (!b && !p) { xg_free(&g); return; }
     g_scale(e, &g, e->w - t, e->h - t, &sx, &sy, &ox, &oy); if (xe_i(e, "Stretch", 0)) { ox += t / 2; oy += t / 2; } sx *= g_z; sy *= g_z; ox = ox * g_z + x; oy = oy * g_z + y;
-    { float m[6]; m[0] = sx; m[3] = sy; m[1] = m[2] = 0; m[4] = ox; m[5] = oy; xg_draw(dc, &g, m, b, p, 0); }
+    { float m[6]; m[0] = sx; m[3] = sy; m[1] = m[2] = 0; m[4] = ox; m[5] = oy; xg_pen = t * g_z; xg_draw(dc, &g, m, b, p, 0); xg_pen = 0; }
     if (b) DeleteObject(b); if (p) DeleteObject(p); xg_free(&g);
 }
 static void image(HDC dc, XE *e, const RECT *r, COLORREF under)
@@ -669,7 +692,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    fill(w->mem, &c, RGB(255, 255, 255)); if (w->root) draw(w, w->mem, w->root, 0, 0, RGB(255, 255, 255)); { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
+    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */

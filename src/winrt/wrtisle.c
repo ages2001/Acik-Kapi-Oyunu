@@ -22,6 +22,9 @@ typedef struct { XE *pop; HWND h; HDC mem; HBITMAP bm, old; int bw, bh, x, y; } 
 typedef struct ISLE { struct ISLE *next; CVIEW *v; XW *w; WO *src; HWND parent; PW p[NPOP]; } ISLE;
 static ISLE *g_isle; static HHOOK g_hook; static int g_nopen;
 static ISLE *isle_of(XW *w) { ISLE *i; for (i = g_isle; i && i->w != w; i = i->next) ; return i; }
+/* what is seen where a page paints nothing: white, or the frame that the program's window has let into its client area (REXSHIM, shimapi429.c) */
+COLORREF isle_ground(XW *w)
+{ HWND h, p; DWORD g; if (!isle_of(w)) return RGB(255, 255, 255); for (h = w->v->h; (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) && (p = GetParent(h)) != NULL; h = p) ; g = (DWORD)GetPropA(h, "RXGLASS"); return g & 0x01000000UL ? (COLORREF)(g & 0xFFFFFFUL) : RGB(255, 255, 255); }
 static ISLE *isle_win(HWND h, int *k) { ISLE *i; int j; for (i = g_isle; i; i = i->next) for (j = 0; j < NPOP; j++) if (i->p[j].h && i->p[j].h == h) { *k = j; return i; } return NULL; }
 
 /* ---- the windows of popups --------------------------------------------------------------------------------------- */
