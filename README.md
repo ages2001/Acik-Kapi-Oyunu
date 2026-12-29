@@ -15,7 +15,7 @@ the program runs. **Files of Windows itself are not changed.**
 - **[STATUS.TXT](STATUS.TXT)** - what was seen working, known faults, what is missing
 - **[CHANGELOG.md](CHANGELOG.md)** - what changed
 
-> **This is a prerelease of 1.0.** Much works, much does not yet. Programs are
+> **This is 1.0-prerelease2, a prerelease of 1.0.** Much works, much does not yet. Programs are
 > listed as working only when they were seen working on that system.
 
 ## Quick start

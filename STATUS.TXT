@@ -1,7 +1,7 @@
-RetroExtender (REX) 1.0 - what is done, what is open, what is missing
+RetroExtender (REX) 1.0-prerelease2 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-29, 22:00.  1.0 is not released yet; this is the state
-of the work.  On top of 1.0-prerelease1 (24 December 2026).
+State of: 2026-12-29, 23:00.  1.0 is not released yet; this is its second
+prerelease.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
 logs).  It does not mean every function of the program.  Speed in QEMU
@@ -79,7 +79,7 @@ x64 programs on 32-bit Windows (REX64; docs/REX64.md has the tables)
   * On a processor without x64 an interpreter runs the same programs: seen on
     NT 3.1 and XP with 7-Zip and Notepad++; much slower.
 Everywhere
-  * NT 3.1, with this package: installing, a restart, programs, uninstalling
+  * NT 3.1, with this state: installing, a restart, 7-Zip's set-up, uninstalling
     and another restart. The folder, REXK.SYS and WINSIMD.SYS are gone, no
     file of Windows in SYSTEM32 is another one; the uninstaller asks whether
     Windows' own FAT driver comes back.
