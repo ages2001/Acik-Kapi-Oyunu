@@ -1511,9 +1511,13 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
             }
             for (ik = 0, k = keys; *k && ik < 160; k += lstrlenA(k) + 1, ik++) {
-                char s[MAX_PATH], d[MAX_PATH];
+                char s[MAX_PATH], d[MAX_PATH]; int own;
                 if (!as[ik][0]) continue;
-                rosrt_file(rdir, rini, k, s);
+                rosrt_file(rdir, rini, k, s); own = 0;
+                if (rex_stricmp(as[ik], k) && own_first(dir)) {              /* PROGRAM.LOC: the folder's own (Windows 2000's COMCTL32 beside its Explorer) */
+                    char p[MAX_PATH], q[MAX_PATH]; rex_path_join(dir, k, p, MAX_PATH); wsprintfA(q, "%s\\_REX\\%s", dir, k);
+                    if (GetFileAttributesA(q) != 0xFFFFFFFFUL && !has_rex_section(q)) { rex_strlcpy(s, q, MAX_PATH); own = 1; } else if (GetFileAttributesA(p) != 0xFFFFFFFFUL && !has_rex_section(p)) { rex_strlcpy(s, p, MAX_PATH); own = 1; }
+                }
                 rex_path_join(dir, as[ik], d, MAX_PATH);
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's
@@ -1532,7 +1536,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 {
                     char cf[MAX_PATH];
                     rexg_file(shown_name(d)); rexg_pos(ik, nk);
-                    store_name(s, instdir, dir, tier, cf);
+                    if (own) cf[0] = 0; else store_name(s, instdir, dir, tier, cf);
                     if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
                     else {
                         int ok = patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) == REXPE_OK;

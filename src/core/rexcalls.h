@@ -28,7 +28,7 @@ static DWORD __cdecl cl_in(DWORD i, DWORD *st)               /* st: the return a
     DWORD e = GetLastError(); CLS *s = cl_st(); const CLH *h = &g_clh[i]; char b[900], *o = b; int k;
     for (k = s ? s->n : 0; k > 0; k--) *o++ = '.';
     cl_name(h, o); o += lstrlenA(o); *o++ = '(';
-    for (k = 1; k <= 6; k++) { if (IsBadReadPtr(st + k, 4)) break; if (!cl_text(st[k], o)) wsprintfA(o, " %lX", st[k]); o += lstrlenA(o); }
+    for (k = 1; k <= 8; k++) { if (IsBadReadPtr(st + k, 4)) break; if (!cl_text(st[k], o)) wsprintfA(o, " %lX", st[k]); o += lstrlenA(o); }
     lstrcpyA(o, " ..."); if (lstrlenA(b) > 240) b[240] = 0; rexc_trace(b, "", 0, 0);
     if (s && s->n < 200) { s->s[s->n].ret = st[0]; s->s[s->n].at = (DWORD)st; s->s[s->n].i = i; s->n++; st[0] = (DWORD)g_clret; }
     SetLastError(e); return (DWORD)h->real;
