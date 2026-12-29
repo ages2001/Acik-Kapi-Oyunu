@@ -658,6 +658,7 @@ static void arg51(char *out, int cap, const char *a)
 {
     int k, q = 0, o = 0;
     for (k = 0; a[k]; k++) if (a[k] == ',' || a[k] == '(' || a[k] == ')' || a[k] == '[' || a[k] == ']') q = 1;
+    if (k && a[k - 1] == ' ') q = 1;                         /* (a long name cut behind a word: the blank belongs to it) */
     if (strchr(a, '"')) q = 0;
     if (q && o < cap - 1) out[o++] = '"';
     for (k = 0; a[k] && o < cap - 2; k++) out[o++] = a[k];
@@ -729,7 +730,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };
     WCHAR d[MAX_PATH], group[MAX_PATH], name[MAX_PATH]; const WCHAR *sub = NULL;
-    char g[MAX_PATH + 2], nm[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH * 2 + 32];
+    char g[MAX_PATH + 2], nm[MAX_PATH + 2], gr[MAX_PATH * 2], tmp[MAX_PATH * 2], c2[MAX_PATH * 2 + 32];
     int k, kind = -1; PMDDE dd; HWND fg;
     if (!file || is9x51() || GetProcAddress(GetModuleHandleA("SHELL32.DLL"), "SHGetDesktopFolder")) return;
     k = wlen51(file);
@@ -746,12 +747,13 @@ void rexsh_link_deleted_w(const WCHAR *file)
     wcpy51(name, file + k, MAX_PATH);
     k = wlen51(name);
     if (k > 4) name[k - 4] = 0;
-    w2a51(group, tmp, sizeof tmp); arg51(g, sizeof g, tmp);
-    w2a51(name, tmp, sizeof tmp); arg51(nm, sizeof nm, tmp);
+    w2a51(group, gr, sizeof gr); arg51(g, sizeof g, gr);
+    w2a51(name, tmp, sizeof tmp);
     fg = front51();
     if (pmdde_open(&dd)) {
         wsprintfA(c2, "[ShowGroup(%s,1)]", g);
         if (pmdde_exec(&dd, c2)) {
+            arg51(nm, sizeof nm, pmdde_stored(&dd, gr, tmp));
             wsprintfA(c2, "[DeleteItem(%s)]", nm);
             if (pmdde_exec(&dd, c2)) rexsh_trace("shell link: Program Manager item removed", c2, 0, 0);
         }
@@ -863,8 +865,9 @@ have_icon:
     }
     wsprintfA(v->c2, "[CreateGroup(%s)]", v->g); pmdde_exec(&dd, v->c2);
     wsprintfA(v->c2, "[ShowGroup(%s,1)]", v->g); pmdde_exec(&dd, v->c2);
-    wsprintfA(v->c2, "[ReplaceItem(%s)]", v->nm);
-    if (!pmdde_exec(&dd, v->c2)) { wsprintfA(v->c2, "[DeleteItem(%s)]", v->nm); for (r = 0; r < 8 && pmdde_exec(&dd, v->c2); r++) ; }
+    w2a51(v->group, v->tmp, sizeof v->tmp); w2a51(v->name, v->cmdraw, MAX_PATH); arg51(v->tgt, sizeof v->tgt, pmdde_stored(&dd, v->tmp, v->cmdraw));
+    wsprintfA(v->c2, "[ReplaceItem(%s)]", v->tgt);
+    if (!pmdde_exec(&dd, v->c2)) { wsprintfA(v->c2, "[DeleteItem(%s)]", v->tgt); for (r = 0; r < 8 && pmdde_exec(&dd, v->c2); r++) ; }
     wsprintfA(v->c2, "[AddItem(%s,%s,%s,%d,-1,-1,%s,0,%d)]", v->cmd, v->nm, v->icon, ix, v->wd,
               (o->show == SW_SHOWMINNOACTIVE || o->show == SW_SHOWMINIMIZED) ? 1 : 0);
     if (!pmdde_exec(&dd, v->c2)) rexsh_trace("shell link: Program Manager AddItem failed", v->c2, (DWORD)dd.answer, 0);
