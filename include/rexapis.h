@@ -43,7 +43,7 @@ static const char *const REX_SHIM_APIS[] = {
     "ImageList_Destroy",
     /* batch 12 (shimapi12.c) */
     "LoadIconMetric", "LoadIconWithScaleDown", "SHRestricted",
-    "GetLocaleInfoA", "CompareStringA", "LCMapStringA", "GetStringTypeExA", "GetStringTypeA",
+    "GetLocaleInfoA", "CompareStringA", "LCMapStringA", "GetStringTypeExA", "GetStringTypeA", "GetStringTypeW",
     "lstrcpynA", "IsDBCSLeadByteEx", "ConvertDefaultLocale", "GetUserDefaultUILanguage",
     "GetSystemDefaultUILanguage", "InterlockedExchangeAdd", "GetCPInfoExW", "GetNumberFormatW",
     "GetCompressedFileSizeW", "MoveFileWithProgressW", "FindFirstFileExA",

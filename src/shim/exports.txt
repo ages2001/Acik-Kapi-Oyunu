@@ -968,6 +968,7 @@ GetGlyphOutlineA                         rex_GetGlyphOutlineA
 InterlockedCompareExchange               rex_InterlockedCompareExchange
 EnumSystemLocalesA                       rex_EnumSystemLocalesA
 GetStringTypeExW                         rexn_GetStringTypeExW
+GetStringTypeW                           rex_GetStringTypeW
 GetBinaryTypeA                           rex_GetBinaryTypeA
 GetBinaryTypeW                           rex_GetBinaryTypeW
 IsTextUnicode                            rex_IsTextUnicode
