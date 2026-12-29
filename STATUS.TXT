@@ -1,6 +1,6 @@
 RetroExtender (REX) 1.0-prerelease2 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-30, 00:30.  1.0 is not released yet; this is its second
+State of: 2026-12-30, 02:00.  1.0 is not released yet; this is its second
 prerelease.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
@@ -222,15 +222,15 @@ C. KNOWN FAULTS
 ======================================================================
 
   * Windows 95 and 98: testers say Firefox starts once, and the second time
-    with an xul.dll error, until its folder is renamed.  NOT repaired and not
-    yet seen here (5 of 5 starts were right on 98 when the first Firefox had
-    really ended; a start while it is still ending does nothing, without a
-    word).  Needed: version, exact message, memory, REXTRACE.TXT.
-  * NT 3.51, reports of 29 December, in work: Google's newest Chrome set-up
-    ("version of Windows is not supported"; "not a valid Windows NT
-    application"); a program prepared on a full drive then misses REXSHIM.DLL;
-    2GIS (its set-up: "ODBC can't load the resource"; unpacked: it wants
-    HKEY_CURRENT_USER\Software\Classes); Firefox 10 without its pictures.
+    with an xul.dll error, until its folder is renamed.  One such fault is
+    repaired (98, Firefox 13, after an update of RetroExtender: seen 6 of 6
+    right).  Whether it was theirs is not known; 95 was not tested.
+  * NT 3.51: Google's newest Chrome set-up needs room on the system drive (it
+    unpacks and installs to C:\Program Files); its end was not seen yet.
+    Firefox 10 shows no pictures on its buttons.  2GIS: causes measured with
+    probes are repaired, the tester's two messages were not seen here.
+  * Firefox 115 on 98: a start while the last one is still ending does
+    nothing, without a word.
   * Windows 2000 SP4: the 32-bit Firefox 153.10 made by e3k does not start.
   * 32-bit Firefox runs with its sandbox off.
   * Java 8's set-up on 98 takes everything back at its end (it needs folder

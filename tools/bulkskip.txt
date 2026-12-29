@@ -3408,8 +3408,6 @@ oleaut32.dll   LPSAFEARRAY_UserSize                         int-like result, no 
 oleaut32.dll   OACleanup                                    no prototype in the headers
 oleaut32.dll   OACreateTypeLib2                             no prototype in the headers
 oleaut32.dll   OaBuildVersion                               int-like result, no uniform convention
-oleaut32.dll   OaEnablePerUserTLibRegistration              no prototype in the headers
-oleaut32.dll   RegisterTypeLibForUser                       no prototype in the headers
 oleaut32.dll   SafeArrayCopyData                            must work (not stubbed)
 oleaut32.dll   SafeArrayCreateEx                            must work (not stubbed)
 oleaut32.dll   SafeArrayCreateVectorEx                      must work (not stubbed)
@@ -3418,7 +3416,6 @@ oleaut32.dll   SafeArrayGetRecordInfo                       must work (not stubb
 oleaut32.dll   SafeArraySetIID                              must work (not stubbed)
 oleaut32.dll   SafeArraySetRecordInfo                       must work (not stubbed)
 oleaut32.dll   SetVarConversionLocaleSetting                no prototype in the headers
-oleaut32.dll   UnRegisterTypeLibForUser                     no prototype in the headers
 oleaut32.dll   UserBSTR_free_inst                           no prototype in the headers
 oleaut32.dll   UserBSTR_free_local                          no prototype in the headers
 oleaut32.dll   UserBSTR_from_local                          no prototype in the headers

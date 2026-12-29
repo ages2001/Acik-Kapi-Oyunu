@@ -5857,6 +5857,10 @@ EtwGetTraceEnableFlags                   rex_GetTraceEnableFlags
 EtwLogTraceEvent                         rex_TraceEvent
 EtwTraceMessage                          rex_TraceMessage
 EtwTraceMessageVa                        rex_TraceMessageVa
+# shimapi494.c: type libraries of one user
+RegisterTypeLibForUser                   rex_RegisterTypeLibForUser
+UnRegisterTypeLibForUser                 rex_UnRegisterTypeLibForUser
+OaEnablePerUserTLibRegistration          rex_OaEnablePerUserTLibRegistration
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

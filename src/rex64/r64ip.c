@@ -11,7 +11,7 @@ extern HMODULE r64_shim(void);
 /* IPHLPAPI.DLL's function; RetroExtender's own (REXSHIM: the layout of Vista on every Windows, or what an old one has not) */
 static void *ip(const char *n, int ours)
 {
-    static HMODULE h; static int t; void *p = 0; if (!t) { UINT m = SetErrorMode(1); h = LoadLibraryA("IPHLPAPI.DLL"); SetErrorMode(m); t = 1; }
+    static HMODULE h; static int t; void *p = 0; if (!t) { UINT m = SetErrorMode(1); h = r64_lib("IPHLPAPI.DLL"); SetErrorMode(m); t = 1; }
     if (ours && r64_shim()) p = (void*)GetProcAddress(r64_shim(), n); if (!p && h) p = (void*)GetProcAddress(h, n); if (!p && r64_shim()) p = (void*)GetProcAddress(r64_shim(), n); if (!p) trace("IPHLPAPI.DLL!%s: not there on this Windows", n); return p;
 }
 #define P32(p) (*(u32*)(p))

@@ -117,6 +117,39 @@ void *own_proc(HMODULE h, const char *n)
     while (lo < hi) { u32 m = (lo + hi) / 2; const char *x = (char*)b + names[m], *y = n; while (*x && *x == *y) { x++; y++; } if (*(u8*)x == *(u8*)y) { u32 r = fn[ord[m]]; return r >= d && r < d + z ? 0 : b + r; } if (*(u8*)x < *(u8*)y) lo = m + 1; else hi = m; }
     return 0;                                                    /* (not there, or in another DLL: GetProcAddress) */
 }
+/* A DLL from RetroExtender's folder.  What it imports by name Windows looks for beside REX64.EXE, in the current directory, in the system's folder and in
+ * PATH - not beside the DLL: NT 3.1 took an IMAGEHLP.DLL of 1993 for REXNET.DLL's, and said so in a box.  So those that lie beside it are loaded
+ * first, each after its own, by their full paths; a name that is loaded already is not looked for again. */
+static void beside(const char *f, int deep)
+{
+    static char was[32][32]; static int nwas; HANDLE h, s; u8 *b, *o, *e; u32 r, i, k, n, size; char p[MAX_PATH]; const char *nm;
+    if (deep > 8 || (h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
+    size = GetFileSize(h, 0); s = CreateFileMappingA(h, 0, PAGE_READONLY, 0, 0, 0); b = s ? MapViewOfFile(s, FILE_MAP_READ, 0, 0, 0) : 0; if (s) CloseHandle(s); CloseHandle(h); if (!b) return;
+    if (size > 0x400 && *(u16*)b == 0x5A4D && (i = *(u32*)(b + 0x3C)) < size - 0x200 && *(u32*)(b + i) == 0x4550 && *(u16*)(b + i + 24) == 0x10B) {
+        o = b + i + 24; n = *(u16*)(b + i + 6); e = o + *(u16*)(b + i + 20);
+#define AT(rva) for (k = 0, r = 0; k < n && !r; k++) { u32 *q = (u32*)(e + 40 * k); if ((rva) >= q[3] && (rva) - q[3] < q[4]) r = (rva) - q[3] + q[5]; } if (r > size - 64) r = 0
+        i = *(u32*)(o + 96 + 8); if (i) { AT(i); i = r; }
+        for (; i && i < size - 64 && *(u32*)(b + i + 12); i += 20) {
+            int j; AT(*(u32*)(b + i + 12)); if (!r) break; nm = (char*)b + r; if (xlen(nm) > 31 || GetModuleHandleA(nm)) continue;
+            for (j = 0; j < nwas && xicmp(was[j], nm); j++) ; if (j < nwas || nwas == 32) continue; lstrcpyA(was[nwas++], nm);
+            fmt(p, MAX_PATH, "%s%s", r64_rex, nm); if (GetFileAttributesA(p) == 0xffffffff) continue;
+            beside(p, deep + 1); if (!LoadLibraryA(p)) trace("%s is not loaded (error %d)", p, GetLastError());
+        }
+#undef AT
+    }
+    UnmapViewOfFile(b);
+}
+HMODULE r64_rexlib(const char *name)
+{
+    static LONG busy; char p[MAX_PATH]; UINT m; HMODULE h = 0; fmt(p, MAX_PATH, "%s%s", r64_rex, name); if (GetFileAttributesA(p) == 0xffffffff) return 0;
+    m = SetErrorMode(1); SetErrorMode(m | 1); while (InterlockedExchange(&busy, 1)) Sleep(1); beside(p, 0); InterlockedExchange(&busy, 0); h = LoadLibraryA(p); if (!h) trace("%s is not loaded (error %d)", p, GetLastError()); SetErrorMode(m); return h;
+}
+/* Windows' own DLL, or else the one RetroExtender has; never one that lies in the current directory or in PATH by chance */
+HMODULE r64_lib(const char *name)
+{
+    char p[MAX_PATH]; u32 k; UINT m; HMODULE h = GetModuleHandleA(name); if (h) return h; k = GetSystemDirectoryA(p, MAX_PATH - 40); if (k && p[k - 1] != '\\') p[k++] = '\\'; lstrcpyA(p + k, name);
+    if (GetFileAttributesA(p) != 0xffffffff) { m = SetErrorMode(1); SetErrorMode(m | 1); h = LoadLibraryA(p); SetErrorMode(m); } return h ? h : r64_rexlib(name);
+}
 /* this Windows' version.  Not by the import: a program prepared by RetroExtender that starts this one brings REXCORE along, and that says 6.1 or 10 */
 u32 r64_ver(void) { static u32 v; DWORD (WINAPI *p)(void); if (!v) { p = own_proc(GetModuleHandleA("KERNEL32.DLL"), "GetVersion"); v = p ? p() : GetVersion(); } return v; }
 int api_there(API *a)
@@ -127,18 +160,18 @@ int api_there(API *a)
     if (*a->sig == '!') { a->proc = (void*)1; return 0; }
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
     if (!xicmp(f, "WINSPOOL.DLL")) lstrcpyA(f, "WINSPOOL.DRV"), n = 12;      /* (its 32-bit name) */
-    { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
+    { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) { UINT m = SetErrorMode(1); SetErrorMode(m | 1); h = LoadLibraryA(p); SetErrorMode(m); } }       /* Windows' own only */
     if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (!a->proc && xlen(a->name) < 60) { char x[66]; fmt(x, 66, "rex_%s", a->name); a->proc = (void*)GetProcAddress(shim(), x); }       /* (some have only the name that 32-bit programs are led to) */
         if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
     if (r64_uni && !a->proc) { a->proc = (void*)GetProcAddress(r64_uni, a->name); if (!a->proc && h) { void *q = (void*)GetProcAddress(h, a->name); if (q && r64_stub9(a->name, q)) h = 0; } }        /* Windows 9x: the W functions, and those that are there in name only */
     if (h && !a->proc && (r64_ver() & 0xff) >= 5) a->proc = own_proc(h, a->name);
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
-        char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_rex); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);
-        if (!a->proc && (n = LoadLibraryA("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }
-    if (!a->proc && !xcmp(a->name, "K32", 3)) { UINT m = SetErrorMode(1); HMODULE ps = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); if (ps) a->proc = (void*)GetProcAddress(ps, a->name + 3); }       /* before Windows 7 they are PSAPI's */
+        HMODULE n; if ((n = r64_rexlib("REXNET.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name);
+        if (!a->proc && (n = r64_lib("WSOCK32.DLL")) != 0) a->proc = (void*)GetProcAddress(n, a->name); }
+    if (!a->proc && !xcmp(a->name, "K32", 3)) { HMODULE ps = r64_lib("PSAPI.DLL"); if (ps) a->proc = (void*)GetProcAddress(ps, a->name + 3); }       /* before Windows 7 they are PSAPI's */
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
-    if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */
+    if (!a->proc && !h) { if ((h = r64_lib(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); }                /* one RetroExtender has */
     if (!a->proc && !xcmp(a->name, "Reg", 3) && (h = LoadLibraryA("ADVAPI32.DLL")) != 0) a->proc = (void*)GetProcAddress(h, a->name);        /* before Windows 7 KERNEL32 has none of them */
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
     if (r64_trace) { MEMORY_BASIC_INFORMATION m; char p[MAX_PATH]; u32 k; if (VirtualQuery(a->proc, &m, sizeof m) && GetModuleFileNameA(m.AllocationBase, p, MAX_PATH)) { for (k = xlen(p); k && p[k - 1] != '\\'; k--) ; if ((p[k] | 32) == 'r') trace("%s!%s is %s's", f, a->name, p + k); } }
