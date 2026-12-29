@@ -74,7 +74,7 @@ no: LeaveCriticalSection(&r64_cs); xfree(b); return 0;
    its JavaScript engine commits for code first, to be read and run only, then the same pages for writing, and fell writing there). */
 static void *commit(void *at, u32 n, u32 ty, u32 pr)
 {
-    static int old; void *p = VirtualAlloc(at, n, ty, pr); MEMORY_BASIC_INFORMATION m; u32 a, e; DWORD o; if (!old) old = (GetVersion() & 0xff) < 5 ? 1 : 2;
+    static int old; void *p = VirtualAlloc(at, n, ty, pr); MEMORY_BASIC_INFORMATION m; u32 a, e; DWORD o; if (!old) old = (r64_ver() & 0xff) < 5 ? 1 : 2;
     if (!p || old == 2 || (ty & MEM_RESERVE) || !(ty & MEM_COMMIT)) return p;
     for (a = (u32)at & ~0xfffu, e = (u32)at + n; a < e && VirtualQuery((void*)a, &m, sizeof m); a = (u32)m.BaseAddress + m.RegionSize) if (m.State == MEM_COMMIT && m.Protect != pr) VirtualProtect((void*)a, (e < (u32)m.BaseAddress + m.RegionSize ? e : (u32)m.BaseAddress + m.RegionSize) - a, pr, &o);
     return p;
@@ -222,7 +222,7 @@ SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = 
 HMODULE r64_shim(void);
 void *r64_io(const char *n, void *own)
 {
-    static int ours = -1; void *p; if (ours < 0) ours = (GetVersion() >> 31) || !own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateIoCompletionPort");
+    static int ours = -1; void *p; if (ours < 0) ours = (r64_ver() >> 31) || !own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateIoCompletionPort");
     p = ours && r64_shim() ? (void*)GetProcAddress(r64_shim(), n) : 0; return p ? p : own;
 }
 #define VIA(n) static __typeof__(n) *f; if (!f) f = r64_io(#n, n)

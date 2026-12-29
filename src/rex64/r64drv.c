@@ -146,7 +146,7 @@ int drv_service(int what)
             if (GetFileAttributesA(dst) == 0xffffffff || !mv || !CopyFileA(src, nw, FALSE) || !mv(nw, dst, MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT)) trace("REX64.SYS: not copied to %s (error %d)", dst, e);
         }
     }
-    if ((u8)GetVersion() < 4) { int n = rexfr_to_disk(dst); if (n) trace("REX64.SYS: the disk had something older than the cache (%d)", n); }      /* (NT 3.1 made the driver's image from the disk before the cache was written: STOP 1E in its first instruction, twelve sectors of zeros) */
+    if ((u8)r64_ver() < 4) { int n = rexfr_to_disk(dst); if (n) trace("REX64.SYS: the disk had something older than the cache (%d)", n); }      /* (NT 3.1 made the driver's image from the disk before the cache was written: STOP 1E in its first instruction, twelve sectors of zeros) */
     if (!s) s = mk(m, "REX64", "RetroExtender: x64 programs", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, dst, 0, 0, 0, 0, 0);      /* (a plain path: the service manager makes the kernel's name of it) */
     else if (cf) cf(s, SERVICE_NO_CHANGE, SERVICE_DEMAND_START, SERVICE_NO_CHANGE, dst, 0, 0, 0, 0, 0, 0);       /* (one of an older REX64, beside REX64.EXE) */
     if (!s && GetLastError() == ERROR_SERVICE_EXISTS) { int i; for (i = 0; !s && i < 50; i++) { s = os(m, "REX64", SERVICE_ALL_ACCESS); if (!s) { if (GetLastError() != ERROR_SERVICE_DOES_NOT_EXIST) break; Sleep(20); } } }       /* a second x64 program, started in the same moment, made it */
@@ -247,7 +247,7 @@ back:
 /* a DLL of ours that Windows will not load, or loads with holes: its image was made before the file was on the disk (rexfresh.h) */
 void r64_fresh(const char *f)
 {
-    char t[MAX_PATH], a[MAX_PATH]; if ((u8)GetVersion() >= 4 || (GetVersion() >> 31)) return;
+    char t[MAX_PATH], a[MAX_PATH]; if ((u8)r64_ver() >= 4 || (r64_ver() >> 31)) return;
     if (rexfr_to_disk(f)) { trace("%s: the disk had something older than the cache", f); return; }
     fmt(t, MAX_PATH, "%s", f); lstrcpyA(t + lstrlenA(t) - 3, "$$1"); fmt(a, MAX_PATH, "%s", f); lstrcpyA(a + lstrlenA(a) - 3, "$$2"); trace("%s: a fresh copy takes its place: %d", f, rexfr_renew(f, t, a));
 }

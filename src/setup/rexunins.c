@@ -464,6 +464,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         for (j = 0; j < (int)(sizeof sub / sizeof sub[0]); j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2, 0); }
         rex_path_join(d, "CD", s2, MAX_PATH); drop_copies(s2, 1);
         rex_path_join(d, "REXPREP.TXT", s2, MAX_PATH); DeleteFileA(s2);
+        if (GetVersion() & 0x80000000UL) {                 /* the resources of x64 programs that did not come to their end (src/rex64/r64ldr.c) */
+            WIN32_FIND_DATAA t; HANDLE h; DWORD n = GetTempPathA(MAX_PATH, d);
+            if (n && n < MAX_PATH - 14) { lstrcpyA(d + n, "R64*.TMP"); h = FindFirstFileA(d, &t); if (h != INVALID_HANDLE_VALUE) { do { lstrcpyA(d + n, t.cFileName); DeleteFileA(d); } while (FindNextFileA(h, &t)); FindClose(h); } }
+        }
     }
 
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) { kernel_layer(silent); break; }

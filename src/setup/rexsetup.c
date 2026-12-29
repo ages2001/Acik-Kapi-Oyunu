@@ -397,6 +397,15 @@ static void copy_file(const char *s, const char *d)
         SetFileAttributesA(d, a ? a : FILE_ATTRIBUTE_NORMAL);
     }
 }
+/* x64 programs on Windows 95, 98 and ME: the interpreter only.  The driver of Windows NT stays away, the host for x64 drivers, and OpenGL
+ * (46 MB, which the interpreter would draw with for minutes) */
+static int not_9x(const char *dir, const char *name)
+{
+    static const char *const no[] = { "REX64.SYS", "REX64DRV.EXE", "OPENGL32.DLL", "REXGAL3.DLL", "REXGLA.DLL" }; int i; const char *d = rex_basename(dir);
+    if (rex_stricmp(d, "REX64") && rex_stricmp(d, "SYSTEM64")) return 0;
+    for (i = 0; i < 5; i++) if (!rex_stricmp(name, no[i])) return 1;
+    return 0;
+}
 static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
 {
     char pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
@@ -409,7 +418,7 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
         if (g_cancel) break;
         if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
         if (!inplace && g_tier != REX_TIER_NT31 && rex_stricmp(fd.cFileName, "FATWIN") == 0) continue;   /* (Windows NT 3.1's only) */
-        if (!inplace && g_tier == REX_TIER_WIN9X && rex_stricmp(fd.cFileName, "REX64") == 0) continue;   /* (x64 programs: Windows NT only) */
+        if (!inplace && g_tier == REX_TIER_WIN9X && not_9x(srcdir, fd.cFileName)) continue;
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {

@@ -20,7 +20,7 @@ typedef struct { u16 n, max; WCHAR *p; } US32;
 typedef struct { u32 len; HANDLE root; US32 *name; u32 attr; void *sd, *qos; } OA32;
 static void *nt(const char *n) { void *p = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), n); if (!p) trace("NTDLL.DLL!%s: not there on this Windows", n); return p; }
 #define NT(f, name, ...) LONG (WINAPI *f)(__VA_ARGS__) = nt(name); if (!f) { RETS(NOTIMPL); return; }
-static HANDLE hd(u32 h) { return h < 0xfffffffeu || !(GetVersion() >> 31) ? (HANDLE)h : h == 0xffffffffu ? GetCurrentProcess() : GetCurrentThread(); }
+static HANDLE hd(u32 h) { return h < 0xfffffffeu || !(r64_ver() >> 31) ? (HANDLE)h : h == 0xffffffffu ? GetCurrentProcess() : GetCurrentThread(); }
 #define HD(i) hd(A32(i))                                        /* (-1, -2: this process, this thread; Windows 9x has other numbers for them) */
 #define STK(i) ((u32)ARG(c, i))
 
