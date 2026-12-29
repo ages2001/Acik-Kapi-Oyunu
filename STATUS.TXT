@@ -114,7 +114,8 @@ Windows NT 3.1 - games and emulators
     QEMU 7.2, 86Box 4.3 and our 32-bit build of 86Box 7.0 (FreeDOS started
     in each of the last four).
   * Explorer++ 1.4.0, Double Commander 1.2.12, Q-Dir 12.92 (its four panes,
-    tabs, menus, Properties), RegScanner (a search in the registry).
+    tabs, menus, Properties), Total Commander 11.58 (set-up, both panes,
+    settings, menus), RegScanner (a search in the registry).
   * Windows NT 4.0's own REGEDIT, Task Manager and - for fun - EXPLORER.EXE
     as the shell: taskbar, Start menu, Run, Explorer (files from an own
     NT 4.0; see MANUAL.md).
@@ -225,7 +226,7 @@ In work now
   * Disk tools: AOMEI, MiniTool, EaseUS, Paragon, Macrium, Acronis (free or
     trial editions), among them an NTFS to FAT32 converter.
   * Registry editors and file managers: FreeCommander,
-    Total Commander, RetroBar, Registry Workshop, Registrar.
+    RetroBar, Registry Workshop, Registrar.
   * Firefox 115 and 162 (32-bit) on 98 and 95.
   * ES40; drawing programs (Paint.NET, GIMP, Krita, Inkscape, MyPaint,
     FreeCAD, LibreCAD, Blender); electronics and logic (Logisim, Digital,

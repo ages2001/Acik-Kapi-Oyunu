@@ -61,12 +61,12 @@ REXAPI BOOL WINAPI rex_QueryServiceStatusEx(SC_HANDLE h, int lv, LPBYTE b, DWORD
 {
     typedef BOOL (WINAPI *P)(SC_HANDLE, int, LPBYTE, DWORD, LPDWORD); P f = (P)rexl_proc("ADVAPI32.DLL", "QueryServiceStatusEx"); SSP234 *s = (SSP234 *)b; SERVICE_STATUS st;
     if (f) return f(h, lv, b, n, need);
-    if (nine234()) return no234(ERROR_CALL_NOT_IMPLEMENTED);
+    if (nine234() && !rexsh_rpcss_state(h, &st)) return no234(ERROR_CALL_NOT_IMPLEMENTED);       /* (the one service there: RetroExtender's RpcSs) */
     if (lv != 0) return no234(ERROR_INVALID_LEVEL);
     if (!need || (n && !b)) return no234(ERROR_INVALID_ADDRESS);
     if (!rexsh_rpcss_state(h, &st) && !QueryServiceStatus(h, &st)) return FALSE;
     *need = sizeof *s; if (n < sizeof *s) return no234(ERROR_INSUFFICIENT_BUFFER);
-    s->st = st; s->fl = 0; s->pid = st.dwCurrentState == SERVICE_STOPPED ? 0 : process234(h);
+    s->st = st; s->fl = 0; s->pid = st.dwCurrentState == SERVICE_STOPPED || nine234() ? 0 : process234(h);
     return TRUE;
 }
 

@@ -3,6 +3,8 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
 * The toolbar and the tree have their pictures from one place (tools/mkhhbmp.py) and with a mask: old common controls know neither
   an alpha channel nor all of the standard sets.
 * The window has the name "HTML Help" where the file gives none, the ground of dialog boxes, and is no larger than the desktop.
+* The page of a tab lies above the tab control (NT 3.51: the tree of the contents was a grey area), and the tree's list of pictures has
+  room for them from the start.
 
 --- a/help.c
 +++ b/help.c
@@ -15,7 +17,19 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      wcex.lpszMenuName   = NULL;
      wcex.lpszClassName  = L"HH SizeBar";
      wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
-@@ -1078,23 +1078,56 @@
+@@ -598,8 +598,9 @@
+     width = rect.right-rect.left;
+     height = rect.bottom-rect.top;
+ 
+-    SetWindowPos(hwnd, NULL, rect.left, rect.top, width, height,
+-                 SWP_NOZORDER | SWP_NOACTIVATE);
++    /* RetroExtender: above the tab control, which is its sibling and older: that one painted its own
++     * ground over the tree on Windows NT 3.51 (whichever was painted last was seen) */
++    SetWindowPos(hwnd, HWND_TOP, rect.left, rect.top, width, height, SWP_NOACTIVATE);
+ 
+     switch (tab)
+     {
+@@ -1078,23 +1079,56 @@
      pButtons[dwIndex].iString = 0;
  }
  
@@ -84,7 +98,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
  
      *pdwNumButtons = 0;
  
-@@ -1108,8 +1141,8 @@
+@@ -1108,8 +1142,8 @@
  
      if (dwButtonFlags & HHWIN_BUTTON_EXPAND)
      {
@@ -95,7 +109,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
  
          if (pHHInfo->WinType.fNotExpanded)
              pButtons[1].fsState |= TBSTATE_HIDDEN;
-@@ -1118,28 +1151,28 @@
+@@ -1118,28 +1152,28 @@
      }
  
      if (dwButtonFlags & HHWIN_BUTTON_BACK)
@@ -132,20 +146,22 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
  }
  
  static BOOL HH_AddToolbar(HHInfo *pHHInfo)
-@@ -1349,9 +1382,9 @@
+@@ -1349,9 +1383,11 @@
          return FALSE;
      }
  
 -    hImageList = ImageList_Create(16, 16, ILC_COLOR32, 0, HHTV_NUMBITMAPS);
 -    hBitmap = LoadBitmapW(hhctrl_hinstance, MAKEINTRESOURCEW(IDB_HHTREEVIEW));
 -    ImageList_Add(hImageList, hBitmap, NULL);
-+    hImageList = ImageList_Create(16, 16, ILC_COLOR32 | ILC_MASK, 0, HHTV_NUMBITMAPS);
++    /* RetroExtender: with room for all of them; on Windows NT 3.51 a list of 32 bits of COMCTL32 5.81 cannot
++     * grow (src/test/ilgrow.c), and the tree had no pictures */
++    hImageList = ImageList_Create(16, 16, ILC_COLOR32 | ILC_MASK, HHTV_NUMBITMAPS + 1, HHTV_NUMBITMAPS);
 +    hBitmap = LoadImageW(hhctrl_hinstance, MAKEINTRESOURCEW(IDB_HHTREEVIEW), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
 +    ImageList_AddMasked(hImageList, hBitmap, RGB(255, 0, 255));
      SendMessageW(hWnd, TVM_SETIMAGELIST, TVSIL_NORMAL, (LPARAM)hImageList);
  
      info->contents.hImageList = hImageList;
-@@ -1584,7 +1617,7 @@
+@@ -1584,7 +1620,7 @@
      wcex.hInstance      = hhctrl_hinstance;
      wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
      wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
@@ -154,7 +170,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      wcex.lpszMenuName   = NULL;
      wcex.lpszClassName  = L"HH Popup";
      wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
-@@ -1780,7 +1813,7 @@
+@@ -1780,7 +1816,7 @@
      wcex.hInstance      = hhctrl_hinstance;
      wcex.hIcon          = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
      wcex.hCursor        = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
@@ -163,7 +179,7 @@ hhctrl.ocx.patch - changes of RetroExtender (Retro Driver Consortium; initial de
      wcex.lpszMenuName   = NULL;
      wcex.lpszClassName  = L"HH Parent";
      wcex.hIconSm        = LoadIconW(NULL, (LPCWSTR)IDI_APPLICATION);
-@@ -1834,6 +1867,18 @@
+@@ -1834,6 +1870,18 @@
  
      caption = info->WinType.pszCaption;
      if (!*caption) caption = info->pCHMInfo->defTitle;

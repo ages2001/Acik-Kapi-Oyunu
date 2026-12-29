@@ -23,6 +23,18 @@ static int  pg_agreed;                   /* the licence, once */
 static int  g_desktop = 1;               /* the Desktop shortcut is wanted */
 static unsigned long pg_need;            /* KB */
 
+/* a text that fits has no scroll bar (Windows NT 3.x shows it with both arrows as if there were more) */
+static void wiz_nobar(HWND e)
+{
+    HDC dc; TEXTMETRICA tm; RECT r; HGDIOBJ f, o = NULL;
+    if (!e || (dc = GetDC(e)) == NULL) return;
+    if ((f = (HGDIOBJ)SendMessageA(e, WM_GETFONT, 0, 0)) != NULL) o = SelectObject(dc, f);
+    GetTextMetricsA(dc, &tm); if (o) SelectObject(dc, o);
+    ReleaseDC(e, dc); GetClientRect(e, &r);
+    if (SendMessageA(e, EM_GETLINECOUNT, 0, 0) * tm.tmHeight + 4 > r.bottom) return;
+    SetWindowLongA(e, GWL_STYLE, GetWindowLongA(e, GWL_STYLE) & ~WS_VSCROLL);
+    SetWindowPos(e, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
 static void pg_kb(unsigned long kb, char *s)
 {
     if (kb >= 10240) wsprintfA(s, "%lu MB", (kb + 512) >> 10); else wsprintfA(s, "%lu KB", kb);
@@ -268,7 +280,7 @@ static int pg_second(char *instdir, const char *name, const char *group, unsigne
         wiz_ctl("STATIC", "Choose Install to begin, or Back to change something.", SS_LEFT, 0, 16, 74, 471, 16);
         wsprintfA(s, "Destination folder:\r\n    %s\r\n\r\n%s\r\n    %.80s\r\n\r\n%s", instdir, explorer ? "Start menu folder:" : "Program Manager group:", group,
                   !explorer ? "" : g_desktop ? "Desktop:\r\n    a shortcut" : "Desktop:\r\n    no shortcut");
-        e = wiz_ctl("EDIT", s, WS_TABSTOP | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY, PG_EDIT, 16, 100, 471, 180); (void)e;
+        e = wiz_ctl("EDIT", s, WS_TABSTOP | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY, PG_EDIT, 16, 100, 471, 180); wiz_nobar(e);
         wiz_buttons("< &Back", "&Install", "Cancel");
         r = wiz_run(NULL, NULL);
         if (r > 0) return 1;

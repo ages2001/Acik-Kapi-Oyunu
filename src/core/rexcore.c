@@ -489,10 +489,27 @@ static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
     }
     return NULL;                                       /* no room here: asked anew each time */
 }
+/* WaitOnAddress and its two wakers: KERNELBASE's, reached by the API set api-ms-win-core-synch-l1-2-0; KERNEL32 has never
+ * exported them.  VLC 3 asks KERNEL32, takes an answer for Windows 8 and prepares none of what it needs elsewhere: a call to
+ * address 0 in its start (measured on NT 3.1).  So the API set has a handle of its own here - REXSHIM's - and KERNEL32 has
+ * them not. */
+static int synch_set(LPCSTR n)
+{
+    LPCSTR b; if (!n) return 0;
+    for (b = n; *n; n++) if (*n == '\\' || *n == '/' || *n == ':') b = n + 1;
+    return !rexl_strnicmp(b, "api-ms-win-core-synch-l1-2-", 27);
+}
+static int synch_name(LPCSTR n) { return *n == 'W' && (!rexl_ncmp(n, "WaitOnAddress") || !rexl_ncmp(n, "WakeByAddressSingle") || !rexl_ncmp(n, "WakeByAddressAll")); }
+static int g_synch;                                    /* a program has that set's handle */
+static HMODULE synch_mod(int ref) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); if (ref || !m) m = LoadLibraryA("REXSHIM.DLL"); if (m) g_synch = 1; return m ? m : GetModuleHandleA("kernel32.dll"); }
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
     GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
+    if (((ULONG_PTR)name >> 16) != 0 && mod) {
+        static HMODULE k32; if (!k32) k32 = GetModuleHandleA("kernel32.dll");
+        if (mod == k32 && synch_name(name) && !(p_GetProcAddress && p_GetProcAddress(mod, name))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    }
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
 #ifndef _WIN64
     { static int n3 = -1; if (n3 < 0) n3 = LOWORD(GetVersion()) == 0x0A03; if (n3 && early_pending(mod)) { early_needed(mod, 0); SetLastError(e0); } }
@@ -507,6 +524,7 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
     }
     {
         FARPROC r = my_GetProcAddress0(mod, name);
+        if (!r && g_synch && ((ULONG_PTR)name >> 16) != 0 && mod && mod == g_shim) r = my_GetProcAddress0(GetModuleHandleA("kernel32.dll"), name);      /* (the set's others are KERNEL32's) */
         if (!r && ((ULONG_PTR)name >> 16) != 0) {      /* REX_TRACE: what a program looked for and did not get */
             char m[MAX_PATH]; DWORD e = GetLastError();
             m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
@@ -4274,6 +4292,7 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
+      if (synch_set(base)) return synch_mod(1);
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
         sl = GetSystemDirectoryA(sys, sizeof sys);
@@ -5111,6 +5130,7 @@ static HMODULE api_set_module(const char *n)
     lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
     if (!b[i]) lstrcpyA(b + i, ".dll");
     if (!rexl_strnicmp(b, "api-ms-win-crt-", 15)) return GetModuleHandleA("ucrtbase.dll");
+    if (synch_set(b)) return synch_mod(0);
     h = rex_set_host(b);
     if (!h) return NULL;
     if (h[0] == 'K' || h[0] == 'k') return GetModuleHandleA("kernel32.dll");
