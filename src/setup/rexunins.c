@@ -90,6 +90,13 @@ static void notify_assoc(void)
     }
 }
 
+/* A file goes now, or - it is open, a font Windows has loaded for one - with the next start.  (The last page says so; the
+ * fonts of RetroExtender stayed on NT 3.51.)  Windows 95, 98 and ME: MoveFileEx is not there and answers no. */
+static void file_out(const char *f)
+{
+    SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
+    if (!DeleteFileA(f) && GetFileAttributesA(f) != 0xFFFFFFFFUL) MoveFileExA(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+}
 /* A folder of copies RetroExtender made in its own install folder: gone with it, and the folders in it.  own 0: everything.
  * own 1 (CD\\number: programs that cannot be prepared where they are, on a CD): the copies of programs and what belongs to
  * them; what such a program wrote beside itself is the user's and stays, with its folder. */
@@ -120,12 +127,11 @@ static void drop_copies(const char *dir, int own)
                 for (i = 0; e && i < (int)(sizeof mine / sizeof mine[0]) && lstrcmpiA(e, mine[i]); i++) ;
                 if (!e || i == (int)(sizeof mine / sizeof mine[0])) continue;
             }
-            SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
-            DeleteFileA(f);
+            file_out(f);
         } while (FindNextFileA(h, &fd));
         if (h != INVALID_HANDLE_VALUE) FindClose(h);
     } while (again);
-    RemoveDirectoryA(dir);
+    if (!RemoveDirectoryA(dir) && !own && GetFileAttributesA(dir) != 0xFFFFFFFFUL) MoveFileExA(dir, NULL, 4);
 }
 
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
@@ -300,14 +306,13 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     for (i=0;i<nf;i++) {
         if (wiz.w && !(i & 7)) { rexg_file(rex_basename(files[i])); rexg_pos(i, nf); }
         if (lstrcmpiA(files[i], self) == 0) continue;
-        SetFileAttributesA(files[i], FILE_ATTRIBUTE_NORMAL);
-        DeleteFileA(files[i]);
+        file_out(files[i]);
     }
 
     /* RetroExtender itself: the prepared copies REXLDR made beside it (SHADOW\,
      * the DLLs of its Windows Installer in MSI\, its store of patched runtime DLLs) are in no log */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) {
-        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ROSRT\\_REX", "RT\\_REX", "RT", "RUND\\_REX", "RUND", "ICONS", "CMD", "ORIG", "_REX" };
+        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ROSRT\\_REX", "RT\\_REX", "RT", "RUND\\_REX", "RUND", "ICONS", "CMD\\_REX", "CMD", "GECKO\\_REX", "GECKO", "HH\\_REX", "HH", "ORIG", "_REX" };     /* (GECKO: 84 MB stayed on NT 3.51 after a help file had been read) */
         char d[MAX_PATH], s2[MAX_PATH]; int j;
         rex_dirname(files[i], d, MAX_PATH);
         for (j = 0; j < (int)(sizeof sub / sizeof sub[0]); j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2, 0); }
