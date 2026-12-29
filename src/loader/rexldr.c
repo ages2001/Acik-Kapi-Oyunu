@@ -3511,8 +3511,15 @@ static void type_libs_out(void)
     static const char *const part[] = { "\\0\\win32", "\\0", "\\FLAGS", "" };
     HKEY h; char n[64], v[200], f[MAX_PATH]; DWORD cn, cv, i, j;
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib", 0, KEY_READ, &h) != ERROR_SUCCESS) return;
-    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++)
+    for (i = 0; cn = sizeof n, cv = sizeof v, RegEnumValueA(h, i, n, &cn, NULL, NULL, (BYTE *)v, &cv) == ERROR_SUCCESS; i++) {
+        HKEY k; DWORD ns = 1, nv = 1;
         for (j = 0; j < 4; j++) { wsprintfA(f, "%s%s", v, part[j]); RegDeleteKeyA(HKEY_CLASSES_ROOT, f); }
+        for (j = (DWORD)lstrlenA(v); j && v[j] != '\\'; j--) ;                /* TypeLib\\{id}: when no version of it is left (Windows 9x takes keys in it along: look first) */
+        if (j < 9) continue;
+        v[j] = 0; if (RegOpenKeyExA(HKEY_CLASSES_ROOT, v, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
+        if (RegQueryInfoKeyA(k, NULL, NULL, NULL, &ns, NULL, NULL, &nv, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) ns = 1;
+        RegCloseKey(k); if (!ns && !nv) RegDeleteKeyA(HKEY_CLASSES_ROOT, v);
+    }
     RegCloseKey(h);
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\TypeLib");
 }
