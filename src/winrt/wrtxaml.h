@@ -80,6 +80,7 @@ HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                
 const char *xb_typename(int stable); HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out);         /* what a DataTemplate or ControlTemplate describes, made once more; names: String -> Object of its named parts */
 WO *xb_deferred(XE *from, HS name); HRESULT xb_unload(void *obj); void xt_presenters(XE *e, WO *tp);
 void xa_dress(XE *e, int implicit);                          /* its Style, or the one for all of its type */
+extern int xa_dark; void xa_theme_of(WO *o); void xa_theme_in(XW *w);          /* the theme: light or dark */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
 /* ---- wrtxaml.c, for wrtxtpl.c ---- */
 typedef struct XSV { struct XSV *next; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */

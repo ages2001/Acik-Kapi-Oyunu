@@ -106,6 +106,7 @@ void xe_changed(WO *o, const char *key)
 {
     XE *e = xe_of(o); XW *w; char b[160]; static const char *const look[] = { "Background", "Foreground", "BorderBrush", "Fill", "Stroke", "Opacity", "IsChecked", "*caret", "Name", "Tag" }; int i;
     if (o->e) { wsprintfA(b, "*cb.%.140s", key); if (wrt_has(o, b) && o->c) { WO *d = xa_prop(NM(o->c->name), key); wrt_fire(o, b, o->outer ? (void *)o->outer : wo_def(o), d ? wo_def(d) : NULL); } }
+    if (!strcmp(key, "RequestedTheme")) { xa_theme_of(o); return; }
     if (!e) { for (w = xw_list; w; w = w->next) xw_dirty(w); return; }       /* a brush, a row ...: whoever uses it */
     if (!strcmp(key, "Children") || !strcmp(key, "Content") || !strcmp(key, "Child") || !strcmp(key, "Items") || !strcmp(key, "Header") || !strcmp(key, "ContentTemplate") || !strcmp(key, "Pane")) xe_kids(e);
     if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "OpenPaneLength") || !strcmp(key, "CompactPaneLength"))) split_set(e);
@@ -516,7 +517,7 @@ static void load(XE *e)
     if (!e->loaded) { e->loaded = 1; if (wrt_has(o, "Loaded") && (a = xa_args(WUX "RoutedEventArgs", me)) != NULL) { wrt_fire(o, "Loaded", me, wo_def(a)); wo_rel(a); } }
     wo_rel(o);
 }
-void xw_loaded(XW *w) { XE *a[16]; int n, i; if (w->root && !w->dirty) { load(w->root); n = pop_all(w, a); for (i = 0; i < n; i++) if (a[i]->kid && !a[i]->kid->loaded) load(a[i]->kid); } }
+void xw_loaded(XW *w) { XE *a[16]; int n, i; if (w->root && !w->dirty) { xa_theme_in(w); load(w->root); n = pop_all(w, a); for (i = 0; i < n; i++) if (a[i]->kid && !a[i]->kid->loaded) load(a[i]->kid); } }
 XE *xw_hit(XW *w, float x, float y)                          /* what is open lies over the page */
 { XE *a[16], *h; int n = pop_all(w, a); float px, py; while (n-- > 0) { if (!a[n]->kid) continue; xe_where(a[n], &px, &py); if ((h = xe_hit(a[n]->kid, x - px, y - py)) != NULL) return h; if (wrt_get_i(a[n]->o, "*full", 0)) return a[n]->kid; } return w->root ? xe_hit(w->root, x, y) : NULL; }
 static int order(XE *e, XE **o)                              /* the children by their Canvas.ZIndex; 0: as they stand */
@@ -533,6 +534,7 @@ XE *xe_hit(XE *e, float x, float y)                          /* the last one dra
 }
 
 /* ---- drawing ------------------------------------------------------------------------------------------ */
+#define PAPER (xa_dark ? RGB(32, 32, 32) : RGB(255, 255, 255))
 static COLORREF mix(DWORD argb, COLORREF under) { DWORD a = g_op < 1 ? (DWORD)((argb >> 24) * g_op + 0.5) : argb >> 24, r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255; if (a == 255) return RGB(r, g, b); return RGB((r * a + GetRValue(under) * (255 - a)) / 255, (g * a + GetGValue(under) * (255 - a)) / 255, (b * a + GetBValue(under) * (255 - a)) / 255); }
 static int colour_of(XE *e, const char *k, DWORD *c)         /* 1: a brush of one colour (or, of a gradient, the first) */
 {
@@ -541,7 +543,7 @@ static int colour_of(XE *e, const char *k, DWORD *c)         /* 1: a brush of on
     op = wrt_get_d(b, "Opacity", 1); *c = (DWORD)(q[0] * op) << 24 | (DWORD)q[1] << 16 | (DWORD)q[2] << 8 | q[3]; return 1;
 }
 static void fill(HDC dc, const RECT *r, COLORREF c) { COLORREF o = SetBkColor(dc, c); ExtTextOutA(dc, 0, 0, ETO_OPAQUE, r, "", 0, NULL); SetBkColor(dc, o); }
-static COLORREF ink(XE *e, COLORREF under) { DWORD c; XE *q; for (q = e; q; q = q->up) if (colour_of(q, "Foreground", &c)) return mix(c, under); return RGB(0, 0, 0); }
+static COLORREF ink(XE *e, COLORREF under) { DWORD c; XE *q; for (q = e; q; q = q->up) if (colour_of(q, "Foreground", &c)) return mix(c, under); return xa_dark ? RGB(255, 255, 255) : RGB(0, 0, 0); }
 static void frame(HDC dc, const RECT *r, const float *b, COLORREF c) { RECT q; q = *r; q.bottom = q.top + (int)(b[1] + 0.5f); if (b[1] > 0) fill(dc, &q, c); q = *r; q.top = q.bottom - (int)(b[3] + 0.5f); if (b[3] > 0) fill(dc, &q, c); q = *r; q.right = q.left + (int)(b[0] + 0.5f); if (b[0] > 0) fill(dc, &q, c); q = *r; q.left = q.right - (int)(b[2] + 0.5f); if (b[2] > 0) fill(dc, &q, c); }
 /* a rectangle with round corners: their edges are mixed with what is beside them (NT's GDI has no smooth ones) */
 static void corner(HDC dc, int x, int y, int sx, int sy, float rad, float bw, int hf, COLORREF f, int hb, COLORREF b, COLORREF back)       /* x, y: the outermost pixel; sx, sy: which way is inwards */
@@ -660,9 +662,9 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (!rnd && e->type < ET_TEXT && (b[0] > 0 || b[1] > 0 || b[2] > 0 || b[3] > 0) && colour_of(e, "BorderBrush", &c) && c >> 24) frame(dc, &r, b, mix(c, under));
     switch (e->type) {
     case ET_TEXT: { SIZE z; float p[4]; thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= g_z; oc = SetTextColor(dc, ink(e, under)); { XE *q; for (q = e; q; q = q->up) if (!xe_b(q, "IsEnabled", 1)) { SetTextColor(dc, mix(0x66000000UL, under)); break; } } SetBkMode(dc, TRANSPARENT); lines(e, dc, e->w * g_z - p[0] - p[2] + (g_z == 1 ? 0.6f : 1.6f), 1, r.left + (int)p[0], r.top + (int)p[1] + (e->icon && e->h > e->uh ? (int)((e->h - e->uh) * g_z / 2) : 0), (int)(e->w * g_z - p[0] - p[2]), &z); SetTextColor(dc, oc); break; }
-    case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; TXF *of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : RGB(255, 255, 255); fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = font(e, &car); SetBkMode(dc, TRANSPARENT);
+    case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; TXF *of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : PAPER; fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = font(e, &car); SetBkMode(dc, TRANSPARENT);
         IntersectClipRect(dc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2); oc = SetTextColor(dc, ink(e, under)); if (!n && !e->focus) { HS ph = wrt_get_s(e->o, "PlaceholderText"); UINT L; const WCHAR *q = hs_raw(ph, &L); SetTextColor(dc, RGB(110, 110, 110)); if (L) tx_out(dc, of, r.left + 8, r.top + 5, q, (int)L); } if (t && n) tx_out(dc, of, r.left + 8, r.top + 5, t, n);
-        if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(of, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, RGB(0, 0, 0)); } SetTextColor(dc, oc); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }
+        if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(of, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, ink(e, under)); } SetTextColor(dc, oc); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }
     case ET_CHECK: case ET_RADIO: { RECT q; BYTE on = 0; HBRUSH br, obr; HPEN pn, opn; wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); q.left = r.left; q.top = (r.top + r.bottom) / 2 - 10; q.right = q.left + 20; q.bottom = q.top + 20; pn = CreatePen(PS_INSIDEFRAME, 2, e->hot ? RGB(0, 0, 0) : RGB(100, 100, 100)); br = CreateSolidBrush(on && e->type == ET_CHECK ? RGB(0, 120, 215) : RGB(255, 255, 255)); obr = SelectObject(dc, br); opn = SelectObject(dc, pn);
         if (e->type == ET_RADIO) Ellipse(dc, q.left, q.top, q.right, q.bottom); else Rectangle(dc, q.left, q.top, q.right, q.bottom); SelectObject(dc, opn); DeleteObject(pn); if (on) { if (e->type == ET_RADIO) { SelectObject(dc, GetStockObject(BLACK_BRUSH)); Ellipse(dc, q.left + 5, q.top + 5, q.right - 5, q.bottom - 5); } else { pn = CreatePen(PS_SOLID, 2, RGB(255, 255, 255)); opn = SelectObject(dc, pn); MoveToEx(dc, q.left + 4, q.top + 10, NULL); LineTo(dc, q.left + 8, q.top + 14); LineTo(dc, q.left + 16, q.top + 5); SelectObject(dc, opn); DeleteObject(pn); } } SelectObject(dc, obr); DeleteObject(br); break; }
     case ET_IMAGE: image(dc, e, &r, under); break;
@@ -682,7 +684,7 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
 }
 void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y)        /* a popup of an island, in a window of its own whose corner is at x, y */
-{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, RGB(255, 255, 255)); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, RGB(255, 255, 255)); } }
+{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, PAPER); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, PAPER); } }
 void xw_paint(XW *w, HDC dc, const RECT *r)
 {
     RECT c; HDC s; int cx, cy; GetClientRect(w->v->h, &c); cx = c.right; cy = c.bottom; (void)r; if (cx <= 0 || cy <= 0) return;
@@ -692,7 +694,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
+    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, PAPER); } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */

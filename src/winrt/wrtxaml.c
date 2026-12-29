@@ -567,6 +567,7 @@ static const WM M_ANY[] = { { "*", (void *)any }, { NULL, NULL } };
 
 /* properties nobody has set, and collections that are always there */
 static void in_changed(WO *vec, int what, DWORD at) { WVEC *v = wv_of(vec); WO *o = v ? (WO *)v->ctx : NULL; (void)what; (void)at; if (o) xe_changed(o, "Children"); }
+static void *system_resource(const char *key);
 int wrt_default(WO *o, const char *key, const WT *t, void *out)
 {
     static const struct { const char *k; double v; const char *cls; } D[] = {
@@ -575,7 +576,12 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
         { "StrokeThickness", 1 }, { "TextWrapping", 1 }, { "TextAlignment", 1 }, { "Maximum", 100, WUC "Slider" }, { "Maximum", 100, WUC "ProgressBar" }, { "Maximum", 1 }, { "LargeChange", 1 }, { "SmallChange", 0.1 }, { "ZoomFactor", 1 }, { "MaxZoomFactor", 10 }, { "MinZoomFactor", 0.1 }, { "SelectedIndex", -3 }, { "CacheSize", 10 },
         { "ScaleX", 1 }, { "ScaleY", 1 }, { "SpeedRatio", 1 }, { "StretchDirection", 2 }, { "IsActive", 0 }, { "Volume", 1 }, { "AutoPlay", 1 } };
     int i; double d = 0; float f;
+    if (t->code == 'e' && !strcmp(key, "ActualTheme")) return *(int *)out = xa_dark ? 2 : 1, 1; if (t->code == 'e' && o == g_app && !strcmp(key, "RequestedTheme")) return *(int *)out = xa_dark, 1;
     if (!o->c || strncmp(NM(o->c->name), WUX, 15)) return 0;
+    if (t->code == 'o' && !strcmp(key, "Foreground") && xe_of(o)) {          /* it comes from above; at the top: the theme's text */
+        static void *text; XE *q; void *p = NULL; for (q = xe_of(o)->up; q && !p; q = q->up) p = wrt_get_o(q->o, "Foreground"); if (!p) { if (!text) text = system_resource("DefaultTextForegroundThemeBrush"); p = text; }
+        if (p) { ADDREF(p); *(void **)out = p; return 1; }
+    }
     if (t->code == 'o') {
         const MTY *y = wm_ty + t->type; const char *n = NM(y->name); WO *c = NULL; int L = lstrlenA(n); const MIF *g;
         if (y->kind == 0 && !*n && y->num != 0xFFFF) { g = wm_if + y->num; if (g->kind == 3) { const char *q = NM(wm_if[g->def].name) + 31; if (!strcmp(q, "IVector`1") || !strcmp(q, "IObservableVector`1")) c = wv_newi(g); else if (!strcmp(q, "IMap`2")) c = wmap_newi(g); } }
@@ -594,12 +600,37 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
 
 /* ---- resources ------------------------------------------------------------------------------------------- */
 #define RD WUX "ResourceDictionary"
+/* Light and dark.  A theme's brush is handed out once and then used in many places (values of styles, of templates, of visual states).  When
+ * the theme changes, the brushes that have been handed out get the look that the other theme's dictionary has under the same name; what a
+ * brush had itself is kept beside it. */
+int xa_dark;                                                 /* the theme of the program's windows */
+typedef struct { void *b, *d, *key; WO *own; char *k; BYTE dark; } THR;          /* b: the brush, d: the dictionary with the themes (both weak), key: boxed; k: a name of the system's own instead */
+static THR *g_thr; static int g_nthr, g_cthr;
+static void th_copy(WO *to, WO *from)
+{
+    static const char *const P[] = { "Color", "TintColor", "FallbackColor", "Opacity", "TintOpacity", "TintLuminosityOpacity", "GradientStops" }; int i; WP *p; if (to == from) return;
+    for (i = 0; i < 7; i++) if ((p = wrt_prop(from, P[i])) != NULL) wrt_put(to, p->key, p->code, p->size > 16 ? p->v.p : (void *)&p->v, p->size);
+    if (to->c != from->c) { if (wrt_prop(to, "Color") && !wrt_prop(from, "Color") && ((p = wrt_prop(from, "FallbackColor")) != NULL || (p = wrt_prop(from, "TintColor")) != NULL)) wrt_put(to, "Color", p->code, &p->v, p->size); if ((p = wrt_prop(from, "Color")) != NULL) { if (wrt_prop(to, "FallbackColor")) wrt_put(to, "FallbackColor", p->code, &p->v, p->size); if (wrt_prop(to, "TintColor")) wrt_put(to, "TintColor", p->code, &p->v, p->size); } }
+}
+static void th_note(void *r, WO *d, void *key, const char *k)
+{
+    WO *b = wo_inner(r); const char *n; int L; THR *t; if (!b || !b->c) return; n = NM(b->c->name); L = lstrlenA(n); if (L < 5 || strcmp(n + L - 5, "Brush") || wrt_get_i(b, "*theme", 0)) return;
+    if (g_nthr >= g_cthr) { THR *q = (THR *)wrt_alloc((g_cthr + 256) * sizeof *q); if (!q) return; if (g_nthr) memcpy(q, g_thr, g_nthr * sizeof *q); wrt_free(g_thr); g_thr = q; g_cthr += 256; }
+    t = &g_thr[g_nthr]; memset(t, 0, sizeof *t); if ((t->own = wo_new(n)) == NULL) return; th_copy(t->own, b); wrt_put_i(b, "*theme", 1); t->b = wo_weak(b); if (d) t->d = wo_weak(d); if ((t->key = key) != NULL) ADDREF(key); if (k && (t->k = (char *)wrt_alloc(lstrlenA(k) + 1)) != NULL) lstrcpyA(t->k, k); t->dark = (BYTE)xa_dark; g_nthr++;
+}
+static void *look(WO *d, void *key, int depth);
+static void *th_look(WO *d, void *key, int depth)            /* in the dictionaries for this theme ("Default": for the dark one, and where there is no other) */
+{
+    static const char *const n[2][2] = { { "Light", "Default" }, { "Dark", "Default" } }; int i; void *r; WO *m = wo_of(wrt_get_o(d, "ThemeDictionaries")); if (!m) return NULL;
+    for (i = 0; i < 2; i++) { HS h = hs_a(n[xa_dark][i]); void *b = NULL, **q; WO *x; wrt_box_s(h, &b); hs_del(h); q = (void **)wmap_find(m, &b); RELEASE(b); if (q && (x = wo_inner(*q)) != NULL && (r = look(x, key, depth + 1)) != NULL) return r; }
+    return NULL;
+}
 static void *look(WO *d, void *key, int depth)               /* in a dictionary and what is merged into it; no reference */
 {
     void **p = (void **)wmap_find(d, &key), *r; WO *m; int i;
     if (p) return *p;
     if (depth > 8) return NULL;
-    m = wo_of(wrt_get_o(d, "ThemeDictionaries")); if (m) { static const char *const n[] = { "Light", "Default" }; for (i = 0; i < 2; i++) { HS h = hs_a(n[i]); void *b = NULL, **q; WO *x; wrt_box_s(h, &b); hs_del(h); q = (void **)wmap_find(m, &b); RELEASE(b); if (q && (x = wo_inner(*q)) != NULL && (r = look(x, key, depth + 1)) != NULL) return r; } }
+    if ((r = th_look(d, key, depth)) != NULL) { th_note(r, d, key, NULL); return r; }
     m = wo_of(wrt_get_o(d, "MergedDictionaries")); if (m) for (i = (int)wv_n(m) - 1; i >= 0; i--) { WO *x = wo_inner(wv_at(m, i)); if (x && (r = look(x, key, depth + 1)) != NULL) return r; }          /* the last one wins */
     return NULL;
 }
@@ -625,7 +656,13 @@ void *xa_look(WO *o, const char *key)
     if ((r = look(d, b, 0)) != NULL) ADDREF(r);
     RELEASE(b); return r;
 }
-/* what every program finds in Windows 10's own resources (generic.xaml, the light theme) */
+static DWORD dark_colour(const char *k, DWORD c)             /* the dark theme's colour, by that of the light one */
+{
+    static const DWORD P[][2] = { { 0xF2F2F2, 0x2B2B2B }, { 0xF2F2F3, 0x2B2B2B }, { 0xF2F2F1, 0x2B2B2B }, { 0xE6E6E6, 0x1F1F1F }, { 0xCCCCCC, 0x767676 }, { 0xCCCCCD, 0x767676 }, { 0x7A7A7A, 0x858585 }, { 0x171716, 0xF2F2F2 }, { 0x171717, 0xF2F2F2 }, { 0x000000, 0xFFFFFF }, { 0xFFFFFF, 0x000000 }, { 0x0066B4, 0xA6D8FF } }; int i;
+    if (strstr(k, "ChromeBlack") || strstr(k, "ChromeWhite") || !strncmp(k, "SystemColor", 11) || !(c >> 24)) return c; if (strstr(k, "ChromeLow")) return 0xFF171717UL;
+    for (i = 0; i < 12; i++) if ((c & 0xFFFFFF) == P[i][0]) return (c & 0xFF000000UL) | P[i][1]; return c;
+}
+/* what every program finds in Windows 10's own resources (generic.xaml) */
 static WO *text_style(double size, WORD weight)
 {
     WO *s = wo_new(WUX "Style"), *t; void *c = NULL; int i; static const char *const P[] = { "FontSize", "FontWeight", "TextWrapping" }; TYN y; if (!s) return NULL;
@@ -663,13 +700,33 @@ static void *system_resource(const char *key)
         }
     }
     { int L = lstrlenA(key); if (L > 20 && !strcmp(key + L - 20, "BorderThemeThickness")) { th[0] = th[1] = th[2] = th[3] = 2; if ((m = wm_gen("Windows.Foundation.IReference`1", WUX "Thickness")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, th, &r); } return r; } }
-    if (!strstr(key, "Brush") && !strstr(key, "Color") && (c = part_colour(key)) != 0) { own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
+    if (!strstr(key, "Brush") && !strstr(key, "Color") && (c = part_colour(key)) != 0) { own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if (xa_dark) own = dark_colour(key, own); if ((o = brush(own)) != NULL) { wo_out(o, &r); th_note(r, NULL, NULL, key); } return r; }
     if ((!strstr(key, "Brush") && !strstr(key, "Color")) || (c = system_colour(key)) == 0) return NULL;
-    own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1;
-    if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
+    own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if (xa_dark) own = dark_colour(key, own);
+    if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) { wo_out(o, &r); th_note(r, NULL, NULL, key); } return r; }
     q[0] = (BYTE)(own >> 24); q[1] = (BYTE)(own >> 16); q[2] = (BYTE)(own >> 8); q[3] = (BYTE)own; if ((m = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Color")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, q, &r); }
     return r;
 }
+static void th_tell(XE *e) { for (; e; e = e->next) { if (e->o->e && wrt_has(e->o, "ActualThemeChanged")) wrt_fire_own(e->o, "ActualThemeChanged", NULL); if (e->o->e && wrt_has(e->o, "*cb.Foreground")) xe_changed(e->o, "Foreground"); if (e->kid) th_tell(e->kid); } }
+static void xa_theme(int dark)                               /* all windows of the program get this one */
+{
+    int i, j, n = g_nthr; XW *w; if (dark == xa_dark) return; xa_dark = dark; wrt_log("the program's theme: %s", dark ? "dark" : "light");
+    for (i = 0; i < n; i++) {
+        THR t = g_thr[i]; WO *b = wo_weak_get(t.b), *d, *f = NULL; void *r = NULL; if (!b) continue;
+        if (t.dark == dark) f = t.own;
+        else if (t.k) { r = system_resource(t.k); if (r) f = wo_inner(r); }
+        else if ((d = wo_weak_get(t.d)) != NULL) { if ((r = th_look(d, t.key, 0)) != NULL) ADDREF(r); wo_rel(d); if (r && (f = wo_inner(r)) != NULL && wrt_get_i(f, "*theme", 0)) for (j = 0; j < g_nthr; j++) { WO *q = wo_weak_get(g_thr[j].b); if (!q) continue; wo_rel(q); if (q == f) { f = g_thr[j].own; break; } } }
+        if (f) th_copy(b, f); if (r) RELEASE(r); wo_rel(b);
+    }
+    for (i = j = 0; i < g_nthr; i++) { THR *t = &g_thr[i]; WO *b = wo_weak_get(t->b); if (b) { wo_rel(b); g_thr[j++] = *t; continue; } wo_weak_end(t->b); wo_weak_end(t->d); if (t->key) RELEASE(t->key); wrt_free(t->k); wo_rel(t->own); } g_nthr = j;          /* (those that nobody has any more) */
+    for (w = xw_list; w; w = w->next) { if (w->root) th_tell(w->root); xw_dirty(w); }
+}
+void xa_theme_of(WO *o)                                      /* RequestedTheme: of the Application, or of an element that is all there is in its window */
+{
+    XE *e = xe_of(o), *q; int v = wrt_get_i(o, "RequestedTheme", 0); if (!e) { if (o == g_app) xa_theme(v == 1); return; }
+    if (!xe_win(e)) return; for (q = e; q->up; q = q->up) if (q->up->kid != q || q->next) return; if (!v) v = g_app && wrt_get_i(g_app, "RequestedTheme", 0) == 1 ? 2 : 1; xa_theme(v == 2);
+}
+void xa_theme_in(XW *w) { XE *e; for (e = w->root; e; e = e->kid && !e->kid->next ? e->kid : NULL) if (wrt_get_i(e->o, "RequestedTheme", 0)) { xa_theme_of(e->o); return; } }          /* a page has come in */
 static struct { char u[200]; WO *d; } G[12]; static int g_ng;         /* the generic.xaml of libraries (generic()): what their templates name is looked for there too */
 void *xa_resource(WO *from, const char *key)
 {
@@ -852,7 +909,8 @@ static const WM M_WN2[] = { { "SetTitleBar", (void *)wn_bar }, { NULL, NULL } };
 static const WM M_WNS[] = { { "get_Current", (void *)wn_cur }, { NULL, NULL } };
 
 /* ---- Application ------------------------------------------------------------------------------------------------------- */
-static HRESULT app_init(WO *o) { consts(); if (!g_app) g_app = o; return S_OK; }
+static void app_changed(WO *o, const char *key) { if (!strcmp(key, "RequestedTheme")) xa_theme_of(o); }
+static HRESULT app_init(WO *o) { consts(); if (!g_app) g_app = o; o->chg = app_changed; return S_OK; }
 static HRESULT WINAPI ap_cur(WF *t, void **out) { (void)t; if (!out) return E_POINTER; *out = NULL; if (!g_app) return S_OK; if (g_app->outer) return QI(g_app->outer, wrt_iid(WUX "IApplication"), out); return wo_give(g_app, out); }
 typedef struct { IUnknown *cb; HRESULT hr; } START;
 static void failed(const char *what, HRESULT hr)
