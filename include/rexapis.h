@@ -1256,6 +1256,8 @@ static const char *const REX_SHIM_APIS[] = {
     "SetConsoleOutputCP", "GetConsoleOutputCP", "WriteConsoleA",
     /* batch 460: a program does not put its files in the place of Windows' own */
     "RexOsFile",
+    /* batch 461: a Gecko program's child process gets its pipe on the way */
+    "RexLineBefore", "RexLineAfter",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

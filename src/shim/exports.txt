@@ -5771,6 +5771,10 @@ DefFrameProcA                            rex_DefFrameProcA
 DefFrameProcW                            rex_DefFrameProcW
 # shimapi460.c: a program does not put its files in the place of Windows' own
 RexOsFile                                rex_RexOsFile
+RexProgramResources                      rex_RexProgramResources
+# shimapi461.c: a Gecko program's child process gets its pipe on the way
+RexLineBefore                            rex_RexLineBefore
+RexLineAfter                             rex_RexLineAfter
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -10003,8 +10007,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-DefMDIChildProcA                         rex_DefMDIChildProcA
-DefMDIChildProcW                         rex_DefMDIChildProcW
-DefFrameProcA                            rex_DefFrameProcA
-DefFrameProcW                            rex_DefFrameProcW
-RexProgramResources                      rex_RexProgramResources
