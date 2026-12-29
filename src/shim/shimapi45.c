@@ -207,7 +207,7 @@ static HRESULT WINAPI at_QI(void *p, const GUID *iid, void **out)
     *out = NULL;
     return M45_NOIFACE;
 }
-static ULONG WINAPI at_AddRef(void *p) { return (ULONG)InterlockedIncrement(&AT(p)->ref); }
+static ULONG WINAPI at_AddRef(void *p) { return (ULONG)rexl_add(&AT(p)->ref, 1); }
 static ULONG WINAPI at_Release(void *p)
 {
     M45_ATTR *a = AT(p); LONG r = InterlockedDecrement(&a->ref);
