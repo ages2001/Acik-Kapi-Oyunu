@@ -240,7 +240,7 @@ int rexsh_own_deleted(const WCHAR *p)
     return r;
 }
 /* Is all that is left in a folder REX's?  Then it goes (1), so that the folder can be removed. */
-static int g_going167;                  /* something in it is deleted already and stays in the list until the last handle is closed */
+static WCHAR g_gone167[CAP167]; static int g_going167;                  /* something in it is deleted already and stays in the list until the last handle is closed */
 static int drop167(const WCHAR *dir, int any)            /* any: every file in it, and the folder; else only look */
 {
     WCHAR f[CAP167]; WIN32_FIND_DATAW fd; REXDIR h; int ok = 1;
@@ -252,12 +252,12 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
         if (lstrlenW(dir) + l + 8 >= CAP167) { ok = 0; break; }
         lstrcpyW(f, dir); lstrcatW(f, L"\\"); lstrcatW(f, n);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            if (lstrcmpiW(n, L"_REX") && !(any && !lstrcmpiW(n, L"INUSE"))) { if (GetFileAttributesW(f) == 0xFFFFFFFFUL) g_going167 = 1; else if (!any) tr167("not REX's, in a folder that is to go:", f); ok = 0; break; }
+            if (lstrcmpiW(n, L"_REX") && !(any && !lstrcmpiW(n, L"INUSE"))) { if (GetFileAttributesW(f) == 0xFFFFFFFFUL) { g_going167 = 1; lstrcpyW(g_gone167, f); } else if (!any) tr167("not REX's, in a folder that is to go:", f); ok = 0; break; }
             if (any) drop167(f, 1);
             continue;
         }
         if (!any) {
-            if (!own167(f)) { if (GetFileAttributesW(f) == 0xFFFFFFFFUL) g_going167 = 1; else tr167("not REX's, in a folder that is to go:", f); ok = 0; break; }
+            if (!own167(f)) { if (GetFileAttributesW(f) == 0xFFFFFFFFUL) { g_going167 = 1; lstrcpyW(g_gone167, f); } else tr167("not REX's, in a folder that is to go:", f); ok = 0; break; }
         } else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f) && !aside167(f)) ok = 0; }
     } while (rexsh_dir_next(&h, &fd));
     rexsh_dir_close(&h);
@@ -273,7 +273,7 @@ int rexsh_orig_emptied(const WCHAR *dir)
     if (a == 0xFFFFFFFFUL) { lstrcpyW(o + k, L"\\_REX"); a = GetFileAttributesW(o); }
     if (a == 0xFFFFFFFFUL) return 0;
     /* (Chrome's uninstaller on NT 3.51: the version's folder right after its folder Installer, "Failed to delete folder") */
-    for (k = 0; g_going167 = 0, !drop167(dir, 0); k++) { if (!g_going167 || k >= 20) return 0; Sleep(100); }
+    for (k = 0; g_going167 = 0, !drop167(dir, 0); k++) { if (!g_going167) return 0; if (k >= 20) { tr167("still being deleted after two seconds, in a folder that is to go:", g_gone167); return 0; } Sleep(100); }
     if (k) tr167("waited for what was being deleted there:", dir);
     tr167("only REX's files are left, removed:", dir);
     return drop167(dir, 1);
