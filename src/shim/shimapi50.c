@@ -652,23 +652,31 @@ static HICON one50(const WCHAR *file, int idx, int sz)
     ic = xi(GetModuleHandleA(NULL), a, (UINT)idx);
     return (UINT_PTR)ic > 1 ? ic : NULL;
 }
+static int defico50(const WCHAR *e, char *val, LONG n)       /* the DefaultIcon of a type */
+{
+    char pid[128], key[160];
+    if (!e || !progid50(e, pid, sizeof pid)) return 0;
+    wsprintfA(key, "%s\\DefaultIcon", pid);
+    return classval50(key, val, &n) && val[0];
+}
+static int ownicon50(const WCHAR *path)                       /* does this file have a picture of its own? */
+{
+    const WCHAR *e = ext50(path); char val[MAX_PATH + 16];
+    if (e && (wieq50(e, L".exe") || wieq50(e, L".dll") || wieq50(e, L".ico"))) return 1;
+    return defico50(e, val, sizeof val) && (!lstrcmpA(val, "%1") || !lstrcmpA(val, "\"%1\""));
+}
 static HICON typeicon50(const WCHAR *path, int sz, int nofile)     /* nofile: only the name counts (SHGFI_USEFILEATTRIBUTES) */
 {
     typedef HINSTANCE (WINAPI *FE)(LPCSTR, LPCSTR, LPSTR);
     FE fe = (FE)host50("SHELL32.DLL", "FindExecutableA");
-    const WCHAR *e = ext50(path); char pid[128], key[160], val[MAX_PATH + 16], a[MAX_PATH]; WCHAR w[MAX_PATH];
-    LONG n = sizeof val; HICON ic;
+    const WCHAR *e = ext50(path); char val[MAX_PATH + 16], a[MAX_PATH]; WCHAR w[MAX_PATH]; HICON ic;
     if (e && (wieq50(e, L".exe") || wieq50(e, L".dll") || wieq50(e, L".ico"))) return nofile ? NULL : one50(path, 0, sz);
-    if (e && progid50(e, pid, sizeof pid)) {
-        wsprintfA(key, "%s\\DefaultIcon", pid);
-        if (classval50(key, val, &n) && val[0]) {
-            char *c = strrchr(val, ','); int idx = 0;
-            if (c) { *c = 0; idx = atoi(c + 1); }
-            if (val[0] == '"') { memmove(val, val + 1, strlen(val)); c = strchr(val, '"'); if (c) *c = 0; }
-            a2w50(val, w, MAX_PATH);
-            ic = one50(w, idx, sz);
-            if (ic) return ic;
-        }
+    if (defico50(e, val, sizeof val)) {
+        char *c = strrchr(val, ','); int idx = 0;
+        if (c) { *c = 0; idx = atoi(c + 1); }
+        if (val[0] == '"') { memmove(val, val + 1, strlen(val)); c = strchr(val, '"'); if (c) *c = 0; }
+        if (lstrcmpA(val, "%1")) { a2w50(val, w, MAX_PATH); ic = one50(w, idx, sz); if (ic) return ic; }
+        else if (!nofile) { ic = one50(path, idx, sz); if (ic) return ic; }
     }
     if (fe) {
         char exe[MAX_PATH];
@@ -679,47 +687,132 @@ static HICON typeicon50(const WCHAR *path, int sz, int nofile)     /* nofile: on
     return NULL;
 }
 
-/* the process-wide "system" image lists (32 and 16 px), on COMCTL32 */
+/* The process-wide "system" image lists on COMCTL32: 32, 16, 48 and 256
+ * pixels.  A picture has the same number in all of them, as in the shell's own
+ * (a program takes the number from SHGetFileInfo and the list from
+ * SHGetImageList), and a file type or a program's file is in them once however
+ * often it is asked for.  The two large ones are made when they are wanted. */
 typedef HANDLE (WINAPI *IL_CREATE)(int, int, UINT, int, int);
 typedef int (WINAPI *IL_REPLACE)(HANDLE, int, HICON);
-static HANDLE il50[2];
-static int ilstock50[2][I50_N];
-static int ilres50[2][32];                              /* rexsh_sys_icon: index + 1 */
-static int iladd50(int sm, HICON ic)
+typedef struct { int res; BYTE nofile; WCHAR *path; } IE50;            /* where a picture comes from: REXSHIM's own, or a file (type) */
+typedef struct KY50 { struct KY50 *next; int idx; WCHAR key[1]; } KY50;
+static const int ilsz50[4] = { 32, 16, 48, 256 };
+static HANDLE il50[4]; static IE50 *ie50; static int nie50, cie50; static KY50 *ky50[64];
+static CRITICAL_SECTION ilcs50; static LONG volatile ilci50;
+static HICON pic50(const IE50 *e, int sz)
+{
+    HICON ic = !e->path ? NULL : e->nofile == 2 ? one50(e->path, e->res, sz) : typeicon50(e->path, sz, e->nofile);      /* 2: icon number res of the file */
+    return ic ? ic : (HICON)rex_LoadImageA((HINSTANCE)GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)(e->path ? res50[I50_DOC] : e->res), IMAGE_ICON, sz, sz, 0);
+}
+static int ilput50(int k, int i, HICON ic)               /* the next picture of list k is number i */
+{
+    const char *cc = GetModuleHandleA("RXCOMCTL.DLL") ? "RXCOMCTL.DLL" : "COMCTL32.DLL"; IL_REPLACE rp = (IL_REPLACE)host50(cc, "ImageList_ReplaceIcon");
+    return rp && ic && rp(il50[k], -1, ic) == i;
+}
+static int ieadd50(int res, const WCHAR *path, int nofile, HICON have, int hsz)     /* -> its number */
+{
+    IE50 *t; int k, i = nie50;
+    if (nie50 == cie50) {
+        t = ie50 ? (IE50 *)HeapReAlloc(GetProcessHeap(), 0, ie50, (cie50 + 64) * sizeof *t) : (IE50 *)HeapAlloc(GetProcessHeap(), 0, 64 * sizeof *t);
+        if (!t) return -1;
+        ie50 = t; cie50 += 64;
+    }
+    ie50[i].res = res; ie50[i].nofile = (BYTE)nofile; ie50[i].path = NULL;
+    if (path) { ie50[i].path = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (wlen50(path) + 1) * 2); if (!ie50[i].path) return -1; wcpy50(ie50[i].path, path, wlen50(path) + 1); }
+    nie50++;
+    for (k = 0; k < 4; k++) if (il50[k]) {
+        HICON ic = have && hsz == ilsz50[k] ? have : pic50(&ie50[i], ilsz50[k]);
+        if (!ilput50(k, i, ic)) rexsh_trace("the system image list: a picture could not be added", "", (DWORD)i, (DWORD)ilsz50[k]);
+        if (ic && ic != have) DestroyIcon(ic);
+    }
+    return i;
+}
+static HANDLE ilget50(int k)                             /* (under the lock) */
 {
     /* the COMCTL32 the program's controls come from: an image list of one
      * COMCTL32 means nothing to another.  Where the system's is old REX gives
      * programs ReactOS's under the alias RXCOMCTL.DLL (rexldr.c) - 7-Zip's
      * file list showed no icons with the system's image list on NT 3.51 */
     const char *cc = GetModuleHandleA("RXCOMCTL.DLL") ? "RXCOMCTL.DLL" : "COMCTL32.DLL";
-    IL_CREATE cr = (IL_CREATE)host50(cc, "ImageList_Create");
-    IL_REPLACE rp = (IL_REPLACE)host50(cc, "ImageList_ReplaceIcon");
-    int k;
-    if (!cr || !rp) return -1;
-    if (!il50[sm]) {                                   /* made on first use, with the stock icons */
-        /* (ReactOS's: 32 bits, so icons keep their colours and alpha) */
-        il50[sm] = cr(sm ? 16 : 32, sm ? 16 : 32, 0x0001 | (cc[0] == 'R' ? 0x0020 : 0x0004) /* ILC_MASK | ILC_COLOR32, ILC_COLOR4 */, 8, 8);
-        if (!il50[sm]) return -1;
-        for (k = 0; k < I50_N; k++) ilstock50[sm][k] = rp(il50[sm], -1, stock50(k, sm));
-    }
-    if (!ic) return -1;                                /* (only the list was wanted) */
-    return rp(il50[sm], -1, ic);
+    IL_CREATE cr = (IL_CREATE)host50(cc, "ImageList_Create"); int i;
+    if (il50[k]) return il50[k];
+    if (!cr) return NULL;
+    /* (ReactOS's: 32 bits, so icons keep their colours and alpha) */
+    il50[k] = cr(ilsz50[k], ilsz50[k], 0x0001 | (cc[0] == 'R' ? 0x0020 : 0x0004) /* ILC_MASK | ILC_COLOR32, ILC_COLOR4 */, k == 3 ? 1 : 8, k == 3 ? 4 : 8);
+    if (!il50[k]) return NULL;
+    if (!nie50) for (i = 0; i < I50_N; i++) ieadd50(res50[i], NULL, 0, NULL, 0);      /* the stock pictures are 0 .. I50_N - 1 */
+    else for (i = 0; i < nie50; i++) { HICON ic = pic50(&ie50[i], ilsz50[k]); if (!ilput50(k, i, ic)) rexsh_trace("the system image list: a picture could not be added", "", (DWORD)i, (DWORD)ilsz50[k]); if (ic) DestroyIcon(ic); }
+    return il50[k];
 }
-
+HANDLE rexsh_sys_list(int k)                             /* 0: 32, 1: 16, 2: 48, 3: 256 pixels */
+{
+    HANDLE h; rexl_cs_once(&ilci50, &ilcs50); EnterCriticalSection(&ilcs50); h = ilget50(k); LeaveCriticalSection(&ilcs50);
+    return h;
+}
 /* a picture of REXSHIM's own (its resource number) in the system image list */
 int rexsh_sys_icon(int res, int sm, HANDLE *il)
 {
-    int i;
-    if (!il50[sm]) iladd50(sm, NULL);
-    if (il) *il = il50[sm];
-    if (res < 1 || res > 31 || !il50[sm]) return -1;
-    for (i = 0; i < I50_N; i++) if (res50[i] == res) return ilstock50[sm][i];
-    if (!ilres50[sm][res]) {
-        HICON h = (HICON)rex_LoadImageA((HINSTANCE)GetModuleHandleA("REXSHIM.DLL"), (LPCSTR)(ULONG_PTR)res, IMAGE_ICON, sm ? 16 : 32, sm ? 16 : 32, 0);
-        ilres50[sm][res] = h ? iladd50(sm, h) + 1 : 0;
-        if (h) DestroyIcon(h);
+    int i, r = -1; HANDLE h;
+    rexl_cs_once(&ilci50, &ilcs50); EnterCriticalSection(&ilcs50);
+    h = ilget50(sm); if (il) *il = h;
+    if (h && res >= 1) {
+        for (i = 0; i < nie50 && r < 0; i++) if (!ie50[i].path && ie50[i].res == res) r = i;
+        if (r < 0) r = ieadd50(res, NULL, 0, NULL, 0);
     }
-    return ilres50[sm][res] - 1;
+    LeaveCriticalSection(&ilcs50);
+    return r;
+}
+/* the number of a file's picture: programs, libraries and pictures have their own, the others their type's */
+static int sysidx50(const WCHAR *path, int nofile, int sm)
+{
+    const WCHAR *e = ext50(path); int own = !nofile && ownicon50(path), i, r = -1, h = 0; KY50 *k; const WCHAR *key = own ? path : e && e[1] ? e : L".";
+    WCHAR any[80]; HICON ic;
+    for (i = 0; key[i]; i++) h = h * 31 + up50(key[i]);
+    h &= 63;
+    rexl_cs_once(&ilci50, &ilcs50); EnterCriticalSection(&ilcs50);
+    if (ilget50(sm)) {
+        for (k = ky50[h]; k && r < 0; k = k->next) if (wieq50(k->key, key)) r = k->idx;
+        if (r < 0) {
+            if (!own && wlen50(key) < 70) { wcpy50(any, L"x", 80); if (key[1]) wcpy50(any + 1, key, 79); path = any; }       /* the type, not this very file */
+            ic = typeicon50(path, sm ? 16 : 32, !own);
+            if (ic) { r = ieadd50(0, path, !own, ic, sm ? 16 : 32); DestroyIcon(ic); }
+            else r = e && (wieq50(e, L".exe") || wieq50(e, L".com")) ? I50_EXE : I50_DOC;
+            if (r >= 0 && (k = (KY50 *)HeapAlloc(GetProcessHeap(), 0, sizeof *k + wlen50(key) * 2)) != NULL) { wcpy50(k->key, key, wlen50(key) + 1); k->idx = r; k->next = ky50[h]; ky50[h] = k; }
+        }
+    }
+    LeaveCriticalSection(&ilcs50);
+    return r;
+}
+/* shell32 #71, #72, #660: the lists themselves, and the number of one icon of a file */
+REXAPI BOOL WINAPI rex_FileIconInit(BOOL all) { (void)all; return rexsh_sys_list(0) != NULL && rexsh_sys_list(1) != NULL; }
+REXAPI BOOL WINAPI rex_Shell_GetImageLists(HANDLE *big, HANDLE *sm)
+{
+    HANDLE b = rexsh_sys_list(0), s = rexsh_sys_list(1);
+    if (big) *big = b;
+    if (sm) *sm = s;
+    return b && s;
+}
+REXAPI int WINAPI rex_Shell_GetCachedImageIndexW(LPCWSTR file, int idx, UINT doc)
+{
+    int i, r = -1; HICON ic; (void)doc;
+    if (!file) return -1;
+    rexl_cs_once(&ilci50, &ilcs50); EnterCriticalSection(&ilcs50);
+    if (ilget50(0)) {
+        for (i = 0; i < nie50 && r < 0; i++) if (ie50[i].path && ie50[i].nofile == 2 && ie50[i].res == idx && wieq50(ie50[i].path, file)) r = i;
+        if (r < 0 && (ic = one50(file, idx, 32)) != NULL) { r = ieadd50(idx, file, 2, ic, 32); DestroyIcon(ic); }
+    }
+    LeaveCriticalSection(&ilcs50);
+    return r;
+}
+REXAPI int WINAPI rex_Shell_GetCachedImageIndexA(LPCSTR file, int idx, UINT doc) { WCHAR w[MAX_PATH]; if (!file) return -1; a2w50(file, w, MAX_PATH); return rex_Shell_GetCachedImageIndexW(w, idx, doc); }
+REXAPI int WINAPI rex_Shell_GetCachedImageIndex(LPCVOID file, int idx, UINT doc)       /* #72: the character set of the system */
+{ return GetVersion() & 0x80000000UL ? rex_Shell_GetCachedImageIndexA((LPCSTR)file, idx, doc) : rex_Shell_GetCachedImageIndexW((LPCWSTR)file, idx, doc); }
+void rexsh_sys_stale(void)                               /* the file types have changed: their pictures are looked up anew */
+{
+    int i; KY50 *k, *n;
+    rexl_cs_once(&ilci50, &ilcs50); EnterCriticalSection(&ilcs50);
+    for (i = 0; i < 64; i++) { for (k = ky50[i]; k; k = n) { n = k->next; HeapFree(GetProcessHeap(), 0, k); } ky50[i] = NULL; }
+    LeaveCriticalSection(&ilcs50);
 }
 static int drive50t(const WCHAR *p)                      /* the picture of a drive */
 {
@@ -811,7 +904,7 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
                 if (fl & F50_ICONLOC) { char mp[MAX_PATH]; sfi->szDisplayName[0] = 0; if (GetModuleFileNameA(GetModuleHandleA("REXSHIM.DLL"), mp, MAX_PATH)) a2w50(mp, sfi->szDisplayName, MAX_PATH); }
                 sfi->iIcon = fl & F50_ICONLOC ? res - 1 : 0;
             }
-            if (fl & F50_SYSINDEX) { HANDLE il = NULL; int i = rexsh_sys_icon(res, sm, &il); if (sfi && cb >= sizeof *sfi) sfi->iIcon = i < 0 ? 0 : i; return (DWORD_PTR)il; }
+            if (fl & (F50_SYSINDEX | F50_ICON)) { HANDLE il = NULL; int i = rexsh_sys_icon(res, sm, &il); if (sfi && cb >= sizeof *sfi && !(fl & F50_ICONLOC)) sfi->iIcon = i < 0 ? 0 : i; if (fl & F50_SYSINDEX) return (DWORD_PTR)il; }
             return 1;
         }
         if (!topath50((const BYTE *)in, path, MAX_PATH)) {
@@ -849,7 +942,7 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
     if (fl & (F50_ICON | F50_SYSINDEX | F50_ICONLOC)) {
         if (isroot) stock = drive50t(path);
         else if (isdir) stock = (fl & F50_OPEN) ? I50_OPEN : I50_FOLDER;
-        else ic = typeicon50(path, sm ? 16 : 32, (fl & F50_USEATTR) != 0);
+        else if (fl & (F50_ICON | F50_ICONLOC)) ic = typeicon50(path, sm ? 16 : 32, (fl & F50_USEATTR) != 0);
         if (stock < 0 && !ic) {
             const WCHAR *e = ext50(path);
             stock = (e && (wieq50(e, L".exe") || wieq50(e, L".com"))) ? I50_EXE : I50_DOC;
@@ -892,12 +985,10 @@ REXAPI DWORD_PTR WINAPI rex_SHGetFileInfoW(LPCWSTR in, DWORD fattr, S50_SFIW *sf
         }
         sfi->hIcon = NULL;
     }
-    if (fl & F50_SYSINDEX) {
-        int idx;
-        if (ic) { idx = iladd50(sm, ic); }
-        else { iladd50(sm, NULL); idx = il50[sm] ? ilstock50[sm][stock] : 0; }
-        if (sfi) sfi->iIcon = idx < 0 ? 0 : idx;
-        ret = il50[sm] ? (DWORD_PTR)il50[sm] : 0;
+    if (fl & (F50_SYSINDEX | F50_ICON)) {                  /* (the number comes with the icon as well: Explorer++ asks for nothing else) */
+        int idx = isroot || isdir ? stock : sysidx50(path, (fl & F50_USEATTR) != 0, sm);
+        if (sfi && !(fl & F50_ICONLOC)) sfi->iIcon = idx < 0 ? 0 : idx;
+        if (fl & F50_SYSINDEX) ret = (DWORD_PTR)rexsh_sys_list(sm);
     }
     if (sfi && (fl & F50_ICON)) sfi->hIcon = ic ? ic : CopyIcon(stock50(stock, sm));
     else if (ic) DestroyIcon(ic);

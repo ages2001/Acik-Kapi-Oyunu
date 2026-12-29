@@ -42,3 +42,29 @@ diff -ruN a/import.c b/import.c
  static enum reg_versions parse_file_header(const WCHAR *s)
  {
      static const WCHAR *header_31 = L"REGEDIT";
+--- a/query.c
++++ b/query.c
+@@ -46,6 +46,7 @@
+             break;
+         case REG_NONE:
+         case REG_BINARY:
++        default: /* RetroExtender: other kinds as bytes, not "(null)" */
+         {
+             WCHAR *ptr;
+ 
+@@ -73,6 +74,15 @@
+             swprintf(buffer, zero_x_dword + 1, L"0x%x", *(DWORD *)src);
+             break;
+         }
++        case REG_QWORD: /* RetroExtender: it was shown as "(null)" */
++        {
++            const DWORD *q = (const DWORD *)src;
++
++            buffer = malloc(19 * sizeof(WCHAR));
++            if (size_bytes >= 8 && q[1]) swprintf(buffer, 19, L"0x%x%08x", q[1], q[0]);
++            else swprintf(buffer, 19, L"0x%x", size_bytes >= 4 ? q[0] : 0);
++            break;
++        }
+         case REG_MULTI_SZ:
+         {
+             const int two_wchars = 2 * sizeof(WCHAR);

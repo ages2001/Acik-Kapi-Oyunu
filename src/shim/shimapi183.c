@@ -59,6 +59,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 
 #define REXAPI
@@ -544,7 +545,7 @@ static void event183(SOCK r, UINT gen, int ev, int e)
 }
 
 /* an operation begins: 0 = done, -1 with WSA_IO_PENDING or an error */
-static OP *op183(int kind, LPOVERLAPPED ov, const WBUF *b, DWORD nb, DWORD fl, CROUT cr)
+static OP *op183(HANDLE s, int kind, LPOVERLAPPED ov, const WBUF *b, DWORD nb, DWORD fl, CROUT cr)
 {
     OP *o = (OP *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *o + nb * sizeof(WBUF)); DWORD i;
     if (!o) return NULL;
@@ -554,8 +555,8 @@ static OP *op183(int kind, LPOVERLAPPED ov, const WBUF *b, DWORD nb, DWORD fl, C
         o->cr = cr;
         DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &o->th, 0, FALSE, DUPLICATE_SAME_ACCESS);
     } else {
-        o->ev = (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1);
-        o->noport = (int)((ULONG_PTR)ov->hEvent & 1);
+        o->ev = rexovl_event(s, ov->hEvent);
+        o->noport = o->ev != ov->hEvent;
     }
     return o;
 }
@@ -1157,7 +1158,7 @@ REXAPI int WINAPI rex_WSARecv(SOCK s, WBUF *b, DWORD n, DWORD *got, DWORD *fl, L
     if (!b || !n) return err183(E_INVAL);
     if (ov) {
         OVL(k)
-        o = op183(k->type == 1 ? K_RECV : K_RECVFROM, ov, b, n, f, cr);
+        o = op183((HANDLE)k->s, k->type == 1 ? K_RECV : K_RECVFROM, ov, b, n, f, cr);
         if (!o) { unlock(); return err183(E_NOBUFS); }
         r = start183(k, o, 0, got);
         if (!r && fl) *fl = 0;
@@ -1185,7 +1186,7 @@ REXAPI int WINAPI rex_WSARecvFrom(SOCK s, WBUF *b, DWORD n, DWORD *got, DWORD *f
     if (!b || !n) return err183(E_INVAL);
     if (ov) {
         OVL(k)
-        o = op183(k->type == 1 ? K_RECV : K_RECVFROM, ov, b, n, f, cr);
+        o = op183((HANDLE)k->s, k->type == 1 ? K_RECV : K_RECVFROM, ov, b, n, f, cr);
         if (!o) { unlock(); return err183(E_NOBUFS); }
         o->from = a; o->fromlen = al;
         r = start183(k, o, 0, got);
@@ -1214,7 +1215,7 @@ REXAPI int WINAPI rex_WSASend(SOCK s, WBUF *b, DWORD n, DWORD *sent, DWORD fl, L
     if (!b || !n) return err183(E_INVAL);
     if (ov) {
         OVL(k)
-        o = op183(k->type == 1 ? K_SEND : K_SENDTO, ov, b, n, fl, cr);
+        o = op183((HANDLE)k->s, k->type == 1 ? K_SEND : K_SENDTO, ov, b, n, fl, cr);
         if (!o) { unlock(); return err183(E_NOBUFS); }
         return start183(k, o, 1, sent);
     }
@@ -1239,7 +1240,7 @@ REXAPI int WINAPI rex_WSASendTo(SOCK s, WBUF *b, DWORD n, DWORD *sent, DWORD fl,
     if (ov) {
         if (a && (al <= 0 || al > 32)) return err183(E_FAULT);
         OVL(k)
-        o = op183(k->type == 1 ? K_SEND : K_SENDTO, ov, b, n, fl, cr);
+        o = op183((HANDLE)k->s, k->type == 1 ? K_SEND : K_SENDTO, ov, b, n, fl, cr);
         if (!o) { unlock(); return err183(E_NOBUFS); }
         if (a) { memcpy(o->to, a, (size_t)al); o->tolen = al; }
         return start183(k, o, 1, sent);
@@ -1261,7 +1262,7 @@ REXAPI BOOL WINAPI rex_WSAGetOverlappedResult(SOCK s, LPOVERLAPPED ov, DWORD *n,
     if (!ov || !n) { err183(E_FAULT); return FALSE; }
     if ((DWORD)ov->Internal == ST_PENDING) {
         if (!wait) { err183(E_INCOMPLETE); return FALSE; }
-        e = (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1);
+        e = rexovl_event((HANDLE)s, ov->hEvent);
         while ((DWORD)*(volatile ULONG_PTR *)&ov->Internal == ST_PENDING) if (e) WaitForSingleObject(e, 200); else Sleep(5);
     }
     *n = (DWORD)ov->InternalHigh;
@@ -1362,7 +1363,7 @@ REXAPI BOOL WINAPI rex_AcceptEx(SOCK l, SOCK a, void *buf, DWORD rl, DWORD ll, D
     if (!k || !t) { unlock(); err183(E_NOTSOCK); return FALSE; }
     if (t->conn || t->real != t->s) { unlock(); err183(E_INVAL); return FALSE; }
     if (!async_on(k, 0)) { unlock(); err183(E_NOBUFS); return FALSE; }
-    o = op183(K_ACCEPT, ov, NULL, 0, 0, NULL);
+    o = op183((HANDLE)k->s, K_ACCEPT, ov, NULL, 0, 0, NULL);
     if (!o) { unlock(); err183(E_NOBUFS); return FALSE; }
     o->as = a; o->ab = (char *)buf; o->rl = rl; o->ll = ll; o->al = al;
     r = start183(k, o, 0, got);
@@ -1390,7 +1391,7 @@ static BOOL WINAPI connectex183(SOCK s, const void *a, int n, void *b, DWORD bl,
     if (k->conn) { unlock(); err183(E_ISCONN); return FALSE; }
     if (!async_on(k, 0)) { unlock(); err183(E_NOBUFS); return FALSE; }
     w.buf = (char *)b; w.len = b ? bl : 0;
-    o = op183(K_CONNECT, ov, &w, 1, 0, cr);
+    o = op183((HANDLE)k->s, K_CONNECT, ov, &w, 1, 0, cr);
     if (!o) { unlock(); err183(E_NOBUFS); return FALSE; }
     if (o->ev) ResetEvent(o->ev);
     ov->InternalHigh = 0; ov->Internal = ST_PENDING;
@@ -1464,8 +1465,8 @@ REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, 
     if (ov) {                                                       /* done at once, reported like every overlapped operation */
         void *port; ULONG_PTR key;
         ov->InternalHigh = n; ov->Internal = 0;
-        if (!((ULONG_PTR)ov->hEvent & 1) && !(rexsh_port_mode((HANDLE)s) & 1) && rexsh_port_find((HANDLE)s, &port, &key)) rexsh_port_queue(port, n, key, ov, 0);
-        if (ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
+        if (!rexovl_noport((HANDLE)s, ov->hEvent) && !(rexsh_port_mode((HANDLE)s) & 1) && rexsh_port_find((HANDLE)s, &port, &key)) rexsh_port_queue(port, n, key, ov, 0);
+        if (ov->hEvent) SetEvent(rexovl_event((HANDLE)s, ov->hEvent));
     }
     return 0;
 }

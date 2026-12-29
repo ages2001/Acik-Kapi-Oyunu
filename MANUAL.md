@@ -22,7 +22,8 @@ the `docs` folder.
 9. [Remove a program, or RetroExtender](#9-remove-a-program-or-retroextender)
 10. [When something does not work](#10-when-something-does-not-work)
 11. [For the command line](#11-for-the-command-line)
-12. [What to expect](#12-what-to-expect)
+12. [For fun: the Explorer of Windows NT 4.0 on Windows NT 3.1](#12-for-fun-the-explorer-of-windows-nt-40-on-windows-nt-31)
+13. [What to expect](#13-what-to-expect)
 
 ---
 
@@ -303,7 +304,24 @@ you are in, and its output can be sent to a file.
 
 ---
 
-## 12. What to expect
+## 12. For fun: the Explorer of Windows NT 4.0 on Windows NT 3.1
+
+Start menu, taskbar and Explorer of Windows NT 4.0 run as the shell of Windows NT 3.1. They are Microsoft's files, so they are
+not in RetroExtender: you need a Windows NT 4.0 of your own.
+
+1. Make a folder, for example `C:\NT4`, and copy `EXPLORER.EXE`, `REGEDIT.EXE` and `SYSTEM32\SHELL32.DLL` of your NT 4.0 into it.
+2. Put an empty file `EXPLORER.LOC` beside them. It says that the DLLs in this folder come before the system's.
+3. Start `REXLDR C:\NT4\EXPLORER.EXE` once. An Explorer window opens; the files are prepared now.
+4. To have it as the shell, start `REGEDT32`, go to `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon`,
+   **write down the value `Shell`** (normally `progman,wowexec`) and change it to `C:\NT4\EXPLORER.EXE`. Log off and on.
+
+To go back, write the old value again: Start, Run, `REGEDT32`. If the Explorer does not start, log on from another computer's
+registry editor or repair the value with the emergency repair disk; try step 3 before step 4.
+
+Known: the folder Printers does not open, and minimized windows are icons on the desktop as well.
+Double clicks on `.EXE` and `.BAT` files need the file types of NT 4.0 in the registry.
+
+## 13. What to expect
 
 RetroExtender supplies the functions of newer Windows that a program asks for
 and the old Windows does not have. It cannot add hardware. A program that needs

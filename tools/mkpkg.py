@@ -116,9 +116,11 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              # the running object table's server (REXSHIM batch 360 starts it)
              ("rxrpcss.dll", ""), ("rxmscor.dll", ""),
              # compound files with sectors of 4096 bytes, for an OLE32 that refuses them (REXSHIM batch 440)
-             ("rxstg.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
+             ("rxstg.dll", ""),
+             # the view of a folder and the ExplorerBrowser control (src/wine/rxshview.c)
+             ("rxshview.dll", "")]                             # (rxmscor: MSCOREE.DLL, packages/NETFX45 - never beside a program)
 # RetroExtender's own, loaded by REXSHIM from there (Wine's language module: tools/mkwine.sh rexnls)
-ROSRT_OWN = ["rexnls.dll"]
+ROSRT_OWN = ["rexnls.dll", "rexdbcs.dat"]
 # copied only beside a program that imports them, directly or through another
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
@@ -127,14 +129,15 @@ ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "rich
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexgla.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",
-                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "hhctrl.ocx", "itss.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll",
+                "avifil32.dll", "msvfw32.dll", "msacm32.dll", "mciqtz32.dll", "rexdoor.dll", "ieframe.dll", "mshtml.dll", "jscript.dll", "vbscript.dll", "hhctrl.ocx", "itss.dll", "rxrpcss.dll", "rxmscor.dll", "rxstg.dll", "rxshview.dll",
                 "xaudio2_7.dll", "xaudio2_8.dll", "xaudio2_9.dll", "x3daudio1_7.dll", "xapofx1_5.dll", "xactengine3_7.dll",
                 "dmusic.dll", "dmsynth.dll", "dmime.dll", "dmloader.dll", "dmband.dll", "dmstyle.dll", "dmcompos.dll", "dmscript.dll", "dswave.dll", "dxdiagn.dll",
                 "d3dx9_43.dll", "d3dcompiler_47.dll", "d3dxof.dll"]
 # COM servers a system may lack: registered by REXLDR from <REX>\COM\ where the
 # class (one of the DLL's) is not (src/loader/rexcom.c); ",name": registered
 # with the DLL's bare name (it is beside each program that uses it)
-ROSRT_COM = [("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
+ROSRT_COM = [("rxshview.dll", "{71F96385-DDD6-48D3-A0C1-AE06E8B055FB}"),
+             ("msxml3.dll", "{F5078F32-C551-11D3-89B9-0000F81FE221}"),
              ("ole32.dll", "{00000320-0000-0000-C000-000000000046},name"),
              ("oleaut32.dll", "{00020420-0000-0000-C000-000000000046},name"),
              ("msi.dll", "{000C1090-0000-0000-C000-000000000046},name"),

@@ -57,7 +57,7 @@
 #include "../common/rexlegacy.h"
 
 #define TH80 128                      /* bytes per thunk */
-#define AT80 50                       /* where the procedure's address is in it */
+#define AT80 55                       /* where the procedure's address is in it */
 typedef struct pg80 { struct pg80 *next; int used; } PG80;
 static PG80 *g_pg80;
 static CRITICAL_SECTION g_cs80; static long volatile g_csinit80;   /* 0 none, 1 being made, 2 ready */
@@ -117,9 +117,19 @@ void rexsh_quiet_pos(HWND h, int on)
     if (i < 8) g_quiet80[i] = on ? h : NULL;
     LeaveCriticalSection(&g_cs80);
 }
+/* The closed field of a combo box its owner draws: since Windows 95 the DC lets nothing out of the item's rectangle, NT 3.x
+ * gives one for the whole control - CrystalDiskMark copies a picture as large as the control, and frame and arrow were gone.
+ * (The items of the open list begin at 0.) */
+static void field80(const DRAWITEMSTRUCT *d)
+{
+    char c[16];
+    if (d && d->CtlType == ODT_COMBOBOX && d->rcItem.left > 0 && d->hDC && GetClassNameA(d->hwndItem, c, sizeof c) && !lstrcmpiA(c, "ComboBox"))
+        IntersectClipRect(d->hDC, d->rcItem.left, d->rcItem.top, d->rcItem.right, d->rcItem.bottom);
+}
 static void __cdecl paint80(ULONG_PTR *f)            /* f: the thunk's frame - hwnd, msg, wParam, lParam at f + 2 */
 {
     int i; DWORD t;
+    if (f[3] == WM_DRAWITEM) { field80((const DRAWITEMSTRUCT *)f[5]); return; }
     if (f[3] == 0x0046 /* WM_WINDOWPOSCHANGING */) { for (i = 0; i < 8; i++) if (g_quiet80[i] == (HWND)f[2]) { f[3] = WM_NULL; break; } return; }
     if (f[3] != WM_PAINT) {                          /* the colours of a control Windows 95 asks for with WM_CTLCOLORSTATIC (shimapi145.c) */
         if (rexsh_app40() && ((f[3] == WM_CTLCOLORBTN && rexsh_btn_static((HWND)f[5])) || (f[3] == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)f[5])))) f[3] = WM_CTLCOLORSTATIC;
@@ -150,6 +160,8 @@ static void static80(HWND h, HDC dc)
     if (!dc || !GetClassNameA(h, c, sizeof c) || lstrcmpiA(c, "Static") || !rexsh_cc6()) return;
     st = GetWindowLongA(h, GWL_STYLE) & 0x1F;
     if (st > SS_RIGHT && st != SS_SIMPLE && st != SS_LEFTNOWORDWRAP) return;
+    if (GetWindowLongA(h, GWL_EXSTYLE) & WS_EX_TRANSPARENT) return;       /* painted after what lies under it, by the system itself: the window's ground would cover the picture
+                                                                           * there (grey blocks on the pages of Windows Installer; src/test/trsib.c) */
     if (rexl_cas(&in, 1, 0) == 0) { rex_DrawThemeParentBackground(h, dc, NULL); in = 0; }
     SetLastError(e);
 }
@@ -213,10 +225,15 @@ static void *dibmsg80(UINT m, WPARAM w)
 }
 int rexsh_dlgerase(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi22.c: a dialog paints into the DC that was sent */
 void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);                 /* shimapi404.c: no rectangle is the whole field */
+void rexsh_ctx_called(WNDPROC to, HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);       /* shimapi452.c */
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8; RECT er;
     p = again80(p);
+    if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && GetClassLongA(h, GCW_ATOM) != 32770) {
+        HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l);        /* a question the parent handed back to the control: its own procedure would give white (Windows Installer's dialogs) */
+        if (b) return (LRESULT)b;
+    }
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, (ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p));
     if ((m == WM_ERASEBKGND || m == WM_ICONERASEBKGND) && w && nt3x80() && ((ULONG_PTR)p >= 0xFFFF0000UL || system80((ULONG_PTR)p)) && rexsh_dlgerase(h, m, w, l, &r)) return r;
     if (m == WM_PAINT && w && h && (ULONG_PTR)p >= 0xFFFF0000UL && nt3x80()) {
@@ -228,6 +245,7 @@ static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
     { void *d = dibmsg80(m, w); r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l); if (d) rexsh_dib_post(d); }
     if (i < 8) g_pdc80[i].h = NULL;
     if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && w && groupbox80(p, h)) { HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l); if (b) r = (LRESULT)b; }
+    rexsh_ctx_called(p, h, m, w, l, &r);
     return r;
 }
 REXAPI LRESULT WINAPI rex_CallWindowProcW(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) { return callwp80(p, h, m, w, l, 1); }
@@ -260,12 +278,14 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0x55;                                   /* push ebp          */
     t[i++] = 0x8B; t[i++] = 0xEC;                    /* mov ebp,esp       */
     t[i++] = 0x53; t[i++] = 0x56; t[i++] = 0x57;     /* push ebx, esi, edi: kept around every procedure since Windows 2000; NT 3.1's USER32 lives on them (src/test/regtest.c) */
-    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(37 - (i + 2)); i = 37; goto args; }       /* jmp to the arguments: nothing to change in the messages */
+    if (!nt3x80()) { t[i] = 0xEB; t[i + 1] = (BYTE)(42 - (i + 2)); i = 42; goto args; }       /* jmp to the arguments: nothing to change in the messages */
     t[i++] = 0x8B; t[i++] = 0x45; t[i++] = 0x0C;     /* mov eax,[ebp+0Ch] */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = WM_PAINT; /* cmp eax, WM_PAINT */
-    t[i++] = 0x74; t[i++] = 0x0E;                    /* je +14            */
+    t[i++] = 0x74; t[i++] = 0x13;                    /* je +19            */
     t[i++] = 0x0C; t[i++] = 0x06;                    /* or al, 6          */
     t[i++] = 0x83; t[i++] = 0xF8; t[i++] = 0x46;     /* cmp eax, 46h: WM_WINDOWPOSCHANGING (and 40h, 42h, 44h) */
+    t[i++] = 0x74; t[i++] = 0x0C;                    /* je +12            */
+    t[i++] = 0x83; t[i++] = 0xF8; t[i++] = 0x2F;     /* cmp eax, 2Fh: WM_DRAWITEM 2Bh (and 29h, 2Dh, 2Fh) */
     t[i++] = 0x74; t[i++] = 0x07;                    /* je +7             */
     t[i++] = 0x3D; *(DWORD *)(t + i) = 0x137; i += 4;      /* cmp eax, 137h: WM_CTLCOLOREDIT 133h, WM_CTLCOLORBTN 135h (and 131h, 137h) */
     t[i++] = 0x75; t[i++] = 0x09;                    /* jne +9            */
@@ -273,7 +293,7 @@ ULONG_PTR rexsh_wndproc_thunk(ULONG_PTR proc)
     t[i++] = 0xB8; *(ULONG_PTR *)(t + i) = (ULONG_PTR)paint80; i += 4;    /* mov eax, paint80 */
     t[i++] = 0xFF; t[i++] = 0xD0;                    /* call eax          */
     t[i++] = 0x59;                                   /* pop ecx           */
-args:                                                /* (offset 37)       */
+args:                                                /* (offset 42)       */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x14;     /* push [ebp+14h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x10;     /* push [ebp+10h]    */
     t[i++] = 0xFF; t[i++] = 0x75; t[i++] = 0x0C;     /* push [ebp+0Ch]    */
@@ -526,9 +546,11 @@ static void classicon80(HWND h, HICON now, HICON was)
         if (o && was && c == was) SetClassLongA(h, -14, o == (HANDLE)1 ? 0 : (LONG)(ULONG_PTR)o);
     }
 }
+int rexsh_ctx_def(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);      /* shimapi452.c: WM_CONTEXTMENU */
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
+    if (rexsh_ctx_def(h, m, w, l, r)) return 1;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
     if (m == WM_NCPAINT) { shaft80(h); return 0; }
     if (m == WM_NCACTIVATE && l == -1L) { *r = TRUE; return 1; }     /* "do not paint": a window that draws its own title bar (Office 2007) */

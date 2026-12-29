@@ -429,10 +429,11 @@ static int none49(const GUID *c, DWORD ctx, const GUID *iid, void **out, HRESULT
     rexsh_trace("a class that is not registered: the COM service is not asked", key, (DWORD)*hr, 0);
     return 1;
 }
+void rexsh_ole_whose(void);                                              /* shimlook.c */
 REXAPI HRESULT WINAPI rex_CoGetClassObject(REFCLSID c, DWORD ctx, LPVOID info, REFIID iid, LPVOID *out)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, DWORD, LPVOID, REFIID, LPVOID *);
-    P h = (P)host49("OLE32.DLL", "CoGetClassObject");
+    P h = (rexsh_ole_whose(), (P)host49("OLE32.DLL", "CoGetClassObject"));
     GUID real; int k; void *o = NULL; HRESULT hr;
     if (h && c && iid && out && !info && (ctx & C49_INPROC) && rexsh_html_own() && (rex_CoGetTreatAsClass(c, &real), rexsh_html_class(&real, iid, out, &hr))) return hr;
     if (h && c && iid && out && !info && (ctx & C49_INPROC) && (rex_CoGetTreatAsClass(c, &real), own49(&real))) {

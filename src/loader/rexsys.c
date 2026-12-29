@@ -568,6 +568,11 @@ static int rexk_running(const char *instdir)
         if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\RexK", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &gk) == ERROR_SUCCESS) {
             have[0] = 0; if (RegQueryValueExA(gk, "Group", NULL, &gt, (BYTE *)have, &gn) != ERROR_SUCCESS) have[0] = 0;
             if (lstrcmpiA(have, grp)) RegSetValueExA(gk, "Group", 0, REG_SZ, (const BYTE *)grp, sizeof grp);
+            {   /* removed and installed again with no restart between: switched off and marked for deletion by REXUNINS */
+                DWORD on = 9; gn = sizeof on;
+                RegDeleteValueA(gk, "DeleteFlag");
+                if (RegQueryValueExA(gk, "Start", NULL, &gt, (BYTE *)&on, &gn) == ERROR_SUCCESS && on != SERVICE_SYSTEM_START) { on = SERVICE_SYSTEM_START; RegSetValueExA(gk, "Start", 0, REG_DWORD, (const BYTE *)&on, sizeof on); }
+            }
             RegCloseKey(gk);
         }
     }

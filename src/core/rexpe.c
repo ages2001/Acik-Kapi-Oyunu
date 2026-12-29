@@ -904,7 +904,12 @@ static void split_writable(PEV *v, int q, u32 lo, u32 hi)
  * So its sections stay as they are: every import address is bound in REX's own
  * section, and this routine, run in the copy routine's place, opens the pages
  * with VirtualProtect (bound at vp; the old protection goes to spare) before
- * it goes on to the copy. */
+ * it goes on to the copy.
+ * Every other image has its pages opened this way, too, and its section headers
+ * left alone: the pages of the addresses hold constants as well, and Visual
+ * C++'s start code goes on only when some of them lie in a section that is not
+ * writable (AOMEI's UserMgr.dll, whose imports take 214h bytes, answered FALSE
+ * from its start on NT 3.1: "DLL initialization routine failed"). */
 static u32 emit_open(BLOB *bl, u32 secVA, const u32 (*rg)[2], int nrg, u32 vp, u32 flag, u32 spare, u32 copy)
 {
     u8 c[300]; int k = 0, i, jne_at; u32 at = secVA + bl->len, l1; long rel;
@@ -945,7 +950,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     IATMAP *map; u32 *raws; u32 ftlo = 0xFFFFFFFFu, fthi = 0, tab, copy, ep, ib, ztab, nz = 0, flag, keep;
     unsigned char premerged[16];
     int cor = v->nrva > 14 && v->dd[14].VirtualAddress != 0, nrg = 0, vpmap = -1; u32 rg[8][2], vpname = 0;      /* emit_open */
-    if (cor) { blob_align(bl, 4); vpname = secVA + bl->len; blob_put(bl, "\0\0VirtualProtect", 17); blob_align(bl, 4); }
+    blob_align(bl, 4); vpname = secVA + bl->len; blob_put(bl, "\0\0VirtualProtect", 17); blob_align(bl, 4);
     for (i = 0; i < ndesc; i++) {
         u32 nr = desc[i].OriginalFirstThunk ? desc[i].OriginalFirstThunk : desc[i].FirstThunk;
         long no = rva2off(v, nr); int k;
@@ -1006,7 +1011,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             int j, dup = 0;
             if (done[i] || allstolen[i]) continue;
             for (j = i + 1; j < ndesc; j++) if (!allstolen[j] && ieq(fname[i], fname[j])) dup = 1;
-            if (!dup && !cor) {                          /* unique: kept in place */
+            if (!dup && !cor && !(vpmap < 0 && ieq(fname[i], "KERNEL32.DLL"))) {       /* unique: kept in place (KERNEL32's gets VirtualProtect: NT 3.1 binds one descriptor of a name) */
                 nd[nnd] = desc[i];
                 nd[nnd].Name = fnrva[i];
                 nd[nnd].TimeDateStamp = 0; nd[nnd].ForwarderChain = 0;
@@ -1032,7 +1037,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
                         raws[cnt++] = raw; map[nmap++].oldslot = slot;
                     }
                 }
-                if (cnt && cor && vpmap < 0 && ieq(fname[i], "KERNEL32.DLL")) { vpmap = nmap; raws[cnt++] = vpname; map[nmap++].oldslot = 0; }
+                if (cnt && vpmap < 0 && ieq(fname[i], "KERNEL32.DLL")) { vpmap = nmap; raws[cnt++] = vpname; map[nmap++].oldslot = 0; }
                 if (cnt) NEWARRAYS(cnt, fnrva[i]);
             }
         }
@@ -1076,7 +1081,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             }
             if (cnt) NEWARRAYS(cnt, rva_dll[g]);
         }
-        if (cor && vpmap < 0) { int nmap0 = nmap; vpmap = nmap; raws[0] = vpname; map[nmap++].oldslot = 0; NEWARRAYS(1, rva_k32); }
+        if (vpmap < 0) { int nmap0 = nmap; vpmap = nmap; raws[0] = vpname; map[nmap++].oldslot = 0; NEWARRAYS(1, rva_k32); }
         free(fname); free(fnrva); free(done);
     }
 #undef NEWARRAYS
@@ -1105,8 +1110,7 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
             u32 r = v->sec[z].VirtualAddress + rs, l = vs - rs; blob_put(bl, &r, 4); blob_put(bl, &l, 4); nz++;
             /* the routine writes there: a read-only section (.rdata with a
              * short raw size - UltraISO's) must let it */
-            if (!cor) v->sec[z].Characteristics |= SCN_WRITE;
-            else if (!(v->sec[z].Characteristics & SCN_WRITE) && nrg < 4) { rg[nrg][0] = r; rg[nrg++][1] = l; }
+            if (!(v->sec[z].Characteristics & SCN_WRITE)) { if (nrg < 4) { rg[nrg][0] = r; rg[nrg++][1] = l; } else v->sec[z].Characteristics |= SCN_WRITE; }
         }
     }
     flag = secVA + bl->len;
@@ -1118,13 +1122,13 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
     }
     blob_align(bl, 16);
     copy = emit_copy(bl, secVA, tab, (u32)i, ztab, nz, flag, keep);
-    if (cor) {
-        for (z = 0; z < v->nsec && nrg < 8; z++) {
+    {
+        for (z = 0; z < v->nsec; z++) {
             u32 va = v->sec[z].VirtualAddress, sz = v->sec[z].VirtualSize ? v->sec[z].VirtualSize : v->sec[z].SizeOfRawData, lo = 0xFFFFFFFFu, hi = 0;
             if (v->sec[z].Characteristics & SCN_WRITE) continue;
             for (i = 0; i < nmap; i++)
                 if (map[i].oldslot >= va && map[i].oldslot < va + sz) { if (map[i].oldslot < lo) lo = map[i].oldslot; if (map[i].oldslot + 4 > hi) hi = map[i].oldslot + 4; }
-            if (lo < hi) { rg[nrg][0] = lo; rg[nrg++][1] = hi - lo; }
+            if (lo < hi) { if (nrg < 8) { rg[nrg][0] = lo; rg[nrg++][1] = hi - lo; } else v->sec[z].Characteristics |= SCN_WRITE; }
         }
         if (nrg) { blob_align(bl, 16); copy = emit_open(bl, secVA, (const u32 (*)[2])rg, nrg, map[vpmap].newslot, flag, flag + 8, copy); }
     }
@@ -1145,21 +1149,6 @@ static int build_iatrel(PEV *v, BLOB *bl, u32 secVA, IMPD *desc, int ndesc, u32 
                 u32 cb0 = *(u32 *)(v->base + co) - ib;
                 *(u32 *)(v->base + co) = ib + emit_entry(bl, secVA, copy, cb0);
             }
-        }
-    }
-    /* the original IAT slots are written at run time: their pages become
-     * writable (split_writable - the rest of a read-only section stays so) */
-    if (!cor) {
-        int q;
-        for (q = v->nsec - 1; q >= 0; q--) {
-            u32 va = v->sec[q].VirtualAddress, sz = v->sec[q].VirtualSize ? v->sec[q].VirtualSize : v->sec[q].SizeOfRawData;
-            u32 lo = 0xFFFFFFFFu, hi = 0;
-            for (z = 0; z < nmap; z++)
-                if (map[z].oldslot >= va && map[z].oldslot < va + sz) {
-                    if (map[z].oldslot < lo) lo = map[z].oldslot;
-                    if (map[z].oldslot + 4 > hi) hi = map[z].oldslot + 4;
-                }
-            if (lo < hi) split_writable(v, q, lo, hi);
         }
     }
     (void)ftlo; (void)fthi;          /* DD[12] keeps describing the original IAT */

@@ -42,6 +42,7 @@
 LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define REXAPI
+int rexsh_turn_in(UINT msg, DWORD *t); void rexsh_turn_out(DWORD t);     /* shimapi470.c */
 
 #ifndef DWL_MSGRESULT
 #define DWL_MSGRESULT 0
@@ -303,6 +304,7 @@ static void init25(HWND h, RX_DLG *d)
     rexsh_vbuttons(h); rexsh_cdbuttons(h); rexsh_alignedits(h);
     d->early = 0;
 }
+int rexsh_ctx_def(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r); void rexsh_ctx_sent(const MSG *m);
 static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     RX_DLG *d = (RX_DLG *)GetPropA(h, g_prop); INT_PTR r; int look;
@@ -323,6 +325,7 @@ static INT_PTR CALLBACK relay25(HWND h, UINT m, WPARAM w, LPARAM l)
     look = m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && rexsh_app40();
     if (look && ((m == WM_CTLCOLOREDIT && rexsh_edit_static((HWND)l)) || (m == WM_CTLCOLORBTN && rexsh_btn_static((HWND)l)))) m = WM_CTLCOLORSTATIC;      /* as Windows 95 asks */
     r = d->proc ? d->proc(h, m, w, l) : FALSE;
+    if (!r) { LRESULT q; if (rexsh_ctx_def(h, m, w, l, &q)) return TRUE; }                       /* shimapi452.c: WM_CONTEXTMENU */
     if (look && !r) r = (INT_PTR)rexsh_look3d(m, (HDC)w, (HWND)l);                               /* shimapi145.c: Windows 95's dialog colours */
     if (m == WM_NCDESTROY) {
         RemovePropA(h, g_prop);
@@ -400,7 +403,8 @@ static void ccload25(void)
     HMODULE m; ICCEX ex; ICC ic; DWORD icc[2];
     if (done) return;
     done = 1;
-    m = LoadLibraryA("COMCTL32.DLL");
+    /* (2000, XP: by its bare name, so that a manifest decides which version; LoadLibraryA here is the system folder's, shimhost.h) */
+    { DWORD v = GetVersion(); m = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5 ? LoadLibraryExA("COMCTL32.DLL", NULL, 0) : LoadLibraryA("COMCTL32.DLL"); }
     if (!m) { rexsh_trace("common controls: COMCTL32 not loaded", "", GetLastError(), 0); return; }
     ex = (ICCEX)GetProcAddress(m, "InitCommonControlsEx");
     if (!ex) {      /* the system's is older: REX's copy beside the program (alias name, see REXLDR) */
@@ -414,7 +418,9 @@ static void ccload25(void)
     }
     ic = (ICC)GetProcAddress(m, "InitCommonControls");
     icc[0] = sizeof icc; icc[1] = 0x3FFF;               /* every ICC_* class set */
-    if (!(ex && ex(icc)) && ic) ic();
+    { BOOL ok = ex ? ex(icc) : FALSE; char f[MAX_PATH]; f[0] = 0; GetModuleFileNameA(m, f, MAX_PATH);
+      if (!ok && ic) ic();
+      rexsh_trace("common controls of", f, (DWORD)ok, GetLastError()); }
 }
 /* Where the system has older controls of its own (Windows 95, NT 4.0) the
  * classes of RetroExtender's are registered for one module at a time (REXCORE,
@@ -438,7 +444,11 @@ static void cc25(const void *tmpl, HINSTANCE *hi)
 {
     const BYTE *base = (const BYTE *)tmpl, *p; int n, i, ex = isex25(tmpl), split; DWORD style;
     DWORD v = GetVersion(); HINSTANCE to = *hi;
-    if (!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v)) >= 1))) return;
+    /* Windows XP too: a program whose manifest names version 6 and which never loads COMCTL32 itself gets the
+     * classes from Vista on.  XP loads the DLL, and its RegisterClassNameW registers nothing (measured without
+     * RetroExtender, src/test/dlgpb.c: DialogBox -1, error 1411).  Mozilla's set-ups are such programs: no
+     * "Extracting" box, and the thread that unpacks waited for it for ever. */
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) > 5) return;
     if (ex) { style = *(const DWORD *)(base + 12); n = *(const WORD *)(base + 16); p = base + 26; }
     else    { style = *(const DWORD *)base;        n = *(const WORD *)(base + 8);  p = base + 18; }
     p = skipsz25(p); p = skipsz25(p); p = skipsz25(p);                   /* menu, class, title */
@@ -459,7 +469,7 @@ static void cc25(const void *tmpl, HINSTANCE *hi)
                 a[k] = 0;
                 if (split && !loaded) { loaded = 1; if (!GetModuleHandleA("RXCOMCTL.DLL")) ccload25(); }     /* (the system's class is another control) */
                 if (split) { HINSTANCE r = ccinst25(*hi, c); if (r != *hi) to = r; }
-                else if (!GetClassInfoW(NULL, c, &wc)) { rexsh_trace("common controls: class not registered", a, 0, 0); ccload25(); return; }
+                else if ((LOBYTE(LOWORD(v)) == 5 && !GetModuleHandleA("COMCTL32.DLL")) /* first: asked without it, XP says yes, and then has none */ || !GetClassInfoW(NULL, c, &wc)) { rexsh_trace("common controls: class not registered", a, 0, 0); ccload25(); return; }
             }
         }
         p = skipsz25(p);                                                    /* class */
@@ -689,7 +699,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
          * disabled, the dialog is created like a modeless one and shown, and
          * the loop ends when the dialog procedure calls EndDialog (bound to
          * rex_EndDialog below) or the window is gone. */
-        RX_MODAL md; HWND dlg, owner = par; MSG msg;
+        RX_MODAL md; HWND dlg, owner = par; MSG msg, was;
         memset(&md, 0, sizeof md);
         while (owner && (GetWindowLongA(owner, GWL_STYLE) & WS_CHILD)) owner = GetParent(owner);
         md.owner = owner;
@@ -702,13 +712,17 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
         } else {
             if (!md.ended) { ShowWindow(dlg, SW_SHOWNORMAL); rexsh_front_new(dlg); rexsh_front_dialog(dlg); }
             while (!md.ended) {
+                BOOL done;
                 if (!(wide ? GetMessageW(&msg, NULL, 0, 0) : GetMessageA(&msg, NULL, 0, 0))) { PostQuitMessage((int)msg.wParam); break; }
                 if (md.ended) { if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg); break; }
                 if (rexsh_dlgnav_msg(&msg)) continue;
-                if (!(wide ? IsDialogMessageW(dlg, &msg) : IsDialogMessageA(dlg, &msg))) {
+                was = msg;
+                { DWORD t; int in = rexsh_turn_in(msg.message, &t); done = wide ? IsDialogMessageW(dlg, &msg) : IsDialogMessageA(dlg, &msg); if (in) rexsh_turn_out(t); }
+                if (!done) {
                     TranslateMessage(&msg);
                     if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg);
                 }
+                rexsh_ctx_sent(&was);
             }
             if (md.reenable) { md.reenable = 0; EnableWindow(owner, TRUE); }
             r = md.result;

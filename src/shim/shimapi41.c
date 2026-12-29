@@ -594,6 +594,19 @@ static int alpha41(HINSTANCE hi, LPCSTR nm, UINT type, int cx, int cy)
 }
 /* an icon of SHELL32 by its Windows 95 number (shimapi142.c) */
 UINT rexsh_shell_icon(int idx);
+/* LoadIcon / LoadImage(NULL, ..) on NT 3.x: USER32's own numbers 100 to 105 (Windows NT 4.0's Explorer: 105) and IDI_WINLOGO, which
+ * came with Windows 95 / NT 4.0.  The Windows sign is the one of this very system: icon 8 of its PROGMAN.EXE */
+HICON rexsh_extract_icon(LPCWSTR file, int idx, int cx, int cy);          /* shimapi146.c */
+static HICON std41(HINSTANCE hi, LPCSTR *n, int cx, int cy)
+{
+    static const WORD id[6] = { 32512, 32515, 32514, 32513, 32516, 32517 }; WCHAR f[MAX_PATH]; UINT k = (UINT)(ULONG_PTR)*n, l;
+    if (hi || ((ULONG_PTR)*n >> 16) || !nt3x41()) return NULL;
+    if (k >= 100 && k <= 105) { k = id[k - 100]; *n = (LPCSTR)(ULONG_PTR)k; }
+    if (k != 32517) return NULL;
+    l = GetSystemDirectoryW(f, MAX_PATH - 16); if (!l || l > MAX_PATH - 16) return NULL;
+    lstrcpyW(f + l, L"\\PROGMAN.EXE");
+    return rexsh_extract_icon(f, 8, cx ? cx : GetSystemMetrics(SM_CXICON), cy ? cy : GetSystemMetrics(SM_CYICON));
+}
 static int shellico41(HINSTANCE *hi, LPCSTR *n)
 {
     UINT id;
@@ -665,7 +678,7 @@ REXAPI HANDLE WINAPI rex_LoadImageA(HINSTANCE hi, LPCSTR n, UINT t, int cx, int 
         if (!r && t == IMAGE_ICON && !(fl & 0x10)) r = sysico41(hi, n, cx, cy);
         return r;
     }
-    if (t == IMAGE_ICON && !(fl & 0x10)) shellico41(&hi, &n);
+    if (t == IMAGE_ICON && !(fl & 0x10)) { HICON g; shellico41(&hi, &n); if ((g = std41(hi, &n, cx, cy)) != NULL) return g; }
     {
         HANDLE r = load41(hi, n, t, cx, cy, fl);
         if (!r && f && !(fl & 0x10)) r = f(hi, n, t, cx, cy, fl);   /* OEM images, anything REXSHIM does not read */
@@ -722,7 +735,7 @@ REXAPI int WINAPI rex_LookupIconIdFromDirectoryEx(PBYTE dir, BOOL icon, int cx, 
 REXAPI HICON WINAPI rex_LoadIconA(HINSTANCE hi, LPCSTR n)
 {
     HICON r;
-    shellico41(&hi, &n);
+    shellico41(&hi, &n); if ((r = std41(hi, &n, 0, 0)) != NULL) return r;
     if (hi && nt3x41()) { HANDLE r3 = icores41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)); if (r3) return (HICON)r3; }
     r = hi && !nt3x41() && alpha41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)) ? (HICON)icores41(hi, n, IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON)) : NULL;
     if (!r) r = LoadIconA(hi, n);

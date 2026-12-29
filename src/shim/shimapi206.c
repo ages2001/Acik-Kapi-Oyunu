@@ -110,6 +110,7 @@ static int wpre206(const WCHAR *s, int n, const char *pre)                      
     return i;
 }
 
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 /* ---- names and attributes as this system takes them --------------------------------- */
 typedef struct { OA206 oa; US206 name; WCHAR *mem; } FIX206;
 static const OA206 *fix206(const OA206 *in, FIX206 *x, int create)
@@ -226,6 +227,17 @@ typedef LONG (WINAPI *PCF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, PLARGE_INT
 typedef LONG (WINAPI *POF)(HANDLE *, DWORD, const OA206 *, IOSB206 *, ULONG, ULONG);
 static LONG attrs206(const OA206 *oa, BYTE *b, BYTE *s);
 int rexsh_afd_open(const WCHAR *name, int len, HANDLE *h, LONG *st);
+/* a device opened by its native name goes into the trace, with the status */
+static LONG dev206(const OA206 *oa, LONG st, DWORD acc)
+{
+    char t[80]; int i, n, c = 0; const WCHAR *s;
+    if (!oa || oa->len < sizeof *oa || !oa->name || !(s = oa->name->s) || oa->root) return st;
+    n = oa->name->n / 2; for (i = 0; i < n; i++) c += s[i] == ':' && i + 2 < n;
+    if (c) return st;                                                                /* (a path on a drive) */
+    for (i = 0; i < n && i < 79; i++) t[i] = (char)(s[i] < 128 ? s[i] : '?');
+    t[i] = 0; rexsh_trace("device opened by its native name", t, (DWORD)st, acc);
+    return st;
+}
 REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, PLARGE_INTEGER alloc, ULONG attr, ULONG share,
                                     ULONG disp, ULONG op, PVOID ea, ULONG eal)
 {
@@ -241,7 +253,7 @@ REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB2
         LARGE_INTEGER b[5];
         if (attrs206(oa, (BYTE *)b, NULL) >= 0 && (*(DWORD *)&b[4] & (FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_DIRECTORY)) == FILE_ATTRIBUTE_READONLY) { unfix206(&x); return (LONG)0xC0000121L; }   /* STATUS_CANNOT_DELETE */
     }
-    st = f(h, acc, oa, io, alloc, attr, share206(acc, share, disp, op), disp, opts206(op), ea, eal);
+    st = dev206(oa, f(h, acc, oa, io, alloc, attr, share206(acc, share, disp, op), disp, opts206(op), ea, eal), acc);
     unfix206(&x);
     return st;
 }
@@ -254,7 +266,7 @@ REXAPI LONG WINAPI rex_NtOpenFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206
         oa = &o;
     }
     oa = fix206(oa, &x, 0);
-    st = f(h, acc, oa, io, share206(acc, share, 1, op), opts206(op));
+    st = dev206(oa, f(h, acc, oa, io, share206(acc, share, 1, op), opts206(op)), acc);
     unfix206(&x);
     return st;
 }

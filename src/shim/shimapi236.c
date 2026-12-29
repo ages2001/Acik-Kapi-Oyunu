@@ -6,7 +6,7 @@
  *             RegisterShellHookWindow DeregisterShellHookWindow
  *
  * USER32 of the older systems tells nobody about windows.  A thread - there
- * while somebody listens - looks at the desktop's windows ten times a second
+ * while somebody listens - looks at the desktop's windows ten times a second (less often where a look takes long: a tenth of the time)
  * and tells what has changed since: which one is in front, windows made, gone,
  * shown, hidden, moved, renamed, minimised.  The function of a hook is called
  * in the thread that set it, out of its message loop, as Windows does it
@@ -115,7 +115,7 @@ static DWORD WINAPI watch236(LPVOID p)
 {
     int i, k, first = 1; (void)p;
     for (;;) {
-        int some = 0; HWND f;
+        int some = 0; HWND f; DWORD t = GetTickCount();
         lock236();
         for (i = 0; i < MAXHK; i++) if (g_hk[i].fn) { if (IsWindow(g_hk[i].win)) some = 1; else g_hk[i].fn = NULL; }              /* its thread is gone */
         for (i = 0; i < 16; i++) if (g_sh[i]) { if (IsWindow(g_sh[i])) some = 1; else g_sh[i] = NULL; }
@@ -127,7 +127,7 @@ static DWORD WINAPI watch236(LPVOID p)
         g_nwn = k; f = GetForegroundWindow();
         if (first) g_front = f;
         else if (f != g_front) { DWORD pid = 0, tid = f ? GetWindowThreadProcessId(f, &pid) : 0; g_front = f; if (f) { tell236(3 /* EVENT_SYSTEM_FOREGROUND */, f, 0, 0, tid, pid); shell236(4 /* HSHELL_WINDOWACTIVATED */, f); } }
-        first = 0; Sleep(100);
+        first = 0; t = (GetTickCount() - t) * 10; Sleep(t < 100 ? 100 : t > 1500 ? 1500 : t);      /* (NT 3.51 with 40 windows and other programs at work) */
     }
 }
 static BOOL start236(void)                                                            /* (the caller holds the lock) */

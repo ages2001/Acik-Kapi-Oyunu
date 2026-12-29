@@ -255,7 +255,7 @@ static int rexh_res(const char *fn)
     DWORD v = GetVersion(); int i;
     /* before Windows XP: the dialog functions (the first eight names) - a
      * template that names a common-control class gets the class registered
-     * first, which XP's activation contexts do by themselves (shimapi25.c);
+     * first, which Vista does by itself (shimapi25.c);
      * XP and 2003: for the font of a template alone ("Segoe UI Symbol" was
      * Tahoma Bold there: Rufus' window was a quarter too wide) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) <= 5)
@@ -486,11 +486,11 @@ static int rexh_nls(const char *fn)
     }
     return old;
 }
+#include "rexuini.h"
 /* Profile (.INI) files in UTF-16: a host whose own functions cannot read one
  * (NT 3.1, measured with INITEST; Windows 9x has no Unicode profile files)
  * gets REXSHIM's, which do such files themselves and pass every other file
- * on (shimapi72.c).  NT 3.x is asked with a file of its own; NT 4.0 and
- * later read them. */
+ * on (shimapi72.c).  NT 3.x and 4.0 are asked with a file of their own (rexuini.h). */
 static int rexh_ini(const char *fn)
 {
     static const char *const names[] = {
@@ -500,27 +500,7 @@ static int rexh_ini(const char *fn)
     static int old = -1; int i;
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(fn, names[i])) break;
     if (i == (int)(sizeof names / sizeof names[0])) return 0;
-    if (old < 0) {
-        DWORD v = GetVersion();
-        if (v & 0x80000000UL) old = 1;
-        else if (LOBYTE(LOWORD(v)) >= 4) old = 0;
-        else {
-            char dir[MAX_PATH], f[MAX_PATH]; HANDLE h; DWORD wr;
-            static const WCHAR body[] = L"[a]\r\nb=7\r\n";
-            old = 1;
-            if (GetTempPathA(MAX_PATH, dir) && GetTempFileNameA(dir, "rxi", 0, f)) {
-                h = CreateFileA(f, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-                if (h != INVALID_HANDLE_VALUE) {
-                    WriteFile(h, "\xFF\xFE", 2, &wr, NULL);
-                    WriteFile(h, body, sizeof body - sizeof(WCHAR), &wr, NULL);
-                    CloseHandle(h);
-                    if (GetPrivateProfileIntA("a", "b", 0, f) == 7) old = 0;
-                    WritePrivateProfileStringA(NULL, NULL, NULL, f);
-                }
-                DeleteFileA(f);
-            }
-        }
-    }
+    if (old < 0) old = rexl_no_uini();
     return old;
 }
 /* Comparing without regard to case: a host that calls a space and a

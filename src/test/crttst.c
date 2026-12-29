@@ -71,6 +71,7 @@ int main(int ac, char **av)
     i = (int)_spawnl(_P_WAIT, av[0], av[0], "child", "\"two words\"", NULL); Q("_spawnl %d", i); f = _popen("echo piped", "rt"); s[0] = 0; if (f) { fgets(s, 100, f); i = _pclose(f); } Q("_popen %.5s, end %d", s, i); Q("system(NULL) %d, system(exit 3) %d", system(NULL) != 0, system("exit 3"));
     e = _tempnam(NULL, "ct"); Q("_tempnam %s", e ? "a name" : "none"); f = tmpfile(); Q("tmpfile %s", f ? "a file" : "none"); if (f) fclose(f); i = _open("CRT.TMP", _O_RDONLY | _O_BINARY); Q("_open: length %ld, eof %d, isatty %d", _filelength(i), _eof(i), _isatty(i)); _close(i);
     Q("_controlfp %x, _isnan %d, _finite %d, _fpclass %x", _controlfp(0, 0) & 0x8001F, _isnan(d), _finite(1.0), _fpclass(-0.0)); Q("rand %d %d", (srand(1), rand()), rand()); Q("_itoa %s, _i64toa %s, _ultoa %s", _itoa(-255, s, 16), _i64toa(-1, s + 100, 10), _ultoa(4000000000UL, s + 200, 10));
-    Q("strtok %s-%s, strpbrk %s, _strrev %s, strcoll %d", (strcpy(s, "a,b;c"), strtok(s, ",;")), strtok(NULL, ",;"), strpbrk("hello", "lo"), _strrev(strcpy(s + 50, "abc")), strcoll("a", "b")); Q("_msize %u, realloc %d, calloc %d", (unsigned)_msize(e = malloc(100)), (e = realloc(e, 5000)) != NULL, *(int *)calloc(1, 4));
+    { char *t1 = strtok(strcpy(s, "a,b;c"), ",;"), *t2 = strtok(NULL, ",;"); /* (one after the other: Microsoft's ends with c0000005 when the second comes first) */
+    Q("strtok %s-%s, strpbrk %s, _strrev %s, strcoll %d", t1, t2, strpbrk("hello", "lo"), _strrev(strcpy(s + 50, "abc")), strcoll("a", "b")); } Q("_msize %u, realloc %d, calloc %d", (unsigned)_msize(e = malloc(100)), (e = realloc(e, 5000)) != NULL, *(int *)calloc(1, 4));
     remove("CRT.TMP"); Q("end"); fclose(o); return 0;
 }
