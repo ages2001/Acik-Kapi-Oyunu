@@ -74,7 +74,10 @@ REX64 runs it outside the kernel: in the *driver host*, a process of its own.
   Windows first, then there. The handle is a real one: CloseHandle, DuplicateHandle and the end of the program
   work as for a device, and any number of processes can use one driver.
 * **IRP.** METHOD_BUFFERED, IN_DIRECT, OUT_DIRECT and NEITHER with the program's data copied into the host and back.
-  A pointer *inside* such a buffer points into another process: the driver gets an access violation, not wrong data.
+  A pointer *inside* such a buffer (or in an MDL the driver makes itself) is an address of the program. The low addresses of the
+  host are kept empty; the first access faults, the program's page is copied to the same address, and what the driver changed goes
+  back when it returns or waits. Limits: up to 4 MB in one request (more goes word by word), a driver that watches the program's
+  memory while both run sees it as it was, and an address that is in use in the host itself (above 50000000h) is not noticed.
 * **Privileged instructions** (rdmsr, wrmsr, in, out, mov cr, cli, wbinvd ...) fault in the host, are decoded and done by
   REX64.SYS on the processor the driver chose; CPUID and RDTSC run as they are. Device memory (MmMapIoSpace) is not mapped:
   each access faults and is done as one read or write of 1, 2, 4 or 8 bytes. Memory that is RAM (SMBIOS, ACPI) is a copy.
@@ -84,7 +87,7 @@ REX64 runs it outside the kernel: in the *driver host*, a process of its own.
   the system - stricter than Windows, where the driver decides.
 * **Checks.** Refused, and reported to the driver as a fault: MSRs the running Windows lives on (SYSENTER, EFER, STAR/LSTAR,
   FS/GS base, APIC base), writes to CR0/CR3/CR4, writes to physical memory that is RAM, writes to the ports of the interrupt
-  controllers and the system timer. PCI configuration space (CF8h/CFCh) is done address and data in one step.
+  controllers and counter 0 of the system timer (1 and 2 are free: programs measure the processor's speed with them). PCI configuration space (CF8h/CFCh) is done address and data in one step.
 * **Faults.** An exception the driver does not handle, KeBugCheck or a wrong pointer ends the host with a message in
   the trace; the program sees its device disappear. Windows is not touched.
 * **The x86 driver instead.** A program that brings an x86 .SYS too is better served by its x86 version with that driver
@@ -115,11 +118,15 @@ heap and memory before, beside and after x64 programs.
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | TEST64, STATE32 (0 wrong), 7-Zip, File Manager, Notepad++ 8.6.9 |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256), 7-Zip File Manager, PuTTY 0.85, Notepad++ 8.6.9, HWMonitor 1.68, HWiNFO64 8.30, CrystalDiskInfo 9.9.5, OpenGL 4.5 (GL3TEST /T: 23 of 23) |
 | XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | Firefox 162.0.2 x64 (one process, see 4): About with "up to date", pages over HTTPS; AIDA64 Extreme 8.50 x64 (trial): main window, Summary; WIC64, IP64, NCTEST (own tests) |
+| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162.0.2 x64: About |
+| NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 162.0.2 x64: About (about 9 minutes until it stands, in this virtual machine) |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
 2. Without the loader pair of NTCPUPAE (it makes the table of processors) NT 3.51 starts one processor in this QEMU. With it it
    starts two, but not in the unchanged QEMU 8.2.2: that does not look for a waiting interrupt after STI; RET, the idle loop of
    this HAL, and the start stands still. Seen with a QEMU in which that is corrected.
+4. MOZ_FORCE_DISABLE_E10S and MOZ_DISABLE_CONTENT_SANDBOX set: Firefox with several processes has not been seen working.
 3. Seen with a key pressed every second. What was written here before - that the system comes to a stand by itself - was at least
    mostly a fault of the test tool, and the QEMU fault of 2. applies too. To be repeated.
 
@@ -131,6 +138,8 @@ heap and memory before, beside and after x64 programs.
 | NT 3.1 SP0, MPS HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36, second process, fault |
 | NT 3.51, MPS HAL, 2 processors, direct | DRV64 | TDRV64.SYS | 36 of 36 |
 | XP SP3, PAE, 2 processors, direct | HWiNFO64 8.30 | HWiNFO_206 (its x64 driver, unchanged) | System Summary: processor, chipset, BIOS, memory modules, drives |
+| XP SP3, PAE, 1 processor, direct | DRV64 | TDRV64.SYS | 40 of 40 (4 more: addresses inside a request, timer counters) |
+| XP SP3, PAE, 1 processor, direct | AIDA64 Extreme 8.50 x64 (trial) | AIDA64Driver (kerneld-x64.sys, unchanged) | speed of the processor, chipset, ACPI tables; no DMI data (this BIOS has the SMBIOS 3 entry only) |
 | XP SP3, PAE, 2 processors, direct | HWMonitor 1.68 x64 | cpuz166 (CPUID's x64 driver, unchanged) | sensors of the virtual machine: memory, SMART of the disks, speeds; About says "Driver version 166" |
 
 A virtual machine has no temperature sensors, fans or voltages of its own: how a driver does on real hardware has not been seen.
@@ -158,9 +167,16 @@ SYSTEM64\OPENGL32.DLL is Mesa 24.3.3 in the 64-bit build of mesa-dist-win (`tool
 draws in x64 code on the processors, only the finished picture goes to the 32-bit GDI. ChoosePixelFormat, SetPixelFormat, SwapBuffers ... of
 GDI32.DLL lead there, as on x64 Windows. A graphics card is not used. In QEMU with `-cpu max` leave out AVX (`avx=off,avx2=off`).
 
+## Internet, TLS, certificates
+WININET, WINHTTP, URLMON, CRYPT32, WINTRUST, SECUR32, BCRYPT ... of SYSTEM64 lead to REXNET.DLL, the same code as for 32-bit programs
+(docs of the network layer) as 64-bit code (`tools/mknet.sh`). It takes proxy and root certificates from Windows' own settings and adds
+Mozilla's list of roots. Test NCTEST: 43 right, 0 wrong on XP; damaged or foreign certificates are refused. WinHTTP through a proxy has not been seen.
+
 ## Known limits
-* No COM servers for x64 programs (CoCreateInstance: "not registered"), no drag and drop.
+* COM within the program: its own classes, WINDOWSCODECS.DLL (pictures; Wine 11.0's), x64 DLLs that are registered. The classes of 32-bit
+  Windows and servers in other processes are "not registered" for x64 programs. No drag and drop, no running object table.
 * Visual styles on XP: the controls of USER32 (buttons, fields, boxes); the common controls are drawn in the classic way.
 * Hooks and templates of common dialogs are left out; global hooks are refused.
-* GetThreadContext, debugging, thread pools, fibers, ReadDirectoryChanges ... are refused (`!`).
+* GetThreadContext and debugging are refused (`!`). Thread pools and fibres are own 64-bit code; tested on XP (TP64), not on other systems.
+* Direct3D and DirectSound for x64 programs are refused; OpenGL (above) is there.
 * Exceptions of SSE arithmetic are not reported by the interpreter; denormal results may be off by one unit in the last place.

@@ -15,7 +15,7 @@ DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200
         ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000),
         ('WINSPOOL', 'WINSPOOL.DLL', 0x10C40000), ('IPHLPAPI', 'IPHLPAPI.DLL', 0x10C80000), ('OLEACC', 'OLEACC.DLL', 0x10CC0000), ('SETUPAPI', 'SETUPAPI.DLL', 0x10D00000), ('MPR', 'MPR.DLL', 0x10D80000), ('GDIPLUS', 'GDIPLUS.DLL', 0x10DC0000), ('OLEDLG', 'OLEDLG.DLL', 0x10E40000), ('TDH', 'TDH.DLL', 0x10E80000), ('HHCTRL', 'HHCTRL.OCX', 0x10EC0000),
         ('RPCRT4', 'RPCRT4.DLL', 0x10F00000), ('PROPSYS', 'PROPSYS.DLL', 0x10F10000), ('BCRYPT', 'BCRYPT.DLL', 0x10F20000), ('BCRYPTPR', 'BCRYPTPR.DLL', 0x10F30000), ('WSOCK32', 'WSOCK32.DLL', 0x10F40000), ('KTMW32', 'KTMW32.DLL', 0x10F50000), ('WINCODEC', 'WINCODEC.DLL', 0x10F60000), ('UIAUTCOR', 'UIAUTCOR.DLL', 0x10F70000), ('CFGMGR32', 'CFGMGR32.DLL', 0x10F80000), ('USERENV', 'USERENV.DLL', 0x10F90000), ('WTSAPI32', 'WTSAPI32.DLL', 0x10FA0000), ('SECUR32', 'SECUR32.DLL', 0x10FB0000), ('DNSAPI', 'DNSAPI.DLL', 0x10FC0000), ('AVRT', 'AVRT.DLL', 0x10FD0000), ('DHCPCSVC', 'DHCPCSVC.DLL', 0x10FE0000), ('HID', 'HID.DLL', 0x10FF0000),
-        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000), ('DXGI', 'DXGI.DLL', 0x11140000), ('D3D11', 'D3D11.DLL', 0x11150000), ('D3D9', 'D3D9.DLL', 0x11160000)]
+        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000), ('DXGI', 'DXGI.DLL', 0x11140000), ('D3D11', 'D3D11.DLL', 0x11150000), ('D3D9', 'D3D9.DLL', 0x11160000), ('WINHTTP', 'WINHTTP.DLL', 0x11170000), ('CRYPTUI', 'CRYPTUI.DLL', 0x11180000), ('CRYPTNET', 'CRYPTNET.DLL', 0x11190000), ('IMAGEHLP', 'IMAGEHLP.DLL', 0x111A0000), ('POWRPROF', 'POWRPROF.DLL', 0x111B0000)]
 OWN = {'OLEAUT32', 'OLE32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
@@ -48,6 +48,10 @@ def load():
         o = api[cur].get(n, ['', 0])[1]; api[cur][n] = [s, o]
         for r in re.findall(r'\{.(\w+)\}', s):
             if r not in strs: sys.exit('over.txt: %s: no structure %s' % (n, r))
+    for l in open(S + '/api/net.txt'):                          # 64-bit code of REXNET.DLL (tools/mknet64.py)
+        l = l.split(';')[0].split()
+        if l and l[0][0] == '[': cur = l[0][1:-1]
+        elif l: api[cur][l[0]] = ['=REXNET.' + l[0], int(l[1]) if len(l) > 1 else api[cur].get(l[0], ['', 0])[1]]
     return api, strs
 def syms(obj):
     o = subprocess.run(['x86_64-w64-mingw32-nm', obj], capture_output=True, text=True, check=True).stdout

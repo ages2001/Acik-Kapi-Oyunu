@@ -376,6 +376,17 @@ REXAPI LRESULT WINAPI rex_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp)
     if (!s) return IsWindowUnicode(w) ? DefWindowProcW(w, m, wp, lp) : DefWindowProcA(w, m, wp, lp);
     return next19(s, w, m, wp, lp);
 }
+HANDLE WINAPI rex_GetPropA(HWND h, LPCSTR n);             /* shimapi188.c: the name as RXCOMCTL's SetPropW gave it */
+/* What programs get as DefSubclassProc.  One that has its other subclass functions from RXCOMCTL.DLL (by number) and this one by
+ * name, as the "isolation aware" headers of Visual C++ ask for it, was sent down REXSHIM's chain of the same window instead, up
+ * again through RXCOMCTL's and so on until the stack was full (Explorer++ on NT 3.1). */
+REXAPI LRESULT WINAPI rexp_DefSubclassProc(HWND w, UINT m, WPARAM wp, LPARAM lp)
+{
+    typedef LRESULT (WINAPI *P)(HWND, UINT, WPARAM, LPARAM); HMODULE rx = GetModuleHandleA("RXCOMCTL.DLL"); P h;
+    if (rx && rex_GetPropA(w, "CC32SubclassInfo") && (h = (P)GetProcAddress(rx, (LPCSTR)413)) != NULL)
+        return m == 0x0317 && rexsh_nt3x87() ? rexsh_print(w, (HDC)wp, (DWORD)lp, (RX19_SEND)rexp_DefSubclassProc) : h(w, m, wp, lp);
+    return rex_DefSubclassProc(w, m, wp, lp);
+}
 
 /* ======================================================================== */
 /*  gdi32                                                                   */
@@ -762,8 +773,8 @@ REXAPI int WINAPI rex_GetSystemMetrics(int i)
     case 52: return 13;                                      /* SM_CXSMSIZE */
     case 53: return 15;                                      /* SM_CYSMSIZE */
     case 54: case 55: return 18;                             /* SM_CXMENUSIZE, SM_CYMENUSIZE */
-    case 57: v = r(38); return v ? v : 160;                  /* SM_CXMINIMIZED */
-    case 58: v = r(39); return v ? v : 24;                   /* SM_CYMINIMIZED */
+    case 57: return 160;                                     /* SM_CXMINIMIZED: as later systems have it, the size of a taskbar's button as well */
+    case 58: return 24;                                      /* SM_CYMINIMIZED */
     case 59: case 61: return r(0) + 2 * r(32);               /* SM_CXMAXTRACK, SM_CXMAXIMIZED: screen + frames */
     case 60: case 62: return r(1) + 2 * r(33);               /* SM_CYMAXTRACK, SM_CYMAXIMIZED */
     case 68: case 69: return 4;                              /* SM_CXDRAG, SM_CYDRAG */

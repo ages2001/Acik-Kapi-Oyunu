@@ -85,13 +85,13 @@ SYS(GetWindowDC) { static API a = { "GetWindowDC", "l" }; HWND h = (HWND)A32(0);
 SYS(GetDCEx) { static API a = { "GetDCEx", "lll" }; HWND h = (HWND)A32(0); u32 f = A32(2); usr(c, &a); if (f & 1) own_dc(c, h); }
 static int defframe(HWND h, u32 m, SND p, u32 wp, u32 l, u32 *r)     /* 1: done here */
 {
-    RECT w, k; if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80 && m != 0xAE && m != 0xAF) return 0; if (framed(h, &w, &k) != 2) return 0;
-    if (m == 0xAE || m == 0xAF) { *r = 0; return 1; }              /* themes: caption, frame */
+    RECT w, k; if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80 && m != 0xAE && m != 0xAF && m != 0xA0 && m != 0x2A2) return 0; if (framed(h, &w, &k) != 2) return 0;
+    if (m != 0x85 && m != 0x86 && m != 0x0C && m != 0x80) { *r = 0; return 1; }      /* themes: caption, frame, buttons under the mouse */
     if (m == 0x85) {
         HRGN a = CreateRectRgn(w.left, w.top, w.right, w.bottom), b = CreateRectRgn(k.left, k.top, k.right, k.bottom); int e; if (!a || !b) return 0; e = CombineRgn(a, a, b, RGN_DIFF); if (wp > 1) e = CombineRgn(a, a, (HRGN)wp, RGN_AND);
         *r = 0; if (e != NULLREGION && e != ERROR) *r = p(h, m, (WPARAM)a, l); DeleteObject(a); DeleteObject(b); return 1; }
-    if (m == 0x86) { *r = p(h, m, wp, -1); return 1; }
-    { LONG s = GetWindowLongA(h, GWL_STYLE); if (!(s & WS_VISIBLE)) return 0; SetWindowLongA(h, GWL_STYLE, s & ~WS_VISIBLE); *r = p(h, m, wp, l); s = GetWindowLongA(h, GWL_STYLE); SetWindowLongA(h, GWL_STYLE, s | WS_VISIBLE); return 1; }      /* text, icon: kept, not painted */
+    { LONG s = GetWindowLongA(h, GWL_STYLE); if (!(s & WS_VISIBLE)) return 0; SetWindowLongA(h, GWL_STYLE, s & ~WS_VISIBLE); *r = p(h, m, wp, l); s = GetWindowLongA(h, GWL_STYLE); SetWindowLongA(h, GWL_STYLE, s | WS_VISIBLE); }      /* text, icon, active or not: kept, not painted (themes of XP do not heed the -1 of WM_NCACTIVATE) */
+    if (m == 0x86) { u32 q; defframe(h, 0x85, p, 1, 0, &q); } return 1;
 }
 static void snd(CPU *c, const char *fn)
 {
@@ -264,6 +264,13 @@ static void spi(CPU *c, int wide)
 }
 SYS(SystemParametersInfoW) { spi(c, 1); }
 SYS(SystemParametersInfoA) { spi(c, 0); }
+/* LoadStringW with no room asks for the text in the resource itself: its address goes where the buffer would be, with 8 bytes here */
+SYS(LoadStringW)
+{
+    static API a = { "LoadStringW", "mlpl" }; u32 id = A32(1), k; HMODULE m; HRSRC r; WCHAR *p; u64 *o = PA(u64, 2); if ((int)ARG(c, 3) || !o) { usr(c, &a); return; }
+    *o = 0; m = (HMODULE)mod_h32(ARG(c, 0)); r = FindResourceA(m, (LPCSTR)(((id >> 4) & 0xfff) + 1), (LPCSTR)6); p = r ? (WCHAR*)LockResource(LoadResource(m, r)) : 0; if (!p) { LE(ERROR_RESOURCE_NAME_NOT_FOUND); RET(0); return; }
+    for (k = id & 15; k; k--) p += *p + 1; if (*p) *o = g64((u32)(p + 1)); RET(*p);
+}
 /* pictures whose bits are memory of the program: the kernel gives it and takes it back, NTDLL is not asked (r64drv.c) */
 static void gdi(CPU *c, API *a) { if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "GDI32.DLL")) break; a->dll = i; } generic(c, a); }
 static void bits_gone(HANDLE h) { DIBSECTION d; if (r64_direct && h && GetObjectType(h) == OBJ_BITMAP && GetObjectA(h, sizeof d, &d) == sizeof d) drv_gone((u32)d.dsBm.bmBits); }

@@ -26,6 +26,8 @@
 #include <string.h>
 #include "rex.h"
 #include "../common/rexlegacy.h"
+#include "../common/rexdibh.h"
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 
 typedef HRESULT (WINAPI *P_OLPP)(LPCOLESTR, LPUNKNOWN, DWORD, COLORREF, REFIID, LPVOID *);
 typedef HRESULT (WINAPI *P_OLP)(LPVOID, LONG, BOOL, REFIID, LPVOID *);
@@ -84,14 +86,29 @@ static void *g_vtbl77[17] = {
     (void *)m15, (void *)m16
 };
 
-/* a DIB section with the pixels of a device-dependent bitmap; NULL when the
+/* Is the memory of this section stored from the top?  The OLEAUT32 of RetroExtender's runtime (Windows 95 RTM, NT 3.x)
+ * makes its pictures so; Windows' own are stored from the bottom, and a program that draws the memory with the header of
+ * GetObject / GetDIBits takes that for granted: Mozilla's wizard pictures stood on their heads on 95.  Looked at, not taken
+ * from the header: the first byte is changed for a moment, and the pixel at the top left shows it or not. */
+static int fromtop77(HBITMAP h, const BITMAP *bm)
+{
+    HDC dc; HGDIOBJ old; COLORREF a, b; BYTE *p = (BYTE *)bm->bmBits; int r = 0;
+    if (bm->bmHeight < 2 || IsBadWritePtr(p, 1) || (dc = CreateCompatibleDC(NULL)) == NULL) return 0;
+    if ((old = SelectObject(dc, h)) != NULL) {
+        a = GetPixel(dc, 0, 0); *p ^= 0xFF; GdiFlush(); b = GetPixel(dc, 0, 0); *p ^= 0xFF; GdiFlush();
+        r = a != b; SelectObject(dc, old);
+    }
+    DeleteDC(dc);
+    return r;
+}
+/* a DIB section with the pixels of a device-dependent bitmap, or of a section stored from the top; NULL when the
  * bitmap has its pixel address already or is no bitmap */
 static HBITMAP dib77(HBITMAP h)
 {
     typedef HBITMAP (WINAPI *P_CDS)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
     P_CDS cds = (P_CDS)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "CreateDIBSection");   /* (not imported: NT 3.1 has none) */
     BITMAP bm; BITMAPINFO bi; HDC dc; void *bits = NULL; HBITMAP d;
-    if (!cds || !h || GetObjectA(h, sizeof bm, &bm) != sizeof bm || bm.bmBits || bm.bmWidth <= 0 || bm.bmHeight <= 0) return NULL;
+    if (!cds || !h || GetObjectA(h, sizeof bm, &bm) != sizeof bm || bm.bmWidth <= 0 || bm.bmHeight <= 0 || (bm.bmBits && !fromtop77(h, &bm))) return NULL;
     memset(&bi, 0, sizeof bi);
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = bm.bmWidth; bi.bmiHeader.biHeight = bm.bmHeight;
@@ -138,11 +155,92 @@ static FARPROC host77(const char *fn)
     return m ? GetProcAddress(m, fn) : NULL;
 }
 
+/* Bitmap files with the longer headers of Windows 95 and 98 (108 and 124
+ * bytes, what picture editors write today): an OLE Automation whose GDI knows
+ * the first header only refuses them.  Measured on NT 3.51 with OLEAUT32
+ * 2.40: the picture of Liberica Java's set-up (493 x 313, 32 bits, 124 bytes
+ * with masks) - the first page came white.  The same file with the header of
+ * 40 bytes goes to the system instead. */
+typedef HRESULT (WINAPI *P_READ77)(void *, void *, ULONG, ULONG *); typedef HRESULT (WINAPI *P_SEEK77)(void *, LARGE_INTEGER, DWORD, ULARGE_INTEGER *); typedef ULONG (WINAPI *P_REL77)(void *);
+#define VT77(o, i) ((*(void ***)(o))[i])
+#define READ77(o) ((P_READ77)VT77(o, 3))
+#define SEEK77(o) ((P_SEEK77)VT77(o, 5))
+static BYTE *short77(const BYTE *d, DWORD n, DWORD *nout)       /* the whole file -> the same with a short header, or NULL */
+{
+    DWORD hs, off, comp, mask[3], pal, bits, used, m = 0; WORD bc; BYTE *o; int plain;
+    if (n < 14 + 108 || d[0] != 'B' || d[1] != 'M') return NULL;
+    memcpy(&off, d + 10, 4); memcpy(&hs, d + 14, 4);
+    if (hs <= 40 || hs > 4096 || 14 + hs > n || off < 14 + hs || off >= n) return NULL;
+    memcpy(&bc, d + 28, 2); memcpy(&comp, d + 30, 4); memcpy(&used, d + 46, 4);
+    memcpy(mask, d + 54, 12);                                      /* (inside these headers, behind the first 40 bytes) */
+    plain = comp == 3 && ((bc == 32 && mask[0] == 0xFF0000UL && mask[1] == 0xFF00 && mask[2] == 0xFF) || (bc == 16 && mask[0] == 0x7C00 && mask[1] == 0x3E0 && mask[2] == 0x1F));
+    if (comp == 3 && !plain) m = 12;
+    pal = bc <= 8 ? (used && used <= 256 ? used : 1UL << bc) * 4 : 0;
+    if (14 + hs + pal > n || 14 + hs + pal > off) return NULL;
+    bits = n - off; *nout = 54 + m + pal + bits;
+    o = (BYTE *)GlobalAlloc(GMEM_MOVEABLE, *nout); if (!o) return NULL;
+    { BYTE *p = (BYTE *)GlobalLock((HGLOBAL)o); DWORD v;
+      memcpy(p, d, 54); memcpy(p + 2, nout, 4); v = 54 + m + pal; memcpy(p + 10, &v, 4); v = 40; memcpy(p + 14, &v, 4);
+      if (plain) { v = 0; memcpy(p + 30, &v, 4); }
+      if (m) memcpy(p + 54, mask, 12);
+      if (pal) memcpy(p + 54 + m, d + 14 + hs, pal);
+      memcpy(p + 54 + m + pal, d + off, bits); GlobalUnlock((HGLOBAL)o); }
+    return o;
+}
+static HRESULT mem77(BYTE *g, DWORD n, BOOL run, REFIID iid, LPVOID *out)     /* g: movable memory, taken over */
+{
+    typedef HRESULT (WINAPI *CS)(HGLOBAL, BOOL, void **); HMODULE m = LoadLibraryA("OLE32.DLL"); CS cs = m ? (CS)GetProcAddress(m, "CreateStreamOnHGlobal") : NULL; void *st = NULL; HRESULT hr; P_OLP f = (P_OLP)host77("OleLoadPicture");
+    if (!cs || !f || cs((HGLOBAL)g, TRUE, &st) < 0 || !st) { GlobalFree((HGLOBAL)g); return E_FAIL; }
+    hr = f(st, (LONG)n, run, iid, out);
+    ((P_REL77)VT77(st, 2))(st);
+    return hr;
+}
+static int again77(void *st, LONG size, BOOL run, REFIID iid, LPVOID *out, HRESULT *hr)       /* a stream: 1 = it was such a file, *hr the answer; else it stands where it stood */
+{
+    BYTE h[18], *d, *g; DWORD got = 0, hs, n, cap, k; LARGE_INTEGER mv; ULARGE_INTEGER at;
+    if (!st || !rexl_short_headers()) return 0;
+    mv.QuadPart = 0;
+    if (SEEK77(st)(st, mv, 1 /* STREAM_SEEK_CUR */, &at) < 0) return 0;
+    if (READ77(st)(st, h, (ULONG)sizeof h, &got) < 0) got = 0;
+    memcpy(&hs, h + 14, 4);
+    if (got == sizeof h && h[0] == 'B' && h[1] == 'M' && hs > 40) {
+        cap = size > (LONG)sizeof h ? (DWORD)size : 65536; n = sizeof h;
+        d = (BYTE *)HeapAlloc(GetProcessHeap(), 0, cap);
+        if (d) {
+            memcpy(d, h, sizeof h);
+            for (;;) {
+                if (n == cap) { BYTE *x; if (size > 0 || cap > 0x8000000UL || (x = (BYTE *)HeapReAlloc(GetProcessHeap(), 0, d, cap * 2)) == NULL) break; d = x; cap *= 2; }
+                k = 0; if (READ77(st)(st, d + n, cap - n, &k) < 0 || !k) break;
+                n += k;
+            }
+            g = short77(d, n, &k); HeapFree(GetProcessHeap(), 0, d);
+            if (g) { *hr = mem77(g, k, run, iid, out); if (*hr >= 0) { rexsh_trace("OleLoadPicture: a bitmap with a long header", NULL, hs, k); return 1; } }
+        }
+    }
+    mv.QuadPart = (LONGLONG)at.QuadPart;
+    SEEK77(st)(st, mv, 0 /* STREAM_SEEK_SET */, NULL);
+    return 0;
+}
+static int file77(LPCOLESTR path, REFIID iid, LPVOID *out, HRESULT *hr)       /* ... and a file */
+{
+    WCHAR f[MAX_PATH], *x; HANDLE h; DWORD n, k, hs; BYTE *d, *g = NULL; HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+    if (!path || !rexl_short_headers()) return 0;
+    if (!SearchPathW(NULL, path, NULL, MAX_PATH, f, &x)) return 0;
+    h = rex_CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL); d = n > 54 && n < 0x8000000UL ? (BYTE *)HeapAlloc(GetProcessHeap(), 0, n) : NULL;
+    if (d && ReadFile(h, d, n, &k, NULL) && k == n) { memcpy(&hs, d + 14, 4); if (d[0] == 'B' && d[1] == 'M' && hs > 40) g = short77(d, n, &k); }
+    CloseHandle(h); if (d) HeapFree(GetProcessHeap(), 0, d);
+    if (!g) return 0;
+    *hr = mem77(g, k, FALSE, iid, out);
+    return *hr >= 0;
+}
+
 REXAPI HRESULT WINAPI rex_OleLoadPicturePath(LPOLESTR path, LPUNKNOWN unk, DWORD res, COLORREF clr, REFIID iid, LPVOID *out)
 {
     P_OLPP f = (P_OLPP)host77("OleLoadPicturePath");
     if (out) *out = NULL;
     if (!f) return E_NOTIMPL;
+    { HRESULT hr; if (file77(path, iid, out, &hr)) return wrap77(hr, iid, out); if (out) *out = NULL; }
     return wrap77(f(path, unk, res, clr, iid, out), iid, out);
 }
 REXAPI HRESULT WINAPI rex_OleLoadPicture(LPVOID stream, LONG size, BOOL runmode, REFIID iid, LPVOID *out)
@@ -150,6 +248,7 @@ REXAPI HRESULT WINAPI rex_OleLoadPicture(LPVOID stream, LONG size, BOOL runmode,
     P_OLP f = (P_OLP)host77("OleLoadPicture");
     if (out) *out = NULL;
     if (!f) return E_NOTIMPL;
+    { HRESULT hr; if (again77(stream, size, runmode, iid, out, &hr)) return wrap77(hr, iid, out); if (out) *out = NULL; }
     return wrap77(f(stream, size, runmode, iid, out), iid, out);
 }
 

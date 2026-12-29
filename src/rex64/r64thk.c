@@ -57,7 +57,7 @@ void str_to64(const char *f, const u8 *s, u8 *d)
     case 'B': { u32 n = num(&f); xcpy(d + a, s + b, n); a += n; b += n; break; }
     case 'N': a = AL(a, 8) + 8; b = AL(b, 4) + 4; break;
     case 'F': f++; /* fall through */
-    case 'W': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = cb_orig(*(u32*)(s + b)); a += 8; b += 4; break;
+    case 'W': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = proc64(*(u32*)(s + b)); a += 8; b += 4; break;
     case 's': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = *(u32*)(s + b); a += 8; b += 4; break;
     case 'h': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = mod_h64(*(u32*)(s + b)); a += 8; b += 4; break;
     default: a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = g64s(*(u32*)(s + b)); a += 8; b += 4; break;
@@ -95,7 +95,9 @@ out: LeaveCriticalSection(&r64_cs); return (u32)b;
 u64 cb_orig(u32 p) { CB *b; for (b = cbs; b; b = b->next) if ((u32)b == p) return b->fn; return g64s(p); }
 
 /* ---- where the 32-bit function is ---- */
-static HMODULE shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
+HMODULE r64_shim(void);
+static HMODULE shim(void) { return r64_shim(); }
+HMODULE r64_shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
 /* The system DLL's own function, from its export table: REXCORE answers our GetProcAddress with RetroExtender's version of many (dialogs,
    fonts, bitmaps, windows: what 32-bit programs of today need).  From Windows 2000 on x64 programs do better with Windows' own - seen on
    XP: PuTTY with the system font and white fields, 7-Zip's File Manager fell. */
@@ -113,6 +115,7 @@ int api_there(API *a)
     if (a->proc) return a->proc != (void*)1;
     if (*a->sig == '!') { a->proc = (void*)1; return 0; }
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
+    if (!xicmp(f, "WINSPOOL.DLL")) lstrcpyA(f, "WINSPOOL.DRV"), n = 12;      /* (its 32-bit name) */
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
     if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
     if (h && !a->proc && (GetVersion() & 0xff) >= 5) a->proc = own_proc(h, a->name);
@@ -123,6 +126,7 @@ int api_there(API *a)
     if (!a->proc && !xcmp(a->name, "K32", 3)) { UINT m = SetErrorMode(1); HMODULE ps = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); if (ps) a->proc = (void*)GetProcAddress(ps, a->name + 3); }       /* before Windows 7 they are PSAPI's */
     if (!a->proc && shim()) a->proc = (void*)GetProcAddress(shim(), a->name);
     if (!a->proc && !h) { UINT m = SetErrorMode(1); if ((h = LoadLibraryA(f)) != 0) a->proc = (void*)GetProcAddress(h, a->name); SetErrorMode(m); }                /* one RetroExtender has */
+    if (!a->proc && !xcmp(a->name, "Reg", 3) && (h = LoadLibraryA("ADVAPI32.DLL")) != 0) a->proc = (void*)GetProcAddress(h, a->name);        /* before Windows 7 KERNEL32 has none of them */
     if (!a->proc) { a->proc = (void*)1; trace("%s!%s: neither Windows nor REXSHIM has it", f, a->name); return 0; }
     if (r64_trace) { MEMORY_BASIC_INFORMATION m; char p[MAX_PATH]; u32 k; if (VirtualQuery(a->proc, &m, sizeof m) && GetModuleFileNameA(m.AllocationBase, p, MAX_PATH)) { for (k = xlen(p); k && p[k - 1] != '\\'; k--) ; if ((p[k] | 32) == 'r') trace("%s!%s is %s's", f, a->name, p + k); } }
     return 1;
@@ -145,7 +149,7 @@ static u32 refusal(API *a)
 static int invariant(const API *a)
 {
     static const char *const f[] = { "LCMapString", "CompareString", "GetLocaleInfo", "GetStringTypeA", "GetStringTypeExA", "GetStringTypeExW", "GetDateFormat", "GetTimeFormat", "GetNumberFormat", "GetCurrencyFormat", "GetCalendarInfo", "ConvertDefaultLocale", "IsValidLocale" }; static int there; int i;
-    if (!there) there = GetLocaleInfoA(0x7F, 3, 0, 0) ? 1 : 2; if (there == 1) return 0;
+    if (!there) there = GetLocaleInfoW(0x7F, 3, 0, 0) ? 1 : 2; if (there == 1) return 0;
     for (i = 0; i < (int)(sizeof f / sizeof *f); i++) if (!xcmp(a->name, f[i], xlen(f[i]))) return 1; return 0;
 }
 void generic(CPU *c, API *a)

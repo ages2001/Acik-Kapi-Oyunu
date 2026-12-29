@@ -67,6 +67,15 @@ static u64 big_new(u64 a, u64 n)
     b->lo = lo; b->hi = lo + n; b->next = r64_bigs; r64_bigs = b; LeaveCriticalSection(&r64_cs); if (r64_trace) trace("%d MB reserved at %I (above 4 GB, real memory only for what is used)", (u32)(n >> 20), lo); return lo;
 no: LeaveCriticalSection(&r64_cs); xfree(b); return 0;
 }
+/* Committing again what is committed gives the pages the new protection - since Windows 2000.  NT 3.1 leaves the old one (measured with Firefox:
+   its JavaScript engine commits for code first, to be read and run only, then the same pages for writing, and fell writing there). */
+static void *commit(void *at, u32 n, u32 ty, u32 pr)
+{
+    static int old; void *p = VirtualAlloc(at, n, ty, pr); MEMORY_BASIC_INFORMATION m; u32 a, e; DWORD o; if (!old) old = (GetVersion() & 0xff) < 5 ? 1 : 2;
+    if (!p || old == 2 || (ty & MEM_RESERVE) || !(ty & MEM_COMMIT)) return p;
+    for (a = (u32)at & ~0xfffu, e = (u32)at + n; a < e && VirtualQuery((void*)a, &m, sizeof m); a = (u32)m.BaseAddress + m.RegionSize) if (m.State == MEM_COMMIT && m.Protect != pr) VirtualProtect((void*)a, (e < (u32)m.BaseAddress + m.RegionSize ? e : (u32)m.BaseAddress + m.RegionSize) - a, pr, &o);
+    return p;
+}
 /* the same call for every piece of [a, a + n); what: 0 commit, 1 decommit, 2 protect */
 static BOOL big_do(BIG *b, u64 a, u64 n, int what, u32 pr, DWORD *was)
 {
@@ -74,7 +83,7 @@ static BOOL big_do(BIG *b, u64 a, u64 n, int what, u32 pr, DWORD *was)
     while (a < e) {
         u64 z = b->lo + ((a - b->lo) & ~(MB - 1)) + MB; u32 h, k; DWORD o = 0; BOOL r; if (z > e) z = e; k = (u32)(z - a); h = big_piece(b, a, what == 0);
         if (!h) { if (what == 1) { a = z; continue; } SetLastError(what ? ERROR_INVALID_ADDRESS : ERROR_NOT_ENOUGH_MEMORY); LeaveCriticalSection(&big_cs); return 0; }
-        r = what == 0 ? VirtualAlloc((void*)h, k, MEM_COMMIT, pr) != 0 : what == 1 ? VirtualFree((void*)h, k, MEM_DECOMMIT) : VirtualProtect((void*)h, k, pr, &o); if (!r) { LeaveCriticalSection(&big_cs); return 0; }
+        r = what == 0 ? commit((void*)h, k, MEM_COMMIT, pr) != 0 : what == 1 ? VirtualFree((void*)h, k, MEM_DECOMMIT) : VirtualProtect((void*)h, k, pr, &o); if (!r) { LeaveCriticalSection(&big_cs); return 0; }
         if (first && was) *was = o; first = 0; a = z; }
     LeaveCriticalSection(&big_cs); return 1;
 }
@@ -106,13 +115,16 @@ SYS(VirtualAlloc)
     }
     if (ty == MEM_COMMIT && !a) ty |= MEM_RESERVE;
     if (a && (s32)h < 0) { LE(ERROR_INVALID_ADDRESS); RET(0); return; }
-    p = VirtualAlloc((void*)h, (u32)n, ty, pr);
+    p = commit((void*)h, (u32)n, ty, pr);
     if (!p && ty == MEM_RESERVE && !a && n >= 0x1000000) { u64 r = big_new(0, n); if (r) { RET(r); return; } SetLastError(ERROR_NOT_ENOUGH_MEMORY); }
     if (!p) LE(GetLastError());
     if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
     RET(g64((u32)p));
 }
 SYS(VirtualAllocEx) { u64 s[4]; int i; if ((u32)ARG(c, 0) != 0xffffffffu) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } for (i = 0; i < 4; i++) s[i] = ARG(c, i + 1); c->r[RCX] = s[0]; c->r[RDX] = s[1]; c->r[R8] = s[2]; c->r[R9] = s[3]; sys_VirtualAlloc(c); }
+/* A hint, says its description: Windows may bring the pages in ahead, nothing else changes.  Without it Firefox reads its 182 MB library once
+   from end to end before it loads it (on NT 3.1 minutes) */
+SYS(PrefetchVirtualMemory) { if ((u32)ARG(c, 0) != 0xffffffffu || !ARG(c, 1) || !ARG(c, 2) || ARG(c, 3)) { LE(ERROR_INVALID_PARAMETER); RET(0); } else RET(1); }
 SYS(VirtualFree)
 {
     { u64 at = ARG(c, 0), n = ARG(c, 1); BIG *b = (u32)(at >> 32) ? big_of(at) : 0; if (b) { BOOL r = (u32)ARG(c, 2) == MEM_RELEASE ? at == b->lo && !n && big_free(b) : big_do(b, at, n ? n : b->hi - at, 1, 0, 0); if (!r) LE((u32)ARG(c, 2) == MEM_RELEASE ? ERROR_INVALID_ADDRESS : GetLastError()); RET(r); return; } }
@@ -206,6 +218,11 @@ SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = 
 SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
 SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
 SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
+SYS(ReadDirectoryChangesW)
+{
+    u64 ovarg = ARG(c, 6); static BOOL (WINAPI *p)(HANDLE, void*, DWORD, BOOL, DWORD, DWORD*, OVERLAPPED*, void*); if (!p) p = k32("ReadDirectoryChangesW"); if (!p || ARG(c, 7)) { if (p) trace("ReadDirectoryChangesW with a function at its end: refused"); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    IO(p((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), (u32)ARG(c, 3), (u32)ARG(c, 4), PA(DWORD, 5), ov, 0));
+}
 SYS(LockFileEx) { u64 ovarg = ARG(c, 5); typedef BOOL (WINAPI *P)(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED*); P p = (P)k32("LockFileEx"); if (!p) { u8 *o = PA(u8, 5); BOOL r = LockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 3), (u32)ARG(c, 4)); LE(GetLastError()); RET(r); return; } IO(p((HANDLE)A32(0), (u32)ARG(c, 1), 0, (u32)ARG(c, 3), (u32)ARG(c, 4), ov)); }
 SYS(UnlockFileEx) { u64 ovarg = ARG(c, 4); u8 *o = PA(u8, 4); BOOL r = UnlockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 2), (u32)ARG(c, 3)); (void)ovarg; LE(GetLastError()); RET(r); }
 SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0), ov)); }
@@ -331,8 +348,22 @@ SYS(NtQueryInformationFile)
     LONG (WINAPI *p)(HANDLE, void*, void*, u32, u32) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationFile"); u32 io[2] = { 0, 0 }; u64 *o = PA(u64, 1); LONG r;
     r = p((HANDLE)A32(0), io, PA(void, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (o) { *(u32*)o = io[0]; o[1] = io[1]; } RETS(r);
 }
-SYS(RexMultiByteToWideChar) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), PA(char, 2), (int)ARG(c, 3), PA(WCHAR, 4), (int)ARG(c, 5)); LE(GetLastError()); RETS(r); }
-SYS(RexWideCharToMultiByte) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), PA(WCHAR, 2), (int)ARG(c, 3), PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); RETS(r); }
+/* Code page 1252 got the euro, Z and z with a hook (80h, 8Eh, 9Eh) with Windows 98 and 2000.  Older tables have control codes there; x64 programs
+   are of later days: the three are put in place */
+static const struct { u8 c; u16 w; } late1252[] = { { 0x80, 0x20AC }, { 0x8E, 0x17D }, { 0x9E, 0x17E } };
+static int old1252(u32 cp) { static int t; if (!t) { WCHAR w = 0; t = MultiByteToWideChar(1252, 0, "\x80", 1, &w, 1) == 1 && w == 0x80 ? 2 : 1; } return t == 2 && (cp == 1252 || ((cp == 0 || cp == 3) && GetACP() == 1252)); }
+SYS(RexMultiByteToWideChar)
+{
+    int r, i, k; char *s = PA(char, 2); WCHAR *d = PA(WCHAR, 4); SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), s, (int)ARG(c, 3), d, (int)ARG(c, 5)); LE(GetLastError());
+    if (r > 0 && (int)ARG(c, 5) && old1252((u32)ARG(c, 0))) for (i = 0; i < r; i++) for (k = 0; k < 3; k++) if ((u8)s[i] == late1252[k].c && d[i] == late1252[k].c) d[i] = late1252[k].w;       /* (one byte, one character) */
+    RETS(r);
+}
+SYS(RexWideCharToMultiByte)
+{
+    int r, i, k, n = (int)ARG(c, 3); WCHAR *s = PA(WCHAR, 2), *t = 0; SetLastError(TEB64(thr_cur(), 0x68, u32));
+    if (s && n && old1252((u32)ARG(c, 0))) { if (n < 0) n = wlen(s) + 1; for (i = 0; i < n; i++) for (k = 0; k < 3; k++) if (s[i] == late1252[k].w) { if (!t) { if (!(t = xalloc(2 * n))) break; xcpy(t, s, 2 * n); } t[i] = late1252[k].c; } }
+    r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), t ? t : s, n, PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); if (t) xfree(t); RETS(r);
+}
 /* what a token says: pointers inside the answer, so the layouts differ */
 SYS(GetTokenInformation)
 {
@@ -380,10 +411,11 @@ SYS(RexVarChange)
 }
 
 /* sizes of memory: { cb, faults, 8 sizes [, private] } */
+extern HMODULE r64_shim(void);
 static void pmem(CPU *c)
 {
     u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
-    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; if (!f && r64_shim()) f = (void*)GetProcAddress(r64_shim(), "GetProcessMemoryInfo"); } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     xset(b, 0, sizeof b); b[0] = 8 + 4 * k; r = f((HANDLE)A32(0), b, b[0]); if (!r && k == 9) { b[0] = 40; r = f((HANDLE)A32(0), b, 40); b[10] = b[8]; } if (!r) { LE(GetLastError()); RET(0); return; }        /* (2000 has no private size: what it has of the pagefile) */
     *(u32*)o = 8 + 8 * k; *(u32*)(o + 4) = b[1]; for (i = 0; i < k; i++) *(u64*)(o + 8 + 8 * i) = b[2 + i]; RET(1);
 }

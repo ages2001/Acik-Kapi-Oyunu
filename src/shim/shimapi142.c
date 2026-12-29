@@ -410,9 +410,11 @@ REXAPI BOOL WINAPI rex_GetMenuInfo(HMENU m, MINFO142 *i)
 REXAPI BOOL WINAPI rex_SetMenuContextHelpId(HMENU m, DWORD id) { typedef BOOL (WINAPI *P)(HMENU, DWORD); MINFO142 i; HOST142(P, "SetMenuContextHelpId"); if (f) return f(m, id); memset(&i, 0, sizeof i); i.cb = sizeof i; i.mask = 4; i.help = id; return rex_SetMenuInfo(m, &i); }
 REXAPI DWORD WINAPI rex_GetMenuContextHelpId(HMENU m) { typedef DWORD (WINAPI *P)(HMENU); MINFO142 i; HOST142(P, "GetMenuContextHelpId"); if (f) return f(m); memset(&i, 0, sizeof i); i.cb = sizeof i; i.mask = 4; rex_GetMenuInfo(m, &i); return i.help; }
 /* the thread's menu ends: WM_CANCELMODE to the window that owns the capture */
+int rexsh_popup_on(void); void rexsh_popup_end(void);                 /* shimapi453.c */
 REXAPI BOOL WINAPI rex_EndMenu(void)
 {
     typedef BOOL (WINAPI *P)(void); HWND w; HOST142(P, "EndMenu");
+    if (rexsh_popup_on()) { rexsh_popup_end(); return TRUE; }
     if (f) return f();
     w = GetActiveWindow();
     if (!w) return FALSE;

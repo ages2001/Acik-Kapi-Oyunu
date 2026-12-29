@@ -21,7 +21,7 @@ static u32 W32(const u8 *p) { return *(const u32*)p; }
 /* names longer than 8.3 as they are called in the folder SYSTEM64 */
 static const struct { const char *l, *s; } shortn[] = {
     { "VCRUNTIME140.DLL", "VCRT140.DLL" }, { "VCRUNTIME140_1.DLL", "VCRT1401.DLL" }, { "WINSPOOL.DRV", "WINSPOOL.DLL" }, { "MSVCP140_1.DLL", "MSVCP141.DLL" }, { "MSVCP140_2.DLL", "MSVCP142.DLL" },
-    { "KERNELBASE.DLL", "KERNEL32.DLL" }, { "WINDOWSCODECS.DLL", "WINCODEC.DLL" }, { "BCRYPTPRIMITIVES.DLL", "BCRYPTPR.DLL" }, { "COMBASE.DLL", "OLE32.DLL" }, { "UIAUTOMATIONCORE.DLL", "UIAUTCOR.DLL" }, { "PATHCCH.DLL", "KERNEL32.DLL" }, { "API-MS-WIN.DLL", "KERNEL32.DLL" }, { 0, 0 } };
+    { "KERNELBASE.DLL", "KERNEL32.DLL" }, { "WINDOWSCODECS.DLL", "WINCODEC.DLL" }, { "BCRYPTPRIMITIVES.DLL", "BCRYPTPR.DLL" }, { "COMBASE.DLL", "OLE32.DLL" }, { "UIAUTOMATIONCORE.DLL", "UIAUTCOR.DLL" }, { "PATHCCH.DLL", "KERNEL32.DLL" }, { "API-MS-WIN.DLL", "KERNEL32.DLL" }, { "SECURITY.DLL", "SECUR32.DLL" }, { "SSPICLI.DLL", "SECUR32.DLL" }, { "SCHANNEL.DLL", "SECUR32.DLL" }, { "CRYPTSP.DLL", "ADVAPI32.DLL" }, { "CRYPTBASE.DLL", "ADVAPI32.DLL" }, { "SECHOST.DLL", "ADVAPI32.DLL" }, { "WINMMBASE.DLL", "WINMM.DLL" }, { 0, 0 } };
 /* API sets: where their functions are looked for, one after the other */
 static const char *const apiset[] = { "KERNEL32.DLL", "NTDLL.DLL", "UCRTBASE.DLL", "ADVAPI32.DLL", "USER32.DLL", "GDI32.DLL", "OLE32.DLL", "SHLWAPI.DLL", "SHELL32.DLL", "WINMM.DLL", "VERSION.DLL", "SHCORE.DLL", 0 };
 
@@ -223,7 +223,9 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     *err = ERROR_BAD_EXE_FORMAT;
     f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) { *err = GetLastError(); return 0; }
     xset(hd, 0, sizeof hd); if (!ReadFile(f, hd, sizeof hd, &k, 0) || k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550) goto bad;
-    o = hd + pe + 24; if (W16(hd + pe + 4) != 0x8664 || W16(o) != 0x20B) { if (!r64_main && W16(hd + pe + 4) != 0x8664) trace("machine %x, not x64", W16(hd + pe + 4)); goto bad; }
+    o = hd + pe + 24; if (W16(hd + pe + 4) != 0x8664 || W16(o) != 0x20B) { if (!r64_main && W16(hd + pe + 4) != 0x8664) trace("machine %x, not x64", W16(hd + pe + 4));
+        /* (Windows' own x86 DLL: 64-bit programs do not see that directory, for them there is none) */
+        { WCHAR sd[MAX_PATH]; char x[MAX_PATH], y[MAX_PATH]; u32 z = GetSystemDirectoryW(sd, MAX_PATH); if (z && z < MAX_PATH) { w2a(x, sd, MAX_PATH); w2a(y, path, MAX_PATH); y[z] = 0; if (!xicmp(x, y)) *err = ERROR_MOD_NOT_FOUND; } } goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
     if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { trace("%S: damaged (sizes in the header)", path); goto bad; }
     h = 0; pref = (u32)base;

@@ -47,5 +47,6 @@ static const MSG *own361(const MSG *m, MSG *c)
     *c = *m; c->wParam = (WPARAM)0xFFFFFFFFUL;
     return c;
 }
-REXAPI LRESULT WINAPI rex_DispatchMessageW(const MSG *m) { MSG c; DWORD t; int in = m && rexsh_turn_in(m->message, &t); LRESULT r = DispatchMessageW(own361(m, &c)); if (in) rexsh_turn_out(t); return r; }
-REXAPI LRESULT WINAPI rex_DispatchMessageA(const MSG *m) { MSG c; DWORD t; int in = m && rexsh_turn_in(m->message, &t); LRESULT r = DispatchMessageA(own361(m, &c)); if (in) rexsh_turn_out(t); return r; }
+void rexsh_ctx_sent(const MSG *m);                               /* shimapi452.c: the right button in Windows' own controls */
+REXAPI LRESULT WINAPI rex_DispatchMessageW(const MSG *m) { MSG c; DWORD t; int in = m && rexsh_turn_in(m->message, &t); LRESULT r = DispatchMessageW(own361(m, &c)); if (in) rexsh_turn_out(t); rexsh_ctx_sent(m); return r; }
+REXAPI LRESULT WINAPI rex_DispatchMessageA(const MSG *m) { MSG c; DWORD t; int in = m && rexsh_turn_in(m->message, &t); LRESULT r = DispatchMessageA(own361(m, &c)); if (in) rexsh_turn_out(t); rexsh_ctx_sent(m); return r; }

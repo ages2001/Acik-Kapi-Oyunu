@@ -20,7 +20,6 @@ advapi32.dll   BuildTrusteeWithObjectsAndSidA               returns void
 advapi32.dll   BuildTrusteeWithObjectsAndSidW               returns void
 advapi32.dll   CancelOverlappedAccess                       no prototype in the headers
 advapi32.dll   CloseCodeAuthzLevel                          no prototype in the headers
-advapi32.dll   CloseEncryptedFileRaw                        returns void
 advapi32.dll   CloseThreadWaitChainSession                  no prototype in the headers
 advapi32.dll   CommandLineFromMsiDescriptor                 no prototype in the headers
 advapi32.dll   ComputeAccessTokenFromCodeAuthzLevel         no prototype in the headers
@@ -155,8 +154,6 @@ advapi32.dll   MakeAbsoluteSD2                              no prototype in the 
 advapi32.dll   NotifyServiceStatusChange                    no prototype in the headers
 advapi32.dll   NotifyServiceStatusChangeA                   int-like result, no uniform convention
 advapi32.dll   NotifyServiceStatusChangeW                   int-like result, no uniform convention
-advapi32.dll   OpenEncryptedFileRawA                        int-like result, no uniform convention
-advapi32.dll   OpenEncryptedFileRawW                        int-like result, no uniform convention
 advapi32.dll   OpenThreadWaitChainSession                   no prototype in the headers
 advapi32.dll   PerfAddCounters                              no prototype in the headers
 advapi32.dll   PerfCloseQueryHandle                         no prototype in the headers
@@ -185,7 +182,6 @@ advapi32.dll   ProcessIdleTasks                             no prototype in the 
 advapi32.dll   ProcessIdleTasksW                            no prototype in the headers
 advapi32.dll   QuerySecurityAccessMask                      returns void
 advapi32.dll   QueryWindows31FilesMigration                 no prototype in the headers
-advapi32.dll   ReadEncryptedFileRaw                         int-like result, no uniform convention
 advapi32.dll   RegisterIdleTask                             no prototype in the headers
 advapi32.dll   RegisterWaitChainCOMCallback                 no prototype in the headers
 advapi32.dll   RemoveUsersFromEncryptedFile                 int-like result, no uniform convention
@@ -280,7 +276,6 @@ advapi32.dll   WmiSetSingleInstanceA                        no prototype in the 
 advapi32.dll   WmiSetSingleInstanceW                        no prototype in the headers
 advapi32.dll   WmiSetSingleItemA                            no prototype in the headers
 advapi32.dll   WmiSetSingleItemW                            no prototype in the headers
-advapi32.dll   WriteEncryptedFileRaw                        int-like result, no uniform convention
 advapi32.dll   ord_1000                                     no prototype in the headers
 authz.dll      AuthzComputeEffectivePermission              no prototype in the headers
 authz.dll      AuthzInitializeRemoteAccessCheck             no prototype in the headers
@@ -2380,7 +2375,6 @@ kernel32.dll   UnregisterWaitUntilOOBECompleted             no prototype in the 
 kernel32.dll   UpdateCalendarDayOfWeek                      no prototype in the headers
 kernel32.dll   VDMConsoleOperation                          no prototype in the headers
 kernel32.dll   VDMOperationStarted                          no prototype in the headers
-kernel32.dll   VerifyConsoleIoHandle                        no prototype in the headers
 kernel32.dll   VirtualAllocVlm                              no prototype in the headers
 kernel32.dll   VirtualBufferExceptionHandler                no prototype in the headers
 kernel32.dll   VirtualFreeVlm                               no prototype in the headers
@@ -4651,7 +4645,6 @@ shell32.dll    SHCreateLocalServerRunDll                    no prototype in the 
 shell32.dll    SHDestroyPropSheetExtArray                   returns void
 shell32.dll    SHEnableServiceObject                        no prototype in the headers
 shell32.dll    SHExtractIconsW                              no prototype in the headers
-shell32.dll    SHFreeNameMappings                           returns void
 shell32.dll    SHGetDiskFreeSpaceA                          no prototype in the headers
 shell32.dll    SHGetIconOverlayIndexA                       int-like result, no uniform convention
 shell32.dll    SHGetIconOverlayIndexW                       int-like result, no uniform convention
@@ -4668,9 +4661,6 @@ shell32.dll    ShellExec_RunDLL                             no prototype in the 
 shell32.dll    ShellExec_RunDLLA                            no prototype in the headers
 shell32.dll    ShellExec_RunDLLW                            no prototype in the headers
 shell32.dll    ShellHookProc                                no prototype in the headers
-shell32.dll    Shell_GetCachedImageIndex                    int-like result, no uniform convention
-shell32.dll    Shell_GetCachedImageIndexA                   int-like result, no uniform convention
-shell32.dll    Shell_GetCachedImageIndexW                   int-like result, no uniform convention
 shell32.dll    StrNCmpA                                     no prototype in the headers
 shell32.dll    StrNCmpIA                                    no prototype in the headers
 shell32.dll    StrNCmpIW                                    no prototype in the headers
@@ -5122,8 +5112,6 @@ user32.dll     DialogBoxIndirectParamAorW                   no prototype in the 
 user32.dll     DisplayExitWindowsWarnings                   no prototype in the headers
 user32.dll     DoSoundConnect                               no prototype in the headers
 user32.dll     DoSoundDisconnect                            no prototype in the headers
-user32.dll     DrawCaptionTempA                             no prototype in the headers
-user32.dll     DrawCaptionTempW                             no prototype in the headers
 user32.dll     DrawMenuBarTemp                              no prototype in the headers
 user32.dll     DwmGetDxRgn                                  no prototype in the headers
 user32.dll     DwmGetDxSharedSurface                        no prototype in the headers
@@ -5158,11 +5146,9 @@ user32.dll     GetPointerFrameArrivalTimes                  no prototype in the 
 user32.dll     GetPointerFrameTimes                         no prototype in the headers
 user32.dll     GetProcessDpiAwarenessInternal               no prototype in the headers
 user32.dll     GetProcessUIContextInformation               no prototype in the headers
-user32.dll     GetProgmanWindow                             no prototype in the headers
 user32.dll     GetReasonTitleFromReasonCode                 no prototype in the headers
 user32.dll     GetSendMessageReceiver                       no prototype in the headers
 user32.dll     GetShellChangeNotifyWindow                   no prototype in the headers
-user32.dll     GetTaskmanWindow                             no prototype in the headers
 user32.dll     GetTopLevelWindow                            no prototype in the headers
 user32.dll     GetWinStationInfo                            no prototype in the headers
 user32.dll     GetWindowBand                                no prototype in the headers
@@ -5225,8 +5211,6 @@ user32.dll     NotifyOverlayWindow                          no prototype in the 
 user32.dll     OpenThreadDesktop                            no prototype in the headers
 user32.dll     PaintMenuBar                                 no prototype in the headers
 user32.dll     PaintMonitor                                 no prototype in the headers
-user32.dll     PrivateExtractIconExA                        no prototype in the headers
-user32.dll     PrivateExtractIconExW                        no prototype in the headers
 user32.dll     PrivateRegisterICSProc                       no prototype in the headers
 user32.dll     PrivateSetDbgTag                             no prototype in the headers
 user32.dll     PrivateSetRipFlags                           no prototype in the headers
@@ -5292,13 +5276,9 @@ user32.dll     SetMagnificationLensCtxInformation           no prototype in the 
 user32.dll     SetMirrorRendering                           no prototype in the headers
 user32.dll     SetPointerDeviceInputSpace                   no prototype in the headers
 user32.dll     SetProcessDpiAwarenessInternal               no prototype in the headers
-user32.dll     SetProgmanWindow                             no prototype in the headers
 user32.dll     SetShellChangeNotifyWindow                   no prototype in the headers
-user32.dll     SetShellWindow                               no prototype in the headers
-user32.dll     SetShellWindowEx                             no prototype in the headers
 user32.dll     SetSysColorsTemp                             no prototype in the headers
 user32.dll     SetSystemMenu                                no prototype in the headers
-user32.dll     SetTaskmanWindow                             no prototype in the headers
 user32.dll     SetThreadInputBlocked                        no prototype in the headers
 user32.dll     SetWindowBand                                no prototype in the headers
 user32.dll     SetWindowCompositionTransition               no prototype in the headers

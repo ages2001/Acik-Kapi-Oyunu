@@ -5,14 +5,60 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
   (gdiplus_dither.c).  Text drawn from the glyphs' outlines (into bitmaps with alpha: .NET's double
   buffers) has its underline and strike-out lines - Wine leaves them out - and no grey edges where the
   system has no smooth fonts or the program asks for none.
+  Thin lines in "source copy" leave the points beside them alone.
+  Path gradients have their focus, blend, preset colours, gamma correction and transform, line
+  gradients their gamma correction; Wine 11 accepts these settings and leaves them out.
 * font.c: only TrueType fonts are fonts for GDI+.  Windows has vector fonts too (Modern, Roman,
   Script); asked for their outline metrics they ended the list of the installed fonts with
   "out of memory" (measured on Windows NT 3.1).  The generic font without serifs is any font
-  where none of the usual ones is installed.
+  where none of the usual ones is installed.  A font of a DC that is no TrueType font is replaced by one.
 
 --- a/font.c
 +++ b/font.c
-@@ -1045,6 +1045,14 @@
+@@ -198,10 +198,7 @@
+     return Ok;
+ }
+ 
+-/*******************************************************************************
+- * GdipCreateFontFromLogfontW [GDIPLUS.@]
+- */
+-GpStatus WINGDIPAPI GdipCreateFontFromLogfontW(HDC hdc,
++static GpStatus create_font_from_logfont(HDC hdc,
+     GDIPCONST LOGFONTW *logfont, GpFont **font)
+ {
+     HFONT hfont, oldfont;
+@@ -246,6 +243,30 @@
+ }
+ 
+ /*******************************************************************************
++ * GdipCreateFontFromLogfontW [GDIPLUS.@]
++ */
++GpStatus WINGDIPAPI GdipCreateFontFromLogfontW(HDC hdc,
++    GDIPCONST LOGFONTW *logfont, GpFont **font)
++{
++    /* RetroExtender: the font of menus and dialogs is a TrueType font on every Windows since 2000, and
++     * programs count on it; before that it is a raster font (SumatraPDF's tabs had no names).  The same
++     * size of the next best TrueType font, then. */
++    static const WCHAR names[][8] = { L"", L"RexUI", L"Tahoma", L"Arial" };
++    GpStatus stat = create_font_from_logfont(hdc, logfont, font);
++    LOGFONTW lf;
++    int i;
++
++    for (i = 0; stat == NotTrueTypeFont && i < ARRAY_SIZE(names); i++)
++    {
++        lf = *logfont;
++        lf.lfOutPrecision = OUT_TT_ONLY_PRECIS;
++        if (names[i][0]) lstrcpyW(lf.lfFaceName, names[i]);
++        stat = create_font_from_logfont(hdc, &lf, font);
++    }
++    return stat;
++}
++
++/*******************************************************************************
+  * GdipCreateFontFromLogfontA [GDIPLUS.@]
+  */
+ GpStatus WINGDIPAPI GdipCreateFontFromLogfontA(HDC hdc,
+@@ -1045,6 +1066,14 @@
      if (stat == FontFamilyNotFound)
          stat = GdipCreateFontFamilyFromName(L"Liberation Sans", NULL, nativeFamily);
  
@@ -27,7 +73,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
      return stat;
  }
  
-@@ -1588,7 +1596,9 @@
+@@ -1588,7 +1617,9 @@
  
      param->stat = Ok;
  
@@ -38,7 +84,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
          return 1;
  
      /* skip rotated fonts */
-@@ -1644,6 +1654,8 @@
+@@ -1644,6 +1675,8 @@
          DeleteObject(hfont);
  
          free(family);
@@ -73,7 +119,183 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
          || comp_mode == CompositingModeSourceCopy)
      {
          TRACE("alpha blending not supported by device, fallback to StretchBlt\n");
-@@ -3528,6 +3536,8 @@
+@@ -757,6 +765,54 @@
+         (((start & 0xff) * start_a + ((end & 0xff) * end_a)) / final_a);
+ }
+ 
++/* gamma correction: the colours are mixed as amounts of light, not as the numbers of the picture */
++static ARGB blend_gamma(ARGB start, ARGB end, REAL position, BOOL gamma)
++{
++    static float light[256]; ARGB linear; UINT ret, i;
++
++    if (!gamma || (start & 0xffffff) == (end & 0xffffff)) return blend_colors(start, end, position);
++    if (light[255] == 0.0f) for (i = 0; i < 256; i++) light[i] = powf(i / 255.0f, 2.2f);
++    linear = blend_colors(start, end, position); ret = linear & 0xff000000;
++    for (i = 0; i < 24; i += 8)
++    {
++        REAL l = light[(start >> i) & 0xff] * (1.0f - position) + light[(end >> i) & 0xff] * position;
++        ret |= (UINT)gdip_round(powf(l, 1.0f / 2.2f) * 255.0f) << i;
++    }
++    return ret;
++}
++
++/* the place in a list of positions 0 ... 1, and how far it is to the next one */
++static INT blend_place(const REAL *pos, INT count, REAL position, REAL *part)
++{
++    INT i = 1;
++
++    while (i < count - 1 && position > pos[i]) i++;
++    *part = pos[i] > pos[i-1] ? (position - pos[i-1]) / (pos[i] - pos[i-1]) : 1.0f;
++    if (*part < 0.0f) *part = 0.0f;
++    if (*part > 1.0f) *part = 1.0f;
++    return i;
++}
++
++/* a path gradient's colour: position 0 is the path, 1 the centre (or the edge of the focus) */
++static ARGB blend_path_gradient(const GpPathGradient *brush, ARGB outer, REAL position)
++{
++    REAL part; INT i;
++
++    if (position < 0.0f) position = 0.0f;
++    if (position > 1.0f) position = 1.0f;
++    if (brush->pblendcount > 1)
++    {
++        i = blend_place(brush->pblendpos, brush->pblendcount, position, &part);
++        return blend_gamma(brush->pblendcolor[i-1], brush->pblendcolor[i], part, brush->gamma);
++    }
++    if (brush->blendcount > 1)
++    {
++        i = blend_place(brush->blendpos, brush->blendcount, position, &part);
++        position = brush->blendfac[i-1] * (1.0f - part) + brush->blendfac[i] * part;
++    }
++    return blend_gamma(outer, brush->centercolor, position, brush->gamma);
++}
++
+ static ARGB blend_line_gradient(GpLineGradient* brush, REAL position)
+ {
+     REAL blendfac;
+@@ -798,7 +854,7 @@
+     }
+ 
+     if (brush->pblendcount == 0)
+-        return blend_colors(brush->startcolor, brush->endcolor, blendfac);
++        return blend_gamma(brush->startcolor, brush->endcolor, blendfac, brush->gamma);
+     else
+     {
+         int i=1;
+@@ -815,7 +871,7 @@
+         right_blendpos = brush->pblendpos[i];
+         right_blendcolor = brush->pblendcolor[i];
+         blendfac = (blendfac - left_blendpos) / (right_blendpos - left_blendpos);
+-        return blend_colors(left_blendcolor, right_blendcolor, blendfac);
++        return blend_gamma(left_blendcolor, right_blendcolor, blendfac, brush->gamma);
+     }
+ }
+ 
+@@ -1550,46 +1606,8 @@
+         INT min_y, max_y, min_x, max_x;
+         INT x, y;
+         ARGB outer_color;
+-        static BOOL transform_fixme_once;
+-
+-        if (fill->focus.X != 0.0 || fill->focus.Y != 0.0)
+-        {
+-            static int once;
+-            if (!once++)
+-                FIXME("path gradient focus not implemented\n");
+-        }
+-
+-        if (fill->gamma)
+-        {
+-            static int once;
+-            if (!once++)
+-                FIXME("path gradient gamma correction not implemented\n");
+-        }
+-
+-        if (fill->blendcount)
+-        {
+-            static int once;
+-            if (!once++)
+-                FIXME("path gradient blend not implemented\n");
+-        }
+-
+-        if (fill->pblendcount)
+-        {
+-            static int once;
+-            if (!once++)
+-                FIXME("path gradient preset blend not implemented\n");
+-        }
+-
+-        if (!transform_fixme_once)
+-        {
+-            BOOL is_identity=TRUE;
+-            GdipIsMatrixIdentity(&fill->transform, &is_identity);
+-            if (!is_identity)
+-            {
+-                FIXME("path gradient transform not implemented\n");
+-                transform_fixme_once = TRUE;
+-            }
+-        }
++        BOOL focus = fill->focus.X != 0.0f || fill->focus.Y != 0.0f, is_identity = TRUE;
++        REAL focus_x = fill->focus.X, focus_y = fill->focus.Y;
+ 
+         stat = GdipClonePath(fill->path, &flat_path);
+ 
+@@ -1600,6 +1618,8 @@
+             CoordinateSpaceWorld, &world_to_device);
+         if (stat == Ok)
+         {
++            GdipIsMatrixIdentity(&fill->transform, &is_identity);
++            if (!is_identity) GdipMultiplyMatrix(&world_to_device, (GpMatrix*)&fill->transform, MatrixOrderPrepend);
+             stat = GdipTransformPath(flat_path, &world_to_device);
+ 
+             if (stat == Ok)
+@@ -1622,7 +1642,7 @@
+         {
+             int start_center_line=0, end_center_line=0;
+             BOOL seen_start = FALSE, seen_end = FALSE, seen_center = FALSE;
+-            REAL center_distance;
++            REAL center_distance, center_distance_k;
+             ARGB start_color, end_color;
+             REAL dy, dx;
+ 
+@@ -1674,6 +1694,9 @@
+             /* This is proportional to the distance from start-end line to center point. */
+             center_distance = dy * (start_point.X - center_point.X) +
+                 dx * (center_point.Y - start_point.Y);
++            /* and this the same for the edge seen from the center: -dy * x + dx * y is this number for its points */
++            center_distance_k = -dy * (start_point.X - center_point.X) + dx * (start_point.Y - center_point.Y);
++            if (center_distance_k == 0.0f) continue;
+ 
+             for (y=min_y; y<max_y; y++)
+             {
+@@ -1750,8 +1773,24 @@
+ 
+                     distance = distance / center_distance;
+ 
++                    if (focus && distance < 1.0f)
++                    {
++                        /* the point of the edge on the line from the centre through this one, and where that line meets the
++                         * edge made smaller by the focus scales: the centre's colour begins there */
++                        REAL ex = (xf - center_point.X) / (1.0f - distance), ey = (yf - center_point.Y) / (1.0f - distance);
++                        REAL part_x = -dy * ex / center_distance_k, part_y = dx * ey / center_distance_k, inner = 0.0f, sum;
++
++                        if ((focus_x > 0.0f || fabs(part_x) < 0.0001) && (focus_y > 0.0f || fabs(part_y) < 0.0001))
++                        {
++                            sum = (focus_x > 0.0f ? part_x / focus_x : 0.0f) + (focus_y > 0.0f ? part_y / focus_y : 0.0f);
++                            if (sum > 1.0f) inner = 1.0f / sum;
++                            else if (sum > 0.0f) inner = 1.0f;
++                        }
++                        distance = inner < 1.0f ? distance / (1.0f - inner) : 1.0f;
++                    }
++
+                     argb_pixels[(x-fill_area->X) + (y-fill_area->Y)*cdwStride] =
+-                        blend_colors(outer_color, fill->centercolor, distance);
++                        blend_path_gradient(fill, outer_color, distance);
+                 }
+             }
+         }
+@@ -3528,6 +3567,8 @@
              }
              else
              {
@@ -82,7 +304,70 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
                  StretchBlt(dst_hdc, pti[0].x, pti[0].y, pti[1].x-pti[0].x, pti[2].y-pti[0].y,
                      src_hdc, srcx, srcy, srcwidth, srcheight, SRCCOPY);
              }
-@@ -5443,6 +5453,58 @@
+@@ -3774,6 +3815,41 @@
+     return retval;
+ }
+ 
++/* RetroExtender: the points that are not clear, as a region at (left, top) */
++static HRGN drawn_points_hrgn(const DWORD *bits, INT width, INT height, INT left, INT top)
++{
++    DWORD count = 0, room = 64;
++    RGNDATA *data = malloc(sizeof(RGNDATAHEADER) + room * sizeof(RECT)), *more;
++    HRGN ret;
++    INT x, y, x0;
++
++    for (y = 0; data && y < height; y++)
++    {
++        for (x = 0; x < width; x++)
++        {
++            if (!bits[x + y * width]) continue;
++            x0 = x;
++            while (x < width && bits[x + y * width]) x++;
++            if (count == room)
++            {
++                room *= 2;
++                if (!(more = realloc(data, sizeof(RGNDATAHEADER) + room * sizeof(RECT)))) { free(data); return NULL; }
++                data = more;
++            }
++            SetRect((RECT*)data->Buffer + count++, x0 + left, y + top, x + left, y + top + 1);
++        }
++    }
++    if (!data) return NULL;
++    data->rdh.dwSize = sizeof(RGNDATAHEADER);
++    data->rdh.iType = RDH_RECTANGLES;
++    data->rdh.nCount = count;
++    data->rdh.nRgnSize = count * sizeof(RECT);
++    SetRect(&data->rdh.rcBound, left, top, left + width, top + height);
++    ret = ExtCreateRegion(NULL, sizeof(RGNDATAHEADER) + count * sizeof(RECT), data);
++    free(data);
++    return ret;
++}
++
+ static GpStatus SOFTWARE_GdipDrawThinPath(GpGraphics *graphics, GpPen *pen, GpPath *path)
+ {
+     GpStatus stat;
+@@ -4139,9 +4215,17 @@
+         {
+             gdi_transform_acquire(graphics);
+ 
+-            stat = alpha_blend_pixels(graphics, output_area.left, output_area.top,
+-                (BYTE*)output_bits, output_width, output_height, output_width * 4,
+-                PixelFormat32bppARGB);
++            {
++                /* RetroExtender: "source copy" is meant for the line's own points; the empty ones around it
++                 * went black (the cross on SumatraPDF's tabs was a square) */
++                HRGN drawn = graphics->compmode == CompositingModeSourceCopy ?
++                    drawn_points_hrgn(output_bits, output_width, output_height, output_area.left, output_area.top) : NULL;
++
++                stat = alpha_blend_pixels_hrgn(graphics, output_area.left, output_area.top,
++                    (BYTE*)output_bits, output_width, output_height, output_width * 4,
++                    drawn, PixelFormat32bppARGB);
++                if (drawn) DeleteObject(drawn);
++            }
+ 
+             gdi_transform_release(graphics);
+         }
+@@ -5443,6 +5527,58 @@
      return GdipIsVisibleRect(graphics, (REAL)x, (REAL)y, (REAL)width, (REAL)height, result);
  }
  
@@ -141,7 +426,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
  /* Populates gdip_font_link_info struct based on the base_font and input string */
  static void generate_font_link_info(struct gdip_format_string_info *info, DWORD length, GDIPCONST GpFont *base_font)
  {
-@@ -5467,7 +5529,7 @@
+@@ -5467,7 +5603,7 @@
          if (info->string[progress] == '\r' || info->string[progress] == '\n')
              glyph_indices[progress] = 0;
  
@@ -150,7 +435,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
  
      get_font_hfont(info->graphics, base_font, NULL, &hfont, NULL, NULL);
  
-@@ -5487,15 +5549,24 @@
+@@ -5487,15 +5623,24 @@
          }
          else
          {
@@ -176,7 +461,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
                  if (stat == Ok)
                      section->font = gpfont;
                  else
-@@ -5511,7 +5582,7 @@
+@@ -5511,7 +5656,7 @@
      }
  
      DeleteObject(hfont);
@@ -185,7 +470,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
      free(glyph_indices);
  }
  
-@@ -6069,6 +6140,67 @@
+@@ -6069,6 +6214,67 @@
      return Ok;
  }
  
@@ -253,7 +538,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
  struct draw_string_args {
      GDIPCONST GpBrush *brush;
      REAL x, y, rel_width, rel_height, ascent;
-@@ -6097,6 +6229,9 @@
+@@ -6097,6 +6303,9 @@
          stat = draw_driver_string(info->graphics, &info->string[i], to_draw_length,
              section->font, info->format, args->brush, &position,
              DriverStringOptionsCmapLookup|DriverStringOptionsRealizedAdvance, NULL);
@@ -263,7 +548,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
          position.X += size.cx / args->rel_width;
          i += to_draw_length;
          if (stat != Ok || (i - info->index) >= info->length) break;
-@@ -7774,10 +7909,22 @@
+@@ -7774,10 +7983,22 @@
      int pixel_data_stride;
      GpRect pixel_area;
      UINT ggo_flags = GGO_GRAY8_BITMAP;
@@ -286,7 +571,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
      if (!(flags & DriverStringOptionsCmapLookup))
          ggo_flags |= GGO_GLYPH_INDEX;
  
-@@ -7895,7 +8042,7 @@
+@@ -7895,7 +8116,7 @@
  
          left = pti[i].x + glyphmetrics.gmptGlyphOrigin.x;
          top = pti[i].y - glyphmetrics.gmptGlyphOrigin.y;
@@ -295,7 +580,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
  
          for (y=0; y<glyphmetrics.gmBlackBoxY; y++)
          {
-@@ -7903,8 +8050,15 @@
+@@ -7903,8 +8124,15 @@
              BYTE *text_val = text_mask + (left - min_x) + (top - min_y + y) * text_mask_stride;
              for (x=0; x<glyphmetrics.gmBlackBoxX; x++)
              {
@@ -315,7 +600,7 @@ gdiplus.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
          }
 --- a/region.c
 +++ b/region.c
-@@ -20,6 +20,8 @@
+@@ -19,6 +19,8 @@
  
  #include <assert.h>
  #include <stdarg.h>

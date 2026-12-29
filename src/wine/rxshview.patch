@@ -1,0 +1,363 @@
+--- a/ebrowser.c	2026-12-29 03:30:02.050508704 +0300
++++ b/ebrowser.c	2026-12-29 03:30:02.124533585 +0300
+@@ -31,6 +31,7 @@
+ 
+ #include "shell32_main.h"
+ #include "pidl.h"
++#include "rxshview.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(shell);
+ 
+@@ -1559,7 +1560,7 @@
+             LPCITEMIDLIST pidl_child = (LPCITEMIDLIST) ((LPBYTE)pida+pida->aoffset[1]);
+ 
+             /* Handle folders by browsing to them. */
+-            if(_ILIsFolder(pidl_child) || _ILIsDrive(pidl_child) || _ILIsSpecialFolder(pidl_child))
++            if(rxv_browses(This->current_pidl, pidl_child))
+             {
+                 IExplorerBrowser_BrowseToIDList(&This->IExplorerBrowser_iface, pidl_child, SBSP_RELATIVE);
+                 ret = S_OK;
+--- a/shlview.c	2026-12-29 03:30:02.060482195 +0300
++++ b/shlview.c	2026-12-29 03:32:10.473407409 +0300
+@@ -61,6 +61,7 @@
+ #include "pidl.h"
+ #include "shell32_main.h"
+ #include "shellfolder.h"
++#include "rxshview.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(shell);
+ 
+@@ -107,6 +108,7 @@
+ {   BOOL    bIsAscending;
+     INT     nHeaderID;
+     INT     nLastHeaderID;
++    IShellFolder *folder;
+ }LISTVIEW_SORT_INFO, *LPLISTVIEW_SORT_INFO;
+ 
+ typedef struct
+@@ -383,6 +385,7 @@
+ 	  return FALSE;
+ 
+         This->ListViewSortInfo.bIsAscending = TRUE;
++        This->ListViewSortInfo.folder = This->pSFParent;
+         This->ListViewSortInfo.nHeaderID = -1;
+         This->ListViewSortInfo.nLastHeaderID = -1;
+ 
+@@ -504,81 +507,17 @@
+  *	the way this function works is only usable if we had only
+  *	filesystemfolders  (25/10/99 jsch)
+  */
++/* RetroExtender: the folder knows its columns and their order; folders stay in front whichever way it goes */
+ static INT CALLBACK ShellView_ListViewCompareItems(LPVOID lParam1, LPVOID lParam2, LPARAM lpData)
+ {
+-    INT nDiff=0;
+-    FILETIME fd1, fd2;
+-    char strName1[MAX_PATH], strName2[MAX_PATH];
+-    BOOL bIsFolder1, bIsFolder2,bIsBothFolder;
+-    LPITEMIDLIST pItemIdList1 = lParam1;
+-    LPITEMIDLIST pItemIdList2 = lParam2;
+-    LISTVIEW_SORT_INFO *pSortInfo = (LPLISTVIEW_SORT_INFO) lpData;
+-
+-
+-    bIsFolder1 = _ILIsFolder(pItemIdList1);
+-    bIsFolder2 = _ILIsFolder(pItemIdList2);
+-    bIsBothFolder = bIsFolder1 && bIsFolder2;
+-
+-    /* When sorting between a File and a Folder, the Folder gets sorted first */
+-    if( (bIsFolder1 || bIsFolder2) && !bIsBothFolder)
+-    {
+-        nDiff = bIsFolder1 ? -1 : 1;
+-    }
+-    else
+-    {
+-        /* Sort by Time: Folders or Files can be sorted */
+-
+-        if(pSortInfo->nHeaderID == LISTVIEW_COLUMN_TIME)
+-        {
+-            _ILGetFileDateTime(pItemIdList1, &fd1);
+-            _ILGetFileDateTime(pItemIdList2, &fd2);
+-            nDiff = CompareFileTime(&fd2, &fd1);
+-        }
+-        /* Sort by Attribute: Folder or Files can be sorted */
+-        else if(pSortInfo->nHeaderID == LISTVIEW_COLUMN_ATTRIB)
+-        {
+-            _ILGetFileAttributes(pItemIdList1, strName1, MAX_PATH);
+-            _ILGetFileAttributes(pItemIdList2, strName2, MAX_PATH);
+-            nDiff = lstrcmpiA(strName1, strName2);
+-        }
+-        /* Sort by FileName: Folder or Files can be sorted */
+-        else if(pSortInfo->nHeaderID == LISTVIEW_COLUMN_NAME || bIsBothFolder)
+-        {
+-            /* Sort by Text */
+-            _ILSimpleGetText(pItemIdList1, strName1, MAX_PATH);
+-            _ILSimpleGetText(pItemIdList2, strName2, MAX_PATH);
+-            nDiff = lstrcmpiA(strName1, strName2);
+-        }
+-        /* Sort by File Size, Only valid for Files */
+-        else if(pSortInfo->nHeaderID == LISTVIEW_COLUMN_SIZE)
+-        {
+-            nDiff = (INT)(_ILGetFileSize(pItemIdList1, NULL, 0) - _ILGetFileSize(pItemIdList2, NULL, 0));
+-        }
+-        /* Sort by File Type, Only valid for Files */
+-        else if(pSortInfo->nHeaderID == LISTVIEW_COLUMN_TYPE)
+-        {
+-            /* Sort by Type */
+-            _ILGetFileType(pItemIdList1, strName1, MAX_PATH);
+-            _ILGetFileType(pItemIdList2, strName2, MAX_PATH);
+-            nDiff = lstrcmpiA(strName1, strName2);
+-        }
+-    }
+-    /*  If the Date, FileSize, FileType, Attrib was the same, sort by FileName */
+-
+-    if(nDiff == 0)
+-    {
+-        _ILSimpleGetText(pItemIdList1, strName1, MAX_PATH);
+-        _ILSimpleGetText(pItemIdList2, strName2, MAX_PATH);
+-        nDiff = lstrcmpiA(strName1, strName2);
+-    }
+-
+-    if(!pSortInfo->bIsAscending)
+-    {
+-        nDiff = -nDiff;
+-    }
+-
+-    return nDiff;
+-
++    LISTVIEW_SORT_INFO *info = (LISTVIEW_SORT_INFO *)lpData;
++    BOOL a = rxv_folder(info->folder, lParam1), b = rxv_folder(info->folder, lParam2);
++    int diff;
++
++    if (a != b) return a ? -1 : 1;
++    diff = (short)HRESULT_CODE(IShellFolder_CompareIDs(info->folder, info->nHeaderID < 0 ? 0 : info->nHeaderID, lParam1, lParam2));
++    if (!diff && info->nHeaderID > 0) return (short)HRESULT_CODE(IShellFolder_CompareIDs(info->folder, 0, lParam1, lParam2));
++    return info->bIsAscending ? diff : -diff;
+ }
+ 
+ /**********************************************************
+@@ -1551,7 +1490,7 @@
+ 		  ISFHelper *psfhlp;
+ 		  HRESULT hr;
+ 
+-		  hr = IShellFolder_QueryInterface(This->pSFParent, &IID_ISFHelper, (void**)&psfhlp);
++		  hr = rxv_helper(This->pSFParent, &psfhlp);
+ 		  if (hr != S_OK) return 0;
+ 
+ 		  if(!(count = SendMessageW(This->hWndList, LVM_GETSELECTEDCOUNT, 0, 0)))
+--- a/shlview_cmenu.c	2026-12-29 03:30:02.069002238 +0300
++++ b/shlview_cmenu.c	2026-12-29 04:37:34.693002143 +0300
+@@ -38,6 +38,7 @@
+ #include "shlwapi.h"
+ 
+ #include "wine/debug.h"
++#include "rxshview.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(shell);
+ 
+@@ -157,12 +158,12 @@
+     return ref;
+ }
+ 
+-static BOOL can_paste(const ITEMIDLIST *dst_pidl)
++static BOOL can_paste(IShellFolder *parent, const ITEMIDLIST *dst_pidl)
+ {
+     IDataObject *data;
+     FORMATETC format;
+ 
+-    if (!(_ILIsFolder(dst_pidl) || _ILIsDrive(dst_pidl)))
++    if (!rxv_folder(parent, dst_pidl))
+         return FALSE;
+ 
+     if (FAILED(OleGetClipboard(&data)))
+@@ -261,7 +262,7 @@
+ 
+         SetMenuDefaultItem(hmenu, 0, MF_BYPOSITION);
+ 
+-        if(uFlags & ~CMF_CANRENAME)
++        if(!(uFlags & CMF_CANRENAME))
+             RemoveMenu(hmenu, FCIDM_SHVIEW_RENAME - FCIDM_BASE + idCmdFirst, MF_BYCOMMAND);
+         else
+         {
+@@ -283,7 +284,7 @@
+ 
+         /* It's legal to paste into more than one pidl at once. In that case
+          * the first is used and the rest are ignored. */
+-        if (!can_paste(This->apidl[0]))
++        if (!can_paste(This->parent, This->apidl[0]))
+             RemoveMenu(hmenu, FCIDM_SHVIEW_INSERT - FCIDM_BASE + idCmdFirst, MF_BYCOMMAND);
+ 
+         return MAKE_HRESULT(SEVERITY_SUCCESS, 0, uIDMax-idCmdFirst);
+@@ -299,7 +300,7 @@
+         SHELLEXECUTEINFOW info = {0};
+ 
+         info.cbSize = sizeof(info);
+-        info.fMask = SEE_MASK_IDLIST | SEE_MASK_CLASSNAME;
++        info.fMask = SEE_MASK_IDLIST | (menu->filetype[0] ? SEE_MASK_CLASSNAME : 0);
+         info.lpIDList = abs_pidl;
+         info.lpClass = menu->filetype;
+         info.hwnd = hwnd;
+@@ -319,7 +320,7 @@
+ {
+     ISFHelper *helper;
+ 
+-    IShellFolder_QueryInterface(This->parent, &IID_ISFHelper, (void**)&helper);
++    rxv_helper(This->parent, &helper);
+     if (helper)
+     {
+         ISFHelper_DeleteItems(helper, This->cidl, (LPCITEMIDLIST*)This->apidl);
+@@ -381,9 +382,6 @@
+ 
+     for (unsigned int i = 0; i < count; ++i)
+     {
+-        if (!_ILIsValue(pidls[i]) && !_ILIsFolder(pidls[i]))
+-            ERR("Unexpected child pidl type.\n");
+-
+         _ILSimpleGetTextW(pidls[i], pidl_path, ARRAY_SIZE(pidl_path));
+         size += root_len + 1 + wcslen(pidl_path) + 1;
+     }
+@@ -392,12 +390,9 @@
+ 
+     for (unsigned int i = 0; i < count; ++i)
+     {
+-        if (!_ILIsValue(pidls[i]) && !_ILIsFolder(pidls[i]))
+-            ERR("Unexpected child pidl type.\n");
+-
+         memcpy(paths + pos, root_path, root_len * sizeof(WCHAR));
+         pos += root_len;
+-        paths[pos++] = '\\';
++        if (root_len && root_path[root_len - 1] != '\\') paths[pos++] = '\\';
+         _ILSimpleGetTextW(pidls[i], paths + pos, size - pos);
+         pos += wcslen(paths + pos) + 1;
+     }
+@@ -547,6 +542,9 @@
+     SYSTEMTIME st;
+     int ret;
+ 
++    if (!time->dwLowDateTime && !time->dwHighDateTime)       /* RetroExtender: a file system that keeps no such time */
++        return FALSE;
++
+     if (!FileTimeToLocalFileTime(time, &ft))
+         return FALSE;
+ 
+@@ -634,6 +632,8 @@
+ 
+     if (format_date(&exinfo.ftCreationTime, buffer, ARRAY_SIZE(buffer)))
+         SetDlgItemTextW(hwndDlg, IDC_FPROP_CREATED, buffer);
++    else
++        SetDlgItemTextW(hwndDlg, IDC_FPROP_CREATED, L"(not kept on this disk)");
+ 
+     if (exinfo.dwFileAttributes & FILE_ATTRIBUTE_READONLY)
+         SendDlgItemMessageW(hwndDlg, IDC_FPROP_READONLY, BM_SETCHECK, BST_CHECKED, 0);
+@@ -644,8 +644,8 @@
+ 
+     if (exinfo.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+     {
+-        SetDlgItemTextW(hwndDlg, IDC_FPROP_SIZE, L"(unknown)");
+-        /* TODO: Implement counting for directories */
++        rxv_dirsize(props->path, buffer, ARRAY_SIZE(buffer));
++        SetDlgItemTextW(hwndDlg, IDC_FPROP_SIZE, buffer);
+         return;
+     }
+ 
+@@ -842,38 +842,7 @@
+     free(props);
+ }
+ 
+-static void get_filetype(LPCITEMIDLIST pidl, WCHAR filetype[MAX_PATH])
+-{
+-    if (_ILIsValue(pidl))
+-    {
+-        char ext[64], filetypeA[64];
+-
+-        if (_ILGetExtension(pidl, ext, 64))
+-        {
+-            HCR_MapTypeToValueA(ext, filetypeA, 64, TRUE);
+-            MultiByteToWideChar(CP_ACP, 0, filetypeA, -1, filetype, MAX_PATH);
+-        }
+-        else
+-        {
+-            filetype[0] = 0;
+-        }
+-    }
+-    else if (_ILIsFolder(pidl))
+-    {
+-        wcscpy(filetype, L"Folder");
+-    }
+-    else if (_ILIsSpecialFolder(pidl))
+-    {
+-        GUID *guid = _ILGetGUIDPointer(pidl);
+-
+-        wcscpy(filetype, L"CLSID\\");
+-        StringFromGUID2(guid, &filetype[6], MAX_PATH - 6);
+-    }
+-    else
+-    {
+-        FIXME("Unknown pidl type.\n");
+-    }
+-}
++static void get_filetype(IShellFolder *parent, LPCITEMIDLIST pidl, WCHAR filetype[MAX_PATH]) { rxv_filetype(parent, pidl, filetype); }
+ 
+ #define MAX_PROP_PAGES 99
+ 
+@@ -902,7 +871,7 @@
+ 	_ILSimpleGetTextW(This->apidl[0], (LPVOID)wszFilename, MAX_PATH);
+ 	psh.pszCaption = (LPCWSTR)wszFilename;
+ 
+-    get_filetype(This->apidl[0], wszFiletype);
++    get_filetype(This->parent, This->apidl[0], wszFiletype);
+ 
+ 	/* Get a suitable DataObject for accessing the files */
+ 	SHGetDesktopFolder(&lpDesktopSF);
+@@ -1260,7 +1229,7 @@
+     return wcsdup(verb);
+ }
+ 
+-static void build_verb_list(ContextMenu *menu)
++static void read_verb_list(ContextMenu *menu)
+ {
+     HKEY type_key, shell_key;
+     size_t verb_capacity;
+@@ -1270,7 +1239,7 @@
+     if (!menu->cidl)
+         return;
+ 
+-    get_filetype(menu->apidl[0], menu->filetype);
++    get_filetype(menu->parent, menu->apidl[0], menu->filetype);
+ 
+     /* If all of the files are not of the same type, we can't do anything
+      * with them. */
+@@ -1280,7 +1249,7 @@
+ 
+         for (unsigned int i = 1; i < menu->cidl; ++i)
+         {
+-            get_filetype(menu->apidl[i], other_filetype);
++            get_filetype(menu->parent, menu->apidl[i], other_filetype);
+             if (wcscmp(menu->filetype, other_filetype))
+                 return;
+         }
+@@ -1330,6 +1299,17 @@
+     RegCloseKey(type_key);
+ }
+ 
++/* RetroExtender: Windows NT 3.x has few types with verbs of their own; what is not known there can still be opened */
++static void build_verb_list(ContextMenu *menu)
++{
++    read_verb_list(menu);
++    if (menu->verb_count || !menu->cidl || !(menu->verbs = malloc(sizeof(*menu->verbs)))) return;
++    menu->filetype[0] = 0;
++    menu->verbs[0].verb = wcsdup(L"open");
++    menu->verbs[0].desc = shell_get_resource_string(IDS_VERB_OPEN);
++    menu->verb_count = 1;
++}
++
+ HRESULT ItemMenu_Constructor(IShellFolder *parent, LPCITEMIDLIST pidl, const LPCITEMIDLIST *apidl, UINT cidl,
+     REFIID riid, void **pObj)
+ {
+@@ -1407,7 +1387,7 @@
+ {
+     ISFHelper *helper;
+ 
+-    IShellFolder_QueryInterface(This->parent, &IID_ISFHelper, (void**)&helper);
++    rxv_helper(This->parent, &helper);
+     if (helper)
+     {
+         WCHAR nameW[MAX_PATH];

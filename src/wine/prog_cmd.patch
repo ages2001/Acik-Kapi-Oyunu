@@ -1,6 +1,23 @@
+diff -ruN a/builtins.c b/builtins.c
+--- a/builtins.c	2026-12-28 23:14:58.860848263 +0300
++++ b/builtins.c	2026-12-28 23:14:58.961424856 +0300
+@@ -3302,8 +3302,13 @@
+     STARTUPINFOW st;
+     PROCESS_INFORMATION pi;
+ 
++    /* RetroExtender: START.EXE is beside this program, no old Windows has one */
++    if (!GetModuleFileNameW( NULL, file, MAX_PATH - 10 ) || !wcsrchr(file, L'\\') ||
++        (wcscpy(wcsrchr(file, L'\\'), L"\\start.exe"), GetFileAttributesW(file) == INVALID_FILE_ATTRIBUTES))
++    {
+     GetSystemDirectoryW( file, MAX_PATH );
+     lstrcatW(file, L"\\start.exe");
++    }
+     cmdline = xalloc( (wcslen(file) + wcslen(args) + 8) * sizeof(WCHAR) );
+     lstrcpyW( cmdline, file );
+     lstrcatW(cmdline, L" ");
 diff -ruN a/directory.c b/directory.c
---- a/directory.c	2026-12-28 12:03:32.984109481 +0300
-+++ b/directory.c	2026-12-28 12:03:33.019000324 +0300
+--- a/directory.c	2026-12-28 23:14:58.865048119 +0300
++++ b/directory.c	2026-12-28 23:14:58.885072663 +0300
 @@ -244,7 +244,11 @@
      WCHAR *path;
      DWORD size;
@@ -15,8 +32,8 @@ diff -ruN a/directory.c b/directory.c
              FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
      if (file == INVALID_HANDLE_VALUE)
 diff -ruN a/wcmdmain.c b/wcmdmain.c
---- a/wcmdmain.c	2026-12-28 12:03:32.984138012 +0300
-+++ b/wcmdmain.c	2026-12-28 12:04:20.641617805 +0300
+--- a/wcmdmain.c	2026-12-28 23:14:58.867253052 +0300
++++ b/wcmdmain.c	2026-12-28 23:14:58.885492002 +0300
 @@ -2008,6 +2008,16 @@
          len = GetEnvironmentVariableW(L"PATH", &pathtosearch[2], ARRAY_SIZE(pathtosearch)-2);
          if (len == 0 || len >= ARRAY_SIZE(pathtosearch) - 2)

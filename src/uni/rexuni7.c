@@ -369,7 +369,10 @@ typedef struct { HDC dc; UINT ch, more; const MAT2 *m; } GGO7;
 static DWORD get7(void *ctx, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, void *buf) { GGO7 *g = (GGO7 *)ctx; return GetGlyphOutlineA(g->dc, g->ch, fmt | g->more, gm, cb, buf, g->m); }
 U DWORD WINAPI rexu_GetGlyphOutlineW(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS gm, DWORD cb, LPVOID buf, const MAT2 *m)
 {
-    UINT k = fmt & 0x7F; GGO7 g; DWORD r;
+    UINT k = fmt & 0x7F; GGO7 g; DWORD r; MAT2 mc;
+    /* Windows 98 answers 87 for a matrix in read-only memory, where compilers put constant data: Cairo's, so that every
+     * letter of a text on a transparent ground was empty (Pale Moon's About box; src/test/rodata.c) */
+    if (m) { mc = *m; m = &mc; }
     fmt &= ~0x100U;
     if (!(fmt & 0x80 /* GGO_GLYPH_INDEX */)) ch = wc2a7((WCHAR)ch);
     g.dc = dc; g.ch = ch; g.more = fmt & 0x80; g.m = m;

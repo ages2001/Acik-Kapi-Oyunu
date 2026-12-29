@@ -1,8 +1,9 @@
 /*
  * RetroExtender - REX64: OLE32.DLL for x64 programs on 32-bit Windows: the
- * part without servers.  Classes of 32-bit Windows cannot be handed to
- * 64-bit code, so CoCreateInstance says "not registered" - and drag and
- * drop "not implemented" - instead of giving out something that crashes.
+ * part within one process.  Classes of 32-bit Windows cannot be handed to
+ * 64-bit code: CoCreateInstance has the program's own, those of DLLs with
+ * 64-bit code, and says "not registered" - and drag and drop "not
+ * implemented" - instead of giving out something that crashes.
  *
  * by the Retro Driver Consortium (initial development: ages2001)
  * Licensed under the GNU General Public License version 2.
@@ -19,8 +20,46 @@ EXP void WINAPI OleUninitialize(void) { CoUninitialize(); }
 EXP LPVOID WINAPI CoTaskMemAlloc(SIZE_T n) { return HeapAlloc(GetProcessHeap(), 0, n); }
 EXP void WINAPI CoTaskMemFree(LPVOID p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
 EXP LPVOID WINAPI CoTaskMemRealloc(LPVOID p, SIZE_T n) { if (!p) return CoTaskMemAlloc(n); if (!n) { CoTaskMemFree(p); return 0; } return HeapReAlloc(GetProcessHeap(), 0, p, n); }
-EXP HRESULT WINAPI CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *p) { (void)o; (void)x; (void)i; RexTrace("CoCreateInstance: class not offered to x64 programs", *(u32*)c); if (!p) return E_POINTER; *p = 0; return REGDB_E_CLASSNOTREG; }
-EXP HRESULT WINAPI CoGetClassObject(REFCLSID c, DWORD x, LPVOID r, REFIID i, LPVOID *p) { (void)x; (void)r; (void)i; RexTrace("CoGetClassObject: class not offered to x64 programs", *(u32*)c); if (!p) return E_POINTER; *p = 0; return REGDB_E_CLASSNOTREG; }
+EXP int WINAPI StringFromGUID2(REFGUID g, LPOLESTR s, int n);
+/* ---- classes: objects in the program's own process, from a DLL of 64-bit code ----
+ * The program's own (CoRegisterClassObject), those of SYSTEM64, those that are registered with an x64 DLL.  32-bit servers and
+ * servers in other processes would need a proxy: "not registered" is the answer Windows gives for a class without one. */
+static int same(REFGUID a, REFGUID b) { return ((u64*)a)[0] == ((u64*)b)[0] && ((u64*)a)[1] == ((u64*)b)[1]; }
+typedef struct CLS { struct CLS *next; GUID c; IUnknown *u; DWORD id, flags; } CLS; static CLS *cls; static volatile LONG clsl; static DWORD clsn;
+static void cl(void) { while (InterlockedCompareExchange(&clsl, 1, 0)) Sleep(0); } static void cu(void) { InterlockedExchange(&clsl, 0); }
+#undef IsEqualGUID
+EXP BOOL WINAPI IsEqualGUID(REFGUID a, REFGUID b) { return same(a, b); }
+static HMODULE server(REFCLSID c)                               /* the DLL with this class */
+{
+    /* WINDOWSCODECS.DLL: the first part of the numbers of its classes (its own table decides) */
+    static const u32 wic[] = { 0x0131be10, 0x0ce7a4a6, 0x114f5598, 0x1767b93a, 0x1a34f5c1, 0x1a3f11dc, 0x1ab78400, 0x27949969, 0x317d06e8, 0x32557d3b, 0x3692ca39, 0x3697790b, 0x381dda3c, 0x389ea17b, 0x41070793, 0x4b59afcc, 0x68e3f2fd, 0x699745c2, 0x69be8bb4, 0x6b462062, 0x7447a267, 0x877a0bb7, 0x8f914656, 0x9053699f, 0x9456a480, 0xa09cca86, 0xa61dde94, 0xb1ebfc28, 0xb54e85d9, 0xb92e345d, 0xc61bfcdf, 0xc9a14cda, 0xcacaf262, 0xcb8c13e4, 0xd9403860, 0xd94edf02, 0xdde33513, 0xe018945b, 0xee366069, 0xf90b5f36 };
+    WCHAR k[100], v[300]; HKEY h; DWORD n = sizeof v - 2, t; u32 i, j = 0; const WCHAR *p; HMODULE m; static const WCHAR a[] = L"CLSID\\", b[] = L"\\InprocServer32";
+    for (i = 0; i < sizeof wic / sizeof *wic; i++) if (*(u32*)c == wic[i]) return LoadLibraryA("WINDOWSCODECS.DLL");
+    for (p = a; *p; ) k[j++] = *p++; StringFromGUID2(c, k + j, 40); j += 38; for (p = b; *p; ) k[j++] = *p++; k[j] = 0;
+    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, k, 0, KEY_READ, &h)) return 0; i = RegQueryValueExW(h, 0, 0, &t, (BYTE*)v, &n); RegCloseKey(h); if (i || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0; v[n / 2] = 0;
+    if (t == REG_EXPAND_SZ) { WCHAR w[300]; if (!ExpandEnvironmentStringsW(v, w, 300)) return 0; m = LoadLibraryW(w); } else m = LoadLibraryW(v); return m;        /* (an x86 DLL is refused there) */
+}
+static HRESULT factory(REFCLSID c, DWORD x, REFIID i, void **p)
+{
+    CLS *e; HMODULE m; HRESULT r; HRESULT (WINAPI *f)(REFCLSID, REFIID, void**); IUnknown *u = 0; if (!p) return E_POINTER; *p = 0; if (!c || !i) return E_INVALIDARG;
+    cl(); for (e = cls; e; e = e->next) if (same(&e->c, c)) { u = e->u; u->lpVtbl->AddRef(u); break; } cu(); if (u) { r = u->lpVtbl->QueryInterface(u, i, p); u->lpVtbl->Release(u); return r; }
+    if (x & (CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER) && (m = server(c)) != 0 && (f = (void*)GetProcAddress(m, "DllGetClassObject")) != 0) { r = f(c, i, p); if (r != CLASS_E_CLASSNOTAVAILABLE) return r; }
+    RexTrace("COM: class not offered to x64 programs", *(u32*)c); return REGDB_E_CLASSNOTREG;
+}
+static const GUID ifac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+EXP HRESULT WINAPI CoGetClassObject(REFCLSID c, DWORD x, LPVOID r, REFIID i, LPVOID *p) { if (p) *p = 0; if (r) return E_NOTIMPL; return factory(c, x, i, p); }        /* (r: another computer) */
+EXP HRESULT WINAPI CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *p)
+{
+    IClassFactory *f; HRESULT r; if (!p) return E_POINTER; *p = 0; r = factory(c, x, &ifac, (void**)&f); if (r) return r;
+    r = f->lpVtbl->CreateInstance(f, o, i, p); f->lpVtbl->Release(f); return r;
+}
+EXP HRESULT WINAPI CoCreateInstanceEx(REFCLSID c, IUnknown *o, DWORD x, COSERVERINFO *s, DWORD n, MULTI_QI *q)
+{
+    static const GUID iu = { 0, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; IUnknown *u; DWORD i, k = 0; HRESULT r; if (!n || !q) return E_INVALIDARG; for (i = 0; i < n; i++) { q[i].pItf = 0; q[i].hr = E_NOINTERFACE; }
+    if (s && s->pwszName) return E_NOTIMPL; r = CoCreateInstance(c, o, x, n == 1 ? q[0].pIID : &iu, (void**)&u); if (r) { for (i = 0; i < n; i++) q[i].hr = r; return r; }
+    if (n == 1) { q[0].pItf = u; q[0].hr = S_OK; return S_OK; } for (i = 0; i < n; i++) { q[i].hr = u->lpVtbl->QueryInterface(u, q[i].pIID, (void**)&q[i].pItf); if (!q[i].hr) k++; }
+    u->lpVtbl->Release(u); return !k ? E_NOINTERFACE : k < n ? CO_S_NOTALLINTERFACES : S_OK;
+}
 EXP HRESULT WINAPI RegisterDragDrop(HWND h, LPDROPTARGET t) { (void)h; (void)t; return E_NOTIMPL; }
 EXP HRESULT WINAPI RevokeDragDrop(HWND h) { (void)h; return DRAGDROP_E_NOTREGISTERED; }
 EXP HRESULT WINAPI DoDragDrop(LPDATAOBJECT d, LPDROPSOURCE s, DWORD e, LPDWORD r) { (void)d; (void)s; (void)e; if (r) *r = 0; return E_NOTIMPL; }
@@ -40,12 +79,18 @@ EXP HRESULT WINAPI IIDFromString(LPCOLESTR s, LPIID g) { return CLSIDFromString(
 EXP int WINAPI StringFromGUID2(REFGUID g, LPOLESTR s, int n) { static const u8 o[16] = { 3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15 }; const u8 *b = (const u8*)g; int i, k = 0; if (n < 39) return 0; s[k++] = '{'; for (i = 0; i < 16; i++) { if (i == 4 || i == 6 || i == 8 || i == 10) s[k++] = '-'; s[k++] = "0123456789ABCDEF"[b[o[i]] >> 4]; s[k++] = "0123456789ABCDEF"[b[o[i]] & 15]; } s[k++] = '}'; s[k] = 0; return 39; }
 EXP HRESULT WINAPI StringFromCLSID(REFCLSID g, LPOLESTR *s) { *s = CoTaskMemAlloc(80); if (!*s) return E_OUTOFMEMORY; StringFromGUID2(g, *s, 40); return S_OK; }
 EXP HRESULT WINAPI StringFromIID(REFIID g, LPOLESTR *s) { return StringFromCLSID(g, s); }
-EXP BOOL WINAPI IsEqualGUID_(REFGUID a, REFGUID b) { return ((u64*)a)[0] == ((u64*)b)[0] && ((u64*)a)[1] == ((u64*)b)[1]; }
+static BOOL IsEqualGUID_(REFGUID a, REFGUID b) { return ((u64*)a)[0] == ((u64*)b)[0] && ((u64*)a)[1] == ((u64*)b)[1]; }
 EXP HRESULT WINAPI CoInitializeSecurity(PSECURITY_DESCRIPTOR s, LONG n, SOLE_AUTHENTICATION_SERVICE *a, void *r, DWORD l, DWORD i, void *q, DWORD c, void *t) { return E_NOTIMPL; }      /* (no servers: nothing that could be secured) */
 EXP HRESULT WINAPI CoSetProxyBlanket(IUnknown *p, DWORD a, DWORD z, OLECHAR *n, DWORD l, DWORD i, void *q, DWORD c) { return E_NOTIMPL; }
 EXP void WINAPI CoFreeUnusedLibraries(void) { }
-EXP HRESULT WINAPI CoRevokeClassObject(DWORD c) { return CO_E_OBJNOTREG; }
-EXP HRESULT WINAPI CoRegisterClassObject(REFCLSID c, IUnknown *u, DWORD x, DWORD f, DWORD *r) { if (r) *r = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI CoRevokeClassObject(DWORD d) { CLS **q, *e; cl(); for (q = &cls; (e = *q) != 0; q = &e->next) if (e->id == d) { *q = e->next; break; } cu(); if (!e) return CO_E_OBJNOTREG; e->u->lpVtbl->Release(e->u); CoTaskMemFree(e); return S_OK; }
+/* (for this process only: other processes are not told, so a class meant for them alone is refused) */
+EXP HRESULT WINAPI CoRegisterClassObject(REFCLSID c, IUnknown *u, DWORD x, DWORD f, DWORD *r)
+{
+    CLS *e; if (!r || !u || !c) return E_INVALIDARG; *r = 0; if (!(x & CLSCTX_INPROC_SERVER) && !(f & REGCLS_MULTIPLEUSE)) { RexTrace("CoRegisterClassObject: a server for other processes", *(u32*)c); return E_NOTIMPL; }
+    if (!(x & CLSCTX_INPROC_SERVER)) RexTrace("CoRegisterClassObject: other processes do not see this class", *(u32*)c);
+    e = CoTaskMemAlloc(sizeof *e); if (!e) return E_OUTOFMEMORY; e->c = *c; e->u = u; e->flags = x; u->lpVtbl->AddRef(u); cl(); e->id = *r = ++clsn; e->next = cls; cls = e; cu(); return S_OK;
+}
 EXP HRESULT WINAPI OleFlushClipboard(void) { return S_OK; }                  /* (OleSetClipboard is refused: there is nothing of the program's to write) */
 EXP HRESULT WINAPI OleIsCurrentClipboard(IDataObject *d) { return S_FALSE; }
 EXP HRESULT WINAPI OleSetClipboard(IDataObject *d) { return d ? E_NOTIMPL : S_OK; }
@@ -65,6 +110,28 @@ EXP HRESULT WINAPI PropVariantClear(PROPVARIANT *v)
     if (v->vt & VT_VECTOR) { switch (v->vt & VT_TYPEMASK) { case VT_BSTR: for (i = 0; i < v->cabstr.cElems; i++) bfree(v->cabstr.pElems[i]); break; case VT_LPSTR: case VT_LPWSTR: for (i = 0; i < v->calpwstr.cElems; i++) CoTaskMemFree(v->calpwstr.pElems[i]); break; case VT_VARIANT: for (i = 0; i < v->capropvar.cElems; i++) PropVariantClear(&v->capropvar.pElems[i]); break; } CoTaskMemFree(v->caub.pElems); }
     else switch (v->vt) { case VT_BSTR: bfree(v->bstrVal); break; case VT_LPSTR: case VT_LPWSTR: case VT_CLSID: CoTaskMemFree(v->pwszVal); break; case VT_BLOB: case VT_BLOB_OBJECT: CoTaskMemFree(v->blob.pBlobData); break; case VT_UNKNOWN: case VT_DISPATCH: case VT_STREAM: case VT_STORAGE: case VT_STREAMED_OBJECT: case VT_STORED_OBJECT: if (v->punkVal) v->punkVal->lpVtbl->Release(v->punkVal); break; }
     for (i = 0; i < sizeof *v; i++) ((u8*)v)[i] = 0; return S_OK;
+}
+static u32 esize(VARTYPE t) { switch (t) { case VT_I1: case VT_UI1: return 1; case VT_I2: case VT_UI2: case VT_BOOL: return 2; case VT_I4: case VT_UI4: case VT_INT: case VT_UINT: case VT_R4: case VT_ERROR: return 4;
+    case VT_I8: case VT_UI8: case VT_R8: case VT_CY: case VT_DATE: case VT_FILETIME: return 8; case VT_CLSID: return 16; } return 0; }
+static void *dup(const void *p, u64 n) { void *q = CoTaskMemAlloc(n ? n : 1); if (q) RtlMoveMemory(q, p, n); return q; }
+static u64 zlen(const void *p, int w) { u64 n = 0; if (w) { while (((WCHAR*)p)[n]) n++; return 2 * n + 2; } while (((char*)p)[n]) n++; return n + 1; }
+static BSTR bdup(BSTR b) { BSTR (WINAPI *f)(const char*, UINT); HMODULE m; return (m = LoadLibraryA("OLEAUT32.DLL")) != 0 && (f = (void*)GetProcAddress(m, "SysAllocStringByteLen")) != 0 ? f((char*)b, ((u32*)b)[-1]) : 0; }
+EXP HRESULT WINAPI PropVariantCopy(PROPVARIANT *d, const PROPVARIANT *s)
+{
+    PROPVARIANT v; u32 z, i; if (!d || !s) return STG_E_INVALIDPARAMETER; v = *s;
+    if (s->vt & (VT_BYREF | VT_ARRAY)) return STG_E_INVALIDPARAMETER;
+    if (s->vt & VT_VECTOR) {
+        VARTYPE t = s->vt & VT_TYPEMASK; u32 n = s->caul.cElems; void **o = 0; if ((z = esize(t)) != 0) { v.caul.pElems = dup(s->caul.pElems, (u64)n * z); if (!v.caul.pElems) return E_OUTOFMEMORY; }
+        else if (t == VT_LPSTR || t == VT_LPWSTR || t == VT_BSTR) { v.calpwstr.pElems = (void*)(o = CoTaskMemAlloc(8 * (u64)n + 8)); if (!o) return E_OUTOFMEMORY; for (i = 0; i < n; i++) { void *e = s->calpwstr.pElems[i]; o[i] = !e ? 0 : t == VT_BSTR ? (void*)bdup(e) : dup(e, zlen(e, t == VT_LPWSTR)); } }
+        else return STG_E_INVALIDPARAMETER;
+        *d = v; return S_OK; }
+    switch (s->vt) {
+    case VT_LPWSTR: if (s->pwszVal && !(v.pwszVal = dup(s->pwszVal, zlen(s->pwszVal, 1)))) return E_OUTOFMEMORY; break; case VT_LPSTR: if (s->pszVal && !(v.pszVal = dup(s->pszVal, zlen(s->pszVal, 0)))) return E_OUTOFMEMORY; break;
+    case VT_CLSID: if (s->puuid && !(v.puuid = dup(s->puuid, 16))) return E_OUTOFMEMORY; break; case VT_BSTR: if (s->bstrVal && !(v.bstrVal = bdup(s->bstrVal))) return E_OUTOFMEMORY; break;
+    case VT_BLOB: case VT_BLOB_OBJECT: if (s->blob.pBlobData && !(v.blob.pBlobData = dup(s->blob.pBlobData, s->blob.cbSize))) return E_OUTOFMEMORY; break;
+    case VT_UNKNOWN: case VT_DISPATCH: case VT_STREAM: case VT_STORAGE: case VT_STREAMED_OBJECT: case VT_STORED_OBJECT: if (s->punkVal) s->punkVal->lpVtbl->AddRef(s->punkVal); break;
+    case VT_EMPTY: case VT_NULL: case VT_DECIMAL: break; default: if (!esize(s->vt)) return STG_E_INVALIDPARAMETER; }
+    *d = v; return S_OK;
 }
 EXP HRESULT WINAPI FreePropVariantArray(ULONG n, PROPVARIANT *v) { ULONG i; for (i = 0; i < n; i++) PropVariantClear(&v[i]); return S_OK; }
 /* ==== the part of COMBASE.DLL ==== */
@@ -155,4 +222,24 @@ EXP HRESULT WINAPI CreateStreamOnHGlobal(HGLOBAL g, BOOL del, IStream **o)
     m->refs = 1; m->del = del; m->size = g ? GlobalSize(g) : 0; m->g = g ? g : GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, 16); if (!m->g) { CoTaskMemFree(s); CoTaskMemFree(m); return E_OUTOFMEMORY; } InitializeCriticalSectionAndSpinCount(&m->cs, 0); s->v = &gv; s->refs = 1; s->m = m; s->pos = 0; *o = (IStream*)s; return S_OK;
 }
 EXP HRESULT WINAPI GetHGlobalFromStream(IStream *t, HGLOBAL *g) { if (!t || !g || (const void*)t->lpVtbl != &gv) return E_INVALIDARG; *g = ((GS*)t)->m->g; return S_OK; }
+EXP HRESULT WINAPI ProgIDFromCLSID(REFCLSID c, LPOLESTR *s)
+{
+    WCHAR k[80] = L"CLSID\\", v[200]; static const WCHAR t[] = L"\\ProgID"; HKEY h; DWORD n = sizeof v - 2, ty; int i; LONG r; if (!s || !c) return E_INVALIDARG; *s = 0; StringFromGUID2(c, k + 6, 40); for (i = 0; i < 8; i++) k[44 + i] = t[i];
+    if (RegOpenKeyExW(HKEY_CLASSES_ROOT, k, 0, KEY_READ, &h)) return REGDB_E_CLASSNOTREG; r = RegQueryValueExW(h, 0, 0, &ty, (BYTE*)v, &n); RegCloseKey(h); if (r || ty != REG_SZ) return REGDB_E_CLASSNOTREG; v[n / 2] = 0; *s = dup(v, zlen(v, 1)); return *s ? S_OK : E_OUTOFMEMORY;
+}
+EXP HRESULT WINAPI OleDraw(LPUNKNOWN u, DWORD a, HDC dc, LPCRECT r) { static const GUID iv = { 0x10d, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; IViewObject *v; HRESULT h; RECTL l; if (!u) return E_INVALIDARG; h = u->lpVtbl->QueryInterface(u, &iv, (void**)&v); if (h) return DV_E_NOIVIEWOBJECT; l = *(RECTL*)r; h = v->lpVtbl->Draw(v, a, -1, 0, 0, 0, dc, &l, 0, 0, 0); v->lpVtbl->Release(v); return h; }
+EXP BOOL WINAPI IsAccelerator(HACCEL h, int n, LPMSG m, WORD *cmd)
+{
+    ACCEL a[256]; int i, k; WORD key; if (!m || (m->message != WM_KEYDOWN && m->message != WM_SYSKEYDOWN && m->message != WM_CHAR && m->message != WM_SYSCHAR)) return 0; k = CopyAcceleratorTableW(h, a, n > 256 || n <= 0 ? 256 : n); key = (WORD)m->wParam;
+    for (i = 0; i < k; i++) { int f = a[i].fVirt; if (a[i].key != key) continue; if (m->message == WM_CHAR || m->message == WM_SYSCHAR) { if (f & FVIRTKEY || !!(f & FALT) != (m->message == WM_SYSCHAR)) continue; }
+        else if (!(f & FVIRTKEY) || !!(f & FSHIFT) != (GetKeyState(VK_SHIFT) < 0) || !!(f & FCONTROL) != (GetKeyState(VK_CONTROL) < 0) || !!(f & FALT) != (GetKeyState(VK_MENU) < 0)) continue; if (cmd) *cmd = a[i].cmd; return 1; }
+    return 0;
+}
+EXP HRESULT WINAPI OleRegEnumVerbs(REFCLSID c, LPENUMOLEVERB *e) { if (!e) return E_INVALIDARG; *e = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI OleSetMenuDescriptor(HOLEMENU m, HWND f, HWND o, LPOLEINPLACEFRAME a, LPOLEINPLACEACTIVEOBJECT b) { return m ? E_NOTIMPL : S_OK; }
+/* monikers, the table of running objects, embedded documents: not here, and said so */
+EXP HRESULT WINAPI CreateGenericComposite(LPMONIKER a, LPMONIKER b, LPMONIKER *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI GetRunningObjectTable(DWORD r, LPRUNNINGOBJECTTABLE *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI MkParseDisplayName(LPBC bc, LPCOLESTR n, ULONG *k, LPMONIKER *o) { if (k) *k = 0; if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
+EXP HRESULT WINAPI OleCreateDefaultHandler(REFCLSID c, LPUNKNOWN u, REFIID i, LPVOID *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
 int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }

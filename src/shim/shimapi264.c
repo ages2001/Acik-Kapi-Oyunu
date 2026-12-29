@@ -265,4 +265,8 @@ void rexsh_afd_gone(UINT_PTR s)
     ulk();
     if (n) wake();
 }
-int rexsh_afd_override(const char *name) { return rexsh_afd_none() && (!rexl_ncmp(name, "NtDeviceIoControlFile") || !rexl_ncmp(name, "NtCreateFile") || !rexl_ncmp(name, "NtCancelIoFile") || !rexl_ncmp(name, "NtCancelIoFileEx")); }
+int rexsh_afd_override(const char *name)                 /* (the name first: on NT 3.5x the answer needs a look at the sockets) */
+{
+    if (rexl_ncmp(name, "NtDeviceIoControlFile") && rexl_ncmp(name, "NtCreateFile") && rexl_ncmp(name, "NtCancelIoFile") && rexl_ncmp(name, "NtCancelIoFileEx")) return 0;
+    return rexsh_afd_none();
+}
