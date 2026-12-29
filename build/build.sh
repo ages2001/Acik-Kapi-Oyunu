@@ -413,6 +413,12 @@ build_setup() {
         wlink SYS nt_win op quiet op osversion=3.10 file "$GRO" runtime windows=3.10 op resource="$OBJ/nt31-HH.res" name "$BIN/x86/HH.exe" \
             file {"$OBJ/nt31-rexhh.obj"} library user32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 HH link issue"
         [ -f "$BIN/x86/HH.exe" ] && say x86 exe "HH.exe"
+        # NTFS2FAT.EXE: an NTFS volume becomes FAT, with a verified copy in between (src/ntfs2fat); needs nothing of REX
+        WCFL="-bt=nt -q -s -sg -w2 -oaxt -Isrc/ntfs2fat -Isrc/shim" wc_cc "src/ntfs2fat/ntfs2fat.c" "src/ntfs2fat/n2ffat.c" >/dev/null
+        cp "$(ver_res NTFS2FAT EXE "RetroExtender: NTFS to FAT converter (TEST)" ntfs2fat.rc)" "$OBJ/nt31-NTFS2FAT.res" || fail "nt31 wrc NTFS2FAT"
+        wlink SYS nt op quiet op osversion=3.10 runtime console=3.10 op resource="$OBJ/nt31-NTFS2FAT.res" name "$BIN/x86/NTFS2FAT.exe" \
+            file {"$OBJ/nt31-ntfs2fat.obj" "$OBJ/nt31-n2ffat.obj"} library user32.lib,advapi32.lib 2>"$OBJ/err" >>"$OBJ/err" || fail "nt31 NTFS2FAT link issue"
+        [ -f "$BIN/x86/NTFS2FAT.exe" ] && say x86 exe "NTFS2FAT.exe"
     fi
 }
 
