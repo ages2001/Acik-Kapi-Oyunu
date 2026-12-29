@@ -33,10 +33,11 @@ typedef BOOL (WINAPI *PUT332)(HMENU, UINT, BOOL, const MI332 *);
 static int old332(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 5; }
 static GET332 get332(int wide) { return (GET332)GetProcAddress(GetModuleHandleA("USER32.DLL"), wide ? "GetMenuItemInfoW" : "GetMenuItemInfoA"); }
 
+const WCHAR *rexsh_menutext(const WCHAR *in, WCHAR *out, int cap);        /* shimapi187.c: dots, dashes, quotation marks */
 /* fn: the system's InsertMenuItem or SetMenuItemInfo */
 BOOL rexsh_mii_put(FARPROC fn, HMENU h, UINT item, BOOL bypos, const void *pm, int wide, int insert)
 {
-    const MI332 *m = (const MI332 *)pm; MI332 c, o; WCHAR cur[512]; PUT332 f = (PUT332)fn; GET332 g; int have = 0;
+    const MI332 *m = (const MI332 *)pm; MI332 c, o; WCHAR cur[512], ty[256]; PUT332 f = (PUT332)fn; GET332 g; int have = 0;
     if (!m || !old332() || m->cb < OLD332) return f(h, item, bypos, m);
     memcpy(&c, m, OLD332); c.cb = OLD332; c.bmp = NULL;
     if (m->mask & M_NEW) {
@@ -53,6 +54,7 @@ BOOL rexsh_mii_put(FARPROC fn, HMENU h, UINT item, BOOL bypos, const void *pm, i
             if (!c.mask) return TRUE;                                                         /* a bitmap beside the text, nothing else */
         }
     }
+    if (wide && (c.mask & M_TYPE) && !(c.type & T_NOTEXT) && c.text) c.text = (LPWSTR)rexsh_menutext(c.text, ty, 256);
     return f(h, item, bypos, &c);
 }
 BOOL rexsh_mii_get(FARPROC fn, HMENU h, UINT item, BOOL bypos, void *pm, int wide)

@@ -21,7 +21,7 @@ int main(int c, char **v)
 {
     static DWORD mem[600]; WNDCLASSW k; HWND h, e, s; HMENU m = CreateMenu(), q = CreatePopupMenu(); MSG g; WCHAR b[200]; WORD *p; DWORD *d = mem; HFONT f = (HFONT)GetStockObject(DEFAULT_GUI_FONT); HINSTANCE hi = GetModuleHandleW(NULL); FILE *o = c > 1 ? fopen(v[1], "w") : stdout; int ok;
     memset(&k, 0, sizeof k); k.lpfnWndProc = wp; k.hInstance = hi; k.lpszClassName = L"typo"; k.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1); RegisterClassW(&k);
-    AppendMenuW(q, MF_STRING, 5, L"Save as\x2026"); AppendMenuW(m, MF_POPUP, (UINT_PTR)q, L"&File\x2026"); AppendMenuW(m, MF_STRING, 6, L"Firefox\x2019s");
+    AppendMenuW(q, MF_STRING, 5, L"Save as\x2026"); AppendMenuW(m, MF_POPUP, (UINT_PTR)q, L"&File\x2026"); AppendMenuW(m, MF_STRING, 6, L"Firefox\x2019s"); { MENUITEMINFOW mi; memset(&mi, 0, sizeof mi); mi.cbSize = 44; mi.fMask = 0x10 | 2; mi.wID = 7; mi.dwTypeData = (LPWSTR)L"Open\x2026"; { typedef BOOL (WINAPI *IM)(HMENU, UINT, BOOL, const MENUITEMINFOW *); IM im = (IM)GetProcAddress(GetModuleHandleA("USER32.DLL"), "InsertMenuItemW"); if (im) im(m, 2, TRUE, &mi); } }
     h = CreateWindowExW(0, L"typo", L"TYPOTST", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 0, 0, 420, 210, NULL, m, hi, NULL);
     s = CreateWindowExW(0, L"BUTTON", TXT, WS_CHILD | WS_VISIBLE, 8, 8, 390, 26, h, NULL, hi, NULL); SendMessageW(s, WM_SETFONT, (WPARAM)f, 1);
     s = CreateWindowExW(0, L"STATIC", TXT, WS_CHILD | WS_VISIBLE, 8, 42, 390, 18, h, NULL, hi, NULL); SendMessageW(s, WM_SETFONT, (WPARAM)f, 1);

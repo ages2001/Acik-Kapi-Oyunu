@@ -6355,7 +6355,7 @@ static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wi
     static P f; static int asked;
     DWORD v = GetVersion();
     if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION)) return;
-    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit")))) return;      /* (later ones: shimapi337.c, 338.c) */
+    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit") || (LOWORD(v) == 4 && is_class(cls, wide, "static"))))) return;      /* (later ones: shimapi337.c, 338.c; NT 4.0: 187.c) */
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
