@@ -12,9 +12,19 @@
 #include <ole2.h>
 static DWORD tls = ~0u;
 static u64 cnt(void) { return (u64)TlsGetValue(tls); }
-EXP HRESULT WINAPI CoInitializeEx(LPVOID r, DWORD f) { u64 n = cnt(); (void)r; if (n && ((n >> 32) != (f & 2))) return RPC_E_CHANGED_MODE; TlsSetValue(tls, (void*)((u64)(f & 2) << 32 | ((u32)n + 1))); return n ? S_FALSE : S_OK; }
+/* The threads that asked for COM: 2 in the upper half = an apartment of its own, below how often.  Threads that never asked belong to the process's
+ * common apartment as soon as it exists - by one thread that asked for it or by CoIncrementMTAUsage - and may use COM (Firefox's child processes check that) */
+static volatile LONG mta; static volatile DWORD sta1;
+static u64 apt(void) { u64 n = cnt(); return n ? n : mta > 0; }
+EXP HRESULT WINAPI CoInitializeEx(LPVOID r, DWORD f)
+{
+    u64 n = cnt(); (void)r; if (n && ((n >> 32) != (f & 2))) return RPC_E_CHANGED_MODE;
+    if (!n) { if (f & 2) InterlockedCompareExchange((volatile LONG*)&sta1, (LONG)GetCurrentThreadId(), 0); else InterlockedIncrement(&mta); }
+    TlsSetValue(tls, (void*)((u64)(f & 2) << 32 | ((u32)n + 1))); return n ? S_FALSE : S_OK;
+}
 EXP HRESULT WINAPI CoInitialize(LPVOID r) { return CoInitializeEx(r, 2); }
-EXP void WINAPI CoUninitialize(void) { u64 n = cnt(); if ((u32)n) TlsSetValue(tls, (u32)n == 1 ? 0 : (void*)(n - 1)); }
+static void leave(u64 n) { if (n >> 32) InterlockedCompareExchange((volatile LONG*)&sta1, 0, (LONG)GetCurrentThreadId()); else InterlockedDecrement(&mta); TlsSetValue(tls, 0); }
+EXP void WINAPI CoUninitialize(void) { u64 n = cnt(); if ((u32)n == 1) leave(n); else if ((u32)n) TlsSetValue(tls, (void*)(n - 1)); }
 EXP HRESULT WINAPI OleInitialize(LPVOID r) { return CoInitializeEx(r, 2); }
 EXP void WINAPI OleUninitialize(void) { CoUninitialize(); }
 EXP LPVOID WINAPI CoTaskMemAlloc(SIZE_T n) { return HeapAlloc(GetProcessHeap(), 0, n); }
@@ -82,7 +92,13 @@ EXP int WINAPI StringFromGUID2(REFGUID g, LPOLESTR s, int n) { static const u8 o
 EXP HRESULT WINAPI StringFromCLSID(REFCLSID g, LPOLESTR *s) { *s = CoTaskMemAlloc(80); if (!*s) return E_OUTOFMEMORY; StringFromGUID2(g, *s, 40); return S_OK; }
 EXP HRESULT WINAPI StringFromIID(REFIID g, LPOLESTR *s) { return StringFromCLSID(g, s); }
 static BOOL IsEqualGUID_(REFGUID a, REFGUID b) { return ((u64*)a)[0] == ((u64*)b)[0] && ((u64*)a)[1] == ((u64*)b)[1]; }
-EXP HRESULT WINAPI CoInitializeSecurity(PSECURITY_DESCRIPTOR s, LONG n, SOLE_AUTHENTICATION_SERVICE *a, void *r, DWORD l, DWORD i, void *q, DWORD c, void *t) { return E_NOTIMPL; }      /* (no servers: nothing that could be secured) */
+/* Who may call this program's objects from other processes, and how it shows itself when it calls others.  Neither happens here: no object can be reached
+ * from outside, no server of another process is given out (CoCreateInstance above).  So whatever is asked for holds, and the answer is Windows' own:
+ * once for each process, with COM started, too late for a second time */
+EXP HRESULT WINAPI CoInitializeSecurity(PSECURITY_DESCRIPTOR s, LONG n, SOLE_AUTHENTICATION_SERVICE *a, void *r, DWORD l, DWORD i, void *q, DWORD c, void *t)
+{
+    static volatile LONG done; if (r || t || n < -1 || l > 6 || i > 4 || (s && !(c & 0xC) && *(u8*)s != 1)) return E_INVALIDARG; if (!apt()) return CO_E_NOTINITIALIZED; return InterlockedExchange(&done, 1) ? RPC_E_TOO_LATE : S_OK;
+}
 EXP HRESULT WINAPI CoSetProxyBlanket(IUnknown *p, DWORD a, DWORD z, OLECHAR *n, DWORD l, DWORD i, void *q, DWORD c) { return E_NOTIMPL; }
 EXP void WINAPI CoFreeUnusedLibraries(void) { }
 EXP HRESULT WINAPI CoRevokeClassObject(DWORD d) { CLS **q, *e; cl(); for (q = &cls; (e = *q) != 0; q = &e->next) if (e->id == d) { *q = e->next; break; } cu(); if (!e) return CO_E_OBJNOTREG; e->u->lpVtbl->Release(e->u); CoTaskMemFree(e); return S_OK; }
@@ -138,11 +154,16 @@ EXP HRESULT WINAPI PropVariantCopy(PROPVARIANT *d, const PROPVARIANT *s)
 EXP HRESULT WINAPI FreePropVariantArray(ULONG n, PROPVARIANT *v) { ULONG i; for (i = 0; i < n; i++) PropVariantClear(&v[i]); return S_OK; }
 /* ==== the part of COMBASE.DLL ==== */
 /* a number for the apartment: the thread's for one of its own, one for all others */
-EXP HRESULT WINAPI CoGetContextToken(ULONG_PTR *t) { u64 n = cnt(); if (!t) return E_POINTER; if (!n) { *t = 0; return CO_E_NOTINITIALIZED; } *t = n >> 32 ? (ULONG_PTR)TEBP : (ULONG_PTR)&tls; return S_OK; }
-EXP HRESULT WINAPI CoGetApartmentType(APTTYPE *t, APTTYPEQUALIFIER *q) { u64 n = cnt(); if (!t || !q) return E_INVALIDARG; *q = 0; if (!n) { *t = APTTYPE_CURRENT; return CO_E_NOTINITIALIZED; } *t = n >> 32 ? APTTYPE_STA : APTTYPE_MTA; return S_OK; }
-/* (there is no apartment that could go away: COM objects here are 64-bit code of this process only) */
-EXP HRESULT WINAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE *k) { static LONG n; if (!k) return E_INVALIDARG; *k = (CO_MTA_USAGE_COOKIE)(u64)(u32)InterlockedIncrement(&n); return S_OK; }
-EXP HRESULT WINAPI CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE k) { return S_OK; }
+EXP HRESULT WINAPI CoGetContextToken(ULONG_PTR *t) { u64 n = apt(); if (!t) return E_POINTER; if (!n) { *t = 0; return CO_E_NOTINITIALIZED; } *t = n >> 32 ? (ULONG_PTR)TEBP : (ULONG_PTR)&tls; return S_OK; }
+EXP HRESULT WINAPI CoGetApartmentType(APTTYPE *t, APTTYPEQUALIFIER *q)
+{
+    u64 n = apt(); if (!t || !q) return E_INVALIDARG; *q = 0; if (!n) { *t = APTTYPE_CURRENT; return CO_E_NOTINITIALIZED; }
+    if (n >> 32) *t = sta1 == GetCurrentThreadId() ? APTTYPE_MAINSTA : APTTYPE_STA; else { *t = APTTYPE_MTA; if (!cnt()) *q = 1; }      /* 1 = without having asked for it */
+    return S_OK;
+}
+/* (a cookie is not looked at a second time: each one is given back once) */
+EXP HRESULT WINAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE *k) { static LONG n; if (!k) return E_INVALIDARG; InterlockedIncrement(&mta); *k = (CO_MTA_USAGE_COOKIE)(u64)(u32)InterlockedIncrement(&n); return S_OK; }
+EXP HRESULT WINAPI CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE k) { if (!k) return E_INVALIDARG; InterlockedDecrement(&mta); return S_OK; }
 EXP HRESULT WINAPI RoInitialize(int t) { return CoInitializeEx(0, t ? 0 : 2); }
 EXP void WINAPI RoUninitialize(void) { CoUninitialize(); }
 typedef struct { u32 fl, len; void *pad; WCHAR *buf; } HSTX;    /* what a program keeps itself for a "reference": HSTRING_HEADER, 24 bytes */
@@ -259,4 +280,4 @@ EXP HRESULT WINAPI CreateGenericComposite(LPMONIKER a, LPMONIKER b, LPMONIKER *o
 EXP HRESULT WINAPI GetRunningObjectTable(DWORD r, LPRUNNINGOBJECTTABLE *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
 EXP HRESULT WINAPI MkParseDisplayName(LPBC bc, LPCOLESTR n, ULONG *k, LPMONIKER *o) { if (k) *k = 0; if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
 EXP HRESULT WINAPI OleCreateDefaultHandler(REFCLSID c, LPUNKNOWN u, REFIID i, LPVOID *o) { if (!o) return E_POINTER; *o = 0; return E_NOTIMPL; }
-int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); return 1; }
+int WINAPI DllMain(void *h, unsigned why, void *r) { (void)h; (void)r; if (why == 1) tls = TlsAlloc(); else if (why == 3 && cnt()) leave(cnt()); return 1; }
