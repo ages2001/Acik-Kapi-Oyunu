@@ -63,7 +63,8 @@ void str_to64(const char *f, const u8 *s, u8 *d)
     default: a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = g64s(*(u32*)(s + b)); a += 8; b += 4; break;
     }
 }
-u64 g64s(u32 v) { return (s32)v < 0 ? (u64)(s64)(s32)v : g64(v); }
+/* (Windows 9x: from 2 to 3 GB lies memory of all programs - views of files, bitmaps, KERNEL32 itself - and a pointer there is no negative number) */
+u64 g64s(u32 v) { static u32 top = 1; if (top == 1) top = GetVersion() >> 31 ? 0xC0000000u : 0x80000000u; return v >= top ? (u64)(s64)(s32)v : (s32)v < 0 ? v : g64(v); }
 
 /* ---- functions of the program that Windows calls ---- */
 typedef struct CB { u8 code[12]; u32 n; u64 fn; struct CB *next; } CB;

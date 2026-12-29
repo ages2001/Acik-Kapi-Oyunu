@@ -277,7 +277,7 @@ SYS(ExitProcess)
 {
     static LONG once; MOD *m; u32 code = (u32)ARG(c, 0);
     if (!InterlockedExchange(&once, 1)) for (m = r64_mods; m; m = m->next) if (m->inited && m->entry && m != r64_main) gcall(m->entry, m->base, DLL_PROCESS_DETACH, 1, 0);
-    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); drv_stats(); ExitProcess(code);
+    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); drv_stats(); mod_gone9(); ExitProcess(code);
 }
 SYS(RexUnhandled)                                               /* nobody wanted the exception: say it and end */
 {

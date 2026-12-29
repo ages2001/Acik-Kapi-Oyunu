@@ -69,7 +69,7 @@ def main():
         c = '%s/dll/%s.c' % (S, d.lower())
         if not os.path.exists(c): c = S + '/dll/empty.c'
         o = '%s/%s.o' % (OUT, d)
-        subprocess.run([CC, '-c', '-O2', '-w', '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-mno-stack-arg-probe', '-fno-strict-aliasing', '-fno-tree-loop-distribute-patterns', '-DREX64_BUILD=%d' % build, '-I' + S + '/dll', c, '-o', o], check=True)
+        subprocess.run([CC, '-c', '-O2', '-w', '-Werror=implicit-function-declaration', '-Werror=int-conversion', '-Werror=pointer-to-int-cast', '-Werror=int-to-pointer-cast', '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-mno-stack-arg-probe', '-fno-strict-aliasing', '-fno-tree-loop-distribute-patterns', '-DREX64_BUILD=%d' % build, '-I' + S + '/dll', c, '-o', o], check=True)
         comp[d] = syms(o)
     tab = [('RexReturn', '-', 0), ('RexMissing', '-', 0)]; idx = {'RexReturn': 0, 'RexMissing': 1}; where = {}
     def number(dn, n, sig):
