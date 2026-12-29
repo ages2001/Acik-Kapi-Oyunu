@@ -97,11 +97,15 @@ OPENGL
   NOW   a fast one (llvmpipe), for every system without a graphics driver
 
 ADDED 29 DEC (00:25)
+  SEEN  RegScanner 32-bit on NT 3.1 (search); NT 4.0's REGEDIT and TASKMGR
+        on NT 3.1
   OPEN  Regedit of 98 / 2000 / XP (own installations, test machines only),
-        RegScanner, Registry Workshop, Registrar (free / trial editions)
-  OPEN  Explorer++, Double Commander, FreeCommander, Q-Dir, Total Commander,
+        Registry Workshop, Registrar (free / trial editions)
+  SEEN  Explorer++ 1.4.0, Double Commander 1.2.12, Q-Dir 12.92 on NT 3.1
+  OPEN  FreeCommander, Total Commander,
         ReactOS's Explorer, RetroBar
-  OPEN  NT 4.0's EXPLORER.EXE on NT 3.51, then 3.5 / 3.1 (files from the
+  SEEN  NT 4.0's EXPLORER.EXE as the shell of NT 3.1 (Start menu, taskbar)
+  OPEN  the same on NT 3.5 and 3.51 (files from the
         user's own NT 4.0, never in the package)
   NO    ExplorerEx: made from Windows Server 2003's source tree (its own
         README), which Microsoft never published
@@ -113,3 +117,4 @@ ADDED 29 DEC (00:33)  disk tools, free or official trial editions only
         Partition Master, Paragon, Macrium Reflect, Acronis (trial) and alike
   OPEN  NTFS to FAT32 converter (AOMEI's first): counts as working only after
         a real conversion on a copy of a test disk, all files compared
+  NEEDS A LINK  FreeCommander XE (its site answers 403), EasyBCD (page not opened: asks permission), Tulips 1.0.6
