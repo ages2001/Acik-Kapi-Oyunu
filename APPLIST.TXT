@@ -136,3 +136,7 @@ ADDED 29 DEC (Store programs)
 
   OPEN  Explorer of Windows 98, 2000, XP, Vista, 7, 8.x, 10, 11 on older systems, with their themes
         (.THEME, .MSSTYLES), from the user's own Windows; better than NT 4.0's on NT 3.1 (user, 29 Dec 17:57)
+
+DWriteCore (29 Dec 19:46, two zips of the user): Microsoft's DWriteCore 2.6.0.2610 with a changed import table and a wrapper of unknown
+origin (dwrwp.dll, no licence).  Not to be shipped.  To do: REXLDR loads Microsoft's UNCHANGED DWriteCore.dll (NuGet, Windows App SDK) by
+choice (setting for one program or all), REXDW stays the default.  Test NT 3.1, 98, 2000; compare the letters.
