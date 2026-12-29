@@ -133,3 +133,6 @@ ADDED 29 DEC (Store programs)
   SEEN  Calculator 11.2607 and Notepad 11.2204 of Windows 11, Hill Climb
         Racing 1.41.1 on NT 3.1
   NOW   Windows Clock 11.2610 on NT 3.1
+
+  OPEN  Explorer of Windows 98, 2000, XP, Vista, 7, 8.x, 10, 11 on older systems, with their themes
+        (.THEME, .MSSTYLES), from the user's own Windows; better than NT 4.0's on NT 3.1 (user, 29 Dec 17:57)

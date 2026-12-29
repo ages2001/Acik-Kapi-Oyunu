@@ -213,3 +213,10 @@ Needs: Microsoft's own evaluation media (no keys), some GB of free disk space on
 - Firefox 115 ESR opens URLs and Settings (tester matthewbs10).
 - Office 2010, the newest Office, download managers (APPLIST.TXT).
 - PSE36NT 1.1 and WINSIMD: RDC's name everywhere, signing where it applies.
+
+## 29 Dec, 17:57 (user): Explorers of later Windows on older ones, with themes
+- "Listeye 98, 2000, XP, Vista, 7, 8.x, 10, 11 explorer'larini da ekle daha eski OS'lar icin. NT4'te yaptiginin daha iyisini yap. Temalari da unutma."
+- EXPLORER.EXE + SHELL32/SHDOCVW/BROWSEUI/COMCTL32/UXTHEME ... of Windows 98, 2000, XP, Vista, 7, 8.x, 10 and 11 as shell on the systems before each; better than NT 4.0's Explorer on NT 3.1 (taskbar, Start menu, desktop, folder windows, tray, clock, drag and drop, properties, all pictures).
+- Themes: classic colour schemes, .THEME files, visual styles (.MSSTYLES: Luna, Aero, 8.x, 10, 11) through REX's own UXTHEME; title bars and frames of other programs' windows too.
+- Files only from the user's own Windows installations (VM to VM; Vista and later: Microsoft's evaluation ISO); never in repository, package, pictures folder. Not disassembled. Windows 11 has no 32-bit Explorer: x64 through REX64 only.
+- Order: 98 and 2000 on NT 3.1/3.51/4.0/95, then XP with Luna, then 7, 8.1, 10, 11.
