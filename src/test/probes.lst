@@ -225,3 +225,4 @@ ilstr user32.lib gdi32.lib comctl32.lib
 sectdir user32.lib gdi32.lib
 sectblt user32.lib gdi32.lib
 urlsave
+keepal ws2_32.lib

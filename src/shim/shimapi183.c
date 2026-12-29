@@ -745,6 +745,29 @@ static int ipopt183(int o)          /* IPPROTO_IP options: Winsock 2's number ->
     }
     return 0;
 }
+/* TCP_KEEPIDLE, TCP_KEEPINTVL, TCP_KEEPCNT (Windows 10 1709) and SIO_KEEPALIVE_VALS (Windows 2000) say for one socket how soon a
+ * peer that has gone without a word is noticed.  TCP/IP of the Winsock 1.1 systems has one set of times for all sockets, in the
+ * registry.  Refused with 10042, as it was, libuv gives up the whole connection (measured on NT 3.51 with TCP/IP: Node.js 22's
+ * fetch, "connect UNKNOWN").  So a TCP socket takes the wish; SO_KEEPALIVE itself is really switched, and getsockopt tells the
+ * times in force, not the ones asked for (docs/NETWORK.md). */
+static int keep183(int o)
+{
+    static const char *const nm[] = { "KeepAliveTime", "KeepAliveInterval", "TcpMaxDataRetransmissions" };
+    int i = o == 3 ? 0 : o == 17 ? 1 : 2; DWORD v = 0, t = 0, n = 4, e = GetLastError(); HKEY h; int ok = 0;
+    if (!RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters", 0, KEY_QUERY_VALUE, &h)) {
+        ok = !RegQueryValueExA(h, nm[i], NULL, &t, (BYTE *)&v, &n) && t == REG_DWORD && n == 4 && v; RegCloseKey(h);
+    }
+    SetLastError(e);
+    if (i == 2) return ok ? (int)v : 5;
+    if (!ok) v = i ? 1000 : 7200000UL;
+    return v < 1000 ? 1 : (int)(v / 1000);
+}
+static int keepsock183(SOCK s)                              /* 0: a TCP socket, else the error */
+{
+    int t = 0, n = 4;
+    if (HF(PI_GSO, H_getsockopt)(real183(s), 0xFFFF, 0x1008, (char *)&t, &n)) return gete183();
+    return t == 1 ? 0 : E_NOPROTOOPT;
+}
 REXAPI int WINAPI rex_setsockopt(SOCK s, int lv, int o, const char *v, int n)
 {
     SK *k; int r;
@@ -763,6 +786,13 @@ REXAPI int WINAPI rex_setsockopt(SOCK s, int lv, int o, const char *v, int n)
         return r ? 0 : err183(E_NOTCONN);
     }
     if (lv == 0) { r = ipopt183(o); if (!r) return err183(E_NOPROTOOPT); o = r; }
+    if (lv == 6 && (o == 3 || o == 16 || o == 17) && !rexsh_lo_on(NULL)) {
+        if ((r = keepsock183(s)) != 0) return err183(r);
+        if (!v || n < 4) return err183(E_FAULT);
+        if (*(const int *)v < 1) return err183(E_INVAL);
+        if (*(const int *)v != keep183(o)) rexsh_trace("keep-alive: this system has one time for all sockets (option, wish)", NULL, (DWORD)o, *(const DWORD *)v);
+        return 0;
+    }
     return HF(PI_SSO, H_setsockopt)(real183(s), lv, o, v, n);
 }
 typedef struct {                    /* WSAPROTOCOL_INFO, the part before the name */
@@ -807,6 +837,12 @@ REXAPI int WINAPI rex_getsockopt(SOCK s, int lv, int o, char *v, int *n)
         return 0;
     }
     if (lv == 0) { r = ipopt183(o); if (!r) return err183(E_NOPROTOOPT); o = r; }
+    if (lv == 6 && (o == 3 || o == 16 || o == 17) && !rexsh_lo_on(NULL)) {
+        if ((r = keepsock183(s)) != 0) return err183(r);
+        if (!v || !n || *n < 4) return err183(E_FAULT);
+        *(int *)v = keep183(o); *n = 4;
+        return 0;
+    }
     r = HF(PI_GSO, H_getsockopt)(real183(s), lv, o, v, n);
     if (!r && lv == 0xFFFF && o == 0x1007 && v && n && *n >= 4 && !*(int *)v) {
         /* SO_ERROR stays 0 on NT 3.1 when a connection begun without waiting has failed; only select() tells (measured: "except" from 10 s on, where
@@ -1460,7 +1496,6 @@ REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, 
         break;
     case 0x98000004UL: {                                            /* SIO_KEEPALIVE_VALS: on or off, then two times in ms */
         const DWORD *k = (const DWORD *)in; int on, a, b;
-        if (!rexsh_lo_on(NULL)) { e = E_OPNOTSUPP; break; }         /* (the system's TCP/IP here has one time for all, in the registry) */
         if (!in || nin < 12) { e = E_FAULT; break; }
         on = k[0] != 0; a = (int)(k[1] / 1000); b = (int)(k[2] / 1000);
         if (on && (!k[1] || !k[2])) { e = E_INVAL; break; }

@@ -1072,11 +1072,13 @@ REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOV
     if (!r && n > 0x100000UL && GetLastError() != ERROR_IO_PENDING) pieces26(h, buf, n, got, ov, 0, &r);
     return r && ov && n && !*got && eof26(h) ? (SetLastError(ERROR_HANDLE_EOF), FALSE) : r;
 }
+int rexsh_con_utf8(HANDLE h, const void *buf, DWORD n, DWORD *put, BOOL *ret);             /* shimapi513.c: UTF-8 to a console */
 REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov)
 {
     DWORD dummy = 0; BOOL r;
     if (!put) put = &dummy;
     if (is9x26()) return rw9x(h, (LPVOID)buf, n, put, ov, 1);
+    if (!ov && rexsh_con_utf8(h, buf, n, put, &r)) return r;
     if (g_nap26 > 0 && n && appends26(h)) {
         OVERLAPPED end;
         if (ov) ov->Offset = ov->OffsetHigh = 0xFFFFFFFFUL;

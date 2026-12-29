@@ -5754,6 +5754,10 @@ VerifyConsoleIoHandle                    rex_VerifyConsoleIoHandle
 GetFullPathNameA                         rexs_GetFullPathNameA
 # shimapi27.c: GetMapMode beside a world transform on 9x
 GetMapMode                               rex_GetMapMode
+# shimapi513.c: UTF-8 as the code page of a console's output
+SetConsoleOutputCP                       rex_SetConsoleOutputCP
+GetConsoleOutputCP                       rex_GetConsoleOutputCP
+WriteConsoleA                            rex_WriteConsoleA
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

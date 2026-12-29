@@ -559,7 +559,9 @@ static HANDLE sysport11(HANDLE file, HANDLE port, ULONG_PTR key, DWORD conc)    
     punlock11();
     if (i < RX_ASSOC_MAX) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (!port && (port = made = f(INVALID_HANDLE_VALUE, NULL, 0, conc)) == NULL) return NULL;
-    if (!ours) f(file, port, key, conc);                                              /* ReadFile and WriteFile on the system's socket report by themselves */
+    /* The system's own socket is not given to the port as well: from then on WSOCK32's window messages for it no longer say that data
+     * or a connection is there, and those are what the operations wait for (measured on NT 3.51 with TCP/IP: WS2TEST stopped at the
+     * first receive, Node.js at its first connection). */
     plock11();
     for (i = 0; i < RX_ASSOC_MAX && g_assoc[i].port; i++) ;
     if (i < RX_ASSOC_MAX) { g_assoc[i].h = file; g_assoc[i].port = (RX_PORT *)port; g_assoc[i].key = key; InterlockedIncrement((LONG *)&g_nassoc); }
