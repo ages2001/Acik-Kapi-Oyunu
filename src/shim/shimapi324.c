@@ -152,10 +152,25 @@ void rexsh_diskcyl(HANDLE h, void *geo)
     SetLastError(e);
 }
 /* the partition behind a volume's handle */
+/* ... from the disk's own table, for a handle without the right to read: opening the volume again for that empties its cache on NT 3.1 */
+static int bydisk324(HANDLE h, PI324 *p)
+{
+    WCHAR n[300]; int k, i, c, ok = 0; DWORD num, part; char nm[32]; HANDLE d; BYTE *b; PI324 *q;
+    if (!rexsh_devname(h, n, &k, &num, &part) || k != 7 || !part || part == 0xFFFFFFFFUL) return 0;
+    wsprintfA(nm, "\\\\.\\PhysicalDrive%lu", num); d = CreateFileA(nm, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (d == INVALID_HANDLE_VALUE) return 0;
+    if ((b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, LAY324)) != NULL) {
+        c = layout324(d, b, 512); q = (PI324 *)(b + 8);
+        for (i = 0; i < c && !ok; i++) if (q[i].type && q[i].num == part) { *p = q[i]; ok = 1; }
+        HeapFree(GetProcessHeap(), 0, b);
+    }
+    CloseHandle(d);
+    return ok;
+}
 static int part324(HANDLE h, PI324 *p)
 {
     DWORD got = 0; WCHAR n[300]; int k; DWORD num, part;
     memset(p, 0, sizeof *p);
+    if ((DeviceIoControl)(h, O_PART, NULL, 0, p, sizeof *p, &got, NULL)) ; else if (GetLastError() == ERROR_ACCESS_DENIED && bydisk324(h, p)) return 1;
     if (!old324(h, O_PART, NULL, 0, p, sizeof *p, &got) || got < 28) return 0;
     if (!p->num && rexsh_devname(h, n, &k, &num, &part) && part != 0xFFFFFFFFUL) p->num = part;
     if (p->hidden == p->start.LowPart && !p->start.HighPart) p->hidden /= 512;
@@ -309,6 +324,11 @@ int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp,
         if (!size324(h, &g, &sz)) return 0;
         NEED324(32)
         memset(out, 0, 32); ((DWORD *)out)[0] = ((DWORD *)out)[1] = 32; ((DWORD *)out)[2] = g.bps; memcpy(out + 24, &sz, 8); sz.QuadPart /= g.bps; memcpy(out + 16, &sz, 8);
+        return 1;
+    case O_PART:                                                                    /* DISK_GET_PARTITION_INFO, the handle has no right to read */
+        if (GetLastError() != ERROR_ACCESS_DENIED || whole324(h) || !bydisk324(h, &p)) return 0;
+        NEED324(sizeof p)
+        memcpy(out, &p, sizeof p);
         return 1;
     case 0x00070048UL:                                                              /* DISK_GET_PARTITION_INFO_EX */
         if (whole324(h)) { memset(&p, 0, sizeof p); if (!size324(h, &g, &p.len)) return 0; }

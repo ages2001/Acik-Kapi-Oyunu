@@ -35,6 +35,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
     { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
+    { "FlushFileBuffers", FX_NT31 },                                                /* a volume opened to ask something (shimapi492.c) */
     { "GlobalMemoryStatus", FX_NT31 },                                              /* (dwMemoryLoad is 0 there: shimapi10.c) */
     { "WaitForMultipleObjects", FX_OLDNT }, { "MsgWaitForMultipleObjects", FX_OLDNT },      /* (NT 3.1 and 4.0 measured with WAITALL: RXCMD lost the exit code of every pipe) */
     /* what the composition of the desktop does since Windows 8: the title bar inside a program's window (shimapi429.c) */

@@ -4824,6 +4824,7 @@ RtlEqualLuid                             rex_RtlEqualLuid
 RtlEqualPrefixSid                        rex_RtlEqualPrefixSid
 RtlEqualSid                              rex_RtlEqualSid
 RtlEraseUnicodeString                    rex_RtlEraseUnicodeString
+RtlExpandEnvironmentStrings              rex_RtlExpandEnvironmentStrings
 RtlExpandEnvironmentStrings_U            rex_RtlExpandEnvironmentStrings_U
 RtlFillMemory                            rex_RtlFillMemory
 RtlFillMemoryUlong                       rex_RtlFillMemoryUlong
