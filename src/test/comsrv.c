@@ -8,6 +8,10 @@
  *                     resource and registered for the test only): numbers, text, objects in both directions, a call that fails.
  *                     It names CoGetCallContext, which Windows NT 3.5x does not have: there it gets RetroExtender's OLE32, as Chrome does.
  *
+ *   COMSRV FILE /L [ROUNDS [THREADS [LOAD]]]   four threads at the same time, each hands over an object ROUNDS times (300) and is called back by it, and is given one
+ *                     back, while LOAD (2) more threads take the processor.  Does any call stay away for a minute; is every object let go again?
+ *                     (Google's updater: its window waited for the last call of the service for ever.)
+ *
  *   i686-w64-mingw32-widl -t -L DIRECTORY-OF-STDOLE2.TLB -o comsrv.tlb comsrv.idl; echo '1 TYPELIB "comsrv.tlb"' | i686-w64-mingw32-windres -o comsrv.o
  *   i686-w64-mingw32-gcc -Os -s -mno-sse -o COMSRV.EXE comsrv.c comsrv.o -lole32 -loleaut32 -luuid
  */
@@ -17,6 +21,7 @@
 #include <oleauto.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static const CLSID cls = { 0x52455853, 0x1351, 0x4353, { 0x8A, 1, 2, 3, 4, 5, 6, 7 } };
 static LONG refs; static DWORD th; static const char *list;
 static const IID iid_t = { 0x52455853, 0x1351, 0x4354, { 0x8A, 1, 2, 3, 4, 5, 6, 7 } };
@@ -42,7 +47,7 @@ static HRESULT STDMETHODCALLTYPE names(void *t, REFIID a, LPOLESTR *b, UINT n, L
 static HRESULT STDMETHODCALLTYPE inv(void *t, DISPID d, REFIID r, LCID l, WORD f, DISPPARAMS *p, VARIANT *v, EXCEPINFO *e, UINT *u) { (void)t; (void)r; (void)l; (void)f; (void)e; (void)u; if (v) { V_VT(v) = VT_I4; V_I4(v) = d + (p->cArgs ? V_I4(&p->rgvarg[0]) : 0); } return S_OK; }
 static const void *const v0[] = { qi, ar, rl, classid }, *const v1[] = { qi, ar, rl, create, lockit }, *const v2[] = { qi, ar, rl, rd, wr }, *const v3[] = { qi, ar, rl, cnt, info, names, inv };
 static void mods(FILE *, const char *);
-static HRESULT STDMETHODCALLTYPE t_add(IT *t, LONG a, LONG *b) { (void)t; if (a == -1 && list) { FILE *f = fopen(list, "a"); if (f) { mods(f, "offering program"); fclose(f); } } *b = a + 41; return S_OK; }
+static HRESULT STDMETHODCALLTYPE t_add(IT *t, LONG a, LONG *b) { (void)t; if (a == -1 && list) { FILE *f = fopen(list, "a"); if (f) { mods(f, "offering program"); fclose(f); } } *b = a == -2 ? refs : a + 41; return S_OK; }
 static HRESULT STDMETHODCALLTYPE t_text(IT *t, BSTR a, BSTR *b) { UINT n = SysStringLen(a), i; (void)t; *b = SysAllocStringLen(a, n); if (!*b) return E_OUTOFMEMORY; for (i = 0; i < n; i++) (*b)[i] = a[n - 1 - i]; return S_OK; }
 static HRESULT STDMETHODCALLTYPE t_back(IT *t, IUnknown *u, LONG *b) { IT *c; HRESULT hr = u ? IUnknown_QueryInterface(u, &iid_t, (void **)&c) : E_POINTER; (void)t; if (FAILED(hr)) return hr; hr = c->v->add(c, 100, b); c->v->rl(c); return hr; }
 static HRESULT STDMETHODCALLTYPE t_self(IT *t, IUnknown **u) { return t->v->qi(t, &IID_IUnknown, (void **)u); }
@@ -87,6 +92,31 @@ static void typed(IUnknown *u)
     hr = t->v->fail(t); say("type library: a call that fails, E_ABORT", hr == E_ABORT ? S_OK : hr, hr == E_ABORT);
     n = 0; hr = t->v->add(t, 1, &n); say("type library: a number after that", hr, n == 42); l = t->v->rl(t); fprintf(o, "  type library: released (%lu left)\n", l); fflush(o);
 }
+/* ---- many at the same time ---- */
+static IStream *way[4]; static volatile LONG at[4], over, halt, err, first; static int rounds, crew = 4, load = 2;
+static DWORD WINAPI hog(LPVOID x) { volatile DWORD n = 0; (void)x; while (!halt) n++; return 0; }
+static DWORD WINAPI many(LPVOID x)
+{
+    int k = (int)(INT_PTR)x; IT *t = NULL; LONG n; HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED); IUnknown *s;
+    hr = CoGetInterfaceAndReleaseStream(way[k], &iid_t, (void **)&t); if (FAILED(hr)) { InterlockedIncrement(&err); InterlockedIncrement(&over); return 1; }
+    for (; at[k] < rounds; at[k]++) {
+        n = 0; hr = t->v->back(t, (IUnknown *)&obj.v[1], &n); if (FAILED(hr) || n != 141) { InterlockedIncrement(&err); if (!first) first = hr ? hr : 1; }
+        s = NULL; hr = t->v->self(t, &s); if (FAILED(hr) || !s) InterlockedIncrement(&err); if (s) IUnknown_Release(s);
+    }
+    t->v->rl(t); CoUninitialize(); InterlockedIncrement(&over); return 0;
+}
+static void crowd(void)
+{
+    IClassFactory *f = NULL; IT *t = NULL; HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED); DWORD id, t0 = GetTickCount(), quiet = t0; LONG a = 0, b = 0, mine = refs, sum, was = -1; int k;
+    hr = CoGetClassObject(&cls, CLSCTX_LOCAL_SERVER, NULL, &IID_IClassFactory, (void **)&f); if (SUCCEEDED(hr)) hr = IClassFactory_CreateInstance(f, NULL, &iid_t, (void **)&t); say("many at the same time: the object", hr, t != NULL); if (!t) return;
+    t->v->add(t, -2, &a); for (k = 0; k < crew; k++) if (FAILED(hr = CoMarshalInterThreadInterfaceInStream(&iid_t, (IUnknown *)t, &way[k]))) { say("for another thread", hr, 0); return; }
+    for (k = 0; k < load; k++) CloseHandle(CreateThread(NULL, 0, hog, NULL, 0, &id)); for (k = 0; k < crew; k++) CloseHandle(CreateThread(NULL, 0, many, (LPVOID)(INT_PTR)k, 0, &id));
+    while (over < crew) { Sleep(500); for (sum = k = 0; k < crew; k++) sum += at[k]; if (sum != was) { was = sum; quiet = GetTickCount(); } else if (GetTickCount() - quiet > 60000) break; }
+    fprintf(o, "  rounds %ld %ld %ld %ld of %d, threads ready %ld, faults %ld (the first %08lx), %lu ms\n", at[0], at[1], at[2], at[3], rounds, over, err, first, GetTickCount() - t0); say("many at the same time: every call came back", S_OK, over == crew && !err);
+    halt = 1; if (over < crew) { fflush(o); return; }
+    Sleep(3000); t->v->add(t, -2, &b); fprintf(o, "  objects in use there %ld before, %ld after; here %ld before, %ld after\n", a, b, mine, refs); say("many at the same time: every object let go", S_OK, b <= a + 8 && refs <= mine);
+    t->v->rl(t); IClassFactory_Release(f); CoUninitialize();
+}
 static void client(const char *how, DWORD co)
 {
     IClassFactory *f = NULL; IUnknown *u = NULL; IPersist *p = NULL; ISequentialStream *s = NULL; IDispatch *d = NULL; HRESULT hr; CLSID c; BYTE b[5000]; ULONG g = 0, i, k = 0; DISPID id = 0; LPOLESTR n = L"Name"; DISPPARAMS a = { 0 }; VARIANT x, r; DWORD t = GetTickCount();
@@ -111,10 +141,11 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "/S")) { list = argc > 2 ? argv[2] : NULL; return server(); }
     o = argc > 1 ? (fclose(fopen(argv[1], "w")), fopen(argv[1], "a")) : stdout; if (!o) return 99;
     fprintf(o, "Windows %d.%d\n", LOBYTE(LOWORD(v)), HIBYTE(LOWORD(v)));
-    e = CreateEventA(NULL, TRUE, FALSE, "RexComSrv"); GetModuleFileNameA(NULL, me, MAX_PATH); wsprintfA(cl, "\"%s\" /S %s", me, argc > 1 ? argv[1] : ""); memset(&si, 0, sizeof si); si.cb = sizeof si;
+    e = CreateEventA(NULL, TRUE, FALSE, "RexComSrv"); GetModuleFileNameA(NULL, me, MAX_PATH); wsprintfA(cl, strchr(me, 32) ? "\"%s\" /S %s" : "%s /S %s", me, argc > 1 ? argv[1] : ""); memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (!CreateProcessA(NULL, cl, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { fprintf(o, "the second program does not start (%lu)\n", GetLastError()); return 98; }
     w[0] = e; w[1] = pi.hProcess; r = WaitForMultipleObjects(2, w, FALSE, 300000);
     if (r != WAIT_OBJECT_0) { GetExitCodeProcess(pi.hProcess, &x); fprintf(o, "the second program offers no class: wait %lu, its code %lu\n", r, x); bad++; }
+    else if (argc > 2 && !strcmp(argv[2], "/L")) { rounds = argc > 3 ? atoi(argv[3]) : 300; if (argc > 4 && atoi(argv[4]) > 0 && atoi(argv[4]) < 5) crew = atoi(argv[4]); if (argc > 5) load = atoi(argv[5]); fill(); lib(me); crowd(); unlib(); }
     else { fill(); lib(me); client("from an apartment of many threads", COINIT_MULTITHREADED); client("from an apartment of one thread", COINIT_APARTMENTTHREADED); unlib(); }
     fprintf(o, "%d wrong\n", bad); fclose(o); PostThreadMessageA(pi.dwThreadId, WM_QUIT, 0, 0);          /* (it takes its class back; killed, its entry stays for a while) */
     if (WaitForSingleObject(pi.hProcess, 20000)) TerminateProcess(pi.hProcess, 0);

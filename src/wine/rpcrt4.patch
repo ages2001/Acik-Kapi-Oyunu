@@ -350,6 +350,84 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
      if (connection->pipe == INVALID_HANDLE_VALUE)
      {
          WARN("CreateNamedPipe failed with error %ld\n", GetLastError());
+@@ -115,7 +157,7 @@
+ {
+   RpcConnection_np *npc = (RpcConnection_np *) Connection;
+   HANDLE pipe;
+-  DWORD err, dwMode;
++  DWORD err, dwMode, busy = 0, since = 0;
+ 
+   TRACE("connecting to %s\n", pname);
+ 
+@@ -150,10 +192,11 @@
+     if (pipe != INVALID_HANDLE_VALUE) break;
+     err = GetLastError();
+     if (err == ERROR_PIPE_BUSY) {
+-      if (WaitNamedPipeA(pname, NMPWAIT_USE_DEFAULT_WAIT)) {
+-        TRACE("retrying busy server\n");
+-        continue;
+-      }
++      /* (RetroExtender) The next instance comes within milliseconds, and the wait is not to be relied on (NT 3.1 says "not found" for
++       * names of several parts): a call that gives up here is lost, nobody repeats it - Google's updater waited for its last one for
++       * ever.  So the open is tried again, for as long as the server says it is there, half a minute at most. */
++      if (!busy++) since = GetTickCount();
++      if (GetTickCount() - since < 30000) { Sleep(10); continue; }
+       TRACE("connection failed, error=%lx\n", err);
+       return RPC_S_SERVER_TOO_BUSY;
+     }
+@@ -655,6 +698,9 @@
+     *count = 1;
+     LIST_FOR_EACH_ENTRY(conn, &protseq->listeners, RpcConnection_np, common.protseq_entry)
+     {
++        int again = 0;
++
++    listen_again:
+         if (!conn->pipe && rpcrt4_conn_create_pipe(&conn->common) != RPC_S_OK)
+             continue;
+         if (!conn->listen_event)
+@@ -677,7 +723,13 @@
+             case STATUS_PENDING:
+                 break;
+             default:
+-                ERR("pipe listen error %lx\n", status);
++                /* (RetroExtender) somebody opened it and has gone again before this server listened: "is closing".  Left like that, nobody
++                 * could reach the server any more, for good (tests: comsrv /L; the window of Google's updater, NT 3.1).  A new one. */
++                WARN("pipe listen error %lx\n", status);
++                release_np_event(conn, event);
++                CloseHandle(conn->pipe);
++                conn->pipe = NULL;
++                if (++again < 20) goto listen_again;
+                 continue;
+             }
+ 
+@@ -722,6 +774,11 @@
+     if (!objs)
+         return -1;
+ 
++    /* (RetroExtender) This thread only takes the caller in and makes the next instance of the pipe.  A caller whose program is in front
++     * is two steps above the server; if it computes as well, the server got no turn and all others heard "busy" (NT 3.1). */
++    if (GetThreadPriority(GetCurrentThread()) == THREAD_PRIORITY_NORMAL)
++        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
++
+     do
+     {
+         /* an alertable wait isn't strictly necessary, but due to our
+@@ -752,7 +809,14 @@
+                 if (conn->io_status.Status == STATUS_SUCCESS || conn->io_status.Status == STATUS_PIPE_CONNECTED)
+                     cconn = rpcrt4_spawn_connection(&conn->common);
+                 else
+-                    ERR("listen failed %lx\n", conn->io_status.Status);
++                {
++                    /* (RetroExtender) this instance is of no use any more, the server goes on with a new one */
++                    WARN("listen failed %lx\n", conn->io_status.Status);
++                    CloseHandle(conn->pipe);
++                    conn->pipe = NULL;
++                    LeaveCriticalSection(&protseq->cs);
++                    return 1;
++                }
+                 break;
+             }
+         }
 --- a/rpc_epmap.c
 +++ b/rpc_epmap.c
 @@ -655,10 +655,10 @@
