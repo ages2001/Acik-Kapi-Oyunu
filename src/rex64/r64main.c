@@ -58,11 +58,24 @@ void trace(const char *f, ...)
     __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
     SetFilePointer(tr_file, 0, 0, FILE_END); WriteFile(tr_file, b, n, &w, 0); SetLastError(e);      /* (several processes may write to it: a program and its driver) */
 }
+/* Is Windows' memory (RAM and paging file) used up?  Then say so once, in one window for all x64 programs: a browser has many processes, and each would end
+ * with a box of its own about something else (seen on Windows 2000: "Unhandled exception 80000003", three times "Couldn't load XPCOM").  1: it is, and somebody says it */
+int no_memory(const char *what)
+{
+    static const char ev[] = "RetroExtender x64: memory is used up"; MEMORYSTATUS m; char b[700]; HANDLE one; DWORD w; HANDLE h = GetStdHandle(STD_ERROR_HANDLE); int (WINAPI *mb)(HWND, LPCSTR, LPCSTR, UINT);
+    m.dwLength = sizeof m; GlobalMemoryStatus(&m); if (m.dwAvailPageFile > 24u << 20) return 0;
+    fmt(b, sizeof b, "Windows has no memory left: %d MB are in use, and there are %d MB in all (RAM and paging file). %s\r\n\r\nClose other programs or windows, or make the paging file larger: Control Panel, System, performance settings, virtual memory. "
+        "For browsers of today 2000 MB or more in all are a good size.", (m.dwTotalPageFile - m.dwAvailPageFile) >> 20, m.dwTotalPageFile >> 20, what);
+    trace("%s", b); one = CreateMutexA(0, 1, ev); if (!one || GetLastError() == ERROR_ALREADY_EXISTS) { if (one) CloseHandle(one); return 1; }
+    if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, xlen(b), &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
+    else if ((mb = (void*)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+    CloseHandle(one); return 1;
+}
 void die(const char *f, ...)
 {
     char b[600]; int n; DWORD w; __builtin_va_list v; HANDLE h; typedef int (WINAPI *MB)(HWND, LPCSTR, LPCSTR, UINT); MB mb;
     __builtin_va_start(v, f); n = xfmt(b, sizeof b - 2, f, v); __builtin_va_end(v);
-    trace("END: %s", b);
+    trace("END: %s", b); if (no_memory("This program had to end.")) ExitProcess(0xC0000017);
     h = GetStdHandle(STD_ERROR_HANDLE);
     if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, n, &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
     else if ((mb = (MB)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
@@ -422,7 +435,7 @@ void __cdecl r64_start(void)
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
     { u64 b = mod_proc(mod_find("NTDLL.DLL"), "RexBuild", 0, 0); if (!b || *(u32*)h32(b) != r64_build) die("SYSTEM64 belongs to another version of REX64.EXE"); }
     r64_main = 0; look();
-    { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
+    { MOD *m = mod_load(prog_path, 0, &err); if (!m) { if (ldr_why[0]) die("The program cannot be started: %s", ldr_why); die("%S cannot be loaded (error %d)", prog_path, err); } r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     { char w[8]; if (GetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", w, 8)) SetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", "AMD64"); }      /* (Python's platform.machine(), installers) */
     peb_modules();

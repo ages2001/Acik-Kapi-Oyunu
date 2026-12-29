@@ -49,10 +49,10 @@ u32  h32(u64 v);                                                /* program's poi
 u64  g64(u32 p);                                                /* our pointer -> what the program knows it as */
 void raise64(CPU *c, u32 code, u32 flags, u32 n, u64 i0, u64 i1);
 void trace(const char *f, ...);
-void die(const char *f, ...);
+void die(const char *f, ...); int no_memory(const char *what);
 int  add_window(u64 lo, u32 size, u32 host);
 
-MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err);
+MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err); extern char ldr_why[];
 MOD *mod_find(const char *name);
 MOD *mod_byaddr(u64 a);
 u64  mod_proc(MOD *m, const char *name, u32 ord, int depth);
