@@ -1,0 +1,239 @@
+PSE36NT 1.0 - tests (2026-12-09)
+=================================
+
+All runs are on QEMU 8.2.2 (TCG) with the files of bin\NT and bin\2KXP32.
+p36test = tests\P36TEST.EXE:
+  file PATH MB - writes MB megabytes of a pattern, flushes, re-opens with
+                 FILE_FLAG_NO_BUFFERING and checks every dword
+  hog MB SEC   - commits and touches MB megabytes, then re-checks every page for SEC seconds
+"OK" below = "bad pages 0 OK". Screenshots: tests\*.png.
+"x MB below + y MB above" = QEMU max-ram-below-4g = x, the rest of the RAM above 4 GB
+(guest RAM in a sparse file, memory-backend-file). The disk images were overlays, so the
+guest RAM file on the host was the only thing that grew when Windows paged to X:.
+
+N. Windows NT 3.1 - 4.0 (bin\NT). Each image had an earlier PSE36NT build (FAT16 disks)
+   installed, its driver loaded; PSE36SET installed over it.
+
+ N1. NT 4.0 SP6a, pentium3, 3 GB below + 9 GB above (E820), FAT16 C: with Microsoft's
+     FASTFAT.SYS:
+     - PSE36SET: confirmation with "install FATWIN 1.4 ... (asked next)", Install; then
+       the FATWIN window, Install FATWIN; "PSE36NT 1.0 and FATWIN 1.4 are installed",
+       Restart Now.          nt40_fatwin_ask.png, nt40_done.png
+     - after the restart: FASTFAT.SYS is FATWIN (120,320 bytes), the original kept as
+       FASTFAT.SAV; Status "PSE36NT 1.0: X: 9216 MB FAT32, 3 paging file(s), 9204 MB
+       (+1 elsewhere), MAXPHYADDR 36"; X:\PF01, PF02 and PF03 hold pagefile.sys of
+       4095, 4095 and 1014 MB;                                  nt40_x.png
+     - Task Manager: commit limit 12,467,900 KB (RAM + C: + the three on X:);
+                                                                 nt40_commit.png
+     - 1 GB below + 9 GB above: p36test hog 900 30 twice at the same time (1.8 GB
+       committed on 1 GB of RAM, paged to X:): both OK.          nt40_hog.png
+     - PSE36SET again: the confirmation says "use FATWIN, which is installed", no FATWIN
+       window; the loaded PSE36NT.SYS was replaced at once.    nt40_reinstall_ask.png
+     - PSE36UNI: the window names FATWIN staying installed; afterwards PagingFiles holds
+       "C:\pagefile.sys ..." only.          nt40_remove_ask.png, nt40_removed_pf.png
+ N2. NT 3.1, NTCPUPAE loader pair, pentium3, 512 MB below + 8.5 GB above (E820),
+     Microsoft's FASTFAT.SYS:
+     - PSE36SET: confirmation (Program Manager's About box named), the FATWIN window
+       ("Windows NT 3.1 cannot read FAT32 by itself"), Install FATWIN, "PSE36NT 1.0 and
+       FATWIN 1.4 are installed. Windows must be restarted to start them."
+                               nt31_ask.png, nt31_fatwin_ask.png, nt31_done.png
+     - after the restart: X: "PSE36 DISK", X:\PF01\pagefile.sys 4095 MB ...
+       X:\PF03\pagefile.sys 503 MB (NT 3.1's Session Manager took the three "path min max"
+       entries on one volume);                                   nt31_x.png
+     - About box "524,352 KB (9,437,248 KB RAM with PSE36)";      nt31_about.png
+     - p36test hog 500 20 with 512 MB of RAM (paged to X:): OK.   nt31_hog.png
+     - PSE36SET again: no FATWIN window.                        nt31_reinstall_ask.png
+     - FASTFAT.SYS renamed and Microsoft's original copied back by hand (a fatwin-less
+       FASTFAT.SYS): PSE36SET asks for FATWIN again.          nt31_origfastfat_ask.png
+ N3. NT 3.1 (N2's image, final build), NTCPUPAE loader pair, IvyBridge phys-bits 40,
+     64 GB of RAM: 3 GB below + 61 GB above (E820):
+     - X: with PF01 - PF15: fifteen pagefile.sys of 4095 MB (16 is Windows' limit, one is
+       on C:), about 1 GB of X: left free; Windows up in about 45 s;  nt31_64g_x.png
+     - About box "Total Physical Memory: 3,145,792 KB (67,108,928 KB RAM with PSE36)".
+                                                                 nt31_64g_about.png
+     - Upgrade over a running PSE36UI of this version: PSE36SET stops it first (no "files
+       in use"), Restart Now restarts cleanly.
+     - Upgrade over an earlier build's running PSE36UI (cannot be stopped): PSE36UI.DLL is
+       replaced at the restart (delete, then rename); NT 3.1 carried that out, and the
+       renamed PSE36NT.SY~ was deleted at the restart too.
+ N3b. NT 3.1 with 32 processors and 64 GB (2 GB below + 62 GB above; emulated X670-P, NTCPUPAE
+     kernel and HAL), an old FATNT (115,200 bytes) as FASTFAT.SYS:
+     - PSE36SET names the older driver and updates it: FASTFAT.SYS is the FATWIN.SYS of bin\NT,
+       the old one is FATWIN.OLD;                           nt31_fatwin_update.png
+     - Restart Now comes up; About box "2,359,372 KB (67,371,084 KB RAM with PSE36)".
+     - PSE36UI starts by itself (the hook was refused to its second copy there, error 14).
+     - With the old FATNT kept, 64 GB starts too (283 s against 272 s to the end of the load test).
+ N4. NT 3.1, 512 MB below + 4 GB above, after the switch to 32 KB clusters: X: has 131,200
+     clusters (FAT of 1,025 sectors), X:\PF01\pagefile.sys 4092 MB; cold boot to the logon
+     screen in 11 s; p36test hog 500 20 OK.                     nt31_32k_x.png
+ N5. NT 4.0 SP6a (N1's image, final build), 3 GB below + 9 GB above: install with the FATWIN
+     window, restart; System Properties "3,145,012 KB RAM" / "(12,582,196 KB RAM with
+     PSE36)".                                                    nt40_sysdm.png
+
+X. Windows 2000 / XP (bin\2KXP32), QEMU pc, 1 GB below + 35 GB above (E820), MAXPHYADDR 40.
+   Each image had PSE36WIN (the earlier name) installed; its uninstaller removed it first.
+
+ X1. XP SP3, Conroe with NX (DEP opt-in loads the PAE kernel): PSE36SET stops: "Windows is
+     running its PAE kernel (ntkrnlpa.exe)".                     xp_pae_refused.png
+ X2. XP SP3, Conroe without NX (standard kernel): confirmation, Install (the final window:
+     dark blue band, icon, text sized to fit).                 xp_ask.png, xp_done.png
+     After the restart: Status "PSE36NT 1.0: X: 35840 MB FAT32, 9 paging file(s), 35828 MB
+     (+1 elsewhere), MAXPHYADDR 40"; fsutil: X: is FAT32 (35 GB, more than the 32 GB that
+     Windows' own format allows); "wmic pagefile" lists C:\pagefile.sys and
+     X:\PF01\pagefile.sys ... X:\PF09\pagefile.sys.         xp_x.png, xp_pagefiles.png
+     p36test hog 900 20 twice at the same time (1.8 GB on 1 GB of RAM): both OK.
+     PSE36UNI: PagingFiles back to "C:\pagefile.sys 1024 4096".   xp_removed.png
+ X3. Windows 2000 SP4, Conroe without NX: install, restart; X: 35 GB FAT32 with PF01 - PF09,
+     nine pagefile.sys (8 x 4095 MB + 3068 MB).               w2k_ask.png, w2k_done.png, w2k_x.png
+
+H. Hibernation and stand-by, 64 GB of RAM (QEMU 8.2.2 TCG, memory in a file in /dev/shm).
+   "Memory wiped" = QEMU restarted after the power-off with the RAM file deleted: the memory
+   above 4 GB comes back empty, as on a real machine. A p36test hog ran across each sleep
+   (more than the RAM below 4 GB, so it paged to X:) and checked every page afterwards.
+
+ H1. XP SP3, Conroe without NX, 1 GB below + 63 GB above, Cirrus display:
+     - hibernation, memory wiped: "saved: 1036 MB written in 9 s ..."; "resumed: 1036 MB
+       restored and 85 journal write(s) replayed in 10 s"; hog 1300 MB: 12 passes, 0 bad.
+                                                xp64_hib_wiped.png, xp64_hog.png
+     - stand-by (S3) with the Standard VGA driver and WINPOWER's WPVGAPM (Cirrus vetoes
+       stand-by): woke; hog 1300 MB: 21 passes, 0 bad.   xp64_standby.png, xp64_standby_hog.png
+     - earlier, 3 GB: memory kept ("kept its contents (50 journal write(s) dropped)"),
+       refusal with too little space (XP's dialog names the device; "hibernation refused:
+       not enough free space for the save files (needed 311 MB)"), a second hibernation
+       saving only the changed blocks (135 MB of 532 MB).
+                                xp_hib_kept.png, xp_hib_refused.png, xp_hib_incremental.png
+     - PSE36UNI: Root\PSE36NT\0000 gone at once, hibernation turned off.
+                                                              xp_uninstall_devnode.png
+ H2. Windows 2000 SP4, Conroe without NX, 1 GB below + 63 GB above, Cirrus: PSE36WIN removed,
+     PSE36SET (new window), hibernation on (p36test hiber on), hog 1300 MB, hibernation,
+     memory wiped: "saved: 1125 MB written in 21 s"; "resumed: 1125 MB restored and 1024
+     journal write(s) replayed in 11 s". The hog's result could not be read: 2000 asked for
+     the account's password at the resume, which this image's owner did not give; the note
+     was read from the disk image afterwards.            w2k_setup_ask.png, w2k64_hib_wiped.png
+     - stand-by (S3): with this CPU 2000 did not come back after the wake, also with PSE36NT
+       disabled: QEMU's SeaBIOS leaves the local APIC in its reset state, and 2000's
+       uniprocessor HAL then gets no interrupt (WINPOWER-CHANGES.TXT 8.). With the same CPU
+       without a local APIC (Conroe,-nx,-apic): woke; hog 1300 MB: 82 passes in 302 s, 0 bad
+       (read from the disk image).
+ H3. NT 4.0 SP6a uniprocessor, RLDR 1.1, WINPOWER (WPSLP3 with the fixes in
+     WINPOWER-CHANGES.TXT), IvyBridge phys-bits 40, 128 / 256 MB below + the rest of 64 GB:
+     - suspend (S3): woke; hog 400 MB: 53 passes, 0 bad.          nt4_64g_suspend_hog.png
+     - hibernation (HiberPath D:\HIB\), memory wiped, RLDR "Resuming Windows":
+       "saved: 305 MB written in 86 s"; "resumed: 305 MB restored ... in 18 s"; hog 300 MB:
+       57 passes, 0 bad.                         nt4_64g_hib_wiped.png, nt4_64g_hib_hog.png
+     - the final build (write queue): "saved: 305 MB written in 135 s"; "resumed: 305 MB
+       restored, then 2 queued write(s) carried out; in 10 s".   nt4_64g_hib_final.png
+     - the last WPSLP3 and PSE36NT (2026-12-09, noon), memory wiped: RLDR "59519 pages
+       restored"; "saved: 304 MB written in 77 s"; "resumed: 304 MB restored, then 2 queued
+       write(s) carried out"; hog 300 MB: 177 passes in 601 s, 0 bad.
+                                                              nt4_64g_hib_lastbuild.png
+ H4. NT 3.1, RLDR 1.1, WINPOWER, IvyBridge phys-bits 40, 128 / 256 MB below:
+     - suspend: woke; hog 300 MB: 46 passes, 0 bad.              nt31_64g_suspend_hog.png
+     - hibernation, memory wiped: "saved: 186 MB written in 282 s" (first one of the start:
+       markers and the scan of D:); "resumed: 186 MB restored, then 2 queued write(s) carried
+       out; in 12 s"; hog 300 MB: 22 passes, 0 bad; D:\HIB\PSE36HIB.000 listed after it.
+                                                 nt31_64g_hib_wiped.png, nt31_64g_hib_hog.png
+     - refusal: WINPOWER showed "\hiberfil.sys could not be prepared. PSE36NT: not enough
+       free space for the save files (needed 271 MB)".
+     - the last WPSLP3 and PSE36NT (2026-12-09, noon), 128 MB below, memory wiped: RLDR
+       "30207 pages restored"; "saved: 259 MB written in 323 s"; "resumed: 259 MB restored,
+       then 2 queued write(s) carried out; in 116 s"; hog 300 MB: 90 passes in 900 s, 0 bad.
+                                                              nt31_64g_hib_lastbuild.png
+     - "WPSLP3 install" now starts the driver at once (it said "start now: error 193" before
+       WINPOWER-CHANGES.TXT 5.).                           nt31_wpslp3_runtime_start.png
+ H5. NT 3.50, RLDR 1.1, WINPOWER (its fixed Setup installed WPSLP3), 256 MB below:
+     - PSE36SET with the new window.                  nt350_setup_ask.png, nt350_setup_done.png
+     - suspend: woke; hog 300 MB across it: 75 passes, 0 bad.   nt350_64g_suspend_hog.png
+     - hibernation: WPSLP3 1.0 refused every one ("not enough free memory for RLDR to resume
+       the image"); PSE36NT had saved X: and then dropped nothing ("back: the memory above
+       4 GB kept its contents"). With WPSLP3 fixed (WINPOWER-CHANGES.TXT 6.), memory wiped:
+       RLDR "61519 pages restored"; "saved: 18 MB written in 159 s"; "resumed: 18 MB
+       restored, then 1 queued write(s) carried out"; hog 200 MB: 256030 passes in 900 s, 0 bad.
+                                                              nt350_64g_hib_final.png
+ H6. NT 3.51, RLDR 1.1, WINPOWER's fixed WPSLP3, 128 MB below, QEMU with
+     -icount shift=auto,sleep=off (without it this image stops after the kernel's banner
+     under TCG, with RLDR and with Microsoft's loader alike). The image's account password is
+     not known, so the steps ran from the test service P36RUN (tests/p36run.c) and the results
+     were read from D: afterwards:
+     - suspend: woke (QEMU system_wakeup); hog 150 MB across it (and the hibernation that
+       WPSLP3 1.0 then refused): 449 passes, 0 bad.
+     - the first hibernation (no \hiberfil.sys and no save file before it), hog 150 MB
+       running, memory wiped: "saved: 162 MB"; RLDR "image of 27263 pages ... 27263 pages
+       restored"; "resumed: 162 MB restored, then 2 queued write(s) carried out; in 132 s";
+       hog 150 MB: 499 passes in 901 s, 0 bad.
+     - before the fixes: WPSLP3 refused it for lack of free memory for RLDR, and then wrote
+       an image that RLDR did not find (hiberfil.sys's directory entry never reached the
+       disk; CHKDSK made its clusters FOUND.000\FILE0000.CHK). See WINPOWER-CHANGES.TXT 6.
+
+Problems found by these tests and fixed in 1.0
+ - 2000 / XP: the power device kept CONFIGFLAG_FINISH_INSTALL and had no class; it now gets
+   class System, a name and clean flags. PNP_DEVICE_NOT_DISABLEABLE kept PSE36UNI from
+   removing it; it now goes at once, and the driver turns hibernation off when it is removed
+   or does not start (otherwise nothing would refuse or save a hibernation).
+ - NT build: OBJ_KERNEL_HANDLE (2000 and later) made NT 3.x / 4.0 refuse every open of the
+   driver (no notes, no save files); it is used on 2000 / XP only.
+ - NT 3.x: the journal of writes to X: during the save took the small non-paged pool that
+   WPSLP3 then needed; writes now wait in a queue (their pages are below 4 GB, in the image).
+   The slot table is made in 4 KB pieces when used (2 MB at once for 64 GB before).
+ - NT 3.x / 4.0 with FATWIN: a save file held open from the start never got its directory
+   entry written, and its clusters were lost at the next start; the file is closed and
+   opened again after it grows.
+ - NT 3.x: a save file that PSE36NT made or grew at a hibernation could keep its directory
+   entry in the file system's cache while WPSLP3 stops the machine; PSE36NT now sends the
+   file a flush (IRP_MJ_FLUSH_BUFFERS, as NtFlushBuffersFile; NT 3.x exports no
+   ZwFlushBuffersFile) after it grows it.
+ - In WINPOWER (described in tests/WINPOWER-CHANGES.TXT, for its developer): WPSLP3 hung after a
+   wake when the local APIC had been switched off (NT 4.0 with RLDR); Setup on NT 3.x / 4.0
+   never installed WPSLP3, and on Vista / 7 never WPVGAPM (the package path had the program
+   name appended); WPSLP3.EXE install showed a message under Setup; files were missing from
+   bin/; WPSLP3.SYS could not be started at run time on NT 3.1 (error 193); on NT 3.50 / 3.51
+   WPSLP3 refused hibernation for lack of free memory for RLDR, and its first hibernation
+   lost \hiberfil.sys's directory entry.
+ - XP / 2000 created no paging file on X:: NtCreatePagingFile returned
+   STATUS_INVALID_DEVICE_REQUEST (a test program called it directly: 0xC0000010 for X:,
+   success for a second one on C:). Windows 2000 / XP send IRP_MN_DEVICE_USAGE_NOTIFICATION
+   (paging) down to the disk first, and the driver had no IRP_MJ_PNP handler. The 2000 / XP
+   build now accepts it; the NT build leaves the entry alone (NT 3.x's table ends before it).
+ - NT 3.1 does not replace a file at the restart (the loaded PSE36NT.SYS of the earlier
+   build stayed): setup now renames a file in use to NAME.EX~, copies the new one at once
+   and deletes the old one at the restart; the delayed replace stays as the last fallback
+   (target deleted first, then the copy renamed).
+ - The folders on X: were dated 1601 (date 0): they now carry the local date and time of
+   the start.
+ - PSE36UI.DLL replaced while PSE36UI hooked with it: processes that loaded the new file
+   called the old hook's offset, and on NT 3.1 WOWEXEC crashed when the session ended (the
+   restart stopped). PSE36UI now leaves when PSE36SET / PSE36UNI set the event PSE36UI_QUIT,
+   removing its hook first; setup does that before it copies, and replaces the DLL only at
+   the restart when an earlier PSE36UI cannot be stopped.
+ - Slow first start after an install on NT 3.1 (about 170 s instead of 11 - 15 s, spent in
+   Session Manager while FATWIN allocated X:\PF01\pagefile.sys): an artefact of QEMU's TCG,
+   not of PSE36NT or FATWIN. QEMU keeps the code it translated before a guest reset. The
+   physical page that had held code in the session before the restart was now the kernel
+   stack of Session Manager's thread, and every store to it went through QEMU's
+   self-modifying-code check (a host backtrace showed notdirty_write ->
+   tb_invalidate_phys_range_fast for guest page 0x3446000 = stack 0xF140C000). The same
+   install followed by a cold start (QEMU restarted) reached the logon screen in 13 s, and
+   flushing QEMU's translations during the slow phase (one gdb single step) finished the
+   allocation at once. Reproduced three times (168 - 169 s). Real hardware has no such
+   effect. Independently of it, X: now uses 32 KB clusters (an eighth of the FAT entries).
+ - PSE36UI's new wait used the SDK's QS_ALLINPUT, whose raw-input / touch / pointer bits NT
+   3.1 refuses: MsgWaitForMultipleObjects failed and the RAM line was missing. It now waits
+   with the bits NT 3.1 knows (0x7F) and falls back to a plain message loop.
+
+Earlier runs of the same transfer code (PSE36WIN 1.0, FAT16 disks R:, S:, ...; now
+"SingleVolume" = 0; screenshots in rdc-pse36win_v1.0.zip)
+ - NT 3.1, 3.50 SP3, 3.51 and 4.0 SP6a, 2000 SP4, XP SP3: install, file tests, RAM line,
+   removal, reinstall before the restart.
+ - NT 4.0 SP6a on seven CPU models (pentium3, athlon, Conroe, IvyBridge with phys-bits 36
+   and 40, Skylake-Client, EPYC phys-bits 48).
+ - 18 GB above 4 GB (PDE bits 15 and up): data at the expected physical addresses on the
+   host; NT 3.1 with 64 GB of RAM.
+ - CPU without PSE-36 (IvyBridge,-pse36): setup stops with the PSE-36 message.
+
+Not tested
+ - Real hardware.
+ - Stand-by / suspend with the last WPSLP3 (its suspend path did not change; hibernation was
+   run with it on NT 3.1, 3.50, 3.51 and 4.0).
+ - Hibernation on real hardware; NT 3.x / 4.0 hibernation with a disk other than IDE (a
+   WPSLP3 limit).
+ - More than 16 paging files' worth of memory (more than about 64 GB above 4 GB).

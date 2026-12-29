@@ -1,0 +1,3 @@
+NtFsControlFile@40
+IoGetDeviceObjectPointer@16
+IoGetRelatedDeviceObject@4

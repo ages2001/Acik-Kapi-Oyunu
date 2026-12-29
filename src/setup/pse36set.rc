@@ -1,0 +1,41 @@
+#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEOS VOS__WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "ages2001\0"
+      VALUE "FileDescription", "PSE36NT Setup and uninstaller\0"
+      VALUE "FileVersion", "1.0\0"
+      VALUE "InternalName", "PSE36SET\0"
+      VALUE "LegalCopyright", "GPL-2.0 (C) 2026 ages2001\0"
+      VALUE "OriginalFilename", "PSE36SET.EXE\0"
+      VALUE "ProductName", "PSE36NT\0"
+      VALUE "ProductVersion", "1.0\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+
+#include <windows.h>
+1 ICON "pse36.ico"
+
+/* sized and laid out at run time to its text (pse36set.c, ask_layout) */
+100 DIALOG 0, 0, 300, 120
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "PSE36NT 1.0 Setup"
+FONT 8, "MS Sans Serif"
+BEGIN
+  CONTROL "", 101, "Static", SS_ICON | WS_CHILD | WS_VISIBLE, 10, 30, 20, 20
+  LTEXT "", 102, 40, 30, 250, 60, SS_NOPREFIX
+  DEFPUSHBUTTON "", IDOK, 106, 100, 86, 14
+  PUSHBUTTON "", IDCANCEL, 202, 100, 86, 14
+END

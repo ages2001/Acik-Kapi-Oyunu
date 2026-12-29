@@ -1,0 +1,12 @@
+IoCallDriver@8
+ZwCreateFile@44
+ZwQueryInformationFile@20
+ZwQueryVolumeInformationFile@20
+ZwWriteFile@36
+ObReferenceObjectByHandle@24
+ObDereferenceObject@4
+IoBuildSynchronousFsdRequest@28
+KeInitializeEvent@12
+KeSetEvent@12
+KeWaitForSingleObject@20
+PsCreateSystemThread@28

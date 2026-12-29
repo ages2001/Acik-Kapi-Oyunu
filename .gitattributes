@@ -1,0 +1,11 @@
+* text=auto eol=crlf
+*.sh text eol=lf
+*.sys binary
+*.SYS binary
+*.exe binary
+*.EXE binary
+*.dll binary
+*.DLL binary
+*.png binary
+*.ico binary
+*.ICO binary

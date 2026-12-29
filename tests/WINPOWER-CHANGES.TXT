@@ -1,0 +1,555 @@
+WINPOWER 1.0 - changes for integration (2026-12-09)
+===================================================
+
+Written for WINPOWER's developer. While PSE36NT 1.0 was tested with hibernation and
+stand-by on every NT version with 64 GB of RAM (QEMU 8.2.2, RLDR 1.1 for NT 3.x / 4.0), a
+few problems turned up in WINPOWER 1.0 itself. They are fixed in the files listed below;
+nothing else in WINPOWER was changed. RLDR 1.1 was not changed.
+
+PSE36NT's own connection to WPSLP3 needs no change in WINPOWER (see 7.).
+
+Files changed
+-------------
+  src/SRC/WPS3DRV.C   1. local APIC after a wake
+  src/SRC/SETUP.C     2. WPSLP3 / WPVGAPM never installed by Setup; 3. quiet WPSLP3 install
+  src/SRC/WPS3.C      3. "install /q", "uninstall /q"
+  src/SRC/BLDALL.SH   4. missing files in bin/
+  src/SRC/BUILDS3.SH  5. WPSLP3.SYS could not be started at run time on NT 3.1 (error 193)
+  src/SRC/WPS3HIB.C   6. NT 3.50 / 3.51: "not enough free memory for RLDR"; the first
+                      hibernation lost \hiberfil.sys
+  bin/NT3, bin/NT4    SETUP.EXE (rebuilt), WPSLP3.EXE and WPSLP3.SYS added
+  bin/NT3SLEEP        WPSLP3.EXE, WPSLP3.SYS (rebuilt)
+  bin/NT6X86, bin/NT6AMD64          SETUP.EXE (rebuilt), WPSLPDRV.SYS added
+  bin/2KXP, bin/XPAMD64             WPSLPDRV.SYS added (from src/BIN)
+
+All were built with the commands of BUILDS3.SH / BLDALL.SH (mingw-w64, -Werror), like the
+1.0 binaries; a rebuild of the unchanged sources gave files of the same size that differ
+only in the PE time stamp. SHA256.TXT and src/BIN were not refreshed.
+
+
+1. WPSLP3: hang after a wake when the local APIC was switched off (src/SRC/WPS3DRV.C)
+-------------------------------------------------------------------------------------
+Seen on: NT 4.0 SP6a, uniprocessor HAL, booted by RLDR 1.1, QEMU IvyBridge CPU. After
+"WPSLP3 suspend" and the wake, NT sat in its idle loop for good: the clock stood still, no
+key worked. The same after a hibernation resumed by RLDR.
+
+Why: in this configuration the local APIC is switched off in IA32_APIC_BASE (bit 11 = 0)
+when WPSLP3 starts. Then CPUID 1 EDX bit 9 (APIC) reads 0 as well, so apic_init() returned
+at its first line and nothing about the APIC was kept. The wake is a reset: it turns the
+local APIC on again, with LINT0 and LINT1 masked and the spurious vector register cleared.
+While the APIC is on and LINT0 is masked, the 8259's INTR no longer reaches the processor
+(QEMU follows the hardware here: with the APIC off, LINT0 is a plain INTR pin). The PIC
+showed IRQ 0, 1, 2 and 4 pending and unmasked, the CPU in HLT with IF = 1 (seen with
+"info pic" / "info lapic"; the WPS3_DEBUG build's port E9 trace showed the restore steps 1-8
+running and no APIC dump, i.e. L.on = 0).
+
+Fix: apic_init() also looks at IA32_APIC_BASE when CPUID shows no APIC but the processor is
+a P6 or later with MSRs (CPUID 1 EAX family >= 6, EDX bit 5). If the APIC is switched off it
+remembers that (L.off) and maps the APIC page. apic_restore(), when L.off and the wake has
+turned the APIC on: spurious vector register 0x1FF, LINT0 = ExtINT (0x700), LINT1 = NMI
+(0x400) - what the firmware sets at a cold start - and then switches the APIC off again in
+IA32_APIC_BASE. A first try that only switched it off was not enough under QEMU, because
+QEMU still routes the PIC through the masked LINT0 entry. The family is kept in g_cpu_fam
+(set next to g_cpu_feat in DriverEntry).
+
+Tested: NT 4.0 (S3 and S4 + RLDR resume) and NT 3.1 (S3, S4 + RLDR resume) and NT 3.50
+(S3), each with a program running across the sleep: all woke and ran on.
+
+--- a/src/SRC/WPS3DRV.C
++++ b/src/SRC/WPS3DRV.C
+@@ -480,7 +480,7 @@
+ #define MAXIOA 8
+ static struct { ULONG pa; volatile ULONG *va; ULONG n; ULONG id; ULONG rte[2*120]; } g_ioa[MAXIOA];
+ static int g_nioa;
+-static struct { int on; ULONG base_lo, base_hi; volatile ULONG *va; ULONG r[16]; } L;
++static struct { int on, off; ULONG base_lo, base_hi; volatile ULONG *va; ULONG r[16]; } L;
+ static int g_imcr;                             /* the IMCR routed to the APIC (MPS PIC mode) */
+ static const USHORT g_lreg[]={0x80,0xD0,0xE0,0xF0,0x320,0x330,0x340,0x350,0x360,0x370,0x3E0,0x380};
+ #define NLREG (sizeof(g_lreg)/sizeof(g_lreg[0]))
+@@ -492,10 +492,18 @@
+     volatile ULONG *v=(volatile ULONG*)map(pa,0x20); if(!v) return;
+     g_ioa[g_nioa].pa=pa; g_ioa[g_nioa].va=v; g_nioa++;
+ }
++static ULONG g_cpu_fam;                        /* CPUID 1: the family */
+ static void apic_init(void){
+-    if(!(g_cpu_feat&(1u<<9))) return;                          /* no local APIC */
+-    unsigned long long b=rdmsr(0x1B);
+-    if(!(b&0x800)) return;                                     /* off: the HAL does not use it */
++    /* CPUID 1 EDX bit 9 is clear while the local APIC is switched off in IA32_APIC_BASE:
++       a P6 or later still has the MSR then */
++    unsigned long long b;
++    if(!(g_cpu_feat&(1u<<9)) && !(g_cpu_fam>=6 && (g_cpu_feat&(1u<<5)))) return;   /* no local APIC */
++    b=rdmsr(0x1B);
++    if(!(b&0x800)){                                            /* off: the HAL does not use it */
++        L.off=1; L.base_lo=(ULONG)b&0xFFFFF000u; L.base_hi=(ULONG)(b>>32);
++        L.va=(volatile ULONG*)map(L.base_lo,0x1000);
++        return;
++    }
+     L.base_lo=(ULONG)b; L.base_hi=(ULONG)(b>>32);
+     L.va=(volatile ULONG*)map((ULONG)b&0xFFFFF000u,0x1000);
+     if(!L.va) return;
+@@ -530,6 +538,21 @@
+ #define apic_dump() ((void)0)
+ #endif
+ static void apic_restore(void){
++    /* The wake (a reset) turns a disabled local APIC on again, with LINT0 masked: the
++       8259's interrupts then no longer reach the processor (the timer stops). Off again. */
++    if(L.off){
++        unsigned long long b=rdmsr(0x1B);
++        if(b&0x800){
++            /* switched off, LINT0 passes the 8259's INTR straight through and LINT1 the NMI;
++               the reset left both masked: ExtINT / NMI first, as the firmware sets them at
++               a cold start, then off */
++            if(L.va && (b&0xFFFFF000u)==L.base_lo){
++                L.va[0xF0/4]=0x1FF; L.va[0x350/4]=0x700; L.va[0x360/4]=0x400;
++            }
++            wrmsr(0x1B,b&~0x800ull);
++        }
++        return;
++    }
+     if(!L.on) return;
+     if(g_imcr){ outb(0x22,0x70); outb(0x23,1); }
+     wrmsr(0x1B,((unsigned long long)L.base_hi<<32)|L.base_lo);
+@@ -975,7 +998,7 @@
+ }
+ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg){
+     UNICODE_STRING n,l;
+-    if(has_cpuid()){ ULONG a,b,c,d; cpuid(0,&a,&b,&c,&d); if(a>=1){ cpuid(1,&a,&b,&c,&d); g_cpu_feat=d; } }
++    if(has_cpuid()){ ULONG a,b,c,d; cpuid(0,&a,&b,&c,&d); if(a>=1){ cpuid(1,&a,&b,&c,&d); g_cpu_feat=d; g_cpu_fam=(a>>8)&15; if(g_cpu_fam==15) g_cpu_fam+=(a>>20)&255; } }
+     PHYSICAL_ADDRESS hi; hi.QuadPart=0x9DFFF;
+     g_drvobj=drv;
+     DBG('@'); DBGHEX((ULONG)drv->DriverStart); DBGHEX((ULONG)&IoCompleteRequest);
+
+
+2. Setup: WPSLP3 (NT 3.x / 4.0) and WPVGAPM (Vista / 7) never installed (src/SRC/SETUP.C)
+-----------------------------------------------------------------------------------------
+Seen on: NT 4.0 and NT 3.1 - after Setup, no WPSLP3 service and no WPSLP3.SYS, and no
+message (even with WPSLP3.EXE / WPSLP3.SYS beside SETUP.EXE).
+
+Why: WinMainCRTStartup cuts "source" down to the package folder, but later appends the
+application's name to it ("lstrcatA(source, PRODUCT_NAME \".EXE\")" before the copy). At
+the end slp3_install(source) and, in the WP_VGASET build, wpv_finish(source, ini) got
+"...\WINPWRNT.EXE" as the folder, so "...\WINPWRNT.EXEWPSLP3.EXE" was not found and
+slp3_install() returned at once (it is silent when the files are missing). The PN5 build
+uses source_dir and is not affected.
+
+Fix: a copy of the folder (srcdir) is taken right after it is cut, and both calls use it.
+Tested on NT 3.50: Setup installed and started WPSLP3.
+
+--- a/src/SRC/SETUP.C
++++ b/src/SRC/SETUP.C
+@@ -76,7 +76,7 @@
+  if(lstrlenA(source)>MAX_PATH-16)return;
+  wsprintfA(exe,"%sWPSLP3.EXE",source);wsprintfA(sys,"%sWPSLP3.SYS",source);
+  if(GetFileAttributesA(exe)==0xFFFFFFFFUL||GetFileAttributesA(sys)==0xFFFFFFFFUL)return;
+- wsprintfA(cmd,"\"%s\" install",exe);
++ wsprintfA(cmd,"\"%s\" install /q",exe);
+  memset(&si,0,sizeof(si));si.cb=sizeof(si);si.dwFlags=STARTF_USESHOWWINDOW;si.wShowWindow=SW_HIDE;
+  if(CreateProcessA(exe,cmd,NULL,NULL,FALSE,0,NULL,source,&si,&pi)){
+   WaitForSingleObject(pi.hProcess,60000);GetExitCodeProcess(pi.hProcess,&code);
+@@ -145,6 +145,7 @@
+ void WINAPI WinMainCRTStartup(void){
+  DWORD ver=GetVersion(),size,disp;int i;char source[MAX_PATH],check[64],windir[MAX_PATH],command[MAX_PATH+8];HKEY k;BOOL remove,ok=FALSE,created=FALSE;
+  BOOL registered=FALSE,linked=FALSE;
++ char srcdir[MAX_PATH];   /* the package folder; source gets the application's name appended later */
+ #ifdef PN9_PACKAGE
+  BOOL pref_created=FALSE;
+  HANDLE gui_lock=INVALID_HANDLE_VALUE;
+@@ -167,6 +168,7 @@
+  GetModuleFileNameA(0,self,MAX_PATH);lstrcpyA(source,self);
+ #endif
+  for(i=lstrlenA(source)-1;i>=0&&source[i]!='\\';--i){}source[i+1]=0;
++ lstrcpyA(srcdir,source);
+ #ifdef PNNT_PACKAGE
+  if(i<0||i>MAX_PATH-20){message("The source path is invalid or too long.");ExitProcess(1);}
+ #endif
+@@ -404,7 +406,7 @@
+  prog_set(78,"Starting the power service...");
+  if(!nt_install(folder))goto rollback;
+  prog_set(100,"Installation complete.");prog_destroy();
+- slp3_install(source);
++ slp3_install(srcdir);
+  if(nt_backendwarning()){
+   wsprintfA(warnbuf,"WINPOWER is installed, but its power backend could not activate (error %lu, driver stage %lu). The driver found no usable ACPI S5 or APM power method on this machine. Open WINPOWER to see the detected ACPI status. The operating-system power path is used until the backend can arm, for example after a restart.",nt_backendwarning(),nt_backendstage());
+   message(warnbuf);ExitProcess(0);
+@@ -434,7 +436,7 @@
+  wp_slp_finish(self,ini);
+ #endif
+ #ifdef WP_VGASET
+- if(!(ver&0x80000000UL)&&LOBYTE(LOWORD(ver))>=5) wpv_finish(source,ini);
++ if(!(ver&0x80000000UL)&&LOBYTE(LOWORD(ver))>=5) wpv_finish(srcdir,ini);
+ #endif
+  message("WINPOWER is installed. Open the desktop shortcut to view status and request power off or restart.");ExitProcess(0);
+ #endif
+
+
+3. WPSLP3.EXE install: a message box under Setup (src/SRC/WPS3.C, src/SRC/SETUP.C)
+----------------------------------------------------------------------------------
+Setup runs "WPSLP3.EXE install" with SW_HIDE and waits up to 60 s, but WPSLP3.EXE always
+shows "WPSLP3 is installed and running." - a second box the user must close, and a Setup
+that reports a failure if nobody closes it within 60 s (the exit code is then
+STILL_ACTIVE). WPSLP3.EXE now takes "install /q" and "uninstall /q" (no message; the exit
+code says it), and Setup passes /q. Without /q nothing changes.
+
+--- a/src/SRC/WPS3.C
++++ b/src/SRC/WPS3.C
+@@ -184,11 +184,18 @@
+ }
+ int WINAPI WinMain(HINSTANCE i, HINSTANCE p, LPSTR cmd, int show){
+     char msg[300]; (void)p;
++    int quiet=0;
+     while(*cmd==' ') cmd++;
++    {   /* "install /q", "uninstall /q": no message (Setup runs it hidden and waits for it) */
++        int n=lstrlenA(cmd);
++        while(n && cmd[n-1]==' ') cmd[--n]=0;
++        if(n>=3 && cmd[n-2]=='/' && (cmd[n-1]|32)=='q' && cmd[n-3]==' '){ quiet=1; n-=3; cmd[n]=0; while(n && cmd[n-1]==' ') cmd[--n]=0; }
++    }
+     if(*cmd){
+         if(!lstrcmpiA(cmd,"install") || !lstrcmpiA(cmd,"uninstall")){
+             int r = (cmd[0]|32)=='i' ? install(msg) : uninstall(msg);
+-            MessageBoxA(0,msg,"WINPOWER Sleep",MB_OK|(r?MB_ICONSTOP:MB_ICONINFORMATION)); return r;
++            if(!quiet) MessageBoxA(0,msg,"WINPOWER Sleep",MB_OK|(r?MB_ICONSTOP:MB_ICONINFORMATION));
++            return r;
+         }
+         unsigned long a = !lstrcmpiA(cmd,"standby") ? WPS3_STANDBY : !lstrcmpiA(cmd,"suspend") ? WPS3_SUSPEND :
+                           !lstrcmpiA(cmd,"hibernate") ? WPS3_HIBERNATE : 0;
+
+(SETUP.C: wsprintfA(cmd,"\"%s\" install /q",exe); - in the diff of 2. above it is the
+line of slp3_install().)
+
+4. Package: files missing from bin/ (src/SRC/BLDALL.SH)
+------------------------------------------------------
+- bin/2KXP, bin/XPAMD64, bin/NT6X86, bin/NT6AMD64 have no WPSLPDRV.SYS, which their Setup
+  installs (SLPSET.H). XP's Setup therefore said "The optional WINPOWER sleep driver could
+  not start or install (Windows error 2)" (ERROR_FILE_NOT_FOUND). The files exist in
+  src/BIN/<folder>/WPSLPDRV.SYS (BLDSLP.SH); they were copied into bin/.
+- bin/NT3 and bin/NT4 have no WPSLP3.EXE / WPSLP3.SYS; Setup installs WPSLP3 only when they
+  are beside SETUP.EXE (they were only in bin/NT3SLEEP, which stays).
+BLDALL.SH now places both.
+
+--- a/src/SRC/BLDALL.SH
++++ b/src/SRC/BLDALL.SH
+@@ -47,6 +47,8 @@
+ cp $T/setup_nt.exe       $OUT/NT4/SETUP.EXE
+ cp $T/s3/WPSLP3.EXE      $OUT/NT3SLEEP/WPSLP3.EXE
+ cp $T/s3/WPSLP3.SYS      $OUT/NT3SLEEP/WPSLP3.SYS
++# Setup installs WPSLP3 only when WPSLP3.EXE and WPSLP3.SYS are beside SETUP.EXE
++for d in NT3 NT4; do cp $T/s3/WPSLP3.EXE $OUT/$d/WPSLP3.EXE; cp $T/s3/WPSLP3.SYS $OUT/$d/WPSLP3.SYS; done
+ cp $T/winpwrnt_2kxp.exe  $OUT/2KXP/WINPWRNT.EXE
+ cp $T/setup_2kxp.exe     $OUT/2KXP/SETUP.EXE
+ cp $T/vgapm/2KXP/WPVGAPM.SYS $OUT/2KXP/WPVGAPM.SYS
+@@ -61,4 +63,6 @@
+ cp $T/vgapm/NT6AMD64/WPVGAPM.SYS $OUT/NT6AMD64/WPVGAPM.SYS
+ cp $T/winpwr9x.exe       $OUT/WIN9X/WINPWR9X.EXE
+ cp $T/setup_9x.exe       $OUT/WIN9X/SETUP.EXE
++# Setup installs the sleep driver WPSLPDRV.SYS from beside SETUP.EXE (BLDSLP.SH; prebuilt in ../BIN)
++for d in 2KXP XPAMD64 NT6X86 NT6AMD64; do [ -f ../BIN/$d/WPSLPDRV.SYS ] && cp ../BIN/$d/WPSLPDRV.SYS $OUT/$d/WPSLPDRV.SYS; done
+ echo "done"
+
+
+5. NT 3.1: WPSLP3.SYS could not be started at run time (src/SRC/BUILDS3.SH)
+-----------------------------------------------------------------------------
+- On NT 3.1, "WPSLP3 install" said "Installed; it starts with the next boot (start now:
+  error 193)": StartService failed with ERROR_BAD_EXE_FORMAT (STATUS_INVALID_IMAGE_FORMAT).
+  At the next boot the driver loaded and worked; only NT 3.1's run-time driver loader
+  refused it. NT 3.50 and later start it at once.
+- Cause: WPSLP3.SYS has a .bss section with no data in the file (SizeOfRawData 0). NT 3.1's
+  run-time loader refuses an image where a section has no file data. Several test builds
+  were tried in a VM; only the build in which every section has file data started.
+- Fix: BUILDS3.SH links to WPSLP3.tmp and then gives .bss file data (zeros) with objcopy
+  (--set-section-flags .bss=alloc,load,contents,data). WPSLP3.SYS grows from about 51 KB to
+  about 82 KB (about 135 KB with the larger tables of 6.); nothing else changes. NT 3.1 then said "WPSLP3 is installed and running."
+  This build was used for the NT 3.1, NT 3.50 and NT 3.51 tests.
+  To keep the file small instead, the uninitialised data could be given initialisers so
+  that there is no .bss section (not tried).
+
+--- a/src/SRC/BUILDS3.SH
++++ b/src/SRC/BUILDS3.SH
+@@ -9,7 +9,11 @@
+ "$cc" -x c -march=i386 -mno-sse -mno-mmx -Os -Wall -Wextra -Werror -nostdlib -ffreestanding -fno-stack-protector \
+   -fno-builtin -I"${DDK_ROOT:-/usr}/i686-w64-mingw32/include/ddk" -D_WIN32_WINNT=0x0501 -DNTDDI_VERSION=0x05010000 -DNTDDI_WINVISTA=0x06000000 \
+   -shared WPS3DRV.C WPS3HIB.C -x assembler-with-cpp WPS3ASM.S \
+-  -Wl,--entry,_DriverEntry@8,--subsystem,native:3.10,--image-base,0x10000 -o "$out/WPSLP3.SYS" -lntoskrnl -lhal
++  -Wl,--entry,_DriverEntry@8,--subsystem,native:3.10,--image-base,0x10000 -o "$out/WPSLP3.tmp" -lntoskrnl -lhal
++# NT 3.1 loads a driver at run time (StartService) only if every section has file data: the
++# .bss section gets zeros in the file (else "start now: error 193", STATUS_INVALID_IMAGE_FORMAT)
++i686-w64-mingw32-objcopy --set-section-flags .bss=alloc,load,contents,data "$out/WPSLP3.tmp" "$out/WPSLP3.SYS"
++rm -f "$out/WPSLP3.tmp"
+ "$cc" -x c -march=i386 -mno-sse -mno-mmx -Os -Wall -Wextra -Werror -fno-builtin -fno-stack-protector -nostdlib -mwindows \
+   WPS3.C -Wl,--entry,_WinMainCRTStartup@0,--subsystem,windows:3.10 -o "$out/WPSLP3.EXE" -lkernel32 -luser32 -lgdi32 -ladvapi32
+ echo "built $out/WPSLP3.SYS $out/WPSLP3.EXE"
+
+
+6. NT 3.50 / 3.51: "not enough free memory for RLDR"; the first hibernation lost
+   \hiberfil.sys (src/SRC/WPS3HIB.C)
+-------------------------------------------------------------------------------------
+Symptoms:
+- NT 3.50 (256 MB below 4 GB, RLDR 1.1): WPSLP3 refused every hibernation with "not enough
+  free memory for RLDR to resume the image (close programs)", also right after the start
+  with nothing running; its query had offered hibernation. Suspend worked.
+- NT 3.51 (128 MB below 4 GB, a program using 150 MB): the same refusal.
+- NT 3.51, first hibernation on a C: without \hiberfil.sys: the machine switched off, but
+  RLDR found no image at the next start ("volume found, state 0"): hiberfil.sys had size 0
+  and start cluster 0 in its directory entry, the image itself was on the disk, and CHKDSK
+  (autochk) then turned its clusters into FOUND.000\FILE0000.CHK (117 MB).
+
+Causes and fixes (all in WPS3HIB.C; the debug build, WPS3_DEBUG, gave the numbers):
+a) reserve_free() takes the free memory RLDR needs with MmAllocateContiguousMemory. NT 3.50
+   serves that only out of its non-paged pool, which ran out after about 4.7 MB, fewer
+   pages than RLDR needs above its limit (4 MiB).
+   Fix: when contiguous memory runs out, reserve_free() takes paged pool in 64 KB blocks,
+   touches every page, locks the block with an MDL (IoAllocateMdl + MmProbeAndLockPages)
+   and records its physical pages in g_res (va NULL; neighbouring pages merged, upward and
+   downward). release_free() unlocks and frees them; g_res[].va == NULL entries are not
+   passed to MmFreeContiguousMemory.
+b) On the busy NT 3.51 machine those pages are scattered (almost every page its own entry):
+   g_res filled up (768 entries, 51 blocks locked) with 999 of the 1439 pages needed.
+   Fix: MAXRES 768 -> 3072, MAXLK 256 blocks (16 MB at most), and MAXRANGE 1024 -> 4096,
+   because subtract_free() splits the RAM ranges at every reserved piece (the image's range
+   tables hold 255 ranges a page and are chained, so they need no change; RLDR keeps a page
+   bitmap and has no such limit). The paged-pool step stops at the least needed plus 0x80
+   pages, so it does not lock more than needed.
+   Debug output after the fix: 2265 entries, 152 blocks locked, 2066 pages usable by RLDR
+   (needed 1951).
+c) RLDR's BIOS loader also keeps aside its graphics memory (from 16 MiB, while used) and its
+   file-system heap (40-52 MiB: what it holds + 2 MiB, once used) - rldr_busy() in RLDR's
+   src/src/hiber.c. Pages WPSLP3 reserved there are no free pages for RLDR, and NT's RAM
+   there adds to what RLDR must keep aside. WPSLP3 counted them as good and asked for only
+   2 MiB above the RAM below 4 MiB: NT 3.50 was one page short at the resume (RLDR's COM1
+   log: "1417 free pages, 1418 image pages in RLDR's memory"; RLDR stopped).
+   Fix: res_good() does not count reserved pages in 16-32 MiB and 40-52 MiB (BIOS limit
+   only); the least accepted (reserve_enough) is now the RAM below the limit + RES_MIN =
+   0x400 pages (4 MiB) instead of + 0x200; the contiguous step still takes up to + RES_WANT
+   = 0x1000 pages (16 MiB) where NT gives it, as before.
+d) make_file() writes \hiberfil.sys through the file system and closes it; NT 3.51's
+   FASTFAT keeps the new directory entry (size, start cluster) in its cache, and the image
+   is then written past the file system with the machine stopped, so the entry never
+   reached the disk.
+   Fix: flush_file() sends IRP_MJ_FLUSH_BUFFERS for the file to its file system before the
+   close (as NtFlushBuffersFile does; NT 3.x exports no ZwFlushBuffersFile). FASTFAT then
+   writes the file's directory entry and the FAT. IoCallDriver / ObDereferenceObject are
+   declared by their exported names (_IoCallDriver@8, _ObDereferenceObject@4): the DDK
+   headers turn them into IofCallDriver / ObfDereferenceObject, which NT 3.1 does not
+   export (WPSLP3.SYS would then not load there).
+   PSE36NT does the same for its own save files after it grows them.
+
+Results (64 GB, PSE36NT 1.0, QEMU, memory above 4 GB wiped before the resume):
+- NT 3.51, first hibernation (no hiberfil.sys, no PSE36NT save file before it), a 150 MB
+  program running: hiberfil.sys 111685632 bytes and PSE36HIB.000 in the directory after the
+  power-off; RLDR: "image of 27263 pages ... 4970 free pages, 1035 image pages in RLDR's
+  memory ... 27263 pages restored"; WPSLP3: "resumed from \hiberfil.sys"; PSE36NT: "resumed:
+  162 MB restored, then 2 queued write(s) carried out"; the 150 MB memory test across it:
+  499 passes, 0 bad pages.
+- NT 3.50, final build (release, as in bin/), a 200 MB program running: RLDR: "image of 61519
+  pages ... 3839 free pages, 1392 image pages in RLDR's memory ... 61519 pages restored";
+  PSE36NT: "resumed: 18 MB restored, then 1 queued write(s) carried out". The 200 MB
+  memory test across it: 256030 passes in 900 s, 0 bad pages.
+  (An earlier build with only a and a 16 MiB aim had resumed as well; the 200 MB test then
+  found 0 bad pages.)
+- NT 3.1 (128 MB below 4 GB), same final build, a 300 MB program running: RLDR "30207 pages
+  restored"; PSE36NT "resumed: 259 MB restored"; memory test 90 passes, 0 bad pages.
+- NT 4.0 SP6a (256 MB below 4 GB), same final build, a 300 MB program running: RLDR "59519
+  pages restored"; PSE36NT "resumed: 304 MB restored"; memory test 177 passes, 0 bad pages.
+- Note: like the contiguous chunks, locked paged-pool blocks stay WPSLP3's after a resume
+  (g_reskept), so up to 16 MB stays locked until the next start. If that matters, they
+  could be released (their bookkeeping is in the MDL, not in the pages RLDR used).
+
+--- a/src/SRC/WPS3HIB.C
++++ b/src/SRC/WPS3HIB.C
+@@ -40,7 +40,7 @@
+ 
+ /* ---- the RAM ---- */
+ typedef struct { ULONG start, end; } PRANGE;         /* pages [start, end) */
+-#define MAXRANGE 1024
++#define MAXRANGE 4096                          /* reserved single pages split the ranges (NT 3.5x) */
+ static PRANGE g_rng[MAXRANGE]; static int g_nrng; static ULONG g_npages;
+ /* The memory below the EBDA goes into the image too, where NT does not own it
+    (the loader kept it): the HAL and the video BIOS use it (interrupt vectors,
+@@ -128,9 +128,9 @@
+    112 MiB) cannot take restored pages until its dispatcher runs, so those
+    pages wait in free ones. Before the image is written WPSLP3 takes free
+    memory from NT for itself and leaves it out of the image: free RAM for
+-   RLDR. As much as NT's RAM in the first 4 MiB (+2 MiB) is needed; more is
++   RLDR. As much as NT's RAM in the first 4 MiB (+4 MiB) is needed; more is
+    taken, up to NT's RAM below 112 MiB, where NT can give it. */
+-#define MAXRES 768
++#define MAXRES 3072
+ static struct { PUCHAR va; ULONG pfn, n; } g_res[MAXRES]; static int g_nres; static ULONG g_respages;
+ /* After a resume the chunks hold what RLDR left in them, and NT 4.0's
+    MmFreeContiguousMemory reads its own bookkeeping back from such memory: they
+@@ -138,35 +138,80 @@
+    been switched off over them. */
+ static int g_reskept;
+ static ULONG ram_below(ULONG top){ ULONG n=0; for(int i=0;i<g_nrng;i++){ ULONG a=g_rng[i].start, b=g_rng[i].end; if(b>top) b=top; if(b>a) n+=b-a; } return n; }
++/* NT 3.50 gives contiguous memory only out of its non-paged pool, and that ran
++   out after about 4.7 MB - less than RLDR needs. Then paged pool is locked in
++   memory, 64 KB at a time, and its pages (va NULL in g_res) are taken one by one.
++   On a busy machine (NT 3.51, 128 MB, a program using more than the RAM) these
++   pages are scattered: one g_res entry and one more range each. */
++#define MAXLK 256
++static struct { PUCHAR va; PMDL mdl; } g_lk[MAXLK]; static int g_nlk;
+ static void release_free(void){
+     if(g_reskept) return;
+-    for(int i=0;i<g_nres;i++) MmFreeContiguousMemory(g_res[i].va);
+-    g_nres=0; g_respages=0;
++    for(int i=0;i<g_nres;i++) if(g_res[i].va) MmFreeContiguousMemory(g_res[i].va);
++    for(int i=0;i<g_nlk;i++){ MmUnlockPages(g_lk[i].mdl); IoFreeMdl(g_lk[i].mdl); ExFreePool(g_lk[i].va); }
++    g_nres=0; g_respages=0; g_nlk=0;
+ }
+ /* Free pages RLDR can use must lie above its own memory (limit): chunks NT
+    hands out below it are kept too (left out of the image they lower what
+    RLDR has to keep aside), until the chunks above the limit cover the rest. */
+ static ULONG g_resgood;
++/* RLDR's BIOS loader also keeps aside its graphics memory (from 16 MiB, while
++   used) and its file system heap (40-52 MiB: what it holds + 2 MiB, once used):
++   reserved pages there are no free pages for RLDR, and NT's RAM there adds to
++   what it must keep aside. With 2 MiB above the RAM below the limit and such
++   pages counted, NT 3.50 was found one page short (RLDR: "1417 free pages, 1418
++   image pages in RLDR's memory"). Now pages in those ranges are not counted;
++   4 MiB above the RAM below the limit is the least that is accepted, and up to
++   16 MiB is taken where NT gives contiguous memory. */
++#define RES_MIN  0x400
++#define RES_WANT 0x1000
++static int res_good(ULONG pfn, ULONG limit){
++    if(pfn<limit) return 0;
++    if(limit==0x400 && ((pfn>=0x1000 && pfn<0x2000) || (pfn>=0x2800 && pfn<0x3400))) return 0;
++    return 1;
++}
++static ULONG res_count(ULONG a, ULONG n, ULONG limit){ ULONG g=0; for(ULONG i=0;i<n;i++) g+=res_good(a+i,limit); return g; }
+ static void reserve_free(ULONG limit){
+     static const ULONG sz[]={0x100000,0x40000,0x10000};
+     PHYSICAL_ADDRESS hi; hi.QuadPart=0xFFFFFFFF;
+     ULONG below=0; g_resgood=0;
+     for(int i=0;i<g_nres;i++){ ULONG a=g_res[i].pfn, b=a+g_res[i].n;   /* kept from an earlier hibernation */
+-        if(a>=limit) g_resgood+=b-a; else if(b<=limit) below+=b-a; else { below+=limit-a; g_resgood+=b-limit; } }
++        if(a<limit) below+=(b<limit?b:limit)-a;
++        g_resgood+=res_count(a,g_res[i].n,limit); }
+     for(int k=0;k<3;k++)
+         while(g_nres<MAXRES){
+-            ULONG need=ram_below(limit)+0x200; need = need>below ? need-below : 0;
++            ULONG need=ram_below(limit)+RES_WANT; need = need>below ? need-below : 0;
+             if(g_resgood>=need) return;
+             PUCHAR v=(PUCHAR)MmAllocateContiguousMemory(sz[k],hi); if(!v) break;
+             ULONG pfn=MmGetPhysicalAddress(v).LowPart>>12, n=sz[k]>>12;
+             g_res[g_nres].va=v; g_res[g_nres].pfn=pfn; g_res[g_nres].n=n; g_nres++; g_respages+=n;
+-            if(pfn>=limit) g_resgood+=n; else if(pfn+n<=limit) below+=n; else { below+=limit-pfn; g_resgood+=pfn+n-limit; }
++            if(pfn<limit) below+=(pfn+n<limit?pfn+n:limit)-pfn;
++            g_resgood+=res_count(pfn,n,limit);
++        }
++    while(g_nlk<MAXLK && g_nres<MAXRES){                       /* paged pool, locked: the least and a little */
++        ULONG need=ram_below(limit)+RES_MIN+0x80; need = need>below ? need-below : 0;
++        if(g_resgood>=need) return;
++        PUCHAR v=(PUCHAR)ExAllocatePool(PagedPool,0x10000); if(!v) break;
++        for(ULONG i=0;i<0x10000;i+=0x1000) v[i]=0;             /* resident before the lock */
++        PMDL m=IoAllocateMdl(v,0x10000,FALSE,FALSE,NULL); if(!m){ ExFreePool(v); break; }
++        MmProbeAndLockPages(m,KernelMode,IoModifyAccess);
++        g_lk[g_nlk].va=v; g_lk[g_nlk].mdl=m; g_nlk++;
++        ULONG *pf=(ULONG*)(m+1);
++        for(int j=0;j<16 && g_nres<MAXRES;j++){
++            ULONG pfn=pf[j];
++            if(g_nres && !g_res[g_nres-1].va && g_res[g_nres-1].pfn+g_res[g_nres-1].n==pfn) g_res[g_nres-1].n++;
++            else if(g_nres && !g_res[g_nres-1].va && g_res[g_nres-1].pfn==pfn+1){ g_res[g_nres-1].pfn--; g_res[g_nres-1].n++; }
++            else { g_res[g_nres].va=NULL; g_res[g_nres].pfn=pfn; g_res[g_nres].n=1; g_nres++; }
++            g_respages++;
++            if(pfn<limit) below++;
++            g_resgood+=res_good(pfn,limit);
+         }
++    }
+ }
+ static int reserve_enough(ULONG limit){
+     ULONG below=0;
+     for(int i=0;i<g_nres;i++){ ULONG a=g_res[i].pfn, b=a+g_res[i].n; if(a<limit) below+=(b<limit?b:limit)-a; }
+-    ULONG need=ram_below(limit)+0x200;
++    ULONG need=ram_below(limit)+RES_MIN;
+     return g_resgood + below >= need;
+ }
+ 
+@@ -264,6 +309,27 @@
+     while(lo<hi){ ULONG m=(lo+hi)/2; if(fs<g_run[m].file) hi=m; else if(fs>=g_run[m].file+g_run[m].n) lo=m+1; else return g_run[m].lba+(fs-g_run[m].file); }
+     return 0xFFFFFFFF;
+ }
++/* The file system writes the file's directory entry (its size) and the FAT now:
++   the image is written past it with the machine stopped, and an entry left in
++   its cache said the file was empty (NT 3.51's FASTFAT at the first hibernation:
++   RLDR found no image, and CHKDSK made the clusters FOUND.000\FILE0000.CHK).
++   NT 3.x exports no ZwFlushBuffersFile: the IRP as NtFlushBuffersFile sends it. */
++/* the DDK's IoCallDriver / ObDereferenceObject are the fastcall Iof / Obf ones,
++   which NT 3.1 does not export */
++NTSTATUS NTAPI wps3_call(PDEVICE_OBJECT, PIRP) __asm__("_IoCallDriver@8");
++VOID NTAPI wps3_deref(PVOID) __asm__("_ObDereferenceObject@4");
++static void flush_file(HANDLE h){
++    PFILE_OBJECT fo;
++    if(!NT_SUCCESS(ObReferenceObjectByHandle(h,0,NULL,KernelMode,(PVOID*)&fo,NULL))) return;
++    PDEVICE_OBJECT d=IoGetRelatedDeviceObject(fo);
++    KEVENT ev; IO_STATUS_BLOCK io; KeInitializeEvent(&ev,NotificationEvent,FALSE);
++    PIRP irp=IoBuildSynchronousFsdRequest(IRP_MJ_FLUSH_BUFFERS,d,NULL,0,NULL,&ev,&io);
++    if(irp){
++        IoGetNextIrpStackLocation(irp)->FileObject=fo;
++        if(wps3_call(d,irp)==STATUS_PENDING) KeWaitForSingleObject(&ev,Executive,KernelMode,FALSE,NULL);
++    }
++    wps3_deref(fo);
++}
+ static int make_file(void){
+     ULONG n=0; while(g_part[n]){ g_file[n]=g_part[n]; n++; }
+     memcpy(g_file+n,L"\\hiberfil.sys",28);
+@@ -282,6 +348,7 @@
+         r=rw_at(h,1,(ULONGLONG)s*512,b,k*512);
+         s+=k;
+     }
++    if(!r) flush_file(h);
+     ExFreePool(b); ZwClose(h);
+     return r;
+ }
+@@ -466,6 +533,7 @@
+         if(b){ efi=!memcmp(b,"RLDR-EFI",8); MmUnmapIoSpace(b,8); }
+         ULONG limit=efi?0x7000:0x400;
+         reserve_free(limit);
++        HDBG('r',g_nres); HDBG('l',g_nlk); HDBG('g',g_resgood); HDBG('p',g_respages); HDBG('b',ram_below(limit));
+         if(!reserve_enough(limit)){ done(); detail(res,"not enough free memory for RLDR to resume the image (close programs)"); return WPS3_E_MEMORY; }
+         if(subtract_free()){ done(); detail(res,"the free memory is too scattered"); return WPS3_E_MEMORY; }
+     }
+
+
+7. How PSE36NT works with WPSLP3 (no change needed; please keep it working)
+--------------------------------------------------------------------------
+NT 3.x / 4.0 have no power management, and the memory above 4 GB (PSE36NT's disk X:, with
+paging files) is not in WPSLP3's image. PSE36NT 1.0 therefore:
+- opens \Device\WpSleep3 (IoGetDeviceObjectPointer) every 5 s until it exists, keeps that
+  file object, and replaces WPSLP3's DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] with
+  its own routine (the old one is called for everything else);
+- for WPS3_IOCTL_SLEEP (0x002224C4) with abi 1 and action WPS3_HIBERNATE (3), input >= 12
+  bytes, output >= 120 bytes, it first saves X: to its own files; if it cannot, it completes
+  the IRP itself with STATUS_SUCCESS and a WPS3_RESULT {abi 1, status WPS3_E_FILE, detail
+  "PSE36NT: <reason>"} (WINPOWER showed "\hiberfil.sys could not be prepared. PSE36NT: not
+  enough free space for the save files (needed 271 MB)");
+- otherwise it calls WPSLP3's routine and, after it returns (resumed, or not switched off),
+  looks at its own token on X: to know whether the memory above 4 GB was kept.
+It relies on: the device name, the IOCTL code, the WPS3_SLEEP / WPS3_RESULT layouts of WPS3.H
+(ABI 1), and on WPSLP3 completing the IRP synchronously, in the caller's thread, after the
+wake. If a later WPSLP3 changes any of these, or offers a notification of its own before
+the image is written (a callback object, or a registered list of drivers), PSE36NT can use
+that instead.
+
+
+8. Found, not changed
+---------------------
+- Windows 2000 SP4, stand-by (S3) under QEMU 8.2.2 with SeaBIOS: the machine did not come
+  back after the wake. It did the same with PSE36NT disabled, so it is not PSE36NT. After
+  the wake the local APIC was in its reset state (LVT0 masked, the APIC software-disabled
+  in the spurious vector register) while 2000's uniprocessor HAL takes the PIC's interrupts
+  through it, so no interrupt arrived any more. The same test with a CPU without a local
+  APIC (QEMU -cpu ...,-apic) woke normally: a 1300 MB memory test across it, 82 passes,
+  0 bad pages. Real firmware restores the APIC's virtual-wire setting on a wake, so this is
+  most likely SeaBIOS. If you want WINPOWER to cover such firmware, WPSLPDRV could restore
+  LVT0 / LVT1 / the spurious vector register after a wake the way WPSLP3 now does (1.).
+- NT 3.51: under QEMU TCG the image here stopped after the kernel's banner with RLDR and with
+  Microsoft's loader alike. It starts with QEMU's -icount shift=auto,sleep=off (a timing
+  question of QEMU, not of NT or WINPOWER).
+- NT 4.0 restarted from Windows (warm reset) under QEMU TCG once hung in the HAL's stall
+  calibration waiting for the RTC interrupt; a cold start was fine. Probably QEMU (stale
+  translations after a guest reset, seen before); not traced.
+- WPSLP3's own first hibernation in a start writes and scans \hiberfil.sys; on a 2 GB C: in
+  QEMU this took minutes. Real disks are much faster.
+- RLDR 1.1 resumed WPSLP3's images on NT 3.1, NT 3.50, NT 3.51 and NT 4.0 with 64 GB of RAM
+  installed (the memory above 4 GB is not in the image; PSE36NT restores it itself). Apart
+  from 6. no problem was seen. RLDR could say in its message how many pages it is short.

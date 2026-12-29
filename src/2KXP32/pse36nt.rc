@@ -1,0 +1,27 @@
+#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEOS VOS_NT
+ FILETYPE VFT_DRV
+ FILESUBTYPE VFT2_DRV_SYSTEM
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "ages2001\0"
+      VALUE "FileDescription", "PSE36NT: RAM above 4 GB as disk X: with paging files (PSE-36), Windows 2000 / XP\0"
+      VALUE "FileVersion", "1.0\0"
+      VALUE "InternalName", "pse36nt.sys\0"
+      VALUE "LegalCopyright", "GPL-2.0 (C) 2026 ages2001\0"
+      VALUE "OriginalFilename", "pse36nt.sys\0"
+      VALUE "ProductName", "PSE36NT\0"
+      VALUE "ProductVersion", "1.0\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

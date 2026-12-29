@@ -1,0 +1,11 @@
+IoReportDetectedDevice@32
+IoAttachDeviceToDeviceStack@8
+IoDetachDevice@4
+IoDeleteDevice@4
+PoStartNextPowerIrp@4
+PoCallDriver@8
+ZwSetInformationFile@20
+ZwFsControlFile@40
+IoGetAttachedDeviceReference@4
+MmGetSystemRoutineAddress@4
+ExQueueWorkItem@8

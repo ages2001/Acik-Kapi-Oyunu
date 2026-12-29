@@ -1,0 +1,21 @@
+REGEDIT4
+
+; PSE36NT 1.0 - service entry for PSE36NT.SYS, for installing by hand (PSE36SET.EXE does all
+; of this). Copy PSE36NT.SYS to %SystemRoot%\system32\drivers first. On NT 3.1 - 4.0
+; the FAT32 disk X: needs FATWIN: run FATINST.EXE from this folder too.
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\PSE36NT]
+"Type"=dword:00000001
+"Start"=dword:00000001
+"ErrorControl"=dword:00000001
+"ImagePath"=hex(2):53,00,79,00,73,00,74,00,65,00,6d,00,33,00,32,00,5c,00,64,00,72,00,69,00,76,00,65,00,72,00,73,00,5c,00,50,00,53,00,45,00,33,00,36,00,4e,00,54,00,2e,00,53,00,59,00,53,00,00,00
+
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\PSE36NT\Parameters]
+; optional, see README.md:
+;"SingleVolume"=dword:00000001
+;"PagingFiles"=dword:00000001
+;"DriveLetter"=dword:00000058
+;"BaseMB"=dword:00001000
+;"SizeMB"=dword:00001000
+; only with "SingleVolume"=dword:00000000 (FAT16 disks R:, S:, ...):
+;"DiskSizeMB"=dword:000007ff
+;"MaxDisks"=dword:00000008
