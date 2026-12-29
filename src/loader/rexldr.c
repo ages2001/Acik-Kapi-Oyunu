@@ -3945,7 +3945,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     const char *args;
     rex_ini *ini = NULL;
     int force_core = 1, auto_redir = 1, uni_redir = -1;    /* defaults as in PROFILE-FORMAT.md */
-    int inplace = 0, nested, msi = 0;
+    int inplace = 0, nested, msi = 0, store;
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
@@ -4256,13 +4256,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 shell_ready:
+    store = 0;
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where
          * there is one, else ReactOS's in MSI\ through RetroExtender
          * (measured on NT 3.1: a Visual C++ runtime package installed) */
         static char margs[2048];
         int n = lstrlenA(target), patch = n > 4 && !lstrcmpiA(target + n - 4, ".msp");
-        if (n > 4 && (patch || !lstrcmpiA(target + n - 4, ".msi"))) {
+        /* the FAT disks of Windows NT 3.1 have three letters of a name's ending: X.MSI can be an .msix or .msixbundle, which is a ZIP file */
+        if (n > 4 && !lstrcmpiA(target + n - 4, ".msi")) { HANDLE z = CreateFileA(target, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); char h[4]; DWORD g = 0; if (z != INVALID_HANDLE_VALUE) { if (ReadFile(z, h, 4, &g, NULL) && g == 4 && h[0] == 'P' && h[1] == 'K' && h[2] == 3 && h[3] == 4) store = 1; CloseHandle(z); } }
+        if (n > 4 && !store && (patch || !lstrcmpiA(target + n - 4, ".msi"))) {
             char sys[MAX_PATH];
             if ((int)(lstrlenA(target) + lstrlenA(args)) + 16 > (int)sizeof margs) die("The command line is too long.");
             wsprintfA(margs, "%s \"%s\"%s%s", patch ? "/p" : "/i", target, *args ? " " : "", args);
@@ -4294,7 +4297,7 @@ shell_ready:
         }
     }
     {   /* a package of today's Windows (rexpkg.c), or its manifest in a folder that is unpacked already */
-        static const char *const px[] = { ".appx", ".msix", ".appxbundle", ".msixbundle", ".eappx", ".emsix", ".eappxbundle", ".emsixbundle", ".app", ".msb" }; const char *b = rex_basename(target), *e = strrchr(b, '.'); int i, pk = 0;
+        static const char *const px[] = { ".appx", ".msix", ".appxbundle", ".msixbundle", ".eappx", ".emsix", ".eappxbundle", ".emsixbundle", ".app", ".msb" }; const char *b = rex_basename(target), *e = strrchr(b, '.'); int i, pk = store;
         for (i = 0; e && i < 10; i++) if (!lstrcmpiA(e, px[i])) pk = 1;
         if (e && !pk && (!lstrcmpiA(b, "AppxManifest.xml") || !lstrcmpiA(b, "APPXMA~1.XML") || !lstrcmpiA(b, "REXAPPX.XML"))) pk = 2;
         if (pk) {

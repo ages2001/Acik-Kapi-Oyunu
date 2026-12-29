@@ -457,6 +457,7 @@ int xe_measure(XE *e, float aw, float ah)
     if (e->type == ET_PRESENT && !e->kid && !e->tpl) retake(e);
     thick(e, "Margin", m); iw = fw ? (float)w : aw >= INF ? INF : MAXF(aw - m[0] - m[2], 0); ih = fh ? (float)h : ah >= INF ? INF : MAXF(ah - m[1] - m[3], 0);
     if (num(c) && c < 1e29 && iw > c) iw = (float)c; if (num(d) && d < 1e29 && ih > d) ih = (float)d; if (iw < a) iw = (float)a; if (ih < b) ih = (float)b;
+    if (e->tpl && wo_is(e->o, WUC "TwoPaneView")) xt_panes(e, iw, ih);
     if (xe_custom(e, 0, iw, ih, &x, &y)) { e->uw = x; e->uh = y; } else wants(e, iw, ih);
     x = fw ? (float)w : e->uw; y = fh ? (float)h : e->uh; if (num(c) && c < 1e29 && x > c) x = (float)c; if (num(d) && d < 1e29 && y > d) y = (float)d; if (x < a) x = (float)a; if (y < b) y = (float)b;
     e->dw = MAXF(x + m[0] + m[2], 0); e->dh = MAXF(y + m[1] + m[3], 0); if (e->dw > aw) e->dw = aw; if (e->dh > ah) e->dh = ah;
