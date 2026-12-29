@@ -4986,6 +4986,17 @@ static void datamod(HMODULE m, LPCWSTR w, LPCSTR a, DWORD f)
     if (p) p(m, w);
     SetLastError(e);
 }
+/* While a process ends, NT's LoadLibrary hands out the DLLs that are still there and its FreeLibrary does nothing.  Windows
+ * 98 has run a DLL's "the process ends" code and starts the DLL once more when somebody asks for it by its name after
+ * that, with what it left behind (OLEAUT32.DLL, asked for by a C++ destructor in Firefox's XUL.DLL: "This program has
+ * performed an illegal operation" after its set-up; probe oaload.c).  The exit code says that the end has begun. */
+static int ending9x(void)
+{
+    DWORD c = STILL_ACTIVE;
+    return (GetVersion() & 0x80000000UL) && GetExitCodeProcess(GetCurrentProcess(), &c) && c != STILL_ACTIVE;
+}
+HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n);
+HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n);
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
@@ -4993,6 +5004,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
+    if (!(f & 0x62) && ending9x() && (m = rexc_GetModuleHandleA(name)) != NULL) { SetLastError(e); return m; }
     o = em_on(); want = name;
     if (rel_name(name, rn)) name = rn;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
@@ -5006,6 +5018,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
+    if (!(f & 0x62) && ending9x() && (m = rexc_GetModuleHandleW(name)) != NULL) { SetLastError(e); return m; }
     for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
     an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
     o = em_on();
@@ -5347,7 +5360,7 @@ static void detach_first(HMODULE m)
     (void)m;
 #endif
 }
-BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = TRUE; if (!data_free(m)) { m = shadow_real(m); detach_first(m); r = FreeLibrary(m); } if (r) dlls_changed(); return r; }
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = TRUE; if (!data_free(m) && !ending9x()) { m = shadow_real(m); detach_first(m); r = FreeLibrary(m); } if (r) dlls_changed(); return r; }
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
