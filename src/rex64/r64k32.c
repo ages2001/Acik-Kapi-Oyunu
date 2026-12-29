@@ -155,7 +155,7 @@ SYS(GlobalMemoryStatusEx)                                       /* 64 bytes in b
     typedef BOOL (WINAPI *G)(void*); G g = (G)k32("GlobalMemoryStatusEx"); u8 *d = PA(u8, 0); MEMORYSTATUS m;
     if (*(u32*)d != 64) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
     if (g) { RET(g(d)); return; }
-    m.dwLength = sizeof m; GlobalMemoryStatus(&m); *(u32*)(d + 4) = m.dwMemoryLoad; *(u64*)(d + 8) = m.dwTotalPhys; *(u64*)(d + 16) = m.dwAvailPhys; *(u64*)(d + 24) = m.dwTotalPageFile; *(u64*)(d + 32) = m.dwAvailPageFile; *(u64*)(d + 40) = m.dwTotalVirtual; *(u64*)(d + 48) = m.dwAvailVirtual; *(u64*)(d + 56) = 0; RET(1);
+    m.dwLength = sizeof m; GlobalMemoryStatus(&m); if (!m.dwMemoryLoad && m.dwTotalPhys >= 100 && m.dwAvailPhys <= m.dwTotalPhys) m.dwMemoryLoad = (m.dwTotalPhys - m.dwAvailPhys) / (m.dwTotalPhys / 100); *(u32*)(d + 4) = m.dwMemoryLoad; *(u64*)(d + 8) = m.dwTotalPhys; *(u64*)(d + 16) = m.dwAvailPhys; *(u64*)(d + 24) = m.dwTotalPageFile; *(u64*)(d + 32) = m.dwAvailPageFile; *(u64*)(d + 40) = m.dwTotalVirtual; *(u64*)(d + 48) = m.dwAvailVirtual; *(u64*)(d + 56) = 0; RET(1);
 }
 static void sysinfo(CPU *c)
 {
