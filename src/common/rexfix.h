@@ -42,6 +42,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
     { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
+    { "NtOpenSymbolicLinkObject", FX_OLDNT }, { "NtQuerySymbolicLinkObject", FX_OLDNT }, { "ZwOpenSymbolicLinkObject", FX_OLDNT }, { "ZwQuerySymbolicLinkObject", FX_OLDNT },      /* \\Device\\Harddisk0\\Partition0 is no link (shimapi206.c) */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "RtlNtStatusToDosError", FX_ALLNT },                    /* a Windows error kept as a status (shimapi11.c) */
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
