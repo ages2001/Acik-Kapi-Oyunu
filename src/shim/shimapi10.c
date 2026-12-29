@@ -429,12 +429,7 @@ REXAPI BOOL WINAPI rex_GlobalMemoryStatusEx(RX10_MSEX *m)
     if (!m || m->dwLength != sizeof *m) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     s.dwLength = sizeof s;
     GlobalMemoryStatus(&s);
-<<<<<<< HEAD
-    m->dwMemoryLoad = s.dwMemoryLoad;
-    if (!s.dwMemoryLoad && s.dwTotalPhys >= 100 && s.dwAvailPhys <= s.dwTotalPhys) m->dwMemoryLoad = (s.dwTotalPhys - s.dwAvailPhys) / (s.dwTotalPhys / 100);        /* NT 3.1 says 0 always */
-=======
     m->dwMemoryLoad = load10(&s);
->>>>>>> wk-usb
     m->ullTotalPhys = s.dwTotalPhys; m->ullAvailPhys = s.dwAvailPhys;
     m->ullTotalPageFile = s.dwTotalPageFile; m->ullAvailPageFile = s.dwAvailPageFile;
     m->ullTotalVirtual = s.dwTotalVirtual; m->ullAvailVirtual = s.dwAvailVirtual;

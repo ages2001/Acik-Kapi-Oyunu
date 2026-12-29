@@ -1517,7 +1517,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     }
 
     if (patchone[0]) pages = 0;
-    if (pages) {                                      /* there already?  the folder it was put in, or would be put in */
+    if (pages || (!patchone[0] && !instdir[0])) {     /* there already?  the folder it was put in, or would be put in (without pages: put over it) */
         char d[MAX_PATH], t[96]; int r; HKEY k; DWORD cb = sizeof d, ty = 0;
         rex_strlcpy(d, instdir, MAX_PATH);
         if (!d[0]) {
@@ -1530,9 +1530,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (!d[0]) was_put(appId, d);
         if (!d[0]) { GetWindowsDirectoryA(d, MAX_PATH); wsprintfA(d + 3, "REXAPPS\\%s", appId); }
         wsprintfA(t, "%.70s - Setup", name);
-        r = GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
+        r = pages && GetFileAttributesA(d) != 0xFFFFFFFFUL && wiz_open(t) ? pg_there(d, name) : 1;
         if (r != 1) { wiz_close(); rex_ini_free(pkg); return r ? 0 : 8; }
-        {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH); if (GetFileAttributesA(lg) != 0xFFFFFFFFUL) { there = wiz.w != NULL; if (!instdir[0]) rex_strlcpy(instdir, d, MAX_PATH); } }
+        {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH); if (GetFileAttributesA(lg) != 0xFFFFFFFFUL) { there = pages && wiz.w != NULL; if (!instdir[0]) rex_strlcpy(instdir, d, MAX_PATH); } }
     }
 again:
     if (pages && !pg_first(srcdir, name, ver, back | there)) { wiz_close(); rex_ini_free(pkg); return 8; }
