@@ -11,7 +11,7 @@
 
 static void *ws(const char *n)                                  /* WS2_32, RetroExtender's network layer, WSOCK32, REXSHIM: as for all calls (r64thk.c) */
 {
-    static HMODULE h[4]; static int t; int i; void *p = 0; if (!t) { char b[MAX_PATH]; UINT m = SetErrorMode(1); h[0] = LoadLibraryA("WS2_32.DLL"); fmt(b, MAX_PATH, "%sREXNET.DLL", r64_rex); h[1] = LoadLibraryA(b); h[2] = LoadLibraryA("WSOCK32.DLL"); fmt(b, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h[3] = LoadLibraryA(b); SetErrorMode(m); t = 1; }
+    static HMODULE h[4]; static int t; int i; void *p = 0; if (!t) { h[0] = r64_lib("WS2_32.DLL"); h[1] = r64_rexlib("REXNET.DLL"); h[2] = r64_lib("WSOCK32.DLL"); h[3] = r64_shim(); t = 1; }
     for (i = 0; i < 4 && !p; i++) if (h[i]) p = (void*)GetProcAddress(h[i], n); if (!p) trace("WS2_32.DLL!%s: not there", n); return p;
 }
 #define FN(var, name, ret, ...) ret (WINAPI *var)(__VA_ARGS__) = ws(name)
@@ -87,7 +87,7 @@ static void *ext(int i, u32 s)                                  /* the 32-bit fu
 {
     static void *f[5]; FN(io, "WSAIoctl", int, u32, u32, const void*, u32, void*, u32, void*, void*, void*); u32 n; void *p = 0;
     if (f[i]) return f[i]; if (io && !io(s, 0xC8000006u, exts[i].g, 16, &p, 4, &n, 0, 0) && p) return f[i] = p;
-    if (i < 3) { HMODULE h = LoadLibraryA("MSWSOCK.DLL"); p = h ? (void*)GetProcAddress(h, exts[i].name) : 0; if (!p) p = ws(exts[i].name); if (p) f[i] = p; }
+    if (i < 3) { HMODULE h = r64_lib("MSWSOCK.DLL"); p = h ? (void*)GetProcAddress(h, exts[i].name) : 0; if (!p) p = ws(exts[i].name); if (p) f[i] = p; }
     return p;
 }
 #define EXT(i, sock, ret, ...) ret (WINAPI *f)(__VA_ARGS__) = ext(i, sock); if (!f) { LE(E_NOSUP); RET(0); return; }
