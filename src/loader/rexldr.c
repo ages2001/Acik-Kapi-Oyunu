@@ -2094,12 +2094,15 @@ static int g_asked;                    /* the number asked_mode found in the fil
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
-    int nt4 = 0;
+    int nt4 = 0, osv = 0;
     rex_dirname(exe, d, MAX_PATH); rex_path_join(d, "_REX", o, MAX_PATH); rex_path_join(o, rex_basename(exe), d, MAX_PATH);
     h = CreateFileA(GetFileAttributesA(d) != 0xFFFFFFFF ? d : exe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (h != INVALID_HANDLE_VALUE) {
         if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && (pe = *(DWORD *)(b + 0x3C)) + 76 < n && *(DWORD *)(b + pe) == 0x4550)
+        {
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
+            osv = *(WORD *)(b + pe + 64) * 100 + *(WORD *)(b + pe + 66);
+        }
         { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
         if (v < 1000 && burn_ten(h)) { v = 1000; ldr_trace("REXLDR: a WiX bundle for Windows 10", exe, 0, 0); }
         { int w = v < 1000 ? beside_asks(exe) : 0; if (w > v && w >= 602) { v = w; ldr_trace("REXLDR: what this set-up installs asks for Windows", exe, (DWORD)w, 0); } }
@@ -2107,6 +2110,7 @@ static const char *asked_mode(const char *exe)
         CloseHandle(h);
     }
     g_asked = nt4 ? 0 : v;
+    if (osv && !rex_stricmp(rex_basename(exe), "EXPLORER.EXE") && osv < 601) return osv >= 600 ? "VISTA" : osv >= 501 ? "WINXP" : osv >= 500 ? "WIN2K" : "NT40";        /* (Windows' own shell: it belongs to one Windows) */
     if (nt4 == 1) { ldr_trace("REXLDR: made for Windows NT 4.0 only, by its own words", exe, 0, 0); return "NT40"; }
     if (nt4) {
         DWORD w = GetVersion();
@@ -2116,7 +2120,7 @@ static const char *asked_mode(const char *exe)
     return v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7";
 }
 /* 1: a mode for a program of an older time than Windows 7, which its starter's Windows 7 does not take the place of */
-static int before_seven(const char *am) { return !lstrcmpA(am, "NT40") || !lstrcmpA(am, "default"); }
+static int before_seven(const char *am) { return !lstrcmpA(am, "NT40") || !lstrcmpA(am, "default") || !lstrcmpA(am, "WIN2K") || !lstrcmpA(am, "WINXP") || !lstrcmpA(am, "VISTA"); }
 /* the version a mode stands for: 1000 = Windows 10.  "default" is the system-wide mode; without one, and for "none", it is this Windows */
 static int mode_no(const char *mode)
 {
@@ -4196,6 +4200,7 @@ static void rex64_driver(const char *instdir, const char *verb)
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     ldr_trace("REXLDR: the driver for x64 programs (0: ready, 1: the processor has no long mode, 2: not in place)", verb, code, 0);
 }
+#include "rexexpl.h"
 
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
@@ -4718,6 +4723,7 @@ launch:
         }
     }
     if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
+    if (!nested) explorer_set(self, instdir, target, targdir);
     rexg_end();
     if (!nested) {
         int simd = rex_simd_start();

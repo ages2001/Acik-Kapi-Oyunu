@@ -57,6 +57,15 @@ static int cl_skip(const char *n)                            /* called all the t
     for (i = 0; k[i]; i++) if (!lstrcmpA(n, k[i])) return 1;
     return n[0] == '?';
 }
+static const char *cl_exp(const BYTE *b, DWORD at)            /* the name a DLL exports this address under */
+{
+    const IMAGE_NT_HEADERS32 *nt; const IMAGE_EXPORT_DIRECTORY *e; const DWORD *f, *n; const WORD *o; DWORD i;
+    if (IsBadReadPtr(b, 0x40) || *(const WORD *)b != 0x5A4D) return NULL;
+    nt = (const IMAGE_NT_HEADERS32 *)(b + ((const IMAGE_DOS_HEADER *)b)->e_lfanew); if (!nt->OptionalHeader.DataDirectory[0].VirtualAddress) return NULL;
+    e = (const IMAGE_EXPORT_DIRECTORY *)(b + nt->OptionalHeader.DataDirectory[0].VirtualAddress); f = (const DWORD *)(b + (DWORD)e->AddressOfFunctions); n = (const DWORD *)(b + (DWORD)e->AddressOfNames); o = (const WORD *)(b + (DWORD)e->AddressOfNameOrdinals);
+    for (i = 0; i < e->NumberOfNames; i++) if (f[o[i]] == at - (DWORD)b) return (const char *)(b + n[i]);
+    return NULL;
+}
 static void cl_hook(HMODULE m)
 {
     BYTE *b = (BYTE *)m; IMAGE_NT_HEADERS32 *nt = (IMAGE_NT_HEADERS32 *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); IMAGE_IMPORT_DESCRIPTOR *d; DWORD rva = nt->OptionalHeader.DataDirectory[1].VirtualAddress, n0 = (DWORD)g_nclh;
@@ -68,6 +77,7 @@ static void cl_hook(HMODULE m)
             if (g_nclh >= CL_MAX) return; if (fn && cl_skip(fn)) continue;
             if (!VirtualQuery((void *)*at, &mb, sizeof mb) || mb.State != MEM_COMMIT || !(mb.Protect & 0xF0)) continue;       /* (a variable) */
             h = &g_clh[g_nclh]; h->dll = (const char *)(b + d->Name); h->fn = fn; h->ord = names ? *nm & 0xFFFF : 0; h->real = (FARPROC)*at;
+            if (mb.AllocationBase != (void *)GetModuleHandleA(h->dll) && (fn = cl_exp((const BYTE *)mb.AllocationBase, *at)) != NULL) { h->fn = fn; h->dll = ""; if (cl_skip(fn)) continue; }      /* (REXCORE put another function there) */
             c = g_clcode + 64 + g_nclh * 10; c[0] = 0x68; *(DWORD *)(c + 1) = (DWORD)g_nclh; c[5] = 0xE9; *(DWORD *)(c + 6) = (DWORD)(g_clcode - (c + 10));
             if (!VirtualProtect(at, 4, PAGE_EXECUTE_READWRITE, &old)) continue;
             *at = (DWORD)c; g_nclh++;
