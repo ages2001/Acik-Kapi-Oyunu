@@ -25,7 +25,11 @@ Consortium; its initial development was done by ages2001.
 - **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
   updater, and set-ups that start one.
 - Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
-- **The menus of the right mouse button on NT 3.x**: these systems do not know WM_CONTEXTMENU, and programs that wait for it showed
+- **Uninstalling RetroExtender** (NT 3.x): its drivers REXK.SYS and WINSIMD.SYS go as well, and on NT 3.1 it asks whether the FAT
+  driver of Windows comes back in the place of FATWIN. A new installation right after it, without a restart, stays complete.
+- NT 3.1: programs that were installed before FATWIN are found under their long names after it too.
+- COM between two programs on Windows 95 and 98.
+- **The menus of the right mouse button on NT 3.x**: NT 3.1 does not know WM_CONTEXTMENU (3.51 sends it for the mouse only), and programs that wait for it showed
   no menu at all. Windows, dialogs, controls and MDI windows get it now (Shift+F10 too), edit fields have their menu (Undo, Cut,
   Copy, Paste, Delete, Select All), the title bar its system menu.
 - **Pop-up menus on NT 3.1** follow the pointer without a button held down, open their submenus by themselves and take arrows,
