@@ -32,8 +32,9 @@
  *   SHGetDesktopFolder (shimapi12.c), SHBindToObject, SHGetDataFromIDListA /
  *   W, SHGetRealIDL
  *
- * There is no view object (IShellView), no context menu and no data object:
- * E_NOINTERFACE says so.  A system with a shell of its own uses that.
+ * The view object (IShellView), the menus and the data object are Wine's, in
+ * RXSHVIEW.DLL (src/wine/rxshview.c); without that file E_NOINTERFACE says so.
+ * A system with a shell of its own uses that.
  */
 #define REXAPI
 #include <windows.h>
@@ -492,7 +493,34 @@ static HRESULT WINAPI sf_cmp(void *t, LPARAM lp, const BYTE *a, const BYTE *b)
     }
     return RESULT(CB(a) ? 1 : CB(b) ? -1 : 0);
 }
-static HRESULT WINAPI sf_view(void *t, HWND h, const void *iid, void **out) { (void)t; (void)h; (void)iid; if (out) *out = NULL; return E_NOINTERFACE; }
+/* the view, the menus and the data object: RXSHVIEW.DLL (Wine's, src/wine/rxshview.c), loaded when one is asked for */
+static FARPROC view262(const char *name)
+{
+    static HMODULE h; static int tried; DWORD e = GetLastError(); FARPROC f;
+    if (!tried) {
+        typedef HMODULE (WINAPI *ND)(LPCSTR); HMODULE core = GetModuleHandleA("REXCORE.DLL"); ND nd = core ? (ND)GetProcAddress(core, "RexNeedDll") : NULL;
+        if (nd) h = nd("RXSHVIEW.DLL");
+        rexsh_trace("the view of a folder: RXSHVIEW.DLL", name, (DWORD)(ULONG_PTR)h, 0); tried = 1;
+    }
+    f = h ? GetProcAddress(h, name) : NULL; SetLastError(e);
+    return f;
+}
+static int menu262(const void *r)                                       /* IContextMenu, 2 or 3 */
+{
+    static const G262 m[3] = { { 0x000214E4, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, { 0x000214F4, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, { 0xBCFCE0A0, 0xEC17, 0x11D0, { 0x8D, 0x10, 0, 0xA0, 0xC9, 0x0F, 0x27, 0x19 } } };
+    return is(r, &m[0]) || is(r, &m[1]) || is(r, &m[2]);
+}
+static HRESULT WINAPI sf_view(void *t, HWND h, const void *iid, void **out)
+{
+    typedef HRESULT (WINAPI *V)(void *, const void *, void **); typedef HRESULT (WINAPI *B)(void *, BOOL, const void *, void **); FO *f = FROM(t, sf); int m; FARPROC p;
+    static const G262 drop = { 0x00000122, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; (void)h;
+    if (!out) return E_INVALIDARG;
+    *out = NULL;
+    if (!iid || is(iid, &drop)) return E_NOINTERFACE;
+    m = menu262(iid); p = view262(m ? "RexBackgroundMenu" : "RexFolderView");
+    if (!p) return E_NOINTERFACE;
+    return m ? ((B)p)(t, f->kind == F_DESK, iid, out) : ((V)p)(t, iid, out);
+}
 static HRESULT WINAPI sf_attr(void *t, UINT n, const BYTE *const *p, DWORD *fl)
 {
     FO *f = FROM(t, sf); DWORD a, all = 0xFFFFFFFFUL; UINT i; HRESULT hr;
@@ -552,10 +580,16 @@ const void *const v_xw[] = { (const void *)xw_qi, (const void *)xw_ar, (const vo
 const void *const v_xa[] = { (const void *)xa_qi, (const void *)xa_ar, (const void *)xa_rl, (const void *)xa_loc, (const void *)xa_ext };
 static HRESULT WINAPI sf_ui(void *t, HWND h, UINT n, const BYTE *const *p, const void *iid, UINT *res, void **out)
 {
-    FO *f = FROM(t, sf); XI *x; HRESULT hr; (void)h; (void)res;
+    FO *f = FROM(t, sf); XI *x; HRESULT hr; (void)res;
     if (!out) return E_INVALIDARG;
     *out = NULL;
     if (!n || !p || !p[0]) return E_INVALIDARG;
+    {
+        static const G262 data = { 0x0000010E, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+        typedef HRESULT (WINAPI *M)(void *, const BYTE *, UINT, const BYTE *const *, const void *, void **); typedef HRESULT (WINAPI *D)(HWND, const BYTE *, UINT, const BYTE *const *, void **); FARPROC q;
+        if (menu262(iid)) { q = view262("RexItemMenu"); return q ? ((M)q)(t, f->pidl, n, p, iid, out) : E_NOINTERFACE; }
+        if (is(iid, &data)) { q = view262("RexDataObject"); return q ? ((D)q)(h, f->pidl, n, p, out) : E_NOINTERFACE; }
+    }
     if (!is(iid, &I_XIW) && !is(iid, &I_XIA)) return E_NOINTERFACE;
     if (n != 1) return E_INVALIDARG;
     x = (XI *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *x);
