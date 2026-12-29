@@ -333,6 +333,8 @@ void rexpe_set_again(int on) { g_again = on; }
  * nothing but the headers, import tables (delay-load, TLS callbacks),
  * resources and its own section; whoever changes code takes it away. */
 #define REX_MARK 0x31584552UL        /* "REX1" */
+#define REX_MARK2 0x32584552UL       /* "REX2": and no place in it reads the version from the PEB (scan_peb).  A file that has such places, or
+                                      * was prepared before they were looked for (REX1), goes the long way when it is prepared again */
 #define MARK_AT  0x34
 static int g_keeptail;
 void rexpe_set_keeptail(int on) { g_keeptail = on; }
@@ -649,7 +651,28 @@ void rexpe_set_iatrel(int on) { g_iatrel = on; }
 static const char *const *g_dkeep; static int g_ndkeep;
 void rexpe_set_delay_keep(const char *const *names, int n) { g_dkeep = names; g_ndkeep = n; }
 
-typedef struct { u32 rva; int kind; } PEBSITE;     /* kind 0: 64 A1, 1: 64 8B /r */
+/* The version Windows writes into the PEB (0A4h major, 0A8h minor, 0ACh build,
+ * 0B0h platform) is the real one, while a program asks GetVersion and gets what
+ * the compatibility mode says.  Code that reads the PEB for it gets two answers
+ * that do not fit together.  Measured: e3k's Firefox 153.10 brings its own
+ * thread-local storage for Windows before 6.0 (as YY-Thunks has it), found the
+ * index REXCORE had given its xul.dll already, did nothing at the start, and
+ * copied "0 * 4 - 4" bytes at the next thread's: the program was gone without a
+ * word.  Changing the PEB itself is no way, Windows' own DLLs read it.  So a
+ * place that loads the PEB's address and reads one of these fields with its very
+ * next instruction gets REXCORE!RexPebV: a copy of the PEB with the version the
+ * program is told.  On Windows 9x (g_pebfix) every load of the PEB is changed as
+ * before, now also the one by "mov r32, fs:[18h]; mov r32, [r32+30h]". */
+static int peb_verfield(const u8 *p, u32 len, u32 k, u8 r)
+{
+    if (k < len && p[k] == 0x66) k++;
+    if (k + 1 < len && p[k] == 0x0F && p[k+1] == 0xB7) k += 2;                                    /* movzx */
+    else if (k < len && (p[k] == 0x83 || p[k] == 0x81 || p[k] == 0x8B || p[k] == 0x3B || p[k] == 0x39 || p[k] == 0xFF)) k++;     /* cmp, mov, push */
+    else return 0;
+    return k + 5 <= len && (p[k] & 0xC7) == (0x80 | r) && !p[k+2] && !p[k+3] && !p[k+4] &&
+           (p[k+1] == 0xA4 || p[k+1] == 0xA8 || p[k+1] == 0xAC || p[k+1] == 0xB0);
+}
+typedef struct { u32 rva; int kind; } PEBSITE;     /* bit 0: 64 8B /r, else 64 A1; bit 1: by way of fs:[18h], 3 bytes more */
 
 static int scan_peb(PEV *v, PEBSITE *out, int cap)
 {
@@ -663,13 +686,19 @@ static int scan_peb(PEV *v, PEBSITE *out, int cap)
         len = sh->SizeOfRawData;
         if (sh->VirtualSize && sh->VirtualSize < len) len = sh->VirtualSize;
         for (k = 0; k + 7 <= len && n < cap; k++) {
+            u32 l; u8 r; int two = 0;
             if (p[k] != 0x64) continue;
-            if (p[k+1] == 0xA1 && p[k+2] == 0x30 && !p[k+3] && !p[k+4] && !p[k+5]) {
-                out[n].rva = sh->VirtualAddress + k; out[n].kind = 0; n++; k += 5;
-            } else if (p[k+1] == 0x8B && (p[k+2] & 0xC7) == 0x05 &&
-                       p[k+3] == 0x30 && !p[k+4] && !p[k+5] && !p[k+6]) {
-                out[n].rva = sh->VirtualAddress + k; out[n].kind = 1; n++; k += 6;
-            }
+            if (p[k+1] == 0xA1) { l = 6; r = 0; }
+            else if (p[k+1] == 0x8B && (p[k+2] & 0xC7) == 0x05) { l = 7; r = (u8)((p[k+2] >> 3) & 7); }
+            else continue;
+            if (p[k+l-3] || p[k+l-2] || p[k+l-1]) continue;
+            if (p[k+l-4] == 0x18) {
+                if (r == 4 || k + l + 3 > len || p[k+l] != 0x8B || p[k+l+1] != (u8)(0x40 | (r << 3) | r) || p[k+l+2] != 0x30) continue;
+                two = 1;
+            } else if (p[k+l-4] != 0x30) continue;
+            if (!g_pebfix && (r == 4 || !peb_verfield(p, len, k + l + (two ? 3 : 0), r))) continue;
+            out[n].rva = sh->VirtualAddress + k; out[n].kind = (l == 7) | (two << 1); n++;
+            k += l + (two ? 3 : 0) - 1;
         }
     }
     return n;
@@ -738,6 +767,7 @@ static int scan_teb(PEV *v, TEBSITE *out, int cap)
             else if (p[k+1] == 0x8B && (p[k+2] & 0xC7) == 0x05) { l = 7; r = (u8)((p[k+2] >> 3) & 7); }
             else continue;
             if (p[k+l-4] != 0x18 || p[k+l-3] || p[k+l-2] || p[k+l-1] || r == 4) continue;
+            if (p[k+l] == 0x8B && p[k+l+1] == (u8)(0x40 | (r << 3) | r) && p[k+l+2] == 0x30) continue;      /* scan_peb's */
             end = k + l + 20; if (end + 5 > len) end = len - 5;
             for (q = k + l + 1; q <= end; q++) {                  /* a ModRM byte [r + disp32] with one of the two */
                 if ((p[q] & 0xC7) != (0x80 | r) || p[q+2] != 0x0F || p[q+3] || p[q+4]) continue;
@@ -1296,11 +1326,13 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
             if (pre[r][0] && ieq((const char *)(v.base + dn), pre[r][0])) preskip[r] = 1;
     }
     for (r0 = 0; r0 < npre; r0++) if (!preskip[r0]) npreuse++;
-    if (g_pebfix && !v.is64) {
+    if (!v.is64 && !v.lf) {                  /* (lf: prepared again, the sections are not in memory, and REX2 says there is none) */
         pebs = (PEBSITE *)calloc(8192, sizeof *pebs);
         if (pebs) npeb = scan_peb(&v, pebs, 8192);
+        if (npeb) npreuse++;                 /* its own REXCORE!RexPeb (or RexPebV) slot */
+    }
+    if (g_pebfix && !v.is64) {
         fix_tebdealloc(&v);
-        if (npeb) npreuse++;                 /* its own REXCORE!RexPeb slot */
         tebs = g_iatrel ? NULL : (TEBSITE *)calloc(8192, sizeof *tebs);
         if (tebs) nteb = scan_teb(&v, tebs, 8192);
         if (nteb) npreuse++;                 /* its own REXCORE!RexTeb slot */
@@ -1601,7 +1633,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         rva_pebslot[0] = CUR; blob_put(&bl, "REXCORE.DLL", 12);
         blob_align(&bl, 2);
         { u32 hn = CUR; u16 h = 0; u32 a, z = 0;
-          blob_put(&bl, &h, 2); blob_put(&bl, "RexPeb", 7);
+          blob_put(&bl, &h, 2); blob_put(&bl, g_pebfix ? "RexPeb" : "RexPebV", g_pebfix ? 7 : 8);
           blob_align(&bl, 4);
           a = hn;
           rva_pebslot[1] = CUR; blob_put(&bl, &a, 4); blob_put(&bl, &z, 4);
@@ -1610,8 +1642,8 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
         { int q; u32 ib = *(u32 *)(v.opt + 28), absa = ib + rva_pebslot[2];
           for (q = 0; q < npeb; q++) {
               u8 *c = v.base + rva2off(&v, pebs[q].rva);
-              if (pebs[q].kind == 0) { c[0] = 0xA1; memcpy(c + 1, &absa, 4); c[5] = 0x90; }
-              else { c[0] = 0x8B; c[1] = c[2]; memcpy(c + 2, &absa, 4); c[6] = 0x90; }
+              if (!(pebs[q].kind & 1)) { c[0] = 0xA1; memcpy(c + 1, &absa, 4); c[5] = 0x90; if (pebs[q].kind & 2) memset(c + 6, 0x90, 3); }
+              else { c[0] = 0x8B; c[1] = c[2]; memcpy(c + 2, &absa, 4); c[6] = 0x90; if (pebs[q].kind & 2) memset(c + 7, 0x90, 3); }
           } }
         /* base relocations: the old table with one HIGHLOW per site merged
          * in.  One block per page, pages ascending, as linkers write it:
@@ -1627,7 +1659,7 @@ int rexpe_patch_ex2(const char *infile, const char *outfile,
                 if (!ent) { rc = REXPE_ERR_MEM; seterr(err, errsz, "out of memory"); goto done2; }
                 blob_align(&bl, 4);
                 newreloc_rva = CUR;
-#define PEB_AT(e) (pebs[e].rva + (pebs[e].kind == 0 ? 1u : 2u))
+#define PEB_AT(e) (pebs[e].rva + ((pebs[e].kind & 1) ? 2u : 1u))
                 for (;;) {
                     u32 opage = 0xFFFFFFFFu, osize = 0, npage, page, hdr[2]; int n = 0, k;
                     if (pos + 8 <= osz) {
@@ -1752,7 +1784,7 @@ place:
         if (newreloc_rva && !(v.fh->Characteristics & 0x0001)) { v.dd[5].VirtualAddress = newreloc_rva; v.dd[5].Size = newreloc_sz; }
         *(u32 *)(v.opt + v.sizeofimage_off) = alignup(secVA + bl.len, v.secalign);
 
-        if (!g_pebfix && ((DOSH *)v.base)->e_lfanew >= MARK_AT + 4 && !*(u32 *)(v.base + MARK_AT)) *(u32 *)(v.base + MARK_AT) = REX_MARK;
+        if (!g_pebfix && !npeb && ((DOSH *)v.base)->e_lfanew >= MARK_AT + 4 && !*(u32 *)(v.base + MARK_AT)) *(u32 *)(v.base + MARK_AT) = v.is64 ? REX_MARK : REX_MARK2;
         rc = pe_put(&v, infile, outfile, secRaw, bl.p, bl.len, rawsz);
         if (rc != REXPE_OK) { seterr(err,errsz,"write failed"); goto done2; }
         if (nredir) *nredir = ns;
@@ -2160,7 +2192,7 @@ int rexpe_can_again(const char *path, const char *orig, unsigned long base)
     PEV p, o; int ok = 0, i, k, n = 0;
     if (pe_open2(path, &p, NULL, 0, 1) != REXPE_OK) return 0;
     if (pe_open2(orig, &o, NULL, 0, 1) != REXPE_OK) { pe_close(&p); return 0; }
-    if (((DOSH *)p.base)->e_lfanew >= MARK_AT + 4 && *(u32 *)(p.base + MARK_AT) == REX_MARK && ((DOSH *)p.base)->e_lfanew == ((DOSH *)o.base)->e_lfanew &&
+    if (((DOSH *)p.base)->e_lfanew >= MARK_AT + 4 && *(u32 *)(p.base + MARK_AT) == (p.is64 ? REX_MARK : REX_MARK2) && ((DOSH *)p.base)->e_lfanew == ((DOSH *)o.base)->e_lfanew &&
         !o.is64 && !p.is64 && p.size > o.size && p.fh->TimeDateStamp == o.fh->TimeDateStamp && *(u32 *)(p.opt + 4) == *(u32 *)(o.opt + 4) &&
         *(u32 *)(p.opt + 28) == (base ? (u32)base : *(u32 *)(o.opt + 28))) {
         for (i = 0; i < o.nsec; i++) {                       /* every section where it was (one may be split, one gone: split_writable, pe_slim) */
@@ -2653,7 +2685,7 @@ int rexpe_neuter_export(const char *path, const char *name, int argbytes)
             if (!f) { rc = REXPE_ERR_WRITE; break; }
             fseek(f, at, SEEK_SET);
             put_n(code, argbytes ? 3 : 1, f);
-            if (((DOSH *)v.base)->e_lfanew >= 0x40 && *(u32 *)(v.base + MARK_AT) == REX_MARK) { fseek(f, (long)MARK_AT, SEEK_SET); fwrite(&none, 4, 1, f); }
+            if (((DOSH *)v.base)->e_lfanew >= 0x40 && (*(u32 *)(v.base + MARK_AT) == REX_MARK || *(u32 *)(v.base + MARK_AT) == REX_MARK2)) { fseek(f, (long)MARK_AT, SEEK_SET); fwrite(&none, 4, 1, f); }
             fclose(f);
             rc = REXPE_OK;
             break;

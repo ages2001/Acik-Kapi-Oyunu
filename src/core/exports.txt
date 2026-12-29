@@ -64,6 +64,7 @@ ShellExecuteA rexc_ShellExecuteA
 ShellExecuteExW rexc_ShellExecuteExW
 ShellExecuteExA rexc_ShellExecuteExA
 RexPeb RexPeb
+RexPebV RexPebV
 RexHostVersion  RexHostVersion
 RexMixedImage   RexMixedImage
 RegisterClassW rexc_RegisterClassW

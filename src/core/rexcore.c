@@ -1149,6 +1149,9 @@ static void later_env(void)
 typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } REX_USTR;
 typedef struct { BYTE raw[0x2A0]; } REX_PEB;
 REX_PEB RexPeb;
+/* Windows NT: this process's PEB as it is after REXCORE's start, with the version the
+ * program is told (rexpe.c, scan_peb: a place that reads a version field and nothing else) */
+REX_PEB RexPebV;
 static BYTE g_params[0x2A0];
 static BYTE g_ldr[0x30];
 static WCHAR g_imgpath[MAX_PATH], g_cmdline[2048], g_curdir[MAX_PATH];
@@ -1236,6 +1239,21 @@ static void nt31_peb(void)
     if (!*(ULONG *)(p + 0xA4)) {
         *(ULONG *)(p + 0xA4) = g_spoof_on ? g_os.major : LOBYTE(LOWORD(v)); *(ULONG *)(p + 0xA8) = g_spoof_on ? g_os.minor : HIBYTE(LOWORD(v));
         *(USHORT *)(p + 0xAC) = (USHORT)(g_spoof_on ? g_os.build : HIWORD(v)); *(ULONG *)(p + 0xB0) = 2;
+    }
+}
+static void peb_told(void)
+{
+    BYTE *p, *q = RexPebV.raw; DWORD v = GetVersion(); int i;
+    if (v & 0x80000000UL) { memcpy(q, RexPeb.raw, sizeof RexPebV.raw); return; }
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (p) for (i = 0; i < (int)sizeof RexPebV.raw && !IsBadReadPtr(p + i, 16); i += 16) memcpy(q + i, p + i, 16);
+    if (g_spoof_on) {
+        *(ULONG *)(q + 0xA4) = g_os.major; *(ULONG *)(q + 0xA8) = g_os.minor;
+        *(USHORT *)(q + 0xAC) = (USHORT)g_os.build; *(ULONG *)(q + 0xB0) = g_os.plat;
     }
 }
 /* Windows NT 3.1 counts the users of each DLL of a program, those the program was started with too.  Every later NT
@@ -2070,6 +2088,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         fill_peb();
 #ifndef _WIN64
         nt31_peb();
+        peb_told();
         nt31_pin(reserved != NULL);
 #endif
         install_hooks();
