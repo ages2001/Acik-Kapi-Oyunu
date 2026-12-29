@@ -21,6 +21,7 @@
 void rexu_ftrace(const char *fn, const char *p1, const char *p2);
 
 #include "rexvol.h"
+#include "rexsep.h"
 REXVOL_MATCH(char, undev_volume)
 static void undev(char *a)
 {

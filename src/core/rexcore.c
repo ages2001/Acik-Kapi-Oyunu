@@ -32,6 +32,7 @@
 #include "rexordmap.h"
 #include "rexosver.h"
 #include "rexbat.h"
+#include "rexsep.h"
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
@@ -828,6 +829,24 @@ static int in_rexldr(void)
     return is;
 }
 static int g_exptab;          /* profile ExportTables=1: augment_exports() */
+/* Env=NAME=@file,section,key : the value stands in an .INI of the program's folder.  Firefox takes
+ * MOZ_FORCE_DISABLE_E10S only with its own version in it, and that is another one after each update
+ * (measured on 98: 115.47.0 with "115.45.0" started content processes there) */
+static void env_from_ini(const char *name, const char *what, const char *exe)
+{
+    char f[MAX_PATH], sec[64]; const char *a, *b, *v; int n, i; rex_ini *ini;
+    a = strchr(what, ','); b = a ? strchr(a + 1, ',') : NULL;
+    if (!b || b - a > (int)sizeof sec) return;
+    rex_strlcpy(f, exe, MAX_PATH);
+    for (n = lstrlenA(f); n && f[n - 1] != '\\' && f[n - 1] != ':'; n--) ;
+    if (n + (int)(a - what) >= MAX_PATH) return;
+    memcpy(f + n, what, (size_t)(a - what)); f[n + (int)(a - what)] = 0;
+    for (i = 0, a++; a < b; a++) sec[i++] = *a;
+    sec[i] = 0; ini = rex_ini_load(f); v = ini ? rex_ini_get(ini, sec, b + 1, NULL) : NULL;
+    if (v && *v) SetEnvironmentVariableA(name, v);
+    rexc_trace(v && *v ? "environment from the program's own file" : "environment: nothing in the program's own file", f, 0, 0);
+    if (ini) rex_ini_free(ini);
+}
 static void load_profile(HINSTANCE self)
 {
     char exe[MAX_PATH], prof[MAX_PATH];
@@ -904,7 +923,7 @@ static void load_profile(HINSTANCE self)
     if (v) {
         char item[512]; const char *p = v;
         while (*p) {
-            int L = 0; char *eq;
+            int L = 0; char *eq; static char own[] = "=@application.ini,App,Version";
             while (*p == ';' || *p == ' ') p++;
             while (*p && *p != ';' && L < (int)sizeof item - 1) item[L++] = *p++;
             item[L] = 0;
@@ -917,6 +936,8 @@ static void load_profile(HINSTANCE self)
                  * driver file" with TEMP on a missing R:) */
                 if ((!lstrcmpiA(item, "TEMP") || !lstrcmpiA(item, "TMP") || !lstrcmpiA(item, "REX_DATADIR")) &&
                     GetFileAttributesA(eq + 1) == 0xFFFFFFFF && !CreateDirectoryA(eq + 1, NULL)) continue;
+                if (!lstrcmpiA(item, "MOZ_FORCE_DISABLE_E10S") && strchr(eq + 1, '.')) eq = "=@application.ini,App,Version";      /* (a profile of an older RetroExtender names one version) */
+                if (eq[1] == '@') { env_from_ini(item, eq + 2, exe); continue; }
                 SetEnvironmentVariableA(item, eq + 1);
             }
         }
@@ -4817,6 +4838,7 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
  * them, and no window).  buf: MAX_PATH */
 static LPCSTR noprefix_a(LPCSTR n, char *buf)
 {
+    if ((GetVersion() & 0x80000000UL) && rexsep_at(n) && lstrlenA(n) < MAX_PATH) { lstrcpyA(buf, n); return rexsep_one(buf); }      /* "C:\\\\dir\\x.dll" (rexsep.h) */
     if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
     if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
     if (rexl_strnicmp(n + 4, "UNC\\", 4) || lstrlenA(n) >= MAX_PATH) return n;

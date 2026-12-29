@@ -23,8 +23,14 @@ static void one(const char *t, HBITMAP h, int want)          /* want: bits of th
     if (b.bmBits) { r = StretchDIBits(d, 0, 0, w, hh, 0, 0, b.bmWidth, b.bmHeight, b.bmBits, (BITMAPINFO *)i, 0, SRCCOPY); a1 = GetPixel(d, 2, 2); b1 = GetPixel(d, w - 3, hh - 3); }
     else r = -1, a1 = b1 = 0;
     if (want) {      /* the test section: left upper corner red, the rest blue */
-        a2 = RGB(255, 0, 0); b2 = RGB(0, 0, 255); if (want == 1) a2 = 0, b2 = 0xFFFFFF; if (a1 != a2 || b1 != b2) ok = 0; fprintf(o, "  drawn %d: corner %06lX (wanted %06lX), other end %06lX (wanted %06lX)", r, a1, a2, b1, b2);
-    } else fprintf(o, "  drawn %d", r);
+        a2 = RGB(255, 0, 0); b2 = RGB(0, 0, 255); if (want == 1) a2 = 0, b2 = 0xFFFFFF; if ((a1 ^ a2) & 0xF0F0F0 || (b1 ^ b2) & 0xF0F0F0) ok = 0;      /* (2000 makes F7 of 31 of 31) */ fprintf(o, "  drawn %d: corner %06lX (wanted %06lX), other end %06lX (wanted %06lX)", r, a1, a2, b1, b2);
+    } else {         /* a picture: what the system draws of it (BitBlt) and what comes of its memory, upper and lower half */
+        HDC e = CreateCompatibleDC(s); HGDIOBJ eo = SelectObject(e, h); int x, y, same = 0, turned = 0; HDC f = CreateCompatibleDC(s); HBITMAP fb = CreateCompatibleBitmap(s, w, hh); HGDIOBJ fo = SelectObject(f, fb); SetStretchBltMode(f, 4);
+        StretchBlt(f, 0, 0, w, hh, e, 0, 0, b.bmWidth, b.bmHeight, SRCCOPY);
+        for (y = 4; y < hh; y += 8) for (x = 4; x < w; x += 8) { COLORREF q = GetPixel(d, x, y); same += q == GetPixel(f, x, y); turned += q == GetPixel(f, x, hh - 1 - y); }
+        fprintf(o, "  drawn %d, points as the system draws it %d, upside down %d", r, same, turned); if (b.bmBits && turned > same) ok = 0;
+        SelectObject(e, eo); SelectObject(f, fo); DeleteObject(fb); DeleteDC(e); DeleteDC(f);
+    }
     fprintf(o, "  %s\n", ok ? "ok" : "WRONG"); bad += !ok; fflush(o); SelectObject(d, old); DeleteDC(d); ReleaseDC(NULL, s); if (ns < 8) show[ns++] = n;
 }
 static void sect(int bits, int comp)

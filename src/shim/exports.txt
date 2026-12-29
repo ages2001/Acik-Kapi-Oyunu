@@ -533,7 +533,7 @@ GetDateFormatA                           rex_GetDateFormatA
 GetTimeFormatA                           rex_GetTimeFormatA
 SystemTimeToTzSpecificLocalTime          rex_SystemTimeToTzSpecificLocalTime
 GetShortPathNameW                        rex_GetShortPathNameW
-GetShortPathNameA                        rex_GetShortPathNameA
+GetShortPathNameA                        rexs_GetShortPathNameA
 CreateIoCompletionPort                   rex_CreateIoCompletionPort
 PostQueuedCompletionStatus               rex_PostQueuedCompletionStatus
 GetQueuedCompletionStatus                rex_GetQueuedCompletionStatus
@@ -1163,26 +1163,26 @@ GetDiskFreeSpaceExA                      rex_GetDiskFreeSpaceExA
 SHGetDiskFreeSpaceExA                    rex_SHGetDiskFreeSpaceExA
 SHGetDiskFreeSpaceExW                    rex_SHGetDiskFreeSpaceExW
 CreateFileW                              rexd_CreateFileW
-CreateFileA                              rexd_CreateFileA
+CreateFileA                              rexs_CreateFileA
 CreateDirectoryW                         rex_CreateDirectoryW
-CreateDirectoryA                         rex_CreateDirectoryA
+CreateDirectoryA                         rexs_CreateDirectoryA
 CreateDirectoryExW                       rex_CreateDirectoryExW
 RemoveDirectoryW                         rex_RemoveDirectoryW
-RemoveDirectoryA                         rex_RemoveDirectoryA
+RemoveDirectoryA                         rexs_RemoveDirectoryA
 DeleteFileW                              rex_DeleteFileW
-DeleteFileA                              rex_DeleteFileA
+DeleteFileA                              rexs_DeleteFileA
 GetFileAttributesW                       rex_GetFileAttributesW
-GetFileAttributesA                       rex_GetFileAttributesA
+GetFileAttributesA                       rexs_GetFileAttributesA
 SetFileAttributesW                       rex_SetFileAttributesW
-SetFileAttributesA                       rex_SetFileAttributesA
+SetFileAttributesA                       rexs_SetFileAttributesA
 FindFirstFileW                           rexd_FindFirstFileW
-FindFirstFileA                           rexd_FindFirstFileA
+FindFirstFileA                           rexs_FindFirstFileA
 MoveFileW                                rex_MoveFileW
-MoveFileA                                rex_MoveFileA
+MoveFileA                                rexs_MoveFileA
 MoveFileExW                              rex_MoveFileExW
-MoveFileExA                              rex_MoveFileExA
+MoveFileExA                              rexs_MoveFileExA
 CopyFileW                                rex_CopyFileW
-CopyFileA                                rex_CopyFileA
+CopyFileA                                rexs_CopyFileA
 GetFullPathNameW                         rex_GetFullPathNameW
 GetDiskFreeSpaceW                        rex_GetDiskFreeSpaceW
 GetVolumeInformationW                    rex_GetVolumeInformationW
@@ -1915,7 +1915,7 @@ RexMenuFix                               rex_RexMenuFix
 FindNextFileW                            rexd_FindNextFileW
 FindNextFileA                            rexd_FindNextFileA
 FindClose                                rexd_FindClose
-SetCurrentDirectoryA                     rex_SetCurrentDirectoryA
+SetCurrentDirectoryA                     rexs_SetCurrentDirectoryA
 # shimapi90.c: 
 RexLfnPathA                              rex_RexLfnPathA
 # shimapi90.c: 
@@ -3148,7 +3148,7 @@ WintrustRemoveActionID                   rexn_WintrustRemoveActionID
 WintrustSetRegPolicyFlags                rexn_WintrustSetRegPolicyFlags
 # end of shimapi180.c
 # shimapi26.c: a temporary name that belongs to a folder
-GetTempFileNameA                         rex_GetTempFileNameA
+GetTempFileNameA                         rexs_GetTempFileNameA
 # shimapi184.c: section names and structures of profile files
 GetPrivateProfileSectionNamesA           rex_GetPrivateProfileSectionNamesA
 GetPrivateProfileSectionNamesW           rex_GetPrivateProfileSectionNamesW
@@ -5747,6 +5747,8 @@ ConvertIpv4MaskToLength                  rex_ConvertIpv4MaskToLength
 GetMapMode                               rex_GetMapMode
 # shimapi450.c: VerifyConsoleIoHandle (Windows 95 has none)
 VerifyConsoleIoHandle                    rex_VerifyConsoleIoHandle
+# shimapi451.c: file names with two separators in a row on Windows 9x
+GetFullPathNameA                         rexs_GetFullPathNameA
 # shimapi27.c: GetMapMode beside a world transform on 9x
 GetMapMode                               rex_GetMapMode
 # generated bulk stubs (tools/mkbulk.py)

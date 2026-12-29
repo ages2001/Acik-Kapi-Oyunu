@@ -86,14 +86,29 @@ static void *g_vtbl77[17] = {
     (void *)m15, (void *)m16
 };
 
-/* a DIB section with the pixels of a device-dependent bitmap; NULL when the
+/* Is the memory of this section stored from the top?  The OLEAUT32 of RetroExtender's runtime (Windows 95 RTM, NT 3.x)
+ * makes its pictures so; Windows' own are stored from the bottom, and a program that draws the memory with the header of
+ * GetObject / GetDIBits takes that for granted: Mozilla's wizard pictures stood on their heads on 95.  Looked at, not taken
+ * from the header: the first byte is changed for a moment, and the pixel at the top left shows it or not. */
+static int fromtop77(HBITMAP h, const BITMAP *bm)
+{
+    HDC dc; HGDIOBJ old; COLORREF a, b; BYTE *p = (BYTE *)bm->bmBits; int r = 0;
+    if (bm->bmHeight < 2 || IsBadWritePtr(p, 1) || (dc = CreateCompatibleDC(NULL)) == NULL) return 0;
+    if ((old = SelectObject(dc, h)) != NULL) {
+        a = GetPixel(dc, 0, 0); *p ^= 0xFF; GdiFlush(); b = GetPixel(dc, 0, 0); *p ^= 0xFF; GdiFlush();
+        r = a != b; SelectObject(dc, old);
+    }
+    DeleteDC(dc);
+    return r;
+}
+/* a DIB section with the pixels of a device-dependent bitmap, or of a section stored from the top; NULL when the
  * bitmap has its pixel address already or is no bitmap */
 static HBITMAP dib77(HBITMAP h)
 {
     typedef HBITMAP (WINAPI *P_CDS)(HDC, const BITMAPINFO *, UINT, void **, HANDLE, DWORD);
     P_CDS cds = (P_CDS)GetProcAddress(GetModuleHandleA("GDI32.DLL"), "CreateDIBSection");   /* (not imported: NT 3.1 has none) */
     BITMAP bm; BITMAPINFO bi; HDC dc; void *bits = NULL; HBITMAP d;
-    if (!cds || !h || GetObjectA(h, sizeof bm, &bm) != sizeof bm || bm.bmBits || bm.bmWidth <= 0 || bm.bmHeight <= 0) return NULL;
+    if (!cds || !h || GetObjectA(h, sizeof bm, &bm) != sizeof bm || bm.bmWidth <= 0 || bm.bmHeight <= 0 || (bm.bmBits && !fromtop77(h, &bm))) return NULL;
     memset(&bi, 0, sizeof bi);
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = bm.bmWidth; bi.bmiHeader.biHeight = bm.bmHeight;

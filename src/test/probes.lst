@@ -214,6 +214,7 @@ glymask user32.lib gdi32.lib
 midup user32.lib
 ldbmp user32.lib gdi32.lib
 picdib user32.lib gdi32.lib
+dblsep user32.lib
 alphacut user32.lib gdi32.lib
 dbcptest
 selptr user32.lib
