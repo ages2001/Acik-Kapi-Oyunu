@@ -218,3 +218,4 @@ tickhog user32.lib gdi32.lib
 maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
 pmlong user32.lib ole32.lib uuid.lib
+cmpflg

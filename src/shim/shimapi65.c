@@ -91,6 +91,27 @@ N65(int, GetGeoInfoW, (LONG id, DWORD t, LPWSTR o, int n, LANGID l), (id, t, o, 
 N65(LONG, GetUserGeoID, (DWORD cls), (cls))
 N65(BOOL, EnumDateFormatsExW, (void *cb, LCID l, DWORD fl), (cb, l, fl))
 N65(BOOL, EnumCalendarInfoExW, (void *cb, LCID l, DWORD cal, DWORD t), (cb, l, cal, t))
+/* CompareString and LCMapString with what the system refuses (error 87): a language that is not installed, and on NT 3.1 the
+ * flags for kana and for the width of letters.  Measured on NT 3.1 (src/test/cmpflg.c): Visual Basic 6 compares texts with
+ * language 1 and flags 30001h; every program with "Option Compare Text" ended with "Out of memory". */
+static int refused65(LCID l, LPWSTR name)
+{
+    typedef int (WINAPI *PN)(LCID, LPWSTR, int, DWORD); static PN g; DWORD e = GetLastError();
+    if (e != ERROR_INVALID_PARAMETER && e != ERROR_INVALID_FLAGS) return 0;
+    if (!g) g = (PN)fn65("LCIDToLocaleName");
+    if (g && g(l, name, 85, 0)) return 1;
+    SetLastError(e); return 0;
+}
+int rexsh_cmp65(LCID l, DWORD fl, LPCWSTR a, int na, LPCWSTR b, int nb)
+{
+    typedef int (WINAPI *P)(LPCWSTR, DWORD, LPCWSTR, int, LPCWSTR, int, void *, void *, LPARAM); WCHAR n[85]; GET65(P, "CompareStringEx")
+    return f && a && b && na >= -1 && nb >= -1 && refused65(l, n) ? f(n, fl, a, na, b, nb, NULL, NULL, 0) : 0;
+}
+int rexsh_map65(LCID l, DWORD fl, LPCWSTR s, int ns, LPWSTR d, int nd)
+{
+    typedef int (WINAPI *P)(LPCWSTR, DWORD, LPCWSTR, int, LPWSTR, int, void *, void *, LPARAM); WCHAR n[85]; GET65(P, "LCMapStringEx")
+    return f && s && ns && nd >= 0 && refused65(l, n) ? f(n, fl, s, ns, d, nd, NULL, NULL, 0) : 0;
+}
 O65(int, FindStringOrdinal, (DWORD fl, LPCWSTR s, int n, LPCWSTR v, int vn, BOOL ic), (fl, s, n, v, vn, ic))
 O65(BOOL, EnumDateFormatsExEx, (void *cb, LPCWSTR l, DWORD fl, LPARAM p), (cb, l, fl, p))
 O65(BOOL, EnumSystemGeoID, (DWORD cls, LONG parent, void *cb), (cls, parent, cb))
