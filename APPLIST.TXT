@@ -140,3 +140,13 @@ ADDED 29 DEC (Store programs)
 DWriteCore (29 Dec 19:46, two zips of the user): Microsoft's DWriteCore 2.6.0.2610 with a changed import table and a wrapper of unknown
 origin (dwrwp.dll, no licence).  Not to be shipped.  To do: REXLDR loads Microsoft's UNCHANGED DWriteCore.dll (NuGet, Windows App SDK) by
 choice (setting for one program or all), REXDW stays the default.  Test NT 3.1, 98, 2000; compare the letters.
+
+ADDED 29 DEC, evening (reports of testers, user 22:21 to 22:46)
+  NOW   Windows 9x: Firefox starts only the first time, then "xul.dll" error;
+        renaming the folder helps once (os). Look on every system.
+  NOW   Firefox 10.0.12 ESR on Russian NT 3.51: Mozilla Crash Reporter (usb)
+  NOW   Chrome 0.2.149.27 on Russian NT 3.51: call to 0 while importing from
+        Internet Explorer (apps; installer uploaded by the user)
+  NOW   e3k's Firefox 153.10.0 and 164.0a1, win32 (os) and win64 (x64)
+  OPEN  sandbox of 32-bit Firefox and Chrome switched on (all systems as far
+        as the kernel allows)

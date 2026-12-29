@@ -220,3 +220,11 @@ Needs: Microsoft's own evaluation media (no keys), some GB of free disk space on
 - Themes: classic colour schemes, .THEME files, visual styles (.MSSTYLES: Luna, Aero, 8.x, 10, 11) through REX's own UXTHEME; title bars and frames of other programs' windows too.
 - Files only from the user's own Windows installations (VM to VM; Vista and later: Microsoft's evaluation ISO); never in repository, package, pictures folder. Not disassembled. Windows 11 has no 32-bit Explorer: x64 through REX64 only.
 - Order: 98 and 2000 on NT 3.1/3.51/4.0/95, then XP with Luna, then 7, 8.1, 10, 11.
+
+## Notes on the test guests (29 Dec, worker lang)
+- NT 4.0 image (vm/nt/nt4/nt4.raw.zst; the user's usbnt.sys is installed there): it needs a USB controller, `-device piix3-usb-uhci`
+  (wvm.py: EXTRA="-device piix3-usb-uhci"). Without one: no desktop after the logon, "Can't access this folder. Path is too long",
+  "Error loading Shell32.dll". Met with 256 MB and with 512 MB of memory, so the memory is not the reason. Cause in the driver not looked for.
+- NT 4.0 SP6a on a 4 GB FAT16 disk (clusters of 64 KB), RetroExtender on it, test programs taken off: vm/lnt4/base.qcow2. out/lang/bigfat.py
+  copies an NT boot disk onto such a larger one; out/lang/ex.sh shows a qcow2 overlay as a raw file, so that mtools work on it.
+- Windows 2000 SP4: vm/lw2k/base.qcow2 (holds what a failed set-up of Office 2007 left in Common Files).
