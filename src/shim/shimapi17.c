@@ -2847,7 +2847,8 @@ static HBITMAP mode_bitmap17(int w, int h, int bpp)
  * bits BI_BITFIELDS, with masks of zero where it was made as BI_RGB: the call
  * answers NULL without an error (measured; 24, 16, 8, 4 and 1 bits work).
  * Programs copy 32-bit sections that way before they blend them: SumatraPDF's
- * pictures and those of the common controls were not there. */
+ * pictures and those of the common controls were not there.  Windows NT 3.51
+ * fails with 16 bits, too: image lists of 16 bits stayed empty (ILGROW). */
 HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h)
 {
     typedef HBITMAP (WINAPI *P)(HDC, int, int); static P r;
@@ -2857,9 +2858,9 @@ HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h)
     b = r ? r(dc, w, h) : NULL;
     if (b || w <= 0 || h <= 0 || GetObjectType(dc) != OBJ_MEMDC || (cds = (P_CDS)host_cds17()) == NULL) return b;
     s = GetCurrentObject(dc, OBJ_BITMAP); memset(&ds, 0, sizeof ds);
-    if (!s || GetObjectA(s, sizeof ds, &ds) != sizeof ds || ds.dsBmih.biBitCount != 32) return NULL;
+    if (!s || GetObjectA(s, sizeof ds, &ds) != sizeof ds || (ds.dsBmih.biBitCount != 32 && ds.dsBmih.biBitCount != 16)) return NULL;
     memset(&bi, 0, sizeof bi);
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = ds.dsBmih.biBitCount;
     return cds(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
 }
 /* A memory DC with a DIB section in it: one of the same format, as every
