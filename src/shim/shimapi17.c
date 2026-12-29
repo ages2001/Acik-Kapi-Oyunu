@@ -2624,6 +2624,15 @@ REXAPI BOOL WINAPI rex_RestoreDC(HDC dc, int n)
  * value themselves (cmp eax,19h in 3.51, 1Ch in 2000); here it is translated
  * for every host, including the colours a host does not have. */
 HBRUSH WINAPI rex_GetSysColorBrush(int i);                           /* shimapi11.c */
+/* Is that small number a colour?  The handles of Windows NT 3.5x's own brushes are small as well, just above the colours it knows: WHITE_BRUSH is
+ * 27, and was taken for COLOR_HOTLIGHT + 1 - Firefox 10 filled the ground for its text with dark blue instead of white, a black bar came out */
+int rexsh_colour_brush(HBRUSH b)
+{
+    static const int S[6] = { WHITE_BRUSH, LTGRAY_BRUSH, GRAY_BRUSH, DKGRAY_BRUSH, BLACK_BRUSH, NULL_BRUSH }; int i;
+    if ((ULONG_PTR)b < 1 || (ULONG_PTR)b > 31) return 0;
+    if ((ULONG_PTR)b > 25) for (i = 0; i < 6; i++) if ((HBRUSH)GetStockObject(S[i]) == b) return 0;
+    return 1;
+}
 HBRUSH rexsh_dcbrush(HDC dc, HBRUSH b);                              /* shimapi81.c: DC_BRUSH in the DC's colour */
 REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
 {
@@ -2632,7 +2641,7 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
     if (!f) f = U17("FillRect");
     if (!f) return 0;
     GTR("FillRect", dc, NULL, 2, rc);
-    if ((ULONG_PTR)br >= 1 && (ULONG_PTR)br <= 31) {
+    if (rexsh_colour_brush(br)) {
         HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)br - 1);
         if (sb) br = sb;
     } else br = rexsh_dcbrush(dc, br);
@@ -2645,7 +2654,7 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
 REXAPI A WINAPI rex_FrameRect(HDC dc, A a, A b)
 {
     RX17_DIB *d; A r; REAL17(f, "USER32.DLL", "FrameRect") GTR("FrameRect", dc, NULL, 2, a);
-    if ((ULONG_PTR)b >= 1 && (ULONG_PTR)b <= 31) { HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)b - 1); if (sb) b = (A)sb; }
+    if (rexsh_colour_brush((HBRUSH)b)) { HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)b - 1); if (sb) b = (A)sb; }
     else b = (A)rexsh_dcbrush(dc, (HBRUSH)b);
     d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); post17(d);
     return r;
@@ -2797,10 +2806,21 @@ static BOOL blt17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, D
     if (r && rop == SRCCOPY && src && nine17() && !rexsh_src32_9(src)) rexsh_nofourth9(dc, NULL, x, y, w, h);
     return r;
 }
+/* Windows NT 3.5 and 3.51 keep blits together and do them later (measured, probe blitlate.c: 100 of 100); NT 4.0 and later do them before the
+ * call returns, and programs rely on it when they draw in a section's memory themselves.  cairo in Firefox 10 copies a piece of the window into one,
+ * draws a picture over it and copies it back: the first copy came last, and no picture was ever seen, neither its buttons'. */
+static BOOL now17(BOOL r)
+{
+    static int late = -1; if (late < 0) { DWORD v = GetVersion(); late = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) >= 50; }
+    if (late) { DWORD e = GetLastError(); GdiFlush(); SetLastError(e); }
+    return r;
+}
+void rexsh_text_now(HDC dc) { if (GetObjectType(dc) == OBJ_MEMDC) now17(TRUE); }                 /* text into memory, which the program reads next (shimapi18.c) */
 int rexsh_show_in(int w, int h, DWORD *t); void rexsh_show_out(DWORD t);            /* shimapi470.c: who draws all the time leaves some to others */
 REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     DWORD t; int in = src != NULL && rexsh_show_in(w, h, &t) && GetObjectType(dc) == OBJ_DC; BOOL r = blt17(dc, x, y, w, h, src, sx, sy, rop);
+    if (src) now17(r);
     if (in) rexsh_show_out(t);
     return r;
 }
@@ -2832,7 +2852,7 @@ REXAPI BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, i
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, sw, sh, rop);
     post17(d);
     if (r && rop == SRCCOPY && src && nine17() && !rexsh_src32_9(src)) rexsh_nofourth9(dc, NULL, x, y, w, h);
-    return r;
+    return now17(r);
 }
 REXAPI BOOL WINAPI rex_MaskBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, HBITMAP mask, int mx, int my, DWORD rop)
 {
@@ -2842,7 +2862,7 @@ REXAPI BOOL WINAPI rex_MaskBlt(HDC dc, int x, int y, int w, int h, HDC src, int 
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, HBITMAP, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, mask, mx, my, rop);
     post17(d);
-    return r;
+    return now17(r);
 }
 REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, int sw, int sh, HBITMAP mask, int mx, int my)
 {
@@ -2851,7 +2871,7 @@ REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, i
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, const POINT *, HDC, int, int, int, int, HBITMAP, int, int))f)(dc, p, src, sx, sy, sw, sh, mask, mx, my);
     post17(d);
-    return r;
+    return now17(r);
 }
 
 /* ------------------------------------------------------------------------ */
