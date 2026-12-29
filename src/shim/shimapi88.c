@@ -39,6 +39,8 @@ static int nt3x88(void)
     DWORD v = GetVersion();
     return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 4;
 }
+static int nt40_88(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOWORD(v) == 4; }
+const WCHAR *rexsh_menutext(const WCHAR *in, WCHAR *out, int cap);        /* shimapi187.c: dots, dashes, quotation marks */
 /* NT 3.51 knows MF_RIGHTJUSTIFY (measured: Notepad++'s menu bar); NT 3.1 and 3.5 take the backspace form */
 static int noright88(void)
 {
@@ -185,7 +187,9 @@ BOOL rexsh_ins88(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)        /* shim
 }
 REXAPI BOOL WINAPI rex88_InsertMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
-    WCHAR b[256]; const WCHAR *t; int at;
+    WCHAR b[256], ty[256]; const WCHAR *t; int at;
+    if (isstr88(f)) s = rexsh_menutext(s, ty, 256);
+    if (nt40_88()) return InsertMenuW(h, p, f, id, s);
     mtrace88("menu InsertMenuW", f, id, s);
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
@@ -204,7 +208,9 @@ REXAPI BOOL WINAPI rex88_InsertMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCST
 }
 REXAPI BOOL WINAPI rex88_AppendMenuW(HMENU h, UINT f, UINT_PTR id, LPCWSTR s)
 {
-    WCHAR b[256]; const WCHAR *t; UINT p = 0xFFFFFFFFUL; int at;
+    WCHAR b[256], ty[256]; const WCHAR *t; UINT p = 0xFFFFFFFFUL; int at;
+    if (isstr88(f)) s = rexsh_menutext(s, ty, 256);
+    if (nt40_88()) return AppendMenuW(h, f, id, s);
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     f |= MF_BYPOSITION; at = into88(&h, &p, &f, (f & MF_POPUP) ? (HMENU)id : NULL); f &= ~MF_BYPOSITION;
@@ -273,7 +279,9 @@ static void changed88(HMENU h, UINT p, UINT f, UINT_PTR id, const void *s)
 }
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
-    WCHAR b[256]; const WCHAR *t; RX_MISIG q; BOOL r;
+    WCHAR b[256], ty[256]; const WCHAR *t; RX_MISIG q; BOOL r;
+    if (isstr88(f)) s = rexsh_menutext(s, ty, 256);
+    if (nt40_88()) return ModifyMenuW(h, p, f, id, s);
     mtrace88("menu ModifyMenuW", f, id, s);
     bycmd88(&h, &p, &f);
     if ((f & MF_OWNERDRAW) && isbar88(h)) { mtrace88("menu bar item kept as text", f, id, NULL); return TRUE; }
@@ -530,6 +538,7 @@ void rexsh_menu_fix(HMENU m, const void *tmpl, DWORD size)
 
 int rexsh_menu_override(const char *name)
 {
+    if (nt40_88()) return !rexl_ncmp(name, "InsertMenuW") || !rexl_ncmp(name, "AppendMenuW") || !rexl_ncmp(name, "ModifyMenuW");
     if (!nt3x88()) return 0;
     return !rexl_ncmp(name, "InsertMenuW") || !rexl_ncmp(name, "InsertMenuA") || !rexl_ncmp(name, "AppendMenuW") ||
            !rexl_ncmp(name, "AppendMenuA") || !rexl_ncmp(name, "ModifyMenuW") || !rexl_ncmp(name, "ModifyMenuA") ||

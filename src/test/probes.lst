@@ -213,6 +213,7 @@ selptr user32.lib
 ctxm user32.lib
 ctxed user32.lib gdi32.lib
 sbicon user32.lib gdi32.lib
+typotst user32.lib gdi32.lib
 shico user32.lib gdi32.lib shell32.lib comctl32.lib
 tickhog user32.lib gdi32.lib
 maskdib user32.lib gdi32.lib
