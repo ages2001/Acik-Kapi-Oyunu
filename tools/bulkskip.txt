@@ -528,7 +528,6 @@ comctl32.dll   FlatSB_SetScrollRange                        int-like result, no 
 comctl32.dll   FreeMRUList                                  no prototype in the headers
 comctl32.dll   GetMUILanguage                               int-like result, no uniform convention
 comctl32.dll   HandleScrollCmd                              no prototype in the headers
-comctl32.dll   ImageList_Add                                int-like result, no uniform convention
 comctl32.dll   ImageList_AddIcon                            no prototype in the headers
 comctl32.dll   ImageList_CoCreateInstance                   no prototype in the headers
 comctl32.dll   ImageList_DestroyShared                      no prototype in the headers
