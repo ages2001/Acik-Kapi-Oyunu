@@ -228,3 +228,4 @@ sectblt user32.lib gdi32.lib
 urlsave
 wtimer
 keepal ws2_32.lib
+osfprot advapi32.lib

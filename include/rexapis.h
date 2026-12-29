@@ -1254,6 +1254,8 @@ static const char *const REX_SHIM_APIS[] = {
     "GetMapMode",
     /* batch 513: UTF-8 as the code page of a console's output */
     "SetConsoleOutputCP", "GetConsoleOutputCP", "WriteConsoleA",
+    /* batch 460: a program does not put its files in the place of Windows' own */
+    "RexOsFile",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

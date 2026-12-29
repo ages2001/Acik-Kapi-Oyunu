@@ -66,9 +66,14 @@ T3(25, SetupCreateDiskSpaceListA, 0)
 T3(26, SetupCreateDiskSpaceListW, 0)
 T3(27, SetupDecompressOrCopyFileA, 120)
 T3(28, SetupDecompressOrCopyFileW, 120)
-T4(29, SetupDefaultQueueCallback, 0)
-T4(30, SetupDefaultQueueCallbackA, 0)
-T4(31, SetupDefaultQueueCallbackW, 0)
+/* the queue of files asks here before each one: Windows' own drivers stay (shimapi460.c).  The rest is for the SETUPAPI.DLL whose queue it is */
+int rexsh_osf_queue(UINT msg, UINT_PTR p1, int wide);
+#define TQ(i, n, w) A_ WINAPI rexr_##n(A_ a0, A_ a1, A_ a2, A_ a3) { typedef A_ (WINAPI *P)(A_, A_, A_, A_); HMODULE m = GetModuleHandleA("SETUPAPI.DLL"); P f; \
+    if (rexsh_osf_queue((UINT)a1, (UINT_PTR)a2, w)) return (A_)2 /* FILEOP_SKIP */; \
+    f = m ? (P)GetProcAddress(m, #n) : NULL; if (!f) f = (P)rexsh_ros(i, #n); return f ? f(a0, a1, a2, a3) : rexsh_nofunc(#n, (A_)0); }
+TQ(29, SetupDefaultQueueCallback, 0)
+TQ(30, SetupDefaultQueueCallbackA, 0)
+TQ(31, SetupDefaultQueueCallbackW, 1)
 T5(32, SetupDeleteErrorA, 1)
 T5(33, SetupDeleteErrorW, 1)
 T1(34, SetupDestroyDiskSpaceList, 0)

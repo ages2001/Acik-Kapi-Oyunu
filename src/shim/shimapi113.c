@@ -66,14 +66,17 @@ LZ113(INT, -1, GetExpandedNameW, (LPWSTR s, LPWSTR d), (s, d))
 LZ113(INT, -1, LZInit, (INT h), (h))
 /* (a long name on NT 3.1's FAT drives: the 8.3 one, shimapi90.c; OF_CREATE makes one) */
 const char *rexsh_lfn_a(const char *in, char *out, int cap, int create); const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);
+int rexsh_osf_lz(const char *f, WORD m, char *to); void rexsh_osf_lzopen(INT h, const char *f, const char *prg);        /* shimapi460.c: Windows' own files */
 REXAPI INT WINAPI rex_LZOpenFileA(LPSTR n, LPOFSTRUCT o, WORD m)
 {
-    typedef INT (WINAPI *P)(LPCSTR, LPOFSTRUCT, WORD); P f = (P)lz113("LZOpenFileA"); char b[MAX_PATH * 2];
+    typedef INT (WINAPI *P)(LPCSTR, LPOFSTRUCT, WORD); P f = (P)lz113("LZOpenFileA"); char b[MAX_PATH * 2], p[MAX_PATH];
+    if (f && n && !(m & 0x8000) && rexsh_osf_lz(n, m, p)) { INT h = f(p, o, m); rexsh_osf_lzopen(h, n, p); return h; }
     return f ? f(n && !(m & 0x8000 /* OF_REOPEN */) ? rexsh_lfn_a(n, b, sizeof b, (m & 0x1000) != 0) : n, o, m) : -1;
 }
 REXAPI INT WINAPI rex_LZOpenFileW(LPWSTR n, LPOFSTRUCT o, WORD m)
 {
-    typedef INT (WINAPI *P)(LPCWSTR, LPOFSTRUCT, WORD); P f = (P)lz113("LZOpenFileW"); WCHAR b[MAX_PATH * 2];
+    typedef INT (WINAPI *P)(LPCWSTR, LPOFSTRUCT, WORD); P f = (P)lz113("LZOpenFileW"); WCHAR b[MAX_PATH * 2], q[MAX_PATH]; char c[MAX_PATH], p[MAX_PATH];
+    if (f && n && (m & 0x1000) && !(m & 0x8000) && WideCharToMultiByte(CP_ACP, 0, n, -1, c, MAX_PATH, NULL, NULL) && rexsh_osf_lz(c, m, p) && MultiByteToWideChar(CP_ACP, 0, p, -1, q, MAX_PATH)) { INT h = f(q, o, m); rexsh_osf_lzopen(h, c, p); return h; }
     return f ? f(n && !(m & 0x8000) ? rexsh_lfn(n, b, MAX_PATH * 2, (m & 0x1000) != 0) : n, o, m) : -1;
 }
 LZ113(LONG, -1, LZCopy, (INT s, INT d), (s, d))

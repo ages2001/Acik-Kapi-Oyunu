@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "rex.h"
+#include "../common/rexboot9.h"
 #include "rexstr.h"
 #include "rexlegacy.h"
 #include "rexshort.h"
@@ -92,34 +93,13 @@ static void notify_assoc(void)
 
 /* Windows 95, 98 and ME: MoveFileEx is not there and answers no.  What WININIT.INI names in [rename] as NUL=file is deleted
  * at the next start; the file's short name, one line for each (the same key again and again: not for the profile functions). */
-static void boot_delete9x(const char *f)
-{
-    char ini[MAX_PATH], sh[MAX_PATH], line[MAX_PATH + 8], *b, *p; HANDLE h; DWORD n = 0, got = 0, k;
-    typedef DWORD (WINAPI *SP)(LPCSTR, LPSTR, DWORD); SP sp = (SP)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetShortPathNameA");      /* (NT 3.1 has none) */
-    if (!sp || !sp(f, sh, MAX_PATH) || !GetWindowsDirectoryA(ini, MAX_PATH - 16)) return;
-    lstrcatA(ini, "\\WININIT.INI"); wsprintfA(line, "NUL=%s\r\n", sh);
-    h = CreateFileA(ini, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
-    if (h != INVALID_HANDLE_VALUE) n = GetFileSize(h, NULL);
-    if (n > 0x100000UL || (b = (char *)malloc(n + sizeof line + 16)) == NULL) { if (h != INVALID_HANDLE_VALUE) CloseHandle(h); return; }
-    if (h != INVALID_HANDLE_VALUE) { if (!ReadFile(h, b, n, &got, NULL)) got = 0; CloseHandle(h); if (got != n) { free(b); return; } }
-    b[n] = 0;
-    for (p = b; *p; p++) if (*p == '[' && (p == b || p[-1] == '\n')) { char c = p[8]; int same; if (lstrlenA(p) < 8) break; p[8] = 0; same = !lstrcmpiA(p, "[rename]"); p[8] = c; if (same) break; }
-    if (*p == '[' && lstrlenA(p) >= 8) {                /* after the section's line */
-        while (*p && *p != '\n') p++;
-        if (*p) p++; else { lstrcatA(b, "\r\n"); p = b + lstrlenA(b); }
-    } else { if (n && b[n - 1] != '\n') lstrcatA(b, "\r\n"); lstrcatA(b, "[rename]\r\n"); p = b + lstrlenA(b); }
-    k = (DWORD)lstrlenA(line); memmove(p + k, p, (size_t)lstrlenA(p) + 1); memcpy(p, line, k);
-    h = CreateFileA(ini, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (h != INVALID_HANDLE_VALUE) { WriteFile(h, b, (DWORD)lstrlenA(b), &got, NULL); CloseHandle(h); }
-    free(b);
-}
 /* A file goes now, or - it is open, a font Windows has loaded for one - with the next start.  (The last page says so; the
  * fonts of RetroExtender stayed on NT 3.51.) */
 static void file_out(const char *f)
 {
     SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
     if (DeleteFileA(f) || GetFileAttributesA(f) == 0xFFFFFFFFUL) return;
-    if (GetVersion() & 0x80000000UL) boot_delete9x(f); else MoveFileExA(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+    if (GetVersion() & 0x80000000UL) rexboot9(NULL, f); else MoveFileExA(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
 }
 /* Windows 95, 98 and ME have nothing that takes a folder away at the next start, and a program that runs keeps its file and so
  * its folder (REXUNINS.EXE alone stayed in C:\\REXAPPS\\REX).  There a copy in the folder for temporary files does the work.  1: it does */
@@ -476,7 +456,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) { kernel_layer(silent); break; }
 
     DeleteFileA(logpath);                                  /* (this program's own list) */
-    if (GetVersion() & 0x80000000UL) boot_delete9x(self);
+    if (GetVersion() & 0x80000000UL) rexboot9(NULL, self);
     if (nd) { char r[MAX_PATH]; rex_path_join(dirs[0], "SETUP.RUN", r, MAX_PATH); DeleteFileA(r); }      /* (Setup's mark, when it was cut off) */
     /* directories: try now; schedule leftover (incl. this exe) for reboot */
     for (i=nd-1;i>=0;i--) {

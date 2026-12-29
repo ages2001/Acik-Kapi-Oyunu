@@ -66,10 +66,14 @@ static void args408(V408 *v, const WCHAR *sn, const WCHAR *dn, const WCHAR *sd, 
     both408(sd, sn, 0, v->sd, v->sn); both408(dd, dn, 1, v->dd, v->dn); both408(cd, dn, 0, v->cd, v->cn);
     if (lstrlenW(v->dd) + lstrlenW(v->dn) + 2 < P408) { int k; lstrcpyW(v->a, v->dd); k = lstrlenW(v->a); if (k && v->a[k - 1] != '\\') lstrcatW(v->a, L"\\"); lstrcatW(v->a, v->dn); } else v->a[0] = 0;
 }
+int rexsh_osf_ver(const char *s, const char *sd, const char *d, const char *dd);        /* shimapi460.c: Windows' own file stays */
 REXAPI DWORD WINAPI rex_VerInstallFileW(DWORD fl, LPCWSTR sn, LPCWSTR dn, LPCWSTR sd, LPCWSTR dd, LPCWSTR cd, LPWSTR tmp, PUINT ntmp)
 {
     typedef DWORD (WINAPI *P)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT); P f = (P)ver408("VerInstallFileW"); V408 *v; DWORD r;
     if (!f) return 0x10000UL;                                             /* VIF_CANNOTREADSRC: nothing was done */
+    if (sn && dn && sd && dd) { char x[4][MAX_PATH];
+        if (WideCharToMultiByte(CP_ACP, 0, sn, -1, x[0], MAX_PATH, NULL, NULL) && WideCharToMultiByte(CP_ACP, 0, sd, -1, x[1], MAX_PATH, NULL, NULL) && WideCharToMultiByte(CP_ACP, 0, dn, -1, x[2], MAX_PATH, NULL, NULL) &&
+            WideCharToMultiByte(CP_ACP, 0, dd, -1, x[3], MAX_PATH, NULL, NULL) && rexsh_osf_ver(x[0], x[1], x[2], x[3])) { if (ntmp) *ntmp = 0; return 0; } }
     if (!rexsh_lfn_active() || !sn || !dn || (v = (V408 *)HeapAlloc(GetProcessHeap(), 0, sizeof *v)) == NULL) return f(fl, sn, dn, sd, dd, cd, tmp, ntmp);
     args408(v, sn, dn, sd, dd, cd);
     r = f(fl, v->sn, v->dn, v->sd, v->dd, cd ? v->cd : NULL, tmp, ntmp);
@@ -81,6 +85,7 @@ REXAPI DWORD WINAPI rex_VerInstallFileA(DWORD fl, LPCSTR sn, LPCSTR dn, LPCSTR s
 {
     typedef DWORD (WINAPI *P)(DWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT); P f = (P)ver408("VerInstallFileA"); V408 *v, *w; DWORD r; char *a;
     if (!f) return 0x10000UL;
+    if (rexsh_osf_ver(sn, sd, dn, dd)) { if (ntmp) *ntmp = 0; return 0; }
     if (!rexsh_lfn_active() || !sn || !dn) return f(fl, sn, dn, sd, dd, cd, tmp, ntmp);
     v = (V408 *)HeapAlloc(GetProcessHeap(), 0, 2 * sizeof *v + 5 * P408);
     if (!v) return f(fl, sn, dn, sd, dd, cd, tmp, ntmp);
