@@ -125,7 +125,12 @@ def main():
         l = l.split(';')[0].split()
         if l and l[0][0] == '[': cur = l[0][1:-1]
         elif l: ret[cur, l[0]] = l[1]
-    for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d, %s },' % (n, sig, 'sys_' + n if n in sysf else '0', dn, "'%s'" % ret[DLLS[dn][0], n] if (DLLS[dn][0], n) in ret else '0'))
+    num = set(); cur = None                                     # functions whose result is a number or a handle: api/num.txt (mkret.py too)
+    for l in open(S + '/api/num.txt'):
+        l = l.split(';')[0].strip()
+        if l[:1] == '[': cur = l[1:-1]
+        elif l: num.add((cur, l))
+    for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d, %s, %d },' % (n, sig, 'sys_' + n if n in sysf else '0', dn, "'%s'" % ret[DLLS[dn][0], n] if (DLLS[dn][0], n) in ret else '0', (DLLS[dn][0], n) in num))
     t += ['};', 'const int r64_napi = %d;' % len(tab)]; open(OUT + '/r64tab.c', 'w').write('\n'.join(t) + '\n')
     open(OUT + '/r64str.h', 'w').write('static const struct { const char *n, *f; } r64_str[] = {\n%s  { 0, 0 } };\n' % ''.join('  { "%s", "%s" },\n' % x for x in sorted(strs.items())))
     open(OUT + '/r64sysd.h', 'w').write(''.join('void sys_%s(CPU *c);\n' % n for n in sorted(sysf)) + ''.join('#define N_%s %d\n' % (n, idx[n]) for n in sorted(sysf) if n in idx and n.startswith('Rex')))

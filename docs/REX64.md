@@ -27,6 +27,10 @@ pointers go to Windows as they are. Images that can be moved are loaded below 2 
 relocations and a base above 4 GB gets a *window*: a piece of the process that the program sees
 at its own address (HELLO64.EXE of the tests at 140000000h). All of it is limited by the 2 GB of a
 32-bit process. Memory above 4 GB (see PSE36NT) is not used yet.
+What Windows gives back in 32 bits and may be an address is looked up in the windows. Functions whose result is a number or a
+handle are listed (`api/num.txt`, made from the types in the headers) and left out of that; for the rest - parameters of messages -
+the windows lie as high in the process as there is room, where few numbers fall. Before that HWiNFO64's white (FFFFFFh) became an
+address of its own image and its labels got patches of another colour.
 
 ## Calls
 Every function of a system DLL is one of these (`tools/mk64.py`):
@@ -121,6 +125,9 @@ heap and memory before, beside and after x64 programs.
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | Firefox 162.0.2 x64 (one process, see 4): About with "up to date", pages over HTTPS; AIDA64 Extreme 8.50 x64 (trial): main window, Summary; WIC64, IP64, NCTEST (own tests) |
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162.0.2 x64: About |
 | NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 162.0.2 x64: About (about 9 minutes until it stands, in this virtual machine) |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | NT64 (own test) 91 of 91; VLC 3.0.24 x64: a film through DirectDraw and through Direct3D 9 (see 5); HWiNFO64 8.30: first window |
+| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | NT64 91 of 91; VLC 3.0.24 x64 (Direct3D 9), 7-Zip File Manager 23.01, Notepad++ 8.6.9, HWiNFO64 8.30 (first window), CrystalDiskInfo 9.9.5 (values right; lines through its fields and plain buttons), Teeworlds 0.7.5 (first menu, OpenGL) |
+| NT 3.1 | Standard PC (8259) | 1 | direct | NT64 90 of 90; VLC 3.0.24 x64: a film of two minutes to its end, through DirectDraw and through Direct3D 9; HWMonitor 1.68; DRV64 40 of 40 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
 2. Without the loader pair of NTCPUPAE (it makes the table of processors) NT 3.51 starts one processor in this QEMU. With it it
@@ -129,6 +136,13 @@ heap and memory before, beside and after x64 programs.
 4. MOZ_FORCE_DISABLE_E10S and MOZ_DISABLE_CONTENT_SANDBOX set: Firefox with several processes has not been seen working.
 3. Seen with a key pressed every second. What was written here before - that the system comes to a stand by itself - was at least
    mostly a fault of the test tool, and the QEMU fault of 2. applies too. To be repeated.
+
+5. The device is REXDX's software one. No sound was heard: the test machines have no sound that works, with 32-bit programs neither.
+
+### Seen: DirectX
+REXDX.DLL as x64 code (D3D9, D3D8, DDRAW, DSOUND, DINPUT, DINPUT8 lead there) against the 32-bit one, own test programs, 24 + 24 + 16 + 10
+Direct3D pictures and 25 of DirectDraw: on NT 3.1 and 2000 all 99 are the same byte for byte. On XP all of DirectDraw's and 55 of the 74 others;
+the one that was looked at differs in a single pixel. DirectInput on XP: keyboard, mouse and a simulated joystick as in 32 bits.
 
 ### Seen: drivers
 | System | Program | Driver | What was seen |
@@ -240,5 +254,6 @@ soon as there is one, a real machine: TLB faults do not show in TCG.
 * Visual styles on XP: the controls of USER32 (buttons, fields, boxes); the common controls are drawn in the classic way.
 * Hooks and templates of common dialogs are left out; global hooks are refused.
 * GetThreadContext and debugging are refused (`!`). Thread pools and fibres are own 64-bit code; tested on XP (TP64), not on other systems.
+* No Uniscribe (USP10) before Windows 2000: refused with E_NOTIMPL, except ScriptItemize and ScriptBreak in a simple form. XMLLITE and WINSCARD are missing.
 * Direct3D 11 for x64 programs is refused.
 * Exceptions of SSE arithmetic are not reported by the interpreter; denormal results may be off by one unit in the last place.

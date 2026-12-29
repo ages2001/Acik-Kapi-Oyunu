@@ -204,6 +204,6 @@ void generic(CPU *c, API *a)
     }
     TEB64(t, 0x68, u32) = GetLastError();
     for (k = 0; k < no; k++) if (o[k].how != '<') { if (o[k].f) str_to64(o[k].f, o[k].at32, (u8*)o[k].at64); else *(u64*)o[k].at64 = g64s(*(u32*)o[k].at32); }
-    if (*s == '>' && s[1] == 'q') RET(r); else if (*s == '>' && s[1] == 'm') RET(mod_h64((u32)r)); else RET(g64s((u32)r));
+    if (*s == '>' && s[1] == 'q') RET(r); else if (*s == '>' && s[1] == 'm') RET(mod_h64((u32)r)); else if (a->num) RETS(r); else RET(g64s((u32)r));       /* (a number is no address: HWiNFO64's colour FFFFFFh lay in its image) */
     if (r64_trace > 2) trace("  %s = %I (error %d)", a->name, c->r[RAX], TEB64(t, 0x68, u32));
 }

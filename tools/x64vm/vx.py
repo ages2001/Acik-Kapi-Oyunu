@@ -22,7 +22,7 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt31m': dict(disk='/dev/shm/x64/m31/c.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', args='-global apic.vapic=off'),      # a private copy with the multiprocessor kernel and HAL (NTCPUPAE): nt31m_2, nt31m_4 with VX_SMP
  'nt31p': dict(disk='/home/claude/vm/base/w31.raw', fmt='raw', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/x64/n31/n.raw', args='-global apic.vapic=off'),      # to make the next one: NT 3.1 with a partition that becomes NTFS
  'nt31f': dict(disk='/home/claude/vm/x64/n31/c.qcow2', fmt='qcow2', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/x64/n31/n.qcow2', dfmt='qcow2', args='-global apic.vapic=off'),      # NT 3.1 with programs on an NTFS drive D:, WINVBE
- 'w2k': dict(disk='/dev/shm/x64/w2k/w2k.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
+ 'w2k': dict(disk='/home/claude/vm/x64/w2k/w2k.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
  'xpc': dict(disk='/home/claude/vm/x64/xp.qcow2', fmt='qcow2', mem=192, cpu='coreduo', kind='xp'),
 }
 GL = ('OPENGL32.DLL', 'REXGAL3.DLL', 'REXGLA.DLL')

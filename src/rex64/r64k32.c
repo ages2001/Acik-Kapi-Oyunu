@@ -58,7 +58,7 @@ static u32 big_piece(BIG *b, u64 a, int make)                   /* where this ad
 {
     u64 lo = b->lo + ((a - b->lo) & ~(MB - 1)); u32 h; int i;
     for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == lo) return r64_win[i].host + (u32)(a - lo);
-    if (!make) return 0; h = (u32)VirtualAlloc(0, (u32)MB, MEM_RESERVE, PAGE_NOACCESS); if (!h) return 0; if (!add_window(lo, (u32)MB, h)) { VirtualFree((void*)h, 0, MEM_RELEASE); return 0; } return h + (u32)(a - lo);
+    if (!make) return 0; h = (u32)r64_high((u32)MB, MEM_RESERVE, PAGE_NOACCESS); if (!h) return 0; if (!add_window(lo, (u32)MB, h)) { VirtualFree((void*)h, 0, MEM_RELEASE); return 0; } return h + (u32)(a - lo);
 }
 static u64 big_new(u64 a, u64 n)
 {
@@ -467,7 +467,7 @@ SYS(timeSetEvent)                                               /* (delay, exact
     RET(f((u32)ARG(c, 0), (u32)ARG(c, 1), k & 0x30 ? A32(2) : cb_make(ARG(c, 2), 5), A32(3), k));
 }
 
-/* A view of an x64 program file as an image (SEC_IMAGE; Notepad++ looks at its plug-ins so): the kernels before Windows 2000 refuse the file.
+/* A view of an x64 program file as an image (SEC_IMAGE; Notepad++ looks at its plug-ins so): the kernels before Windows XP refuse the file, 2000 with error 193 too.
    A section of its own then, with the parts of the file where the header puts them */
 static HANDLE image64(HANDLE f)
 {
@@ -485,7 +485,7 @@ static HANDLE image64(HANDLE f)
 static void mapping(CPU *c, API *a)
 {
     u32 pr = (u32)ARG(c, 2); HANDLE f = (HANDLE)A32(0), h; if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "KERNEL32.DLL")) break; a->dll = i; }
-    generic(c, a); if (c->r[RAX] || !(pr & 0x1000000) || (GetVersion() & 0xff) >= 5 || TEB64(thr_cur(), 0x68, u32) != ERROR_BAD_EXE_FORMAT || f == INVALID_HANDLE_VALUE) return;
+    generic(c, a); if (c->r[RAX] || !(pr & 0x1000000) || TEB64(thr_cur(), 0x68, u32) != ERROR_BAD_EXE_FORMAT || f == INVALID_HANDLE_VALUE) return;
     if ((h = image64(f)) != 0) { trace("CreateFileMapping: an x64 image, by its parts"); LE(0); RET((u32)h); }
 }
 SYS(CreateFileMappingA) { static API a = { "CreateFileMappingA", "l{<SA}lllp" }; mapping(c, &a); }

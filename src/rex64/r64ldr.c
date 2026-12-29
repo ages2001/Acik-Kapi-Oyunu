@@ -241,8 +241,8 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!h && !W32(o + 112 + 40) && (W16(hd + pe + 22) & 1)) {                              /* no relocations: a window at its own address */
         if (!(u32)(base >> 32)) { trace("%S must be at %x, which is taken", path, pref); *err = 487; goto bad; }
-        hi = 1; h = VirtualAlloc(0, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    } else if (!h) { if (pref >= 0x10000000 && pref < 0x70000000) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); if (!h) h = VirtualAlloc(0, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); }
+        hi = 1; h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    } else if (!h) { if (pref >= 0x10000000 && pref < 0x70000000) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); if (!h) h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); }
     if (!h || !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) { *err = ERROR_NOT_ENOUGH_MEMORY; goto bad; }
     if (!rd(f, 0, h, hs)) goto bad2;
     s = OPT(h) + W16(h + pe + 20);

@@ -84,6 +84,15 @@ u32 h32(u64 v)
     if (big_of(v)) return (u32)v | 0x80000000u;                  /* reserved only: an address where nothing of this process can be */
     return (u32)v;
 }
+/* Memory that stands for addresses above 4 GB lies as high as there is room: a 32-bit value which comes back from Windows in it is taken for an
+ * address.  Low down there are many that are none - at 00CE0000h a mouse at y = 206, a colour, a handle, the time since the start. */
+void *r64_high(u32 size, u32 type, u32 prot)
+{
+    void *p = VirtualAlloc(0, size, type | MEM_TOP_DOWN, prot); u32 a;
+    if ((u32)p >= 0x10000000) return p; if (p) VirtualFree(p, 0, MEM_RELEASE);      /* (Windows 9x does not know the flag) */
+    if (size < 0x60000000) for (a = (0x7E000000 - size) & ~0xffffu; a >= 0x10000000; a -= 0x100000) if ((p = VirtualAlloc((void*)a, size, type, prot)) != 0) return p;
+    return VirtualAlloc(0, size, type, prot);
+}
 u64 g64(u32 p)
 {
     int i; for (i = 0; i < r64_nwin; i++) if (p >= r64_win[i].host && p - r64_win[i].host < (u32)(r64_win[i].hi - r64_win[i].lo)) return r64_win[i].lo + (p - r64_win[i].host);
