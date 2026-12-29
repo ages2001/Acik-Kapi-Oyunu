@@ -20,7 +20,7 @@
 #define REX_VER_MAJOR   1
 #define REX_VER_MINOR   0
 #define REX_VER_PATCH   0
-#define REX_VER_STR     "1.0"
+#define REX_VER_STR     "1.0-prerelease2"
 #define REX_VER_NUM     0x010000L   /* 0x00MMmmpp */
 
 #define REX_NAME        "RetroExtender"

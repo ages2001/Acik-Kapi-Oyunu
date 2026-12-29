@@ -337,7 +337,7 @@ and the old Windows does not have. It cannot add hardware. A program that needs
 a modern graphics card, a 64-bit processor on a 32-bit Windows, or more memory
 than there is will still not run.
 
-This is prerelease 1 of version 1.0. What has been tried, on which Windows, and what
+This is prerelease 2 of version 1.0. What has been tried, on which Windows, and what
 was seen is written down honestly in [STATUS.TXT](STATUS.TXT) (what works, what
 is known to be wrong, what is missing) and in
 [docs/COMPAT-MATRIX.md](docs/COMPAT-MATRIX.md).
