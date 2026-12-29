@@ -304,6 +304,30 @@ static int rsrc_file(const char *name, char *out)
     rosrt_file(g_rsrc, ini, name, out);
     return GetFileAttributesA(out) != 0xFFFFFFFF;
 }
+/* A "known DLL" is always the system's: a file of that name beside the program is never loaded (Windows 2000 and XP: MSVCRT.DLL.
+ * AOMEI Partition Assistant 11 brings its own, XP took its old one and the program ended: "wcstok_s could not be located").  Windows NT
+ * has them as sections in the directory \\KnownDlls - the list in the registry is shorter, what those DLLs need is added at the start (XP:
+ * MSVCRT.DLL is not in it).  Windows 9x goes by its list. */
+static int known_dll(const char *dll)
+{
+    int i, r = 0;
+    if (!(GetVersion() & 0x80000000UL)) {
+        typedef struct { USHORT n, max; WCHAR *s; } U; typedef struct { ULONG len; HANDLE root; U *name; ULONG attr; void *sd, *qos; } O; typedef LONG (WINAPI *P)(HANDLE *, ULONG, O *);
+        P f = (P)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtOpenSection"); WCHAR w[MAX_PATH + 16]; static const char pre[] = "\\KnownDlls\\"; U u; O o; HANDLE h = NULL; LONG st; int n;
+        if (!f || lstrlenA(dll) >= MAX_PATH) return 0;
+        for (n = 0; pre[n]; n++) w[n] = (WCHAR)pre[n];
+        for (i = 0; dll[i]; i++) w[n++] = (WCHAR)(BYTE)dll[i];
+        w[n] = 0; u.s = w; u.n = (USHORT)(n * 2); u.max = (USHORT)(u.n + 2); memset(&o, 0, sizeof o); o.len = sizeof o; o.name = &u; o.attr = 0x40 /* OBJ_CASE_INSENSITIVE */;
+        st = f(&h, 1 /* SECTION_QUERY */, &o); if (st >= 0) CloseHandle(h);
+        return st >= 0 || st == (LONG)0xC0000022UL;                                          /* (access denied: it is there) */
+    } else {
+        HKEY l; DWORD n, c, t; char v[MAX_PATH], d[MAX_PATH];
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control\\SessionManager\\KnownDLLs", 0, KEY_READ, &l)) return 0;
+        for (i = 0; !r; i++) { n = sizeof v; c = sizeof d - 1; if (RegEnumValueA(l, (DWORD)i, v, &n, NULL, &t, (BYTE *)d, &c)) break; d[c] = 0; if (t == REG_SZ && !rex_stricmp(d, dll)) r = 1; }
+        RegCloseKey(l);
+    }
+    return r;
+}
 static const char *local_ex(const char *dll)
 {
     char f[MAX_PATH]; const char *own = NULL; int i;
@@ -322,7 +346,7 @@ static const char *local_ex(const char *dll)
     else if (rexl_strnicmp(dll, "api-ms-", 7) == 0 || rexl_strnicmp(dll, "ext-ms-", 7) == 0) return NULL;
     for (i = 0; i < g_nlx; i++) if (!rex_stricmp(g_lx[i].name, dll)) return g_lx[i].ex;
     if (lstrlenA(dll) >= 64) return NULL;
-    i = local_file(dll, f) != NULL;
+    i = local_file(dll, f) != NULL && !known_dll(dll);
     if (!i && own && g_nrset) i = rsrc_file(own, f);        /* its copy is only made after this file: what the one in ROSRT\ has */
     if (!i) { char sy[16], as[16], sd[MAX_PATH]; if (GetSystemDirectoryA(sd, MAX_PATH) && sys83(dll, sy, as)) { rex_path_join(sd, sy, f, MAX_PATH); i = GetFileAttributesA(f) != 0xFFFFFFFFUL; } }
                                                             /* the system folder's with a long name (.NET 4's MSVCR100_CLR0400.dll): its own functions, REXSHIM's of the same names are other ones */
