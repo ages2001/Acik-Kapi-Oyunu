@@ -137,7 +137,7 @@ static void *lookup(RUN *r, const char *key)                 /* {StaticResource 
 }
 static void *newobj(const char *n)                           /* an element that is made later has something in its place that is not seen */
 { WO *q; void *u = NULL; if (strcmp(n, "DeferredElement") && strcmp(n, WUX "DeferredElement")) return xa_make(n); if ((q = wo_new(WUX "Controls.Canvas")) != NULL) { wrt_put_i(q, "*defer", 1); wrt_put_i(q, "Visibility", 1); wo_out(q, &u); } return u; }
-static void *newin(RUN *r, const char *n) { void *o = newobj(n); WO *w; if (o && r->c.tp && strstr(n, "ContentPresenter") && (w = wo_inner(o)) != NULL) wrt_put_i(w, "*tp", (int)r->c.tp); return o; }          /* (xt_presenters: whose template it is in) */
+static void *newin(RUN *r, const char *n) { void *o = newobj(n); WO *w; if (o && r->c.tp && strstr(n, "Presenter") && (w = wo_inner(o)) != NULL) wrt_put_i(w, "*tp", (int)r->c.tp); return o; }          /* (xt_presenters: whose template it is in) */
 static void literal(RUN *r, DWORD type, const XV *v)         /* <x:Double>5</x:Double>, <Color>Red</Color> */
 {
     char n[260]; WT w; DWORD q[9]; int k; void *o = NULL; const MIF *i;

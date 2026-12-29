@@ -375,7 +375,7 @@ static void g_scale(XE *e, const GEO *g, float w, float h, float *sx, float *sy,
 /* ---- how much room ------------------------------------------------------------------------------ */
 typedef struct { float v, min, max, size, want; int type; } TRK;   /* a row or a column: type 0 by its content, 1 pixels, 2 its share of the rest */
 typedef struct { int nr, nc; TRK *r, *c; } GRD;
-static void thick(XE *e, const char *k, float *m) { double d[4]; int i; if (wrt_get(e->o, k, d, 32)) for (i = 0; i < 4; i++) m[i] = (float)d[i]; else m[0] = m[1] = m[2] = m[3] = 0; }
+static void thick(XE *e, const char *k, float *m) { double d[4]; int i; if (wrt_get(e->o, k, d, 32)) for (i = 0; i < 4; i++) m[i] = (float)d[i]; else m[0] = m[1] = m[2] = m[3] = 0; if (e->type == ET_PRESENT && k[0] == 'P' && wrt_get(e->o, "ContentMargin", d, 32)) for (i = 0; i < 4; i++) m[i] += (float)d[i]; }          /* (of a ListViewItemPresenter) */
 static int tracks(XE *e, const char *k, const char *size, const char *mn, const char *mx, TRK **out)
 {
     WO *v = wo_of(wrt_get_o(e->o, k)); int n = v ? (int)wv_n(v) : 0, i; TRK *t = (TRK *)wrt_alloc((n + 1) * sizeof *t); struct { double v; int t, z; } g;
