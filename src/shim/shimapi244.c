@@ -27,6 +27,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+#include "rexlegacy.h"
 #include "shimhost.h"
 
 #define REXAPI
@@ -91,7 +92,7 @@ REXAPI LONG WINAPI rex_NtPrivilegeCheck(HANDLE t, PVOID set, BOOLEAN *r) { (void
 REXAPI LONG WINAPI rex_NtAccessCheck(PVOID sd, HANDLE t, DWORD want, PVOID map, PVOID ps, PULONG pn, PULONG got, LONG *st) { (void)sd; (void)t; (void)want; (void)map; (void)ps; (void)pn; if (got) *got = 0; if (st) *st = S_NOTIMPL244; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_RtlAdjustPrivilege(ULONG p, BOOLEAN on, BOOLEAN th, BOOLEAN *was) { (void)p; (void)on; (void)th; if (was) *was = FALSE; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_NtAllocateLocallyUniqueId(LUID *l)
-{ static LONG c; if (!l) return S_PARAM244; l->LowPart = (GetTickCount() << 8) ^ (GetCurrentProcessId() << 20) ^ (DWORD)(InterlockedIncrement(&c) + 1000); l->HighPart = 0; return S_OK244; }
+{ static LONG c; if (!l) return S_PARAM244; l->LowPart = (GetTickCount() << 8) ^ (GetCurrentProcessId() << 20) ^ (DWORD)(rexl_add(&c, 1) + 1000); l->HighPart = 0; return S_OK244; }
 
 /* ---- events, mutexes, semaphores, sections ------------------------------------------- */
 /* 1: a name in out, 0: none, below zero: a status.  \BaseNamedObjects\x, \Sessions\1\BaseNamedObjects\x are x. */

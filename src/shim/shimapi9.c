@@ -337,7 +337,7 @@ REXAPI ULONG WINAPI rex_EventRegister(const GUID *g, PVOID cb, PVOID ctx, ULONGL
 {
     (void)cb; (void)ctx;
     if (!g || !h) return ERROR_INVALID_PARAMETER;
-    *h = (ULONGLONG)(0x52580000UL + (ULONG)InterlockedIncrement(&g_etw_next));
+    *h = (ULONGLONG)(0x52580000UL + (ULONG)rexl_add(&g_etw_next, 1));
     return ERROR_SUCCESS;
 }
 REXAPI ULONG WINAPI rex_EventUnregister(ULONGLONG h) { (void)h; return ERROR_SUCCESS; }

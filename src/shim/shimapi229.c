@@ -160,7 +160,7 @@ static BYTE rest229(EXCEPTION_RECORD *r, CONTEXT *c)
 {
     EXCEPTION_POINTERS p; BYTE ok; static LONG n;
     if (n < 200) { char t[64]; n++; wsprintfA(t, "at %08lx, info %lx %lx", (DWORD)(ULONG_PTR)r->ExceptionAddress, r->NumberParameters ? (DWORD)r->ExceptionInformation[0] : 0, r->NumberParameters > 1 ? (DWORD)r->ExceptionInformation[1] : 0); rexsh_trace("exception", t, r->ExceptionCode, c->Esp); }
-    if (n < 200) { static LONG in; if (InterlockedIncrement(&in) == 1) cxx229(r, c); InterlockedDecrement(&in); }      /* (a fault in the look round is not looked round for) */
+    if (n < 200) { static LONG in; if (rexl_add(&in, 1) == 1) cxx229(r, c); InterlockedDecrement(&in); }      /* (a fault in the look round is not looked round for) */
     p.ExceptionRecord = r; p.ContextRecord = c;
     ok = (BYTE)(ask229(0, &p) || g_dp229(r, c));
     if (ok) ask229(1, &p);

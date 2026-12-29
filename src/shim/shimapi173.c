@@ -95,7 +95,7 @@ REXAPI DWORD WINAPI rex_RmStartSession(DWORD *h, DWORD fl, WCHAR *key)
     for (i = 0; i < 64; i++) if (!g_ses[i].used) {
         DWORD v[4]; SES173 *s = &g_ses[i];
         memset(s, 0, sizeof *s); s->used = 1;
-        QueryPerformanceCounter(&c); v[0] = c.LowPart ^ GetTickCount(); v[1] = GetCurrentProcessId() * 2654435761UL; v[2] = (DWORD)c.HighPart ^ GetCurrentThreadId() * 40503UL ^ i; v[3] = (DWORD)InterlockedIncrement(&count) ^ (DWORD)(ULONG_PTR)s;
+        QueryPerformanceCounter(&c); v[0] = c.LowPart ^ GetTickCount(); v[1] = GetCurrentProcessId() * 2654435761UL; v[2] = (DWORD)c.HighPart ^ GetCurrentThreadId() * 40503UL ^ i; v[3] = (DWORD)rexl_add(&count, 1) ^ (DWORD)(ULONG_PTR)s;
         for (k = 0; k < 32; k++) s->key[k] = (WCHAR)"0123456789abcdef"[v[k / 8] >> (k % 8 * 4) & 15];
         copy173(key, s->key, 33); *h = i; r = 0; break;
     }

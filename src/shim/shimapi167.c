@@ -157,7 +157,7 @@ static int home167(const WCHAR *f)
 }
 static int aside167(const WCHAR *f)
 {
-    static LONG n; char h[MAX_PATH]; WCHAR d[MAX_PATH], t[MAX_PATH]; WIN32_FIND_DATAW fd; HANDLE s; int k;
+    static LONG n; char h[MAX_PATH]; WCHAR d[MAX_PATH], t[MAX_PATH]; WIN32_FIND_DATAW fd; HANDLE s; int k, i;
     if ((GetVersion() & 0x80000000UL) || !f[0] || f[1] != ':') return 0;
     d[0] = 0;
     if (rexsh_home(h) && lstrlenA(h) < MAX_PATH - 32 && ((h[0] ^ (char)f[0]) & 0xDF) == 0) { MultiByteToWideChar(CP_ACP, 0, h, -1, d, MAX_PATH); lstrcatW(d, L"OLD"); }
@@ -165,8 +165,11 @@ static int aside167(const WCHAR *f)
     CreateDirectoryW(d, NULL); k = lstrlenW(d);
     lstrcpyW(t, d); lstrcatW(t, L"\\*.OLD"); s = FindFirstFileW(t, &fd);
     if (s != INVALID_HANDLE_VALUE) { do { if (lstrlenW(fd.cFileName) < 16) { lstrcpyW(t + k + 1, fd.cFileName); DeleteFileW(t); } } while (FindNextFileW(s, &fd)); FindClose(s); }
-    wsprintfW(t + k, L"\\%08lX.OLD", GetTickCount() * 16 + (InterlockedIncrement(&n) & 15));
-    if (!MoveFileW(f, t)) return 0;
+    for (i = 0; ; i++) {                    /* (InterlockedIncrement gives no number on NT 3.x: files of one moment got one name, the second stayed - Chrome's uninstaller: "failed") */
+        wsprintfW(t + k, L"\\%08lX.OLD", GetTickCount() * 16 + (DWORD)rexl_add(&n, 1));
+        if (MoveFileW(f, t)) break;
+        if (i == 40 || (GetLastError() != ERROR_ALREADY_EXISTS && GetLastError() != ERROR_FILE_EXISTS)) return 0;
+    }
     MoveFileExW(t, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
     tr167("in use, moved out of the folder that goes:", f);
     return 1;
