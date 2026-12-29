@@ -622,10 +622,6 @@ EnumFontFamiliesA lpF4l
 EnumFontFamiliesW lpF4l
 EnumFontFamiliesExA lpF4ll
 EnumFontFamiliesExW lpF4ll
-GetOutlineTextMetricsA !
-GetOutlineTextMetricsW !
-PolyTextOutA !
-PolyTextOutW !
 CreateBrushIndirect {<LOGBRUSH}
 CreateBitmapIndirect {<BITMAP}
 ExtCreatePen ll{<LOGBRUSH}lp

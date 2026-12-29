@@ -298,6 +298,7 @@ SYS(RexTrace) { trace("%s %I", PA(char, 0), ARG(c, 1)); RET(0); }
 static u32 fmsg(CPU *c, int wide)
 {
     u32 fl = (u32)ARG(c, 0), a[24], i, n = 0; u64 *v = PA(u64, 6); u64 src = ARG(c, 1);
+    if (!ARG(c, 4)) { LE(fl & FORMAT_MESSAGE_ALLOCATE_BUFFER ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_PARAMETER); return 0; }        /* (as Windows: VLC's Qt asks like that) */
     if (v && !(fl & FORMAT_MESSAGE_IGNORE_INSERTS)) { if (!(fl & FORMAT_MESSAGE_ARGUMENT_ARRAY)) v = (u64*)h32(*v); for (i = 0; i < 24 && !IsBadReadPtr(v + i, 8); i++) { a[i] = h32(v[i]); n = i + 1; } for (; i < 24; i++) a[i] = 0; }
     fl = n ? fl | FORMAT_MESSAGE_ARGUMENT_ARRAY : fl; SetLastError(0);
     { void *s = (void*)(fl & FORMAT_MESSAGE_FROM_HMODULE ? mod_h32(src) : h32(src)); DWORD tmp = 0; void *out = fl & FORMAT_MESSAGE_ALLOCATE_BUFFER ? (void*)&tmp : PA(void, 4); u32 r;

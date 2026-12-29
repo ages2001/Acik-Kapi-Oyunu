@@ -249,6 +249,34 @@ static void gob(CPU *c, int wide)
 }
 SYS(GetObjectW) { gob(c, 1); }
 SYS(GetObjectA) { gob(c, 0); }
+/* GetOutlineTextMetrics: the same up to its end, where four pointers stand (offsets from its beginning), and the names behind them.  How a too
+ * small buffer is met is left to the Windows below: it gets the size which the 32-bit structure would have. */
+static void otm(CPU *c, int wide)
+{
+    static HMODULE g; UINT (WINAPI *p)(HANDLE, UINT, void*); u32 P = wide ? sizeof(OUTLINETEXTMETRICW) - 16 : sizeof(OUTLINETEXTMETRICA) - 16, Q = (P + 7) & ~7u, D = Q + 32 - (P + 16), i;
+    u32 n = (u32)ARG(c, 1), all, r, m; u8 *d = PA(u8, 2), *b; HANDLE h = (HANDLE)A32(0);
+    if (!g) g = LoadLibraryA("GDI32.DLL"); p = (void*)GetProcAddress(g, wide ? "GetOutlineTextMetricsW" : "GetOutlineTextMetricsA");
+    if (!p) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    all = p(h, 0, 0); if (!all) { LE(GetLastError()); RET(0); return; } if (!d) { RET(all + D); return; }
+    m = n <= P ? n : n < Q + 32 ? P : n - D; if (m > all) m = all; b = xalloc(all + 16); xset(b, 0, all + 16); r = p(h, m, b); if (!r) LE(GetLastError());
+    if (r) {
+        if (*(u32*)b) *(u32*)b += D; xcpy(d, b, n < P ? n : P);
+        if (n > P) { xset(d + P, 0, (n < Q + 32 ? n : Q + 32) - P); for (i = 0; i < 4 && Q + 8 * i + 8 <= n; i++) { u32 v = *(u32*)(b + P + 4 * i); *(u64*)(d + Q + 8 * i) = v ? v + D : 0; } if (m > P + 16) xcpy(d + Q + 32, b + P + 16, m - P - 16); }
+    }
+    xfree(b); RET(r > 1 ? r + D : r);
+}
+SYS(GetOutlineTextMetricsW) { otm(c, 1); }
+SYS(GetOutlineTextMetricsA) { otm(c, 0); }
+/* PolyTextOut: an array of structures with two pointers in each */
+static void ptxt(CPU *c, int wide)
+{
+    static HMODULE g; BOOL (WINAPI *p)(HANDLE, void*, int); int i, n = (int)ARG(c, 2); u8 *s = PA(u8, 1); u32 *b, *o; BOOL r;
+    if (!g) g = LoadLibraryA("GDI32.DLL"); p = (void*)GetProcAddress(g, wide ? "PolyTextOutW" : "PolyTextOutA"); if (!p || n < 0 || n > 0x100000) { LE(p ? ERROR_INVALID_PARAMETER : ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    o = b = xalloc(40 * n + 4); for (i = 0; i < n; i++, s += 56, o += 10) { xcpy(o, s, 12); o[3] = h32(*(u64*)(s + 16)); xcpy(o + 4, s + 24, 20); o[9] = h32(*(u64*)(s + 48)); }
+    r = p((HANDLE)A32(0), b, n); if (!r) LE(GetLastError()); xfree(b); RET(r);
+}
+SYS(PolyTextOutW) { ptxt(c, 1); }
+SYS(PolyTextOutA) { ptxt(c, 0); }
 /* SystemParametersInfo: Windows' own answer; what it refuses because it is newer (larger NONCLIENTMETRICS, animations, ClearType ...) RetroExtender's
  * function answers.  Measured on XP: with the size of Vista's NONCLIENTMETRICS it says 0, and Firefox drew its dialogs in Times. */
 static void spi(CPU *c, int wide)

@@ -32,6 +32,10 @@ static const char *setdll(const char *u)
         { "API-MS-WIN-SECURITY-", "ADVAPI32.DLL" }, { "API-MS-WIN-EVENTING-", "ADVAPI32.DLL" }, { "API-MS-WIN-CORE-REGISTRY-", "ADVAPI32.DLL" }, { "API-MS-WIN-SERVICE-", "ADVAPI32.DLL" }, { "API-MS-WIN-RTCORE-NTUSER", "USER32.DLL" }, { "EXT-MS-WIN-NTUSER", "USER32.DLL" }, { "EXT-MS-WIN-RTCORE-NTUSER", "USER32.DLL" }, { "EXT-MS-WIN-GDI", "GDI32.DLL" }, { "API-MS-WIN-CORE-SHLWAPI-", "SHLWAPI.DLL" } };
     u32 i; for (i = 0; i < sizeof t / sizeof *t; i++) if (!xcmp(u, t[i].p, xlen(t[i].p))) return t[i].d; return "KERNEL32.DLL";
 }
+/* the handle for it: KERNELBASE is not KERNEL32 (KERNELBS.DLL, tools/mk64.py) */
+static const char *sethandle(const char *u) { const char *d = setdll(u); return !xicmp(d, "KERNEL32.DLL") && (!xcmp(u, "API-MS-WIN-CORE-", 16) || !xcmp(u, "KERNELBASE.DLL", 15)) ? "KERNELBS.DLL" : d; }
+/* what Windows 10 has in KERNELBASE only.  VLC takes these three from KERNEL32 when they are there - and then does without a condition variable it has not looked up */
+static int only_base(const MOD *m, const char *n) { return !xicmp(m->name, "KERNEL32.DLL") && (!xcmp(n, "WaitOnAddress", 14) || !xcmp(n, "WakeByAddressAll", 17) || !xcmp(n, "WakeByAddressSingle", 20)); }
 static void upname(char *d, const WCHAR *p)                     /* the file's name, upper case, with .DLL when it has no extension */
 {
     const WCHAR *s = p; int i, dot = 0; for (; *p; p++) if (*p == '\\' || *p == '/') s = p + 1;
@@ -125,6 +129,7 @@ static u64 sym_import(MOD *t, const char *dll, const char *n, u32 ord)
     return a;
 }
 
+static volatile LONG dyn;                                       /* LoadLibrary at work: what is not there makes it fail; at the start of the program it ends it */
 static int bind(MOD *m, int *err)                               /* the imports */
 {
     u8 *h = (u8*)m->host, *d; u32 rva = W32(DIR(h, 1));
@@ -132,7 +137,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
     for (d = h + rva; W32(d + 12); d += 20) {
         const char *dn = (char*)h + W32(d + 12); u64 *in = (u64*)(h + (W32(d) ? W32(d) : W32(d + 16))), *at = (u64*)(h + W32(d + 16)); WCHAR w[128]; char up[64]; MOD *t = 0; u32 i;
         a2w(w, dn); upname(up, w);
-        if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); return 0; } }
+        if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own && !dyn) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); return 0; } }
         for (i = 0; in[i]; i++) {
             u64 a; const char *n = 0; u32 o = 0;
             if ((s64)in[i] < 0) o = (u16)in[i]; else n = (char*)h + (u32)in[i] + 2;
@@ -178,12 +183,16 @@ u32 mod_h32(u64 hm)
 }
 u64 mod_h64(u32 h) { MOD *m; for (m = r64_mods; m; m = m->next) if (m->res32 == h && h) return m->base; return h; }
 
+#define TLSCAP(arr) (*(u32*)((u8*)(arr) - 16))                  /* places; behind them as many 32-bit words: what was allocated for each */
+u32 *tls_raw(u32 *arr) { return arr + 2 * TLSCAP(arr); }
 void mod_tls(THR *t, MOD *m)                                    /* one thread's copy of one module's TLS data */
 {
-    u8 *d = (u8*)m->tlsdir; u32 a = h32(*(u64*)d), n = h32(*(u64*)(d + 8)) - a, z = W32(d + 32), raw, *arr = (u32*)TEB64(t, 0x58, u32);
-    if (!arr) { arr = xalloc(128 * 8 + 128 * 4); TEB64(t, 0x58, u64) = (u32)arr; }
+    u8 *d = (u8*)m->tlsdir; u32 a = h32(*(u64*)d), n = h32(*(u64*)(d + 8)) - a, z = W32(d + 32), raw, *arr = (u32*)TEB64(t, 0x58, u32), cap = arr ? TLSCAP(arr) : 0;
+    if ((u32)m->tlsidx >= cap) {                                /* (VLC: 330 plug-ins, each with such data).  The old list stays: the thread may be reading it */
+        u32 c = cap ? 2 * cap : 128, k, *q; u8 *b; while (c <= (u32)m->tlsidx) c *= 2; b = xalloc(16 + 12 * c); if (!b) return; q = (u32*)(b + 16); TLSCAP(q) = c;
+        for (k = 0; k < cap; k++) { q[2 * k] = arr[2 * k]; tls_raw(q)[k] = tls_raw(arr)[k]; } *(u32**)((u8*)q - 12) = arr; TEB64(t, 0x58, u64) = (u32)q; arr = q; }
     if (arr[2 * m->tlsidx]) return;
-    raw = (u32)xalloc(n + z + 64); arr[256 + m->tlsidx] = raw; raw = (raw + 63) & ~63u; xcpy((void*)raw, (void*)a, n); arr[2 * m->tlsidx] = raw;
+    raw = (u32)xalloc(n + z + 64); if (!raw) return; tls_raw(arr)[m->tlsidx] = raw; raw = (raw + 63) & ~63u; xcpy((void*)raw, (void*)a, n); arr[2 * m->tlsidx] = raw;
 }
 static void tls_calls(MOD *m, int reason)
 {
@@ -213,7 +222,7 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
 {
     char up[64]; WCHAR path[MAX_PATH]; MOD *m, **q; HANDLE f; u8 hd[0x1000], *o, *s, *h; u32 pe, n, i, size, hs, pref; DWORD k; u64 base; int hi = 0;
     *err = ERROR_MOD_NOT_FOUND; upname(up, name);
-    if (is_apiset(up)) { const char *sd = setdll(up); xcpy(up, sd, xlen(sd) + 1); }
+    if (is_apiset(up)) { const char *sd = sethandle(up); xcpy(up, sd, xlen(sd) + 1); }
     EnterCriticalSection(&r64_cs);
     for (m = r64_mods; m; m = m->next) if (!xicmp(m->name, up)) { m->refs++; LeaveCriticalSection(&r64_cs); return m; }
     LeaveCriticalSection(&r64_cs);
@@ -289,7 +298,7 @@ static void load(CPU *c, const WCHAR *w, u32 fl)
         HMODULE h; u32 k; char up[64]; upname(up, w); m = mod_find(up); if (m) { RET(m->base); return; }
         if ((GetVersion() & 0xff) < 5 && (m = mod_data(w, up)) != 0) { RET(m->base); return; }
         { UINT em = SetErrorMode(1); SetErrorMode(em | 1); h = LoadLibraryExW(w, 0, LOAD_LIBRARY_AS_DATAFILE); k = GetLastError(); SetErrorMode(em); } if (!h) lasterr(k); RET((u32)h); return; }
-    m = mod_load(w, 0, &err); if (!m) { trace("LoadLibrary(%S): error %d", w, err); lasterr(err); RET(0); } else RET(m->base);
+    InterlockedIncrement(&dyn); m = mod_load(w, 0, &err); InterlockedDecrement(&dyn); if (!m) { trace("LoadLibrary(%S): error %d", w, err); lasterr(err); RET(0); } else RET(m->base);
 }
 static void loada(CPU *c, const char *a, u32 fl) { WCHAR w[MAX_PATH]; if (!a) { load(c, 0, 0); return; } MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH); load(c, w, fl); }
 SYS(LoadLibraryW) { load(c, PA(WCHAR, 0), 0); }
@@ -302,7 +311,7 @@ SYS(DisableThreadLibraryCalls) { MOD *m = mod_byaddr(ARG(c, 0)); if (m && !m->tl
 static void getmod(CPU *c, const WCHAR *w)
 {
     MOD *m; char up[64]; if (!w) { RET(r64_main->base); return; }
-    upname(up, w); if (is_apiset(up)) { const char *sd = setdll(up); xcpy(up, sd, xlen(sd) + 1); } m = mod_find(up); if (!m) lasterr(ERROR_MOD_NOT_FOUND); RET(m ? m->base : 0);
+    upname(up, w); if (is_apiset(up)) { const char *sd = sethandle(up); xcpy(up, sd, xlen(sd) + 1); } m = mod_find(up); if (!m) lasterr(ERROR_MOD_NOT_FOUND); RET(m ? m->base : 0);
 }
 SYS(GetModuleHandleW) { getmod(c, PA(WCHAR, 0)); }
 SYS(GetModuleHandleA) { WCHAR w[MAX_PATH]; if (!ARG(c, 0)) { getmod(c, 0); return; } MultiByteToWideChar(CP_ACP, 0, PA(char, 0), -1, w, MAX_PATH); getmod(c, w); }
@@ -332,7 +341,7 @@ static int late(u64 from, const char *dll, const char *fn)
     MOD *m = mod_byaddr(from); const u8 *h; u32 r, t; if (!m || m->own) return 0; h = (const u8*)m->host; if (W32(OPT(h) + 108) <= 13 || !(r = W32(DIR(h, 13)))) return 0;
     for (; r <= m->size - 32 && W32(h + r + 4); r += 32) {
         WCHAR w[64]; char up[64]; const char *n = (const char*)h + W32(h + r + 4), *sh; u32 i; if (!(W32(h + r) & 1) || W32(h + r + 4) >= m->size) return 0; for (i = 0; n[i] && i < 60; i++) w[i] = (u8)n[i]; w[i] = 0; upname(up, w); sh = up;
-        if (is_apiset(up)) sh = setdll(up); else if (xicmp(up, dll)) { for (i = 0; shortn[i].l; i++) if (!xicmp(shortn[i].l, up)) sh = shortn[i].s; } if (xicmp(sh, dll)) continue;
+        if (is_apiset(up)) sh = sethandle(up); else if (xicmp(up, dll)) { for (i = 0; shortn[i].l; i++) if (!xicmp(shortn[i].l, up)) sh = shortn[i].s; } if (xicmp(sh, dll)) continue;
         for (t = W32(h + r + 16); t <= m->size - 8 && *(const u64*)(h + t); t += 8) { u64 v = *(const u64*)(h + t); const char *a, *b = fn; if (v >> 31) continue; for (a = (const char*)h + (u32)v + 2; *a && *a == *b; a++, b++) ; if (*a == *b) return 1; }
     }
     return 0;
@@ -341,7 +350,7 @@ SYS(GetProcAddress)
 {
     u64 h = ARG(c, 0), n = ARG(c, 1), a, was; MOD *m; const char *s = n >> 16 ? (char*)h32(n) : 0; const API *x;
     if (!h) m = r64_main; else for (m = r64_mods; m && m->base != h; m = m->next) ;
-    was = a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0;
+    was = a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0; if (a && s && only_base(m, s)) was = a = 0;
     if (a && m->own && (x = api_of(a)) != 0 && !api_there((API*)x)) a = 0;       /* this Windows has it not, and RetroExtender has none of its own */
     if (!a && was && s && late(*(u64*)(u32)c->r[RSP], m->name, s)) a = was;
     if (!a && m && unpacker(*(u64*)(u32)c->r[RSP])) { char b[16]; fmt(b, 16, "#%d", (u32)n); a = was ? was : missing(m->name, s ? s : b); }

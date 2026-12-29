@@ -129,7 +129,7 @@ void thr_free(THR *t)                                           /* its own stack
 {
     THR **p; u32 i, *a;
     EnterCriticalSection(&r64_cs); for (p = &r64_thrs; *p; p = &(*p)->next) if (*p == t) { *p = t->next; break; } LeaveCriticalSection(&r64_cs);
-    if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { for (i = 0; i < 128; i++) if (a[256 + i]) xfree((void*)a[256 + i]); xfree(a); }
+    if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { extern u32 *tls_raw(u32 *arr); u32 *w = tls_raw(a), z = *(u32*)((u8*)a - 16), k; for (k = 0; k < z; k++) if (w[k]) xfree((void*)w[k]); while (a) { u32 *o = *(u32**)((u8*)a - 12); xfree((u8*)a - 16); a = o; } }       /* (r64ldr.c: mod_tls) */
     if (TEB64(t, 0x1780, u32)) xfree((void*)TEB64(t, 0x1780, u32));
     TlsSetValue(tls_thr, 0); CloseHandle(t->event); if (t->stk0 && t->stk0 != t->stk) VirtualFree((void*)t->stk0, 0, MEM_RELEASE); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
 }

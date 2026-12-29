@@ -113,6 +113,11 @@ def main():
         lib = [] if d == 'NTDLL' else [OUT + '/libNTDLL.a'] if d == 'KERNEL32' else [OUT + '/libKERNEL32.a', OUT + '/libNTDLL.a']
         subprocess.run([CC, '-shared', '-nostdlib', '-s', '-Wl,--image-base,0x%x' % b, '-Wl,-e,DllMain', '-Wl,--disable-auto-import', '-Wl,--kill-at', '-o', '%s/%s' % (OUT, f), '%s/%s.o' % (OUT, d), '%s/%s_t.o' % (OUT, d), '%s/%s.def' % (OUT, d)] + lib, check=True)
         subprocess.run(['x86_64-w64-mingw32-dlltool', '-d', '%s/%s.def' % (OUT, d), '-l', '%s/lib%s.a' % (OUT, d)], check=True)
+    # KERNELBASE.DLL and the API sets of the kernel: a DLL of its own that leads to KERNEL32 - programs ask both for WaitOnAddress and draw
+    # conclusions from it that KERNEL32 has none (r64ldr.c: only_base)
+    k = [l.split('"')[1] for l in open(OUT + '/KERNEL32.def') if l.startswith('"')]
+    open(OUT + '/KERNELBS.def', 'w').write('LIBRARY "KERNELBS.DLL"\nEXPORTS\n' + ''.join('"%s"=KERNEL32.%s\n' % (n, n) for n in k if not n.startswith('Rex')))
+    subprocess.run([CC, '-shared', '-nostdlib', '-s', '-Wl,--image-base,0x11210000', '-Wl,-e,DllMain', '-Wl,--kill-at', '-o', OUT + '/KERNELBS.DLL', OUT + '/VERSION.o', OUT + '/KERNELBS.def', OUT + '/libKERNEL32.a', OUT + '/libNTDLL.a'], check=True)
     # the tables of the EXE
     t = ['/* made by tools/mk64.py */', '#include "r64.h"', 'const u32 r64_build = %du;' % build, 'const char *const r64_dlls[] = { %s, 0 };' % ', '.join('"%s"' % f for d, f, b in DLLS), 'API r64_api[] = {']
     ret = {}; cur = None                                        # how a function says no: api/ret.txt (tools/x64vm/mkret.py)
