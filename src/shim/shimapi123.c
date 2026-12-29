@@ -12,6 +12,8 @@
  */
 #include <windows.h>
 #include "rex.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 #define REXAPI
 
 static int text123(DWORD t) { return t == REG_SZ || t == REG_EXPAND_SZ || t == REG_MULTI_SZ; }

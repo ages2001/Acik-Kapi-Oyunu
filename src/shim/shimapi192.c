@@ -25,6 +25,8 @@
 #include "rex.h"
 #include "rexlegacy.h"
 #include "rexclass.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 
 #define REXAPI
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
