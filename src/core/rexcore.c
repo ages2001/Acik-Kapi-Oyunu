@@ -4262,7 +4262,10 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
        * RoGetParameterizedTypeInstanceIID") */
       if (g_spoof_on && g_os.plat == 2 && (g_os.major < 6 || (g_os.major == 6 && g_os.minor < 2)) && (ll_same(base, "combase.dll") || !rexl_strnicmp(base, "api-ms-win-core-winrt-", 22))) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
-          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
+          /* loaded like any other, also when it is there already: the use counts, for the caller may free it.  (Chrome 159 on NT 3.51:
+           * CommandLineToArgvW through "api-ms-win-downlevel-shell32-l1-1-0"; SHELL32 was there for VERSION.DLL alone, got no second
+           * use, went with Chrome's FreeLibrary, and the next question for a file's version called what had gone.) */
+          if (h && h[0] != 'K') { HMODULE u = rexc_LoadLibraryA(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
