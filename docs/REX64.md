@@ -19,7 +19,7 @@ NT (console programs; `REX64W` for windowed ones, without a console).
   tells another processor, and it is slower (about 50 times in the tests).
 
 `REX64_TRACE=file` says which engine runs, `REX64_LEVEL=2` (calls) and `3` (results), `REX64_WATCH=1`
-what each thread does every 10 seconds.
+what each thread does every 10 seconds, `REX64_PROF=1` which functions took the time (calls, ms, longest).
 
 ## Memory
 The program lives in REX64.EXE's process. Below 4 GB its addresses are the process's own, so

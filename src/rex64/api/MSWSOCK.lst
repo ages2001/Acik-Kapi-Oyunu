@@ -1,0 +1,6 @@
+; MSWSOCK.DLL: written by hand from the public descriptions; ConnectEx and DisconnectEx are what WSAIoctl answers with (r64net.c)
+AcceptEx llplllpp
+GetAcceptExSockaddrs plllpppp
+TransmitFile llllppl
+ConnectEx lplplpp
+DisconnectEx lpll

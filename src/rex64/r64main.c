@@ -201,6 +201,9 @@ static int fault(THR *t, CPU *c)                                /* 1: repaired, 
     if (c->code == 0xC0000005u && !(u32)(c->info[1] >> 32) && a >= t->stk && a < t->stk + 0x1000) c->code = 0xC00000FDu;
     return 0;
 }
+/* REX64_PROF=1: every 10 seconds the trace names the 30 functions whose calls took most of the time since then */
+static struct PROF { u32 n, sum, max; } *prof;                  /* one for each function; time in 1024 counts of the processor's clock */
+static u32 clock10(void) { u32 a, d; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(d)); return a >> 10 | d << 22; }
 static void run(THR *t, u64 *ret)
 {
     CPU *c = t->c; u32 n; API *a;
@@ -211,8 +214,10 @@ static void run(THR *t, u64 *ret)
             if (n == N_RETURN) { *ret = c->r[R10]; return; }
             if (n >= (u32)r64_napi) { trace("call number %x at %I?", n, c->rip); raise64(c, 0xC000001C, 0, 0, 0, 0); break; }
             a = &r64_api[n]; t->api = a; t->calls++;
+            { u32 t0 = prof ? clock10() : 0;
             if (a->sys) { if (r64_trace > 1) trace("%s(%I, %I, %I, %I)", a->name, c->r[RCX], c->r[RDX], c->r[R8], c->r[R9]); a->sys(c); if (r64_trace > 2) trace("  = %I", c->r[RAX]); }
             else generic(c, a);
+            if (prof) { u32 d = clock10() - t0; prof[n].n++; prof[n].sum += d; if (d > prof[n].max) prof[n].max = d; } }
             break;
         case EV_FAULT:
             if (fault(t, c)) break;
@@ -316,6 +321,19 @@ static DWORD WINAPI watch(void *p)
     THR *t; (void)p;
     for (;;) { Sleep(10000); EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) { u32 *sp = (u32*)(u32)t->c->r[RSP], i, n = 0; char b[400]; int k = 0; b[0] = 0; for (i = 0; i < 1500 && n < 14 && (u32)(sp + i) < t->stktop; i += 2) { MOD *m = sp[i + 1] ? 0 : mod_byaddr(sp[i]); if (m && sp[i] - (u32)m->base > 0x1000 && sp[i] > 0x10000) { k += fmt(b + k, sizeof b - k, " %s+%x", m->name, sp[i] - (u32)m->base); n++; } } trace("WATCH thread %x: %d calls, in %s(%I, %I, %I), depth %d:%s", t->tid, t->calls, t->api ? t->api->name : "-", t->c->r[RCX], t->c->r[RDX], t->c->r[R8], t->depth, b); } LeaveCriticalSection(&r64_cs); }
 }
+static DWORD WINAPI prof_say(void *p)
+{
+    u32 t0 = clock10(), k, i, j, b; (void)p;
+    for (;;) {
+        Sleep(10000); k = (clock10() - t0) / 10000; t0 = clock10(); if (!k) k = 1;                   /* counts in a millisecond, about */
+        trace("the last 10 seconds: calls, ms in all (waiting too), longest ms");
+        for (j = 0; j < 30; j++) { for (b = 0, i = 1; i < (u32)r64_napi; i++) if (prof[i].sum > prof[b].sum) b = i; if (!prof[b].n) break; trace("  %s: %d, %d, %d", r64_api[b].name, prof[b].n, prof[b].sum / k, prof[b].max / k); prof[b].n = prof[b].sum = prof[b].max = 0; }
+        xset(prof, 0, r64_napi * sizeof *prof);
+        { HANDLE (WINAPI *op)(DWORD, BOOL, DWORD) = (void*)k32("OpenThread"); THR *t; EnterCriticalSection(&r64_cs);         /* (Windows 2000) */
+          for (t = r64_thrs; t && op; t = t->next) { HANDLE h = op(0x40, 0, t->tid); FILETIME x, y, kt, ut; if (!h) continue; if (GetThreadTimes(h, &x, &y, &kt, &ut)) trace("  thread %x: priority %d, %d ms in Windows, %d ms in programs", t->tid, GetThreadPriority(h), kt.dwLowDateTime / 10000, ut.dwLowDateTime / 10000); CloseHandle(h); }
+          LeaveCriticalSection(&r64_cs); }
+    }
+}
 static int cpu_id(void) { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); return a >> 21 & 1; }
 /* a fault in 32-bit code (Windows', RetroExtender's or this program's own) that nobody handles: the trace says where */
 static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
@@ -405,12 +423,14 @@ void __cdecl r64_start(void)
     r64_main = 0; look();
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
+    { char w[8]; if (GetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", w, 8)) SetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", "AMD64"); }      /* (Python's platform.machine(), installers) */
     peb_modules();
     /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
     if ((r64_ver() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }
+    { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_PROF", w, 4) && (prof = VirtualAlloc(0, r64_napi * sizeof *prof, MEM_COMMIT, PAGE_READWRITE)) != 0) CreateThread(0, 0x20000, prof_say, 0, 0, &id); }
     mod_thread(DLL_PROCESS_ATTACH);
     r = gcall(r64_main->entry, r64_peb, 0, 0, 0);
     c_exit: { CPU *c = t->c; c->r[RCX] = r; sys_ExitProcess(c); goto c_exit; }

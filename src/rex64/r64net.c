@@ -6,7 +6,7 @@
  * Licensed under the GNU General Public License version 2.
  */
 #include "r64.h"
-#define LE(e) lasterr(e)
+#define LE(e) neterr(e)
 #define E_NOSUP 10045                                           /* WSAEOPNOTSUPP */
 
 static void *ws(const char *n)                                  /* WS2_32, RetroExtender's network layer, WSOCK32, REXSHIM: as for all calls (r64thk.c) */
@@ -16,6 +16,10 @@ static void *ws(const char *n)                                  /* WS2_32, Retro
 }
 #define FN(var, name, ret, ...) ret (WINAPI *var)(__VA_ARGS__) = ws(name)
 #define SK(i) ((u32)ARG(c, i))
+/* WSAGetLastError is Windows' own: it hears of the errors told here as well */
+static u32 neterr_get(void) { static u32 (WINAPI *f)(void); if (!f) { u32 e = GetLastError(); f = ws("WSAGetLastError"); SetLastError(e); if (!f) return e; } return f(); }
+static void neterr(u32 e) { static void (WINAPI *f)(u32); if (!f) f = ws("WSASetLastError"); if (f) f(e); lasterr(e); }
+#define GetLastError() neterr_get()
 
 SYS(WSAStartup)
 {
@@ -75,5 +79,47 @@ SYS(WSASend) { FN(f, "WSASend", int, u32, void*, u32, void*, u32, void*, void*);
 SYS(WSARecv) { FN(f, "WSARecv", int, u32, void*, u32, void*, void*, void*, void*); u32 *q; OVERLAPPED *o; int r; if (!f) { LE(E_NOSUP); RETS(-1); return; } ROUTINE(6) q = bufs(A32(1), SK(2)); o = ov_begin(ARG(c, 5), A32(0)); r = f(SK(0), q, SK(2), PA(void, 3), PA(void, 4), o, 0); DONE(o, r); }
 SYS(WSASendTo) { FN(f, "WSASendTo", int, u32, void*, u32, void*, u32, void*, int, void*, void*); u32 *q; OVERLAPPED *o; int r; if (!f) { LE(E_NOSUP); RETS(-1); return; } ROUTINE(8) q = bufs(A32(1), SK(2)); o = ov_begin(ARG(c, 7), A32(0)); r = f(SK(0), q, SK(2), PA(void, 3), SK(4), PA(void, 5), (int)ARG(c, 6), o, 0); DONE(o, r); }
 SYS(WSARecvFrom) { FN(f, "WSARecvFrom", int, u32, void*, u32, void*, void*, void*, void*, void*, void*); u32 *q; OVERLAPPED *o; int r; if (!f) { LE(E_NOSUP); RETS(-1); return; } ROUTINE(8) q = bufs(A32(1), SK(2)); o = ov_begin(ARG(c, 7), A32(0)); r = f(SK(0), q, SK(2), PA(void, 3), PA(void, 4), PA(void, 5), PA(void, 6), o, 0); DONE(o, r); }
-SYS(WSAIoctl) { FN(f, "WSAIoctl", int, u32, u32, void*, u32, void*, u32, void*, void*, void*); u32 *q = 0, code = SK(1); OVERLAPPED *o; int r; if (!f || code == 0xC8000006u || code == 0xC8000024u) { LE(E_NOSUP); RETS(-1); return; }       /* (a pointer to a function of Winsock as the answer: 32-bit code) */ ROUTINE(8) o = ov_begin(ARG(c, 7), A32(0)); r = f(SK(0), code, PA(void, 2), SK(3), PA(void, 4), SK(5), PA(void, 6), o, 0); DONE(o, r); }
+/* ---- functions a program asks a socket for (WSAIoctl); MSWSOCK.DLL has the older ones as well ---- */
+static const struct { u32 g[4]; const char *name; } exts[5] = {
+    { { 0xB5367DF1, 0x11CFCBAC, 0x8000CA95, 0x92A1485F }, "AcceptEx" }, { { 0xB5367DF2, 0x11CFCBAC, 0x8000CA95, 0x92A1485F }, "GetAcceptExSockaddrs" }, { { 0xB5367DF0, 0x11CFCBAC, 0x8000CA95, 0x92A1485F }, "TransmitFile" },
+    { { 0x25A207B9, 0x4660DDF3, 0xE576E98E, 0x3E06748C }, "ConnectEx" }, { { 0x7FDA2E11, 0x436F8630, 0x36F531A0, 0x57C1EEA6 }, "DisconnectEx" } };
+static void *ext(int i, u32 s)                                  /* the 32-bit function, from the socket's own provider */
+{
+    static void *f[5]; FN(io, "WSAIoctl", int, u32, u32, const void*, u32, void*, u32, void*, void*, void*); u32 n; void *p = 0;
+    if (f[i]) return f[i]; if (io && !io(s, 0xC8000006u, exts[i].g, 16, &p, 4, &n, 0, 0) && p) return f[i] = p;
+    if (i < 3) { HMODULE h = LoadLibraryA("MSWSOCK.DLL"); p = h ? (void*)GetProcAddress(h, exts[i].name) : 0; if (!p) p = ws(exts[i].name); if (p) f[i] = p; }
+    return p;
+}
+#define EXT(i, sock, ret, ...) ret (WINAPI *f)(__VA_ARGS__) = ext(i, sock); if (!f) { LE(E_NOSUP); RET(0); return; }
+#define DONEX(o, r) do { u32 e_ = GetLastError(); ov_end(o, r); LE(e_); RET(r); } while (0)
+SYS(AcceptEx) { EXT(0, SK(0), BOOL, u32, u32, void*, u32, u32, u32, void*, void*) OVERLAPPED *o = ov_begin(ARG(c, 7), A32(0)); BOOL r = f(SK(0), SK(1), PA(void, 2), SK(3), SK(4), SK(5), PA(void, 6), o); DONEX(o, r); }
+SYS(GetAcceptExSockaddrs)
+{
+    void (WINAPI *f)(void*, u32, u32, u32, void**, int*, void**, int*); void *l = 0, *r = 0; int nl = 0, nr = 0; f = ext(1, ~0u);
+    if (f) f(PA(void, 0), SK(1), SK(2), SK(3), &l, &nl, &r, &nr); if (ARG(c, 4)) *PA(u64, 4) = g64((u32)l); if (ARG(c, 5)) *PA(int, 5) = nl; if (ARG(c, 6)) *PA(u64, 6) = g64((u32)r); if (ARG(c, 7)) *PA(int, 7) = nr; RET(0);
+}
+SYS(TransmitFile)                                               /* the texts in front of the file and behind it: { head, length, tail, length } */
+{
+    EXT(2, SK(0), BOOL, u32, void*, u32, u32, void*, void*, u32) u64 *p = PA(u64, 5); u32 b[4]; OVERLAPPED *o; BOOL r; static u32 keep[64][4]; static LONG k; u32 *q = b;
+    if (p) { q = keep[InterlockedIncrement(&k) & 63]; q[0] = h32(p[0]); q[1] = (u32)p[1]; q[2] = h32(p[2]); q[3] = (u32)p[3]; }      /* (Windows may look at it until the end) */
+    o = ov_begin(ARG(c, 4), A32(0)); r = f(SK(0), (void*)A32(1), SK(2), SK(3), o, p ? q : 0, SK(6)); DONEX(o, r);
+}
+SYS(ConnectEx) { EXT(3, SK(0), BOOL, u32, void*, int, void*, u32, void*, void*) OVERLAPPED *o = ov_begin(ARG(c, 6), A32(0)); BOOL r = f(SK(0), PA(void, 1), (int)ARG(c, 2), PA(void, 3), SK(4), PA(void, 5), o); DONEX(o, r); }
+SYS(DisconnectEx) { EXT(4, SK(0), BOOL, u32, void*, u32, u32) OVERLAPPED *o = ov_begin(ARG(c, 1), A32(0)); BOOL r = f(SK(0), o, SK(2), SK(3)); DONEX(o, r); }
+SYS(WSAIoctl)
+{
+    FN(f, "WSAIoctl", int, u32, u32, void*, u32, void*, u32, void*, void*, void*); u32 *q = 0, code = SK(1), i; OVERLAPPED *o; int r; if (!f) { LE(E_NOSUP); RETS(-1); return; }
+    if (code == 0xC8000006u) {                                  /* the address of a function: the 64-bit one of MSWSOCK.DLL */
+        u32 *g = PA(u32, 2); u64 a = 0; if (!g || SK(3) < 16 || !ARG(c, 4) || SK(5) < 8) { LE(10014); RETS(-1); return; }
+        for (i = 0; i < 5; i++) if (g[0] == exts[i].g[0] && g[1] == exts[i].g[1] && g[2] == exts[i].g[2] && g[3] == exts[i].g[3]) { MOD *m; int e; if (ext(i, SK(0)) && (m = mod_load(L"MSWSOCK.DLL", 0, &e)) != 0) a = mod_proc(m, exts[i].name, 0, 0); break; }
+        if (!a) { trace("a socket's function %x-...: not offered", g[0]); LE(10022); RETS(-1); return; }
+        *PA(u64, 4) = a; if (ARG(c, 6)) *PA(u32, 6) = 8; if (ARG(c, 7)) { u8 *v = PA(u8, 7); *(u64*)v = 0; *(u64*)(v + 8) = 8; if (*(u64*)(v + 24)) SetEvent((HANDLE)(h32(*(u64*)(v + 24)) & ~1u)); } LE(0); RET(0); return;
+    }
+    if (code == 0xC8000024u) { LE(E_NOSUP); RETS(-1); return; }     /* (several of them at once) */
+    ROUTINE(8)
+    if (code == 0x48000022u && SK(5) >= 8) {                    /* the socket below all layers; before Vista nobody knows the question: the socket itself */
+        u32 h = 0, n = 0; r = f(SK(0), code, 0, 0, &h, 4, &n, 0, 0); if (r && GetLastError() == 10038) { LE(10038); RETS(-1); return; } *PA(u64, 4) = r ? SK(0) : h; if (ARG(c, 6)) *PA(u32, 6) = 8; LE(0); RET(0); return;
+    }
+    o = ov_begin(ARG(c, 7), A32(0)); r = f(SK(0), code, PA(void, 2), SK(3), PA(void, 4), SK(5), PA(void, 6), o, 0); DONE(o, r);
+}
 SYS(WSAWaitForMultipleEvents) { FN(f, "WSAWaitForMultipleEvents", u32, u32, void*, BOOL, u32, BOOL); u32 n = SK(0), h[64], i, r; u64 *p = PA(u64, 1); if (!f || n > 64) { LE(87); RET(0xffffffffu); return; } for (i = 0; i < n; i++) h[i] = h32(p[i]); r = f(n, h, (BOOL)SK(2), SK(3), (BOOL)SK(4)); LE(GetLastError()); ov_sweep(); RET(r); }
