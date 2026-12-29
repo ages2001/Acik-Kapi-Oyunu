@@ -1123,6 +1123,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RtlGetNativeSystemInformation",
     /* batch 361: the caret's timer message on Windows NT 3.x */
     "PeekMessageW", "PeekMessageA", "GetMessageW", "GetMessageA", "DispatchMessageW", "DispatchMessageA",
+    /* batch 452: the message of the right mouse button on Windows NT 3.x */
+    "DefMDIChildProcA", "DefMDIChildProcW", "DefFrameProcA", "DefFrameProcW",
     /* batch 247: small answers of 9x */
     "GetLogicalDriveStringsA",
     /* batch 248: NTDLL's empty functions of Windows 9x: heaps, image header, strings, performance counter */
@@ -1245,6 +1247,10 @@ static const char *const REX_SHIM_APIS[] = {
     "GetMapMode",
     /* batch 450: VerifyConsoleIoHandle (Windows 95 has none) */
     "VerifyConsoleIoHandle",
+    /* batch 451: file names with two separators in a row on Windows 9x */
+    "GetFullPathNameA",
+    /* batch 27: GetMapMode beside a world transform on 9x */
+    "GetMapMode",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

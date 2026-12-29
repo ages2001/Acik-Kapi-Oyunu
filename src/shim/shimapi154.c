@@ -41,44 +41,95 @@
 HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h);                /* shimapi17.c */
 
 #define REXAPI
+typedef struct { int pos, ord; HMENU sub; UINT id; } RX_MISIG;           /* (shimapi88.c has it too) */
 void rexsh_dc_changed(void);                             /* shimapi17.c */
 
-typedef struct { HMENU m, sub; UINT id; BYTE hasid, own, hasdata; ULONG_PTR data; WCHAR *text; } MI154;
+/* An item is known by its submenu, else by the identifier NT keeps - and, as several items may have the same one (separators, the
+ * Start menu of Windows NT 4.0's Explorer: all of them 1FFh) and each its own data, by how many of that identifier stand before it. */
+typedef struct { HMENU m, sub; UINT nid; int ord; UINT id; BYTE hasid, own, hasdata; ULONG_PTR data; WCHAR *text; } MI154;
 static MI154 *g_mi; static int g_min, g_mic;
 static CRITICAL_SECTION g_cs154; static LONG g_csi154;
 static void lock154(void) { rexl_cs_once(&g_csi154, &g_cs154); EnterCriticalSection(&g_cs154); }
 #define unlock154() LeaveCriticalSection(&g_cs154)
 
 static int nt3_154(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
-static MI154 *find154(HMENU m, HMENU sub, UINT id)
+static MI154 *find154(HMENU m, HMENU sub, UINT id, int ord)               /* ord < 0: the first of them */
+{
+    int i; MI154 *r = NULL;
+    for (i = 0; i < g_min; i++) if ((!m || g_mi[i].m == m) && g_mi[i].sub == sub && (sub || (g_mi[i].nid == id && (ord < 0 || g_mi[i].ord == ord)))) { if (sub || ord >= 0) return &g_mi[i]; if (!r || g_mi[i].ord < r->ord) r = &g_mi[i]; }
+    return r;
+}
+/* which item stands at pos */
+static void sig154(HMENU m, int pos, HMENU *sub, UINT *id, int *ord)
 {
     int i;
-    for (i = 0; i < g_min; i++) if ((!m || g_mi[i].m == m) && g_mi[i].sub == sub && (sub || g_mi[i].id == id)) return &g_mi[i];
-    return NULL;
+    *sub = GetSubMenu(m, pos); *id = *sub ? 0 : GetMenuItemID(m, pos); *ord = 0;
+    if (!*sub) for (i = 0; i < pos; i++) if (GetMenuItemID(m, i) == *id && !GetSubMenu(m, i)) ++*ord;
 }
 static void drop154(int i)
 {
     if (g_mi[i].text) HeapFree(GetProcessHeap(), 0, g_mi[i].text);
     g_mi[i] = g_mi[--g_min];
 }
-/* the menu is filled anew (its handle may have been another menu's), or an
- * item with this identifier / submenu comes into it by the older functions */
-void rexsh_mi_gone(HMENU m, HMENU sub, UINT id)
+/* the menu is filled anew (its handle may have been another menu's): nothing of it is known; sub: nothing of that one */
+void rexsh_mi_clear(HMENU m, HMENU sub)
 {
     int i, all;
     if (!g_min) return;
     all = GetMenuItemCount(m) <= 0;
+    if (!all && !sub) return;
     lock154();
-    for (i = g_min - 1; i >= 0; i--) if (g_mi[i].m == m && (all || (g_mi[i].sub == sub && (sub || g_mi[i].id == id)))) drop154(i);
+    for (i = g_min - 1; i >= 0; i--) if (g_mi[i].m == m && (all || g_mi[i].sub == sub)) drop154(i);
+    unlock154();
+}
+/* an item came in at pos (it is there now) */
+void rexsh_mi_ins(HMENU m, int pos)
+{
+    HMENU sub; UINT id; int ord, i;
+    if (!g_min || pos < 0) return;
+    sig154(m, pos, &sub, &id, &ord); if (sub) return;
+    lock154();
+    for (i = 0; i < g_min; i++) if (g_mi[i].m == m && !g_mi[i].sub && g_mi[i].nid == id && g_mi[i].ord >= ord) g_mi[i].ord++;
+    unlock154();
+}
+void rexsh_mi_sig(HMENU m, int pos, RX_MISIG *q) { q->pos = pos; q->sub = NULL; q->id = 0; q->ord = 0; if (g_min && pos >= 0) sig154(m, pos, &q->sub, &q->id, &q->ord); else q->pos = -1; }
+/* the item q was of is gone */
+void rexsh_mi_del(HMENU m, const RX_MISIG *q)
+{
+    int i;
+    if (!g_min || q->pos < 0) return;
+    lock154();
+    for (i = g_min - 1; i >= 0; i--) {
+        if (g_mi[i].m != m || g_mi[i].sub != q->sub || (!q->sub && g_mi[i].nid != q->id)) continue;
+        if (q->sub || g_mi[i].ord == q->ord) drop154(i); else if (g_mi[i].ord > q->ord) g_mi[i].ord--;
+    }
+    unlock154();
+}
+/* the item at q->pos was q and may have another identifier or submenu now: what is known of it stays with it */
+void rexsh_mi_moved(HMENU m, const RX_MISIG *q)
+{
+    HMENU sub; UINT id; int ord, i; MI154 *e;
+    if (!g_min || q->pos < 0) return;
+    sig154(m, q->pos, &sub, &id, &ord);
+    if (sub == q->sub && (sub || id == q->id)) return;
+    lock154();
+    e = find154(m, q->sub, q->id, q->ord);
+    if (e) { e->m = NULL; }
+    for (i = 0; i < g_min; i++) if (g_mi[i].m == m && !g_mi[i].sub) {
+        if (!q->sub && g_mi[i].nid == q->id && g_mi[i].ord > q->ord) g_mi[i].ord--;
+        if (!sub && g_mi[i].nid == id && g_mi[i].ord >= ord) g_mi[i].ord++;
+    }
+    if (e) { e->m = m; e->sub = sub; e->nid = id; e->ord = ord; }
     unlock154();
 }
 /* what is known of an item; id / data / text NULL: as before */
-void rexsh_mi_note(HMENU m, HMENU sub, UINT cur, const UINT *id, int own, const ULONG_PTR *data, const WCHAR *text)
+void rexsh_mi_note(HMENU m, int pos, const UINT *id, int own, const ULONG_PTR *data, const WCHAR *text)
 {
-    MI154 *e; int i;
-    if (!nt3_154() || !m || (!sub && (!cur || cur == 0xFFFFFFFFUL))) return;
+    MI154 *e; int i, ord; HMENU sub; UINT cur;
+    if (!nt3_154() || !m || pos < 0) return;
+    sig154(m, pos, &sub, &cur, &ord);
     lock154();
-    e = find154(m, sub, cur);
+    e = find154(m, sub, cur, ord);
     if (!e && g_min == g_mic) {
         for (i = g_min - 1; i >= 0; i--) if (!IsMenu(g_mi[i].m)) drop154(i);
         if (g_min == g_mic) {
@@ -87,7 +138,7 @@ void rexsh_mi_note(HMENU m, HMENU sub, UINT cur, const UINT *id, int own, const 
             g_mi = q; g_mic += 128;
         }
     }
-    if (!e) { e = &g_mi[g_min++]; memset(e, 0, sizeof *e); e->m = m; e->sub = sub; e->id = cur; }
+    if (!e) { e = &g_mi[g_min++]; memset(e, 0, sizeof *e); e->m = m; e->sub = sub; e->nid = e->id = cur; e->ord = ord; }
     if (id) { e->id = *id; e->hasid = 1; }
     if (own >= 0) e->own = (BYTE)own;
     if (data) { e->data = *data; e->hasdata = 1; }
@@ -99,13 +150,14 @@ void rexsh_mi_note(HMENU m, HMENU sub, UINT cur, const UINT *id, int own, const 
     unlock154();
 }
 /* 1 = something is known of the item; each pointer may be NULL */
-int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap)
+int rexsh_mi_get(HMENU m, int pos, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap)
 {
-    MI154 *e;
+    MI154 *e; HMENU sub; UINT id; int ord;
     if (text && cap) text[0] = 0;
-    if (!g_min) return 0;
+    if (!g_min || pos < 0) return 0;
+    sig154(m, pos, &sub, &id, &ord);
     lock154();
-    e = find154(m, sub, id);
+    e = find154(m, sub, id, ord);
     if (e) {
         if (rid && e->hasid) *rid = e->id;
         if (data && e->hasdata) *data = e->data;
@@ -121,14 +173,15 @@ int rexsh_mi_subid(HMENU sub, UINT *id)
     MI154 *e; int ok;
     if (!g_min || !sub) return 0;
     lock154();
-    e = find154(NULL, sub, 0); ok = e && e->hasid;
+    e = find154(NULL, sub, 0, 0); ok = e && e->hasid;
     if (ok) *id = e->id;
     unlock154();
     return ok;
 }
 
 /* ---- a menu becomes a window's bar ---- */
-BOOL WINAPI rex88_InsertMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s);        /* shimapi88.c: symbols, right-justified */
+BOOL rexsh_ins88(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s);        /* shimapi88.c: symbols, right-justified; the table is left as it is */
+#define insert154 rexsh_ins88
 static void bar154(HMENU m)
 {
     int i, n = GetMenuItemCount(m); WCHAR t[256];
@@ -136,11 +189,11 @@ static void bar154(HMENU m)
         HMENU sub = GetSubMenu(m, i); UINT st = GetMenuState(m, (UINT)i, MF_BYPOSITION), id = sub ? 0 : GetMenuItemID(m, i); int own = 0;
         if (st == 0xFFFFFFFFUL) continue;
         if (sub) st &= 0xFF; else if (!(st & MF_OWNERDRAW)) continue;       /* (a submenu's item: the high byte counts its items) */
-        if (!rexsh_mi_get(m, sub, id, NULL, NULL, &own, t, 256) || !own || !t[0]) continue;
+        if (!rexsh_mi_get(m, i, NULL, NULL, &own, t, 256) || !own || !t[0]) continue;
         RemoveMenu(m, (UINT)i, MF_BYPOSITION);                              /* (ModifyMenu would destroy the submenu) */
-        rex88_InsertMenuW(m, (UINT)i, MF_BYPOSITION | MF_STRING | (st & (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBREAK | MF_MENUBARBREAK)) | (sub ? MF_POPUP : 0),
+        insert154(m, (UINT)i, MF_BYPOSITION | MF_STRING | (st & (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBREAK | MF_MENUBARBREAK)) | (sub ? MF_POPUP : 0),
                           sub ? (UINT_PTR)sub : id, t);
-        rexsh_mi_note(m, sub, id, NULL, 0, NULL, NULL);
+        rexsh_mi_note(m, i, NULL, 0, NULL, NULL);
     }
 }
 REXAPI BOOL WINAPI rex_SetMenu(HWND w, HMENU m)
@@ -167,6 +220,8 @@ int rexsh_od_item(WNDPROC old, int uni, HWND h, UINT m, WPARAM w, LPARAM l, LRES
         c = *d; x = d->rcItem.left; y = d->rcItem.top; cx = d->rcItem.right - x; cy = d->rcItem.bottom - y;
         if (rexsh_mi_subid((HMENU)(UINT_PTR)d->itemID, &id)) c.itemID = id;
         if (cx <= 0 || cy <= 0) { *r = call154(old, uni, h, m, w, (LPARAM)&c); return 1; }
+        /* the whole menu, not the item alone: a program may draw beside its item (the strip along the Start menu of Windows NT 4.0) */
+        { RECT b; if (GetClipBox(d->hDC, &b) > NULLREGION && b.left <= x && b.top <= y && b.right >= x + cx && b.bottom >= y + cy && b.right - b.left < 2000 && b.bottom - b.top < 2000) { x = b.left; y = b.top; cx = b.right - x; cy = b.bottom - y; } }
         dc = CreateCompatibleDC(d->hDC); bm = dc ? rexsh_compat_bitmap(d->hDC, cx, cy) : NULL;
         if (!bm) { if (dc) DeleteDC(dc); *r = call154(old, uni, h, m, w, (LPARAM)&c); return 1; }
         ob = SelectObject(dc, bm); of = SelectObject(dc, GetCurrentObject(d->hDC, OBJ_FONT));

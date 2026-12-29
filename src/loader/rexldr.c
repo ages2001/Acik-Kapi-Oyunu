@@ -1086,6 +1086,10 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
         im = rexpe_import_dlls(f);
         for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(f, q, rini)) n = rosrt_add(set, n, q, rini);
         free(im);
+        /* who gets the runtime's OLE32 gets its OLEAUT32 too: the system's marshals the objects of a type library's interfaces with
+         * the system's OLE32, where nobody called CoInitialize.  (Measured on NT 3.51 with Chrome's updater and the probe comsrv: a
+         * call that gives an object back ended with CO_E_NOTINITIALIZED.  Later systems: not measured, left as they are.) */
+        if (!rex_stricmp(set[i], "OLE32.DLL") && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) == 3) n = rosrt_add(set, n, "OLEAUT32.DLL", rini);
     }
     return n;
 }
@@ -1242,6 +1246,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
         }
     }
     if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
+    if (!use && !rex_stricmp(k, "OLEAUT32.DLL") && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) == 3) use = 1;      /* (the same: rosrt_need, with the runtime's OLE32) */
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (rexl_nt31_gl()) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
@@ -3509,6 +3514,29 @@ static void system_dll_out(const char *instdir)
     RegCloseKey(h);
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\SystemReg");
 }
+/* the Control Panel's applets as they were (cpl_standins): a stand-in without RetroExtender starts nothing.  Seen on
+ * Windows NT 3.51: after Uninstall SYSTEM32\CONSOLE.CPL was still the stand-in, the original lay in SYSTEM32\_REX. */
+static void cpl_out(void)
+{
+    char sys[MAX_PATH], rx[MAX_PATH], pat[MAX_PATH], f[MAX_PATH], o[MAX_PATH], n[16][16]; WIN32_FIND_DATAA fd; HANDLE h; int i, k = 0;
+    if (!GetSystemDirectoryA(sys, MAX_PATH)) return;
+    rex_path_join(sys, "_REX", rx, MAX_PATH); rex_path_join(rx, "*.CPL", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do if (k < 16 && lstrlenA(fd.cFileName) < 16) lstrcpyA(n[k++], fd.cFileName); while (FindNextFileA(h, &fd));
+    FindClose(h);
+    for (i = 0; i < k; i++) {
+        int kind;
+        rex_path_join(sys, n[i], f, MAX_PATH); rex_path_join(rx, n[i], o, MAX_PATH);
+        kind = cpl_kind(f);
+        if (kind == 2) {                                         /* ours: the original in its place */
+            SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL); SetFileAttributesA(o, FILE_ATTRIBUTE_NORMAL);
+            if (!CopyFileA(o, f, FALSE)) { MoveFileExA(o, f, 1 | 4 /* MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT */); continue; }      /* (open now) */
+        }
+        SetFileAttributesA(o, FILE_ATTRIBUTE_NORMAL); DeleteFileA(o);      /* (the product put a new one there, or took it away) */
+    }
+    SetFileAttributesA(rx, FILE_ATTRIBUTE_NORMAL); RemoveDirectoryA(rx);      /* (stays when there is something in it) */
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
@@ -3560,6 +3588,26 @@ static int prep_shared(const char *instdir)
         deploy_rosrt(instdir, t, rex_detect_tier(), is9x, NULL);
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
         if (m) { ReleaseMutex(m); CloseHandle(m); }
+    }
+    /* the tools of the command line (CMD\*.EXE): a user or a batch file starts them without REXLDR.  Unprepared,
+     * REG.EXE said "entry point RegDeleteTreeW not found" on Windows NT 3.51, and only findstr and timeout loaded there */
+    rex_path_join(instdir, "CMD", t, MAX_PATH);
+    {   char n[24][16]; int k = 0, i;
+        rex_path_join(t, "*.EXE", g, MAX_PATH);
+        h = FindFirstFileA(g, &d);
+        if (h != INVALID_HANDLE_VALUE) {
+            do if (k < 24 && lstrlenA(d.cFileName) < 16) lstrcpyA(n[k++], d.cFileName); while (FindNextFileA(h, &d));
+            FindClose(h);
+        }
+        for (i = 0; i < k; i++) {
+            rex_path_join(t, n[i], f, MAX_PATH);
+            m = rexl_share_mutex("RetroExtenderPrepare");
+            if (m) WaitForSingleObject(m, 600000);
+            deploy_rosrt(instdir, t, rex_detect_tier(), is9x, f);
+            if (!i) { deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL"); }
+            if (m) { ReleaseMutex(m); CloseHandle(m); }
+            prep_inplace(instdir, f);
+        }
     }
     com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0);
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
@@ -3824,6 +3872,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
      * system tool, a program to prepare): that program waits for this
      * process and reads its exit code, so REXLDR waits for the real one and
      * passes its code on (an installer starting "msiexec /i ..." checks it) */
+    /* (REX_HOST: it comes from Explorer or another host of a prepared DLL, which waits for nobody; rexcore.c ldr_from_registry) */
+    if (GetEnvironmentVariableA("REX_HOST", cmd, 8) > 0) { SetEnvironmentVariableA("REX_HOST", NULL); SetEnvironmentVariableA("REX_LDR", NULL); }
     nested = GetEnvironmentVariableA("REX_LDR", cmd, sizeof cmd) > 0;
     g_nested = nested;
 
@@ -4032,7 +4082,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     {
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
-        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); rex64_driver(instdir, "/UNSETUP"); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { cpl_out(); com_unregister(instdir); msi_service(instdir, 1); rex64_driver(instdir, "/UNSETUP"); ExitProcess(0); }
         if (rexl_strnicmp(p, "/SETUP", 6) == 0) { int r = prep_shared(instdir); shadow_renew(instdir); ExitProcess((UINT)r); }
     }
 

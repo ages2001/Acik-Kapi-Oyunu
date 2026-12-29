@@ -225,6 +225,7 @@ static void *dibmsg80(UINT m, WPARAM w)
 }
 int rexsh_dlgerase(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi22.c: a dialog paints into the DC that was sent */
 void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);                 /* shimapi404.c: no rectangle is the whole field */
+void rexsh_ctx_called(WNDPROC to, HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);       /* shimapi452.c */
 static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r; int i = 8; RECT er;
@@ -244,6 +245,7 @@ static LRESULT callwp80(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l, int wide)
     { void *d = dibmsg80(m, w); r = wide ? CallWindowProcW(p, h, m, w, l) : CallWindowProcA(p, h, m, w, l); if (d) rexsh_dib_post(d); }
     if (i < 8) g_pdc80[i].h = NULL;
     if (m >= WM_CTLCOLORMSGBOX && m <= WM_CTLCOLORSTATIC && w && groupbox80(p, h)) { HBRUSH b = rexsh_look3d(m, (HDC)w, (HWND)l); if (b) r = (LRESULT)b; }
+    rexsh_ctx_called(p, h, m, w, l, &r);
     return r;
 }
 REXAPI LRESULT WINAPI rex_CallWindowProcW(WNDPROC p, HWND h, UINT m, WPARAM w, LPARAM l) { return callwp80(p, h, m, w, l, 1); }
@@ -544,9 +546,11 @@ static void classicon80(HWND h, HICON now, HICON was)
         if (o && was && c == was) SetClassLongA(h, -14, o == (HANDLE)1 ? 0 : (LONG)(ULONG_PTR)o);
     }
 }
+int rexsh_ctx_def(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);      /* shimapi452.c: WM_CONTEXTMENU */
 static int defmsg80(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
 {
     if (!nt3x80()) return 0;
+    if (rexsh_ctx_def(h, m, w, l, r)) return 1;
     if (m == WM_NCCREATE && !l) { *r = TRUE; return 1; }
     if (m == WM_NCPAINT) { shaft80(h); return 0; }
     if (m == WM_NCACTIVATE && l == -1L) { *r = TRUE; return 1; }     /* "do not paint": a window that draws its own title bar (Office 2007) */

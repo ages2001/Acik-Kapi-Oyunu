@@ -150,8 +150,9 @@ REXAPI BOOL WINAPI rex_SHGetSpecialFolderPathA(HWND hw, LPSTR out, int csidl, BO
     typedef HRESULT (WINAPI *PF)(HWND, int, HANDLE, DWORD, LPSTR);
     P h = (P)host14("SHELL32.DLL", "SHGetSpecialFolderPathA");
     PF f = (PF)host14("SHELL32.DLL", "SHGetFolderPathA");
-    if (h) return h(hw, out, csidl, create);
     if (!out) return FALSE;
+    if (h && h(hw, out, csidl, create)) return TRUE;
+    if (h && !(GetVersion() & 0x80000000UL) && LOBYTE(LOWORD(GetVersion())) >= 5) return FALSE;
     if (f && f(hw, csidl | (create ? 0x8000 : 0), NULL, 0, out) == S_OK) return TRUE;
     return rexsh_folder_fallback(csidl, create, out) ? TRUE : FALSE;
 }

@@ -322,6 +322,7 @@ static void solid146(PICONINFO ii)
     if (px) HeapFree(GetProcessHeap(), 0, px);
     if (mb) HeapFree(GetProcessHeap(), 0, mb);
 }
+int rexsh_deep_view(void);                                                         /* shimapi261.c */
 REXAPI BOOL WINAPI rex_GetIconInfo(HICON h, PICONINFO ii)
 {
     const void *ra = ((void *const *)&h)[-1];                                     /* the caller */
@@ -331,10 +332,12 @@ REXAPI BOOL WINAPI rex_GetIconInfo(HICON h, PICONINFO ii)
     for (a = *slot146(h); a && a->h != h; a = a->next) ;
     if (a) { SIZE_T n = sizeof *a + (SIZE_T)a->w * a->hgt * 4; c = (AI146 *)mem146(n); if (c) memcpy(c, a, n - sizeof(DWORD)); }
     LeaveCriticalSection(&g_cs146);
-    if (!c) { BOOL r = GetIconInfo(h, ii); if (r && rexsh_ros_caller(ra)) solid146(ii); return r; }
+    if (!c) { BOOL r = GetIconInfo(h, ii); if (r && (rexsh_ros_caller(ra) || rexsh_deep_view())) solid146(ii); return r; }
     ii->fIcon = c->icon; ii->xHotspot = (DWORD)c->hx; ii->yHotspot = (DWORD)c->hy;
     if (!bmps146(c->px, c->w, c->hgt, &ii->hbmMask, &ii->hbmColor)) { HeapFree(GetProcessHeap(), 0, c); return FALSE; }
-    if (rexsh_ros_caller(ra)) {
+    /* a program that is shown a display of 32 bits (shimapi261.c) reads the colours as such: a bitmap of 4 bits, whose points are
+     * numbers of colours, gave Double Commander black drives */
+    if (rexsh_ros_caller(ra) || rexsh_deep_view()) {
         /* ReactOS's image lists: the 32-bit bitmap - also when the alpha is only
          * the mask, or a list without a mask puts the icon on a white square */
         HBITMAP b = rexsh_ros_bitmap(c->w, c->hgt); DS146 ds;

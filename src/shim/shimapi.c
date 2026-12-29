@@ -53,6 +53,7 @@ typedef BOOL (CALLBACK *MONITORENUMPROC)(HMONITOR, HDC, LPRECT, LPARAM);
 /* Exports are controlled entirely by the generated REXSHIM.def, so the C
  * sources keep plain (undecorated-intent) linkage with no dllexport.         */
 #define REXAPI
+int rexsh_work_get(RECT *r);                                            /* shimapi445.c */
 
 /* The primary host monitor pseudo-handle used by the monitor fallbacks. */
 #define REX_PRIMARY_MONITOR ((HMONITOR)(ULONG_PTR)0x00010001)        /* also shimapi208.c, src/dx/d3d8.c (rx_monitor) */
@@ -319,6 +320,7 @@ REXAPI BOOL WINAPI rex_GetMonitorInfoA(HMONITOR m, LPMONITORINFO mi)
     if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &mi->rcWork, 0) || mi->rcWork.right <= mi->rcWork.left ||
         mi->rcWork.bottom <= mi->rcWork.top)
         mi->rcWork = mi->rcMonitor;
+    { DWORD v = GetVersion(); if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3) rexsh_work_get(&mi->rcWork); }      /* (a taskbar's: shimapi445.c) */
     mi->dwFlags = MONITORINFOF_PRIMARY;
     /* MONITORINFOEX: the device's name, the one EnumDisplayDevices says.  GDI+
      * (Office 2007's OGL.DLL) puts the two together by it; without it it knew

@@ -425,6 +425,11 @@ static int atext22(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f, int *used)
 
 REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
 {
+    if ((GetVersion() & 0x80000000UL) && rc) {           /* 98 draws nothing for a rectangle in read-only memory (src/test/rodata.c) */
+        RECT c = *rc; int k = DrawTextA(dc, s, n, &c, f); if (f & DT_CALCRECT) *rc = c;
+        return k;
+    }
+    {
     void *p = rexsh_dib_pre(dc); int r;
     WCHAR *w; int wn;
     if (oldtext22() && (f & (F_HIGH | F_EDIT | F_PATHELL | F_ENDELL))) r = atext22(dc, s, n, rc, f, NULL);
@@ -432,6 +437,7 @@ REXAPI int WINAPI rex_DrawTextA(HDC dc, LPCSTR s, int n, LPRECT rc, UINT f)
     else r = DrawTextA(dc, s, n, rc, f);
     rexsh_dib_post(p);
     return r;
+    }
 }
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* shimapi25.c */
@@ -607,9 +613,21 @@ void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);          /* th
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
 int rexsh_listpoint(HWND h, LPARAM l, LRESULT *r);                /* shimapi512.c: a list box's line under a point */
 void rexsh_editlow(HWND h, UINT m, LPARAM l);                    /* shimapi404.c: a field too low for a line */
+/* CB_GETEDITSEL with pointers: NT 3.1 writes the two numbers to these addresses in the memory of its window server, not in the
+ * program's.  The program got nothing (probe SELPTR, 12 of 32 wrong), and where the server has no memory there its half of the
+ * thread was gone: Double Commander and other programs made with Lazarus stood still for ever.  The answer itself has both */
+static int editsel22(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r)
+{
+    DWORD v = GetVersion();
+    if ((!w && !l) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    *r = wide ? SendMessageW(h, CB_GETEDITSEL, 0, 0) : SendMessageA(h, CB_GETEDITSEL, 0, 0);
+    if (*r != CB_ERR) { if (w) *(DWORD *)w = LOWORD(*r); if (l) *(DWORD *)l = HIWORD(*r); }
+    return 1;
+}
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv; RECT er;
+    if (m == CB_GETEDITSEL && editsel22(h, w, l, 0, &r)) return r;
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 0);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
@@ -618,7 +636,7 @@ REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x01A9 && rexsh_listpoint(h, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 0, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 0, &r)) return r;
-    if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 0, &r)) return r;
+    if (m > WM_USER && (m <= WM_USER + 29 || m == WM_USER + 64 || m == WM_USER + 66) && rexsh_rebar(h, m, w, l, 0, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }
@@ -687,6 +705,7 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv; RECT er;
+    if (m == CB_GETEDITSEL && editsel22(h, w, l, 1, &r)) return r;
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 1);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
@@ -695,7 +714,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     if (m == 0x01A9 && rexsh_listpoint(h, l, &r)) return r;
     if (m == 0x0449 && rexsh_streamin(h, m, w, l, 1, &r)) return r;
     if (m == 0x0461 && rexsh_settextex(h, w, l, 1, &r)) return r;
-    if (m > WM_USER && m <= WM_USER + 29 && rexsh_rebar(h, m, w, l, 1, &r)) return r;
+    if (m > WM_USER && (m <= WM_USER + 29 || m == WM_USER + 64 || m == WM_USER + 66) && rexsh_rebar(h, m, w, l, 1, &r)) return r;
     if (m == 0x0172 || m == 0x0173) rexsh_static_image(h, &m, &w, &l);
     if (m == 0x00F6 || m == 0x00F7) rexsh_btnimage(h);
     if (m == WM_NOTIFY) { HWND p = tbfwd22(h, m, l); preerase22(l); if (p) h = p; }

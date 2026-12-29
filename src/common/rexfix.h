@@ -52,7 +52,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlAnsiStringToUnicodeString", FX_9X }, { "RtlUnicodeStringToAnsiString", FX_9X },          /* no length, no end mark (shimapi244.c) */
     { "SetDIBits", FX_FEW }, { "StretchDIBits", FX_FEW }, { "SetDIBitsToDevice", FX_FEW }, { "CreateDIBitmap", FX_FEW }, { "LoadBitmapA", FX_FEW }, { "LoadBitmapW", FX_FEW },      /* their colours at 16 (shimapi333.c) */
     { "CreateBitmap", FX_9X | FX_ALLNT }, { "CreateBitmapIndirect", FX_9X | FX_ALLNT },                                  /* 32 bits where the screen is shown as one of 32 (shimapi333.c) */
-    { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
+    { "SetGraphicsMode", FX_9X }, { "GetGraphicsMode", FX_9X }, { "DrawEdge", FX_9X }, { "DrawFrameControl", FX_9X }, { "DrawTextA", FX_9X },             /* a rectangle in read-only memory (shimapi12.c, shimapi22.c) */
+    { "SetMapMode", FX_9X }, { "GetMapMode", FX_9X },                                    /* GM_ADVANCED, with the world transforms (shimapi27.c) */
     { "SHGetSpecialFolderLocation", FX_9X | FX_NT4 },                                             /* numbers of later shells (shimapi50.c) */
     { "EnumDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "EnumDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },
     { "ChangeDisplaySettingsA", FX_NT351 | FX_NT4 | FX_9X }, { "ChangeDisplaySettingsW", FX_NT351 | FX_NT4 | FX_9X },                      /* the current mode (shimapi14.c) */
@@ -109,10 +110,13 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* the web browser control of programs of today beside Internet Explorer 4 and 5 (shimapi388.c, shimapi49.c) */
     { "CoCreateInstance", FX_NT4 | FX_9X | FX_W2K }, { "CoCreateInstanceEx", FX_NT4 | FX_9X | FX_W2K }, { "CoGetClassObject", FX_NT4 | FX_9X | FX_W2K }, { "CoRegisterClassObject", FX_NT35 | FX_NT351 }, { "LoadRegTypeLib", FX_NT4 | FX_9X | FX_W2K },
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
-    { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_W2K | FX_XP },
+    { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_NT4 | FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_9X | FX_NT4 | FX_W2K | FX_XP } /* (the shells of 9x and NT 4.0 do not know Local Application Data, Program Files, ...) */,
     /* access lists with an integrity level (shimapi38.c) */
     /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
+    /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */
+    { "CreateFileA", FX_9X }, { "GetFileAttributesA", FX_9X }, { "SetFileAttributesA", FX_9X }, { "FindFirstFileA", FX_9X }, { "DeleteFileA", FX_9X }, { "CreateDirectoryA", FX_9X }, { "RemoveDirectoryA", FX_9X },
+    { "SetCurrentDirectoryA", FX_9X }, { "GetTempFileNameA", FX_9X }, { "GetShortPathNameA", FX_9X }, { "CopyFileA", FX_9X }, { "MoveFileA", FX_9X }, { "GetFullPathNameA", FX_9X },
     { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
     { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
     { "VirtualQuery", FX_9X }, { "VirtualQueryEx", FX_9X },                /* a module's memory is MEM_IMAGE (shimapi391.c) */
@@ -195,6 +199,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "GetCursorPos", FX_PRE2K }, { "GetMessagePos", FX_PRE2K }, { "WindowFromPoint", FX_PRE2K },
     { "GetClientRect", FX_PRE2K }, { "GetWindowRect", FX_PRE2K }, { "GetSystemMetrics", FX_PRE2K },
     { "PeekMessageW", FX_OLDNT }, { "PeekMessageA", FX_PRE2K }, { "GetMessageW", FX_OLDNT }, { "GetMessageA", FX_PRE2K }, { "DispatchMessageW", FX_NT3 }, { "DispatchMessageA", FX_NT3 },
+    { "DefMDIChildProcA", FX_NT3 }, { "DefMDIChildProcW", FX_NT3 }, { "DefFrameProcA", FX_NT3 }, { "DefFrameProcW", FX_NT3 }, { "EndMenu", FX_NT3 },
     { "RedrawWindow", FX_NT31 },
     /* kinds of messages the system does not know yet (shimapi217.c) */
     { "GetQueueStatus", FX_PRE2K | FX_W2K },

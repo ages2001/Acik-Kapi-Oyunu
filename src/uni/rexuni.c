@@ -67,6 +67,7 @@ static FARPROC shim_fn(const char *fn)
     if (!m) m = LoadLibraryA("REXSHIM.DLL");
     return m ? GetProcAddress(m, fn) : NULL;
 }
+#define p2a(w, a, n) (w2a(w, a, n), rexsep_one(a))          /* the name of a file */
 U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
         LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tpl)
 {   /* FILE_SHARE_DELETE does not exist on Windows 9x: CreateFile answers
@@ -74,7 +75,7 @@ U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
      * The file is opened without it - nobody can delete it while it is open,
      * which is what the system can do. */
     typedef HANDLE (WINAPI *P)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
-    char a[MAX_PATH*2]; w2a(fn,a,sizeof a);
+    char a[MAX_PATH*2]; p2a(fn,a,sizeof a);
     if ((a[0] == '\\' && a[1] == '\\' && (a[2] == '.' || a[2] == '?') && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS)) {   /* + device interfaces ("\\?\usbstor#disk..."), directories */
         P f = (P)shim_fn("CreateFileA");
         if (f) {
@@ -103,27 +104,27 @@ U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
       return h_; } }
 
 U DWORD WINAPI rexu_GetFileAttributesW(LPCWSTR fn)
-{ char a[MAX_PATH*2]; DWORD r; w2a(fn,a,sizeof a); r = GetFileAttributesA(a);
+{ char a[MAX_PATH*2]; DWORD r; p2a(fn,a,sizeof a); r = GetFileAttributesA(a);
   if (r == 0xFFFFFFFFUL) rexu_ftrace("GetFileAttributesW", a, NULL);
   return r; }
 
 U BOOL WINAPI rexu_SetFileAttributesW(LPCWSTR fn, DWORD at)
-{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("SetFileAttributesW", SetFileAttributesA(a,at), a, NULL) }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("SetFileAttributesW", SetFileAttributesA(a,at), a, NULL) }
 
 U BOOL WINAPI rexu_DeleteFileW(LPCWSTR fn)
-{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("DeleteFileW", DeleteFileA(a), a, NULL) }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("DeleteFileW", DeleteFileA(a), a, NULL) }
 
 U BOOL WINAPI rexu_MoveFileW(LPCWSTR a1, LPCWSTR a2)
-{ char x[MAX_PATH*2],y[MAX_PATH*2]; w2a(a1,x,sizeof x); w2a(a2,y,sizeof y); FT_BOOL("MoveFileW", MoveFileA(x,y), x, y) }
+{ char x[MAX_PATH*2],y[MAX_PATH*2]; p2a(a1,x,sizeof x); p2a(a2,y,sizeof y); FT_BOOL("MoveFileW", MoveFileA(x,y), x, y) }
 
 U BOOL WINAPI rexu_CopyFileW(LPCWSTR a1, LPCWSTR a2, BOOL noover)
-{ char x[MAX_PATH*2],y[MAX_PATH*2]; w2a(a1,x,sizeof x); w2a(a2,y,sizeof y); FT_BOOL("CopyFileW", CopyFileA(x,y,noover), x, y) }
+{ char x[MAX_PATH*2],y[MAX_PATH*2]; p2a(a1,x,sizeof x); p2a(a2,y,sizeof y); FT_BOOL("CopyFileW", CopyFileA(x,y,noover), x, y) }
 
 U BOOL WINAPI rexu_CreateDirectoryW(LPCWSTR fn, LPSECURITY_ATTRIBUTES sa)
-{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("CreateDirectoryW", CreateDirectoryA(a,sa), a, NULL) }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("CreateDirectoryW", CreateDirectoryA(a,sa), a, NULL) }
 
 U BOOL WINAPI rexu_RemoveDirectoryW(LPCWSTR fn)
-{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); FT_BOOL("RemoveDirectoryW", RemoveDirectoryA(a), a, NULL) }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("RemoveDirectoryW", RemoveDirectoryA(a), a, NULL) }
 
 static void fd_a2w(const WIN32_FIND_DATAA *fa, WIN32_FIND_DATAW *fw)
 {
@@ -139,7 +140,7 @@ static void fd_a2w(const WIN32_FIND_DATAA *fa, WIN32_FIND_DATAW *fw)
 U HANDLE WINAPI rexu_FindFirstFileW(LPCWSTR fn, WIN32_FIND_DATAW *fw)
 {
     char a[MAX_PATH*2]; WIN32_FIND_DATAA fa; HANDLE h;
-    w2a(fn,a,sizeof a);
+    p2a(fn,a,sizeof a);
     h = FindFirstFileA(a,&fa);
     if (h != INVALID_HANDLE_VALUE) fd_a2w(&fa,fw);
     else rexu_ftrace("FindFirstFileW", a, NULL);
@@ -173,7 +174,7 @@ static DWORD outw_path(const char *a, LPWSTR buf, DWORD cch)
 U DWORD WINAPI rexu_GetFullPathNameW(LPCWSTR fn, DWORD cch, LPWSTR buf, LPWSTR *part)
 {
     char a[MAX_PATH*2], out[MAX_PATH*2]; char *pa=NULL; DWORD n, r;
-    w2a(fn,a,sizeof a);
+    p2a(fn,a,sizeof a);
     n = GetFullPathNameA(a, sizeof out, out, &pa);
     if (!n || n >= sizeof out) return 0;
     r = outw_path(out, buf, cch);
@@ -191,7 +192,7 @@ U DWORD WINAPI rexu_GetFullPathNameW(LPCWSTR fn, DWORD cch, LPWSTR buf, LPWSTR *
 U DWORD WINAPI rexu_GetCurrentDirectoryW(DWORD cch, LPWSTR buf)
 { char a[MAX_PATH*2]; DWORD n = GetCurrentDirectoryA(sizeof a,a); if(!n || n >= sizeof a) return 0; return outw_path(a,buf,cch); }
 U BOOL  WINAPI rexu_SetCurrentDirectoryW(LPCWSTR fn)
-{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); return SetCurrentDirectoryA(a); }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); return SetCurrentDirectoryA(a); }
 U DWORD WINAPI rexu_GetTempPathW(DWORD cch, LPWSTR buf)
 { char a[MAX_PATH*2]; DWORD n = GetTempPathA(sizeof a,a); if(!n || n >= sizeof a) return 0; return outw_path(a,buf,cch); }
 
@@ -212,7 +213,7 @@ U DWORD WINAPI rexu_GetModuleFileNameW(HMODULE m, LPWSTR buf, DWORD cch)
     return cch;
 }
 U HMODULE WINAPI rexu_LoadLibraryW(LPCWSTR fn)
-{ char a[MAX_PATH*2]; w2a(fn,a,sizeof a); return LoadLibraryA(a); }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); return LoadLibraryA(a); }
 U HMODULE WINAPI rexu_GetModuleHandleW(LPCWSTR fn)
 { char a[MAX_PATH*2]; if(!fn) return GetModuleHandleA(NULL); w2a(fn,a,sizeof a); return GetModuleHandleA(a); }
 U DWORD WINAPI rexu_GetEnvironmentVariableW(LPCWSTR nm, LPWSTR buf, DWORD cch)
@@ -375,11 +376,13 @@ U BOOL WINAPI rexu_TextOutW(HDC dc, int x, int y, LPCWSTR s, int n)
 }
 U int WINAPI rexu_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT r, UINT fmt)
 {
-    char *a; int na = 0, h; DWORD e;
+    char *a; int na = 0, h; DWORD e; RECT rc; LPRECT to = r;
+    if (r) { rc = *r; r = &rc; }                /* (98 draws nothing for a rectangle in read-only memory: src/test/rodata.c) */
     if (!s) return DrawTextA(dc, NULL, n, r, fmt);
     a = long_a(s, n, &na); if (!a) return 0;
     h = DrawTextA(dc, a, n < 0 ? -1 : na, r, fmt);
     e = GetLastError(); HeapFree(GetProcessHeap(), 0, a); SetLastError(e);
+    if (to && (fmt & DT_CALCRECT)) *to = rc;
     return h;
 }
 

@@ -19,6 +19,27 @@ Consortium; its initial development was done by ages2001.
   NT 3.1 does not clear uninitialised data; WINSIMD 1.4 does not rely on it.
 - **Help files of today (.chm)** open on systems without HTML Help: HH.EXE, HHCTRL.OCX and ITSS.DLL (from Wine), with the program's
   own "Help" and by a double click on the file. A system that has HTML Help keeps its own.
+- **Pale Moon on Windows 95 and 98**: texts on transparent grounds were missing (the middle of the About box, parts of pages) and
+  coloured dots stood round the close button of a tab. Windows 98 refuses a matrix or rectangle that lies in read-only memory
+  (GetGlyphOutline, DrawEdge, DrawFrameControl, DrawText).
+- **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
+  updater, and set-ups that start one.
+- Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
+- **The menus of the right mouse button on NT 3.x**: these systems do not know WM_CONTEXTMENU, and programs that wait for it showed
+  no menu at all. Windows, dialogs, controls and MDI windows get it now (Shift+F10 too), edit fields have their menu (Undo, Cut,
+  Copy, Paste, Delete, Select All), the title bar its system menu.
+- **Pop-up menus on NT 3.1** follow the pointer without a button held down, open their submenus by themselves and take arrows,
+  letters, Enter and Escape as on later systems.
+- GetDIBits of a bitmap of few colours into 8 bits gives 0 for black and 255 for white on NT 3.1 (black squares for icons in Total
+  Commander).
+- Menu bars made of a toolbar (WTL) were seven pixels high on NT 3.1 and lay under the rest of the window (Q-Dir).
+- DefSubclassProc taken by its name went round in a circle until the stack was full (programs with Visual C++'s "isolation aware"
+  headers: Explorer++).
+- The icon number of SHGetFileInfo belongs to all system image lists (16, 32, 48 and 256 points), comes with SHGFI_ICON too, and a
+  file type is in the lists once. SHGetImageList, Shell_GetImageLists, SHFreeNameMappings.
+- Menus on NT 3.x keep the data of items that share an identifier, and of separators; an owner-drawn menu opens above its button.
+- GDI+: path gradients with focus, blend, preset colours, gamma and transform; these settings were accepted and left out.
+- PROGRAM.EXE.local (PROGRAM.LOC where names are 8.3): the DLLs in the program's folder come before the system's, as in Windows 2000.
 - Standard toolbar pictures are Microsoft's where the machine has a COMCTL32.DLL of Microsoft's with them, or one is put into
   RetroExtender's folder ORIG (see the manual); Wine's otherwise.
 - MSVCRT.DLL for systems without one is Wine 11's now, no longer ReactOS's: text files in UTF-8 and UTF-16 were written and read
@@ -195,6 +216,9 @@ Consortium; its initial development was done by ages2001.
 
 ### Added
 
+- **RXSHVIEW.DLL**: the view of a folder (IShellView, IFolderView2), the menus of files and folders with their Properties page, the
+  data object, and the controls ExplorerBrowser and NamespaceTreeControl for systems that lack them (from Wine 11, LGPL), over the
+  folders of the system or of RetroExtender. File managers that use the shell's own views show their lists (Q-Dir).
 - **OpenGL 4.5** (Mesa 24.3.3, llvmpipe) on every system before Vista whose display driver has none of its own, for programs
   that ask for an old version, too, when the processor has SSE2. docs/RUNTIME-PACKS.md. For x64 programs as well.
 - **Drivers of x64 programs** run in a host of their own on 32-bit Windows (HWMonitor x64 with its driver, Windows XP);
