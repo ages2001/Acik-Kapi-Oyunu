@@ -241,7 +241,8 @@ back:
     case 3: c->rip--; return flt(c, 0x80000003u, 0, 0);
     case 4: return flt(c, 0xC0000095u, 0, 0);
     case 5: return flt(c, 0xC000008Cu, 0, 0);
-    case 6: return flt(c, 0xC000001Du, 0, 0);
+    case 6: { u32 h = h32(c->rip); if (!IsBadReadPtr((void*)h, 2) && *(u16*)h == 0x050F) { c->rip += 2; return EV_CALL; } }      /* SYSCALL: a function of NTDLL (tools/mk64.py) */
+        return flt(c, 0xC000001Du, 0, 0);
     case 13: i = x->err >> 3;
         if (x->err & 2) { if (i == 0x29) return flt(c, 0xC0000409u, c->r[RCX], 0); if (i == 0x2C) return flt(c, 0xC0000420u, 0, 0); if (i == 0x2D) { c->rip += 2; return flt(c, 0x80000003u, 0, 0); } }
         if (!x->err) { u32 h = h32(c->rip); u8 op; if (!IsBadReadPtr((void*)h, 1)) { op = *(u8*)h; if (op == 0xF4 || op == 0xFA || op == 0xFB || (op >= 0xE4 && op <= 0xE7) || (op >= 0xEC && op <= 0xEF) || (op >= 0x6C && op <= 0x6F)) return flt(c, 0xC0000096u, 0, 0); } }

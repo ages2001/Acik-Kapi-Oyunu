@@ -15,7 +15,7 @@ DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200
         ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000),
         ('WINSPOOL', 'WINSPOOL.DLL', 0x10C40000), ('IPHLPAPI', 'IPHLPAPI.DLL', 0x10C80000), ('OLEACC', 'OLEACC.DLL', 0x10CC0000), ('SETUPAPI', 'SETUPAPI.DLL', 0x10D00000), ('MPR', 'MPR.DLL', 0x10D80000), ('GDIPLUS', 'GDIPLUS.DLL', 0x10DC0000), ('OLEDLG', 'OLEDLG.DLL', 0x10E40000), ('TDH', 'TDH.DLL', 0x10E80000), ('HHCTRL', 'HHCTRL.OCX', 0x10EC0000),
         ('RPCRT4', 'RPCRT4.DLL', 0x10F00000), ('PROPSYS', 'PROPSYS.DLL', 0x10F10000), ('BCRYPT', 'BCRYPT.DLL', 0x10F20000), ('BCRYPTPR', 'BCRYPTPR.DLL', 0x10F30000), ('WSOCK32', 'WSOCK32.DLL', 0x10F40000), ('KTMW32', 'KTMW32.DLL', 0x10F50000), ('WINCODEC', 'WINCODEC.DLL', 0x10F60000), ('UIAUTCOR', 'UIAUTCOR.DLL', 0x10F70000), ('CFGMGR32', 'CFGMGR32.DLL', 0x10F80000), ('USERENV', 'USERENV.DLL', 0x10F90000), ('WTSAPI32', 'WTSAPI32.DLL', 0x10FA0000), ('SECUR32', 'SECUR32.DLL', 0x10FB0000), ('DNSAPI', 'DNSAPI.DLL', 0x10FC0000), ('AVRT', 'AVRT.DLL', 0x10FD0000), ('DHCPCSVC', 'DHCPCSVC.DLL', 0x10FE0000), ('HID', 'HID.DLL', 0x10FF0000),
-        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000), ('DXGI', 'DXGI.DLL', 0x11140000), ('D3D11', 'D3D11.DLL', 0x11150000), ('D3D9', 'D3D9.DLL', 0x11160000), ('WINHTTP', 'WINHTTP.DLL', 0x11170000), ('CRYPTUI', 'CRYPTUI.DLL', 0x11180000), ('CRYPTNET', 'CRYPTNET.DLL', 0x11190000), ('IMAGEHLP', 'IMAGEHLP.DLL', 0x111A0000), ('POWRPROF', 'POWRPROF.DLL', 0x111B0000), ('DSOUND', 'DSOUND.DLL', 0x111C0000), ('DDRAW', 'DDRAW.DLL', 0x111D0000), ('D3D8', 'D3D8.DLL', 0x111E0000), ('DINPUT', 'DINPUT.DLL', 0x111F0000), ('DINPUT8', 'DINPUT8.DLL', 0x11200000), ('USP10', 'USP10.DLL', 0x11300000)]
+        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000), ('DXGI', 'DXGI.DLL', 0x11140000), ('D3D11', 'D3D11.DLL', 0x11150000), ('D3D9', 'D3D9.DLL', 0x11160000), ('WINHTTP', 'WINHTTP.DLL', 0x11170000), ('CRYPTUI', 'CRYPTUI.DLL', 0x11180000), ('CRYPTNET', 'CRYPTNET.DLL', 0x11190000), ('IMAGEHLP', 'IMAGEHLP.DLL', 0x111A0000), ('POWRPROF', 'POWRPROF.DLL', 0x111B0000), ('DSOUND', 'DSOUND.DLL', 0x111C0000), ('DDRAW', 'DDRAW.DLL', 0x111D0000), ('D3D8', 'D3D8.DLL', 0x111E0000), ('DINPUT', 'DINPUT.DLL', 0x111F0000), ('DINPUT8', 'DINPUT8.DLL', 0x11200000), ('USP10', 'USP10.DLL', 0x11300000), ('MSWSOCK', 'MSWSOCK.DLL', 0x11380000)]
 OWN = {'OLEAUT32', 'OLE32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
@@ -88,7 +88,11 @@ def main():
         if d in OWN: lst = {n: lst[n] for n in lst if n in ex or n in sysf}
         for n in ex: lst.setdefault(n, ['-', ORD.get(n, 0)])
         s = ['.text']; de = ['LIBRARY "%s"' % f, 'EXPORTS']; have = set()
-        def thunk(n, k): s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k)); have.add(n)
+        def thunk(n, k):
+            have.add(n)
+            if d == 'NTDLL' and n[:2] in ('Nt', 'Zw') and n[2:3].isupper():      # byte for byte as in 64-bit Windows 10: programs look at these functions and put their own in front (sandboxes of browsers)
+                s.append('.globl "%s"\n"%s": .byte 0x4C,0x8B,0xD1,0xB8\n .long %d\n .byte 0xF6,0x04,0x25,0x08,0x03,0xFE,0x7F,0x01,0x75,0x03,0x0F,0x05,0xC3,0xCD,0x2E,0xC3\n .p2align 5' % (n, n, k)); return
+            s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k))
         for n in sorted(lst):
             sig, o = lst[n]; od = ' @%d' % o if o else ''
             if n in ex: de.append('"%s"%s%s' % (n, od, ' DATA' if n == 'RexBuild' else '')); continue

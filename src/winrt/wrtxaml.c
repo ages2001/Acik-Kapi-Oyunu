@@ -567,6 +567,7 @@ static const WM M_ANY[] = { { "*", (void *)any }, { NULL, NULL } };
 
 /* properties nobody has set, and collections that are always there */
 static void in_changed(WO *vec, int what, DWORD at) { WVEC *v = wv_of(vec); WO *o = v ? (WO *)v->ctx : NULL; (void)what; (void)at; if (o) xe_changed(o, "Children"); }
+static void *system_resource(const char *key);
 int wrt_default(WO *o, const char *key, const WT *t, void *out)
 {
     static const struct { const char *k; double v; const char *cls; } D[] = {
@@ -575,7 +576,12 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
         { "StrokeThickness", 1 }, { "TextWrapping", 1 }, { "TextAlignment", 1 }, { "Maximum", 100, WUC "Slider" }, { "Maximum", 100, WUC "ProgressBar" }, { "Maximum", 1 }, { "LargeChange", 1 }, { "SmallChange", 0.1 }, { "ZoomFactor", 1 }, { "MaxZoomFactor", 10 }, { "MinZoomFactor", 0.1 }, { "SelectedIndex", -3 }, { "CacheSize", 10 },
         { "ScaleX", 1 }, { "ScaleY", 1 }, { "SpeedRatio", 1 }, { "StretchDirection", 2 }, { "IsActive", 0 }, { "Volume", 1 }, { "AutoPlay", 1 } };
     int i; double d = 0; float f;
+    if (t->code == 'e' && !strcmp(key, "ActualTheme")) return *(int *)out = xa_dark ? 2 : 1, 1; if (t->code == 'e' && o == g_app && !strcmp(key, "RequestedTheme")) return *(int *)out = xa_dark, 1;
     if (!o->c || strncmp(NM(o->c->name), WUX, 15)) return 0;
+    if (t->code == 'o' && !strcmp(key, "Foreground") && xe_of(o)) {          /* it comes from above; at the top: the theme's text */
+        static void *text; XE *q; void *p = NULL; for (q = xe_of(o)->up; q && !p; q = q->up) p = wrt_get_o(q->o, "Foreground"); if (!p) { if (!text) text = system_resource("DefaultTextForegroundThemeBrush"); p = text; }
+        if (p) { ADDREF(p); *(void **)out = p; return 1; }
+    }
     if (t->code == 'o') {
         const MTY *y = wm_ty + t->type; const char *n = NM(y->name); WO *c = NULL; int L = lstrlenA(n); const MIF *g;
         if (y->kind == 0 && !*n && y->num != 0xFFFF) { g = wm_if + y->num; if (g->kind == 3) { const char *q = NM(wm_if[g->def].name) + 31; if (!strcmp(q, "IVector`1") || !strcmp(q, "IObservableVector`1")) c = wv_newi(g); else if (!strcmp(q, "IMap`2")) c = wmap_newi(g); } }
@@ -594,12 +600,42 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
 
 /* ---- resources ------------------------------------------------------------------------------------------- */
 #define RD WUX "ResourceDictionary"
+/* Light and dark.  A theme's brush is handed out once and then used in many places (values of styles, of templates, of visual states).  When
+ * the theme changes, the brushes that have been handed out get the look that the other theme's dictionary has under the same name; what a
+ * brush had itself is kept beside it. */
+int xa_dark;                                                 /* the theme of the program's windows */
+typedef struct { void *b, *d, *key; WO *own; char *k; BYTE dark, ck; } THR;          /* b: the brush, d: the dictionary with the themes (both weak), key: boxed; k: a name of the system's own instead */
+static THR *g_thr; static int g_nthr, g_cthr;
+static void th_copy(WO *to, WO *from)
+{
+    static const char *const P[] = { "Color", "TintColor", "FallbackColor", "Opacity", "TintOpacity", "TintLuminosityOpacity", "GradientStops" }; int i; WP *p; if (to == from) return;
+    for (i = 0; i < 7; i++) if ((p = wrt_prop(from, P[i])) != NULL) wrt_put(to, p->key, p->code, p->size > 16 ? p->v.p : (void *)&p->v, p->size);
+    if (to->c != from->c) { if (wrt_prop(to, "Color") && !wrt_prop(from, "Color") && ((p = wrt_prop(from, "FallbackColor")) != NULL || (p = wrt_prop(from, "TintColor")) != NULL)) wrt_put(to, "Color", p->code, &p->v, p->size); if ((p = wrt_prop(from, "Color")) != NULL) { if (wrt_prop(to, "FallbackColor")) wrt_put(to, "FallbackColor", p->code, &p->v, p->size); if (wrt_prop(to, "TintColor")) wrt_put(to, "TintColor", p->code, &p->v, p->size); } }
+}
+static THR *th_room(void);
+static void th_note(void *r, WO *d, void *key, const char *k)
+{
+    WO *b = wo_inner(r); const char *n; int L; THR *t; if (!b || !b->c) return; n = NM(b->c->name); L = lstrlenA(n); if (L < 5 || strcmp(n + L - 5, "Brush") || wrt_get_i(b, "*theme", 0)) return;
+    if ((t = th_room()) == NULL || (t->own = wo_new(n)) == NULL) return; th_copy(t->own, b); wrt_put_i(b, "*theme", 1); t->b = wo_weak(b); if (d) t->d = wo_weak(d); if ((t->key = key) != NULL) ADDREF(key); if (k && (t->k = (char *)wrt_alloc(lstrlenA(k) + 1)) != NULL) lstrcpyA(t->k, k); t->dark = (BYTE)xa_dark; g_nthr++;
+}
+static THR *th_room(void) { THR *q; if (g_nthr >= g_cthr) { if ((q = (THR *)wrt_alloc((g_cthr + 256) * sizeof *q)) == NULL) return NULL; if (g_nthr) memcpy(q, g_thr, g_nthr * sizeof *q); wrt_free(g_thr); g_thr = q; g_cthr += 256; } q = &g_thr[g_nthr]; memset(q, 0, sizeof *q); return q; }
+void xa_theme_key(void *brush, const char *key)              /* its Color is {ThemeResource key}: looked up again when the theme changes */
+{
+    WO *b = wo_inner(brush); THR *t; if (!b || !wo_is(b, WUX "Media.SolidColorBrush") || (t = th_room()) == NULL || (t->k = (char *)wrt_alloc(lstrlenA(key) + 1)) == NULL) return; lstrcpyA(t->k, key); t->b = wo_weak(b); t->ck = 1; g_nthr++;
+}
+static void *look(WO *d, void *key, int depth);
+static void *th_look(WO *d, void *key, int depth)            /* in the dictionaries for this theme ("Default": for the dark one, and where there is no other) */
+{
+    static const char *const n[2][2] = { { "Light", "Default" }, { "Dark", "Default" } }; int i; void *r; WO *m = wo_of(wrt_get_o(d, "ThemeDictionaries")); if (!m) return NULL;
+    for (i = 0; i < 2; i++) { HS h = hs_a(n[xa_dark][i]); void *b = NULL, **q; WO *x; wrt_box_s(h, &b); hs_del(h); q = (void **)wmap_find(m, &b); RELEASE(b); if (q && (x = wo_inner(*q)) != NULL && (r = look(x, key, depth + 1)) != NULL) return r; }
+    return NULL;
+}
 static void *look(WO *d, void *key, int depth)               /* in a dictionary and what is merged into it; no reference */
 {
     void **p = (void **)wmap_find(d, &key), *r; WO *m; int i;
     if (p) return *p;
     if (depth > 8) return NULL;
-    m = wo_of(wrt_get_o(d, "ThemeDictionaries")); if (m) { static const char *const n[] = { "Light", "Default" }; for (i = 0; i < 2; i++) { HS h = hs_a(n[i]); void *b = NULL, **q; WO *x; wrt_box_s(h, &b); hs_del(h); q = (void **)wmap_find(m, &b); RELEASE(b); if (q && (x = wo_inner(*q)) != NULL && (r = look(x, key, depth + 1)) != NULL) return r; } }
+    if ((r = th_look(d, key, depth)) != NULL) { th_note(r, d, key, NULL); return r; }
     m = wo_of(wrt_get_o(d, "MergedDictionaries")); if (m) for (i = (int)wv_n(m) - 1; i >= 0; i--) { WO *x = wo_inner(wv_at(m, i)); if (x && (r = look(x, key, depth + 1)) != NULL) return r; }          /* the last one wins */
     return NULL;
 }
@@ -612,7 +648,9 @@ static DWORD system_colour(const char *k)                    /* names of the sys
     static const struct { const char *n; DWORD c; } E[] = { { "BaseMediumHigh", 0xCC000000UL }, { "BaseMediumLow", 0x66000000UL }, { "BaseMedium", 0x99000000UL }, { "BaseHigh", 0xFF000000UL }, { "BaseLow", 0x33000000UL }, { "AltMediumHigh", 0xCCFFFFFFUL }, { "AltMediumLow", 0x66FFFFFFUL }, { "AltMedium", 0x99FFFFFFUL }, { "AltHigh", 0xFFFFFFFFUL }, { "ChromeAltLow", 0xFF171717UL }, { "AltLow", 0x33FFFFFFUL },
         { "ChromeBlackHigh", 0xFF000000UL }, { "ChromeBlackMediumLow", 0x66000000UL }, { "ChromeBlackMedium", 0xCC000000UL }, { "ChromeBlackLow", 0x33000000UL }, { "ChromeDisabledHigh", 0xFFCCCCCCUL }, { "ChromeDisabledLow", 0xFF7A7A7AUL }, { "ChromeMediumLow", 0xFFF2F2F2UL }, { "ChromeMedium", 0xFFE6E6E6UL }, { "ChromeHigh", 0xFFCCCCCCUL }, { "ChromeLow", 0xFFF2F2F2UL }, { "ChromeWhite", 0xFFFFFFFFUL }, { "ListLow", 0x19000000UL }, { "ListMedium", 0x33000000UL }, { "Transparent", 0x00FFFFFFUL }, { "AccentLow", 0x660078D7UL }, { "AccentMedium", 0x990078D7UL }, { "AccentHigh", 0xB30078D7UL }, { "Accent", 0xFF0078D7UL } };
     static const struct { const char *n; int c; } W[] = { { "SystemColorButtonFaceColor", COLOR_BTNFACE }, { "SystemColorButtonTextColor", COLOR_BTNTEXT }, { "SystemColorGrayTextColor", COLOR_GRAYTEXT }, { "SystemColorHighlightTextColor", COLOR_HIGHLIGHTTEXT }, { "SystemColorHighlightColor", COLOR_HIGHLIGHT }, { "SystemColorWindowTextColor", COLOR_WINDOWTEXT }, { "SystemColorWindowColor", COLOR_WINDOW }, { "SystemColorActiveCaptionColor", COLOR_ACTIVECAPTION }, { "SystemColorCaptionTextColor", COLOR_CAPTIONTEXT } };
-    int i, L = lstrlenA(k), m; if (!strncmp(k, "SystemColorHotlight", 19)) return 0xFF0066CDUL; if (!strncmp(k, "SystemColor", 11)) for (i = 0; i < 9; i++) if (!strncmp(k, W[i].n, lstrlenA(W[i].n)) && (!k[lstrlenA(W[i].n)] || !strcmp(k + lstrlenA(W[i].n), "Brush"))) { COLORREF c = GetSysColor(W[i].c); return 0xFF000001UL | (DWORD)GetRValue(c) << 16 | (DWORD)GetGValue(c) << 8 | GetBValue(c); }          /* (what the user has set) */
+    static const DWORD AC[] = { 0xFF0091F9UL, 0xFF4CC2FFUL, 0xFF99EBFFUL, 0xFF0067C1UL, 0xFF003E93UL, 0xFF001A69UL };          /* (the same as UISettings says, wrtdisp.c) */
+    int i, L = lstrlenA(k), m; if (!strncmp(k, "SystemAccentColor", 17)) { if (!k[17]) return 0xFF0078D5UL; i = k[L - 1] - '1'; if (i >= 0 && i < 3) return AC[i + (!strncmp(k + 17, "Dark", 4) ? 3 : 0)]; }
+    if (!strncmp(k, "SystemColorHotlight", 19)) return 0xFF0066CDUL; if (!strncmp(k, "SystemColor", 11)) for (i = 0; i < 9; i++) if (!strncmp(k, W[i].n, lstrlenA(W[i].n)) && (!k[lstrlenA(W[i].n)] || !strcmp(k + lstrlenA(W[i].n), "Brush"))) { COLORREF c = GetSysColor(W[i].c); return 0xFF000001UL | (DWORD)GetRValue(c) << 16 | (DWORD)GetGValue(c) << 8 | GetBValue(c); }          /* (what the user has set) */
     if (L > 5 && (!strcmp(k + L - 5, "Brush") || !strcmp(k + L - 5, "Color"))) L -= 5; if (!strncmp(k, "System", 6)) for (i = 0; i < (int)(sizeof E / sizeof E[0]); i++) { m = lstrlenA(E[i].n); if (L >= m && !strncmp(k + L - m, E[i].n, m)) return E[i].c | 1; }           /* (SystemControlHighlightAltBaseHighBrush: BaseHigh) */
     for (i = 0; i < (int)(sizeof S / sizeof S[0]); i++) if (strstr(k, S[i].n)) return S[i].c | 1;
     return 0;
@@ -625,7 +663,13 @@ void *xa_look(WO *o, const char *key)
     if ((r = look(d, b, 0)) != NULL) ADDREF(r);
     RELEASE(b); return r;
 }
-/* what every program finds in Windows 10's own resources (generic.xaml, the light theme) */
+static DWORD dark_colour(const char *k, DWORD c)             /* the dark theme's colour, by that of the light one */
+{
+    static const DWORD P[][2] = { { 0xF2F2F2, 0x2B2B2B }, { 0xF2F2F3, 0x2B2B2B }, { 0xF2F2F1, 0x2B2B2B }, { 0xE6E6E6, 0x1F1F1F }, { 0xCCCCCC, 0x767676 }, { 0xCCCCCD, 0x767676 }, { 0x7A7A7A, 0x858585 }, { 0x171716, 0xF2F2F2 }, { 0x171717, 0xF2F2F2 }, { 0x000000, 0xFFFFFF }, { 0xFFFFFF, 0x000000 }, { 0x0066B4, 0xA6D8FF } }; int i;
+    if (!strncmp(k, "SystemAccentColor", 17)) return c; if (strstr(k, "ChromeBlack") || strstr(k, "ChromeWhite") || !strncmp(k, "SystemColor", 11) || !(c >> 24)) return c; if (strstr(k, "ChromeLow")) return 0xFF171717UL;
+    for (i = 0; i < 12; i++) if ((c & 0xFFFFFF) == P[i][0]) return (c & 0xFF000000UL) | P[i][1]; return c;
+}
+/* what every program finds in Windows 10's own resources (generic.xaml) */
 static WO *text_style(double size, WORD weight)
 {
     WO *s = wo_new(WUX "Style"), *t; void *c = NULL; int i; static const char *const P[] = { "FontSize", "FontWeight", "TextWrapping" }; TYN y; if (!s) return NULL;
@@ -663,13 +707,34 @@ static void *system_resource(const char *key)
         }
     }
     { int L = lstrlenA(key); if (L > 20 && !strcmp(key + L - 20, "BorderThemeThickness")) { th[0] = th[1] = th[2] = th[3] = 2; if ((m = wm_gen("Windows.Foundation.IReference`1", WUX "Thickness")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, th, &r); } return r; } }
-    if (!strstr(key, "Brush") && !strstr(key, "Color") && (c = part_colour(key)) != 0) { own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
+    if (!strstr(key, "Brush") && !strstr(key, "Color") && (c = part_colour(key)) != 0) { own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if (xa_dark) own = dark_colour(key, own); if ((o = brush(own)) != NULL) { wo_out(o, &r); th_note(r, NULL, NULL, key); } return r; }
     if ((!strstr(key, "Brush") && !strstr(key, "Color")) || (c = system_colour(key)) == 0) return NULL;
-    own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1;
-    if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) wo_out(o, &r); return r; }
+    own = c & ~1UL; if ((own & 0xFFFFFF) == 0xFFFFFE) own |= 1; if (xa_dark) own = dark_colour(key, own);
+    if (strstr(key, "Brush")) { if ((o = brush(own)) != NULL) { wo_out(o, &r); th_note(r, NULL, NULL, key); } return r; }
     q[0] = (BYTE)(own >> 24); q[1] = (BYTE)(own >> 16); q[2] = (BYTE)(own >> 8); q[3] = (BYTE)own; if ((m = wm_gen("Windows.Foundation.IReference`1", "Windows.UI.Color")) != NULL) { t = wm_argtype(m, 0); xa_box(&t, q, &r); }
     return r;
 }
+static void th_tell(XE *e) { for (; e; e = e->next) { if (e->o->e && wrt_has(e->o, "ActualThemeChanged")) wrt_fire_own(e->o, "ActualThemeChanged", NULL); if (e->o->e && wrt_has(e->o, "*cb.Foreground")) xe_changed(e->o, "Foreground"); if (e->kid) th_tell(e->kid); } }
+static void xa_theme(int dark)                               /* all windows of the program get this one */
+{
+    int i, j, n = g_nthr; XW *w; if (dark == xa_dark) return; xa_dark = dark; wrt_log("the program's theme: %s", dark ? "dark" : "light");
+    for (i = 0; i < n; i++) if (g_thr[i].ck) { THR t = g_thr[i]; WO *b = wo_weak_get(t.b); void *r; DWORD c; BYTE q[4]; if (!b) continue; if ((r = xa_resource(NULL, t.k)) != NULL) { if (is_colour(r, &c)) { q[0] = (BYTE)(c >> 24); q[1] = (BYTE)(c >> 16); q[2] = (BYTE)(c >> 8); q[3] = (BYTE)c; wrt_put(b, "Color", 'v', q, 4); } RELEASE(r); } wo_rel(b); }
+    for (i = 0; i < n; i++) {
+        THR t = g_thr[i]; WO *b, *d, *f = NULL; void *r = NULL; if (t.ck || (b = wo_weak_get(t.b)) == NULL) continue;
+        if (t.dark == dark) f = t.own;
+        else if (t.k) { r = system_resource(t.k); if (r) f = wo_inner(r); }
+        else if ((d = wo_weak_get(t.d)) != NULL) { if ((r = th_look(d, t.key, 0)) != NULL) ADDREF(r); wo_rel(d); if (r && (f = wo_inner(r)) != NULL && wrt_get_i(f, "*theme", 0)) for (j = 0; j < g_nthr; j++) { WO *q = wo_weak_get(g_thr[j].b); if (!q) continue; wo_rel(q); if (q == f) { f = g_thr[j].own; break; } } }
+        if (f) th_copy(b, f); else if (wrt_tracing) { char m[160]; HS h = NULL; m[0] = 0; if (t.k) wrt_ncpy(m, t.k, sizeof m); else if (wrt_unbox(t.key, PT_STRING, &h) > 0) { hs_to_a(h, m, sizeof m); hs_del(h); } wrt_once("a brush that the other theme does not have:", m); } if (r) RELEASE(r); wo_rel(b);
+    }
+    for (i = j = 0; i < g_nthr; i++) { THR *t = &g_thr[i]; WO *b = wo_weak_get(t->b); if (b) { wo_rel(b); g_thr[j++] = *t; continue; } wo_weak_end(t->b); wo_weak_end(t->d); if (t->key) RELEASE(t->key); wrt_free(t->k); if (t->own) wo_rel(t->own); } g_nthr = j;          /* (those that nobody has any more) */
+    for (w = xw_list; w; w = w->next) { if (w->root) th_tell(w->root); xw_dirty(w); }
+}
+void xa_theme_of(WO *o)                                      /* RequestedTheme: of the Application, or of an element that is all there is in its window */
+{
+    XE *e = xe_of(o), *q; int v = wrt_get_i(o, "RequestedTheme", 0); if (!e) { if (o == g_app) xa_theme(v == 1); return; }
+    if (!xe_win(e)) return; for (q = e; q->up; q = q->up) if (q->up->kid != q || q->next) return; if (!v) v = g_app && wrt_get_i(g_app, "RequestedTheme", 0) == 1 ? 2 : 1; xa_theme(v == 2);
+}
+void xa_theme_in(XW *w) { XE *e; for (e = w->root; e; e = e->kid && !e->kid->next ? e->kid : NULL) if (wrt_get_i(e->o, "RequestedTheme", 0)) { xa_theme_of(e->o); return; } }          /* a page has come in */
 static struct { char u[200]; WO *d; } G[12]; static int g_ng;         /* the generic.xaml of libraries (generic()): what their templates name is looked for there too */
 void *xa_resource(WO *from, const char *key)
 {
@@ -704,7 +769,7 @@ static void dress(WO *o, WO *s, int depth)
     for (i = 0; v && i < wv_n(v); i++) {
         if ((t = wo_inner(wv_at(v, i))) == NULL || (d = dp_of(wrt_get_o(t, "Property"))) == NULL) continue;
         key = !d->own && !wm_class(d->owner) && (w = own_for(me, NULL, d->name)) != NULL ? w->key : dkey(o, d); if (wrt_prop(o, key)) continue;          /* (a property of the program's own is known by the one it has registered) */
-        hr = dp_put(o, d, (IUnknown *)wrt_get_o(t, "Value")); if ((p = wrt_prop(o, key)) != NULL) p->src = 1; if (FAILED(hr)) { char b[200]; wsprintfA(b, "%.100s: %08lX", d->name, hr); wrt_once("a style sets what cannot be set:", b); }
+        hr = dp_put(o, d, (IUnknown *)wrt_get_o(t, "Value")); if ((p = wrt_prop(o, key)) != NULL) p->src = 1; if (SUCCEEDED(hr)) told(o, key, wo_inner(wrt_get_o(t, "Property"))); if (FAILED(hr)) { char b[200]; wsprintfA(b, "%.100s: %08lX", d->name, hr); wrt_once("a style sets what cannot be set:", b); }
     }
     if (s && depth < 12) { t = wo_inner(wrt_get_o(s, "BasedOn")); if (t) dress(o, t, depth + 1); }
 }
@@ -852,7 +917,8 @@ static const WM M_WN2[] = { { "SetTitleBar", (void *)wn_bar }, { NULL, NULL } };
 static const WM M_WNS[] = { { "get_Current", (void *)wn_cur }, { NULL, NULL } };
 
 /* ---- Application ------------------------------------------------------------------------------------------------------- */
-static HRESULT app_init(WO *o) { consts(); if (!g_app) g_app = o; return S_OK; }
+static void app_changed(WO *o, const char *key) { if (!strcmp(key, "RequestedTheme")) xa_theme_of(o); }
+static HRESULT app_init(WO *o) { consts(); if (!g_app) g_app = o; o->chg = app_changed; return S_OK; }
 static HRESULT WINAPI ap_cur(WF *t, void **out) { (void)t; if (!out) return E_POINTER; *out = NULL; if (!g_app) return S_OK; if (g_app->outer) return QI(g_app->outer, wrt_iid(WUX "IApplication"), out); return wo_give(g_app, out); }
 typedef struct { IUnknown *cb; HRESULT hr; } START;
 static void failed(const char *what, HRESULT hr)
@@ -1106,6 +1172,15 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
     redraw(w);
 }
 static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }
+/* IsChecked or IsOn has another value, by a click or by the program: the events, and the others of a group of radio buttons */
+void xe_toggled(XE *e, int sw)
+{
+    static const char *const EV[] = { "Unchecked", "Checked", "Indeterminate" }; WO *o = e->o, *a; void *r = wrt_get_o(o, "IsChecked"); BYTE b = 0, z = 0; XE *k, *n; int st;
+    if (sw) { if (wrt_has(o, "Toggled") && (a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Toggled", me(e), wo_def(a)); wo_rel(a); } return; }
+    if (r) wrt_unbox(r, PT_BOOL, &b); st = r ? b != 0 : 2; if (wrt_get_i(o, "*ck", 0) == st) return; wrt_put_i(o, "*ck", st); wo_ref(o);
+    if (st == 1 && e->type == ET_RADIO && e->up) for (k = e->up->kid; k; k = n) { HS g, h; n = k->next; if (k == e || k->type != ET_RADIO || wrt_get_i(k->o, "*ck", 0) == 0) continue; g = wrt_get_s(k->o, "GroupName"); h = wrt_get_s(o, "GroupName"); if ((g || h) && !hs_same(g, h)) continue; wrt_box(PT_BOOL, &z, &r); wrt_put_o(k->o, "IsChecked", r); RELEASE(r); if (k->o->chg) k->o->chg(k->o, "IsChecked"); }
+    if (wrt_has(o, EV[st]) && (a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, EV[st], me(e), wo_def(a)); wo_rel(a); } wo_rel(o);
+}
 void xe_click(XE *e)
 {
     WO *a, *o = e->o; void *c, *p; BYTE b = 0; int on;
@@ -1114,15 +1189,15 @@ void xe_click(XE *e)
     if (e->type == ET_ITEM) { if (!fly_menu(e)) { it_click(e); wo_rel(o); return; } if (wo_is(o, WUC "MenuFlyoutSubItem") || wo_is(o, WUC "MenuFlyoutSeparator")) { wo_rel(o); return; } }
     if (e->type == ET_BUTTON && (dlg_click(e) || it_part(e))) { wo_rel(o); return; }
     if (e->type >= ET_CHECK && e->type <= ET_TOGGLE) {
-        void *r = wrt_get_o(o, "IsChecked"); wrt_unbox(r, PT_BOOL, &b); on = !b; if (e->type == ET_RADIO) { XE *k; on = 1; if (e->up) for (k = e->up->kid; k; k = k->next) if (k != e && k->type == ET_RADIO) { HS g = wrt_get_s(k->o, "GroupName"), h = wrt_get_s(o, "GroupName"); BYTE z = 0; if ((g || h) && !hs_same(g, h)) continue; wrt_box(PT_BOOL, &z, &r); wrt_put_o(k->o, "IsChecked", r); RELEASE(r); } }
+        void *r = wrt_get_o(o, "IsChecked"); wrt_unbox(r, PT_BOOL, &b); on = e->type == ET_RADIO ? 1 : !b;
         b = (BYTE)on; wrt_box(PT_BOOL, &b, &r); wrt_put_o(o, "IsChecked", r); RELEASE(r); if (o->chg) o->chg(o, "IsChecked");
-        if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, on ? "Checked" : "Unchecked", me(e), wo_def(a)); wo_rel(a); }
-        { const char *k = "IsOn"; if (wo_is(o, WUC "ToggleSwitch")) { wrt_put(o, k, 'b', &b, 1); if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Toggled", me(e), wo_def(a)); wo_rel(a); } } }
+        if (wo_is(o, WUC "ToggleSwitch")) { wrt_put(o, "IsOn", 'b', &b, 1); if (o->chg) o->chg(o, "IsOn"); }
     }
     if ((a = xa_args(WUX "RoutedEventArgs", me(e))) != NULL) { wrt_fire(o, "Click", me(e), wo_def(a)); wo_rel(a); }
     if (wrt_tracing) { char n[60]; hs_to_a(wrt_get_s(o, "Name"), n, sizeof n); wrt_log("click: %s \"%s\", command %p", o->c ? NM(o->c->name) : "?", n, wrt_get_o(o, "Command")); }
     if ((c = wrt_get_o(o, "Command")) != NULL) { HRESULT hr; p = wrt_get_o(o, "CommandParameter"); b = 0; hr = ((HRESULT (WINAPI *)(void *, void *, BYTE *))VT(c)[8])(c, p, &b); if (wrt_tracing) wrt_log("CanExecute(%s) of the button's command: %08lX %d", p ? "a parameter" : "NULL", hr, b); if (SUCCEEDED(hr) && b) ((HRESULT (WINAPI *)(void *, void *))VT(c)[9])(c, p); }
     if (e->type == ET_BUTTON && (a = wo_inner(wrt_get_o(o, "Flyout"))) != NULL && xe_of(o)) fly_open(a, e, NULL);
+    if (wo_is(o, WUC "HyperlinkButton") && (p = wrt_get_o(o, "NavigateUri")) != NULL) wrt_go(p);
     wo_rel(o);
 }
 static void focus(XE *e) { BYTE ok; WF *f; for (; e; e = e->up) if (wo_is(e->o, WUC "Control") && xe_b(e, "IsTabStop", 1) && xe_b(e, "IsEnabled", 1) && !wo_is(e->o, WUC "UserControl") && !wo_is(e->o, WUC "Frame")) { if ((f = wo_face(e->o, wm_iface(WUC "IControl"))) != NULL) ct_focus(f, g_bykey ? 2 : 1, &ok); return; } }
@@ -1157,6 +1232,7 @@ static int pointer(XW *w, const char *ev, WO *core)
     if (b && kind == 1 && !strcmp(ev, "PointerPressed")) { b->down = 1; w->hold = b; xt_looks(b, 1); redraw(w); }
     else if (b && kind == 2 && b->down && !strcmp(ev, "PointerReleased")) { int in = inside(b, xw_hit(w, f.x, f.y)); b->down = 0; if (w->hold == b) w->hold = NULL; xt_looks(b, 1); redraw(w); if (in) xe_click(b); h = 1; }
     if ((a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { if (h || (b && kind == 1)) { BYTE y = 1; wrt_put(a, "Handled", 'b', &y, 1); } h |= xa_route(e, ev, a); wo_rel(a); }
+    if (!strcmp(ev, "PointerReleased") && !b && pressed == e && e->type == ET_TEXT) { WO *l = xe_link(e, f.x, f.y), *q; void *u; if (l) { wo_ref(l); if ((q = xa_args(WUX "Documents.HyperlinkClickEventArgs", NULL)) != NULL) { wrt_fire_own(l, "Click", wo_def(q)); wo_rel(q); } if ((u = wrt_get_o(l, "NavigateUri")) != NULL) wrt_go(u); wo_rel(l); } }
     if (!strcmp(ev, "PointerReleased") && pressed && inside(pressed, xw_hit(w, f.x, f.y))) {
         const char *g = pk == 3 ? "RightTapped" : "Tapped"; static DWORD last; static XE *lx; if ((a = point_args(w, e, core, pk == 3 ? WUX "Input.RightTappedRoutedEventArgs" : WUX "Input.TappedRoutedEventArgs")) != NULL) { xa_route(e, g, a); wo_rel(a); }
         if (pk == 1 && lx == e && GetTickCount() - last < GetDoubleClickTime() && (a = point_args(w, e, core, WUX "Input.DoubleTappedRoutedEventArgs")) != NULL) { xa_route(e, "DoubleTapped", a); wo_rel(a); lx = NULL; } else { lx = e; last = GetTickCount(); }

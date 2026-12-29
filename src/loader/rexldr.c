@@ -1542,6 +1542,27 @@ static void data_env(const char *progdir, char *out, int cb)
     if (3 * lstrlenA(tmp) + 32 < cb) wsprintfA(out, "REX_DATADIR=%s;TEMP=%s;TMP=%s", dd, tmp, tmp);
 }
 
+/* A disk tool must not have its data on a volume it may have to lock, and the only drive with long names is often just the one it is to
+ * work on (AOMEI's NTFS to FAT32 converter, NT 3.1 on FAT with one NTFS volume: "failed to lock the volume", its own cookies were open
+ * there).  Such a program asks for the administrator in its manifest and names raw disks. */
+static int disk_tool(const char *exe)
+{
+    static const char A[] = "requireAdministrator", P[] = "PhysicalDrive"; BYTE *b; DWORD got, keep = 0, i, n; int adm = 0, raw = 0; HANDLE h;
+    h = CreateFileA(exe, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, 65536 + 64);
+    while (b && !(adm && raw) && ReadFile(h, b + keep, 65536, &got, NULL) && got) {
+        n = keep + got;
+        for (i = 0; i + 32 <= n; i++) {
+            if (b[i] == 'r' && !adm) adm = !memcmp(b + i, A, sizeof A - 1);
+            else if (b[i] == 'P' && !raw) { DWORD k; for (k = 0; k < sizeof P - 1 && b[i + 2 * k] == (BYTE)P[k] && !b[i + 2 * k + 1]; k++) ; raw = k == sizeof P - 1 || !memcmp(b + i, P, sizeof P - 1); }
+        }
+        keep = n < 32 ? n : 32; memmove(b, b + n - keep, keep);
+    }
+    if (b) HeapFree(GetProcessHeap(), 0, b);
+    CloseHandle(h);
+    return adm && raw;
+}
+
 /* ---- known programs ---------------------------------------------------------
  * A REXSETUP package says what its program needs besides the patch: the
  * compatibility mode, environment variables (a browser's sandbox switches),
@@ -2076,7 +2097,8 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         q = strstr(pe, "REX_DATADIR=");
         if (q && lstrlenA(q) < (int)sizeof de) lstrcpyA(de, q);        /* REX_DATADIR, TEMP, TMP: the tail data_env wrote */
     }
-    if (!de[0]) data_env(dir, de, sizeof de);
+    if (disk_tool(exe)) { de[0] = 0; ldr_trace("REXLDR: a disk tool, its data stay on the Windows drive", exe, 0, 0); }
+    else if (!de[0]) data_env(dir, de, sizeof de);
     if (de[0] && lstrlenA(env) + lstrlenA(de) + 2 < (int)sizeof env) { if (env[0]) lstrcatA(env, ";"); lstrcatA(env, de); }
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "AutoRedirect", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
@@ -3923,7 +3945,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     const char *args;
     rex_ini *ini = NULL;
     int force_core = 1, auto_redir = 1, uni_redir = -1;    /* defaults as in PROFILE-FORMAT.md */
-    int inplace = 0, nested, msi = 0;
+    int inplace = 0, nested, msi = 0, store;
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
@@ -4234,13 +4256,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         }
     }
 shell_ready:
+    store = 0;
     {   /* a Windows Installer package (REXLDR x.msi - the "RetroExtender" icon,
          * File Manager's association): the system's MSIEXEC installs it where
          * there is one, else ReactOS's in MSI\ through RetroExtender
          * (measured on NT 3.1: a Visual C++ runtime package installed) */
         static char margs[2048];
         int n = lstrlenA(target), patch = n > 4 && !lstrcmpiA(target + n - 4, ".msp");
-        if (n > 4 && (patch || !lstrcmpiA(target + n - 4, ".msi"))) {
+        /* the FAT disks of Windows NT 3.1 have three letters of a name's ending: X.MSI can be an .msix or .msixbundle, which is a ZIP file */
+        if (n > 4 && !lstrcmpiA(target + n - 4, ".msi")) { HANDLE z = CreateFileA(target, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); char h[4]; DWORD g = 0; if (z != INVALID_HANDLE_VALUE) { if (ReadFile(z, h, 4, &g, NULL) && g == 4 && h[0] == 'P' && h[1] == 'K' && h[2] == 3 && h[3] == 4) store = 1; CloseHandle(z); } }
+        if (n > 4 && !store && (patch || !lstrcmpiA(target + n - 4, ".msi"))) {
             char sys[MAX_PATH];
             if ((int)(lstrlenA(target) + lstrlenA(args)) + 16 > (int)sizeof margs) die("The command line is too long.");
             wsprintfA(margs, "%s \"%s\"%s%s", patch ? "/p" : "/i", target, *args ? " " : "", args);
@@ -4272,7 +4297,7 @@ shell_ready:
         }
     }
     {   /* a package of today's Windows (rexpkg.c), or its manifest in a folder that is unpacked already */
-        static const char *const px[] = { ".appx", ".msix", ".appxbundle", ".msixbundle", ".eappx", ".emsix", ".eappxbundle", ".emsixbundle", ".app", ".msb" }; const char *b = rex_basename(target), *e = strrchr(b, '.'); int i, pk = 0;
+        static const char *const px[] = { ".appx", ".msix", ".appxbundle", ".msixbundle", ".eappx", ".emsix", ".eappxbundle", ".emsixbundle", ".app", ".msb" }; const char *b = rex_basename(target), *e = strrchr(b, '.'); int i, pk = store;
         for (i = 0; e && i < 10; i++) if (!lstrcmpiA(e, px[i])) pk = 1;
         if (e && !pk && (!lstrcmpiA(b, "AppxManifest.xml") || !lstrcmpiA(b, "APPXMA~1.XML") || !lstrcmpiA(b, "REXAPPX.XML"))) pk = 2;
         if (pk) {

@@ -43,6 +43,7 @@ void *WINAPI RexHeapAlloc(HANDLE, DWORD, SIZE_T);
 #define HeapAlloc RexHeapAlloc
 #define HEAP ((HANDLE)gs64_peb(0x30))
 static u64 gs64_peb(u32 o) { return *(u64*)(PEBP + o); }
+#include "secdesc.c"
 static void dyn_add(DYN *d) { DYN *o; do { o = dyns; d->next = o; } while (InterlockedCompareExchangePointer((void**)&dyns, d, o) != o); }
 EXP BOOLEAN WINAPI RtlAddFunctionTable(PRUNTIME_FUNCTION t, DWORD n, DWORD64 base) { DYN *d = HeapAlloc(HEAP, 8, sizeof *d); if (!d) return 0; d->key = (u64)t; d->base = base; d->tab = (RF*)t; d->n = n; dyn_add(d); return 1; }
 EXP BOOLEAN WINAPI RtlInstallFunctionTableCallback(DWORD64 id, DWORD64 base, DWORD len, PGET_RUNTIME_FUNCTION_CALLBACK cb, PVOID ctx, PCWSTR dll) { DYN *d = HeapAlloc(HEAP, 8, sizeof *d); (void)dll; if (!d || (id & 3) != 3) return 0; d->key = id; d->base = base; d->end = base + len; d->cb = cb; d->ctx = ctx; dyn_add(d); return 1; }
@@ -489,3 +490,17 @@ EXP const u32 RexBuild = REX64_BUILD;
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r) { (void)h; (void)r; if (why == 1) RtlInitializeCriticalSection(&veh_cs); return 1; }
 /* what is written in assembly above */
 __asm__(".section .drectve\n .ascii \" -export:RtlCaptureContext -export:RtlRaiseException -export:__chkstk -export:KiUserExceptionDispatcher\"\n .text\n");
+
+/* ==== the loader's lock ==== (the program's side of it: whoever takes it by this function keeps out the others who do) */
+static CRITICAL_SECTION ldr_cs; static volatile LONG ldr_ini;
+static void ldr_ready(void) { if (ldr_ini == 2) return; if (__sync_val_compare_and_swap(&ldr_ini, 0, 1) == 0) { RtlInitializeCriticalSectionEx(&ldr_cs, 0, 0); ldr_ini = 2; } while (ldr_ini != 2) __asm__ __volatile__("pause"); }
+#undef RtlEnterCriticalSection
+#undef RtlLeaveCriticalSection
+#undef RtlTryEnterCriticalSection
+EXP LONG WINAPI LdrLockLoaderLock(ULONG fl, ULONG *how, ULONG_PTR *cookie)
+{
+    if (how) *how = 0; if (cookie) *cookie = 0; if ((fl & ~3u) || !cookie || ((fl & 2) && !how)) return 0xC000000D; ldr_ready();
+    if (fl & 2) { if (!RtlTryEnterCriticalSection(&ldr_cs)) { *how = 2; return 0; } } else RtlEnterCriticalSection(&ldr_cs);
+    if (how) *how = 1; *cookie = (ULONG_PTR)(TID & 0xffff) << 16 | 0x5AFE; return 0;
+}
+EXP LONG WINAPI LdrUnlockLoaderLock(ULONG fl, ULONG_PTR cookie) { if (fl & ~1u) return 0xC000000D; if (!cookie) return 0; if (cookie != ((ULONG_PTR)(TID & 0xffff) << 16 | 0x5AFE)) return 0xC000000D; RtlLeaveCriticalSection(&ldr_cs); return 0; }

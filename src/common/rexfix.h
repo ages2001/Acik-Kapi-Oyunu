@@ -178,6 +178,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "NtOpenProcessToken", FX_OLDNT }, { "NtOpenThreadToken", FX_OLDNT }, { "DuplicateTokenEx", FX_OLDNT },
     /* AreFileApisANSI wants to know (shimapi234.c) */
     { "SetFileApisToOEM", FX_NT31 },
+    { "NtAllocateVirtualMemory", FX_NT31 | FX_NT35 },                /* pages committed a second time (shimapi244.c) */
     /* IMAGEHLP of Windows NT 3.51: these have no process handle yet (compared as REX_ARGS below) */
     { "SymEnumerateModules", FX_NT351 }, { "SymEnumerateSymbols", FX_NT351 }, { "SymGetSearchPath", FX_NT351 }, { "SymGetSymFromAddr", FX_NT351 },
     { "SymGetSymFromName", FX_NT351 }, { "SymLoadModule", FX_NT351 }, { "SymUnDName", FX_NT351 },

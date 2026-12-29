@@ -31,6 +31,9 @@ Consortium; its initial development was done by ages2001.
 - **FATWIN (NT 3.1): a changed floppy disk is noticed.** Setup renews an older FATWIN.
 - **Store programs**: title bars inside a program's own window ("glass": Notepad of Windows 11), the DLLs of a package's frameworks for
   programs in a folder of it, descriptions of properties (PSGetPropertyDescription..., "Save as" of Notepad opens).
+- Store programs: light and dark theme, links and letters of several kinds inside a text, radio buttons, shades of the accent colour;
+  Calculator of Windows 11 (11.2607) and Notepad of Windows 11 on NT 3.1.
+- x64 programs share the images of their DLLs between processes (Firefox: about 200 MB less for each).
 - x64 programs on Windows 98: Setup installs REX64 there; a trial driver (REX64.VXD) with REX64_VXD=1.
 - Office 2007's set-up on plain Windows 2000 SP4: MSXML got no CreateUri ("a required file is either corrupted or not available").
 - **.NET 5 and later on NT 3.1**: DLLs with their import table on a read-only page load (.NET 11 "Failed to initialize assembly").

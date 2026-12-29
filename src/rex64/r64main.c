@@ -58,14 +58,27 @@ void trace(const char *f, ...)
     __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
     SetFilePointer(tr_file, 0, 0, FILE_END); WriteFile(tr_file, b, n, &w, 0); SetLastError(e);      /* (several processes may write to it: a program and its driver) */
 }
+/* Is Windows' memory (RAM and paging file) used up?  Then say so once, in one window for all x64 programs: a browser has many processes, and each would end
+ * with a box of its own about something else (seen on Windows 2000: "Unhandled exception 80000003", three times "Couldn't load XPCOM").  1: it is, and somebody says it */
+int no_memory(const char *what)
+{
+    static const char ev[] = "RetroExtender x64: memory is used up"; MEMORYSTATUS m; char b[700]; HANDLE one; DWORD w; HANDLE h = GetStdHandle(STD_ERROR_HANDLE); int (WINAPI *mb)(HWND, LPCSTR, LPCSTR, UINT);
+    w = GetLastError(); m.dwLength = sizeof m; GlobalMemoryStatus(&m); if (m.dwAvailPageFile > 48u << 20 && !(w == ERROR_COMMITMENT_LIMIT && m.dwAvailPageFile < 512u << 20)) return 0;      /* (others may have ended meanwhile and given some back) */
+    fmt(b, sizeof b, "Windows has no memory left: %d MB are in use, and there are %d MB in all (RAM and paging file). %s\r\n\r\nClose other programs or windows, or make the paging file larger: Control Panel, System, performance settings, virtual memory. "
+        "For browsers of today 2000 MB or more in all are a good size.", (m.dwTotalPageFile - m.dwAvailPageFile) >> 20, m.dwTotalPageFile >> 20, what);
+    trace("%s", b); one = CreateMutexA(0, 1, ev); if (!one || GetLastError() == ERROR_ALREADY_EXISTS) { if (one) CloseHandle(one); return 1; }
+    if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, xlen(b), &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
+    else if ((mb = (void*)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND | 0x40000 /* MB_TOPMOST */);
+    CloseHandle(one); return 1;
+}
 void die(const char *f, ...)
 {
     char b[600]; int n; DWORD w; __builtin_va_list v; HANDLE h; typedef int (WINAPI *MB)(HWND, LPCSTR, LPCSTR, UINT); MB mb;
     __builtin_va_start(v, f); n = xfmt(b, sizeof b - 2, f, v); __builtin_va_end(v);
-    trace("END: %s", b);
+    { DWORD e = GetLastError(); trace("END: %s", b); SetLastError(e); } if (no_memory("This program had to end.")) ExitProcess(0xC0000017);
     h = GetStdHandle(STD_ERROR_HANDLE);
     if (h && h != INVALID_HANDLE_VALUE && GetFileType(h) != FILE_TYPE_UNKNOWN) { WriteFile(h, "REX64: ", 7, &w, 0); WriteFile(h, b, n, &w, 0); WriteFile(h, "\r\n", 2, &w, 0); }
-    else if ((mb = (MB)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
+    else if ((mb = (MB)GetProcAddress(LoadLibraryA("USER32.DLL"), "MessageBoxA")) != 0) mb(0, b, "RetroExtender - x64 programs", MB_OK | MB_ICONSTOP | MB_SETFOREGROUND | 0x40000 /* MB_TOPMOST */);
     ExitProcess(0xC0000005);
 }
 
@@ -201,6 +214,9 @@ static int fault(THR *t, CPU *c)                                /* 1: repaired, 
     if (c->code == 0xC0000005u && !(u32)(c->info[1] >> 32) && a >= t->stk && a < t->stk + 0x1000) c->code = 0xC00000FDu;
     return 0;
 }
+/* REX64_PROF=1: every 10 seconds the trace names the 30 functions whose calls took most of the time since then */
+static struct PROF { u32 n, sum, max; } *prof;                  /* one for each function; time in 1024 counts of the processor's clock */
+static u32 clock10(void) { u32 a, d; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(d)); return a >> 10 | d << 22; }
 static void run(THR *t, u64 *ret)
 {
     CPU *c = t->c; u32 n; API *a;
@@ -211,8 +227,10 @@ static void run(THR *t, u64 *ret)
             if (n == N_RETURN) { *ret = c->r[R10]; return; }
             if (n >= (u32)r64_napi) { trace("call number %x at %I?", n, c->rip); raise64(c, 0xC000001C, 0, 0, 0, 0); break; }
             a = &r64_api[n]; t->api = a; t->calls++;
+            { u32 t0 = prof ? clock10() : 0;
             if (a->sys) { if (r64_trace > 1) trace("%s(%I, %I, %I, %I)", a->name, c->r[RCX], c->r[RDX], c->r[R8], c->r[R9]); a->sys(c); if (r64_trace > 2) trace("  = %I", c->r[RAX]); }
             else generic(c, a);
+            if (prof) { u32 d = clock10() - t0; prof[n].n++; prof[n].sum += d; if (d > prof[n].max) prof[n].max = d; } }
             break;
         case EV_FAULT:
             if (fault(t, c)) break;
@@ -316,6 +334,19 @@ static DWORD WINAPI watch(void *p)
     THR *t; (void)p;
     for (;;) { Sleep(10000); EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) { u32 *sp = (u32*)(u32)t->c->r[RSP], i, n = 0; char b[400]; int k = 0; b[0] = 0; for (i = 0; i < 1500 && n < 14 && (u32)(sp + i) < t->stktop; i += 2) { MOD *m = sp[i + 1] ? 0 : mod_byaddr(sp[i]); if (m && sp[i] - (u32)m->base > 0x1000 && sp[i] > 0x10000) { k += fmt(b + k, sizeof b - k, " %s+%x", m->name, sp[i] - (u32)m->base); n++; } } trace("WATCH thread %x: %d calls, in %s(%I, %I, %I), depth %d:%s", t->tid, t->calls, t->api ? t->api->name : "-", t->c->r[RCX], t->c->r[RDX], t->c->r[R8], t->depth, b); } LeaveCriticalSection(&r64_cs); }
 }
+static DWORD WINAPI prof_say(void *p)
+{
+    u32 t0 = clock10(), k, i, j, b; (void)p;
+    for (;;) {
+        Sleep(10000); k = (clock10() - t0) / 10000; t0 = clock10(); if (!k) k = 1;                   /* counts in a millisecond, about */
+        trace("the last 10 seconds: calls, ms in all (waiting too), longest ms");
+        for (j = 0; j < 30; j++) { for (b = 0, i = 1; i < (u32)r64_napi; i++) if (prof[i].sum > prof[b].sum) b = i; if (!prof[b].n) break; trace("  %s: %d, %d, %d", r64_api[b].name, prof[b].n, prof[b].sum / k, prof[b].max / k); prof[b].n = prof[b].sum = prof[b].max = 0; }
+        xset(prof, 0, r64_napi * sizeof *prof);
+        { HANDLE (WINAPI *op)(DWORD, BOOL, DWORD) = (void*)k32("OpenThread"); THR *t; EnterCriticalSection(&r64_cs);         /* (Windows 2000) */
+          for (t = r64_thrs; t && op; t = t->next) { HANDLE h = op(0x40, 0, t->tid); FILETIME x, y, kt, ut; if (!h) continue; if (GetThreadTimes(h, &x, &y, &kt, &ut)) trace("  thread %x: priority %d, %d ms in Windows, %d ms in programs", t->tid, GetThreadPriority(h), kt.dwLowDateTime / 10000, ut.dwLowDateTime / 10000); CloseHandle(h); }
+          LeaveCriticalSection(&r64_cs); }
+    }
+}
 static int cpu_id(void) { u32 a = 0; __asm__ __volatile__("pushfl\n pushfl\n xorl $0x200000,(%%esp)\n popfl\n pushfl\n popl %0\n xorl (%%esp),%0\n popfl" : "=r"(a)); return a >> 21 & 1; }
 /* a fault in 32-bit code (Windows', RetroExtender's or this program's own) that nobody handles: the trace says where */
 static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
@@ -334,18 +365,19 @@ static void look(void)
 {
     static const char want[] = "Microsoft.Windows.Common-Controls"; HANDLE (WINAPI *mk)(const ACTCTXW*) = (void*)k32("CreateActCtxW"); BOOL (WINAPI *on)(HANDLE, ULONG_PTR*) = (void*)k32("ActivateActCtx");
     HANDLE f, m, a; const u8 *b, *q, *e; DWORD n, pe, i; int hit = 0; ULONG_PTR ck; ACTCTXW x; WCHAR me[MAX_PATH];
-    if (!mk || !on || (f = CreateFileW(prog_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
+    if ((f = CreateFileW(prog_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
     n = GetFileSize(f, 0); m = CreateFileMappingW(f, 0, PAGE_READONLY, 0, 0, 0); CloseHandle(f); if (!m) return;
     b = MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0); CloseHandle(m); if (!b) return;
     if (n > 0x400 && *(u16*)b == 0x5A4D && (pe = *(u32*)(b + 0x3C)) < n - 0x200) {
         const u8 *s = b + pe + 24 + *(u16*)(b + pe + 20);
         for (i = 0; i < *(u16*)(b + pe + 6) && s + 40 <= b + n && !hit; i++, s += 40) if (*(u32*)s == 0x7273722E) {      /* .rsrc */
             u32 o = *(u32*)(s + 20), z = *(u32*)(s + 16); if (o >= n || z > n - o || z < sizeof want) break;
+            { HMODULE sh = GetModuleHandleA("REXSHIM.DLL"); void (WINAPI *tell)(const char*, DWORD) = sh ? (void*)GetProcAddress(sh, "RexProgramResources") : 0; if (tell) tell((const char*)b + o, z); }      /* REXSHIM's repairs for programs with Common Controls 6 */
             for (q = b + o, e = q + z - sizeof want; q < e && !hit; q++) if (*q == 'M') { for (i = 1; want[i] && q[i] == (u8)want[i]; i++) ; hit = !want[i]; }
             break;
         }
     }
-    UnmapViewOfFile(b); if (!hit) return;
+    UnmapViewOfFile(b); if (!hit || !mk || !on) return;
     GetModuleFileNameW(0, me, MAX_PATH); xset(&x, 0, sizeof x); x.cbSize = sizeof x; x.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID; x.lpSource = me; x.lpResourceName = (LPCWSTR)64;
     a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
 }
@@ -399,17 +431,20 @@ void __cdecl r64_start(void)
     if (!opt_flat) drv_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
+    shr_take();
     if (!mod_load(L"NTDLL.DLL", 0, &err)) die("SYSTEM64\\NTDLL.DLL cannot be loaded (error %d)", err);
     { u64 b = mod_proc(mod_find("NTDLL.DLL"), "RexBuild", 0, 0); if (!b || *(u32*)h32(b) != r64_build) die("SYSTEM64 belongs to another version of REX64.EXE"); }
     r64_main = 0; look();
-    { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
+    { MOD *m = mod_load(prog_path, 0, &err); if (!m) { if (ldr_why[0]) die("The program cannot be started: %s", ldr_why); die("%S cannot be loaded (error %d)", prog_path, err); } r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
+    { char w[8]; if (GetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", w, 8)) SetEnvironmentVariableA("PROCESSOR_ARCHITECTURE", "AMD64"); }      /* (Python's platform.machine(), installers) */
     peb_modules();
     /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
     if ((r64_ver() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }
+    { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_PROF", w, 4) && (prof = VirtualAlloc(0, r64_napi * sizeof *prof, MEM_COMMIT, PAGE_READWRITE)) != 0) CreateThread(0, 0x20000, prof_say, 0, 0, &id); }
     mod_thread(DLL_PROCESS_ATTACH);
     r = gcall(r64_main->entry, r64_peb, 0, 0, 0);
     c_exit: { CPU *c = t->c; c->r[RCX] = r; sys_ExitProcess(c); goto c_exit; }

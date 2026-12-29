@@ -112,7 +112,7 @@ int dev_rw(CPU *c, int write)
     xset(&q, 0, sizeof q); q.op = write ? DV_WRITE : DV_READ; if (write) q.in = (u32)ARG(c, 2); else q.out = (u32)ARG(c, 2); if (ov) q.off = *(u64*)(ov + 16);
     st = talk(dv[i].h, dv[i].pipe, &q, b, b, &info); fin(c, ARG(c, 4), st, info, ARG(c, 3), 1); return 1;
 }
-SYS(CloseHandle) { HANDLE h = (HANDLE)A32(0); int i = dev_of(h); BOOL r; THR *t = thr_cur(); static __typeof__(CloseHandle) *f; if (!f) f = r64_io("CloseHandle", CloseHandle); if (i >= 0) dv[i].h = 0; SetLastError(TEB64(t, 0x68, u32)); r = f(h); TEB64(t, 0x68, u32) = GetLastError(); RET(r); }
+SYS(CloseHandle) { HANDLE h = (HANDLE)A32(0); int i = dev_of(h); BOOL r; THR *t = thr_cur(); static __typeof__(CloseHandle) *f; if (!f) f = r64_io("CloseHandle", CloseHandle); if (i >= 0) dv[i].h = 0; job_closing(h); SetLastError(TEB64(t, 0x68, u32)); r = f(h); TEB64(t, 0x68, u32) = GetLastError(); RET(r); }
 void dev_dup(HANDLE from, HANDLE to, u32 opt) { int i = dev_of(from); if (i >= 0) put_dev(to, dv[i].pipe); if (i >= 0 && (opt & 1)) dv[i].h = 0; }
 
 /* ---- the services ---- */

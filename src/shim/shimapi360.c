@@ -71,7 +71,7 @@ static void wait_up(void)
 /* 1: done, *r is the answer */
 int rexsh_rpcss_start(SC_HANDLE h, BOOL *r)
 {
-    char ldr[MAX_PATH], cmd[3 * MAX_PATH + 64]; STARTUPINFOA si; PROCESS_INFORMATION pi; int k;
+    char ldr[MAX_PATH], dir[MAX_PATH], cmd[3 * MAX_PATH + 64]; STARTUPINFOA si; PROCESS_INFORMATION pi; int k;
     if (!ours(h)) return 0;
     *r = FALSE;
     if (running()) { SetLastError(1056 /* ERROR_SERVICE_ALREADY_RUNNING */); return 1; }
@@ -81,8 +81,10 @@ int rexsh_rpcss_start(SC_HANDLE h, BOOL *r)
     ldr[k] = 0;
     wsprintfA(cmd, "%sREXLDR.EXE \"%sREXRUND.EXE\" rxrpcss.dll,RpcssMain", ldr, ldr);      /* (REXCORE finds it among the runtime DLLs) */
     ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
-    lstrcatA(ldr, "REXLDR.EXE");
-    if (!CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { rexsh_trace("RpcSs: not started", cmd, 0, GetLastError()); return 1; }
+    /* It stays when this program is gone, so not in its current folder: that could not be removed any more ("in use" - Chrome's
+     * uninstaller ended with 20, "Failed to delete folder", because Chrome had been the first to ask for the table) */
+    lstrcpyA(dir, ldr); lstrcatA(ldr, "REXLDR.EXE");
+    if (!CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi)) { rexsh_trace("RpcSs: not started", cmd, 0, GetLastError()); return 1; }
     CloseHandle(pi.hThread);
     if (g_proc) CloseHandle(g_proc);
     g_proc = pi.hProcess; g_t0 = GetTickCount();

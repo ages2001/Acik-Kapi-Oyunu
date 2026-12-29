@@ -343,6 +343,20 @@ void xt_header(XE *e)                                        /* the line above a
     WO *o = e->o; if (!e->tpl) return;
     if ((wrt_get_o(o, "Header") || wrt_get_o(o, "HeaderTemplate")) && (wo_is(o, WUC "TextBox") || wo_is(o, WUC "PasswordBox") || wo_is(o, WUC "RichEditBox") || wo_is(o, WUC "ComboBox") || wo_is(o, WUC "AutoSuggestBox") || wo_is(o, WUC "CalendarDatePicker") || wo_is(o, WUC "DatePicker") || wo_is(o, WUC "TimePicker") || wo_is(o, WUC "Slider") || wo_is(o, WUC "ToggleSwitch"))) { WO *hp = wo_part(e, "HeaderContentPresenter"); if (!hp) { HS hn = hs_a("HeaderContentPresenter"); hp = xb_deferred(e, hn); hs_del(hn); } if (hp) { wrt_put_i(hp, "Visibility", 0); if (xe_of(hp)) xe_dirty(xe_of(hp)); } }
 }
+/* TwoPaneView: one pane, two beside each other, or two above each other, by the room there is */
+static void tp_len(XE *e, const char *part_, const char *prop, const float *v) { WO *o = part(e, part_); XV x; if (!o) return; x.k = XK_GRID; x.v.q[0] = v[0]; x.v.q[1] = v[1]; x.v.q[2] = x.v.q[3] = 0; xa_set(wo_def(o), NULL, prop, &x); }
+static void tp_int(XE *e, const char *part_, const char *owner, const char *prop, int v) { WO *o = part(e, part_); XV x; if (!o) return; x.k = XK_INT; x.v.i = v; xa_set(wo_def(o), owner, prop, &x); }
+void xt_panes(XE *e, float w, float h)
+{
+    typedef struct { double v; int kind, pad; } GLEN; WO *o = e->o; int wide = xe_i(e, "WideModeConfiguration", 1), tall = xe_i(e, "TallModeConfiguration", 1), first = xe_i(e, "PanePriority", 0), m, k, two, was = wrt_get_i(o, "Mode", 0); GLEN l1, l2; float all[2] = { 2, 1 }, no[2] = { 1, 0 }, p[2], q[2]; void *me;
+    m = wide && w < 1e29f && w >= xe_d(e, "MinWideModeWidth", 641) ? 1 : tall && h < 1e29f && h >= xe_d(e, "MinTallModeHeight", 641) ? 2 : 0; k = 0x1000 | m << 8 | wide << 6 | tall << 4 | (first & 1); if (!e->tpl || !part(e, "PART_Pane1")) return;
+    if (!wrt_get(o, "Pane1Length", &l1, sizeof l1)) { l1.v = 1; l1.kind = 2; } if (!wrt_get(o, "Pane2Length", &l2, sizeof l2)) { l2.v = 1; l2.kind = 2; }
+    if (wrt_get_i(o, "*panes", 0) == k) return; wrt_put_i(o, "*panes", k); p[0] = (float)l1.kind; p[1] = (float)l1.v; q[0] = (float)l2.kind; q[1] = (float)l2.v; two = (m == 1 && wide == 2) || (m == 2 && tall == 2);          /* two: the second pane comes first */
+    tp_len(e, "PART_C1", "Width", m != 1 ? all : two ? q : p); tp_len(e, "PART_C2", "Width", m != 1 ? no : two ? p : q); tp_len(e, "PART_R1", "Height", m != 2 ? all : two ? q : p); tp_len(e, "PART_R2", "Height", m != 2 ? no : two ? p : q);
+    tp_int(e, "PART_Pane1", WUC "Grid", "Column", m == 1 && two); tp_int(e, "PART_Pane1", WUC "Grid", "Row", m == 2 && two); tp_int(e, "PART_Pane2", WUC "Grid", "Column", m == 1 && !two); tp_int(e, "PART_Pane2", WUC "Grid", "Row", m == 2 && !two);
+    tp_int(e, "PART_Pane1", NULL, "Visibility", !m && first == 1); tp_int(e, "PART_Pane2", NULL, "Visibility", !m && first != 1); wrt_put(o, "Mode", 'e', &m, 4);
+    me = o->outer ? (void *)o->outer : wo_def(o); if (m != was) wrt_fire(o, "ModeChanged", me, me);
+}
 void xt_apply(XE *e)
 {
     WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL; XTC c; HRESULT hr; XE *k;

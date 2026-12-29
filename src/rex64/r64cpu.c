@@ -591,6 +591,7 @@ again:
         goto ill;
     case 0x0F:
         op = *p++;
+        if (op == 0x05) { c->rip = (u32)p + c->delta; return EV_CALL; }      /* SYSCALL: a function of NTDLL */
         if (op == 0x1F) { p = modrm(c, p, 0); goto next; }
         if ((op & 0xF0) == 0x80) { n = *(u32*)p; p += 4; if (cond(c, op & 15)) p += (s32)n; goto next; }
         if ((op & 0xF0) == 0x40) { sz = SZ; p = modrm(c, p, 0); a = rd_rm(c, sz); if (cond(c, op & 15)) wrr(c, c->reg, sz, a); else if (sz == 2) c->r[c->reg] = (u32)c->r[c->reg]; goto next; }

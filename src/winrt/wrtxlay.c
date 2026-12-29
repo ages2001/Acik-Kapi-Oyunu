@@ -106,6 +106,7 @@ void xe_changed(WO *o, const char *key)
 {
     XE *e = xe_of(o); XW *w; char b[160]; static const char *const look[] = { "Background", "Foreground", "BorderBrush", "Fill", "Stroke", "Opacity", "IsChecked", "*caret", "Name", "Tag" }; int i;
     if (o->e) { wsprintfA(b, "*cb.%.140s", key); if (wrt_has(o, b) && o->c) { WO *d = xa_prop(NM(o->c->name), key); wrt_fire(o, b, o->outer ? (void *)o->outer : wo_def(o), d ? wo_def(d) : NULL); } }
+    if (!strcmp(key, "RequestedTheme")) { xa_theme_of(o); return; }
     if (!e) { for (w = xw_list; w; w = w->next) xw_dirty(w); return; }       /* a brush, a row ...: whoever uses it */
     if (!strcmp(key, "Children") || !strcmp(key, "Content") || !strcmp(key, "Child") || !strcmp(key, "Items") || !strcmp(key, "Header") || !strcmp(key, "ContentTemplate") || !strcmp(key, "Pane")) xe_kids(e);
     if (kind(e) == ET_ITEMS) it_prop(e, key); else if (e->type == ET_POPUP && !strcmp(key, "IsOpen")) pop_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "IsPaneOpen") || !strcmp(key, "DisplayMode"))) split_prop(e); else if (e->type == ET_SPLIT && (!strcmp(key, "OpenPaneLength") || !strcmp(key, "CompactPaneLength"))) split_set(e);
@@ -114,6 +115,7 @@ void xe_changed(WO *o, const char *key)
     if (e->tpl && (!strcmp(key, "Header") || !strcmp(key, "HeaderTemplate"))) xt_header(e);
     if (e->live && (!strcmp(key, "UriSource") || (!strcmp(key, "Data") && e->type == ET_ELEMENT))) xt_icon(e);
     if (!strcmp(key, "IsEnabled") || !strcmp(key, "IsChecked") || !strcmp(key, "IsOn")) xt_looks(e, 1);
+    if (e->type >= ET_CHECK && e->type <= ET_TOGGLE && (!strcmp(key, "IsChecked") || !strcmp(key, "IsOn"))) xe_toggled(e, key[2] == 'O');
     if (!strcmp(key, "DataContext") && e->up) { XE *q = e->up; void *c = NULL; for (; q && !c; q = q->up) c = wrt_get_o(q->o, "DataContext"); xt_sync(e, c); }
     if (e->type == ET_IMAGE && !strcmp(key, "Source") && e->x_) { DeleteObject((HGDIOBJ)e->x_); e->x_ = NULL; }
     if ((w = xe_win(e)) == NULL) return;
@@ -128,13 +130,14 @@ void xe_where(XE *e, float *x, float *y) { *x = *y = 0; for (; e; e = e->up) { *
 static int g_own;                                            /* that font is one the program has brought along: its signs are its own */
 static int g_em;                                             /* the size of the font asked for last */
 static float g_z = 1; static double g_op = 1;               /* while something is drawn: how much larger (Viewbox), how much of it is seen (Opacity of those around it) */
+static int g_fw, g_fi; static double g_fz;                   /* a part of the text has a weight, a slope, a size of its own (rich()) */
 static TXF *font(XE *e, int *line)                           /* by the properties of the element or of those around it */
 {
     double z = 0; int w = 0, it = 0, h; XE *q; TXF *t; WO *fam = NULL; char face[64], b[160]; HS src;
     if (e->icon) z = xe_d(e, "FontSize", 20); for (q = e; q && !z; q = q->up) z = xe_d(q, "FontSize", 0);
     for (q = e; q && !w; q = q->up) { WORD v = 0; if (wrt_get(q->o, "FontWeight", &v, 2)) w = v; }
     for (q = e; q && !fam; q = q->up) fam = wo_of(wrt_get_o(q->o, "FontFamily")); src = fam ? wrt_get_s(fam, "Source") : NULL;
-    it = xe_i(e, "FontStyle", 0) == 2; if (!z) z = 14; if (!w) w = 400; h = (int)(z * g_z + 0.5); if (h < (g_z < 1 ? 1 : 6)) h = g_z < 1 ? 1 : 6; if (h > 400) h = 400; g_em = h;
+    it = xe_i(e, "FontStyle", 0) == 2; if (!z) z = 14; if (!w) w = 400; if (g_fz > 0) z = g_fz; if (g_fw) w = g_fw; if (g_fi) it = g_fi > 0; h = (int)(z * g_z + 0.5); if (h < (g_z < 1 ? 1 : 6)) h = g_z < 1 ? 1 : 6; if (h > 400) h = 400; g_em = h;
     g_own = src && sy_font(src, face); if (!g_own) { b[0] = 0; if (src) hs_to_a(src, b, sizeof b); tx_family(src ? b : NULL, h, &w, face); }
     t = tx_font(face, h, w, it); if (line) *line = t->lh; return t;
 }
@@ -149,15 +152,22 @@ static int put_text(WCHAR *b, int n, int max, HS s)          /* without the mark
     }
     return n;
 }
+/* The parts of a text that look different (Run, Bold, Hyperlink ...), the innermost first; words() lists them. */
+typedef struct { int a, z; WO *o; BYTE link; } SPAN; static SPAN g_sp[64]; static int g_nsp;
+static void span(WO *o, int a, int z)
+{
+    int link = wo_is(o, WUX "Documents.Hyperlink"); if (z <= a || g_nsp >= 64) return;
+    if (link || wo_is(o, WUX "Documents.Bold") || wo_is(o, WUX "Documents.Italic") || wo_is(o, WUX "Documents.Underline") || wrt_prop(o, "Foreground") || wrt_prop(o, "FontWeight") || wrt_prop(o, "FontStyle") || wrt_prop(o, "FontSize") || wrt_prop(o, "TextDecorations")) { g_sp[g_nsp].a = a; g_sp[g_nsp].z = z; g_sp[g_nsp].o = o; g_sp[g_nsp++].link = (BYTE)link; }
+}
 static int inlines(WO *v, WCHAR *b, int n, int max, int depth)
 {
-    DWORD i; WO *o, *q; HS s; if (!v || depth > 6) return n;
-    for (i = 0; i < wv_n(v); i++) { if ((o = wo_inner(wv_at(v, i))) == NULL) continue; if (wo_is(o, WUX "Documents.LineBreak")) { if (n < max) b[n++] = '\n'; continue; } if ((s = wrt_get_s(o, "Text")) != NULL) n = put_text(b, n, max, s); if ((q = wo_of(wrt_get_o(o, "Inlines"))) != NULL) n = inlines(q, b, n, max, depth + 1); if (wo_is(o, WUX "Documents.Paragraph") && i + 1 < wv_n(v) && n < max) b[n++] = '\n'; }
+    DWORD i; int n0; WO *o, *q; HS s; if (!v || depth > 6) return n;
+    for (i = 0; i < wv_n(v); i++) { if ((o = wo_inner(wv_at(v, i))) == NULL) continue; if (wo_is(o, WUX "Documents.LineBreak")) { if (n < max) b[n++] = '\n'; continue; } n0 = n; if ((s = wrt_get_s(o, "Text")) != NULL) n = put_text(b, n, max, s); if ((q = wo_of(wrt_get_o(o, "Inlines"))) != NULL) n = inlines(q, b, n, max, depth + 1); span(o, n0, n); if (wo_is(o, WUX "Documents.Paragraph") && i + 1 < wv_n(v) && n < max) b[n++] = '\n'; }
     return n;
 }
 static WCHAR *words(XE *e, int *n)                           /* the text of an element; to be freed */
 {
-    HS s = wrt_get_s(e->o, "Text"); UINT L; WO *v; WCHAR *b; if (e->icon) { WCHAR c; if (e->icon == 1) s = wrt_get_s(e->o, "Glyph"); else { if ((b = (WCHAR *)wrt_alloc(4)) == NULL) return NULL; c = (WCHAR)xe_i(e, "Symbol", 0); b[0] = c; *n = c != 0; return b; } } hs_raw(s, &L);
+    HS s = wrt_get_s(e->o, "Text"); UINT L; WO *v; WCHAR *b; g_nsp = 0; if (e->icon) { WCHAR c; if (e->icon == 1) s = wrt_get_s(e->o, "Glyph"); else { if ((b = (WCHAR *)wrt_alloc(4)) == NULL) return NULL; c = (WCHAR)xe_i(e, "Symbol", 0); b[0] = c; *n = c != 0; return b; } } hs_raw(s, &L);
     if (e->type == ET_BOX && wo_is(e->o, WUC "PasswordBox")) { s = wrt_get_s(e->o, "Password"); hs_raw(s, &L); if ((b = (WCHAR *)wrt_alloc((L + 1) * 2)) != NULL) for (*n = 0; *n < (int)L; ++*n) b[*n] = '*'; return b; }
     if (!L && ((v = wo_of(wrt_get_o(e->o, "Inlines"))) != NULL || (v = wo_of(wrt_get_o(e->o, "Blocks"))) != NULL)) { if ((b = (WCHAR *)wrt_alloc(8194)) == NULL) return NULL; *n = inlines(v, b, 0, 4096, 0); return b; }
     if ((b = (WCHAR *)wrt_alloc((L + 1) * 2)) == NULL) return NULL;
@@ -176,24 +186,60 @@ static void sign_put(HDC dc, WCHAR c, int x, int y)
 }
 static void put(HDC dc, TXF *t, int x, int y, const WCHAR *w, int n, int high)
 { int i = 0, k; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { tx_out(dc, t, x, y + (high - t->lh) / 2, w + i, k - i); x += tx_wide(t, w + i, k - i); } for (i = k; i < n && sign_(w[i]); i++, x += g_em) sign_put(dc, w[i], x, y + (high - g_em) / 2); } }
-/* goes through the lines: draws them (on), or finds the size */
+/* one stretch of a line whose letters look alike: up to where, its font, its colour, underlined, the Hyperlink it is in */
+typedef struct { int z; TXF *f; DWORD c; BYTE hc, under; WO *link; } PART;
+static void rich(XE *e, TXF *f, int at, int end, PART *p)
+{
+    int i, em = g_em, own = g_own, ln; DWORD c; BYTE q[4]; memset(p, 0, sizeof *p); p->z = end; g_fw = g_fi = 0; g_fz = 0;
+    for (i = 0; i < g_nsp; i++) {
+        WO *o = g_sp[i].o, *b; WORD w = 0; double z; if (g_sp[i].a > at && g_sp[i].a < p->z) p->z = g_sp[i].a; if (at < g_sp[i].a || at >= g_sp[i].z) continue; if (g_sp[i].z < p->z) p->z = g_sp[i].z;
+        if (!g_fw) { if (wrt_get(o, "FontWeight", &w, 2) && w) g_fw = w; else if (wo_is(o, WUX "Documents.Bold")) g_fw = 700; }
+        if (!g_fi) { int k = wrt_get_i(o, "FontStyle", -1); if (k >= 0) g_fi = k == 2 ? 1 : -1; else if (wo_is(o, WUX "Documents.Italic")) g_fi = 1; }
+        if (g_fz <= 0 && (z = wrt_get_d(o, "FontSize", 0)) > 0) g_fz = z;
+        if (!p->hc && (b = wo_of(wrt_get_o(o, "Foreground"))) != NULL && wrt_get(b, "Color", q, 4)) { p->c = (DWORD)q[0] << 24 | (DWORD)q[1] << 16 | (DWORD)q[2] << 8 | q[3]; p->hc = 1; }
+        if (wo_is(o, WUX "Documents.Underline") || (wrt_get_i(o, "TextDecorations", 0) & 1)) p->under = 1;
+        if (g_sp[i].link && !p->link) { void *r; p->link = o; if (wrt_get_i(o, "UnderlineStyle", 1) == 1) p->under = 1; if (!p->hc && (r = xa_resource(e->o, "HyperlinkForeground")) != NULL) { if ((b = wo_of(r)) != NULL && wrt_get(b, "Color", q, 4)) { p->c = (DWORD)q[0] << 24 | (DWORD)q[1] << 16 | (DWORD)q[2] << 8 | q[3]; p->hc = 1; } RELEASE(r); } if (!p->hc) { p->c = xa_dark ? 0xFF99EBFFUL : 0xFF003E92UL; p->hc = 1; } }
+    }
+    (void)c; if (g_fw || g_fi || g_fz > 0) { p->f = font(e, &ln); g_fw = g_fi = 0; g_fz = 0; } else p->f = f; g_em = em; g_own = own;
+}
+static int rich_w(XE *e, TXF *f, const WCHAR *b, int i, int k) { int c = 0; PART p; if (!g_nsp) return width(f, b + i, k - i); while (i < k) { rich(e, f, i, k, &p); c += width(p.f, b + i, p.z - i); i = p.z; } return c; }
+static int g_px, g_py; static WO *g_plink;                   /* lines(on 2): the point asked for, and the link there */
+static void rich_put(XE *e, HDC dc, TXF *f, int x, int y, const WCHAR *b, int i, int k, int ln, int on)
+{
+    PART p; if (!g_nsp) { if (on == 1) put(dc, f, x, y, b + i, k - i, ln); return; }
+    while (i < k) {
+        int w; rich(e, f, i, k, &p); w = width(p.f, b + i, p.z - i);
+        if (on == 2) { if (p.link && g_px >= x && g_px < x + w && g_py >= y && g_py < y + ln) g_plink = p.link; }
+        else { COLORREF was = GetTextColor(dc); if (p.hc) SetTextColor(dc, RGB(p.c >> 16 & 255, p.c >> 8 & 255, p.c & 255)); put(dc, p.f, x, y, b + i, p.z - i, ln); if (p.under) { RECT r; COLORREF bk = SetBkColor(dc, GetTextColor(dc)); r.left = x; r.right = x + w; r.top = y + ln - (ln + 4) / 8 - 1; r.bottom = r.top + 1; ExtTextOutA(dc, 0, 0, ETO_OPAQUE, &r, "", 0, NULL); SetBkColor(dc, bk); } SetTextColor(dc, was); }
+        x += w; i = p.z;
+    }
+}
+/* goes through the lines: draws them (on 1), or finds the size (0), or what is at a point (2) */
 static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *z)
 {
     int n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); TXF *f = font(e, &ln); int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
     z->cx = z->cy = 0; if (!b) return;
     for (i = 0; i < n && sign_(b[i]); i++) ; if (n && i == n) ln = g_em;       /* (that font has no room above and below) */
+    for (i = 0; i < g_nsp; i++) { PART p; rich(e, f, g_sp[i].a, n, &p); if (p.f != f && p.f->lh > ln) ln = p.f->lh; }
     if (lh > ln) ln = (int)lh;
     for (i = 0; i <= n; ) {
         for (k = i; k < n && b[k] != '\n' && b[k] != '\r'; k++) ;
-        if (wrap && width(f, b + i, k - i) > lim) {          /* as many words as fit */
-            int a = i + 1, q = k, m; while (a < q) { m = (a + q + 1) / 2; if (width(f, b + i, m - i) <= lim) a = m; else q = m - 1; }
+        if (wrap && rich_w(e, f, b, i, k) > lim) {          /* as many words as fit */
+            int a = i + 1, q = k, m; while (a < q) { m = (a + q + 1) / 2; if (rich_w(e, f, b, i, m) <= lim) a = m; else q = m - 1; }
             for (last = a; last > i && b[last] != ' '; last--) ; if (last <= i) last = a; k = last;
         }
-        { int cx = width(f, b + i, k - i), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) put(dc, f, x + (at > 0 ? at : 0), y + z->cy, b + i, k - i, ln); }
+        { int cx = rich_w(e, f, b, i, k), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) rich_put(e, dc, f, x + (at > 0 ? at : 0), y + z->cy, b, i, k, ln, on); }
         z->cy += ln; if (max && ++c >= max) break;
         i = k; if (i < n && b[i] == '\r') i++; if (i < n && b[i] == '\n') i++; else if (i < n && b[i] == ' ') i++; else if (i >= n) break;
     }
     wrt_free(b);
+}
+
+/* the Hyperlink at a point of the window; NULL */
+WO *xe_link(XE *e, float px, float py)
+{
+    float x, y, p[4], f = 1; XE *q; SIZE z; HDC dc; int i; if (!e || e->type != ET_TEXT || e->icon || (!wrt_prop(e->o, "Inlines") && !wrt_prop(e->o, "Blocks"))) return NULL; for (q = e->up; q; q = q->up) if (q->type == ET_VIEWBOX && q->z > 0) f *= q->z;
+    xe_where(e, &x, &y); thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= f; g_px = (int)px; g_py = (int)py; g_plink = NULL; g_z = f; dc = GetDC(NULL); lines(e, dc, e->w * f - p[0] - p[2] + (f == 1 ? 0.6f : 1.6f), 2, (int)(x + p[0] + 0.5f), (int)(y + p[1] + 0.5f), (int)(e->w * f - p[0] - p[2]), &z); ReleaseDC(NULL, dc); g_z = 1; return g_plink;
 }
 
 /* ---- pictures -------------------------------------------------------------------------------- */
@@ -411,6 +457,7 @@ int xe_measure(XE *e, float aw, float ah)
     if (e->type == ET_PRESENT && !e->kid && !e->tpl) retake(e);
     thick(e, "Margin", m); iw = fw ? (float)w : aw >= INF ? INF : MAXF(aw - m[0] - m[2], 0); ih = fh ? (float)h : ah >= INF ? INF : MAXF(ah - m[1] - m[3], 0);
     if (num(c) && c < 1e29 && iw > c) iw = (float)c; if (num(d) && d < 1e29 && ih > d) ih = (float)d; if (iw < a) iw = (float)a; if (ih < b) ih = (float)b;
+    if (e->tpl && wo_is(e->o, WUC "TwoPaneView")) xt_panes(e, iw, ih);
     if (xe_custom(e, 0, iw, ih, &x, &y)) { e->uw = x; e->uh = y; } else wants(e, iw, ih);
     x = fw ? (float)w : e->uw; y = fh ? (float)h : e->uh; if (num(c) && c < 1e29 && x > c) x = (float)c; if (num(d) && d < 1e29 && y > d) y = (float)d; if (x < a) x = (float)a; if (y < b) y = (float)b;
     e->dw = MAXF(x + m[0] + m[2], 0); e->dh = MAXF(y + m[1] + m[3], 0); if (e->dw > aw) e->dw = aw; if (e->dh > ah) e->dh = ah;
@@ -516,7 +563,7 @@ static void load(XE *e)
     if (!e->loaded) { e->loaded = 1; if (wrt_has(o, "Loaded") && (a = xa_args(WUX "RoutedEventArgs", me)) != NULL) { wrt_fire(o, "Loaded", me, wo_def(a)); wo_rel(a); } }
     wo_rel(o);
 }
-void xw_loaded(XW *w) { XE *a[16]; int n, i; if (w->root && !w->dirty) { load(w->root); n = pop_all(w, a); for (i = 0; i < n; i++) if (a[i]->kid && !a[i]->kid->loaded) load(a[i]->kid); } }
+void xw_loaded(XW *w) { XE *a[16]; int n, i; if (w->root && !w->dirty) { xa_theme_in(w); load(w->root); n = pop_all(w, a); for (i = 0; i < n; i++) if (a[i]->kid && !a[i]->kid->loaded) load(a[i]->kid); } }
 XE *xw_hit(XW *w, float x, float y)                          /* what is open lies over the page */
 { XE *a[16], *h; int n = pop_all(w, a); float px, py; while (n-- > 0) { if (!a[n]->kid) continue; xe_where(a[n], &px, &py); if ((h = xe_hit(a[n]->kid, x - px, y - py)) != NULL) return h; if (wrt_get_i(a[n]->o, "*full", 0)) return a[n]->kid; } return w->root ? xe_hit(w->root, x, y) : NULL; }
 static int order(XE *e, XE **o)                              /* the children by their Canvas.ZIndex; 0: as they stand */
@@ -533,6 +580,8 @@ XE *xe_hit(XE *e, float x, float y)                          /* the last one dra
 }
 
 /* ---- drawing ------------------------------------------------------------------------------------------ */
+#define VEIL(a) ((DWORD)(a) << 24 | (xa_dark ? 0xFFFFFFUL : 0UL))          /* so much of the text's colour over what is there */
+#define PAPER (xa_dark ? RGB(32, 32, 32) : RGB(255, 255, 255))
 static COLORREF mix(DWORD argb, COLORREF under) { DWORD a = g_op < 1 ? (DWORD)((argb >> 24) * g_op + 0.5) : argb >> 24, r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255; if (a == 255) return RGB(r, g, b); return RGB((r * a + GetRValue(under) * (255 - a)) / 255, (g * a + GetGValue(under) * (255 - a)) / 255, (b * a + GetBValue(under) * (255 - a)) / 255); }
 static int colour_of(XE *e, const char *k, DWORD *c)         /* 1: a brush of one colour (or, of a gradient, the first) */
 {
@@ -541,7 +590,7 @@ static int colour_of(XE *e, const char *k, DWORD *c)         /* 1: a brush of on
     op = wrt_get_d(b, "Opacity", 1); *c = (DWORD)(q[0] * op) << 24 | (DWORD)q[1] << 16 | (DWORD)q[2] << 8 | q[3]; return 1;
 }
 static void fill(HDC dc, const RECT *r, COLORREF c) { COLORREF o = SetBkColor(dc, c); ExtTextOutA(dc, 0, 0, ETO_OPAQUE, r, "", 0, NULL); SetBkColor(dc, o); }
-static COLORREF ink(XE *e, COLORREF under) { DWORD c; XE *q; for (q = e; q; q = q->up) if (colour_of(q, "Foreground", &c)) return mix(c, under); return RGB(0, 0, 0); }
+static COLORREF ink(XE *e, COLORREF under) { DWORD c; XE *q; for (q = e; q; q = q->up) if (colour_of(q, "Foreground", &c)) return mix(c, under); return xa_dark ? RGB(255, 255, 255) : RGB(0, 0, 0); }
 static void frame(HDC dc, const RECT *r, const float *b, COLORREF c) { RECT q; q = *r; q.bottom = q.top + (int)(b[1] + 0.5f); if (b[1] > 0) fill(dc, &q, c); q = *r; q.top = q.bottom - (int)(b[3] + 0.5f); if (b[3] > 0) fill(dc, &q, c); q = *r; q.right = q.left + (int)(b[0] + 0.5f); if (b[0] > 0) fill(dc, &q, c); q = *r; q.left = q.right - (int)(b[2] + 0.5f); if (b[2] > 0) fill(dc, &q, c); }
 /* a rectangle with round corners: their edges are mixed with what is beside them (NT's GDI has no smooth ones) */
 static void corner(HDC dc, int x, int y, int sx, int sy, float rad, float bw, int hf, COLORREF f, int hb, COLORREF b, COLORREF back)       /* x, y: the outermost pixel; sx, sy: which way is inwards */
@@ -655,20 +704,20 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (e->type == ET_SPLIT) { float pw, le; XE *q = xe_from(wrt_get_o(e->o, "Pane")), *z = xe_from(wrt_get_o(e->o, "Content")); RECT s = r; if (colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } if (z && z->up == e) draw(w, dc, z, ox, oy, under); split_room(e, e->w, &pw, &le); if (!q || q->up != e || pw <= 0) return; if (xe_i(e, "PanePlacement", 0)) s.left = r.right - (int)(pw + 0.5f); else s.right = r.left + (int)(pw + 0.5f); clip = SaveDC(dc); IntersectClipRect(dc, s.left, s.top, s.right, s.bottom); if (colour_of(e, "PaneBackground", &c) && c >> 24) { under = mix(c, under); fill(dc, &s, under); } draw(w, dc, q, ox, oy, under); RestoreDC(dc, clip); return; }
     dis = !xe_b(e, "IsEnabled", 1); thick(e, "BorderThickness", b); thick(e, "CornerRadius", cr); for (i = rnd = 0; i < 4; i++) { b[i] *= g_z; cr[i] *= g_z; if (cr[i] > 0.6f) rnd = 1; }
     if (rnd && e->type < ET_TEXT) { DWORD f = 0, g = 0; int hf = colour_of(e, "Background", &f) && f >> 24, hb = (b[0] > 0 || b[1] > 0 || b[2] > 0 || b[3] > 0) && colour_of(e, "BorderBrush", &g) && g >> 24; if (hf) under = mix(f, under); if (hf || hb) rounded(dc, &r, cr, b, hf, under, hb, hb ? mix(g, under) : 0, back); }
-    else if (e->type < ET_TEXT && colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } else if (e->type == ET_BUTTON || (e->type == ET_TOGGLE)) { if (!wo_is(e->o, WUC "HyperlinkButton")) { BYTE on = 0; if (e->type == ET_TOGGLE) wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); under = mix(on ? 0xFF0078D7UL : 0x33000000UL, under); fill(dc, &r, under); } }
-    if ((e->type == ET_BUTTON || e->type == ET_TOGGLE) && !dis) { float bb[4]; int i; for (i = 0; i < 4; i++) bb[i] = wrt_prop(e->o, "BorderThickness") ? b[i] : 2; if (e->down) { under = mix(0x33000000UL, under); fill(dc, &r, under); } else if (e->hot) frame(dc, &r, bb, mix(0x66000000UL, under)); }
+    else if (e->type < ET_TEXT && colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } else if (e->type == ET_BUTTON || (e->type == ET_TOGGLE)) { if (!wo_is(e->o, WUC "HyperlinkButton")) { BYTE on = 0; if (e->type == ET_TOGGLE) wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); under = mix(on ? 0xFF0078D7UL : VEIL(0x33), under); fill(dc, &r, under); } }
+    if ((e->type == ET_BUTTON || e->type == ET_TOGGLE) && !dis) { float bb[4]; int i; for (i = 0; i < 4; i++) bb[i] = wrt_prop(e->o, "BorderThickness") ? b[i] : 2; if (e->down) { under = mix(VEIL(0x33), under); fill(dc, &r, under); } else if (e->hot) frame(dc, &r, bb, mix(VEIL(0x66), under)); }
     if (!rnd && e->type < ET_TEXT && (b[0] > 0 || b[1] > 0 || b[2] > 0 || b[3] > 0) && colour_of(e, "BorderBrush", &c) && c >> 24) frame(dc, &r, b, mix(c, under));
     switch (e->type) {
-    case ET_TEXT: { SIZE z; float p[4]; thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= g_z; oc = SetTextColor(dc, ink(e, under)); { XE *q; for (q = e; q; q = q->up) if (!xe_b(q, "IsEnabled", 1)) { SetTextColor(dc, mix(0x66000000UL, under)); break; } } SetBkMode(dc, TRANSPARENT); lines(e, dc, e->w * g_z - p[0] - p[2] + (g_z == 1 ? 0.6f : 1.6f), 1, r.left + (int)p[0], r.top + (int)p[1] + (e->icon && e->h > e->uh ? (int)((e->h - e->uh) * g_z / 2) : 0), (int)(e->w * g_z - p[0] - p[2]), &z); SetTextColor(dc, oc); break; }
-    case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; TXF *of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : RGB(255, 255, 255); fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = font(e, &car); SetBkMode(dc, TRANSPARENT);
-        IntersectClipRect(dc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2); oc = SetTextColor(dc, ink(e, under)); if (!n && !e->focus) { HS ph = wrt_get_s(e->o, "PlaceholderText"); UINT L; const WCHAR *q = hs_raw(ph, &L); SetTextColor(dc, RGB(110, 110, 110)); if (L) tx_out(dc, of, r.left + 8, r.top + 5, q, (int)L); } if (t && n) tx_out(dc, of, r.left + 8, r.top + 5, t, n);
-        if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(of, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, RGB(0, 0, 0)); } SetTextColor(dc, oc); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }
-    case ET_CHECK: case ET_RADIO: { RECT q; BYTE on = 0; HBRUSH br, obr; HPEN pn, opn; wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); q.left = r.left; q.top = (r.top + r.bottom) / 2 - 10; q.right = q.left + 20; q.bottom = q.top + 20; pn = CreatePen(PS_INSIDEFRAME, 2, e->hot ? RGB(0, 0, 0) : RGB(100, 100, 100)); br = CreateSolidBrush(on && e->type == ET_CHECK ? RGB(0, 120, 215) : RGB(255, 255, 255)); obr = SelectObject(dc, br); opn = SelectObject(dc, pn);
+    case ET_TEXT: { SIZE z; float p[4]; thick(e, "Padding", p); for (i = 0; i < 4; i++) p[i] *= g_z; oc = SetTextColor(dc, ink(e, under)); { XE *q; for (q = e; q; q = q->up) if (!xe_b(q, "IsEnabled", 1)) { SetTextColor(dc, mix(VEIL(0x66), under)); break; } } SetBkMode(dc, TRANSPARENT); lines(e, dc, e->w * g_z - p[0] - p[2] + (g_z == 1 ? 0.6f : 1.6f), 1, r.left + (int)p[0], r.top + (int)p[1] + (e->icon && e->h > e->uh ? (int)((e->h - e->uh) * g_z / 2) : 0), (int)(e->w * g_z - p[0] - p[2]), &z); SetTextColor(dc, oc); break; }
+    case ET_BOX: { float two[4]; SIZE z; int n = 0, car; WCHAR *t; TXF *of; two[0] = two[1] = two[2] = two[3] = 2; under = colour_of(e, "Background", &c) ? mix(c, under) : PAPER; fill(dc, &r, under); frame(dc, &r, two, e->focus ? RGB(0, 120, 215) : RGB(122, 122, 122)); t = words(e, &n); of = font(e, &car); SetBkMode(dc, TRANSPARENT);
+        IntersectClipRect(dc, r.left + 2, r.top + 2, r.right - 2, r.bottom - 2); oc = SetTextColor(dc, ink(e, under)); if (!n && !e->focus) { HS ph = wrt_get_s(e->o, "PlaceholderText"); UINT L; const WCHAR *q = hs_raw(ph, &L); SetTextColor(dc, (xa_dark ? RGB(160, 160, 160) : RGB(110, 110, 110))); if (L) tx_out(dc, of, r.left + 8, r.top + 5, q, (int)L); } if (t && n) tx_out(dc, of, r.left + 8, r.top + 5, t, n);
+        if (e->focus) { RECT q; int at = xe_i(e, "SelectionStart", n); if (at > n) at = n; q.left = r.left + 8 + width(of, t, at); q.right = q.left + 1; q.top = r.top + 5; q.bottom = q.top + car - 2; fill(dc, &q, ink(e, under)); } SetTextColor(dc, oc); wrt_free(t); SelectClipRgn(dc, NULL); (void)z; break; }
+    case ET_CHECK: case ET_RADIO: { RECT q; BYTE on = 0; HBRUSH br, obr; HPEN pn, opn; wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); q.left = r.left; q.top = (r.top + r.bottom) / 2 - 10; q.right = q.left + 20; q.bottom = q.top + 20; pn = CreatePen(PS_INSIDEFRAME, 2, e->hot != xa_dark ? (xa_dark ? RGB(160, 160, 160) : RGB(0, 0, 0)) : xa_dark ? RGB(255, 255, 255) : RGB(100, 100, 100)); br = CreateSolidBrush(on && e->type == ET_CHECK ? RGB(0, 120, 215) : PAPER); obr = SelectObject(dc, br); opn = SelectObject(dc, pn);
         if (e->type == ET_RADIO) Ellipse(dc, q.left, q.top, q.right, q.bottom); else Rectangle(dc, q.left, q.top, q.right, q.bottom); SelectObject(dc, opn); DeleteObject(pn); if (on) { if (e->type == ET_RADIO) { SelectObject(dc, GetStockObject(BLACK_BRUSH)); Ellipse(dc, q.left + 5, q.top + 5, q.right - 5, q.bottom - 5); } else { pn = CreatePen(PS_SOLID, 2, RGB(255, 255, 255)); opn = SelectObject(dc, pn); MoveToEx(dc, q.left + 4, q.top + 10, NULL); LineTo(dc, q.left + 8, q.top + 14); LineTo(dc, q.left + 16, q.top + 5); SelectObject(dc, opn); DeleteObject(pn); } } SelectObject(dc, obr); DeleteObject(br); break; }
     case ET_IMAGE: image(dc, e, &r, under); break;
     case ET_RECT: case ET_ELLIPSE: case ET_LINE: shape(dc, e, &r, under); break;
     case ET_POLY: poly(dc, e, ox, oy, under); break;
-    case ET_PROGRESS: { double v = xe_d(e, "Value", 0), lo = xe_d(e, "Minimum", 0), hi = xe_d(e, "Maximum", 100); RECT q = r; fill(dc, &r, mix(0x33000000UL, under)); if (hi > lo) { q.right = q.left + (int)((r.right - r.left) * (v - lo) / (hi - lo)); fill(dc, &q, RGB(0, 120, 215)); } break; }
+    case ET_PROGRESS: { double v = xe_d(e, "Value", 0), lo = xe_d(e, "Minimum", 0), hi = xe_d(e, "Maximum", 100); RECT q = r; fill(dc, &r, mix(VEIL(0x33), under)); if (hi > lo) { q.right = q.left + (int)((r.right - r.left) * (v - lo) / (hi - lo)); fill(dc, &q, RGB(0, 120, 215)); } break; }
     case ET_SLIDER: { double v = xe_d(e, "Value", 0), lo = xe_d(e, "Minimum", 0), hi = xe_d(e, "Maximum", 100); RECT q = r; int at = hi > lo ? (int)((r.right - r.left - 8) * (v - lo) / (hi - lo)) : 0; q.top = (r.top + r.bottom) / 2 - 1; q.bottom = q.top + 2; fill(dc, &q, RGB(150, 150, 150)); q.right = q.left + at; fill(dc, &q, RGB(0, 120, 215)); q.left = r.left + at; q.right = q.left + 8; q.top -= 11; q.bottom += 11; fill(dc, &q, RGB(0, 120, 215)); break; }
     case ET_WEB: wrt_once("not there:", "a web page inside the program (WebView)"); break;
     default: break;
@@ -682,7 +731,9 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
 }
 void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y)        /* a popup of an island, in a window of its own whose corner is at x, y */
-{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, RGB(255, 255, 255)); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, RGB(255, 255, 255)); } }
+{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, PAPER); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, PAPER); } }
+/* what lies behind something open whose own colours let it through: the page's ground */
+static COLORREF page_ground(XW *w) { XE *e; DWORD c; COLORREF g = isle_ground(w); for (e = w->root; e; e = e->kid && !e->kid->next ? e->kid : NULL) if (colour_of(e, "Background", &c) && c >> 24) g = mix(c, g); return g; }
 void xw_paint(XW *w, HDC dc, const RECT *r)
 {
     RECT c; HDC s; int cx, cy; GetClientRect(w->v->h, &c); cx = c.right; cy = c.bottom; (void)r; if (cx <= 0 || cy <= 0) return;
@@ -692,7 +743,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, RGB(255, 255, 255)); } }
+    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, page_ground(w)); } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */
