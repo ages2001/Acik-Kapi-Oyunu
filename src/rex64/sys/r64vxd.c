@@ -18,7 +18,19 @@
 #include "r64vxd.h"
 typedef unsigned int x32;
 static x32 __cdecl do_lock(PMDL m, x32 wr, x32 x);
-static void x_MmUnlockPages(PMDL m) { v_LinPageUnLock((x32)m->StartVa >> 12, m->ByteCount >> 12, m->wr ? PGDIRTY : 0); }
+/* Windows' entry for a page: VMM shows its tables from FF800000h on, the directory among them at FFBFE000h (compared with _CopyPageTable
+ * when the driver is loaded; plain = 0: the service is asked) */
+#define PTBITS 0xFFFFF007u                                      /* where it is, there, writable, for programs */
+static int plain;
+static inline x32 entry(x32 va)
+{
+    x32 e = 0; if (!plain) { v_CopyPageTable(va >> 12, 1, &e, 0); return e & PTBITS; }
+    return ((x32*)0xFFBFE000u)[va >> 22] & 1 ? ((x32*)0xFF800000u)[va >> 12] & PTBITS : 0;
+}
+static void x_MmUnlockPages(PMDL m)                             /* a page that is another one now was given back with its lock */
+{
+    x32 a = (x32)m->StartVa, n = m->ByteCount >> 12, *was = (x32*)(m + 1) + n, i; for (i = 0; i < n; i++) if (entry(a + i * 4096) == was[i]) v_LinPageUnLock((a >> 12) + i, 1, m->wr ? PGDIRTY : 0);
+}
 #define x_MmFreeContiguousMemory(p) v_PageFree(p, 0)
 #define NCPU 1
 #define SynchronizationEvent 0
@@ -39,8 +51,22 @@ static u32 __cdecl do_lock(PMDL m, u32 wr, u32 x)
     u32 pg = (u32)m->StartVa >> 12, n = m->ByteCount >> 12, *pf = (u32*)(m + 1), i, fl = wr ? PGDIRTY : 0; (void)x; m->wr = (short)wr;
     if (!v_LinPageLock(pg, n, fl)) return 0xC0000005u;
     v_CopyPageTable(pg, n, pf, 0);
-    for (i = 0; i < n; i++) { if (!(pf[i] & 1) || !(pf[i] & 4) || (wr && !(pf[i] & 2))) { v_LinPageUnLock(pg, n, fl); return 0xC0000005u; } pf[i] >>= 12; }
+    for (i = 0; i < n; i++) { if (!(pf[i] & 1) || !(pf[i] & 4) || (wr && !(pf[i] & 2))) { v_LinPageUnLock(pg, n, fl); return 0xC0000005u; } pf[n + i] = pf[i] & PTBITS; pf[i] >>= 12; }
     return 0;
+}
+
+/* No function of Windows 9x can be watched for memory that goes away or changes (NTDLL's are on NT): KERNEL32 frees the stacks of threads,
+ * its heaps give single pages back, GDI its bitmaps.  So before x64 code goes on, the entry of each page the program has here is compared
+ * with Windows' own.  All of it with interrupts off up to the switch: nobody can change one in between. */
+static void fresh(PROC *p)
+{
+    u32 b, i; CL *c; u64 g; u32 n;
+again: __asm__ __volatile__("cli" : : : "memory");
+    for (b = 0; b < NH; b++) for (c = p->h[b]; c; c = c->next) {
+        const u32 *was = (u32*)(c->mdl + 1) + c->n; n = c->n;
+        for (i = 0; i < n; i++) if (entry(c->host + i * PG) != was[i]) {
+            g = c->guest; __asm__ __volatile__("sti" : : : "memory"); lock(&p->lock); unmap(p, g, g + n * PG); unlock(&p->lock); goto again; }
+    }
 }
 
 typedef struct { u32 i1, vm, i2, code, in, il, out, ol, ret, ov, h; PVOID tag; } DIOC;
@@ -78,7 +104,7 @@ u32 __cdecl v_control(u32 what, u32 esi)
 {
     int i;
     switch (what) {
-    case 0x1B: begin(); return 1;                               /* (stays also when the processor cannot do it: R64_QUERY says why) */
+    case 0x1B: { u32 e = 0, a = (u32)&plain; v_CopyPageTable(a >> 12, 1, &e, 0); plain = (((u32*)0xFFBFE000u)[a >> 22] & 1) && ((u32*)0xFF800000u)[a >> 12] >> 12 == e >> 12 && (e & 1); } begin(); return 1;                               /* (stays also when the processor cannot do it: R64_QUERY says why) */
     case 0x1C: for (i = 0; i < NHND; i++) if (hnd[i].used) { gone(&hnd[i]); hnd[i].used = 0; } give_back(); return 1;
     case 0x23: return dioc((DIOC*)esi);
     }

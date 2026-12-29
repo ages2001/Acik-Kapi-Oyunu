@@ -36,8 +36,10 @@ typedef unsigned long long u64; typedef unsigned int u32; typedef unsigned short
 
 #ifdef R64_VXD                                                  /* Windows 9x: r64vxd.c includes this file */
 #define HOSTEND 0xC0000000u                                     /* (from 2 GB on: memory of all programs, KERNEL32, views of files) */
+#define PFN 8                                                   /* the page's number, and its entry in Windows' table */
 #else
 #define HOSTEND 0x7FFF0000u
+#define PFN 4                                                   /* bytes for each page behind the MDL */
 /* the exports by their NT 3.1 names */
 VOID     NTAPI x_IoCompleteRequest(PIRP, CCHAR) __asm__("_IoCompleteRequest@8");
 PVOID    NTAPI x_ExAllocatePool(POOL_TYPE, ULONG) __asm__("_ExAllocatePool@8");
@@ -222,7 +224,7 @@ static u32 map(PROC *p, u64 guest, u32 host, u32 n, u32 wr)
     if (!n || n > 256 || host < 0x10000 || host + n * PG > HOSTEND || ((guest >> 47) && (guest >> 47) != 0x1FFFF) || ((u32)(guest >> 39) & 511) == HIDX || !p->root) return 0xC000000Du;
     unmap(p, guest, guest + n * PG);
     if (p->held + n > p->most) unmap(p, 0, ~0ull);
-    c = x_ExAllocatePool(NonPagedPool, sizeof *c); m = x_ExAllocatePool(NonPagedPool, sizeof(MDL) + n * 4); if (!c || !m) { if (c) x_ExFreePool(c); if (m) x_ExFreePool(m); return 0xC000009Au; }
+    c = x_ExAllocatePool(NonPagedPool, sizeof *c); m = x_ExAllocatePool(NonPagedPool, sizeof(MDL) + n * PFN); if (!c || !m) { if (c) x_ExFreePool(c); if (m) x_ExFreePool(m); return 0xC000009Au; }
     zero(m, sizeof(MDL)); m->Size = (CSHORT)(sizeof(MDL) + n * 4); m->StartVa = (PVOID)host; m->ByteCount = n * PG;
     st = seh_call(do_lock, (u32)m, wr, 0);
     if ((st == 0xC00000A1u || st == 0xC000009Au) && p->held) {   /* more than Windows lets this process lock: give all back, hold less from now on */
@@ -246,6 +248,9 @@ static u32 proc_new(PFILE_OBJECT f, u32 most)
 static void proc_end(PFILE_OBJECT f) { PROC *p = f->FsContext; if (!p) return; lock(&p->lock); p->dead = 1; unmap(p, 0, ~0ull); unlock(&p->lock); }
 
 /* ---- running ---- */
+#ifdef R64_VXD
+static void fresh(PROC *p);
+#endif
 static u32 run(PFILE_OBJECT f, u32 at)
 {
     PROC *p = f->FsContext; R64RUN q; u8 raw[sizeof(RUNCTX) + 16]; RUNCTX *c = (RUNCTX*)(((u32)raw + 15) & ~15u); u32 st, i, v, pend; u8 *d;
@@ -255,7 +260,11 @@ static u32 run(PFILE_OBJECT f, u32 at)
     /* nothing the processor would refuse */
     if ((long long)(c->rip << 16) >> 16 != (long long)c->rip || (long long)(c->gsbase << 16) >> 16 != (long long)c->gsbase || (long long)(c->fsbase << 16) >> 16 != (long long)c->fsbase) return 0xC000000Du;
     c->rflags = (c->rflags & 0x240DD5) | 0x202; *(u32*)(c->fx + 24) &= 0xffff;
+#ifdef R64_VXD
+    fresh(p);                                                   /* (comes back with interrupts off) */
+#else
     __asm__ __volatile__("cli" : : : "memory");
+#endif
     i = here(); if (i == ~0u) { __asm__ __volatile__("sti" : : : "memory"); return 0xC00000BBu; }
     d = (u8*)cb[i].k + 2 * PG; copy(d, c, sizeof *c); *(u32*)(d + 0x518) = p->root; *(u32*)(d + 0x51C) = 0;
     inside[i].p = p; __sync_synchronize();
