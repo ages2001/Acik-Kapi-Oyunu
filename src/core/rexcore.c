@@ -5888,6 +5888,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     if (!r && pg_more(real, a, n, type)) r = real(a, n, type & ~0x00300000UL, prot);
+    if (!r && n >= 0x10000 && !(type & 0x00080000UL)) { DWORD e = GetLastError(); static LONG told; if (told < 40) { MEMORYSTATUS m; told++; m.dwLength = sizeof m; GlobalMemoryStatus(&m); rexc_trace("VirtualAlloc refused: bytes, how", "", (DWORD)n, type); rexc_trace("  MB free: paging file and memory, address space", "", (DWORD)(m.dwAvailPageFile >> 20), (DWORD)(m.dwAvailVirtual >> 20)); } SetLastError(e); }
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: private pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows.  Pages only
