@@ -42,7 +42,7 @@
 LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define REXAPI
-int rexsh_turn_in(UINT msg, DWORD *t); void rexsh_turn_out(DWORD t);     /* shimapi470.c */
+int rexsh_turn_in(const MSG *m, DWORD *t); void rexsh_turn_out(DWORD t);     /* shimapi470.c */
 
 #ifndef DWL_MSGRESULT
 #define DWL_MSGRESULT 0
@@ -717,7 +717,7 @@ static INT_PTR dialog25(HINSTANCE hi, const void *tmpl, HWND par, DLGPROC proc, 
                 if (md.ended) { if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg); break; }
                 if (rexsh_dlgnav_msg(&msg)) continue;
                 was = msg;
-                { DWORD t; int in = rexsh_turn_in(msg.message, &t); done = wide ? IsDialogMessageW(dlg, &msg) : IsDialogMessageA(dlg, &msg); if (in) rexsh_turn_out(t); }
+                { DWORD t; int in = rexsh_turn_in(&msg, &t); done = wide ? IsDialogMessageW(dlg, &msg) : IsDialogMessageA(dlg, &msg); if (in) rexsh_turn_out(t); }
                 if (!done) {
                     TranslateMessage(&msg);
                     if (wide) DispatchMessageW(&msg); else DispatchMessageA(&msg);

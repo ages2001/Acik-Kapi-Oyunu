@@ -90,6 +90,7 @@ typedef struct {
     BYTE attr, aalpha; COLORREF akey; DWORD aflags;            /* SetLayeredWindowAttributes: set, its values */
     HRGN rgn; int child;                                       /* SetWindowRgn: the shape, from the window's corner */
     DWORD *ring; int rw, rh; int timer;                        /* the pixels around the window: w above, w below, h left, h right */
+    int calm; DWORD seen;       /* looks at the edge without a change, and the last one */
 } LW28;
 #define EDGE28 24
 #define TIMER28 0x52584C57UL
@@ -402,10 +403,11 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
     LW28 *e; WNDPROC old = NULL; int wide = 0, shaped = 0; LRESULT r;
     if (m == WM_NCHITTEST && !hit28(h, lp)) return HTTRANSPARENT;
     if (m == WM_TIMER && wp == TIMER28) {
-        int sh = 0;
+        int sh = 0, any; DWORD now = GetTickCount();
         lock28(); e = find28(h, 0);
         if (e && !IsWindowVisible(h)) { KillTimer(h, TIMER28); e->timer = 0; }
-        else if (e && edge28(e)) { if (e->attr) attr28(e, UNSEEN28(e)); else if (e->pic) present28(e); sh = e->rgn != NULL; }
+        else if (e && (e->calm < 8 || now - e->seen >= 1600) && (any = edge28(e), e->seen = GetTickCount(), e->calm = any ? 0 : e->calm + (e->calm < 8), any)) {      /* (nothing new eight times: looked at less often) */
+            if (e->attr) attr28(e, UNSEEN28(e)); else if (e->pic) present28(e); sh = e->rgn != NULL; }
         unlock28();
         if (sh) shape28(h);
         return 0;

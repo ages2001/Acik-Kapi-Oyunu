@@ -26,14 +26,14 @@ int main(int argc, char **argv)
     o = argc > 1 ? fopen(argv[1], "w") : stdout; if (!o) return 99; cnt[0] = cnt[1] = 0;
     memset(&c, 0, sizeof c); c.lpfnWndProc = wp; c.hInstance = GetModuleHandleA(NULL); c.lpszClassName = "RexTickHog"; c.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); RegisterClassA(&c);
     h = CreateWindowExA(0, "RexTickHog", "TICKHOG", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40, 300, 120, NULL, NULL, c.hInstance, NULL); win = h; dlg = argc > 2 && !strcmp(argv[2], "/D"); SetForegroundWindow(h); SetTimer(h, 2, 100, NULL);
-    GetModuleFileNameA(NULL, me, MAX_PATH); wsprintfA(cl, "\"%s\" /C", me); memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+    GetModuleFileNameA(NULL, me, MAX_PATH); wsprintfA(cl, strchr(me, 32) ? "\"%s\" /C" : "%s /C", me); memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
     if (!CreateProcessA(NULL, cl, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi)) return 98;
     for (k = 0; k < 300 && !cnt[0]; k++) pump(200);          /* (REX prepares it) */
     SetForegroundWindow(h); pump(1000); p0 = GetThreadPriority(GetCurrentThread());
     a = cnt[0]; pump(4000); a = cnt[0] - a;                                       /* the window idle */
     SetTimer(h, 1, 30, NULL); pump(2500); b = cnt[0]; ticks = 0; pump(8000); b = (cnt[0] - b) / 2; p1 = GetThreadPriority(GetCurrentThread());
     KillTimer(h, 1); pump(4000); p2 = GetThreadPriority(GetCurrentThread()); cnt[1] = 1;
-    k = a ? b * 100 / a : 0; bad = k < 25 || p2 != p0;
-    fprintf(o, "Windows %d.%d, %s\n  the other program alone %ld, beside the busy window %ld: %ld of 100  %s\n  ticks in 8 seconds %d; priority before %d, busy %d, afterwards %d  %s\n%d wrong\n", LOBYTE(LOWORD(v)), HIBYTE(LOWORD(v)), GetForegroundWindow() == h ? "in front" : "NOT in front", a, b, k, k < 25 ? "WRONG" : "right", ticks, p0, p1, p2, p2 != p0 ? "WRONG" : "right", (k < 25) + (p2 != p0));
+    k = a ? b * 100 / a : 0; bad = k < 25 || p2 != p0 || ticks < 24;
+    fprintf(o, "Windows %d.%d, %s\n  the other program alone %ld, beside the busy window %ld: %ld of 100  %s\n  ticks in 8 seconds %d; priority before %d, busy %d, afterwards %d  %s\n%d wrong\n", LOBYTE(LOWORD(v)), HIBYTE(LOWORD(v)), GetForegroundWindow() == h ? "in front" : "NOT in front", a, b, k, k < 25 ? "WRONG" : "right", ticks, p0, p1, p2, p2 != p0 || ticks < 24 ? "WRONG" : "right", (k < 25) + (p2 != p0 || ticks < 24));
     if (o != stdout) fclose(o); return bad;
 }
