@@ -100,7 +100,7 @@ static int locate(const WCHAR *name, const char *up, const WCHAR *from, WCHAR *o
         { u32 k = wlen(out); for (i = k; i > 0 && out[i - 1] != '\\' && out[i - 1] != '.'; i--) ; if ((i == 0 || out[i - 1] == '\\') && k < MAX_PATH - 5) { wcat(out, L".dll"); return exists(out); } }
         return 0;
     }
-    if (!redist && exists(sys)) { xcpy(out, sys, 2 * wlen(sys) + 2); return 1; }
+    if ((!redist || mit_sys32()) && exists(sys)) { xcpy(out, sys, 2 * wlen(sys) + 2); return 1; }
     a2w(w, up);
     if (r64_main) { dirof(out, r64_main->path); wcat(out, w); if (exists(out)) return 1; } else if (from) { dirof(out, from); wcat(out, w); if (exists(out)) return 1; }
     if (from) { dirof(out, from); wcat(out, w); if (exists(out)) return 1; }
@@ -156,7 +156,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
         const char *dn = (char*)h + W32(d + 12); u64 *in = (u64*)(h + (W32(d) ? W32(d) : W32(d + 16))), *at = (u64*)(h + W32(d + 16)); WCHAR w[128]; char up[64]; MOD *t = 0; u32 i;
         a2w(w, dn); upname(up, w);
         if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own && !dyn) { if (*err == ERROR_MOD_NOT_FOUND || !ldr_why[0]) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); die("%s needs %s. The file is there, but it cannot be used: %s", m->name, dn, ldr_why); } return 0; } }
-        if (m->shared) { for (i = 0; in[i]; i++) ; shr_writable(at, 8 * i); }
+        if (m->shared) { for (i = 0; in[i]; i++) ; if (!shr_writable(at, 8 * i)) die("%s cannot be prepared: Windows gives no memory that can be written to at %x (error %d). With the environment variable REX64_SHARE=0 it is loaded in another way.", m->name, at, GetLastError()); }
         for (i = 0; in[i]; i++) {
             u64 a; const char *n = 0; u32 o = 0;
             if ((s64)in[i] < 0) o = (u16)in[i]; else n = (char*)h + (u32)in[i] + 2;
@@ -170,7 +170,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
 static void protect(MOD *m)
 {
     u8 *h = (u8*)m->host, *s = OPT(h) + W16(h + W32(h + 0x3C) + 20); int i, n = W16(h + W32(h + 0x3C) + 6); DWORD o;
-    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v && !(c & 0x80000000u)) shr_protect(h + W32(s + 12), v, c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
+    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v) shr_protect(h + W32(s + 12), v, c & 0x80000000u ? (c & 0x20000000 ? PAGE_EXECUTE_READWRITE : PAGE_READWRITE) : c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
 }
 /* a data entry holds an RVA.  What lies in the copied section moves with it; what lies elsewhere in the image (UPX leaves it there) is
  * reached where it is: the distance from the small head, modulo 4 GB */
@@ -284,9 +284,10 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
         why("%S is not for x64 processors (machine %x)", path, W16(hd + pe + 4));
         /* (Windows' own x86 DLL: 64-bit programs do not see that directory, for them there is none) */
         { WCHAR sd[MAX_PATH]; char x[MAX_PATH], y[MAX_PATH]; u32 z = GetSystemDirectoryW(sd, MAX_PATH); if (z && z < MAX_PATH) { w2a(x, sd, MAX_PATH); w2a(y, path, MAX_PATH); y[z] = 0; if (!xicmp(x, y)) *err = ERROR_MOD_NOT_FOUND; } } goto bad; }
+    if (!(up[0] == 'N' && !xicmp(up, "NTDLL.DLL")) && (k = mit_image(path, hd)) != 0) { *err = k; why("%S is not allowed in this process (its protections)", path); goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
     if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { why("%S is damaged (sizes in its header)", path); goto bad; }
-    h = 0; pref = (u32)base; if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {
+    h = 0; pref = (u32)base; { u32 mv = mit_moved(hd); if (mv && pref < 0x70000000 && pref + mv + size < 0x7F000000) pref += mv; } if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!h && !W32(o + 112 + 40) && (W16(hd + pe + 22) & 1)) {                              /* no relocations: a window at its own address */
         if (!(u32)(base >> 32)) { why("%S must be at address %x, which is taken", path, pref); *err = 487; goto bad; }

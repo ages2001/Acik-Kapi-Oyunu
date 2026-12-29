@@ -71,6 +71,7 @@ typedef struct PROC {
     TB top; u32 root; KEVENT lock; u32 held, most, dead, squeezed; PVOID owner; CL *h[NH]; volatile LONG gen;
 } PROC;
 
+static u32 has_nx, seed;
 static CPUB cb[MAXCPU]; static struct TB *low[MAXCPU]; static u32 ncpu, is_pae, why; static volatile LONG nslot; static TB hmap; static u8 *raise_code; static volatile LONG nsw; static u32 nby[MAXCPU];
 #ifndef R64_VXD
 static PDEVICE_OBJECT dev; static KEVENT gate;
@@ -172,7 +173,7 @@ static int block(u32 i)
     *(u32*)(d + 0x500) = (u32)k; *(u32*)(d + 0x508) = p; *(u64*)(d + 0x510) = h;
     dt(d + 0x570, 0x6F, (u32)k + 2 * PG + 0x700, 4); dt(d + 0x578, 0x3F, (u32)k + 2 * PG + 0x800, 4); dt(d + 0x580, 0x6F, p + 2 * PG + 0x700, 4); dt(d + 0x588, 0x3F, p + 2 * PG + 0x840, 4);
     dt(d + 0x590, 0x6F, h + 2 * PG + 0x700, 8); dt(d + 0x5A0, 0xFFF, h + PG, 8);
-    { u32 o[4]; cpuid(1, o); *(u32*)(d + 0x524) = (o[3] >> 11) & 1; }
+    { u32 o[4]; cpuid(1, o); *(u32*)(d + 0x524) = (o[3] >> 11) & 1; cpuid(0x80000001u, o); has_nx = o[3] >> 20 & 1; *(u32*)(d + 0x528) = has_nx ? 0x800 : 0; if (!seed) { u32 lo, hi; __asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi)); seed = (lo * 2654435761u) ^ (hi * 40503u) ^ (p << 7); if (!seed) seed = 1; } }
     /* tables of the way */
     own = keep(sizeof(TB)); if (!own) return 0; own->e = 0; own->sub = 0; low[i] = own; t = own; t->sub = x_ExAllocatePool(NonPagedPool, 2048); if (!t->sub) return 0; zero(t->sub, 2048);
     for (j = 0; j < BLK; j++) {
@@ -218,9 +219,10 @@ static void unmap(PROC *p, u64 lo, u64 hi)                      /* lock is held;
     if (gone) settle(p);
     while ((c = gone) != 0) { gone = c->next; cl_free(c); }
 }
+
 static u32 map(PROC *p, u64 guest, u32 host, u32 n, u32 wr)
 {
-    CL *c; PMDL m; u32 i, st, *pf; guest &= ~4095ull; host &= ~4095u; wr = !!wr;
+    u64 nx = has_nx && !(wr & 2) ? 1ull << 63 : 0; CL *c; PMDL m; u32 i, st, *pf; guest &= ~4095ull; host &= ~4095u; wr &= 1;
     if (!n || n > 256 || host < 0x10000 || host + n * PG > HOSTEND || ((guest >> 47) && (guest >> 47) != 0x1FFFF) || ((u32)(guest >> 39) & 511) == HIDX || !p->root) return 0xC000000Du;
     unmap(p, guest, guest + n * PG);
     if (p->held + n > p->most) unmap(p, 0, ~0ull);
@@ -231,7 +233,7 @@ static u32 map(PROC *p, u64 guest, u32 host, u32 n, u32 wr)
         if (p->held + n > 512) p->most = p->held; unmap(p, 0, ~0ull); p->squeezed++; st = seh_call(do_lock, (u32)m, wr, 0); }
     if (st) { x_ExFreePool(c); x_ExFreePool(m); return st; }
     pf = (u32*)(m + 1); c->guest = guest; c->host = host; c->n = (u16)n; c->wr = (u16)wr; c->mdl = m;
-    for (i = 0; i < n; i++) { u64 *e = walk(&p->top, guest + i * PG, 1); if (!e) { while (i--) setpte(walk(&p->top, guest + i * PG, 0), 0); cl_free(c); return 0xC000009Au; } setpte(e, (u64)pf[i] << 12 | (wr ? 7 : 5)); }
+    for (i = 0; i < n; i++) { u64 *e = walk(&p->top, guest + i * PG, 1); if (!e) { while (i--) setpte(walk(&p->top, guest + i * PG, 0), 0); cl_free(c); return 0xC000009Au; } setpte(e, (u64)pf[i] << 12 | (wr ? 7 : 5) | nx); }
     c->next = *hslot(p, guest); *hslot(p, guest) = c; p->held += n; return 0;
 }
 #ifndef R64_VXD
@@ -373,7 +375,7 @@ static NTSTATUS NTAPI ioctl(PDEVICE_OBJECT o, PIRP irp)
 {
     PIO_STACK_LOCATION s = irp->Tail.Overlay.CurrentStackLocation; u32 st = 0xC0000010u, n = 0, in = (u32)s->Parameters.DeviceIoControl.Type3InputBuffer, il = s->Parameters.DeviceIoControl.InputBufferLength, ol = s->Parameters.DeviceIoControl.OutputBufferLength; PROC *p = s->FileObject->FsContext; (void)o;
     switch (s->Parameters.DeviceIoControl.IoControlCode) {
-    case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; { u32 k; for (k = 0; k < 8; k++) q.by[k] = nby[k]; } if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
+    case R64_QUERY: { R64QUERY q; if (ol < sizeof q) { st = 0xC0000023u; break; } zero(&q, sizeof q); q.version = R64_VERSION; q.longmode = !why; q.pae = is_pae; q.cpus = ncpu; q.why = why; q.switches = nsw; q.nx = has_nx; q.seed = seed; { u32 k; for (k = 0; k < 8; k++) q.by[k] = nby[k]; } if (p) { q.held = p->held; q.most = p->most; q.squeezed = p->squeezed; } st = to_user((u32)irp->UserBuffer, &q, sizeof q); n = sizeof q; break; }
     case R64_OPEN: { u32 m; if (il < 4) { st = 0xC000000Du; break; } st = why ? 0xC00000BBu : from_user(&m, in, 4); if (!st) st = proc_new(s->FileObject, m); break; }
     case R64_RUN: if (il < sizeof(R64RUN) || !p) { st = 0xC000000Du; break; } st = run(s->FileObject, in); break;
     case R64_PRIV: { R64PRIV q; if (il < sizeof q) { st = 0xC000000Du; break; } st = from_user(&q, in, sizeof q); if (!st) st = priv(&q); if (!st) st = to_user(in, &q, sizeof q); break; }

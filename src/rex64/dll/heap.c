@@ -59,3 +59,6 @@ EXP LPVOID WINAPI HeapReAlloc(HANDLE h, DWORD f, LPVOID q, SIZE_T n)
 EXP HANDLE WINAPI HeapCreate(DWORD f, SIZE_T i, SIZE_T m) { return RexHeapCreate(f, i, m); }
 EXP BOOL WINAPI HeapDestroy(HANDLE h) { HH **p, *d = 0; EnterCriticalSection(&hcs); for (p = &hhs; *p; p = &(*p)->next) if ((*p)->heap == (u32)(u64)h) { d = *p; *p = d->next; break; } LeaveCriticalSection(&hcs); (void)d; return RexHeapDestroy(h); }       /* (its pieces and HH lie in that heap) */
 EXP BOOL WINAPI HeapValidate(HANDLE h, DWORD f, LPCVOID q) { return q && hb_of(q) ? 1 : RexHeapValidate(h, f, q); }
+/* NTDLL's names for it (forwards).  A place of its own, or a lock of the program, is not possible here */
+EXP void *WINAPI RexRtlCreateHeap(ULONG f, void *at, SIZE_T res, SIZE_T com, void *lock, void *par) { (void)par; if (at || lock) return 0; return HeapCreate(f & (HEAP_NO_SERIALIZE | HEAP_GENERATE_EXCEPTIONS | HEAP_CREATE_ENABLE_EXECUTE), com, f & 2 ? 0 : res); }
+EXP void *WINAPI RexRtlDestroyHeap(void *h) { return h == GetProcessHeap() || !HeapDestroy(h) ? h : 0; }

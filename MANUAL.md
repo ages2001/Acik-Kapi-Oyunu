@@ -285,6 +285,15 @@ over the ones beside it.
 3. Send `C:\REXTRACE.TXT` with your report: the name and version of the
    program, your Windows, and what you saw.
 
+For an x64 program on 32-bit Windows, REX64 writes a trace of its own. In a command prompt:
+
+```
+SET REX64_TRACE=C:\REX64.TXT
+C:\REXAPPS\REX\REX64\REX64W.EXE "C:\path\program.exe"
+```
+
+Send `C:\REX64.TXT` afterwards. If RetroExtender is installed in another folder, the path is another one.
+
 ---
 
 ## 11. For the command line

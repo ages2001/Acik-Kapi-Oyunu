@@ -30,6 +30,12 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * dialog.c, action.c, install.c, msipriv.h: a button pressed by key takes over the path field that has the focus first; a private
   folder derived from its parent is derived again at the second costing (Node.js 22 put npm into the folder of before the change).
 * action.c, package.c, msipriv.h: the copy of the package in the Installer folder goes after a rollback.
+* msi.c: a feature with a component whose key is a registry value is local, not run from the source; MsiConfigureFeature and
+  MsiReinstallFeature work where the product is installed (Word 2007's first start on Windows 2000).
+* action.c, registry.c: published components of an installation for the machine are written for the machine, a removal takes only the
+  product's own entries out; the machine's keys are read by users who may not write them.
+* action.c, msi.c: AssignmentType is 1 for an installation for all users (it was 0 always), MsiIsProductElevated looks where the product
+  is installed: Office 2007 took itself for one user's and could not be removed.
 * install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
@@ -465,7 +471,16 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
          /* UI stuff */
          uirow = MSI_CreateRecord(3);
-@@ -4861,21 +5000,48 @@
+@@ -4056,7 +4195,7 @@
+         free(buffer);
+     }
+ 
+-    msi_reg_set_val_dword(hkey, L"Assignment", 0);
++    msi_reg_set_val_dword(hkey, L"Assignment", package->Context == MSIINSTALLCONTEXT_MACHINE);     /* REX: 1, for all users */
+     msi_reg_set_val_dword(hkey, L"AdvertiseFlags", 0x184);
+     msi_reg_set_val_dword(hkey, INSTALLPROPERTY_INSTANCETYPEW, 0);
+     msi_reg_set_val_multi_str(hkey, L"Clients", L":\0");
+@@ -4861,21 +5000,50 @@
      return ERROR_SUCCESS;
  }
  
@@ -486,7 +501,9 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 +        HKEY hkey;
 +        LONG res;
 +
-+        if (!comp->ComponentId || msi_get_component_action( package, comp ) != INSTALLSTATE_ABSENT) continue;
++        /* (also a component that stays for another product: this one is no client of it any more.  Office 2007's packages share
++         * some, and what each left there kept WWINTL.DLL and twenty others after the last was removed) */
++        if (!comp->ComponentId || comp->ActionRequest != INSTALLSTATE_ABSENT) continue;
 +        if (comp->num_clients <= 0)
 +        {
 +            if ((res = MSIREG_DeleteUserDataComponentKey( comp->ComponentId, user ))) WARN( "failed to delete component key %ld\n", res );
@@ -520,7 +537,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      return ERROR_SUCCESS;
  }
  
-@@ -5202,6 +5368,8 @@
+@@ -5202,6 +5370,8 @@
      if (rc != ERROR_SUCCESS)
          return rc;
  
@@ -529,7 +546,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (is_full_uninstall(package))
          rc = ACTION_UnpublishProduct(package);
  
-@@ -5349,12 +5517,31 @@
+@@ -5349,12 +5519,31 @@
      return rc;
  }
  
@@ -561,7 +578,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5362,6 +5549,37 @@
+@@ -5362,6 +5551,37 @@
      return ERROR_SUCCESS;
  }
  
@@ -599,7 +616,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT ACTION_ExecuteAction(MSIPACKAGE *package)
  {
      WCHAR *productname, *action, *info_template;
-@@ -5429,6 +5647,8 @@
+@@ -5429,6 +5649,8 @@
      /* Perform the action. Top-level actions trigger a sequence. */
      if (!wcscmp(action, L"INSTALL") || !wcscmp(action, L"ADMIN"))
      {
@@ -608,7 +625,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          /* Send ACTIONSTART/INFO and INSTALLSTART. */
          ui_actionstart(package, action, NULL, NULL);
          ui_actioninfo(package, action, TRUE, 0);
-@@ -5449,7 +5669,7 @@
+@@ -5449,7 +5671,7 @@
          rc = ACTION_ProcessExecSequence(package, exec_sequence);
  
          /* Send return value and INSTALLEND. */
@@ -617,7 +634,85 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          uirow = MSI_CreateRecord(3);
          if (!uirow)
          {
-@@ -5830,7 +6050,8 @@
+@@ -5581,7 +5803,16 @@
+     compgroupid = MSI_RecordGetString(rec,1);
+     qualifier = MSI_RecordGetString(rec,2);
+ 
+-    rc = MSIREG_OpenUserComponentsKey(compgroupid, &hkey, TRUE);
++    /* RetroExtender: what is installed for the machine is published for the machine; the other users of it had none of these */
++    if (package->Context == MSIINSTALLCONTEXT_MACHINE)
++    {
++        WCHAR squashed[SQUASHED_GUID_SIZE], keypath[MAX_PATH];
++        if (!squash_guid( compgroupid, squashed )) { rc = ERROR_FUNCTION_FAILED; goto end; }
++        lstrcpyW( keypath, L"Software\\Classes\\Installer\\Components\\" );
++        lstrcatW( keypath, squashed );
++        rc = RegCreateKeyW( HKEY_LOCAL_MACHINE, keypath, &hkey );
++    }
++    else rc = MSIREG_OpenUserComponentsKey(compgroupid, &hkey, TRUE);
+     if (rc != ERROR_SUCCESS)
+         goto end;
+ 
+@@ -5667,6 +5898,45 @@
+     return rc;
+ }
+ 
++/* RetroExtender: takes this product's entry out of a published component; the entries of other products stay (the whole key was
++ * deleted), and the key goes with its last one */
++static LONG unpublish_entry( MSIPACKAGE *package, HKEY root, const WCHAR *path, const WCHAR *qualifier )
++{
++    WCHAR product[21], *list, *p, *q;
++    DWORD len, values = 1, keys = 1, size = 0;
++    GUID guid;
++    HKEY hkey;
++    LONG res;
++
++    product[0] = 0;
++    if (FAILED( CLSIDFromString( package->ProductCode, &guid ) )) return ERROR_INVALID_DATA;
++    encode_base85_guid( &guid, product );
++    product[20] = 0;
++    if ((res = RegOpenKeyExW( root, path, 0, KEY_ALL_ACCESS, &hkey ))) return res;
++    if ((list = msi_reg_get_val_str( hkey, qualifier )))
++    {
++        for (p = q = list; *p; p += len)
++        {
++            len = lstrlenW( p ) + 1;
++            if (!wcsncmp( p, product, 20 )) continue;
++            memmove( q, p, len * sizeof(WCHAR) );
++            q += len;
++        }
++        if (q == list) RegDeleteValueW( hkey, qualifier );
++        else
++        {
++            *q++ = 0;
++            size = (q - list) * sizeof(WCHAR);
++            RegSetValueExW( hkey, qualifier, 0, REG_MULTI_SZ, (const BYTE *)list, size );
++        }
++        free( list );
++    }
++    res = RegQueryInfoKeyW( hkey, NULL, NULL, NULL, &keys, NULL, NULL, &values, NULL, NULL, NULL, NULL );
++    RegCloseKey( hkey );
++    if (!res && !values && !keys) res = RegDeleteKeyW( root, path );
++    return res;
++}
++
+ static UINT ITERATE_UnpublishComponent( MSIRECORD *rec, LPVOID param )
+ {
+     MSIPACKAGE *package = param;
+@@ -5701,8 +5971,11 @@
+     lstrcpyW( keypath, L"Software\\Microsoft\\Installer\\Components\\" );
+     lstrcatW( keypath, squashed );
+ 
+-    res = RegDeleteKeyW( HKEY_CURRENT_USER, keypath );
+-    if (res != ERROR_SUCCESS)
++    res = unpublish_entry( package, HKEY_CURRENT_USER, keypath, qualifier );
++    lstrcpyW( keypath, L"Software\\Classes\\Installer\\Components\\" );
++    lstrcatW( keypath, squashed );
++    if (!unpublish_entry( package, HKEY_LOCAL_MACHINE, keypath, qualifier )) res = ERROR_SUCCESS;
++    if (res != ERROR_SUCCESS && res != ERROR_FILE_NOT_FOUND)
+     {
+         WARN( "unable to delete component key %ld\n", res );
+     }
+@@ -5830,7 +6103,8 @@
  
      if (!service)
      {
@@ -627,7 +722,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6450,12 @@
+@@ -6229,6 +6503,12 @@
          free( name );
          return ERROR_SUCCESS;
      }
@@ -640,7 +735,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7561,7 +7788,7 @@
+@@ -7561,7 +7841,7 @@
          TRACE("product is installed, skipping action\n");
          return ERROR_SUCCESS;
      }
@@ -649,7 +744,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      {
          TRACE("Preselected property is set, not migrating feature states\n");
          return ERROR_SUCCESS;
-@@ -7792,7 +8019,7 @@
+@@ -7792,7 +8072,7 @@
              {
                  ui_actioninfo( package, action, TRUE, 0 );
                  rc = StandardActions[i].handler( package );
@@ -658,7 +753,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
                  if (StandardActions[i].action_rollback && !package->need_rollback)
                  {
-@@ -7969,12 +8196,16 @@
+@@ -7969,12 +8249,16 @@
      }
  
      rc = ACTION_PerformAction(package, action);
@@ -675,7 +770,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8224,24 @@
+@@ -7993,12 +8277,24 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -1762,7 +1857,30 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      return r;
  }
-@@ -1901,6 +1916,7 @@
+@@ -1197,6 +1212,10 @@
+             val = reg_get_value(prodkey, szAttribute, &type);
+             if (!val)
+                 val = empty;
++            /* REX: what is installed for the machine is for all users, also where an older version of this engine wrote 0.
++             * Office 2007 took itself for installed for one user and could not be removed (1605) */
++            else if (context == MSIINSTALLCONTEXT_MACHINE && !wcscmp( szAttribute, L"Assignment" ) && !wcscmp( val, L"0" ))
++                val[0] = '1';
+         }
+ 
+         if (val != empty && type != REG_DWORD &&
+@@ -1554,8 +1573,9 @@
+         if (!prod && !classes)
+             goto done;
+ 
+-        /* FIXME */
+-        val = wcsdup(L"");
++        val = reg_get_value(prod ? prod : classes, L"Assignment", &type);
++        if (!val) val = wcsdup(L"");
++        else if (dwContext == MSIINSTALLCONTEXT_MACHINE && !wcscmp( val, L"0" )) val[0] = '1';
+         r = copy_outval(val, szValue, pcchValue);
+     }
+     else
+@@ -1901,6 +1921,7 @@
  {
      TRACE( "%#lx, %s, %#lx\n", dwLogMode, debugstr_w(szLogFile), attributes );
  
@@ -1770,6 +1888,116 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      free(gszLogFile);
      gszLogFile = NULL;
      if (szLogFile)
+@@ -2977,8 +2998,10 @@
+         if (!path) missing = TRUE;
+         else if (lstrlenW( path ) > 2 &&
+                  path[0] >= '0' && path[0] <= '9' &&
+-                 path[1] >= '0' && path[1] <= '9')
++                 path[1] >= '0' && path[1] <= '9' && path[2] != ':')
+         {
++            /* RetroExtender: "02\..." is a file on the source; "02:\SOFTWARE\..." is a registry value and as local as a file.  Every feature with
++             * such a component was said to run from the source, and Word 2007 on Windows 2000 had it installed at its first start */
+             source = TRUE;
+         }
+         free( path );
+@@ -3758,6 +3781,7 @@
+ UINT WINAPI MsiConfigureFeatureW(LPCWSTR szProduct, LPCWSTR szFeature, INSTALLSTATE eInstallState)
+ {
+     MSIPACKAGE *package = NULL;
++    MSIINSTALLCONTEXT context;                          /* RetroExtender: where the product is installed; it was always the user's */
+     UINT r;
+     WCHAR sourcepath[MAX_PATH], filename[MAX_PATH];
+     DWORD sz;
+@@ -3782,16 +3806,21 @@
+         return ERROR_INVALID_PARAMETER;
+     }
+ 
++    r = msi_locate_product( szProduct, &context );
++    if (r != ERROR_SUCCESS)
++        return r;
++
+     r = MSI_OpenProductW( szProduct, &package );
+     if (r != ERROR_SUCCESS)
+         return r;
+ 
+-    sz = sizeof(sourcepath);
+-    MsiSourceListGetInfoW(szProduct, NULL, MSIINSTALLCONTEXT_USERUNMANAGED,
++    sourcepath[0] = filename[0] = 0;
++    sz = ARRAY_SIZE(sourcepath);
++    MsiSourceListGetInfoW(szProduct, NULL, context,
+                 MSICODE_PRODUCT, INSTALLPROPERTY_LASTUSEDSOURCEW, sourcepath, &sz);
+ 
+-    sz = sizeof(filename);
+-    MsiSourceListGetInfoW(szProduct, NULL, MSIINSTALLCONTEXT_USERUNMANAGED,
++    sz = ARRAY_SIZE(filename);
++    MsiSourceListGetInfoW(szProduct, NULL, context,
+                 MSICODE_PRODUCT, INSTALLPROPERTY_PACKAGENAMEW, filename, &sz);
+ 
+     lstrcatW( sourcepath, filename );
+@@ -3806,7 +3835,7 @@
+     if (r != ERROR_SUCCESS)
+         goto end;
+ 
+-    r = MSI_InstallPackage( package, sourcepath, NULL );
++    r = MSI_InstallPackage( package, sourcepath, context == MSIINSTALLCONTEXT_MACHINE ? L"ALLUSERS=1" : NULL );
+ 
+ end:
+     msiobj_release( &package->hdr );
+@@ -3983,13 +4012,16 @@
+         return r;
+ 
+     sz = (lstrlenW( L"%s=%s %s=%s" ) + lstrlenW( L"REINSTALLMODE" ) + lstrlenW( reinstallmode )) * sizeof(WCHAR);
+-    sz += (lstrlenW( L"REINSTALL" ) + lstrlenW( szFeature )) * sizeof(WCHAR);
++    sz += (lstrlenW( L"REINSTALL" ) + lstrlenW( szFeature ) + lstrlenW( L" ALLUSERS=1" )) * sizeof(WCHAR);
+     if (!(cmdline = malloc( sz )))
+     {
+         msiobj_release( &package->hdr );
+         return ERROR_OUTOFMEMORY;
+     }
+     swprintf( cmdline, sz / sizeof(WCHAR), L"%s=%s %s=%s", L"REINSTALLMODE", reinstallmode, L"REINSTALL", szFeature );
++    /* RetroExtender: a product of the machine was registered a second time, for the user and with a few of its features; that
++     * registration is found first from then on */
++    if (context == MSIINSTALLCONTEXT_MACHINE) lstrcatW( cmdline, L" ALLUSERS=1" );
+ 
+     r = MSI_InstallPackage( package, sourcepath, cmdline );
+     msiobj_release( &package->hdr );
+@@ -4138,9 +4170,15 @@
+  */
+ UINT WINAPI MsiIsProductElevatedW( LPCWSTR szProduct, BOOL *pfElevated )
+ {
+-    FIXME("%s %p - stub\n",
+-          debugstr_w( szProduct ), pfElevated );
+-    *pfElevated = TRUE;
++    MSIINSTALLCONTEXT context;
++    UINT r;
++
++    TRACE("%s %p\n", debugstr_w( szProduct ), pfElevated);
++
++    /* REX: installed with rights of its own: for the machine, or for a user by an administrator */
++    if (!szProduct || !pfElevated) return ERROR_INVALID_PARAMETER;
++    if ((r = msi_locate_product( szProduct, &context ))) return r;
++    *pfElevated = context != MSIINSTALLCONTEXT_USERUNMANAGED;
+     return ERROR_SUCCESS;
+ }
+ 
+@@ -4149,10 +4187,13 @@
+  */
+ UINT WINAPI MsiIsProductElevatedA( LPCSTR szProduct, BOOL *pfElevated )
+ {
+-    FIXME("%s %p - stub\n",
+-          debugstr_a( szProduct ), pfElevated );
+-    *pfElevated = TRUE;
+-    return ERROR_SUCCESS;
++    WCHAR *product = NULL;
++    UINT r;
++
++    if (szProduct && !(product = strdupAtoW( szProduct ))) return ERROR_OUTOFMEMORY;
++    r = MsiIsProductElevatedW( product, pfElevated );
++    free( product );
++    return r;
+ }
+ 
+ /***********************************************************************
 --- a/msi_main.c
 +++ b/msi_main.c
 @@ -48,6 +48,7 @@
@@ -1938,6 +2166,307 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      free( msg );
      free( message );
  
+--- a/registry.c
++++ b/registry.c
+@@ -107,6 +107,14 @@
+ 
+ 
+ /* tables for encoding and decoding base85 */
++/* RetroExtender: a user who is no administrator may read the machine's part; it was only ever opened for writing */
++static LONG open_for( HKEY root, const WCHAR *path, DWORD options, REGSAM access, HKEY *key )
++{
++    LONG r = RegOpenKeyExW( root, path, options, access, key );
++    if (r == ERROR_ACCESS_DENIED) r = RegOpenKeyExW( root, path, options, (access & ~KEY_ALL_ACCESS) | KEY_READ, key );
++    return r;
++}
++
+ static const unsigned char table_dec85[0x80] = {
+ 0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+ 0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff,
+@@ -313,7 +321,7 @@
+     lstrcpyW(keypath, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\");
+     lstrcatW(keypath, product);
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteUninstallKey(const WCHAR *product, enum platform platform)
+@@ -328,7 +336,7 @@
+         access |= KEY_WOW64_32KEY;
+     else
+         access |= KEY_WOW64_64KEY;
+-    if ((r = RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\",
++    if ((r = open_for(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\",
+                            0, access, &parent))) return r;
+     r = RegDeleteTreeW(parent, product);
+     RegCloseKey(parent);
+@@ -372,7 +380,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(root, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(root, keypath, 0, access, key);
++    return open_for(root, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteUserProductKey(LPCWSTR szProduct)
+@@ -439,7 +447,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(root, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(root, keypath, 0, access, key);
++    return open_for(root, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteUserFeaturesKey(LPCWSTR szProduct)
+@@ -484,7 +492,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_OpenUserComponentsKey(LPCWSTR szComponent, HKEY *key, BOOL create)
+@@ -505,7 +513,7 @@
+ 
+     lstrcpyW(keypath, L"Software\\Classes\\Installer\\Components\\");
+     lstrcatW( keypath, squashed_cc );
+-    return RegOpenKeyExW( HKEY_LOCAL_MACHINE, keypath, 0, access, key );
++    return open_for( HKEY_LOCAL_MACHINE, keypath, 0, access, key );
+ }
+ 
+ UINT MSIREG_OpenUserDataComponentKey(LPCWSTR szComponent, LPCWSTR szUserSid, HKEY *key, BOOL create)
+@@ -531,7 +539,7 @@
+     else swprintf( keypath, ARRAY_SIZE(keypath), fmtW, szUserSid, squashed_comp );
+ 
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteUserDataComponentKey(LPCWSTR szComponent, LPCWSTR szUserSid)
+@@ -558,7 +566,7 @@
+     }
+     else swprintf(keypath, ARRAY_SIZE(keypath), fmtW, szUserSid);
+ 
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, &hkey)) return ERROR_SUCCESS;
++    if (open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, &hkey)) return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_comp );
+     RegCloseKey(hkey);
+     return r;
+@@ -589,7 +597,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_OpenUserDataPatchKey(LPCWSTR szPatch, MSIINSTALLCONTEXT dwContext, HKEY *key, BOOL create)
+@@ -615,7 +623,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteUserDataPatchKey(LPCWSTR patch, MSIINSTALLCONTEXT context)
+@@ -642,7 +650,7 @@
+         swprintf(keypath, ARRAY_SIZE(keypath), fmtW, usersid);
+         LocalFree(usersid);
+     }
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, &hkey)) return ERROR_SUCCESS;
++    if (open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, &hkey)) return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_patch );
+     RegCloseKey(hkey);
+     return r;
+@@ -671,7 +679,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_OpenInstallProps(LPCWSTR szProduct, MSIINSTALLCONTEXT dwContext, LPCWSTR szUserSid, HKEY *key, BOOL create)
+@@ -699,7 +707,7 @@
+         LocalFree(usersid);
+     }
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteUserDataProductKey(LPCWSTR szProduct, MSIINSTALLCONTEXT context)
+@@ -727,7 +735,7 @@
+         LocalFree(usersid);
+     }
+ 
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, &hkey)) return ERROR_SUCCESS;
++    if (open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, &hkey)) return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_pc );
+     RegCloseKey(hkey);
+     return r;
+@@ -743,7 +751,7 @@
+     if (!squash_guid( szProduct, squashed_pc )) return ERROR_FUNCTION_FAILED;
+     TRACE("%s squashed %s\n", debugstr_w(szProduct), debugstr_w(squashed_pc));
+ 
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\Products",
++    if (open_for(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\Products",
+                       0, access, &hkey)) return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_pc );
+     RegCloseKey(hkey);
+@@ -762,7 +770,7 @@
+     lstrcatW( keypath, squashed_pc );
+ 
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_OpenUpgradeCodesKey(LPCWSTR szUpgradeCode, HKEY *key, BOOL create)
+@@ -777,7 +785,7 @@
+     lstrcatW( keypath, squashed_uc );
+ 
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_OpenUserUpgradeCodesKey(LPCWSTR szUpgradeCode, HKEY* key, BOOL create)
+@@ -804,7 +812,7 @@
+     if (!squash_guid( code, squashed_code )) return ERROR_FUNCTION_FAILED;
+     TRACE( "%s squashed %s\n", debugstr_w(code), debugstr_w(squashed_code) );
+ 
+-    if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UpgradeCodes\\",
++    if (open_for( HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UpgradeCodes\\",
+                        0, access, &hkey )) return ERROR_SUCCESS;
+     ret = RegDeleteTreeW( hkey, squashed_code );
+     RegCloseKey( hkey );
+@@ -833,7 +841,7 @@
+     if (!squash_guid( szProductCode, squashed_pc )) return ERROR_FUNCTION_FAILED;
+     TRACE("%s squashed %s\n", debugstr_w(szProductCode), debugstr_w(squashed_pc));
+ 
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\Products", 0, access, &hkey))
++    if (open_for(HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\Products", 0, access, &hkey))
+         return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_pc );
+     RegCloseKey(hkey);
+@@ -850,7 +858,7 @@
+     if (!squash_guid( szProductCode, squashed_pc )) return ERROR_FUNCTION_FAILED;
+     TRACE("%s squashed %s\n", debugstr_w(szProductCode), debugstr_w(squashed_pc));
+ 
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\Features", 0, access, &hkey))
++    if (open_for(HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\Features", 0, access, &hkey))
+         return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_pc );
+     RegCloseKey(hkey);
+@@ -869,7 +877,7 @@
+     lstrcatW( keypath, squashed_uc );
+ 
+     if (create) return RegCreateKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, NULL, 0, access, NULL, key, NULL);
+-    return RegOpenKeyExW(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
++    return open_for(HKEY_LOCAL_MACHINE, keypath, 0, access, key);
+ }
+ 
+ UINT MSIREG_DeleteClassesUpgradeCodesKey(LPCWSTR szUpgradeCode)
+@@ -882,7 +890,7 @@
+     if (!squash_guid( szUpgradeCode, squashed_uc )) return ERROR_FUNCTION_FAILED;
+     TRACE("%s squashed %s\n", debugstr_w(szUpgradeCode), debugstr_w(squashed_uc));
+ 
+-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\UpgradeCodes", 0, access, &hkey))
++    if (open_for(HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\UpgradeCodes", 0, access, &hkey))
+         return ERROR_SUCCESS;
+     r = RegDeleteTreeW( hkey, squashed_uc );
+     RegCloseKey(hkey);
+@@ -1155,7 +1163,7 @@
+     REGSAM access = KEY_ENUMERATE_SUB_KEYS | KEY_WOW64_64KEY;
+     HKEY key_components;
+ 
+-    if (RegOpenKeyExW( HKEY_LOCAL_MACHINE,
++    if (open_for( HKEY_LOCAL_MACHINE,
+                        L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData\\S-1-5-18\\Components",
+                        0, access, &key_components ))
+         return ERROR_NO_MORE_ITEMS;
+@@ -1204,7 +1212,7 @@
+     if (ctx == MSIINSTALLCONTEXT_USERMANAGED) /* FIXME: where to find these? */
+         return ERROR_NO_MORE_ITEMS;
+ 
+-    if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData",
++    if (open_for( HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\UserData",
+                        0, access, &key_users )) return ERROR_NO_MORE_ITEMS;
+ 
+     len_user = ARRAY_SIZE( user );
+@@ -1219,7 +1227,7 @@
+         }
+         lstrcpyW( path, user );
+         lstrcatW( path, L"\\Components" );
+-        if (RegOpenKeyExW( key_users, path, 0, access, &key_components ))
++        if (open_for( key_users, path, 0, access, &key_components ))
+         {
+             i++;
+             len_user = ARRAY_SIZE( user );
+@@ -1701,11 +1709,11 @@
+     if (r != ERROR_SUCCESS)
+         return ERROR_NO_MORE_ITEMS;
+ 
+-    res = RegOpenKeyExW(prod, L"Patches", 0, KEY_READ, &hkey);
++    res = open_for(prod, L"Patches", 0, KEY_READ, &hkey);
+     if (res != ERROR_SUCCESS)
+         goto done;
+ 
+-    res = RegOpenKeyExW(hkey, patch, 0, KEY_READ, &udpatch);
++    res = open_for(hkey, patch, 0, KEY_READ, &udpatch);
+     if (res != ERROR_SUCCESS)
+         goto done;
+ 
+@@ -1841,8 +1849,8 @@
+             usersid = L"";
+ 
+             if (MSIREG_OpenUserDataProductKey(prodcode, context, NULL, &localprod, FALSE) == ERROR_SUCCESS &&
+-                RegOpenKeyExW(localprod, L"Patches", 0, KEY_READ, &localpatch) == ERROR_SUCCESS &&
+-                RegOpenKeyExW(localpatch, ptr, 0, KEY_READ, &patchkey) == ERROR_SUCCESS)
++                open_for(localprod, L"Patches", 0, KEY_READ, &localpatch) == ERROR_SUCCESS &&
++                open_for(localpatch, ptr, 0, KEY_READ, &patchkey) == ERROR_SUCCESS)
+             {
+                 size = sizeof(state);
+                 res = RegGetValueW(patchkey, NULL, L"State", RRF_RT_REG_DWORD,
+@@ -2143,7 +2151,7 @@
+     REGSAM access = KEY_ENUMERATE_SUB_KEYS | KEY_WOW64_64KEY;
+     HKEY key;
+ 
+-    if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\Products", 0, access, &key ))
++    if (open_for( HKEY_LOCAL_MACHINE, L"Software\\Classes\\Installer\\Products", 0, access, &key ))
+         return ERROR_NO_MORE_ITEMS;
+ 
+     len = ARRAY_SIZE( product );
+@@ -2198,13 +2206,13 @@
+     if (ctx == MSIINSTALLCONTEXT_USERMANAGED)
+     {
+         subkey = L"\\Installer\\Products";
+-        if (RegOpenKeyExW( HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\Managed",
++        if (open_for( HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\Managed",
+                            0, access, &key_users )) return ERROR_NO_MORE_ITEMS;
+     }
+     else if (ctx == MSIINSTALLCONTEXT_USERUNMANAGED)
+     {
+         subkey = L"\\Software\\Microsoft\\Installer\\Products";
+-        if (RegOpenKeyExW( HKEY_USERS, NULL, 0, access, &key_users ))
++        if (open_for( HKEY_USERS, NULL, 0, access, &key_users ))
+             return ERROR_NO_MORE_ITEMS;
+     }
+     else return ERROR_INVALID_PARAMETER;
+@@ -2220,7 +2228,7 @@
+         }
+         lstrcpyW( path, user );
+         lstrcatW( path, subkey );
+-        if (RegOpenKeyExW( key_users, path, 0, access, &key_products ))
++        if (open_for( key_users, path, 0, access, &key_products ))
+         {
+             i++;
+             len_user = ARRAY_SIZE( user );
 --- a/script.c
 +++ b/script.c
 @@ -329,7 +329,7 @@

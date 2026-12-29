@@ -993,9 +993,11 @@ REXAPI BOOL WINAPI rex_CallNamedPipeA(LPCSTR name, LPVOID in, DWORD nin, LPVOID 
 }
 
 int rexsh_d9_is(HANDLE h);                                                       /* shimapi26.c: a directory's handle */
+int rexsh_vol_lazy(HANDLE h); HANDLE rexsh_vol_real(HANDLE h);                 /* shimapi492.c */
 REXAPI BOOL WINAPI rex_FlushFileBuffers(HANDLE h)
 {
     P9 *me, *p; HANDLE hp, lk; DWORD e; int empty;
+    if ((empty = rexsh_vol_lazy(h)) != 0) return empty == 1 ? TRUE : (FlushFileBuffers)(rexsh_vol_real(h));      /* (1: nothing was written with it) */
     if (is9x30() && rexsh_d9_is(h)) return TRUE;                /* a directory: nothing to write */
     if (!is9x30() || (!rexsh_p9_known(h) && (FlushFileBuffers)(h))) return is9x30() ? TRUE : (FlushFileBuffers)(h);
     e = GetLastError();

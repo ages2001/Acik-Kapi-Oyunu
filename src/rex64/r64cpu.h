@@ -39,6 +39,7 @@ typedef struct CPU {
     u32 df;                             /* direction flag 0 / 1 */
     const u8 *pc;                       /* first byte of the instruction being done, here */
     u64 delta;                          /* rip = pc + delta */
+    u32 xlo, xn, xgen;                  /* memory that was seen to be code (r64_canrun); gen: before the last change of any protection */
     u64 ea; u32 rex; u8 mod, reg, rm, rep; u8 o16, lock, seg, a32;
     void *jb[5];                        /* where a fault goes */
     void *seh[4];
@@ -57,4 +58,5 @@ void cpu_init(CPU *c, u8 *stub64);
 u32  cpu_getflags(CPU *c);
 void cpu_setflags(CPU *c, u32 f);
 void cpu_cpuid(u32 leaf, u32 sub, u32 *out);
+extern volatile u32 r64_xgen; int r64_canrun(u32 at, u32 *lo, u32 *n);      /* r64main.c */
 #endif

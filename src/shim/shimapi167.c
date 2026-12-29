@@ -129,6 +129,21 @@ void rexsh_orig_deleted(const WCHAR *p)
     }
     SetLastError(e);
 }
+/* p goes at the next start of Windows: what REX kept of it goes with it (GrooveUtil.DLL, which Explorer had loaded when Office
+ * was removed) */
+void rexsh_orig_later(const WCHAR *p)
+{
+    static const char *const t[] = { "TR", "NP", "UP", "NW" }; WCHAR o[CAP167], w[CAP167]; char a[CAP167], m[CAP167]; DWORD e = GetLastError(); int i, k = kept167(p, o);
+    if (k && GetFileAttributesW(o) != 0xFFFFFFFFUL && has167(p) == 1) {
+        MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+        if (WideCharToMultiByte(CP_ACP, 0, o, -1, a, CAP167, NULL, NULL)) for (i = 0; i < 4; i++) {
+            rexl_mark83(a, t[i], m, CAP167);
+            if (m[0] && MultiByteToWideChar(CP_ACP, 0, m, -1, w, CAP167) && GetFileAttributesW(w) != 0xFFFFFFFFUL) MoveFileExW(w, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+        }
+        o[k - 1] = 0; MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);            /* (the folder: only an empty one goes) */
+    }
+    SetLastError(e);
+}
 /* from was moved to to: its original follows */
 void rexsh_orig_moved(const WCHAR *from, const WCHAR *to)
 {
@@ -263,6 +278,25 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
     rexsh_dir_close(&h);
     if (any && lstrlenW(dir) > 5) { int k = base167(dir); if (!lstrcmpiW(dir + k, L"_REX") || !lstrcmpiW(dir + k, L"INUSE")) RemoveDirectoryW(dir); }
     return ok;
+}
+/* A folder in TEMP that a program wants to have removed at the next start of Windows, as set-ups remove the copy they ran from
+ * (NSIS: ~nsu1.tmp with Un.exe): the runtime DLLs beside that copy would keep it.  They go first. */
+static void later167(const WCHAR *f) { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); MoveFileExW(f, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); }
+void rexsh_orig_dirlater(const WCHAR *dir)
+{
+    WCHAR t[CAP167], f[CAP167]; WIN32_FIND_DATAW fd; REXDIR h; DWORD a, e = GetLastError(); int n, r;
+    if (dir && dir[0] && lstrlenW(dir) + 16 < CAP167 && (a = GetFileAttributesW(dir)) != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY)) {
+        n = (int)GetTempPathW(CAP167, t);
+        if (n > 3 && n < CAP167 && lstrlenW(dir) > n && same167(dir, t, n)) for (r = 0; r < 2; r++) {
+            lstrcpyW(t, dir); if (r) lstrcatW(t, L"\\_REX"); if (!rexsh_dir_first(t, &fd, &h)) continue;
+            do {
+                if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || lstrlenW(t) + lstrlenW(fd.cFileName) + 2 > CAP167) continue;
+                lstrcpyW(f, t); lstrcatW(f, L"\\"); lstrcatW(f, fd.cFileName); if (r || own167(f)) later167(f);
+            } while (rexsh_dir_next(&h, &fd));
+            rexsh_dir_close(&h); if (r) MoveFileExW(t, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+        }
+    }
+    SetLastError(e);
 }
 int rexsh_orig_emptied(const WCHAR *dir)
 {

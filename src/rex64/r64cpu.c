@@ -430,12 +430,13 @@ static const u8 *op0f(CPU *c, const u8 *p, int op, int sz)
     return sse_op(c, p, op);
 }
 
+static void runs(CPU *c, u32 p) { u32 g = r64_xgen; if (!r64_canrun(p, &c->xlo, &c->xn)) { c->pc = 0; c->xn = 0; fault(c, ST_AV, 8, c->rip); } c->xgen = g; }
 static int run_loop(CPU *c)
 {
     const u8 *p, *q; int op, sz; u64 a, b; u32 n;
     (void)q;
 jumped:                                                          /* c->rip has a new value */
-    p = H(c, c->rip, 8); c->delta = c->rip - (u32)p;
+    p = H(c, c->rip, 8); c->delta = c->rip - (u32)p; if ((u32)p - c->xlo >= c->xn || c->xgen != r64_xgen) runs(c, (u32)p);
 next:
     c->pc = p; c->rex = 0; *(u32*)&c->rep = 0;                   /* rep o16 lock seg */
     c->a32 = 0;
