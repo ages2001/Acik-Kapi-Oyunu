@@ -1,6 +1,7 @@
 RPCRT4.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
 interface pointers within structures; encapsulated unions (within structures, their size in the
 buffer and in memory); what a failed call leaves in its [out] parameters; strings in the interfaces that a type library describes; message buffers at multiples of 8 (Windows 9x).
+The data of each thread is kept apart from that of the system's RPCRT4 (Windows NT 4.0 has both in one process).
 
 --- a/ndr_marshall.c
 +++ b/ndr_marshall.c
@@ -290,6 +291,40 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
          *flags |= MustFree;
          break;
      case VT_PTR:
+--- a/rpc_epmap.c
++++ b/rpc_epmap.c
+@@ -655,10 +655,10 @@
+ 
+ void __RPC_FAR * __RPC_USER MIDL_user_allocate(SIZE_T len)
+ {
+-    return malloc(len);
++    return I_RpcAllocate(len);          /* (some of it is given back with I_RpcFree) */
+ }
+ 
+ void __RPC_USER MIDL_user_free(void __RPC_FAR * ptr)
+ {
+-    free(ptr);
++    I_RpcFree(ptr);
+ }
+--- a/rpc_message.c
++++ b/rpc_message.c
+@@ -54,6 +54,7 @@
+ #define ROUND_UP(value, alignment) (((value) + ((alignment) - 1)) & ~((alignment)-1))
+ 
+ static RPC_STATUS I_RpcReAllocateBuffer(PRPC_MESSAGE pMsg);
++extern void *rpc_reallocate(void *Object, unsigned int Size);
+ 
+ DWORD RPCRT4_GetHeaderSize(const RpcPktHdr *Header)
+ {
+@@ -1666,7 +1667,7 @@
+ static RPC_STATUS I_RpcReAllocateBuffer(PRPC_MESSAGE pMsg)
+ {
+   TRACE("(%p): BufferLength=%d\n", pMsg, pMsg->BufferLength);
+-  pMsg->Buffer = realloc(pMsg->Buffer, pMsg->BufferLength);
++  pMsg->Buffer = rpc_reallocate(pMsg->Buffer, pMsg->BufferLength);
+ 
+   TRACE("Buffer=%p\n", pMsg->Buffer);
+   return pMsg->Buffer ? RPC_S_OK : ERROR_OUTOFMEMORY;
 --- a/rpc_transport.c
 +++ b/rpc_transport.c
 @@ -89,6 +89,47 @@
@@ -350,43 +385,42 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
      if (connection->pipe == INVALID_HANDLE_VALUE)
      {
          WARN("CreateNamedPipe failed with error %ld\n", GetLastError());
---- a/rpc_epmap.c
-+++ b/rpc_epmap.c
-@@ -655,10 +655,10 @@
- 
- void __RPC_FAR * __RPC_USER MIDL_user_allocate(SIZE_T len)
- {
--    return malloc(len);
-+    return I_RpcAllocate(len);          /* (some of it is given back with I_RpcFree) */
- }
- 
- void __RPC_USER MIDL_user_free(void __RPC_FAR * ptr)
- {
--    free(ptr);
-+    I_RpcFree(ptr);
- }
---- a/rpc_message.c
-+++ b/rpc_message.c
-@@ -54,6 +54,7 @@
- #define ROUND_UP(value, alignment) (((value) + ((alignment) - 1)) & ~((alignment)-1))
- 
- static RPC_STATUS I_RpcReAllocateBuffer(PRPC_MESSAGE pMsg);
-+extern void *rpc_reallocate(void *Object, unsigned int Size);
- 
- DWORD RPCRT4_GetHeaderSize(const RpcPktHdr *Header)
- {
-@@ -1666,7 +1667,7 @@
- static RPC_STATUS I_RpcReAllocateBuffer(PRPC_MESSAGE pMsg)
- {
-   TRACE("(%p): BufferLength=%d\n", pMsg, pMsg->BufferLength);
--  pMsg->Buffer = realloc(pMsg->Buffer, pMsg->BufferLength);
-+  pMsg->Buffer = rpc_reallocate(pMsg->Buffer, pMsg->BufferLength);
- 
-   TRACE("Buffer=%p\n", pMsg->Buffer);
-   return pMsg->Buffer ? RPC_S_OK : ERROR_OUTOFMEMORY;
 --- a/rpcrt4_main.c
 +++ b/rpcrt4_main.c
-@@ -726,9 +726,18 @@
+@@ -101,6 +101,11 @@
+     RPC_SYNTAX_IDENTIFIER id;
+ };
+ 
++/* RetroExtender: what belongs to a thread has a place of its own.  ReservedForNtRpc is the system's RPCRT4's: where both are in one
++ * process (Windows NT 4.0: the program's calls through this one, GetUserName and the like through the system's) that one took this
++ * data for its own and called address 0. */
++static DWORD thread_slot = TLS_OUT_OF_INDEXES;
++
+ /***********************************************************************
+  * DllMain
+  *
+@@ -120,10 +125,11 @@
+ 
+     switch (fdwReason) {
+     case DLL_PROCESS_ATTACH:
++        thread_slot = TlsAlloc();
+         break;
+ 
+     case DLL_THREAD_DETACH:
+-        tdata = NtCurrentTeb()->ReservedForNtRpc;
++        tdata = thread_slot != TLS_OUT_OF_INDEXES ? TlsGetValue( thread_slot ) : NtCurrentTeb()->ReservedForNtRpc;
+         if (tdata)
+         {
+             EnterCriticalSection(&threaddata_cs);
+@@ -146,6 +152,7 @@
+         RPCRT4_ServerFreeAllRegisteredAuthInfo();
+         DeleteCriticalSection(&uuid_cs);
+         DeleteCriticalSection(&threaddata_cs);
++        if (thread_slot != TLS_OUT_OF_INDEXES) TlsFree( thread_slot );
+         break;
+     }
+ 
+@@ -726,9 +733,18 @@
  /******************************************************************************
   * I_RpcAllocate   (rpcrt4.@)
   */
@@ -406,7 +440,7 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
  }
  
  /******************************************************************************
-@@ -736,7 +745,20 @@
+@@ -736,7 +752,20 @@
   */
  void WINAPI I_RpcFree(void *Object)
  {
@@ -428,3 +462,24 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
  }
  
  /******************************************************************************
+@@ -944,7 +973,9 @@
+ 
+ static struct threaddata *get_or_create_threaddata(void)
+ {
+-    struct threaddata *tdata = NtCurrentTeb()->ReservedForNtRpc;
++    DWORD error = GetLastError();
++    struct threaddata *tdata = thread_slot != TLS_OUT_OF_INDEXES ? TlsGetValue( thread_slot ) : NtCurrentTeb()->ReservedForNtRpc;
++    SetLastError( error );
+     if (!tdata)
+     {
+         tdata = calloc(1, sizeof(*tdata));
+@@ -958,7 +989,8 @@
+         list_add_tail(&threaddata_list, &tdata->entry);
+         LeaveCriticalSection(&threaddata_cs);
+ 
+-        NtCurrentTeb()->ReservedForNtRpc = tdata;
++        if (thread_slot != TLS_OUT_OF_INDEXES) TlsSetValue( thread_slot, tdata );
++        else NtCurrentTeb()->ReservedForNtRpc = tdata;
+         return tdata;
+     }
+     return tdata;

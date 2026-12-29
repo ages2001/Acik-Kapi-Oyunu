@@ -31,3 +31,21 @@ size_t strnlen(const char *s, size_t n) { size_t i; for (i = 0; i < n && s[i]; i
 unsigned _controlfp(unsigned, unsigned); unsigned _statusfp(void);
 int fegetround(void) { return (int)(_controlfp(0, 0) & 0x300); }
 int fetestexcept(int m) { return (int)(_statusfp() & (unsigned)m & 0x1F); }
+
+/* A string that is not there: Wine's own C library answers with none, and its modules rely on it everywhere.  The MSVCRT.DLL of Windows
+ * NT 4.0 SP6a reads from address 0 (measured: RPCRT4's CreateConnection for a server's endpoint; Office 2007's source engine ended). */
+void *__cdecl malloc(size_t);
+char *__cdecl _strdup(const char *s)
+{
+    char *d; size_t n = 0; if (!s) return NULL;
+    while (s[n]) n++; if ((d = malloc(n + 1)) == NULL) return NULL;
+    do d[n] = s[n]; while (n--);
+    return d;
+}
+wchar_t *__cdecl _wcsdup(const wchar_t *s)
+{
+    wchar_t *d; size_t n = 0; if (!s) return NULL;
+    while (s[n]) n++; if ((d = malloc((n + 1) * sizeof *d)) == NULL) return NULL;
+    do d[n] = s[n]; while (n--);
+    return d;
+}

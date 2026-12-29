@@ -119,6 +119,13 @@ static void marks167(const WCHAR *orig, int del, const WCHAR *to)
         if (del) { SetFileAttributesW(w, FILE_ATTRIBUTE_NORMAL); DeleteFileW(w); }
     }
 }
+static void alone167(const WCHAR *d);
+/* is RetroExtender's runtime in the folder of P? */
+static int puthere167(const WCHAR *p, WCHAR *f)       /* f: the folder */
+{
+    int k = base167(p), r; if (k < 4 || k + 16 >= CAP167) return 0;
+    memcpy(f, p, k * sizeof(WCHAR)); lstrcpyW(f + k, L"REXSHIM.DLL"); r = GetFileAttributesW(f) != 0xFFFFFFFFUL; f[k - 1] = 0; return r;
+}
 /* p was deleted: so is what REX kept of it, and the folder when that was the last */
 void rexsh_orig_deleted(const WCHAR *p)
 {
@@ -127,6 +134,7 @@ void rexsh_orig_deleted(const WCHAR *p)
         SetFileAttributesW(o, FILE_ATTRIBUTE_NORMAL); DeleteFileW(o); marks167(o, 1, NULL);
         o[k - 1] = 0; RemoveDirectoryW(o);
     }
+    if (p && puthere167(p, o)) alone167(o);
     SetLastError(e);
 }
 /* p goes at the next start of Windows: what REX kept of it goes with it (GrooveUtil.DLL, which Explorer had loaded when Office
@@ -142,6 +150,7 @@ void rexsh_orig_later(const WCHAR *p)
         }
         o[k - 1] = 0; MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);            /* (the folder: only an empty one goes) */
     }
+    if (p && puthere167(p, o)) alone167(o);
     SetLastError(e);
 }
 /* from was moved to to: its original follows */
@@ -236,6 +245,13 @@ static int own167(const WCHAR *f)
     static const WCHAR *const own[] = { L"_REXLFN.TXT", L"REXSHIM.DLL", L"REXCORE.DLL", L"REXUNI.DLL", L"REXNET.DLL", L"REXDX.DLL", L"REXWRT.DLL" }; int i, l; WCHAR o[CAP167]; const WCHAR *n = f + base167(f);
     for (i = 0; i < 7 && lstrcmpiW(n, own[i]); i++) ;
     l = lstrlenW(n); if (i < 7 || (l > 4 && !lstrcmpiW(n + l - 4, L".RXP"))) return 1;
+    if (kept167(f, o)) {                                    /* Microsoft's runtime DLLs that REXLDR put there (note_put) */
+        char a[MAX_PATH], v[4]; int k = base167(o); WCHAR c = o[k]; o[k] = 0;
+        if (lstrlenW(o) < MAX_PATH - 10 && WideCharToMultiByte(CP_ACP, 0, o, -1, a, MAX_PATH - 10, NULL, NULL)) {
+            char b[MAX_PATH]; lstrcatA(a, "PUT.INI"); o[k] = c;
+            if (GetFileAttributesA(a) != 0xFFFFFFFFUL && WideCharToMultiByte(CP_ACP, 0, n, -1, b, MAX_PATH, NULL, NULL) && GetPrivateProfileStringA("put", b, "", v, sizeof v, a) && v[0] == '1') return 1;
+        }
+    }
     /* a runtime DLL: REX's section, and no original (the program's own files have one) */
     return !(kept167(f, o) && GetFileAttributesW(o) != 0xFFFFFFFFUL) && has167(f) == 1;
 }
@@ -279,15 +295,52 @@ static int drop167(const WCHAR *dir, int any)            /* any: every file in i
     if (any && lstrlenW(dir) > 5) { int k = base167(dir); if (!lstrcmpiW(dir + k, L"_REX") || !lstrcmpiW(dir + k, L"INUSE")) RemoveDirectoryW(dir); }
     return ok;
 }
-/* A folder in TEMP that a program wants to have removed at the next start of Windows, as set-ups remove the copy they ran from
- * (NSIS: ~nsu1.tmp with Un.exe): the runtime DLLs beside that copy would keep it.  They go first. */
+#include "rexboot.h"
 static void later167(const WCHAR *f) { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); MoveFileExW(f, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); }
+/* What is there of a program in a folder?  0: a file of its own; 1: none, but some go at the next start of Windows; 2: none at all.
+ * Nothing is said (0) of folders without RetroExtender's files, and of RetroExtender's own. */
+static int rest167(const WCHAR *dir)
+{
+    WCHAR f[CAP167]; char a[CAP167]; WIN32_FIND_DATAW fd; REXDIR h; int r = 2, k = lstrlenW(dir);
+    if (k < 4 || k + 16 >= CAP167) return 0;
+    lstrcpyW(f, dir); lstrcatW(f, L"\\REXSHIM.DLL"); if (GetFileAttributesW(f) == 0xFFFFFFFFUL || home167(f)) return 0;
+    if (!rexsh_dir_first(dir, &fd, &h)) return 0;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || k + lstrlenW(fd.cFileName) + 2 > CAP167) continue;
+        lstrcpyW(f + k + 1, fd.cFileName); if (own167(f)) continue;
+        r = WideCharToMultiByte(CP_ACP, 0, f, -1, a, CAP167, NULL, NULL) && lstrlenA(a) < MAX_PATH && rexb_going(a);
+    } while (r && rexsh_dir_next(&h, &fd));
+    rexsh_dir_close(&h);
+    return r;
+}
+/* The last file of a program in a folder that stays (another folder is in it) is gone: so are the runtime DLLs beside it.  Office's
+ * common folder kept 6 MB of them.  Not in TEMP: set-ups come and go there with one DLL after the other. */
+static void alone167(const WCHAR *d)
+{
+    WCHAR t[CAP167], f[CAP167]; WIN32_FIND_DATAW fd; REXDIR h; int n, r, i;
+    if (lstrlenW(d) < 4 || lstrlenW(d) + 16 >= CAP167) return;
+    n = (int)GetTempPathW(CAP167, t); if (n > 3 && n < CAP167 && lstrlenW(d) >= n - 1 && same167(d, t, n - 1)) return;
+    if (!(r = rest167(d))) return;
+    for (i = 0; i < 2; i++) {
+        lstrcpyW(t, d); if (i) lstrcatW(t, L"\\_REX"); if (!rexsh_dir_first(t, &fd, &h)) continue;
+        do {
+            if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || lstrlenW(t) + lstrlenW(fd.cFileName) + 2 > CAP167) continue;
+            lstrcpyW(f, t); lstrcatW(f, L"\\"); lstrcatW(f, fd.cFileName); if (!i && !own167(f)) continue;
+            if (r == 1) later167(f); else { SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL); if (!DeleteFileW(f)) MoveFileExW(f, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); }
+        } while (rexsh_dir_next(&h, &fd));
+        rexsh_dir_close(&h); if (i && !RemoveDirectoryW(t)) MoveFileExW(t, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+    }
+    tr167("the last file of the program there is gone, so are RetroExtender's:", d);
+}
+/* A folder that a program wants to have removed at the next start of Windows, as set-ups remove the copy they ran from (NSIS:
+ * ~nsu1.tmp with Un.exe): the runtime DLLs beside that copy would keep it.  They go first - outside of TEMP only when all the rest
+ * in it goes then, too. */
 void rexsh_orig_dirlater(const WCHAR *dir)
 {
     WCHAR t[CAP167], f[CAP167]; WIN32_FIND_DATAW fd; REXDIR h; DWORD a, e = GetLastError(); int n, r;
     if (dir && dir[0] && lstrlenW(dir) + 16 < CAP167 && (a = GetFileAttributesW(dir)) != 0xFFFFFFFFUL && (a & FILE_ATTRIBUTE_DIRECTORY)) {
         n = (int)GetTempPathW(CAP167, t);
-        if (n > 3 && n < CAP167 && lstrlenW(dir) > n && same167(dir, t, n)) for (r = 0; r < 2; r++) {
+        if (n > 3 && n < CAP167 && ((lstrlenW(dir) > n && same167(dir, t, n)) || rest167(dir) > 0)) for (r = 0; r < 2; r++) {
             lstrcpyW(t, dir); if (r) lstrcatW(t, L"\\_REX"); if (!rexsh_dir_first(t, &fd, &h)) continue;
             do {
                 if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || lstrlenW(t) + lstrlenW(fd.cFileName) + 2 > CAP167) continue;
@@ -307,7 +360,7 @@ int rexsh_orig_emptied(const WCHAR *dir)
     if (a == 0xFFFFFFFFUL) { lstrcpyW(o + k, L"\\_REX"); a = GetFileAttributesW(o); }
     if (a == 0xFFFFFFFFUL) return 0;
     /* (Chrome's uninstaller on NT 3.51: the version's folder right after its folder Installer, "Failed to delete folder") */
-    for (k = 0; g_going167 = 0, !drop167(dir, 0); k++) { if (!g_going167) return 0; if (k >= 20) { tr167("still being deleted after two seconds, in a folder that is to go:", g_gone167); return 0; } Sleep(100); }
+    for (k = 0; g_going167 = 0, !drop167(dir, 0); k++) { if (!g_going167) { alone167(dir); return 0; } if (k >= 20) { tr167("still being deleted after two seconds, in a folder that is to go:", g_gone167); return 0; } Sleep(100); }
     if (k) tr167("waited for what was being deleted there:", dir);
     tr167("only REX's files are left, removed:", dir);
     return drop167(dir, 1);

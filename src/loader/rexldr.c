@@ -954,6 +954,13 @@ static int in_pdir(const char *dir, const char *name)
     rex_path_join(g_pdir, name, f, MAX_PATH);
     return GetFileAttributesA(f) != 0xFFFFFFFF || lfn83(g_pdir, name, sh);
 }
+/* A runtime DLL of Microsoft's was put beside a program (it has no mark of its own and gets an original like the program's files): it is
+ * RetroExtender's to take away when the program goes (shimapi167.c own167). */
+static void note_put(const char *dst)
+{
+    char d[MAX_PATH], b[MAX_PATH]; rex_dirname(dst, d, MAX_PATH); rex_path_join(d, "_REX", b, MAX_PATH); CreateDirectoryA(b, NULL);
+    rex_path_join(b, "PUT.INI", d, MAX_PATH); WritePrivateProfileStringA("put", rex_basename(dst), "1", d);
+}
 static void deploy_vcrt(const char *instdir, const char *dir, const char *file, int depth)
 {
     char ini[MAX_PATH], vdir[MAX_PATH], sn[40], src[MAX_PATH], dst[MAX_PATH], *im, *q;
@@ -993,7 +1000,7 @@ static void deploy_vcrt(const char *instdir, const char *dir, const char *file, 
         if (GetFileAttributesA(dst) == 0xFFFFFFFF && in_pdir(dir, sn)) continue;      /* (put there for the program itself) */
         if (GetFileAttributesA(dst) == 0xFFFFFFFF) {
             if (!CopyFileA(src, dst, FALSE)) { ldr_trace("VC++ runtime: copy failed", dst, GetLastError(), 0); continue; }
-            ldr_trace("VC++ runtime placed beside the program", dst, 0, 0);
+            ldr_trace("VC++ runtime placed beside the program", dst, 0, 0); note_put(dst);
         }
         deploy_vcrt(instdir, dir, dst, depth + 1);
     }
@@ -1058,12 +1065,32 @@ static int young_file(const char *f)                                          /*
     CloseHandle(h);
     return r;
 }
+/* Remote procedure calls of its own, and not the marshalling of COM (that is OLE32's, which works with the system's RPCRT4): the RPCRT4
+ * of Windows NT 4.0 and 9x has the functions, but refuses descriptions a later MIDL wrote with error 1829, "wrong stub version" (measured
+ * on NT 4.0 SP6a: Office 2007's set-up could not talk to its source engine).  Both ends are prepared programs and get RetroExtender's. */
+static int old_rpc(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) == 4; }
+static int plain_rpc(const char *file)
+{
+    static const char *const com[] = { "NdrDllGetClassObject", "NdrDllRegisterProxy", "NdrStubCall", "NdrStubCall2", "NdrCStdStubBuffer_Release", "CStdStubBuffer_QueryInterface", "NdrOleAllocate" };
+    BYTE b[1024]; DWORD got = 0, pe; HANDLE h; char *n, *q; int i, r = 0;
+    if (!old_rpc()) return 0;
+    h = CreateFileA(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    if (!ReadFile(h, b, sizeof b, &got, NULL)) got = 0; CloseHandle(h);
+    if (got < 0x100 || b[0] != 'M' || b[1] != 'Z' || (pe = *(DWORD *)(b + 0x3C)) > got - 0x40 || b[pe + 26] < 7 || b[pe + 26] >= 48) return 0;     /* (Visual C++ 2002 and later) */
+    n = rexpe_import_names(file, "RPCRT4.DLL");
+    for (q = n; q && *q; q += lstrlenA(q) + 1) {
+        if (!rexl_strnicmp(q, "NdrClientCall", 13) || !rexl_strnicmp(q, "NdrServerCall", 13) || !rexl_strnicmp(q, "NdrAsync", 8)) r = 1;
+        for (i = 0; i < 7; i++) if (!strcmp(q, com[i])) { free(n); return 0; }
+    }
+    free(n); return r;
+}
 static int system_will_do(const char *file, const char *dll, const char *rini)
 {
     char *n, *q; HMODULE m; int i, r = 1;
     /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
      * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
     if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }
+    if (!rex_stricmp(dll, "RPCRT4.DLL") && plain_rpc(file)) { ldr_trace("REXLDR: the system's remote procedure calls are too old for it", file, 0, 0); return 0; }
     if (!ini_has("demand", dll, rini) || rexl_soft_gl(dll)) return 0;
     m = GetModuleHandleA(dll);
     if (!m) m = rexh_probe_load(dll, 1);
@@ -1294,7 +1321,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
             b = e;
         }
     }
-    if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
+    if (!use && ((!rex_stricmp(k, "MSI.DLL") && old_installer()) || (!rex_stricmp(k, "RPCRT4.DLL") && old_rpc()))) use = 1;       /* (only who asks for it gets it: system_will_do) */
     if (!use && !rex_stricmp(k, "OLEAUT32.DLL") && ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) == 3)) use = 1;      /* (the same: rosrt_need, with the runtime's OLE32) */
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (rexl_nt31_gl()) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
