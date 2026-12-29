@@ -198,6 +198,10 @@ static void kernel_layer(int silent)
         if (!silent) MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_OK | MB_ICONINFORMATION);
         return;
     }
+    /* It starts before the session manager, which deletes the files that were in use: loaded once more, its file would stay (measured on
+     * NT 3.1).  Off by the key: ChangeServiceConfig ends NT 3.1's controller. */
+    lstrcpyA(p, base); lstrcatA(p, "\\RexK");
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, p, 0, KEY_SET_VALUE, &v) == ERROR_SUCCESS) { st = 4; RegSetValueExA(v, "Start", 0, REG_DWORD, (const BYTE *)&st, sizeof st); RegCloseKey(v); }
     if ((m = om(NULL, NULL, SC_MANAGER_ALL_ACCESS)) == NULL) return;
     if ((s = os(m, "RexK", SERVICE_ALL_ACCESS)) != NULL) { cs(s, SERVICE_CONTROL_STOP, &ss); ds(s); cl(s); }
     cl(m); drop_driver("REXK.SYS");
