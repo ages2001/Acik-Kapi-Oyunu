@@ -99,7 +99,7 @@ static BOOL big_free(BIG *b)
 SYS(VirtualProtect)
 {
     u64 a = ARG(c, 0), n = ARG(c, 1); DWORD o = 0; BOOL r; BIG *b = (u32)(a >> 32) ? big_of(a) : 0; if (n >> 32) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
-    if (!ARG(c, 3)) { LE(ERROR_NOACCESS); RET(0); return; } r = b ? big_do(b, a, n, 2, (u32)ARG(c, 2), &o) : VirtualProtect((void*)h32(a), (u32)n, (u32)ARG(c, 2), &o); if (r) *PA(u32, 3) = o; else LE(GetLastError()); RET(r);
+    if (!ARG(c, 3)) { LE(ERROR_NOACCESS); RET(0); return; } r = b ? big_do(b, a, n, 2, (u32)ARG(c, 2), &o) : shr_protect((void*)h32(a), (u32)n, (u32)ARG(c, 2), &o); if (r) *PA(u32, 3) = o; else LE(GetLastError()); RET(r);
 }
 SYS(VirtualAlloc)
 {
@@ -151,6 +151,9 @@ SYS(VirtualQuery)
         *(u64*)d = a; *(u64*)(d + 24) = e - a; *(u32*)(d + 32) = MEM_FREE; *(u32*)(d + 36) = PAGE_NOACCESS; RET(48); return;
     }
     if (!VirtualQuery((void*)h, &m, sizeof m)) { LE(GetLastError()); RET(0); return; }
+    /* an image of an x64 program: private memory and views to Windows, one image to the program */
+    { MOD *q; u32 b = (u32)m.BaseAddress; for (q = r64_mods; q && !(b >= q->host && b < q->host + q->size); q = q->next) ;
+      if (q) { MEMORY_BASIC_INFORMATION x; u32 e = b + m.RegionSize; while (q->shared && e < q->host + q->size && VirtualQuery((void*)e, &x, sizeof x) && x.State == m.State && x.Protect == m.Protect) e = (u32)x.BaseAddress + x.RegionSize; m.RegionSize = e - b; m.AllocationBase = (void*)q->host; m.AllocationProtect = PAGE_EXECUTE_WRITECOPY; m.Type = 0x1000000; } }
     *(u64*)d = g64((u32)m.BaseAddress); *(u64*)(d + 8) = g64((u32)m.AllocationBase); *(u32*)(d + 16) = m.AllocationProtect; *(u64*)(d + 24) = m.RegionSize; *(u32*)(d + 32) = m.State; *(u32*)(d + 36) = m.Protect; *(u32*)(d + 40) = m.Type; RET(48);
 }
 SYS(GlobalMemoryStatusEx)                                       /* 64 bytes in both worlds */
@@ -357,7 +360,8 @@ SYS(CreateProcessW)
         app = 0;
     }
     { void *env = PA(void, 6); WCHAR *mine = !w64 && (!env || (fl & CREATE_UNICODE_ENVIRONMENT)) ? env_x86(env) : 0; if (mine) { env = mine; fl |= CREATE_UNICODE_ENVIRONMENT; }
-    r = create(app, line, 0, 0, (u32)ARG(c, 4), fl, env, PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError()); if (mine) xfree(mine); }
+    r = create(app, line, 0, 0, (u32)ARG(c, 4), w64 ? fl | CREATE_SUSPENDED : fl, env, PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError()); if (mine) xfree(mine); }
+    if (r && w64) { shr_give(pi.hProcess); if (!(fl & CREATE_SUSPENDED)) ResumeThread(pi.hThread); }
     trace("CreateProcess(%S) = %d", line ? line : app, r);
     if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; }
     if (line != cmd) xfree(line); RET(r);
