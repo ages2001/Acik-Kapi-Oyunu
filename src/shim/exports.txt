@@ -5452,6 +5452,7 @@ GetIpInterfaceTable                      rex_GetIpInterfaceTable
 GetUnicastIpAddressEntry                 rex_GetUnicastIpAddressEntry
 # shimapi153.c: the version of the common controls a program works with (RXCOMCTL.DLL)
 RexCcVersion                             RexCcVersion
+RexSetProgram                            RexSetProgram
 # shimapi64.c: rights that older systems do not know
 NtOpenProcessToken                       rex_NtOpenProcessToken
 NtOpenThreadToken                        rex_NtOpenThreadToken

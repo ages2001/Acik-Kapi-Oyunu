@@ -1013,6 +1013,22 @@ static int copy32_12(HBITMAP from, HBITMAP to)
 }
 int rexsh_deep_view(void);                             /* shimapi261.c */
 static int is32_12(HBITMAP h) { DS12 s; memset(&s, 0, sizeof s); return GetObjectA(h, sizeof s, &s) == (int)sizeof s && s.bm.bmBitsPixel == 32 && s.bm.bmBits; }
+/* A bitmap that is selected in a device context of the program cannot be selected in a second one; CopyImage of Windows copies it all the same
+ * (HWMonitor's tree on NT 3.1: black signs).  Its picture, in a bitmap of our own */
+int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT first, UINT n, void *bits, BITMAPINFO *bi, UINT use);
+int WINAPI rex_SetDIBits(HDC dc, HBITMAP bm, UINT first, UINT n, const void *bits, const BITMAPINFO *bi, UINT use);
+static HBITMAP unselected12(HDC dc, HBITMAP h, const BITMAP *bm)
+{
+    BITMAPINFO bi; HDC sc = GetDC(NULL); HBITMAP t = NULL; void *p; DWORD n = (DWORD)bm->bmWidth * 4 * (DWORD)bm->bmHeight; (void)dc;
+    memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = bm->bmWidth; bi.bmiHeader.biHeight = bm->bmHeight; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 24;
+    p = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, n + 64);
+    if (p && rex_GetDIBits(sc, h, 0, (UINT)bm->bmHeight, p, &bi, DIB_RGB_COLORS) > 0) {
+        t = bm->bmBitsPixel == 1 ? CreateBitmap(bm->bmWidth, bm->bmHeight, 1, 1, NULL) : CreateCompatibleBitmap(sc, bm->bmWidth, bm->bmHeight);
+        if (t && !rex_SetDIBits(sc, t, 0, (UINT)bm->bmHeight, p, &bi, DIB_RGB_COLORS)) { DeleteObject(t); t = NULL; }
+    }
+    if (p) HeapFree(GetProcessHeap(), 0, p);
+    ReleaseDC(NULL, sc); return t;
+}
 REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
 {
     typedef HANDLE (WINAPI *P)(HANDLE, UINT, int, int, UINT);
@@ -1060,9 +1076,13 @@ REXAPI HANDLE WINAPI rex_CopyImage(HANDLE h, UINT type, int cx, int cy, UINT fl)
         if (!nb) nb = CreateCompatibleBitmap(sc, cx, cy);
         ReleaseDC(NULL, sc);
         if (nb && !copy32_12((HBITMAP)h, nb)) {
-            o1 = rex_SelectObject(s, (HBITMAP)h); o2 = rex_SelectObject(d, nb);
+            HBITMAP tmp = NULL;
+            o1 = rex_SelectObject(s, (HBITMAP)h);
+            if (!o1 && (tmp = unselected12(d, (HBITMAP)h, &bm)) != NULL) o1 = rex_SelectObject(s, tmp);
+            o2 = rex_SelectObject(d, nb);
             rex_StretchBlt(d, 0, 0, cx, cy, s, 0, 0, bm.bmWidth, bm.bmHeight, SRCCOPY);
             rex_SelectObject(s, o1); rex_SelectObject(d, o2);
+            if (tmp) rex_DeleteObject(tmp);
         }
         DeleteDC(s); DeleteDC(d);
         if (nb && (fl & 8)) rex_DeleteObject((HBITMAP)h);

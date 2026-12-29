@@ -142,8 +142,8 @@ static int put(const char *name, void *fn)                           /* into the
 {
     BYTE *b = (BYTE *)g_m; IMAGE_NT_HEADERS *n = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(b + n->OptionalHeader.DataDirectory[1].VirtualAddress); int k = 0;
     for (; d->Name; d++) {
-        DWORD *o = (DWORD *)(b + (d->Characteristics ? d->Characteristics : (DWORD)d->FirstThunk)), *a = (DWORD *)(b + (DWORD)d->FirstThunk), old;
-        for (; *o; o++, a++) if (!(*o & 0x80000000UL) && !lstrcmpA((char *)b + *o + 2, name)) { VirtualProtect(a, 4, PAGE_READWRITE, &old); *a = (DWORD)fn; k++; }
+        ULONG_PTR *o = (ULONG_PTR *)(b + (d->Characteristics ? d->Characteristics : (DWORD)d->FirstThunk)), *a = (ULONG_PTR *)(b + (DWORD)d->FirstThunk); DWORD old;
+        for (; *o; o++, a++) if ((LONG_PTR)*o > 0 && !lstrcmpA((char *)b + *o + 2, name)) { VirtualProtect(a, sizeof *a, PAGE_READWRITE, &old); *a = (ULONG_PTR)fn; k++; }
     }
     return k;
 }

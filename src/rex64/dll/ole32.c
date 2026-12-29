@@ -35,6 +35,8 @@ static HMODULE server(REFCLSID c)                               /* the DLL with 
     static const u32 wic[] = { 0x0131be10, 0x0ce7a4a6, 0x114f5598, 0x1767b93a, 0x1a34f5c1, 0x1a3f11dc, 0x1ab78400, 0x27949969, 0x317d06e8, 0x32557d3b, 0x3692ca39, 0x3697790b, 0x381dda3c, 0x389ea17b, 0x41070793, 0x4b59afcc, 0x68e3f2fd, 0x699745c2, 0x69be8bb4, 0x6b462062, 0x7447a267, 0x877a0bb7, 0x8f914656, 0x9053699f, 0x9456a480, 0xa09cca86, 0xa61dde94, 0xb1ebfc28, 0xb54e85d9, 0xb92e345d, 0xc61bfcdf, 0xc9a14cda, 0xcacaf262, 0xcb8c13e4, 0xd9403860, 0xd94edf02, 0xdde33513, 0xe018945b, 0xee366069, 0xf90b5f36 };
     WCHAR k[100], v[300]; HKEY h; DWORD n = sizeof v - 2, t; u32 i, j = 0; const WCHAR *p; HMODULE m; static const WCHAR a[] = L"CLSID\\", b[] = L"\\InprocServer32";
     for (i = 0; i < sizeof wic / sizeof *wic; i++) if (*(u32*)c == wic[i]) return LoadLibraryA("WINDOWSCODECS.DLL");
+    /* DirectSound, DirectSound 8, DirectDraw, DirectDraw 7, DirectInput, DirectInput 8 */
+    { static const u32 dx[] = { 0x47d4d946, 0x3901cc3f, 0xd7b70ee0, 0x3c305196, 0x25e609e0, 0x25e609e4 }; for (i = 0; i < 6; i++) if (*(u32*)c == dx[i]) return LoadLibraryA("REXDX.DLL"); }
     for (p = a; *p; ) k[j++] = *p++; StringFromGUID2(c, k + j, 40); j += 38; for (p = b; *p; ) k[j++] = *p++; k[j] = 0;
     if (RegOpenKeyExW(HKEY_CLASSES_ROOT, k, 0, KEY_READ, &h)) return 0; i = RegQueryValueExW(h, 0, 0, &t, (BYTE*)v, &n); RegCloseKey(h); if (i || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0; v[n / 2] = 0;
     if (t == REG_EXPAND_SZ) { WCHAR w[300]; if (!ExpandEnvironmentStringsW(v, w, 300)) return 0; m = LoadLibraryW(w); } else m = LoadLibraryW(v); return m;        /* (an x86 DLL is refused there) */
@@ -222,6 +224,19 @@ EXP HRESULT WINAPI CreateStreamOnHGlobal(HGLOBAL g, BOOL del, IStream **o)
     m->refs = 1; m->del = del; m->size = g ? GlobalSize(g) : 0; m->g = g ? g : GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, 16); if (!m->g) { CoTaskMemFree(s); CoTaskMemFree(m); return E_OUTOFMEMORY; } InitializeCriticalSectionAndSpinCount(&m->cs, 0); s->v = &gv; s->refs = 1; s->m = m; s->pos = 0; *o = (IStream*)s; return S_OK;
 }
 EXP HRESULT WINAPI GetHGlobalFromStream(IStream *t, HGLOBAL *g) { if (!t || !g || (const void*)t->lpVtbl != &gv) return E_INVALIDARG; *g = ((GS*)t)->m->g; return S_OK; }
+/* the process's allocator as an object: CoTaskMemAlloc and so on */
+static HRESULT WINAPI ma_qi(IMalloc *t, REFIID i, void **o) { static const GUID im = { 2, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; if (!o) return E_POINTER; if (same(i, &iunk) || same(i, &im)) { *o = t; return S_OK; } *o = 0; return E_NOINTERFACE; }
+static ULONG WINAPI ma_add(IMalloc *t) { return 2; } static ULONG WINAPI ma_rel(IMalloc *t) { return 1; }
+static void *WINAPI ma_a(IMalloc *t, SIZE_T n) { return CoTaskMemAlloc(n); } static void *WINAPI ma_r(IMalloc *t, void *p, SIZE_T n) { return CoTaskMemRealloc(p, n); } static void WINAPI ma_f(IMalloc *t, void *p) { CoTaskMemFree(p); }
+static SIZE_T WINAPI ma_z(IMalloc *t, void *p) { return p ? HeapSize(GetProcessHeap(), 0, p) : (SIZE_T)-1; } static int WINAPI ma_d(IMalloc *t, void *p) { return p ? HeapValidate(GetProcessHeap(), 0, p) != 0 : -1; } static void WINAPI ma_m(IMalloc *t) { }
+static IMallocVtbl mav = { ma_qi, ma_add, ma_rel, ma_a, ma_r, ma_f, ma_z, ma_d, ma_m }; static IMalloc mao = { &mav };
+EXP HRESULT WINAPI CoGetMalloc(DWORD c, LPMALLOC *m) { if (!m) return E_INVALIDARG; *m = c == 1 ? &mao : 0; return c == 1 ? S_OK : E_INVALIDARG; }
+/* objects stay in their process: a lock is a reference */
+EXP HRESULT WINAPI CoLockObjectExternal(IUnknown *u, WINBOOL lock, WINBOOL last) { if (!u) return E_INVALIDARG; if (lock) u->lpVtbl->AddRef(u); else u->lpVtbl->Release(u); return S_OK; }
+static void *oa(const char *n) { HMODULE m = LoadLibraryA("OLEAUT32.DLL"); return m ? (void*)GetProcAddress(m, n) : 0; }
+EXP HRESULT WINAPI SetErrorInfo(ULONG r, IErrorInfo *e) { HRESULT (WINAPI *f)(ULONG, IErrorInfo*) = oa("SetErrorInfo"); return f ? f(r, e) : E_NOTIMPL; }
+EXP HRESULT WINAPI GetErrorInfo(ULONG r, IErrorInfo **e) { HRESULT (WINAPI *f)(ULONG, IErrorInfo**) = oa("GetErrorInfo"); return f ? f(r, e) : E_NOTIMPL; }
+EXP HRESULT WINAPI CreateErrorInfo(ICreateErrorInfo **e) { HRESULT (WINAPI *f)(ICreateErrorInfo**) = oa("CreateErrorInfo"); if (e) *e = 0; return f ? f(e) : E_NOTIMPL; }
 EXP HRESULT WINAPI ProgIDFromCLSID(REFCLSID c, LPOLESTR *s)
 {
     WCHAR k[80] = L"CLSID\\", v[200]; static const WCHAR t[] = L"\\ProgID"; HKEY h; DWORD n = sizeof v - 2, ty; int i; LONG r; if (!s || !c) return E_INVALIDARG; *s = 0; StringFromGUID2(c, k + 6, 40); for (i = 0; i < 8; i++) k[44 + i] = t[i];

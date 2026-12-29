@@ -97,11 +97,18 @@ static int holds490(HANDLE tok, const LUID *l)
     CloseHandle(q);
     return r;
 }
+/* REX64.EXE runs another program: that one is asked about, not REX64.EXE */
+static char g_prog490[MAX_PATH];
+#ifndef REXAPI
+#define REXAPI
+#endif
+REXAPI void WINAPI RexSetProgram(LPCSTR path) { if (!path) g_ans490 = 2; /* its driver host: nobody is asked, SeDebugPrivilege will do */ else if (lstrlenA(path) < MAX_PATH) lstrcpyA(g_prog490, path); }
 static int ask490(void)
 {
     char real[MAX_PATH], shown[MAX_PATH], t[MAX_PATH * 2 + 700]; const char *b, *p; int r, was;
     if (!GetModuleFileNameA(NULL, real, sizeof real)) return 2;
     if (!rex_GetModuleFileNameA(NULL, shown, sizeof shown)) lstrcpyA(shown, real);
+    if (g_prog490[0]) { lstrcpyA(real, g_prog490); lstrcpyA(shown, g_prog490); }
     for (p = real; *p; p++) if (!_strnicmp(p, "\\SHADOW\\", 8)) { lstrcpyA(real, shown); break; }      /* RetroExtender's copy of a program: the product's own file */
     was = drvr_get(real, NULL);
     if (was >= 0) { rexsh_trace("driver right: the user's earlier answer", real, (DWORD)was, 0); return was ? 1 : 2; }

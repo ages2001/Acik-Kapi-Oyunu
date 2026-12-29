@@ -58,7 +58,7 @@ static u32 big_piece(BIG *b, u64 a, int make)                   /* where this ad
 {
     u64 lo = b->lo + ((a - b->lo) & ~(MB - 1)); u32 h; int i;
     for (i = 0; i < r64_nwin; i++) if (r64_win[i].lo == lo) return r64_win[i].host + (u32)(a - lo);
-    if (!make) return 0; h = (u32)VirtualAlloc(0, (u32)MB, MEM_RESERVE, PAGE_NOACCESS); if (!h) return 0; if (!add_window(lo, (u32)MB, h)) { VirtualFree((void*)h, 0, MEM_RELEASE); return 0; } return h + (u32)(a - lo);
+    if (!make) return 0; h = (u32)r64_high((u32)MB, MEM_RESERVE, PAGE_NOACCESS); if (!h) return 0; if (!add_window(lo, (u32)MB, h)) { VirtualFree((void*)h, 0, MEM_RELEASE); return 0; } return h + (u32)(a - lo);
 }
 static u64 big_new(u64 a, u64 n)
 {
@@ -155,7 +155,7 @@ SYS(GlobalMemoryStatusEx)                                       /* 64 bytes in b
     typedef BOOL (WINAPI *G)(void*); G g = (G)k32("GlobalMemoryStatusEx"); u8 *d = PA(u8, 0); MEMORYSTATUS m;
     if (*(u32*)d != 64) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
     if (g) { RET(g(d)); return; }
-    m.dwLength = sizeof m; GlobalMemoryStatus(&m); *(u32*)(d + 4) = m.dwMemoryLoad; *(u64*)(d + 8) = m.dwTotalPhys; *(u64*)(d + 16) = m.dwAvailPhys; *(u64*)(d + 24) = m.dwTotalPageFile; *(u64*)(d + 32) = m.dwAvailPageFile; *(u64*)(d + 40) = m.dwTotalVirtual; *(u64*)(d + 48) = m.dwAvailVirtual; *(u64*)(d + 56) = 0; RET(1);
+    m.dwLength = sizeof m; GlobalMemoryStatus(&m); if (!m.dwMemoryLoad && m.dwTotalPhys >= 100 && m.dwAvailPhys <= m.dwTotalPhys) m.dwMemoryLoad = (m.dwTotalPhys - m.dwAvailPhys) / (m.dwTotalPhys / 100); *(u32*)(d + 4) = m.dwMemoryLoad; *(u64*)(d + 8) = m.dwTotalPhys; *(u64*)(d + 16) = m.dwAvailPhys; *(u64*)(d + 24) = m.dwTotalPageFile; *(u64*)(d + 32) = m.dwAvailPageFile; *(u64*)(d + 40) = m.dwTotalVirtual; *(u64*)(d + 48) = m.dwAvailVirtual; *(u64*)(d + 56) = 0; RET(1);
 }
 static void sysinfo(CPU *c)
 {
@@ -214,10 +214,22 @@ SYS(CreateIoCompletionPort)
     if (h != 0xffffffffu) { ov_lock(); ports = 1; if ((h >> 2) < 65536) port_of[h >> 7] |= 1u << ((h >> 2) & 31); LeaveCriticalSection(&ov_cs); } r = f((HANDLE)h, (HANDLE)A32(1), pkey(ARG(c, 2)), (u32)ARG(c, 3)); if (!r) LE(GetLastError()); RET((u32)r);
 }
 SYS(PostQueuedCompletionStatus) { BOOL (WINAPI *f)(HANDLE, DWORD, u32, void*) = k32("PostQueuedCompletionStatus"); BOOL r; if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } r = f((HANDLE)A32(0), (u32)ARG(c, 1), pkey(ARG(c, 2)), PA(void, 3)); if (!r) LE(GetLastError()); RET(r); }
+/* Windows without completion ports of its own (NT 3.1; Windows 9x, whose overlapped operations are missing too): the ports are REXSHIM's, and
+ * so are the functions which put an operation on them.  The system's own would do the work and nobody would hear of it. */
+HMODULE r64_shim(void);
+void *r64_io(const char *n, void *own)
+{
+    static int ours = -1; void *p; if (ours < 0) ours = (GetVersion() >> 31) || !own_proc(GetModuleHandleA("KERNEL32.DLL"), "CreateIoCompletionPort");
+    p = ours && r64_shim() ? (void*)GetProcAddress(r64_shim(), n) : 0; return p ? p : own;
+}
+#define VIA(n) static __typeof__(n) *f; if (!f) f = r64_io(#n, n)
 #define IO(call) do { OVERLAPPED *ov; DWORD e; BOOL r; SetLastError(TEB64(thr_cur(), 0x68, u32)); ov = ov_begin(ovarg, A32(0)); r = (call); e = GetLastError(); ov_end(ov, r); LE(e); RET(r); } while (0)
-SYS(ReadFile)  { u64 ovarg = ARG(c, 4); if (dev_rw(c, 0)) return; IO(ReadFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
-SYS(WriteFile) { u64 ovarg = ARG(c, 4); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(WriteFile((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), PA(DWORD, 3), ov)); }
-SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(DeviceIoControl((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), PA(DWORD, 6), ov)); }
+/* the number of bytes: a program may leave it out when it gives an OVERLAPPED; KERNEL32 of NT 3.1 writes a 0 there first, without looking */
+static DWORD no_count;
+#define CNT(i) (A32(i) ? PA(DWORD, i) : ovarg ? &no_count : 0)
+SYS(ReadFile)  { u64 ovarg = ARG(c, 4); VIA(ReadFile); if (dev_rw(c, 0)) return; IO(f((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), CNT(3), ov)); if (r64_trace > 1) trace("ReadFile(%x, %d) = %d", A32(0), (u32)ARG(c, 2), (u32)c->r[RAX]); }
+SYS(WriteFile) { u64 ovarg = ARG(c, 4); VIA(WriteFile); if (dev_rw(c, 1)) return; if (r64_trace > 1) trace("WriteFile(%x, %d)", A32(0), (u32)ARG(c, 2)); IO(f((HANDLE)A32(0), PA(void, 1), (u32)ARG(c, 2), CNT(3), ov)); }
+SYS(DeviceIoControl) { u64 ovarg = ARG(c, 7); VIA(DeviceIoControl); if (dev_ioctl(c) || pass_ioctl(c)) return; IO(f((HANDLE)A32(0), (u32)ARG(c, 1), PA(void, 2), (u32)ARG(c, 3), PA(void, 4), (u32)ARG(c, 5), CNT(6), ov)); }
 SYS(ReadDirectoryChangesW)
 {
     u64 ovarg = ARG(c, 6); static BOOL (WINAPI *p)(HANDLE, void*, DWORD, BOOL, DWORD, DWORD*, OVERLAPPED*, void*); if (!p) p = k32("ReadDirectoryChangesW"); if (!p || ARG(c, 7)) { if (p) trace("ReadDirectoryChangesW with a function at its end: refused"); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
@@ -225,13 +237,13 @@ SYS(ReadDirectoryChangesW)
 }
 SYS(LockFileEx) { u64 ovarg = ARG(c, 5); typedef BOOL (WINAPI *P)(HANDLE, DWORD, DWORD, DWORD, DWORD, OVERLAPPED*); P p = (P)k32("LockFileEx"); if (!p) { u8 *o = PA(u8, 5); BOOL r = LockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 3), (u32)ARG(c, 4)); LE(GetLastError()); RET(r); return; } IO(p((HANDLE)A32(0), (u32)ARG(c, 1), 0, (u32)ARG(c, 3), (u32)ARG(c, 4), ov)); }
 SYS(UnlockFileEx) { u64 ovarg = ARG(c, 4); u8 *o = PA(u8, 4); BOOL r = UnlockFile((HANDLE)A32(0), *(u32*)(o + 16), *(u32*)(o + 20), (u32)ARG(c, 2), (u32)ARG(c, 3)); (void)ovarg; LE(GetLastError()); RET(r); }
-SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); IO(ConnectNamedPipe((HANDLE)A32(0), ov)); }
+SYS(ConnectNamedPipe) { u64 ovarg = ARG(c, 1); VIA(ConnectNamedPipe); IO(f((HANDLE)A32(0), ov)); }
 SYS(GetOverlappedResult)
 {
-    u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e;
+    u64 at = ARG(c, 1); u8 *p = PA(u8, 1); OV *o; BOOL r; DWORD n = 0, e; VIA(GetOverlappedResult);
     ov_lock(); for (o = ovs; o && !(o->busy && o->at == at); o = o->next) ; LeaveCriticalSection(&ov_cs);
     if (!o) { u32 st = *(u32*)p; if (PA(u32, 2)) *PA(u32, 2) = *(u32*)(p + 8); if (st == 0x103) { LE(ERROR_IO_INCOMPLETE); RET(0); } else if ((s32)st < 0) { LE(st == 0xC0000011u ? ERROR_HANDLE_EOF : ERROR_GEN_FAILURE); RET(0); } else RET(1); return; }
-    r = GetOverlappedResult((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
+    r = f((HANDLE)A32(0), &o->o, &n, (u32)ARG(c, 3)); e = GetLastError(); if (r || e != ERROR_IO_INCOMPLETE) { ov_lock(); if (o->at == at) ov_out(o); LeaveCriticalSection(&ov_cs); }
     if (PA(u32, 2)) *PA(u32, 2) = n; LE(e); RET(r);
 }
 SYS(GetQueuedCompletionStatus)
@@ -298,6 +310,7 @@ SYS(RexTrace) { trace("%s %I", PA(char, 0), ARG(c, 1)); RET(0); }
 static u32 fmsg(CPU *c, int wide)
 {
     u32 fl = (u32)ARG(c, 0), a[24], i, n = 0; u64 *v = PA(u64, 6); u64 src = ARG(c, 1);
+    if (!ARG(c, 4)) { LE(fl & FORMAT_MESSAGE_ALLOCATE_BUFFER ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_PARAMETER); return 0; }        /* (as Windows: VLC's Qt asks like that) */
     if (v && !(fl & FORMAT_MESSAGE_IGNORE_INSERTS)) { if (!(fl & FORMAT_MESSAGE_ARGUMENT_ARRAY)) v = (u64*)h32(*v); for (i = 0; i < 24 && !IsBadReadPtr(v + i, 8); i++) { a[i] = h32(v[i]); n = i + 1; } for (; i < 24; i++) a[i] = 0; }
     fl = n ? fl | FORMAT_MESSAGE_ARGUMENT_ARRAY : fl; SetLastError(0);
     { void *s = (void*)(fl & FORMAT_MESSAGE_FROM_HMODULE ? mod_h32(src) : h32(src)); DWORD tmp = 0; void *out = fl & FORMAT_MESSAGE_ALLOCATE_BUFFER ? (void*)&tmp : PA(void, 4); u32 r;
@@ -411,7 +424,7 @@ SYS(RexVarChange)
 }
 
 /* sizes of memory: { cb, faults, 8 sizes [, private] } */
-extern HMODULE r64_shim(void);
+
 static void pmem(CPU *c)
 {
     u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
@@ -453,3 +466,27 @@ SYS(timeSetEvent)                                               /* (delay, exact
     static u32 (WINAPI *f)(u32, u32, u32, u32, u32); u32 k = (u32)ARG(c, 4); if (!f) f = (void*)GetProcAddress(LoadLibraryA("WINMM.DLL"), "timeSetEvent"); if (!f) { RET(0); return; }
     RET(f((u32)ARG(c, 0), (u32)ARG(c, 1), k & 0x30 ? A32(2) : cb_make(ARG(c, 2), 5), A32(3), k));
 }
+
+/* A view of an x64 program file as an image (SEC_IMAGE; Notepad++ looks at its plug-ins so): the kernels before Windows XP refuse the file, 2000 with error 193 too.
+   A section of its own then, with the parts of the file where the header puts them */
+static HANDLE image64(HANDLE f)
+{
+    u8 hd[0x1000], *o, *s, *d; u32 pe, n, i, size, hs, at = SetFilePointer(f, 0, 0, FILE_CURRENT); DWORD k = 0; HANDLE m = 0; int ok; xset(hd, 0, sizeof hd); SetFilePointer(f, 0, 0, FILE_BEGIN);
+    ok = ReadFile(f, hd, sizeof hd, &k, 0) && k >= 0x200 && *(u16*)hd == 0x5A4D && (pe = *(u32*)(hd + 0x3C)) <= 0xC00 && *(u32*)(hd + pe) == 0x4550 && *(u16*)(hd + pe + 4) == 0x8664;
+    if (ok) {
+        o = hd + pe + 24; size = *(u32*)(o + 56); hs = *(u32*)(o + 60); n = *(u16*)(hd + pe + 6); s = o + *(u16*)(hd + pe + 20);
+        if (size && size < 0x40000000 && hs <= size && (u32)(s - hd) + 40 * n <= sizeof hd && (m = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, size, 0)) != 0) {
+            d = MapViewOfFile(m, FILE_MAP_WRITE, 0, 0, 0); ok = d != 0; if (d) { SetFilePointer(f, 0, 0, FILE_BEGIN); ok = ReadFile(f, d, hs, &k, 0) && k == hs;
+                for (i = 0; ok && i < n; i++, s += 40) { u32 v = *(u32*)(s + 8), r = *(u32*)(s + 16), va = *(u32*)(s + 12), fo = *(u32*)(s + 20); if (!v) v = r; if (va >= size || v > size - va) { ok = 0; break; } if (r > v) r = v; if (r && fo) { SetFilePointer(f, fo, 0, FILE_BEGIN); ok = ReadFile(f, d + va, r, &k, 0) && k == r; } }
+                UnmapViewOfFile(d); }
+            if (!ok) { CloseHandle(m); m = 0; } } }
+    SetFilePointer(f, at, 0, FILE_BEGIN); return m;
+}
+static void mapping(CPU *c, API *a)
+{
+    u32 pr = (u32)ARG(c, 2); HANDLE f = (HANDLE)A32(0), h; if (!a->dll) { int i; for (i = 0; r64_dlls[i]; i++) if (!xicmp(r64_dlls[i], "KERNEL32.DLL")) break; a->dll = i; }
+    generic(c, a); if (c->r[RAX] || !(pr & 0x1000000) || TEB64(thr_cur(), 0x68, u32) != ERROR_BAD_EXE_FORMAT || f == INVALID_HANDLE_VALUE) return;
+    if ((h = image64(f)) != 0) { trace("CreateFileMapping: an x64 image, by its parts"); LE(0); RET((u32)h); }
+}
+SYS(CreateFileMappingA) { static API a = { "CreateFileMappingA", "l{<SA}lllp" }; mapping(c, &a); }
+SYS(CreateFileMappingW) { static API a = { "CreateFileMappingW", "l{<SA}lllp" }; mapping(c, &a); }

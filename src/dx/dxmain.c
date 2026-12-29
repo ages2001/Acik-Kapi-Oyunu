@@ -54,7 +54,11 @@ int rx_has_sse2(void)
     return n;
 }
 #else
+#ifdef _WIN64
+int rx_has_sse2(void) { return 1; }
+#else
 int rx_has_sse2(void) { return 0; }
+#endif
 #endif
 
 /* REX_TRACE=<file>: lines beside REXCORE's */

@@ -1,0 +1,6 @@
+; DINPUT.DLL for x64 programs: RetroExtender's own DirectX (src/dx) as 64-bit code, SYSTEM64\REXDX.DLL
+DirectInputCreateA =REXDX.DirectInputCreateA
+DirectInputCreateW =REXDX.DirectInputCreateW
+DirectInputCreateEx =REXDX.DirectInputCreateEx
+DllGetClassObject =REXDX.DllGetClassObject
+DllCanUnloadNow =REXDX.DllCanUnloadNow

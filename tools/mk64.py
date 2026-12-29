@@ -15,7 +15,7 @@ DLLS = [('NTDLL', 'NTDLL.DLL', 0x10000000), ('KERNEL32', 'KERNEL32.DLL', 0x10200
         ('CRYPT32', 'CRYPT32.DLL', 0x10B00000), ('WINTRUST', 'WINTRUST.DLL', 0x10B40000), ('SENSAPI', 'SENSAPI.DLL', 0x10B60000), ('WININET', 'WININET.DLL', 0x10B80000), ('UXTHEME', 'UXTHEME.DLL', 0x10BC0000), ('DWMAPI', 'DWMAPI.DLL', 0x10BE0000), ('DBGHELP', 'DBGHELP.DLL', 0x10C00000),
         ('WINSPOOL', 'WINSPOOL.DLL', 0x10C40000), ('IPHLPAPI', 'IPHLPAPI.DLL', 0x10C80000), ('OLEACC', 'OLEACC.DLL', 0x10CC0000), ('SETUPAPI', 'SETUPAPI.DLL', 0x10D00000), ('MPR', 'MPR.DLL', 0x10D80000), ('GDIPLUS', 'GDIPLUS.DLL', 0x10DC0000), ('OLEDLG', 'OLEDLG.DLL', 0x10E40000), ('TDH', 'TDH.DLL', 0x10E80000), ('HHCTRL', 'HHCTRL.OCX', 0x10EC0000),
         ('RPCRT4', 'RPCRT4.DLL', 0x10F00000), ('PROPSYS', 'PROPSYS.DLL', 0x10F10000), ('BCRYPT', 'BCRYPT.DLL', 0x10F20000), ('BCRYPTPR', 'BCRYPTPR.DLL', 0x10F30000), ('WSOCK32', 'WSOCK32.DLL', 0x10F40000), ('KTMW32', 'KTMW32.DLL', 0x10F50000), ('WINCODEC', 'WINCODEC.DLL', 0x10F60000), ('UIAUTCOR', 'UIAUTCOR.DLL', 0x10F70000), ('CFGMGR32', 'CFGMGR32.DLL', 0x10F80000), ('USERENV', 'USERENV.DLL', 0x10F90000), ('WTSAPI32', 'WTSAPI32.DLL', 0x10FA0000), ('SECUR32', 'SECUR32.DLL', 0x10FB0000), ('DNSAPI', 'DNSAPI.DLL', 0x10FC0000), ('AVRT', 'AVRT.DLL', 0x10FD0000), ('DHCPCSVC', 'DHCPCSVC.DLL', 0x10FE0000), ('HID', 'HID.DLL', 0x10FF0000),
-        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000), ('DXGI', 'DXGI.DLL', 0x11140000), ('D3D11', 'D3D11.DLL', 0x11150000), ('D3D9', 'D3D9.DLL', 0x11160000), ('WINHTTP', 'WINHTTP.DLL', 0x11170000), ('CRYPTUI', 'CRYPTUI.DLL', 0x11180000), ('CRYPTNET', 'CRYPTNET.DLL', 0x11190000), ('IMAGEHLP', 'IMAGEHLP.DLL', 0x111A0000), ('POWRPROF', 'POWRPROF.DLL', 0x111B0000)]
+        ('NETAPI32', 'NETAPI32.DLL', 0x11100000), ('NCRYPT', 'NCRYPT.DLL', 0x11110000), ('CREDUI', 'CREDUI.DLL', 0x11120000), ('URLMON', 'URLMON.DLL', 0x11130000), ('DXGI', 'DXGI.DLL', 0x11140000), ('D3D11', 'D3D11.DLL', 0x11150000), ('D3D9', 'D3D9.DLL', 0x11160000), ('WINHTTP', 'WINHTTP.DLL', 0x11170000), ('CRYPTUI', 'CRYPTUI.DLL', 0x11180000), ('CRYPTNET', 'CRYPTNET.DLL', 0x11190000), ('IMAGEHLP', 'IMAGEHLP.DLL', 0x111A0000), ('POWRPROF', 'POWRPROF.DLL', 0x111B0000), ('DSOUND', 'DSOUND.DLL', 0x111C0000), ('DDRAW', 'DDRAW.DLL', 0x111D0000), ('D3D8', 'D3D8.DLL', 0x111E0000), ('DINPUT', 'DINPUT.DLL', 0x111F0000), ('DINPUT8', 'DINPUT8.DLL', 0x11200000), ('USP10', 'USP10.DLL', 0x11300000)]
 OWN = {'OLEAUT32', 'OLE32'}                      # only what is written here: their structures differ, a call into the 32-bit DLL would be wrong
 FWD = {}
 for n in ('EnterCriticalSection LeaveCriticalSection TryEnterCriticalSection InitializeCriticalSection DeleteCriticalSection SetCriticalSectionSpinCount InitializeSRWLock AcquireSRWLockExclusive AcquireSRWLockShared '
@@ -113,6 +113,11 @@ def main():
         lib = [] if d == 'NTDLL' else [OUT + '/libNTDLL.a'] if d == 'KERNEL32' else [OUT + '/libKERNEL32.a', OUT + '/libNTDLL.a']
         subprocess.run([CC, '-shared', '-nostdlib', '-s', '-Wl,--image-base,0x%x' % b, '-Wl,-e,DllMain', '-Wl,--disable-auto-import', '-Wl,--kill-at', '-o', '%s/%s' % (OUT, f), '%s/%s.o' % (OUT, d), '%s/%s_t.o' % (OUT, d), '%s/%s.def' % (OUT, d)] + lib, check=True)
         subprocess.run(['x86_64-w64-mingw32-dlltool', '-d', '%s/%s.def' % (OUT, d), '-l', '%s/lib%s.a' % (OUT, d)], check=True)
+    # KERNELBASE.DLL and the API sets of the kernel: a DLL of its own that leads to KERNEL32 - programs ask both for WaitOnAddress and draw
+    # conclusions from it that KERNEL32 has none (r64ldr.c: only_base)
+    k = [l.split('"')[1] for l in open(OUT + '/KERNEL32.def') if l.startswith('"')]
+    open(OUT + '/KERNELBS.def', 'w').write('LIBRARY "KERNELBS.DLL"\nEXPORTS\n' + ''.join('"%s"=KERNEL32.%s\n' % (n, n) for n in k if not n.startswith('Rex')))
+    subprocess.run([CC, '-shared', '-nostdlib', '-s', '-Wl,--image-base,0x11210000', '-Wl,-e,DllMain', '-Wl,--kill-at', '-o', OUT + '/KERNELBS.DLL', OUT + '/VERSION.o', OUT + '/KERNELBS.def', OUT + '/libKERNEL32.a', OUT + '/libNTDLL.a'], check=True)
     # the tables of the EXE
     t = ['/* made by tools/mk64.py */', '#include "r64.h"', 'const u32 r64_build = %du;' % build, 'const char *const r64_dlls[] = { %s, 0 };' % ', '.join('"%s"' % f for d, f, b in DLLS), 'API r64_api[] = {']
     ret = {}; cur = None                                        # how a function says no: api/ret.txt (tools/x64vm/mkret.py)
@@ -120,7 +125,12 @@ def main():
         l = l.split(';')[0].split()
         if l and l[0][0] == '[': cur = l[0][1:-1]
         elif l: ret[cur, l[0]] = l[1]
-    for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d, %s },' % (n, sig, 'sys_' + n if n in sysf else '0', dn, "'%s'" % ret[DLLS[dn][0], n] if (DLLS[dn][0], n) in ret else '0'))
+    num = set(); cur = None                                     # functions whose result is a number or a handle: api/num.txt (mkret.py too)
+    for l in open(S + '/api/num.txt'):
+        l = l.split(';')[0].strip()
+        if l[:1] == '[': cur = l[1:-1]
+        elif l: num.add((cur, l))
+    for n, sig, dn in tab: t.append('  { "%s", "%s", %s, 0, %d, %s, %d },' % (n, sig, 'sys_' + n if n in sysf else '0', dn, "'%s'" % ret[DLLS[dn][0], n] if (DLLS[dn][0], n) in ret else '0', (DLLS[dn][0], n) in num))
     t += ['};', 'const int r64_napi = %d;' % len(tab)]; open(OUT + '/r64tab.c', 'w').write('\n'.join(t) + '\n')
     open(OUT + '/r64str.h', 'w').write('static const struct { const char *n, *f; } r64_str[] = {\n%s  { 0, 0 } };\n' % ''.join('  { "%s", "%s" },\n' % x for x in sorted(strs.items())))
     open(OUT + '/r64sysd.h', 'w').write(''.join('void sys_%s(CPU *c);\n' % n for n in sorted(sysf)) + ''.join('#define N_%s %d\n' % (n, idx[n]) for n in sorted(sysf) if n in idx and n.startswith('Rex')))
