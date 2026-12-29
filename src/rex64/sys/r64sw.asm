@@ -77,7 +77,10 @@ MEFER   equ 0C0000080h
         dd enter, nmi32k, nmi32p, nmi64p, isr, codeend       ; read by r64sys.c
 
 ; void __cdecl enter(void)
-enter:  pushad
+enter:  pop eax                 ; the near return becomes a far one: the way back ends with CS = 08h, and flat code has another selector under Windows 9x (28h)
+        push cs
+        push eax
+        pushad
         pushfd
         call .a
 .a:     pop ebx
@@ -301,15 +304,15 @@ isr: cmp byte [rsp], 2
         lgdt [ebx+hGDT]
         mov ss, [ebx+hSS]
         mov esp, [ebx+hESP]
-        mov ds, [ebx+hDS]
-        mov es, [ebx+hES]
-        mov fs, [ebx+hFS]
-        mov gs, [ebx+hGS]
         mov eax, [ebx+hGDT+2]
         movzx ecx, word [ebx+hTR]
         and byte [eax+ecx+5], 0FDh      ; Windows' TSS: not busy, or LTR refuses it
         ltr cx
         lldt [ebx+hLDT]
+        mov ds, [ebx+hDS]       ; (after the LDT: Windows 9x has selectors of it here)
+        mov es, [ebx+hES]
+        mov fs, [ebx+hFS]
+        mov gs, [ebx+hGS]
         cmp dword [ebx+hasSEP], 0
         je .g
         mov eax, [ebx+hSEP]
@@ -328,7 +331,7 @@ isr: cmp byte [rsp], 2
         lidt [ebx+hIDT]         ; last of all: every register is Windows' own again
         popfd
         popad
-        ret
+        retf
 
 ; an NMI on the way, 32-bit: remembered
 nmi32k:
