@@ -585,7 +585,7 @@ int wrt_default(WO *o, const char *key, const WT *t, void *out)
         { "Width", -1 }, { "Height", -1 }, { "MaxWidth", -2 }, { "MaxHeight", -2 }, { "Opacity", 1 }, { "HorizontalAlignment", 3 }, { "VerticalAlignment", 3 }, { "IsHitTestVisible", 1 }, { "IsTapEnabled", 1 }, { "IsDoubleTapEnabled", 1 }, { "IsRightTapEnabled", 1 }, { "IsHoldingEnabled", 1 },
         { "IsEnabled", 1 }, { "IsTabStop", 1 }, { "TabIndex", 2147483647.0 }, { "FontSize", 14 }, { "FontWeight", 400 }, { "UseLayoutRounding", 1 }, { "HorizontalContentAlignment", 1 }, { "VerticalContentAlignment", 1 }, { "ComputedVerticalScrollBarVisibility", 1 }, { "ComputedHorizontalScrollBarVisibility", 1 }, { "CompositionScaleX", 1 }, { "CompositionScaleY", 1 }, { "RowSpan", 1 }, { "ColumnSpan", 1 }, { "Stretch", 2, WUC "Image" }, { "Stretch", 2, WUC "Viewbox" },
         { "StrokeThickness", 1 }, { "TextWrapping", 1 }, { "TextAlignment", 1 }, { "Maximum", 100, WUC "Slider" }, { "Maximum", 100, WUC "ProgressBar" }, { "Maximum", 1 }, { "LargeChange", 1 }, { "SmallChange", 0.1 }, { "ZoomFactor", 1 }, { "MaxZoomFactor", 10 }, { "MinZoomFactor", 0.1 }, { "SelectedIndex", -3 }, { "CacheSize", 10 },
-        { "ScaleX", 1 }, { "ScaleY", 1 }, { "SpeedRatio", 1 }, { "StretchDirection", 2 }, { "IsActive", 0 }, { "Volume", 1 }, { "AutoPlay", 1 } };
+        { "ScaleX", 1 }, { "ScaleY", 1 }, { "SpeedRatio", 1 }, { "IsPrimaryButtonEnabled", 1 }, { "IsSecondaryButtonEnabled", 1 }, { "StretchDirection", 2 }, { "IsActive", 0 }, { "Volume", 1 }, { "AutoPlay", 1 } };
     int i; double d = 0; float f;
     if (t->code == 'e' && !strcmp(key, "ActualTheme")) return *(int *)out = xa_dark ? 2 : 1, 1; if (t->code == 'e' && o == g_app && !strcmp(key, "RequestedTheme")) return *(int *)out = xa_dark, 1;
     if (!o->c || strncmp(NM(o->c->name), WUX, 15)) return 0;
@@ -801,7 +801,7 @@ static WO *generic(WO *o)                                    /* the style a libr
     if (G[i].d && (p = xa_look(G[i].d, key)) != NULL) { r = wo_inner(p); RELEASE(p); } return r;
 }
 static void usual(WO *o)                                     /* what a control looks like when nobody says anything (defaults.xaml) */
-{ const MCL *c; WO *s; if (!wo_is(o, WUC "Control")) return; if (o->outer && (s = generic(o)) != NULL) dress(o, s, 0); for (c = o->c; c; c = c->base == 0xFFFF ? NULL : wm_cl + c->base) if ((s = xr_default(NM(c->name))) != NULL) { dress(o, s, 0); return; } }
+{ const MCL *c; WO *s; if (!wo_is(o, WUC "Control")) return; if (o->outer && (s = generic(o)) != NULL) { dress(o, s, 0); if (wo_is(o, WUC "Primitives.ButtonBase")) return; } for (c = o->c; c; c = c->base == 0xFFFF ? NULL : wm_cl + c->base) if ((s = xr_default(NM(c->name))) != NULL) { dress(o, s, 0); return; } }
 void xa_redress(XE *e)                                       /* what the old one has set goes */
 {
     WO *o = e->o; WP *p; for (;;) { wrt_lock(); for (p = o->p; p && p->src != 1; p = p->next) ; wrt_unlock(); if (!p) break; unput(o, p->key); }

@@ -1,6 +1,6 @@
 RetroExtender (REX) 1.0 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-29, 14:50.  1.0 is not released yet; this is the state
+State of: 2026-12-29, 18:20.  1.0 is not released yet; this is the state
 of the work.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
@@ -48,6 +48,14 @@ Windows 95, 98
   * Firefox 13 with its texts.
 Windows 2000, XP
   * Firefox 162 x64 on 2000 with four processes, a local page, its sandbox off.
+    (With its sandbox on it shows HTTPS pages in our work tree; that is NOT
+    in this package yet.)
+  * Firefox 115.47 ESR on 2000 with Mozilla's own set-up, sandbox off: a page
+    over HTTPS, Settings, Add-ons, new tabs. Before, "Your tab just crashed"
+    when a new process of it took longer than ten seconds to start (probably
+    a tester's "cannot load URLs and Settings").
+  * Office 2007 on 2000 SP4: set up, Word started and typed in, in our work
+    tree; NOT in this package yet.
   * Java 8 (8u513) with its set-up on 2000, also its removal.
   * Steam's client on XP: set-up, update, start; not its login page.
   * GoldWave 5.70 on 2000.
@@ -83,7 +91,10 @@ Everywhere
   * NT 3.1: Notepad of Windows 11 (Store package 11.2204): its window with
     title bar, menus, settings, typing, saving, opening, light and dark
     theme. Calculator of Windows 11 (11.2607): Standard (a calculation, the
-    history), Scientific, menu, settings, both themes. Chrome 159: installed
+    history), Scientific, menu, settings, both themes. Notepad asks whether
+    to save, with all three buttons. Clock of Windows 11 (11.2610): its pages
+    Focus, Timer, Alarm, Stopwatch and World clock open; faults: see C.
+    Direct2D 1.1 (device context), own test 20 of 20. Chrome 159: installed
     (see "Known faults"), a page over HTTPS. .NET 10.0.16 and
     RetroBar 1.21.32 (a taskbar; its Start button has no menu to open).
   * 98: x64 programs (7-Zip File Manager, Notepad++) by the interpreter, set
@@ -206,8 +217,7 @@ C. KNOWN FAULTS
     tries, until Windows was restarted. Cause not known. Restart Windows
     after an update.
   * NT 3.1: HWMonitor's small pictures are black squares on a display with 16
-    bits; AOMEI Partition Assistant lists the disks, but its main window is
-    not completely painted. Converting NTFS to FAT32 was not tried yet.
+    bits.
   * 95 and 98: Firefox's ground around its first page is black in 16
     colours; Firefox 115's New Tab page is empty on 98.
   * The first test package (29 December, 02:50) left files behind when it
@@ -231,11 +241,18 @@ C. KNOWN FAULTS
     while a button is held, as in all of its programs; pop-up menus follow it.
   * NT 3.1, AOMEI Partition Assistant's NTFS to FAT32 converter: DO NOT USE
     IT ON REAL DATA. It said "completed successfully", the volume was empty.
+    Its writes all arrive; the old NTFS format 1.1 of NT 3.1 is suspected.
+  * NT 3.1, AOMEI Partition Assistant itself: DO NOT OPEN IT ON A MACHINE
+    WHOSE DATA YOU NEED. While it ran, the disk stood still twice in our
+    tests, and after switching off a folder of C: was damaged. Cause open.
+  * NT 3.1, Clock of Windows 11: the digits of the timers and of the
+    stopwatch and the list of World clock are missing; two texts of the
+    Focus page lie on each other.
   * NT 3.1, Chrome 159: its set-up takes longer than the updater's limit of
     15 minutes in our test machine (error 0x80040904), the rest goes on and
     ends well; a page can stay white for minutes while Chrome is in front;
     Enter in the address bar opens nothing, a click on the suggestion does.
-  * Firefox 162 x64 on 2000 opens no pages with its sandbox on.
+  * Firefox 162 x64 on 2000 opens no pages with its sandbox on (see A).
   * Calculator of Windows 11 on NT 3.1: Graphing shows no graph.
   * CrystalDiskMark on NT 3.1: the frame of its comment field is incomplete.
   * NT 3.1: Inside Out USB 4.10 over 4.06 asks for a restart; no USB keyboard before
@@ -289,8 +306,12 @@ Not seen working yet
   * Unity, Unigine, Unreal, GameMaker, 3DMark, Flash with the wished games,
     Shockwave; Qt 1 to 6 as programs of their own.
   * Office 2007 SP3, the last Office with 32-bit set-up; Acrobat, Foxit.
-  * A Store client of our own (REXSTORE); Notepad of Windows 11 beyond its
-    window.
+  * A Store client of our own (REXSTORE); more Store programs.
+  * Office 2010 and the newest Office; download managers (Internet Download
+    Manager, Free Download Manager and others); playing media in browsers
+    with their sandbox on.
+  * The Explorers of Windows 98, 2000, XP, Vista, 7, 8.x, 10 and 11 as shell
+    of older systems, with their themes.
   * .NET 4.8 on systems other than NT 3.1; lists with groups of the newest
     common controls.
   * Vulkan; use of a display driver's own OpenGL (GPUWIN) by today's

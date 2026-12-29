@@ -18,7 +18,7 @@
 #define WUX "Windows.UI.Xaml."
 #define WUH "Windows.UI.Xaml.Hosting."
 #define NPOP 16
-typedef struct { XE *pop; HWND h; HDC mem; HBITMAP bm, old; int bw, bh, x, y; } PW;         /* x, y: its corner in the island's coordinates */
+typedef struct { XE *pop; HWND h; HDC mem; HBITMAP bm, old; int bw, bh, x, y; HBITMAP back; HWND was; } PW;         /* back: a dialog: what was on the screen there; was: who had the keyboard before it; x, y: its corner in the island's coordinates */
 typedef struct ISLE { struct ISLE *next; CVIEW *v; XW *w; WO *src; HWND parent; PW p[NPOP]; } ISLE;
 static ISLE *g_isle; static HHOOK g_hook; static int g_nopen;
 static ISLE *isle_of(XW *w) { ISLE *i; for (i = g_isle; i && i->w != w; i = i->next) ; return i; }
@@ -40,11 +40,12 @@ static LRESULT CALLBACK pproc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_PAINT: {
         PAINTSTRUCT s; HDC dc = BeginPaint(h, &s), d; RECT r; GetClientRect(h, &r);
         if (!p->bm || p->bw != r.right || p->bh != r.bottom) { if (p->mem) { SelectObject(p->mem, p->old); DeleteObject(p->bm); DeleteDC(p->mem); } d = GetDC(h); p->mem = CreateCompatibleDC(d); p->bm = CreateCompatibleBitmap(d, r.right, r.bottom); ReleaseDC(h, d); p->old = SelectObject(p->mem, p->bm); p->bw = r.right; p->bh = r.bottom; }
-        xw_paint_popup(i->w, p->pop, p->mem, &r, p->x, p->y); BitBlt(dc, 0, 0, r.right, r.bottom, p->mem, 0, 0, SRCCOPY); EndPaint(h, &s); return 0; }
+        if (p->back) { HDC b = CreateCompatibleDC(dc); HGDIOBJ o = SelectObject(b, p->back); BitBlt(p->mem, 0, 0, r.right, r.bottom, b, 0, 0, SRCCOPY); SelectObject(b, o); DeleteDC(b); }
+        xw_paint_popup(i->w, p->pop, p->mem, &r, p->x, p->y, p->back != NULL); BitBlt(dc, 0, 0, r.right, r.bottom, p->mem, 0, 0, SRCCOPY); EndPaint(h, &s); return 0; }
     }
     return DefWindowProcA(h, m, w, l);
 }
-static void pw_end(PW *p) { HWND h = p->h; if (p->mem) { SelectObject(p->mem, p->old); DeleteObject(p->bm); DeleteDC(p->mem); } memset(p, 0, sizeof *p); if (h) DestroyWindow(h); }
+static void pw_end(PW *p) { HWND h = p->h; if (p->mem) { SelectObject(p->mem, p->old); DeleteObject(p->bm); DeleteDC(p->mem); } if (p->back) { DeleteObject(p->back); if (IsWindow(p->was)) SetFocus(p->was); } memset(p, 0, sizeof *p); if (h) DestroyWindow(h); }
 /* a click anywhere else closes what goes by it; so does the window losing its place */
 static LRESULT CALLBACK mouse(int code, WPARAM w, LPARAM l)
 {
@@ -53,14 +54,28 @@ static LRESULT CALLBACK mouse(int code, WPARAM w, LPARAM l)
     }
     return CallNextHookEx(g_hook, code, w, l);
 }
+/* the islands themselves may be about to be painted, and stand empty on the screen: their last picture, where nothing lies over them */
+static void last(HDC dc, int left, int top, HWND main)
+{
+    ISLE *i; HWND s; RECT r; int n, k = 0; for (i = g_isle; i; i = i->next) if (i->w->mem && i->v->h != main && IsWindowVisible(i->v->h) && GetParent(i->v->h) == GetParent(main)) k++;          /* (one that was made only for the dialog, over the others, has nothing to show) */
+    for (i = g_isle; i; i = i->next) if ((!k || i->v->h != main) && i->w->mem && IsWindowVisible(i->v->h) && (i->v->h == main || GetParent(i->v->h) == GetParent(main))) {
+        GetWindowRect(i->v->h, &r); n = SaveDC(dc); IntersectClipRect(dc, r.left - left, r.top - top, r.right - left, r.bottom - top); for (s = GetWindow(i->v->h, GW_HWNDPREV); s; s = GetWindow(s, GW_HWNDPREV)) if (IsWindowVisible(s) && s != main) { RECT q; GetWindowRect(s, &q); ExcludeClipRect(dc, q.left - left, q.top - top, q.right - left, q.bottom - top); }
+        BitBlt(dc, r.left - left, r.top - top, i->w->bw, i->w->bh, i->w->mem, 0, 0, SRCCOPY); RestoreDC(dc, n);
+    }
+}
 void isle_popups(XW *w)                                      /* after a layout: which of them are open, and where */
 {
     ISLE *i = isle_of(w), *q; XE *a[16]; int n, k, j, open = 0; float x, y; POINT o; RECT r; static int reg; if (!i) return;
     if (!reg) { WNDCLASSA c; reg = 1; memset(&c, 0, sizeof c); c.lpfnWndProc = pproc; c.hInstance = wrt_inst; c.lpszClassName = "REXWRT.Popup"; c.style = CS_SAVEBITS | CS_DBLCLKS; RegisterClassA(&c); }
     n = pop_all(w, a); for (j = 0; j < NPOP; j++) if (i->p[j].pop) { for (k = 0; k < n && a[k] != i->p[j].pop; k++) ; if (k == n || !a[k]->kid) pw_end(&i->p[j]); }
-    for (k = 0; k < n; k++) if (a[k]->kid && a[k]->kid->w >= 1 && a[k]->kid->h >= 1 && !wrt_get_i(a[k]->o, "*full", 0)) {
+    for (k = 0; k < n; k++) if (a[k]->kid && a[k]->kid->w >= 1 && a[k]->kid->h >= 1) {
         PW *p; for (j = 0; j < NPOP && i->p[j].pop != a[k]; j++) ; if (j == NPOP) { for (j = 0; j < NPOP && i->p[j].pop; j++) ; if (j == NPOP) break; } p = &i->p[j];
         xe_where(a[k]->kid, &x, &y); p->x = (int)x; p->y = (int)y; o.x = p->x; o.y = p->y; ClientToScreen(i->v->h, &o); r.left = o.x; r.top = o.y; r.right = (int)(a[k]->kid->w + 0.5f); r.bottom = (int)(a[k]->kid->h + 0.5f);
+        if (!p->h && wrt_get_i(a[k]->o, "*full", 0)) {       /* over the whole island, also over what the program has put on it: the picture of that lies under it, and the keyboard is the dialog's */
+            HDC s = GetDC(NULL), m; ISLE *z; HWND up = GetParent(i->v->h); for (z = g_isle; z && !(z != i && IsWindowVisible(z->v->h) && GetParent(z->v->h) == up); z = z->next) ;
+            if (z) { ShowWindow(i->v->h, SW_HIDE); RedrawWindow(up, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW); }          /* made for the dialog alone: what it covers comes to light once more */
+            m = CreateCompatibleDC(s); if (m && (p->back = CreateCompatibleBitmap(s, r.right, r.bottom)) != NULL) { HGDIOBJ b = SelectObject(m, p->back); BitBlt(m, 0, 0, r.right, r.bottom, s, r.left, r.top, SRCCOPY); last(m, r.left, r.top, i->v->h); SelectObject(m, b); } if (m) DeleteDC(m); ReleaseDC(NULL, s); if (z) ShowWindow(i->v->h, SW_SHOWNA); p->was = GetFocus(); SetFocus(i->v->h);
+        }
         if (!p->h) { p->pop = a[k]; p->h = CreateWindowExA(WS_EX_TOPMOST, "REXWRT.Popup", "", WS_POPUP, r.left, r.top, r.right, r.bottom, GetParent(i->v->h), NULL, wrt_inst, NULL); if (!p->h) { p->pop = NULL; continue; } }
         SetWindowPos(p->h, HWND_TOPMOST, r.left, r.top, r.right, r.bottom, SWP_NOACTIVATE | SWP_SHOWWINDOW); InvalidateRect(p->h, NULL, FALSE);
     }

@@ -186,7 +186,7 @@ static const char *const REX_SHIM_APIS[] = {
     "SetOaNoCache", "AvSetMmThreadCharacteristicsA", "AvSetMmThreadCharacteristicsW",
     "AvRevertMmThreadCharacteristics", "AvSetMmThreadPriority", "NotifyIpInterfaceChange",
     "NotifyUnicastIpAddressChange", "NotifyRouteChange2", "CancelMibChangeNotify2",
-    "FreeMibTable", "D3D11CreateDevice", "CreateDXGIFactory", "CreateDXGIFactory1",
+    "FreeMibTable", "D3D11CreateDevice", "CreateDirect3D11DeviceFromDXGIDevice", "CreateDirect3D11SurfaceFromDXGISurface", "D2D1GetGradientMeshInteriorPointsFromCoonsPatch", "CreateDXGIFactory", "CreateDXGIFactory1",
     "CredUIPromptForWindowsCredentialsW", "PSCreateMemoryPropertyStore", "PropVariantToString",
     "RoActivateInstance", "RoGetActivationFactory", "RoInitialize", "RoUninitialize",
     "WindowsCreateString", "WindowsCreateStringReference", "WindowsDeleteString",

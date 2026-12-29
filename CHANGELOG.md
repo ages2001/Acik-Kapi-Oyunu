@@ -10,6 +10,10 @@ Consortium; its initial development was done by ages2001.
 
 ### Fixed
 
+- **Firefox 115: "Your tab just crashed", no pages, no Settings.** Firefox gives each new process ten seconds to open the pipe to the
+  main one; on a slow machine it needed longer, because it loads its large library first. The pipe is opened before that now.
+- **Notepad of Windows 11**: the question whether to save had no "Save" button and a grey "Don't save"; it stands over the whole
+  window now, with the page behind it.
 - **NT 3.51 on NTFS: "The file or directory \REXAPPS\REX is corrupt and unreadable"** during
   Setup, and the same for folders of programs. A file moved from another folder over one whose
   name differs in the case of its letters breaks the NTFS driver of NT 3.51, which then marks
@@ -242,6 +246,10 @@ Consortium; its initial development was done by ages2001.
 
 ### Added
 
+- **Direct2D 1.1**: devices and device contexts that draw into Direct3D 11 textures, geometries combined, outlined, widened and cut into
+  triangles; Win2D (Microsoft.Graphics.Canvas) loads. Not there: effects, command lists, printing.
+- **Store programs**: SVG pictures, visual states that hold their values above bindings, dialogs of XAML islands; only what has changed
+  is laid out again. Clock of Windows 11 opens (its digits are still missing).
 - **RXSHVIEW.DLL**: the view of a folder (IShellView, IFolderView2), the menus of files and folders with their Properties page, the
   data object, and the controls ExplorerBrowser and NamespaceTreeControl for systems that lack them (from Wine 11, LGPL), over the
   folders of the system or of RetroExtender. File managers that use the shell's own views show their lists (Q-Dir).

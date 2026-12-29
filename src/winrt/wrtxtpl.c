@@ -368,7 +368,7 @@ void xt_apply(XE *e)
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
     xt_header(e);
-    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (wo_is(o, WUC "MenuFlyoutItem")) acc_show(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
+    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (wo_is(o, WUC "MenuFlyoutItem")) acc_show(e); if (wo_is(o, WUC "ContentDialog")) dlg_look(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 
 /* ---- what programs call ---------------------------------------------------------------------------------------------------------- */

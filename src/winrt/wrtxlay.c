@@ -744,6 +744,15 @@ static void draw(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (!xe_seen(e)) return; op = xe_d(e, "Opacity", 1); if (!vis_of(e, &ox, &oy, &op) || op < 0.02) return;
     if (op < 1) { double was = g_op; g_op *= op; draw_it(w, dc, e, ox, oy, under); g_op = was; } else draw_it(w, dc, e, ox, oy, under);
 }
+static XE *g_smoke;                                          /* the dialog that is being drawn: what it has over the whole page lets the page through */
+static void veil(HDC dc, const RECT *q, DWORD c)             /* a half transparent colour over what is there already */
+{
+    RECT r = *q, b; int w, h, y, x, st, a = (int)(c >> 24); HDC m; HBITMAP bm; HGDIOBJ o; BITMAPINFOHEADER i; BYTE *d, t[3]; if (GetClipBox(dc, &b) == NULLREGION) return; IntersectRect(&r, &r, &b); w = r.right - r.left; h = r.bottom - r.top; if (w <= 0 || h <= 0) return;
+    st = (w * 3 + 3) & ~3; d = (BYTE *)wrt_alloc((DWORD)st * h); m = CreateCompatibleDC(dc); bm = CreateCompatibleBitmap(dc, w, h); t[0] = (BYTE)c; t[1] = (BYTE)(c >> 8); t[2] = (BYTE)(c >> 16);
+    if (d && m && bm) { o = SelectObject(m, bm); BitBlt(m, 0, 0, w, h, dc, r.left, r.top, SRCCOPY); SelectObject(m, o); memset(&i, 0, sizeof i); i.biSize = sizeof i; i.biWidth = w; i.biHeight = h; i.biPlanes = 1; i.biBitCount = 24;
+        if (GetDIBits(dc, bm, 0, h, d, (BITMAPINFO *)&i, DIB_RGB_COLORS)) { for (y = 0; y < h; y++) { BYTE *p = d + (DWORD)y * st; for (x = 0; x < w * 3; x++) p[x] = (BYTE)((p[x] * (255 - a) + t[x % 3] * a + 127) / 255); } i.biSizeImage = 0; i.biCompression = 0; i.biBitCount = 24; i.biClrUsed = i.biClrImportant = 0; SetDIBitsToDevice(dc, r.left, r.top, w, h, 0, 0, 0, h, d, (BITMAPINFO *)&i, DIB_RGB_COLORS); } }
+    if (bm) DeleteObject(bm); if (m) DeleteDC(m); wrt_free(d);
+}
 static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
 {
     XE *k; RECT r; DWORD c; float b[4], cr[4]; int clip = 0, dis, i, rnd; COLORREF oc, back = under; void *ch;
@@ -752,6 +761,7 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (e->type == ET_POPUP) return; if (e->tpl) { for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
     if (e->type == ET_PRESENT && e->up && e->up->type == ET_ITEM && look(e, e->up, &c)) { under = mix(c, under); fill(dc, &r, under); }
     if (e->type == ET_SPLIT) { float pw, le; XE *q = xe_from(wrt_get_o(e->o, "Pane")), *z = xe_from(wrt_get_o(e->o, "Content")); RECT s = r; if (colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } if (z && z->up == e) draw(w, dc, z, ox, oy, under); split_room(e, e->w, &pw, &le); if (!q || q->up != e || pw <= 0) return; if (xe_i(e, "PanePlacement", 0)) s.left = r.right - (int)(pw + 0.5f); else s.right = r.left + (int)(pw + 0.5f); clip = SaveDC(dc); IntersectClipRect(dc, s.left, s.top, s.right, s.bottom); if (colour_of(e, "PaneBackground", &c) && c >> 24) { under = mix(c, under); fill(dc, &s, under); } draw(w, dc, q, ox, oy, under); RestoreDC(dc, clip); return; }
+    if (g_smoke && e->w >= g_smoke->w - 1 && e->h >= g_smoke->h - 1 && (e->type < ET_TEXT ? colour_of(e, "Background", &c) : e->type == ET_RECT && colour_of(e, "Fill", &c)) && c >> 24 < 255) { if (c >> 24) veil(dc, &r, c); if (e->type == ET_RECT) return; for (k = e->kid; k; k = k->next) draw(w, dc, k, ox, oy, under); return; }
     dis = !xe_b(e, "IsEnabled", 1); thick(e, "BorderThickness", b); thick(e, "CornerRadius", cr); for (i = rnd = 0; i < 4; i++) { b[i] *= g_z; cr[i] *= g_z; if (cr[i] > 0.6f) rnd = 1; }
     if (rnd && e->type < ET_TEXT) { DWORD f = 0, g = 0; int hf = colour_of(e, "Background", &f) && f >> 24, hb = (b[0] > 0 || b[1] > 0 || b[2] > 0 || b[3] > 0) && colour_of(e, "BorderBrush", &g) && g >> 24; if (hf) under = mix(f, under); if (hf || hb) rounded(dc, &r, cr, b, hf, under, hb, hb ? mix(g, under) : 0, back); }
     else if (e->type < ET_TEXT && colour_of(e, "Background", &c) && c >> 24) { under = mix(c, under); fill(dc, &r, under); } else if (e->type == ET_BUTTON || (e->type == ET_TOGGLE)) { if (!wo_is(e->o, WUC "HyperlinkButton")) { BYTE on = 0; if (e->type == ET_TOGGLE) wrt_unbox(wrt_get_o(e->o, "IsChecked"), PT_BOOL, &on); under = mix(on ? 0xFF0078D7UL : VEIL(0x33), under); fill(dc, &r, under); } }
@@ -780,8 +790,8 @@ static void draw_it(XW *w, HDC dc, XE *e, float ox, float oy, COLORREF under)
     if (clip) { RestoreDC(dc, clip); if (e->my > 0) { RECT q; float a = (float)(r.bottom - r.top); q.left = r.right - 6; q.right = r.right - 2; q.top = r.top + (int)(a * e->sy / (a + e->my)); q.bottom = q.top + (int)(a * a / (a + e->my)); fill(dc, &q, RGB(130, 130, 130)); } }
     if (w->focus == e && e->type >= ET_BUTTON && e->type <= ET_TOGGLE) { RECT q = r; InflateRect(&q, -1, -1); SetTextColor(dc, 0); SetBkColor(dc, RGB(255, 255, 255)); DrawFocusRect(dc, &q); }
 }
-void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y)        /* a popup of an island, in a window of its own whose corner is at x, y */
-{ float px, py; if (w->dirty) xw_layout(w); fill(dc, r, PAPER); if (pop->kid) { xe_where(pop, &px, &py); draw(w, dc, pop->kid, px - x, py - y, PAPER); } }
+void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y, int behind)        /* a popup of an island, in a window of its own whose corner is at x, y */
+{ float px, py; if (w->dirty) xw_layout(w); if (!behind) fill(dc, r, PAPER); if (pop->kid) { xe_where(pop, &px, &py); g_smoke = behind ? pop->kid : NULL; draw(w, dc, pop->kid, px - x, py - y, PAPER); g_smoke = NULL; } }
 /* what lies behind something open whose own colours let it through: the page's ground */
 static COLORREF page_ground(XW *w) { XE *e; DWORD c; COLORREF g = isle_ground(w); for (e = w->root; e; e = e->kid && !e->kid->next ? e->kid : NULL) if (colour_of(e, "Background", &c) && c >> 24) g = mix(c, g); return g; }
 void xw_paint(XW *w, HDC dc, const RECT *r)
@@ -793,7 +803,7 @@ void xw_paint(XW *w, HDC dc, const RECT *r)
         if (e && e->swap == 1 && picf()) { float x, y; RECT q; void *ch = wrt_get_o(e->o, "*chain"); xe_where(e, &x, &y); q.left = (int)(x + 0.5f); q.top = (int)(y + 0.5f); q.right = (int)(x + e->w + 0.5f); q.bottom = (int)(y + e->h + 0.5f); if (ch && q.left <= 0 && q.top <= 0 && q.right >= cx && q.bottom >= cy && picf()((IUnknown *)ch, NULL, &q, NULL, w->v->h) == 2) return; }
     }
     if (!w->bm || w->bw != cx || w->bh != cy) { if (w->mem) { SelectObject(w->mem, w->old); DeleteObject(w->bm); DeleteDC(w->mem); } s = GetDC(w->v->h); w->mem = CreateCompatibleDC(s); w->bm = CreateCompatibleBitmap(s, cx, cy); ReleaseDC(w->v->h, s); w->old = SelectObject(w->mem, w->bm); w->bw = cx; w->bh = cy; }
-    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && (!isle || wrt_get_i(a[i]->o, "*full", 0))) { xe_where(a[i], &x, &y); draw(w, w->mem, a[i]->kid, x, y, page_ground(w)); } }
+    { COLORREF gr = isle_ground(w); fill(w->mem, &c, gr); if (w->root) draw(w, w->mem, w->root, 0, 0, gr); } { XE *a[16]; int isle = w->v->prime != NULL; int n = pop_all(w, a), i; float x, y; for (i = 0; i < n; i++) if (a[i]->kid && !isle) { xe_where(a[i], &x, &y); g_smoke = wrt_get_i(a[i]->o, "*full", 0) ? a[i]->kid : NULL; draw(w, w->mem, a[i]->kid, x, y, page_ground(w)); g_smoke = NULL; } }
     BitBlt(dc, 0, 0, cx, cy, w->mem, 0, 0, SRCCOPY);
 }
 void __cdecl xp_present(void *ctx)                           /* a new picture of a panel's swap chain, on the thread that drew it */
