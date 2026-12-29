@@ -1,7 +1,8 @@
 /*
  * pse36set.c - PSE36SET.EXE: installs and removes PSE36NT.
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium
+ * Initial development by ages2001
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * Built once per Windows family (tools/mkapps.sh), each copy in its own bin folder:
@@ -847,7 +848,7 @@ static void __attribute__((unused)) install(void)
         GetSystemDirectoryA(a, MAX_PATH); s_cat(a, "\\PSE36UNI.EXE");
         set_sz(k, "UninstallString", a);
         set_sz(k, "DisplayVersion", "1.0");
-        set_sz(k, "Publisher", "ages2001");
+        set_sz(k, "Publisher", "RDC");
         set_dword(k, "NoModify", 1); set_dword(k, "NoRepair", 1);
         RegCloseKey(k);
     }

@@ -4,7 +4,8 @@
  * On NT it first restarts itself on WinSta0\Default (NT 3.x starts it from Userinit, which
  * runs on Winlogon's desktop).
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium
+ * Initial development by ages2001
  * SPDX-License-Identifier: GPL-2.0-only
  */
 #include <windows.h>

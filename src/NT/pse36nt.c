@@ -1,7 +1,8 @@
 /*
  * pse36nt.c - PSE36NT: the RAM above 4 GB as a disk with paging files on Windows NT 3.1 - 4.0, 2000 and XP (x86)
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium
+ * Initial development by ages2001
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * Windows NT 3.1 - 4.0, and Windows 2000 / XP with their standard (non-PAE) kernel, use at

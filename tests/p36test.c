@@ -1,7 +1,8 @@
 /*
  * p36test.c - test program for PSE36NT (Windows NT 3.1 - XP; Win32 console, kernel32 only)
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium
+ * Initial development by ages2001
  * SPDX-License-Identifier: GPL-2.0-only
  *
  *   p36test file PATH MB    write MB megabytes of a position-dependent pattern to PATH, close,

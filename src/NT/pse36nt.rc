@@ -10,11 +10,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "ages2001\0"
+      VALUE "CompanyName", "Retro Driver Consortium\0"
       VALUE "FileDescription", "PSE36NT: RAM above 4 GB as disk X: with paging files (PSE-36), Windows NT 3.1 - 4.0\0"
       VALUE "FileVersion", "1.0\0"
       VALUE "InternalName", "pse36nt.sys\0"
-      VALUE "LegalCopyright", "GPL-2.0 (C) 2026 ages2001\0"
+      VALUE "LegalCopyright", "GPL-2.0 (C) 2026 Retro Driver Consortium. Initial development by ages2001\0"
       VALUE "OriginalFilename", "pse36nt.sys\0"
       VALUE "ProductName", "PSE36NT\0"
       VALUE "ProductVersion", "1.0\0"

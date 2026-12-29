@@ -2,7 +2,8 @@
  * pse36uih.c - PSE36UI.DLL: adds "(N <unit> RAM with PSE36)" to the RAM line of
  * System Properties (NT 4.0, 2000, XP) and of the About box of Program Manager (NT 3.x).
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium
+ * Initial development by ages2001
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * PSE36UI.EXE installs P36Hook as a global WH_CALLWNDPROC hook (exists from NT 3.1 on).

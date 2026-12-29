@@ -9,11 +9,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "ages2001\0"
+      VALUE "CompanyName", "Retro Driver Consortium\0"
       VALUE "FileDescription", "PSE36NT Setup and uninstaller\0"
       VALUE "FileVersion", "1.0\0"
       VALUE "InternalName", "PSE36SET\0"
-      VALUE "LegalCopyright", "GPL-2.0 (C) 2026 ages2001\0"
+      VALUE "LegalCopyright", "GPL-2.0 (C) 2026 Retro Driver Consortium. Initial development by ages2001\0"
       VALUE "OriginalFilename", "PSE36SET.EXE\0"
       VALUE "ProductName", "PSE36NT\0"
       VALUE "ProductVersion", "1.0\0"

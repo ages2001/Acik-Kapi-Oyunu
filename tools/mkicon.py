@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # mkicon.py OUT.ico : the PSE36NT icon (a memory module with an arrow up: RAM above 4 GB),
 # 32x32 and 16x16, 16 colours (the VGA palette), so that it looks the same on NT 3.1's 16-colour
-# displays. by ages2001, GPL-2.0
+# displays. by the Retro Driver Consortium (initial development: ages2001), GPL-2.0
 import struct, sys
 PAL = [(0,0,0),(128,0,0),(0,128,0),(128,128,0),(0,0,128),(128,0,128),(0,128,128),(192,192,192),
        (128,128,128),(255,0,0),(0,255,0),(255,255,0),(0,0,255),(255,0,255),(0,255,255),(255,255,255)]

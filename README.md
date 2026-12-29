@@ -408,4 +408,4 @@ offline as the auto-start service `P36RUN` (LocalSystem), it carries out the lin
 
 ## License
 
-GPL-2.0 (`LICENSE`). © 2026 ages2001.
+GPL-2.0 (`LICENSE`). © 2026 Retro Driver Consortium. Initial development by ages2001.

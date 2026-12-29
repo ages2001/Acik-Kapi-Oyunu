@@ -852,7 +852,7 @@ static void hb_hook(void)
 static void hb_devkey(void)
 {
     static const struct { const WCHAR *n, *v; } sz[] = {
-        { L"DeviceDesc", L"PSE36NT hibernation helper" }, { L"Mfg", L"ages2001" },
+        { L"DeviceDesc", L"PSE36NT hibernation helper" }, { L"Mfg", L"RDC" },
         { L"Class", L"System" }, { L"ClassGUID", L"{4D36E97D-E325-11CE-BFC1-08002BE10318}" } };
     OBJECT_ATTRIBUTES oa; UNICODE_STRING kn, vn; HANDLE h; ULONG i, n, cf = 0;
     RtlInitUnicodeString(&kn, HB_ENUMKEY);

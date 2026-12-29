@@ -8,7 +8,7 @@
  *
  * Service key (REG_EXPAND_SZ ImagePath to this file, Type 0x10, Start 2, ObjectName
  * LocalSystem). Built like P36TEST (no C runtime), for NT 3.1 and later.
- * by ages2001, GPL-2.0 */
+ * by the Retro Driver Consortium (initial development: ages2001), GPL-2.0 */
 #include <windows.h>
 
 static SERVICE_STATUS_HANDLE g_ss;

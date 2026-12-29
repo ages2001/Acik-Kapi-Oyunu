@@ -1,7 +1,8 @@
 /*
  * PSE36NT - Windows 2000 / XP (32-bit) build of the NT kernel driver.
  *
- * Copyright (C) 2026 ages2001
+ * Copyright (C) 2026 Retro Driver Consortium
+ * Initial development by ages2001
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * The driver is the same source as the NT 3.1 - 4.0 one (../NT/pse36nt.c); this build is
