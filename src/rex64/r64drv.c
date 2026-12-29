@@ -31,7 +31,8 @@ static u32 ctl(u32 code, void *in, u32 n, void *out, u32 on) { DWORD k; return D
 static struct { u32 lo, hi, p; } big[16]; static volatile LONG biglock; static volatile u32 biggen; static u32 bigat;
 static void biglk(void) { while (InterlockedExchange(&biglock, 1)) Sleep(0); }
 static int big_ask(u32 h, u32 *lo, u32 *hi, u32 *p) { int i, r = 0; biglk(); for (i = 0; i < 16; i++) if (h >= big[i].lo && h < big[i].hi) { *lo = big[i].lo; *hi = big[i].hi; *p = big[i].p; r = 1; break; } biglock = 0; return r; }
-static void big_put(u32 lo, u32 hi, u32 p, u32 gen) { int i; if (hi - lo < 0x100000) return; biglk(); if (gen == biggen) { for (i = 0; i < 16; i++) if (big[i].lo >= lo && big[i].hi <= hi) big[i].lo = big[i].hi = 0; i = bigat++ & 15; big[i].lo = lo; big[i].hi = hi; big[i].p = p; } biglock = 0; }
+static void big_put(u32 lo, u32 hi, u32 p, u32 gen) { int i; if (hi - lo < 0x100000 || (r64_ver() >> 31)) return; biglk();        /* (Windows 9x: memory goes away without a function that can be watched) */
+    if (gen == biggen) { for (i = 0; i < 16; i++) if (big[i].lo >= lo && big[i].hi <= hi) big[i].lo = big[i].hi = 0; i = bigat++ & 15; big[i].lo = lo; big[i].hi = hi; big[i].p = p; } biglock = 0; }
 static void big_drop(u32 lo, u32 hi) { int i; biglk(); biggen++; for (i = 0; i < 16; i++) if (big[i].lo < hi && big[i].hi > lo) { if (lo > big[i].lo && lo - big[i].lo >= big[i].hi - (hi < big[i].hi ? hi : big[i].hi)) big[i].hi = lo & ~0xfffu; else if (hi < big[i].hi) big[i].lo = (hi + 0xfff) & ~0xfffu; else big[i].lo = big[i].hi = 0; } biglock = 0; }
 void drv_forget(u32 host, u32 n)                                /* [host, host + n) of this process */
 {
@@ -182,7 +183,7 @@ int drv_start(void)                                             /* 1: programs r
         if ((e = ctl(R64_QUERY, 0, 0, &q, sizeof q)) || q.version != R64_VERSION || !q.longmode) { trace("REX64.VXD cannot work here: %s (error %d): interpreter", e ? "no answer" : q.version != R64_VERSION ? "another version" : why[q.why < 5 ? q.why : 0], e); CloseHandle(drv); return 0; }
         ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); most = (u32)(ms.dwTotalPhys >> 12) / 3;
         if ((e = ctl(R64_OPEN, &most, 4, 0, 0)) != 0) { trace("REX64.VXD: no address space (error %d): interpreter", e); CloseHandle(drv); return 0; }
-        hostend = 0xC0000000u; r64_nx = q.nx; r64_seed = q.seed; r64_direct = 1; trace("REX64.VXD: long mode, at most %d pages", most); return 1;
+        hostend = 0xC0000000u; r64_nx = 0;      /* (Windows 9x does not keep apart what may run) */ r64_seed = q.seed; r64_direct = 1; trace("REX64.VXD: long mode, at most %d pages", most); return 1;
     }
     /* overlapped: with a handle that is not, Windows lets one thread in after the other, and a thread is "in" as long as x64 code runs.  The driver
        ends each request before it returns, so nothing has to be waited for */
@@ -218,27 +219,27 @@ static u32 want(R64RUN *q, u64 at, u32 err)
     else { g = biggen; if (!VirtualQuery((void*)h, &m, sizeof m) || m.State != MEM_COMMIT) return 0xC0000005u; if (!(m.Protect & (PAGE_GUARD | PAGE_NOACCESS))) big_put((u32)m.BaseAddress, (u32)m.BaseAddress + m.RegionSize, m.Protect, g); }
     p = m.Protect;
     if (p & PAGE_GUARD) { DWORD o; VirtualProtect((void*)(h & ~0xfffu), 0x1000, p & ~PAGE_GUARD, &o); return 0x80000001u; }
-    p &= 0xff; if (p == PAGE_NOACCESS) return 0xC0000005u;
+    p &= 0xff; if (p == PAGE_READWRITE || p == PAGE_WRITECOPY) { if (shr_runs(h)) p = PAGE_EXECUTE_READWRITE; } if (p == PAGE_NOACCESS) return 0xC0000005u;
     q->write = p == PAGE_READWRITE || p == PAGE_EXECUTE_READWRITE || p == PAGE_WRITECOPY || p == PAGE_EXECUTE_WRITECOPY;
-    if ((err & 2) && !q->write) return 0xC0000005u; if (p & 0xF0) q->write |= 2; else if ((err & 16) && r64_nx) return 0xC0000005u;
+    if ((err & 2) && !q->write) return 0xC0000005u; if ((p & 0xF0) || (r64_ver() >> 31)) q->write |= 2; else if ((err & 16) && r64_nx) return 0xC0000005u;
     lo = h & ~0xffffu; hi = lo + 0x10000; if (lo < (u32)m.BaseAddress) lo = (u32)m.BaseAddress; if (hi > (u32)m.BaseAddress + m.RegionSize) hi = (u32)m.BaseAddress + m.RegionSize;
     q->host = lo; q->guest = at - (h - lo); q->npages = (hi - lo) >> 12; __sync_fetch_and_or(&bits[lo >> 21], 1u << (lo >> 16 & 31)); return 0;
 }
 int drv_run(CPU *c)
 {
-    THR *t = thr_cur(); RUNCTX *x = (RUNCTX*)t->ctx; R64RUN q; u32 e, i, v;
+    THR *t = thr_cur(); RUNCTX *x = (RUNCTX*)t->ctx; R64RUN q; u32 e, i, v, same = 0; u64 lrip = 0;
     if (!x) { u32 r = (u32)xalloc(sizeof(RUNCTX) + 16); if (!r) die("no memory"); t->ctx = r = (r + 15) & ~15u; x = (RUNCTX*)r; *(u16*)x->fx = 0x27F; }
     xcpy(x->r, c->r, 128); x->rip = c->rip; x->rflags = c->rflags; x->gsbase = c->gsbase; x->fsbase = 0; *(u32*)(x->fx + 24) = c->mxcsr; xcpy(x->fx + 160, c->x, 256);
     q.ctx = (u32)x; q.npages = 0;
     for (;;) {
         q.result = 0; e = ctl(R64_RUN, &q, sizeof q, 0, 0); if (e) die("REX64.SYS: error %d at %I", e, x->rip);
         if (q.npages && q.result) {
-            if (q.npages > 1) { u64 a = x->cr2 & ~0xfffull; q.host += (u32)(a - q.guest); q.guest = a; q.npages = 1; continue; }        /* not the whole piece: the one page */
+            if (q.npages > 1) { big_drop(q.host, q.host + q.npages * 0x1000); u64 a = x->cr2 & ~0xfffull; q.host += (u32)(a - q.guest); q.guest = a; q.npages = 1; continue; }        /* not the whole piece: the one page */
             trace("REX64.SYS: page %I (%x): %x", q.guest, q.host, q.result); v = 14; q.npages = 0; e = q.result == 0xC00000A1u || q.result == 0xC000009Au ? 0xC0000017u : q.result == 0x80000001u ? q.result : 0xC0000005u; goto back;
         }
         q.npages = 0; v = x->vec;
         if (v == R64_TICK) continue;
-        if (v == 14) { e = want(&q, x->cr2, x->err); if (!e) continue; }
+        if (v == 14) { e = want(&q, x->cr2, x->err); if (!e) { if (x->rip == lrip && ++same > 3000 && same < 3009) { MEMORY_BASIC_INFORMATION m; VirtualQuery((void*)(u32)x->cr2, &m, sizeof m); trace("the same place again and again: %I wants %I (%x): %x pages %x write %x; piece %x + %x of %x, protection %x", x->rip, x->cr2, x->err, q.host, q.npages, q.write, m.BaseAddress, m.RegionSize, m.AllocationBase, m.Protect); } if (x->rip != lrip) { lrip = x->rip; same = 0; } continue; } }
         break;
     }
 back:

@@ -167,8 +167,8 @@ SYS(NtQueryInformationProcess)
 {
     u32 cls = STK(1), n = STK(3), k = 0; u8 *d = PA(u8, 2); LONG r; NT(f, "NtQueryInformationProcess", HANDLE, u32, void*, u32, u32*);
     if (cls == 0) { u32 b[6]; if (n != 48) { RETS(SHORT_); return; } r = f(HD(0), 0, b, 24, &k); if (r < 0) { RETS(r); return; }
-        *(u32*)d = b[0]; *(u32*)(d + 4) = 0; *(u64*)(d + 8) = b[4] == GetCurrentProcessId() ? g64(r64_peb) : shr_peb(HD(0));       /* (of another process: only if it is an x64 program; else that is a 32-bit block, not what is asked for) */
-        *(u64*)(d + 16) = b[2]; *(u32*)(d + 24) = b[3]; *(u32*)(d + 28) = 0; *(u64*)(d + 32) = b[4]; *(u64*)(d + 40) = b[5]; LEN(4, 48); RETS(0); return; }
+        *(u32*)d = b[0]; *(u32*)(d + 4) = 0; *(u64*)(d + 8) = (b[4] == GetCurrentProcessId() || ~b[4] == GetCurrentProcessId()) ? g64(r64_peb) : shr_peb(HD(0));       /* (of another process: only if it is an x64 program; else that is a 32-bit block, not what is asked for) */
+        *(u64*)(d + 16) = b[2]; *(u32*)(d + 24) = b[3]; *(u32*)(d + 28) = 0; *(u64*)(d + 32) = (r64_ver() >> 31) && (b[4] >> 31) ? ~b[4] : b[4]; *(u64*)(d + 40) = b[5]; LEN(4, 48); RETS(0); return; }
     if (cls == 7 || cls == 30) { u32 v = 0; if (n != 8) { RETS(SHORT_); return; } r = f(HD(0), cls, &v, 4, &k); if (r >= 0) { *(u64*)d = v; LEN(4, 8); } RETS(r); return; }        /* debugger's port, object */
     if (cls == 26) { if (n != 8) { RETS(SHORT_); return; } if (!here(c, 0) && !shr_peb(HD(0))) { RETS(NOTSUP); return; } *(u64*)d = 0; LEN(4, 8); RETS(0); return; }       /* the 32-bit block of a 64-bit process: none */
     if (cls == 27 || cls == 43) { u8 b[1100]; US32 *u = (US32*)b; u32 z; r = f(HD(0), cls, b, sizeof b, &k); if (r >= 0) { z = ustr(d, ARG(c, 2), n, u, 16); LEN(4, 16 + u->n + 2); if (!z) r = SHORT_; } RETS(r); return; }     /* the file's name */
@@ -312,20 +312,20 @@ static void opener2(CPU *c, const char *n)
 SYS(NtOpenProcess) { opener2(c, "NtOpenProcess"); }
 SYS(NtOpenThread) { opener2(c, "NtOpenThread"); }
 /* (Windows 9x: no such native functions.  RetroExtender's ADVAPI32 has tokens for 32-bit programs; the same ones here) */
-static LONG tokp(HANDLE p, u32 a, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, HANDLE*) = nt("NtOpenProcessToken"); BOOL (WINAPI *g)(HANDLE, DWORD, HANDLE*); if (f) return f(p, a, h); g = adv("OpenProcessToken"); return !g ? (LONG)NOTIMPL : g(p, a, h) ? 0 : (LONG)kerr(GetLastError()); }
-static LONG tokt(HANDLE t, u32 a, u32 self, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenThreadToken"); BOOL (WINAPI *g)(HANDLE, DWORD, BOOL, HANDLE*); if (f) return f(t, a, self, h); g = adv("OpenThreadToken"); return !g ? (LONG)NOTIMPL : g(t, a, self, h) ? 0 : GetLastError() == ERROR_NO_TOKEN ? (LONG)0xC000007C : (LONG)kerr(GetLastError()); }
+static LONG tokp(HANDLE p, u32 a, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, HANDLE*) = nt("NtOpenProcessToken"); BOOL (WINAPI *g)(HANDLE, DWORD, HANDLE*); if (f && !(r64_ver() >> 31)) return f(p, a, h); g = adv("OpenProcessToken"); return !g ? (LONG)NOTIMPL : g(p, a, h) ? 0 : (LONG)kerr(GetLastError()); }
+static LONG tokt(HANDLE t, u32 a, u32 self, HANDLE *h) { LONG (WINAPI *f)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenThreadToken"); BOOL (WINAPI *g)(HANDLE, DWORD, BOOL, HANDLE*); if (f && !(r64_ver() >> 31)) return f(t, a, self, h); g = adv("OpenThreadToken"); return !g ? (LONG)NOTIMPL : g(t, a, self, h) ? 0 : GetLastError() == ERROR_NO_TOKEN ? (LONG)0xC000007C : (LONG)kerr(GetLastError()); }
 SYS(NtOpenProcessToken) { HANDLE h = 0; LONG r; if (!ARG(c, 2)) { RETS(0xC0000005u); return; } r = tokp(HD(0), STK(1), &h); hout(ARG(c, 2), h, r); RETS(r); }
 SYS(NtOpenThreadToken) { HANDLE h = 0; LONG r; if (!ARG(c, 3)) { RETS(0xC0000005u); return; } r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 3), h, r); RETS(r); }
 /* with attributes for the handle: the functions are Windows XP's.  They take one attribute only, "a handle of the kernel", which says nothing to a program (measured on XP: every other one is C000000D) */
 SYS(NtOpenProcessTokenEx)
 {
     HANDLE h = 0; LONG r; LONG (WINAPI *x)(HANDLE, u32, u32, HANDLE*) = nt("NtOpenProcessTokenEx"); if (!ARG(c, 3)) { RETS(0xC0000005u); return; } if (STK(2) & ~0x200u) { RETS(0xC000000Du); return; }
-    if (x) r = x(HD(0), STK(1), STK(2), &h); else r = tokp(HD(0), STK(1), &h); hout(ARG(c, 3), h, r); RETS(r);
+    if (x && !(r64_ver() >> 31)) r = x(HD(0), STK(1), STK(2), &h); else r = tokp(HD(0), STK(1), &h); hout(ARG(c, 3), h, r); RETS(r);
 }
 SYS(NtOpenThreadTokenEx)
 {
     HANDLE h = 0; LONG r; LONG (WINAPI *x)(HANDLE, u32, u32, u32, HANDLE*) = nt("NtOpenThreadTokenEx"); if (!ARG(c, 4)) { RETS(0xC0000005u); return; } if (STK(3) & ~0x200u) { RETS(0xC000000Du); return; }
-    if (x) r = x(HD(0), STK(1), (u8)STK(2), STK(3), &h); else r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 4), h, r); RETS(r);
+    if (x && !(r64_ver() >> 31)) r = x(HD(0), STK(1), (u8)STK(2), STK(3), &h); else r = tokt(HD(0), STK(1), (u8)STK(2), &h); hout(ARG(c, 4), h, r); RETS(r);
 }
 SYS(NtImpersonateAnonymousToken) { NT(f, "NtImpersonateAnonymousToken", HANDLE); RETS(f(HD(0))); }
 SYS(NtSetInformationThread)

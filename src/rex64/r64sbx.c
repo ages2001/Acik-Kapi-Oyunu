@@ -9,6 +9,7 @@
  */
 #include "r64.h"
 #include "../common/rexuilim.h"
+#include "../common/rexpid.h"
 #define LE(e) lasterr(e)
 static void *adv(const char *n) { static HMODULE h; if (!h) h = LoadLibraryA("ADVAPI32.DLL"); return h ? own_proc(h, n) : 0; }
 static void no(CPU *c, const char *n) { trace("%s: not there on this Windows", n); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); }
@@ -212,7 +213,7 @@ static void create(CPU *c, int at)
         HANDLE t = at ? mine((HANDLE)A32(0)) : 0; int ok = shr_until(pi.hProcess, pi.hThread, t); if (t) CloseHandle(t);
         if (!ok) { DWORD x = 0; GetExitCodeProcess(pi.hProcess, &x); trace("the program did not come to its start (exit code %x)", x); TerminateProcess(pi.hProcess, 1); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); r = 0; e = ERROR_ACCESS_DENIED; } }
     if (r && (fl & CREATE_SUSPENDED) && !(asked & CREATE_SUSPENDED)) ResumeThread(pi.hThread);
-    if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; } else LE(e);
+    if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = (r64_ver() >> 31) && (pi.dwProcessId >> 31) ? rexpid_flip(pi.dwProcessId) : pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; } else LE(e);
     if (own) xfree(own); if (line != cmd) xfree(line); xfree(exe); RET(r); if (r && at) trace_after();
 }
 SYS(CreateProcessW) { create(c, 0); }

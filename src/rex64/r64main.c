@@ -10,6 +10,7 @@
  * copying; only structures with pointers in them are converted (r64thk.c).
  */
 #include "r64.h"
+#include "../common/rexpid.h"
 
 CRITICAL_SECTION r64_cs; THR *r64_thrs; int r64_trace; char r64_dir[MAX_PATH], r64_rex[MAX_PATH]; u32 r64_peb, r64_retstub;
 static DWORD tls_thr; static HANDLE tr_file; static int opt_flat;
@@ -144,7 +145,7 @@ static void thr_attach(THR *t)                                  /* in the new th
 {
     MOD *m;
     TlsSetValue(tls_thr, t); t->tid = GetCurrentThreadId();
-    TEB64(t, 0x40, u64) = GetCurrentProcessId(); TEB64(t, 0x48, u64) = t->tid;
+    TEB64(t, 0x40, u64) = rexpid_flip(GetCurrentProcessId());      /* (Windows 9x: a small number, as REXSHIM gives and takes it) */ TEB64(t, 0x48, u64) = t->tid;
     EnterCriticalSection(&r64_cs); t->next = r64_thrs; r64_thrs = t;
     for (m = r64_mods; m; m = m->next) if (m->tlsdir) mod_tls(t, m);
     LeaveCriticalSection(&r64_cs);
@@ -221,7 +222,7 @@ static struct PROF { u32 n, sum, max; } *prof;                  /* one for each 
 static u32 clock10(void) { u32 a, d; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(d)); return a >> 10 | d << 22; }
 /* the interpreter asks before it goes on in memory it has not seen: may it run?  (The processor does that by itself, r64sys.c) */
 volatile u32 r64_xgen = 1; int r64_nx; u32 r64_seed;
-int r64_canrun(u32 at, u32 *lo, u32 *n) { MEMORY_BASIC_INFORMATION m; if (r64_ver() >> 31) { *lo = 0; *n = ~0u; return 1; } if (!VirtualQuery((void*)at, &m, sizeof m) || m.State != MEM_COMMIT || !(m.Protect & 0xF0)) return 0; *lo = (u32)m.BaseAddress; *n = m.RegionSize; return 1; }        /* (Windows 9x does not keep the difference) */
+int r64_canrun(u32 at, u32 *lo, u32 *n) { MEMORY_BASIC_INFORMATION m; if (r64_ver() >> 31) { *lo = 0; *n = ~0u; return 1; } if (!VirtualQuery((void*)at, &m, sizeof m) || m.State != MEM_COMMIT || (!(m.Protect & 0xF0) && !shr_runs(at))) return 0; *lo = (u32)m.BaseAddress; *n = m.RegionSize; return 1; }        /* (Windows 9x does not keep the difference) */
 static void run(THR *t, u64 *ret)
 {
     CPU *c = t->c; u32 n; API *a;

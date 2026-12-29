@@ -389,7 +389,7 @@ static const char *const REX_SHIM_APIS[] = {
     "EnumDisplaySettingsA", "EnumDisplaySettingsExA", "ChangeDisplaySettingsA", "ChangeDisplaySettingsW",
     "ChangeDisplaySettingsExA", "ChangeDisplaySettingsExW",
     "GetGUIThreadInfo", "GetLastInputInfo", "InSendMessageEx", "CreateWindowStationW",
-    "CloseWindowStation", "CreateDesktopW", "OpenInputDesktop", "RegisterDeviceNotificationW",
+    "CloseWindowStation", "CreateDesktopW", "CreateDesktopA", "CreateWindowStationA", "OpenInputDesktop", "RegisterDeviceNotificationW",
     "UnregisterDeviceNotification", "SetWinEventHook", "UnhookWinEvent", "AddFontResourceExW",
     "RemoveFontMemResourceEx", "GetFontUnicodeRanges", "GetTextExtentPointI", "SetLayout",
     "GetICMProfileW", "ChoosePixelFormat", "SetPixelFormat", "SwapBuffers", "PrintDlgExW",

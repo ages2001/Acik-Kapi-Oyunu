@@ -108,6 +108,17 @@ BOOL shr_protect(void *at, u32 n, u32 pr, DWORD *was)
 }
 /* "copied when written" is for images and views of files.  An x64 image that lies in private memory here has its own copy already */
 static u32 plain(u32 pr) { return (pr & 0xff) == PAGE_WRITECOPY ? (pr & ~0xffu) | PAGE_READWRITE : (pr & 0xff) == PAGE_EXECUTE_WRITECOPY ? (pr & ~0xffu) | PAGE_EXECUTE_READWRITE : pr; }
+/* Windows XP refuses "may run and is copied when written" for a view that may run (measured: C000004E; 2000 takes it), but not "is copied when
+ * written".  That such a page may run is then kept here: 32-bit Windows never runs it, only REX64.SYS and the interpreter ask */
+static struct { u32 lo, hi; } xr[256]; static volatile u32 nxr;
+int shr_runs(u32 a) { u32 i, n = nxr; for (i = 0; i < n; i++) if (a >= xr[i].lo && a < xr[i].hi) return 1; return 0; }
+static void runs(u32 lo, u32 hi, int yes)
+{
+    u32 i; EnterCriticalSection(&cs);
+    for (i = 0; i < nxr; i++) if (xr[i].lo < hi && xr[i].hi > lo) { u32 a = xr[i].lo, z = xr[i].hi; if (yes && a <= lo && z >= hi) { yes = 0; continue; } if (yes) continue; xr[i].hi = a < lo ? lo : 0; if (a >= lo) xr[i].lo = 0; if (z > hi && nxr < 256) { if (a >= lo) { xr[i].lo = hi; xr[i].hi = z; } else { xr[nxr].lo = hi; xr[nxr].hi = z; nxr++; } } }
+    if (yes) { for (i = 0; i < nxr && xr[i].hi; i++) ; if (i < 256) { xr[i].hi = hi; xr[i].lo = lo; if (i == nxr) nxr++; } else trace("%x: too many pages of images that are written and run", lo); }
+    LeaveCriticalSection(&cs);
+}
 static BOOL protect(void *at, u32 n, u32 pr, DWORD *was)
 {
     MOD *m; u32 a = (u32)at & ~0xfffu, e = ((u32)at + n + 0xfff) & ~0xfffu, z, k; int first = 1; MEMORY_BASIC_INFORMATION q; DWORD o, p;
@@ -118,13 +129,15 @@ static BOOL protect(void *at, u32 n, u32 pr, DWORD *was)
     for (; a < e; a = z) {
         if (!VirtualQuery((void*)a, &q, sizeof q)) return 0; z = (u32)q.BaseAddress + q.RegionSize; if (z > e) z = e;
         p = pr; if (q.Type == MEM_MAPPED) { if ((pr & 0xff) == PAGE_READWRITE) p = (pr & ~0xffu) | PAGE_WRITECOPY; else if ((pr & 0xff) == PAGE_EXECUTE_READWRITE) p = (pr & ~0xffu) | PAGE_EXECUTE_WRITECOPY; }
-        if (!VirtualProtect((void*)a, z - a, p, &o)) return 0;
+        if (!VirtualProtect((void*)a, z - a, p, &o)) {
+            if (q.Type != MEM_MAPPED || (p & 0xff) != PAGE_EXECUTE_WRITECOPY || !VirtualProtect((void*)a, z - a, (p & ~0xffu) | PAGE_WRITECOPY, &o)) return 0; runs(a, z, 1); if ((o & 0xff) == PAGE_READWRITE || (o & 0xff) == PAGE_WRITECOPY) o = (o & ~0xffu) | (first && was && shr_runs(a) ? PAGE_EXECUTE_READWRITE : o & 0xff);
+        } else if (nxr) runs(a, z, 0);
         if (p != pr && !(p & PAGE_GUARD)) { for (k = a; k < z; k += 0x1000) __asm__ __volatile__("lock; orb $0,(%0)" : : "r"(k) : "memory"); drv_forget(a, z - a); }
         if (first && was) { k = o & 0xff; *was = k == PAGE_WRITECOPY ? (o & ~0xffu) | PAGE_READWRITE : k == PAGE_EXECUTE_WRITECOPY ? (o & ~0xffu) | PAGE_EXECUTE_READWRITE : o; } first = 0;
     }
     return 1;
 }
-void shr_writable(void *at, u32 n) { MEMORY_BASIC_INFORMATION q; DWORD o; if (n && VirtualQuery(at, &q, sizeof q) && !((q.Protect & 0x44) && (u32)at + n <= (u32)q.BaseAddress + q.RegionSize)) shr_protect(at, n, PAGE_EXECUTE_READWRITE, &o); }
+void shr_writable(void *at, u32 n) { MEMORY_BASIC_INFORMATION q; DWORD o; if (n && VirtualQuery(at, &q, sizeof q) && !((q.Protect & 0x44) && (u32)at + n <= (u32)q.BaseAddress + q.RegionSize)) { if (!shr_protect(at, n, PAGE_EXECUTE_READWRITE, &o)) trace("%x + %x cannot be made writable: error %d (piece %x + %x, protection %x, kind %x)", at, n, GetLastError(), q.BaseAddress, q.RegionSize, q.Protect, q.Type); } }
 
 /* ---- from one program to the next ---- */
 void shr_give(HANDLE child)                                     /* it is suspended and has done nothing yet */
