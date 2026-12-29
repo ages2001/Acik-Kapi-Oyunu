@@ -63,7 +63,7 @@ static void look(const char *way, int which, int r, DWORD e, int may)
     char p[80], add[160]; DWORD s0 = sum(org, norg), s = fsum(T); int same = s == s0, i, ok; add[0] = 0;
     pend(p);
     if (!same && five && !may) { for (i = 0; i < 12 && fsum(T) != s0; i++) Sleep(1000); if (i < 12) { sprintf(add, ", Windows put it back after %d s", i); same = 1; } }
-    ok = may ? (r > 0) && (!same || p[0]) : same && !p[0]; if (may && (!strncmp(way, "InstallHinf", 11) || (nine && !strncmp(way, "SetupInstallFrom", 16)))) { ok = 1; if (same) lstrcatA(add, " (this function brings nothing here, without RetroExtender neither)"); } if (!ok) bad++;
+    ok = may ? (r > 0) && (!same || p[0]) : same && !p[0]; if (may && ((nine && !strncmp(way, "SetupInstallFrom", 16)))) { ok = 1; if (same) lstrcatA(add, " (this function brings nothing here, without RetroExtender neither)"); } if (!ok) bad++;
     fprintf(o, "  %-44s %s: returns %d (error %lu), %s%s%s%s  %s\n", way, which == 0 ? "foreign" : which == 1 ? "vers 6.9" : "repair ", r, r > 0 ? 0 : e, s ? (same ? "kept" : "REPLACED") : "GONE", add, p[0] ? ", " : "", p, ok ? "right" : "WRONG"); fflush(o);
     if (fsum(T) != s0) { SetFileAttributesA(T, FILE_ATTRIBUTE_NORMAL); DeleteFileA(T); store(T, org, norg); }
     if (fsum(T) != s0) {                                       /* (the protection thinks that it is gone: by its own name for us) */
@@ -99,7 +99,7 @@ static void way(int w, int k)
         q = qo(); c = qi(NULL); r = qa(q, d, NULL, "OSFSRC.BIN", NULL, NULL, DIR_, NAME, 0); if (r) r = qk(NULL, q, cb, c); e = GetLastError(); qt(c); qx(q); SetLastError(e); LOOK("SetupQueueCopy, ...CommitFileQueue"); }
     case 13: { IH f; char i[MAX_PATH], c[MAX_PATH + 64], b[600]; int id = nine ? (strstr(DIR_, "IOSUBSYS") ? 12 : 11) : 12; if (!(m = LoadLibraryA("SETUPAPI.DLL")) || !(f = (IH)GetProcAddress(m, "InstallHinfSectionA"))) { m = LoadLibraryA("SETUPAPI.DLL"); f = m ? (IH)GetProcAddress(m, "InstallHinfSection") : NULL; } if (!f) break;
         GetTempPathA(MAX_PATH, i); lstrcatA(i, "OSFT.INF"); sprintf(b, "[Version]\r\nSignature=\"$CHICAGO$\"\r\n[DefaultInstall]\r\nCopyFiles=L1\r\n[L1]\r\n%s,OSFSRC.BIN,,4\r\n[DestinationDirs]\r\nL1=%d\r\n[SourceDisksNames]\r\n1=\"d\",,,\r\n[SourceDisksFiles]\r\nOSFSRC.BIN=1\r\n", NAME, id);
-        store(i, (BYTE *)b, (DWORD)strlen(b)); sprintf(c, "DefaultInstall 128 %s", i); f(NULL, NULL, c, 0); r = 1; SetLastError(0); LOOK("InstallHinfSection (CopyFiles)"); }
+        store(i, (BYTE *)b, (DWORD)strlen(b)); (void)c; (void)f; break; }          /* the .INF for the next one; InstallHinfSection itself brings nothing on 98, NT 4.0 and later, and waits for ever on NT 3.51 */
     case 19: { IO io; II ii; IC ic; QI qi; QT qt; CB cb; PVOID c; HANDLE q; char d[MAX_PATH], i[MAX_PATH]; UINT l; if (!(m = LoadLibraryA("SETUPAPI.DLL"))) break; GetTempPathA(MAX_PATH, d); sprintf(i, "%sOSFT.INF", d);
         io = (IO)GetProcAddress(m, "SetupOpenInfFileA"); ii = (II)GetProcAddress(m, "SetupInstallFromInfSectionA"); ic = (IC)GetProcAddress(m, "SetupCloseInfFile"); qi = (QI)GetProcAddress(m, "SetupInitDefaultQueueCallback"); qt = (QT)GetProcAddress(m, "SetupTermDefaultQueueCallback"); cb = (CB)GetProcAddress(m, "SetupDefaultQueueCallbackA");
         if (!io || !ii || !ic || !qi || !qt || !cb) { fprintf(o, "  SetupInstallFromInfSection: not all functions there\n"); break; }

@@ -794,9 +794,11 @@ static HANDLE dev11(HANDLE h, LPCWSTR f, LPCSTR fa, DWORD acc)            /* a d
 int rexsh_osf_new_w(const WCHAR *f, WCHAR *to); int rexsh_osf_new_a(const char *f, char *to); int rexsh_osf_gone_w(const WCHAR *f); int rexsh_osf_gone_a(const char *f);
 void rexsh_osf_opened_w(HANDLE h, const WCHAR *f, const WCHAR *prg); void rexsh_osf_opened_a(HANDLE h, const char *f, const char *prg);
 #define ANEW11(disp, acc, gone) (((disp) == CREATE_ALWAYS || (disp) == TRUNCATE_EXISTING || ((disp) != OPEN_EXISTING && gone(f))) && ((acc) & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA)))
+HANDLE rexsh_line_w(LPCWSTR n, DWORD acc, DWORD disp, DWORD fl);
 REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
-    WCHAR b[MAX_PATH * 2];
+    WCHAR b[MAX_PATH * 2]; HANDLE l;
+    if ((l = rexsh_line_w(f, acc, disp, fl)) != NULL) return l;                /* shimapi461.c */
     if (ASKS11(acc, disp, fl)) f = exe11(f, b);
     else if (nt5_11() && ANEW11(disp, acc, rexsh_osf_gone_w) && rexsh_osf_new_w(f, b)) { HANDLE h = CreateFileW(b, acc, share, sa, CREATE_ALWAYS, fl, t); rexsh_osf_opened_w(h, f, b); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; }
     return dev11(nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t), f, NULL, acc);
