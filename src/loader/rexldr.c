@@ -3561,6 +3561,26 @@ static int prep_shared(const char *instdir)
         deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL");
         if (m) { ReleaseMutex(m); CloseHandle(m); }
     }
+    /* the tools of the command line (CMD\*.EXE): a user or a batch file starts them without REXLDR.  Unprepared,
+     * REG.EXE said "entry point RegDeleteTreeW not found" on Windows NT 3.51, and only findstr and timeout loaded there */
+    rex_path_join(instdir, "CMD", t, MAX_PATH);
+    {   char n[24][16]; int k = 0, i;
+        rex_path_join(t, "*.EXE", g, MAX_PATH);
+        h = FindFirstFileA(g, &d);
+        if (h != INVALID_HANDLE_VALUE) {
+            do if (k < 24 && lstrlenA(d.cFileName) < 16) lstrcpyA(n[k++], d.cFileName); while (FindNextFileA(h, &d));
+            FindClose(h);
+        }
+        for (i = 0; i < k; i++) {
+            rex_path_join(t, n[i], f, MAX_PATH);
+            m = rexl_share_mutex("RetroExtenderPrepare");
+            if (m) WaitForSingleObject(m, 600000);
+            deploy_rosrt(instdir, t, rex_detect_tier(), is9x, f);
+            if (!i) { deploy(instdir, t, "REXSHIM.DLL"); deploy(instdir, t, "REXCORE.DLL"); if (is9x) deploy(instdir, t, "REXUNI.DLL"); }
+            if (m) { ReleaseMutex(m); CloseHandle(m); }
+            prep_inplace(instdir, f);
+        }
+    }
     com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0);
     {   static const char *const own[] = { "REXDW.DLL", "REXNET.DLL" }; int i;      /* (bound on first use otherwise) */
         for (i = 0; i < 2; i++) { rex_path_join(instdir, own[i], f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) prep_inplace(instdir, f); }

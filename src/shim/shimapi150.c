@@ -37,7 +37,7 @@ typedef struct { HMENU m; int pos; UINT st; UINT_PTR id; WCHAR *text; IT150 *it;
 typedef struct { REC150 *r; int n, cap; HDC dc; int limit; } SET150;
 
 int rexsh_od_item(WNDPROC old, int uni, HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r);     /* shimapi154.c */
-int rexsh_mi_get(HMENU m, HMENU sub, UINT id, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);
+int rexsh_mi_get(HMENU m, int pos, UINT *rid, ULONG_PTR *data, int *own, WCHAR *text, int cap);
 static int nt3_150(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; }
 #define KEEP150 (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBREAK | MF_MENUBARBREAK)
 
@@ -54,7 +54,7 @@ static void walk150(HMENU m, SET150 *s, int deep)
     for (i = 0; i < n; i++) {
         HMENU sub = GetSubMenu(m, i); UINT st = GetMenuState(m, (UINT)i, MF_BYPOSITION), brk = 0; int len, own = 0; REC150 *r; UINT_PTR id;
         if (st == 0xFFFFFFFFUL) continue;
-        if (sub) { int od = 0; walk150(sub, s, deep + 1); st &= 0xFF; if (rexsh_mi_get(m, sub, 0, NULL, NULL, &od, NULL, 0) && od) st |= MF_OWNERDRAW; }   /* (the high byte counts the submenu's items) */
+        if (sub) { int od = 0; walk150(sub, s, deep + 1); st &= 0xFF; if (rexsh_mi_get(m, i, NULL, NULL, &od, NULL, 0) && od) st |= MF_OWNERDRAW; }   /* (the high byte counts the submenu's items) */
         if ((st & MF_SEPARATOR) || (!sub && (st & MF_BITMAP)) || (st & MF_OWNERDRAW)) { h += (st & MF_SEPARATOR) ? cy / 2 : cy; continue; }
         t[0] = 0; len = GetMenuStringW(m, (UINT)i, t, 511, MF_BYPOSITION);
         if (len > 0) own = rexsh_fb_needed(s->dc, t, len);
@@ -186,12 +186,21 @@ static LRESULT CALLBACK proc150(HWND h, UINT m, WPARAM w, LPARAM l)
     return g_uni150 ? CallWindowProcW(g_old150, h, m, w, l) : CallWindowProcA(g_old150, h, m, w, l);
 }
 
-static int height150(HMENU m)
+/* how high the menu will be; an owner-drawn item is as high as its owner says (the Start menu of Windows NT 4.0's Explorer
+ * lay over the Start button with a guess, and the button let go chose what was under it) */
+static int height150(HMENU m, HWND w)
 {
     int n = GetMenuItemCount(m), i, h = 0, best = 0, cy = GetSystemMetrics(SM_CYMENU);
     for (i = 0; i < n; i++) {
-        UINT st = GetMenuState(m, (UINT)i, MF_BYPOSITION);
+        UINT st = GetMenuState(m, (UINT)i, MF_BYPOSITION), id; ULONG_PTR d = 0; int own = 0; HMENU sub = GetSubMenu(m, i);
+        if (st == 0xFFFFFFFFUL) continue;
+        if (sub) st &= 0xFF;
         if (st & (MF_MENUBREAK | MF_MENUBARBREAK)) { if (h > best) best = h; h = 0; }
+        id = sub ? (UINT)(UINT_PTR)sub : GetMenuItemID(m, i);
+        if (w && rexsh_mi_get(m, i, &id, &d, &own, NULL, 0) && own) {
+            MEASUREITEMSTRUCT q; memset(&q, 0, sizeof q); q.CtlType = ODT_MENU; q.itemID = id; q.itemHeight = (UINT)((st & MF_SEPARATOR) ? cy / 2 : cy); q.itemData = d;
+            SendMessageA(w, WM_MEASUREITEM, 0, (LPARAM)&q); h += (int)q.itemHeight; continue;
+        }
         h += (st & MF_SEPARATOR) ? cy / 2 : cy;
     }
     return (h > best ? h : best) + 2 * GetSystemMetrics(SM_CYBORDER) + 2;
@@ -204,7 +213,7 @@ static BOOL track150(HMENU m, UINT f, int x, int y, int res, HWND w, const RECT 
     o = SelectObject(s.dc, GetStockObject(SYSTEM_FONT));
     walk150(m, &s, 0);
     SelectObject(s.dc, o); DeleteDC(s.dc);
-    mh = height150(m);
+    mh = height150(m, w);
     if (f & 0x20 /* TPM_BOTTOMALIGN */) y -= mh; else if (f & 0x10 /* TPM_VCENTERALIGN */) y -= mh / 2;
     if (keep && y + mh > keep->top && y < keep->bottom && (y + mh > scr || (f & 0x40 /* TPM_VERTICAL */))) {     /* above the rectangle, or below it */
         if ((f & 0x20) || keep->bottom + mh > scr) y = keep->top - mh; else y = keep->bottom;

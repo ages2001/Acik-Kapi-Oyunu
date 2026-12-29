@@ -348,8 +348,22 @@ SYS(NtQueryInformationFile)
     LONG (WINAPI *p)(HANDLE, void*, void*, u32, u32) = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryInformationFile"); u32 io[2] = { 0, 0 }; u64 *o = PA(u64, 1); LONG r;
     r = p((HANDLE)A32(0), io, PA(void, 2), (u32)ARG(c, 3), (u32)ARG(c, 4)); if (o) { *(u32*)o = io[0]; o[1] = io[1]; } RETS(r);
 }
-SYS(RexMultiByteToWideChar) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), PA(char, 2), (int)ARG(c, 3), PA(WCHAR, 4), (int)ARG(c, 5)); LE(GetLastError()); RETS(r); }
-SYS(RexWideCharToMultiByte) { int r; SetLastError(TEB64(thr_cur(), 0x68, u32)); r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), PA(WCHAR, 2), (int)ARG(c, 3), PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); RETS(r); }
+/* Code page 1252 got the euro, Z and z with a hook (80h, 8Eh, 9Eh) with Windows 98 and 2000.  Older tables have control codes there; x64 programs
+   are of later days: the three are put in place */
+static const struct { u8 c; u16 w; } late1252[] = { { 0x80, 0x20AC }, { 0x8E, 0x17D }, { 0x9E, 0x17E } };
+static int old1252(u32 cp) { static int t; if (!t) { WCHAR w = 0; t = MultiByteToWideChar(1252, 0, "\x80", 1, &w, 1) == 1 && w == 0x80 ? 2 : 1; } return t == 2 && (cp == 1252 || ((cp == 0 || cp == 3) && GetACP() == 1252)); }
+SYS(RexMultiByteToWideChar)
+{
+    int r, i, k; char *s = PA(char, 2); WCHAR *d = PA(WCHAR, 4); SetLastError(TEB64(thr_cur(), 0x68, u32)); r = MultiByteToWideChar((u32)ARG(c, 0), (u32)ARG(c, 1), s, (int)ARG(c, 3), d, (int)ARG(c, 5)); LE(GetLastError());
+    if (r > 0 && (int)ARG(c, 5) && old1252((u32)ARG(c, 0))) for (i = 0; i < r; i++) for (k = 0; k < 3; k++) if ((u8)s[i] == late1252[k].c && d[i] == late1252[k].c) d[i] = late1252[k].w;       /* (one byte, one character) */
+    RETS(r);
+}
+SYS(RexWideCharToMultiByte)
+{
+    int r, i, k, n = (int)ARG(c, 3); WCHAR *s = PA(WCHAR, 2), *t = 0; SetLastError(TEB64(thr_cur(), 0x68, u32));
+    if (s && n && old1252((u32)ARG(c, 0))) { if (n < 0) n = wlen(s) + 1; for (i = 0; i < n; i++) for (k = 0; k < 3; k++) if (s[i] == late1252[k].w) { if (!t) { if (!(t = xalloc(2 * n))) break; xcpy(t, s, 2 * n); } t[i] = late1252[k].c; } }
+    r = WideCharToMultiByte((u32)ARG(c, 0), (u32)ARG(c, 1), t ? t : s, n, PA(char, 4), (int)ARG(c, 5), PA(char, 6), PA(BOOL, 7)); LE(GetLastError()); if (t) xfree(t); RETS(r);
+}
 /* what a token says: pointers inside the answer, so the layouts differ */
 SYS(GetTokenInformation)
 {
@@ -397,10 +411,11 @@ SYS(RexVarChange)
 }
 
 /* sizes of memory: { cb, faults, 8 sizes [, private] } */
+extern HMODULE r64_shim(void);
 static void pmem(CPU *c)
 {
     u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
-    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; if (!f && r64_shim()) f = (void*)GetProcAddress(r64_shim(), "GetProcessMemoryInfo"); } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     xset(b, 0, sizeof b); b[0] = 8 + 4 * k; r = f((HANDLE)A32(0), b, b[0]); if (!r && k == 9) { b[0] = 40; r = f((HANDLE)A32(0), b, 40); b[10] = b[8]; } if (!r) { LE(GetLastError()); RET(0); return; }        /* (2000 has no private size: what it has of the pagefile) */
     *(u32*)o = 8 + 8 * k; *(u32*)(o + 4) = b[1]; for (i = 0; i < k; i++) *(u64*)(o + 8 + 8 * i) = b[2 + i]; RET(1);
 }

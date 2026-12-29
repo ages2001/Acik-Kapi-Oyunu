@@ -773,8 +773,8 @@ REXAPI int WINAPI rex_GetSystemMetrics(int i)
     case 52: return 13;                                      /* SM_CXSMSIZE */
     case 53: return 15;                                      /* SM_CYSMSIZE */
     case 54: case 55: return 18;                             /* SM_CXMENUSIZE, SM_CYMENUSIZE */
-    case 57: v = r(38); return v ? v : 160;                  /* SM_CXMINIMIZED */
-    case 58: v = r(39); return v ? v : 24;                   /* SM_CYMINIMIZED */
+    case 57: return 160;                                     /* SM_CXMINIMIZED: as later systems have it, the size of a taskbar's button as well */
+    case 58: return 24;                                      /* SM_CYMINIMIZED */
     case 59: case 61: return r(0) + 2 * r(32);               /* SM_CXMAXTRACK, SM_CXMAXIMIZED: screen + frames */
     case 60: case 62: return r(1) + 2 * r(33);               /* SM_CYMAXTRACK, SM_CYMAXIMIZED */
     case 68: case 69: return 4;                              /* SM_CXDRAG, SM_CYDRAG */

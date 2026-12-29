@@ -17,12 +17,13 @@
 #include "rexlegacy.h"
 
 HBRUSH WINAPI rex_GetSysColorBrush(int i);
+int WINAPI rex_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT r, UINT f);
 BOOL WINAPI rex_DrawIconEx(HDC dc, int x, int y, HICON ic, int cx, int cy, UINT step, HBRUSH br, UINT fl);
 UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int cy, HICON *out, UINT *ids, UINT n, UINT fl);
 
 static FARPROC sys445(const char *d, const char *n) { return rexl_proc(d, n); }
 /* ---- the windows of the shell ------------------------------------------------- */
-typedef struct { DWORD magic; DWORD w[4]; } SH445;                    /* the shell, its list, "Progman", "Taskman" */
+typedef struct { DWORD magic; DWORD w[4]; LONG work[4]; } SH445;                    /* the shell, its list, "Progman", "Taskman" */
 #define MAG445 0x4C485352UL
 static const char name445[] = "RetroExtenderShellWindows";
 static HANDLE own445; static SH445 *map445;
@@ -37,18 +38,32 @@ static HWND get445(int i)
     }
     return h && IsWindow(h) ? h : NULL;
 }
+static int hold445(void)                                                 /* this process holds the section */
+{
+    if (map445) return 1;
+    own445 = CreateFileMappingA((HANDLE)(LONG_PTR)-1, NULL, PAGE_READWRITE, 0, sizeof(SH445), name445);
+    map445 = own445 ? (SH445 *)MapViewOfFile(own445, FILE_MAP_WRITE, 0, 0, 0) : NULL;
+    if (!map445) { if (own445) CloseHandle(own445); own445 = NULL; return 0; }
+    map445->magic = MAG445;
+    return 1;
+}
+/* the work area: what a shell's taskbar leaves of the screen (SPI_SETWORKAREA; NT 3.x has none).  get: 0 - the whole screen */
+int rexsh_work_set(const RECT *r) { if (!r || !hold445()) return 0; map445->work[0] = r->left; map445->work[1] = r->top; map445->work[2] = r->right; map445->work[3] = r->bottom; return 1; }
+int rexsh_work_get(RECT *r)
+{
+    HANDLE m; SH445 *s = map445, *t = NULL;
+    if (!s && (m = OpenFileMappingA(FILE_MAP_READ, FALSE, name445)) != NULL) { s = t = (SH445 *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0); CloseHandle(m); }
+    if (s && s->magic == MAG445 && s->work[2] > s->work[0] && s->work[3] > s->work[1] && (IsWindow((HWND)(ULONG_PTR)s->w[0]) || s == map445)) SetRect(r, s->work[0], s->work[1], s->work[2], s->work[3]); else s = NULL;
+    if (t) UnmapViewOfFile(t);
+    return s != NULL;
+}
 static BOOL set445(int i, HWND h)
 {
     HWND was = get445(i); DWORD pid = 0;
     if (h && (!IsWindow(h) || (was && was != h))) return FALSE;              /* there is one already */
     if (h) { GetWindowThreadProcessId(h, &pid); if (pid != GetCurrentProcessId()) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; } }
-    if (!map445) {
-        if (!h) return TRUE;
-        own445 = CreateFileMappingA((HANDLE)(LONG_PTR)-1, NULL, PAGE_READWRITE, 0, sizeof(SH445), name445);
-        map445 = own445 ? (SH445 *)MapViewOfFile(own445, FILE_MAP_WRITE, 0, 0, 0) : NULL;
-        if (!map445) { if (own445) CloseHandle(own445); own445 = NULL; return FALSE; }
-        map445->magic = MAG445;
-    }
+    if (!map445 && !h) return TRUE;
+    if (!hold445()) return FALSE;
     map445->w[i] = (DWORD)(ULONG_PTR)h;
     return TRUE;
 }
@@ -90,11 +105,27 @@ REXAPI HWND WINAPI rex_##get(void) { typedef HWND (WINAPI *P)(void); P f = (P)sy
 ONE445(SetProgmanWindow, GetProgmanWindow, 2)
 ONE445(SetTaskmanWindow, GetTaskmanWindow, 3)
 
+/* [boot] shell of SYSTEM.INI: since Windows NT 3.5 this is the registry's Winlogon\\Shell (IniFileMapping), on NT 3.1 the line for
+ * 16-bit programs.  A shell reads it to learn whether it is this user's shell (Explorer).  -1: not asked for that */
+int rexsh_ini_shell(LPCWSTR sec, LPCWSTR key, LPCWSTR file, LPWSTR out, DWORD size)
+{
+    DWORD v = GetVersion(), n, t; HKEY k; LONG e; LPCWSTR b = file; WCHAR w[512];
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50 || !sec || !key || !file || !out || !size) return -1;
+    for (; *file; file++) if (*file == '\\' || *file == '/') b = file + 1;
+    if (lstrcmpiW(key, L"shell") || lstrcmpiW(sec, L"boot") || lstrcmpiW(b, L"system.ini")) return -1;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon", 0, KEY_READ, &k) != ERROR_SUCCESS) return -1;
+    n = sizeof w - 2; e = RegQueryValueExW(k, L"Shell", NULL, &t, (BYTE *)w, &n); RegCloseKey(k);
+    if (e != ERROR_SUCCESS || t != REG_SZ) return -1;
+    w[n / 2] = 0; for (n = 0; w[n] && n + 1 < size; n++) out[n] = w[n];
+    out[n] = 0;
+    return (int)n;
+}
+
 /* ---- a caption that is no window's --------------------------------------------- */
 REXAPI BOOL WINAPI rex_DrawCaptionTempW(HWND h, HDC dc, const RECT *r, HFONT font, HICON ic, LPCWSTR text, UINT fl)
 {
     typedef BOOL (WINAPI *P)(HWND, HDC, const RECT *, HFONT, HICON, LPCWSTR, UINT); P f = (P)sys445("USER32.DLL", "DrawCaptionTempW");
-    RECT t; WCHAR s[256]; int act = fl & 1 /* DC_ACTIVE */, btn = fl & 0x10 /* DC_INBUTTON */, k, om; COLORREF oc; HFONT of; HBRUSH br;
+    RECT t; WCHAR s[256]; int act = fl & 1 /* DC_ACTIVE */, btn = fl & 0x10 /* DC_INBUTTON */, k, om, whole = 1; COLORREF oc; HFONT of; HBRUSH br;
     if (f && !(GetVersion() & 0x80000000UL)) return f(h, dc, r, font, ic, text, fl);
     if (!r || !dc) return FALSE;
     t = *r; br = rex_GetSysColorBrush(btn ? COLOR_BTNFACE : act ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION);
@@ -109,10 +140,11 @@ REXAPI BOOL WINAPI rex_DrawCaptionTempW(HWND h, HDC dc, const RECT *r, HFONT fon
         if (!text) { s[0] = 0; if (h) GetWindowTextW(h, s, 256); text = s; }
         om = SetBkMode(dc, TRANSPARENT); oc = SetTextColor(dc, GetSysColor(btn ? COLOR_BTNTEXT : act ? COLOR_CAPTIONTEXT : COLOR_INACTIVECAPTIONTEXT));
         of = (HFONT)SelectObject(dc, font ? font : (HFONT)GetStockObject(SYSTEM_FONT)); t.left += 2;
-        DrawTextW(dc, text, -1, &t, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_LEFT | 0x8000 /* DT_END_ELLIPSIS */);
+        { RECT m; SetRectEmpty(&m); rex_DrawTextW(dc, text, -1, &m, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT); whole = m.right <= t.right - t.left; }
+        rex_DrawTextW(dc, text, -1, &t, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_LEFT | 0x8000 /* DT_END_ELLIPSIS */);
         SelectObject(dc, of); SetTextColor(dc, oc); SetBkMode(dc, om);
     }
-    return TRUE;
+    return whole;                                                        /* (Explorer shows a tip where the words had no room) */
 }
 static LPWSTR wide445(LPCSTR a)
 {

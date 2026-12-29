@@ -5749,6 +5749,8 @@ GetMapMode                               rex_GetMapMode
 VerifyConsoleIoHandle                    rex_VerifyConsoleIoHandle
 # shimapi451.c: file names with two separators in a row on Windows 9x
 GetFullPathNameA                         rexs_GetFullPathNameA
+# shimapi27.c: GetMapMode beside a world transform on 9x
+GetMapMode                               rex_GetMapMode
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

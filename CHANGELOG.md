@@ -19,6 +19,19 @@ Consortium; its initial development was done by ages2001.
   NT 3.1 does not clear uninitialised data; WINSIMD 1.4 does not rely on it.
 - **Help files of today (.chm)** open on systems without HTML Help: HH.EXE, HHCTRL.OCX and ITSS.DLL (from Wine), with the program's
   own "Help" and by a double click on the file. A system that has HTML Help keeps its own.
+- **Pale Moon on Windows 95 and 98**: texts on transparent grounds were missing (the middle of the About box, parts of pages) and
+  coloured dots stood round the close button of a tab. Windows 98 refuses a matrix or rectangle that lies in read-only memory
+  (GetGlyphOutline, DrawEdge, DrawFrameControl, DrawText).
+- **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
+  updater, and set-ups that start one.
+- Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
+- DefSubclassProc taken by its name went round in a circle until the stack was full (programs with Visual C++'s "isolation aware"
+  headers: Explorer++).
+- The icon number of SHGetFileInfo belongs to all system image lists (16, 32, 48 and 256 points), comes with SHGFI_ICON too, and a
+  file type is in the lists once. SHGetImageList, Shell_GetImageLists, SHFreeNameMappings.
+- Menus on NT 3.x keep the data of items that share an identifier, and of separators; an owner-drawn menu opens above its button.
+- GDI+: path gradients with focus, blend, preset colours, gamma and transform; these settings were accepted and left out.
+- PROGRAM.EXE.local (PROGRAM.LOC where names are 8.3): the DLLs in the program's folder come before the system's, as in Windows 2000.
 - Standard toolbar pictures are Microsoft's where the machine has a COMCTL32.DLL of Microsoft's with them, or one is put into
   RetroExtender's folder ORIG (see the manual); Wine's otherwise.
 - MSVCRT.DLL for systems without one is Wine 11's now, no longer ReactOS's: text files in UTF-8 and UTF-16 were written and read

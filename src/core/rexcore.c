@@ -5633,6 +5633,90 @@ static int w_to_page(int p, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR
     }
     return n;
 }
+/* The two-byte code pages (rexdbcs.h: Japanese, Chinese, Korean).  Their tables are in ROSRT\REXDBCS.DAT, mapped when
+ * a program first asks for one the system refuses.  Measured: AOMEI's set-up converts the names of its script functions
+ * with page 936; on Windows NT 3.1 all of them were empty ("Cannot Import EXPANDCONSTANT"). */
+#include "../common/rexdbcs.h"
+#define DBPAGES ((int)(sizeof rexdb_cp / sizeof *rexdb_cp) - 1)
+static const BYTE *g_dbf; static WORD *g_dbr[DBPAGES];
+static const BYTE *db_file(void)
+{
+    static int said; char f[MAX_PATH]; int k; HANDLE h, m; DWORD z; const BYTE *p;
+    if (g_dbf || said) return g_dbf;
+    k = (int)GetEnvironmentVariableA("REX_LDR", f, MAX_PATH - 20);
+    if (k <= 0 || k >= MAX_PATH - 20) return NULL;
+    while (k > 0 && f[k - 1] != '\\') k--;
+    lstrcpyA(f + k, "ROSRT\\REXDBCS.DAT");
+    h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) { said = 1; rexc_trace("two-byte code pages: no file", f, GetLastError(), 0); return NULL; }
+    z = GetFileSize(h, NULL); m = CreateFileMappingA(h, NULL, PAGE_READONLY, 0, 0, NULL); CloseHandle(h);
+    p = m ? (const BYTE *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0) : NULL; if (m) CloseHandle(m);
+    if (p && (z < 12 + 40 * DBPAGES || memcmp(p, "REXDBCS1", 8) || *(const DWORD *)(p + 8) != DBPAGES)) { UnmapViewOfFile((LPVOID)p); p = NULL; }
+    if (!p) { said = 1; return NULL; }
+    g_dbf = p;
+    return p;
+}
+typedef struct { WORD cp, tabs, dfl, udfl, tdfl, tudfl; BYTE lead[12]; DWORD sb, ix, tab, nex; } DBHEAD;
+#define DBH(p) ((const DBHEAD *)(g_dbf + 12) + (p))
+static int own_dbcs(UINT cp)
+{
+    static char known[DBPAGES]; typedef BOOL (WINAPI *PV)(UINT); PV vc; int i; DWORD e;
+    if (cp < 932 || (i = rexdb_find(cp)) < 0) return -1;
+    if (!known[i]) {
+        e = GetLastError(); vc = (PV)GetProcAddress(GetModuleHandleA("kernel32.dll"), "IsValidCodePage");
+        if (vc && !vc(cp) && !db_file()) { SetLastError(e); return -1; }
+        known[i] = (char)(!vc || vc(cp) ? 1 : 2); SetLastError(e);
+    }
+    return known[i] == 2 ? i : -1;
+}
+static int db_to_w(int p, DWORD fl, const unsigned char *s, int n, LPWSTR d, int cap)
+{
+    const DBHEAD *h = DBH(p); const WORD *sb = (const WORD *)(g_dbf + h->sb), *t = (const WORD *)(g_dbf + h->tab); const BYTE *ix = g_dbf + h->ix;
+    int i, o = 0; WCHAR w; unsigned c;
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    for (i = 0; i < n; i++) {
+        c = s[i];
+        if (!ix[c]) w = sb[c];
+        else if (i + 1 < n && s[i + 1]) { w = t[(ix[c] - 1) * 256 + s[i + 1]]; c = c << 8 | s[++i]; }
+        else { w = h->udfl; c = 0x10000; }                                       /* half a character */
+        if ((fl & 8) && w == h->udfl && c != h->tudfl) { SetLastError(1113 /* ERROR_NO_UNICODE_TRANSLATION */); return 0; }
+        if (cap) { if (o >= cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } d[o] = w; }
+        o++;
+    }
+    return o;
+}
+static const WORD *db_back(int p)
+{
+    const DBHEAD *h = DBH(p); const WORD *sb = (const WORD *)(g_dbf + h->sb), *t = (const WORD *)(g_dbf + h->tab), *x; const BYTE *ix = g_dbf + h->ix; WORD *r; int i, l; WCHAR w;
+    if (g_dbr[p]) return g_dbr[p];
+    r = (WORD *)VirtualAlloc(NULL, 65536 * sizeof(WORD), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); if (!r) return NULL;
+    /* from the last to the first: the lowest character that gives a letter stays */
+    for (i = 0; i < 65536; i++) r[i] = h->dfl;
+    for (l = 255; l >= 0; l--) if (ix[l]) for (i = 255; i > 0; i--) if ((w = t[(ix[l] - 1) * 256 + i]) != h->udfl) r[w] = (WORD)(l << 8 | i);
+    for (i = 255; i >= 0; i--) if (!ix[i]) r[sb[i]] = (WORD)i;
+    x = t + h->tabs * 256; for (i = 0; i < (int)h->nex; i++) r[x[2 * i]] = x[2 * i + 1];
+    if (rexl_casp((void *volatile *)&g_dbr[p], r, NULL)) VirtualFree(r, 0, MEM_RELEASE);
+    return g_dbr[p];
+}
+static int w_to_db(int p, DWORD fl, LPCWSTR s, int n, LPSTR d, int cap, LPCSTR def, LPBOOL used)
+{
+    const DBHEAD *h = DBH(p); const WORD *r = db_back(p), *t = (const WORD *)(g_dbf + h->tab), *sb = (const WORD *)(g_dbf + h->sb); const BYTE *ix = g_dbf + h->ix;
+    int i, o = 0, k; WORD x = h->dfl, c; WCHAR w;
+    if (used) *used = FALSE;
+    if (!r) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; }
+    if (def) x = (WORD)(def[1] && ix[(BYTE)def[0]] ? (BYTE)def[0] << 8 | (BYTE)def[1] : (BYTE)def[0]);
+    if (n < 0) { n = 0; while (s[n]) n++; n++; }
+    for (i = 0; i < n; i++) {
+        w = s[i]; c = r[w];
+        if (fl & 0x400 /* WC_NO_BEST_FIT_CHARS */) k = (c > 255 ? t[(ix[c >> 8] - 1) * 256 + (c & 255)] : sb[c]) != w;
+        else k = c == h->dfl && w != h->tdfl;
+        if (k) { if (fl & 0x80) { SetLastError(1113); return 0; } if (used) *used = TRUE; c = x; }
+        k = c > 255 ? 2 : 1;
+        if (cap) { if (o + k > cap) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; } if (k == 2) d[o] = (char)(c >> 8); d[o + k - 1] = (char)c; }
+        o += k;
+    }
+    return o;
+}
 int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d, int cap)
 {
     int own;
@@ -5653,6 +5737,11 @@ int WINAPI rexc_MultiByteToWideChar(UINT cp, DWORD fl, LPCSTR s, int n, LPWSTR d
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
         return page_to_w(own, fl, (const unsigned char *)s, n, d, cap);
+    }
+    if ((own = own_dbcs(cp)) >= 0) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)d == s) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (fl & ~0xFUL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return db_to_w(own, fl, (const unsigned char *)s, n, d, cap);
     }
     if (fl & ~0xFUL) {                                                          /* (NT 3.1: ERROR_INVALID_PARAMETER) */
         SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_mb2w(cp, 0, "a", 1, NULL, 0) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);
@@ -5694,6 +5783,11 @@ int WINAPI rexc_WideCharToMultiByte(UINT cp, DWORD fl, LPCWSTR s, int n, LPSTR d
         if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
         if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
         return w_to_page(own, fl, s, n, d, cap, def, used);
+    }
+    if ((own = own_dbcs(cp)) >= 0) {
+        if (!s || n == 0 || cap < 0 || (cap && !d) || (LPCSTR)s == d) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
+        if (fl & ~0x6F0UL) { SetLastError(ERROR_INVALID_FLAGS); return 0; }
+        return w_to_db(own, fl, s, n, d, cap, def, used);
     }
     if (fl & ~0x6F0UL) {                                                        /* WC_COMPOSITECHECK, DISCARDNS, SEPCHARS, DEFAULTCHAR, ERR_INVALID_CHARS, NO_BEST_FIT_CHARS */
         SetLastError(!s || !n || cap < 0 || (cap && !d) || !g_w2mb(cp, 0, L"a", 1, NULL, 0, NULL, NULL) ? ERROR_INVALID_PARAMETER : ERROR_INVALID_FLAGS);

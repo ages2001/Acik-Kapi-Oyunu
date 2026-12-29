@@ -613,9 +613,21 @@ void rexsh_editrect(HWND h, UINT m, LPARAM *l, RECT *r, int sys);          /* th
 int rexsh_settext(HWND h, LPARAM l, int wide, LRESULT *r);        /* shimapi187.c: characters the bitmap fonts lack */
 int rexsh_listpoint(HWND h, LPARAM l, LRESULT *r);                /* shimapi512.c: a list box's line under a point */
 void rexsh_editlow(HWND h, UINT m, LPARAM l);                    /* shimapi404.c: a field too low for a line */
+/* CB_GETEDITSEL with pointers: NT 3.1 writes the two numbers to these addresses in the memory of its window server, not in the
+ * program's.  The program got nothing (probe SELPTR, 12 of 32 wrong), and where the server has no memory there its half of the
+ * thread was gone: Double Commander and other programs made with Lazarus stood still for ever.  The answer itself has both */
+static int editsel22(HWND h, WPARAM w, LPARAM l, int wide, LRESULT *r)
+{
+    DWORD v = GetVersion();
+    if ((!w && !l) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3) return 0;
+    *r = wide ? SendMessageW(h, CB_GETEDITSEL, 0, 0) : SendMessageA(h, CB_GETEDITSEL, 0, 0);
+    if (*r != CB_ERR) { if (w) *(DWORD *)w = LOWORD(*r); if (l) *(DWORD *)l = HIWORD(*r); }
+    return 1;
+}
 REXAPI LRESULT WINAPI rex_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv; RECT er;
+    if (m == CB_GETEDITSEL && editsel22(h, w, l, 0, &r)) return r;
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 0);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
@@ -693,6 +705,7 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; int sv; RECT er;
+    if (m == CB_GETEDITSEL && editsel22(h, w, l, 1, &r)) return r;
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 1);
     if (m == 0x0230 && mdimenu22(h, &w, l)) return 0;
