@@ -30,7 +30,7 @@ typedef struct FRAME { struct FRAME *up; u64 rsp; void *jb[5]; } FRAME;
 /* one module */
 typedef struct MOD {
     struct MOD *next; WCHAR path[MAX_PATH]; char name[64];      /* name: upper case, with .DLL */
-    u64 base; u32 host, size; u64 entry; int refs, own, inited, tlsidx, nothread; u32 res32, tlsdir; u32 ldr;
+    u64 base; u32 host, size; u64 entry; int refs, own, inited, tlsidx, nothread, shared; u32 res32, tlsdir; u32 ldr;
 } MOD;
 extern MOD *r64_mods, *r64_main;
 extern THR *r64_thrs; extern CRITICAL_SECTION r64_cs;
@@ -69,6 +69,9 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v); int fmt(char *d, u
 
 u64 g64s(u32 v); u32 cb_make(u64 fn, int n); u64 cb_orig(u32 p); u32 wnd_call(u64 fn, u32 *a); int api_there(API *a); u32 hook_call(u64 fn, int id, u32 *a); u32 proc32(u64 fn); u64 proc64(u32 p);
 void str_size(const char *f, u32 *s64_, u32 *s32_); void str_to32(const char *f, const u8 *s, u8 *d); void str_to64(const char *f, const u8 *s, u8 *d);
+/* r64shr.c: images in common */
+u32 shr_find(const WCHAR *path, HANDLE f, const u8 *hd, u32 size); u32 shr_new(void **at, u32 size); int shr_done(u32 sec, u32 base, u32 size, const WCHAR *path, HANDLE f, const u8 *hd); void shr_drop(u32 sec, u32 base);
+BOOL shr_protect(void *at, u32 n, u32 pr, DWORD *was); void shr_writable(void *at, u32 n); void shr_give(HANDLE child); void shr_take(void); void drv_forget(u32 host, u32 n);
 u32 r64_ver(void); void mod_gone9(void); void *r64_high(u32 size, u32 type, u32 prot); void *r64_io(const char *n, void *own); void r64_fresh(const char *f); extern int r64_direct; int drv_start(void); int drv_service(int what); int long_mode(void); extern char r64_rex[]; int drv_run(CPU *c); void drv_stats(void); void drv_gone(u32 a);
 int r64_lacks(const char *dll, const char *fn); void lasterr(u32 e); void *k32(const char *n); WCHAR *env_block(void); void wa_start(void); void big_start(void); void ov_sweep(void); OVERLAPPED *ov_begin(u64 at, u32 h); void ov_end(OVERLAPPED *p, BOOL ok); u64 ov_orig(OVERLAPPED *p);
 

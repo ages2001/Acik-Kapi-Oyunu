@@ -138,6 +138,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
         const char *dn = (char*)h + W32(d + 12); u64 *in = (u64*)(h + (W32(d) ? W32(d) : W32(d + 16))), *at = (u64*)(h + W32(d + 16)); WCHAR w[128]; char up[64]; MOD *t = 0; u32 i;
         a2w(w, dn); upname(up, w);
         if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own && !dyn) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); return 0; } }
+        if (m->shared) { for (i = 0; in[i]; i++) ; shr_writable(at, 8 * i); }
         for (i = 0; in[i]; i++) {
             u64 a; const char *n = 0; u32 o = 0;
             if ((s64)in[i] < 0) o = (u16)in[i]; else n = (char*)h + (u32)in[i] + 2;
@@ -151,7 +152,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
 static void protect(MOD *m)
 {
     u8 *h = (u8*)m->host, *s = OPT(h) + W16(h + W32(h + 0x3C) + 20); int i, n = W16(h + W32(h + 0x3C) + 6); DWORD o;
-    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v && !(c & 0x80000000u)) VirtualProtect(h + W32(s + 12), v, c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
+    for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), c = W32(s + 36); if (!v) v = W32(s + 16); if (v && !(c & 0x80000000u)) shr_protect(h + W32(s + 12), v, c & 0x20000000 ? PAGE_EXECUTE_READ : PAGE_READONLY, &o); }
 }
 /* a data entry holds an RVA.  What lies in the copied section moves with it; what lies elsewhere in the image (UPX leaves it there) is
  * reached where it is: the distance from the small head, modulo 4 GB */
@@ -247,7 +248,7 @@ void peb_modules(void) { }
 
 MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
 {
-    char up[64]; WCHAR path[MAX_PATH]; MOD *m, **q; HANDLE f; u8 hd[0x1000], *o, *s, *h; u32 pe, n, i, size, hs, pref; DWORD k; u64 base; int hi = 0;
+    char up[64]; WCHAR path[MAX_PATH]; MOD *m, **q; HANDLE f; u8 hd[0x1000], *o, *s, *h; u32 pe, n, i, size, hs, pref, sec = 0, had = 0; DWORD k; u64 base; int hi = 0;
     *err = ERROR_MOD_NOT_FOUND; upname(up, name);
     if (is_apiset(up)) { const char *sd = sethandle(up); xcpy(up, sd, xlen(sd) + 1); }
     EnterCriticalSection(&r64_cs);
@@ -264,40 +265,43 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
         { WCHAR sd[MAX_PATH]; char x[MAX_PATH], y[MAX_PATH]; u32 z = GetSystemDirectoryW(sd, MAX_PATH); if (z && z < MAX_PATH) { w2a(x, sd, MAX_PATH); w2a(y, path, MAX_PATH); y[z] = 0; if (!xicmp(x, y)) *err = ERROR_MOD_NOT_FOUND; } } goto bad; }
     base = *(u64*)(o + 24); size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6);
     if (!size || size >= 0x70000000 || hs > size || hs < pe + 24 + W16(hd + pe + 20) || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) { trace("%S: damaged (sizes in the header)", path); goto bad; }
-    h = 0; pref = (u32)base;
+    h = 0; pref = (u32)base; if ((had = shr_find(path, f, hd, size)) != 0) h = (u8*)had; else {
     if (!(u32)(base >> 32)) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (!h && !W32(o + 112 + 40) && (W16(hd + pe + 22) & 1)) {                              /* no relocations: a window at its own address */
         if (!(u32)(base >> 32)) { trace("%S must be at %x, which is taken", path, pref); *err = 487; goto bad; }
         hi = 1; h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     } else if (!h) { if (pref >= 0x10000000 && pref < 0x70000000) h = VirtualAlloc((void*)pref, size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); if (!h) h = r64_high(size, MEM_RESERVE, PAGE_EXECUTE_READWRITE); }
-    if (!h || !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE)) { *err = ERROR_NOT_ENOUGH_MEMORY; goto bad; }
+    if (h && !hi) { void *p = h; sec = shr_new(&p, size); h = p; }
+    if (!h || (!sec && !VirtualAlloc(h, size, MEM_COMMIT, PAGE_EXECUTE_READWRITE))) { *err = ERROR_NOT_ENOUGH_MEMORY; trace("%S: no memory for %d KB (error %d)", path, size >> 10, GetLastError()); goto bad; }
     if (!rd(f, 0, h, hs)) goto bad2;
     s = OPT(h) + W16(h + pe + 20);
     for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) goto bad2; if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) goto bad2; }
     { const char *w = img_check(h, size); if (w) { trace("%S: damaged (%s)", path, w); goto bad2; } }
-    CloseHandle(f); f = 0;
+    }
     m = xalloc(sizeof *m); xcpy(m->path, path, 2 * wlen(path) + 2); xcpy(m->name, up, xlen(up) + 1); m->host = (u32)h; m->size = size; m->refs = 1; m->base = hi ? base : (u32)h; m->tlsidx = -1;
     if (hi) add_window(base, size, (u32)h);
     { char a[MAX_PATH]; u32 l = xlen(r64_dir); w2a(a, path, l + 1); m->own = !xicmp(a, r64_dir) && l; }
-    if (m->base != base && W32(DIR(h, 5))) {                                       /* relocations */
+    if (!had && m->base != base && W32(DIR(h, 5))) {                                       /* relocations */
         u64 dl = m->base - base; u8 *r = h + W32(DIR(h, 5)), *e = r + W32(DIR(h, 5) + 4);
         while (r + 8 <= e && W32(r + 4)) { u8 *pg = h + W32(r); u32 c = (W32(r + 4) - 8) / 2; const u16 *x = (u16*)(r + 8); for (; c--; x++) if (*x >> 12 == 10) *(u64*)(pg + (*x & 0xfff)) += dl; else if (*x >> 12 == 3) *(u32*)(pg + (*x & 0xfff)) += (u32)dl; r += W32(r + 4); }
     }
-    *(u64*)(OPT(h) + 24) = m->base;
+    if (!had) *(u64*)(OPT(h) + 24) = m->base;
+    if (sec) m->shared = shr_done(sec, (u32)h, size, path, f, hd); else if (had) m->shared = 1;
+    CloseHandle(f); f = 0;
     m->entry = W32(OPT(h) + 16) ? m->base + W32(OPT(h) + 16) : 0;
     EnterCriticalSection(&r64_cs); for (q = &r64_mods; *q; q = &(*q)->next) ; *q = m; LeaveCriticalSection(&r64_cs);
     ldr_entry(m); busy++;
-    trace("%S at %I%s", path, m->base, hi ? " (window)" : "");
+    trace("%S at %I%s", path, m->base, hi ? " (window)" : had ? " (in common with the program that started this one)" : "");
     if (!r64_main) { if (W16(h + pe + 22) & 0x2000) ; else r64_main = m; }
     if (!bind(m, err)) { busy--; m->name[0] = 0; return 0; }
-    if (W32(DIR(h, 9))) { THR *t; m->tlsdir = (u32)h + W32(DIR(h, 9)); m->tlsidx = ntls++; if (*(u64*)(m->tlsdir + 16)) *(u32*)h32(*(u64*)(m->tlsdir + 16)) = m->tlsidx; EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) mod_tls(t, m); LeaveCriticalSection(&r64_cs); }
+    if (W32(DIR(h, 9))) { THR *t; m->tlsdir = (u32)h + W32(DIR(h, 9)); m->tlsidx = ntls++; if (*(u64*)(m->tlsdir + 16)) shr_writable((void*)h32(*(u64*)(m->tlsdir + 16)), 4), *(u32*)h32(*(u64*)(m->tlsdir + 16)) = m->tlsidx; EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) mod_tls(t, m); LeaveCriticalSection(&r64_cs); }
     protect(m); busy--;
     if (r64_main != m) {
         m->inited = 1; tls_calls(m, DLL_PROCESS_ATTACH);
         if (m->entry && !(u32)gcall(m->entry, m->base, DLL_PROCESS_ATTACH, 0, 0)) { trace("%s: its start function failed", m->name); m->inited = 0; m->name[0] = 0; *err = ERROR_DLL_INIT_FAILED; return 0; }
     }
     *err = 0; return m;
-bad2: VirtualFree(h, 0, MEM_RELEASE);
+bad2: if (sec) shr_drop(sec, (u32)h); else VirtualFree(h, 0, MEM_RELEASE);
 bad: if (f) CloseHandle(f); return 0;
 }
 

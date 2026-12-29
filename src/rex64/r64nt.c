@@ -81,6 +81,14 @@ SYS(NtMapViewOfSection)
     if (!b || !vs) { RETS(0xC0000005u); return; } if (*vs >> 32 || ARG(c, 4) >> 32) { RETS(0xC0000017u); return; } if (*b >> 32 && at == (u32)*b) { RETS(0xC0000018u); return; }
     r = f(HD(0), HD(1), &at, 0, STK(4), PA(void, 5), &size, STK(7), STK(8), STK(9)); if (r >= 0) { *b = g64(at); *vs = size; } RETS(r);
 }
+SYS(NtProtectVirtualMemory)
+{
+    u64 *b = PA(u64, 1), *z = PA(u64, 2); u32 at, n; DWORD o = 0; LONG r; NT(f, "NtProtectVirtualMemory", HANDLE, u32*, u32*, u32, DWORD*); if (!b || !z || !ARG(c, 4)) { RETS(0xC0000005u); return; } at = h32(*b); n = (u32)*z;
+    if (*z >> 32 || (*b >> 32 && at == (u32)*b)) { RETS(0xC0000141u); return; }
+    if (here(c, 0)) { if (!shr_protect((void*)at, n, STK(3), &o)) { u32 e = GetLastError(); RETS(e == ERROR_COMMITMENT_LIMIT ? 0xC000012Du : e == ERROR_INVALID_PARAMETER ? 0xC0000045u : 0xC0000018u); return; } n = ((at + n + 0xfff) & ~0xfffu) - (at & ~0xfffu); at &= ~0xfffu; r = 0; }
+    else r = f(HD(0), &at, &n, STK(3), &o);
+    if (r >= 0) { *b = g64(at); *z = n; *PA(u32, 4) = o; } RETS(r);
+}
 SYS(NtUnmapViewOfSection) { NT(f, "NtUnmapViewOfSection", HANDLE, void*); RETS(f(HD(0), PA(void, 1))); }
 static void mem(CPU *c, const char *n) { u32 k = 0; LONG r; NT(f, n, HANDLE, void*, void*, u32, u32*); if (ARG(c, 3) >> 32) { RETS(0xC0000005u); return; } r = f(HD(0), PA(void, 1), PA(void, 2), (u32)ARG(c, 3), &k); if (ARG(c, 4)) *PA(u64, 4) = k; RETS(r); }
 SYS(NtReadVirtualMemory) { mem(c, "NtReadVirtualMemory"); }

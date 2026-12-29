@@ -247,6 +247,17 @@ static int is38(const WCHAR *p, const char *c)
     for (i = 0; c[i]; i++) if ((p[i] & ~32) != (WCHAR)c[i]) return 0;
     return 1;
 }
+/* "OW", the rights of the owner whoever that is (Windows Vista): an older system never finds this SID in a token.  Who makes the
+ * object owns it, so an entry for the user of the process means the same (Python 3.15 makes its temporary folders with "OW"; without
+ * it a user who is no administrator could not have used his own folder) */
+static void owner38(BYTE *sid)
+{
+    static const BYTE ow[12] = { 1, 1, 0, 0, 0, 0, 0, 3, 4, 0, 0, 0 }; DWORD v = GetVersion(), n; BYTE b[8 + 68 + 16]; HANDLE t; PSID u;
+    if (LOBYTE(LOWORD(v)) >= 6 || (v & 0x80000000UL) || memcmp(sid, ow, 12)) return;
+    if (!OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, TRUE, &t) && !OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return;
+    if (GetTokenInformation(t, TokenUser, b, sizeof b, &n) && sidok38((const BYTE *)(u = *(PSID *)b)) && sidlen38((const BYTE *)u) <= 68) memcpy(sid, u, sidlen38((const BYTE *)u));
+    CloseHandle(t);
+}
 /* one ACL ("P"/"AI"/"AR" flags then "(...)" ACEs) into b; *ctl gets the flags.
  * A mandatory label ("ML", Windows Vista) is read and left out: no system
  * that comes here has integrity levels, and an ACL with one is a SACL, for
@@ -310,6 +321,7 @@ static int acl38(const WCHAR **pp, RX_BUF *acl, WORD *ctl, int sacl)
         if (*p != ')') return 0;
         p++;
         if (type == 0x11) { label = 1; continue; }
+        owner38(sid);
         {
             BYTE ace[8]; WORD sz = (WORD)(8 + sidlen38(sid));
             ace[0] = type; ace[1] = flags; memcpy(ace + 2, &sz, 2); memcpy(ace + 4, &mask, 4);
@@ -338,7 +350,7 @@ REXAPI BOOL WINAPI rex_ConvertStringSecurityDescriptorToSecurityDescriptorW(LPCW
     RX_BUF dacl, sacl, out; WORD ctl = 0x8000; int hd = 0, hs = 0; DWORD off;
     /* (Windows 2000 and XP know no mandatory labels and refuse a list that has one: it is read here, without the label.
      * Steam makes its pipes with one, and had none on XP) */
-    if (h) { if (h(s, rev, sd, n)) return TRUE; if (!label38(s)) return FALSE; }
+    if (h) { if (h(s, rev, sd, n)) return TRUE; if (GetLastError() != ERROR_INVALID_SID && !label38(s)) return FALSE; }       /* (or a name it does not know) */
     if (!s || !sd) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     *sd = NULL; if (n) *n = 0;
     if (rev != 1) { SetLastError(ERROR_UNKNOWN_REVISION); return FALSE; }
@@ -396,7 +408,7 @@ REXAPI BOOL WINAPI rex_ConvertStringSecurityDescriptorToSecurityDescriptorA(LPCS
     WCHAR *w; BOOL r;
     if (h && h(s, rev, sd, n)) return TRUE;
     if (!s || !sd) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    if (h && !strstr(s, "(ML")) return FALSE;
+    if (h && GetLastError() != ERROR_INVALID_SID && !strstr(s, "(ML")) return FALSE;
     w = a2w38(s);
     if (!w) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
     r = rex_ConvertStringSecurityDescriptorToSecurityDescriptorW(w, rev, sd, n);
