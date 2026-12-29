@@ -1,5 +1,6 @@
 # console probes src/test/<name>.c that build.sh makes for NT 3.1, one a line, with the import libraries it wants (one a line, so that branches adding one do not collide)
 nettest wsock32.lib
+whproxy wsock32.lib
 vertest
 winlist
 fonttest
