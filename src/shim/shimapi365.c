@@ -31,8 +31,9 @@
  *   - the same for programs of several processes, where no single thread has half of the time.  NT 3.x puts the program in front two higher,
  *     and Chrome its own window's thread and the one that draws one higher: 10, 8, and 7 for the page.  With the wheel turning on the tab the
  *     first two and what Windows does for their drawing had 90 of 100 parts, the page 1 to 8: white for minutes, then "Page Unresponsive"
- *     (NT 3.1 and 3.51; probe kidshare).  When a thread of normal priority starves and threads above it, of processes of the same program, have
- *     two fifths of the time together, each of these that has a tenth goes down to its level, for three seconds at most.
+ *     (NT 3.1 and 3.51; probe kidshare).  When a thread that its program did not put below the normal priority starves and threads above it, of processes of the same program, have
+ *     two fifths of the time together, each of these that has a tenth, or wants the processor right now, goes down to its level, for three
+ *     seconds at most (not one below them that starves as well).  All at the same time: one after the other, the one still above kept it all and the lowered one starved itself.
  *
  * Threads that only do a little often (sound) are never touched.  One process
  * does this for all (mutex RexStarve).
@@ -49,6 +50,7 @@
 #define P_NEXT   0x00
 #define P_NTHR   0x04
 #define P_THR    0x88
+#define P_BASE   0x40                                        /* the priority of the process */
 #define P_NAME   0x38                                        /* the program, a UNICODE_STRING */
 #define T_SIZE   0x40
 #define T_KERNEL 0x00
@@ -59,7 +61,7 @@
 #define T_SWITCH 0x30
 #define T_STATE  0x34                                       /* 1: could run, 2: runs */
 #define RD365(p, o) (*(const DWORD *)((const BYTE *)(p) + (o)))
-typedef struct { DWORD tid, pid, sw, cpu, prog, ms; int base, wait; } T365;       /* wait: how often it was seen waiting for the processor without having had it */
+typedef struct { DWORD tid, pid, sw, cpu, prog, ms, st; int base, wait, own; } T365;       /* own: the priority of its process */       /* wait: how often it was seen waiting for the processor without having had it */
 typedef struct { DWORD tid; HANDLE h; int was, now, calm, age; } L365;
 #define LIFT365 8                                           /* threads lifted at a time */
 #define MAX365 2048
@@ -136,7 +138,7 @@ static DWORD WINAPI watch365(LPVOID x)
             for (i = 0; i < n && off + P_THR + (i + 1) * T_SIZE <= size && nb < MAX365; i++) {
                 const BYTE *t = p + P_THR + i * T_SIZE; DWORD d, tid = RD365(t, T_TID); T365 *o = NULL;
                 if (!RD365(t, T_PID)) continue;              /* the idle thread */
-                s = &b[nb++]; s->tid = tid; s->pid = RD365(t, T_PID); s->sw = RD365(t, T_SWITCH); s->cpu = RD365(t, T_KERNEL) + RD365(t, T_USER); s->base = (int)RD365(t, T_BASE); s->wait = 0; s->prog = prog; s->ms = 0;
+                s = &b[nb++]; s->tid = tid; s->pid = RD365(t, T_PID); s->sw = RD365(t, T_SWITCH); s->cpu = RD365(t, T_KERNEL) + RD365(t, T_USER); s->base = (int)RD365(t, T_BASE); s->wait = 0; s->prog = prog; s->ms = 0; s->st = RD365(t, T_STATE); s->own = (int)RD365(p, P_BASE);
                 for (k = 0; k < na && !o; k++, m = m + 1 < na ? m + 1 : 0) if (a[m].tid == tid) o = &a[m];     /* (the order hardly changes) */
                 if (!o) continue;
                 d = (s->cpu - o->cpu) / 10000;               /* 100 ns -> ms */
@@ -146,7 +148,7 @@ static DWORD WINAPI watch365(LPVOID x)
                 for (k = 0; k < nlow; k++) if (low[k].tid == tid) {
                     DWORD z = RD365(t, T_STATE);             /* 1 to 3: it has the processor or wants it - a third of the time is all it got then, not all it needs */
                     low[k].calm = d * 10 < span * 3 && (z < 1 || z > 3) ? low[k].calm + 1 : 0;
-                    if (low[k].calm >= 2 || s->wait >= 1 || ++low[k].age >= 6) {
+                    if (low[k].calm >= 2 || s->wait >= 2 || ++low[k].age >= 6) {
                         if (GetThreadPriority(low[k].h) == low[k].now) SetThreadPriority(low[k].h, low[k].was);
                         CloseHandle(low[k].h); low[k] = low[--nlow];
                     }
@@ -161,11 +163,11 @@ static DWORD WINAPI watch365(LPVOID x)
             lower365(low, &nlow, hogpid, hogtid, hogbase, hungry, "a thread that starves others takes turns");
         }
         /* a program of several processes: together */
-        for (k = 0; k < nb; k++) if (b[k].wait >= 2 && b[k].prog && b[k].base >= 7 && b[k].base < 10) {
-            DWORD sum = 0; int j, lev = b[k].base;
-            for (j = 0; j < nb; j++) if (b[j].prog == b[k].prog && b[j].base > lev && b[j].base < 16) sum += b[j].ms;
+        for (k = 0; k < nb; k++) if (b[k].wait >= 2 && b[k].prog && b[k].base >= 7 && b[k].base >= b[k].own && b[k].base < 10) {
+            DWORD sum = 0; int j, lev = b[k].base, from = 16;      /* from: the lowest level of those that have a tenth */
+            for (j = 0; j < nb; j++) if (b[j].prog == b[k].prog && b[j].base > lev && b[j].base < 16) { sum += b[j].ms; if (b[j].ms * 10 >= span && b[j].base < from) from = b[j].base; }
             if (sum * 5 <= span * 2) continue;
-            for (j = 0; j < nb; j++) if (b[j].prog == b[k].prog && b[j].base > lev && b[j].base < 16 && b[j].ms * 10 >= span)
+            for (j = 0; j < nb; j++) if (b[j].prog == b[k].prog && b[j].base >= from && b[j].base < 16 && (b[j].ms * 10 >= span || ((b[j].st == 1 || b[j].st == 2) && b[j].ms * 50 >= span) || b[j].wait))
                 lower365(low, &nlow, b[j].pid, b[j].tid, b[j].base, lev, "threads of a program that starve one of its own take turns");
             break;
         }

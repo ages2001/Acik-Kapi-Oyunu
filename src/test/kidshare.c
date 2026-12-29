@@ -30,10 +30,10 @@ int main(int argc, char **argv)
     memset(&c, 0, sizeof c); c.lpfnWndProc = wp; c.hInstance = GetModuleHandleA(NULL); c.lpszClassName = "RexKidShare"; c.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); RegisterClassA(&c);
     h = CreateWindowExA(0, "RexKidShare", "KIDSHARE", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40, 300, 120, NULL, NULL, c.hInstance, NULL);
     GetModuleFileNameA(NULL, me, MAX_PATH); if (other) { lstrcpyA(ot, me); lstrcpyA(ot + lstrlenA(ot) - 4, "2.EXE"); CopyFileA(me, ot, FALSE); lstrcpyA(me, ot); }
-    wsprintfA(cl, "\"%s\" /C", me); memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+    wsprintfA(cl, strchr(me, 32) ? "\"%s\" /C" : "%s /C", me); memset(&si, 0, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
     if (!CreateProcessA(NULL, cl, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi)) return 98;
     for (k = 0; k < 300 && !cnt[0]; k++) pump(200);          /* (REX prepares it) */
-    if (raise) { wsprintfA(cl, "\"%s\" /D", me); if (!CreateProcessA(NULL, cl, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi)) return 98; for (k = 0; k < 300 && !cnt[4]; k++) pump(200); SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL); }
+    if (raise) { wsprintfA(cl, strchr(me, 32) ? "\"%s\" /D" : "%s /D", me); if (!CreateProcessA(NULL, cl, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, NULL, &si, &pi)) return 98; for (k = 0; k < 300 && !cnt[4]; k++) pump(200); SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL); }
     f = GetDesktopWindow(); f = GetWindow(f, GW_CHILD); b0 = base(); SetForegroundWindow(h); pump(2000);
     a = cnt[0]; pump(4000); a = cnt[0] - a;                                       /* the window idle */
     busy = 1; cnt[3] = raise; PostMessageA(h, WM_USER + 1, 0, 0); pump(3000); b = cnt[0]; pump(8000); b = (cnt[0] - b) / 2; b1 = base(); k = GetForegroundWindow() == h; busy = 0; cnt[1] = 1;
