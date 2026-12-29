@@ -3045,7 +3045,8 @@ static char *gtrdc17(HDC dc, char *o)
     if (t == OBJ_MEMDC) {
         BITMAP b; HBITMAP h = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP); RX17_DIB *d; memset(&b, 0, sizeof b);
         lock17(); d = by_bm(h); if (d) { o += wsprintfA(o, " dib %dx%dx%d%s", d->w, d->h, d->bpp, d->topdown ? " td" : ""); if (d->bpp == 32 && d->bits && d->shadow) { int y = d->h / 2, x = d->w / 5; const DWORD *b1 = (const DWORD *)row17(d, d->bits, y), *s1 = (const DWORD *)row17(d, d->shadow, y); o += wsprintfA(o, " #%d%s%s px %lx/%lx %lx/%lx", (int)(d - g_d), d->few ? "f" : "", d->gdi_drawn ? "g" : "", b1[x], s1[x], b1[d->w - 1 - x], s1[d->w - 1 - x]); } if (d->bpp <= 8) { tab17(d); if (g_tab.n > 1) o += wsprintfA(o, " table %d: %06lx .. %06lx", (int)g_tab.n, *(DWORD *)&g_tab.q[0] & 0xFFFFFF, *(DWORD *)&g_tab.q[g_tab.n - 1] & 0xFFFFFF); } } unlock17();
-        if (!d) { GetObjectA(h, sizeof b, &b); o += wsprintfA(o, " bmp %dx%dx%d", (int)b.bmWidth, (int)b.bmHeight, b.bmPlanes * b.bmBitsPixel); }
+        if (!d) { GetObjectA(h, sizeof b, &b); o += wsprintfA(o, " bmp %dx%dx%d", (int)b.bmWidth, (int)b.bmHeight, b.bmPlanes * b.bmBitsPixel);
+            if (b.bmBits && b.bmBitsPixel == 32) { int i, n = 0, N = b.bmWidth * b.bmHeight; const DWORD *q = (const DWORD *)b.bmBits; GdiFlush(); for (i = 0; i < N; i++) if (q[i]) n++; o += wsprintfA(o, " bits %lx, %d of %d not 0, %08lx in the middle", (DWORD)(ULONG_PTR)q, n, N, q[N / 2 + b.bmWidth / 2 < N ? N / 2 + b.bmWidth / 2 : 0]); } }
     } else {
         char c[40]; c[0] = 0; w = wd ? wd(dc) : NULL; GetDCOrgEx(dc, &q);
         if (w) { GetClassNameA(w, c, sizeof c); GetWindowRect(w, &r); o += wsprintfA(o, " wnd %lx [%s] at %d,%d-%d,%d org %d,%d", (DWORD)(ULONG_PTR)w, c, (int)r.left, (int)r.top, (int)r.right, (int)r.bottom, (int)q.x, (int)q.y); }

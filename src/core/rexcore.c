@@ -6368,13 +6368,34 @@ static int action_server(void)
     for (c = GetCommandLineA(), n = lstrlenA("-Embedding"); *c; c++) if (!rexl_strnicmp(c, "-Embedding", n)) { r = 1; break; }
     return r;
 }
+#include "rexsimd.h"
 /* Windows NT 3.1 - 4.0 leave SSE off.  Without WINSIMD a program of today ends at its
  * first such instruction, many without a word (measured: the set-up of Firefox 115 on
  * NT 4.0, its own start code ends the process).  Then the user is told why. */
+/* WINSIMD here: 0 not installed, 1 installed and not running, 2 running, -1 this Windows has SSE switched on itself */
+static int simd_state(void)
+{
+    HKEY k; DWORD v = GetVersion(), t; HANDLE h; int r;
+    if (!(v & 0x80000000UL)) {
+        if (LOBYTE(LOWORD(v)) >= 5) return -1;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\winsimd", 0, KEY_READ, &k) != ERROR_SUCCESS) return 0;
+        RegCloseKey(k); r = rex_simd_start(); if (r == 1) { t = 1; rexc_trace("WINSIMD was not running: started", NULL, t, 0); }
+        return r ? 1 : 2;
+    }
+    if (LOBYTE(LOWORD(v)) == 4 && (HIBYTE(LOWORD(v)) > 10 || (HIBYTE(LOWORD(v)) == 10 && (HIWORD(v) & 0x7FFF) >= 2222))) return -1;       /* 98 Second Edition, ME */
+    h = CreateFileA("\\\\.\\WINSIMD", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL); if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); return 2; }
+    { char f[MAX_PATH]; UINT n = GetSystemDirectoryA(f, MAX_PATH - 16); if (!n || n > MAX_PATH - 16) return 0; lstrcatA(f, "\\WINSIMD.VXD"); return GetFileAttributesA(f) != 0xFFFFFFFFUL; }
+}
+/* the short question at the start of every program: may an SSE instruction end it? */
 static int no_simd(void)
 {
-    HKEY k; DWORD v = GetVersion();
-    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
+    HKEY k; DWORD v = GetVersion(); HANDLE h;
+    if (v & 0x80000000UL) {
+        if (LOBYTE(LOWORD(v)) != 4 || HIBYTE(LOWORD(v)) > 10 || (HIBYTE(LOWORD(v)) == 10 && (HIWORD(v) & 0x7FFF) >= 2222)) return 0;
+        h = CreateFileA("\\\\.\\WINSIMD", 0, 0, NULL, 0, FILE_FLAG_DELETE_ON_CLOSE, NULL); if (h == INVALID_HANDLE_VALUE) return 1;
+        CloseHandle(h); return 0;
+    }
+    if (LOBYTE(LOWORD(v)) >= 5) return 0;
     if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\winsimd\\Runtime", 0, KEY_READ, &k) != ERROR_SUCCESS) return 1;
     RegCloseKey(k); return 0;
 }
@@ -6391,14 +6412,37 @@ static void sse_word(const EXCEPTION_RECORD *er)
 {
     typedef HWINSTA (WINAPI *P_WS)(void); typedef BOOL (WINAPI *P_UI)(HANDLE, int, PVOID, DWORD, LPDWORD); typedef int (WINAPI *P_MB)(HWND, LPCSTR, LPCSTR, UINT);
     char f[MAX_PATH], t[MAX_PATH + 400]; const char *b; HMODULE u; P_WS ws; P_UI ui; P_MB mb; DWORD fl[3], n;
-    if (er->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION || !no_simd() || !sse_at((const BYTE *)er->ExceptionAddress) || (u = LoadLibraryA("USER32.DLL")) == NULL) return;
+    if (er->ExceptionCode != EXCEPTION_ILLEGAL_INSTRUCTION || !sse_at((const BYTE *)er->ExceptionAddress) || (u = LoadLibraryA("USER32.DLL")) == NULL) return;
     ws = (P_WS)p_GetProcAddress(u, "GetProcessWindowStation"); ui = (P_UI)p_GetProcAddress(u, "GetUserObjectInformationA"); mb = (P_MB)p_GetProcAddress(u, "MessageBoxA");
     fl[2] = 1; if (ws && ui && ui(ws(), 1 /* UOI_FLAGS */, fl, sizeof fl, &n) && !(fl[2] & 1)) return;       /* a service: nobody would see it */
     if (!mb || !GetModuleFileNameA(NULL, f, MAX_PATH)) return;
     for (b = f + lstrlenA(f); b > f && b[-1] != '\\'; b--) ;
-    wsprintfA(t, "%s uses SSE instructions of the processor, and this Windows has them switched off.\n\n"
-        "Install WINSIMD (RetroExtender's Setup offers it) and start the program again. A processor without SSE2 cannot run most programs of today.", b);
-    mb(NULL, t, "RetroExtender", MB_ICONSTOP | MB_OK | MB_SETFOREGROUND);
+    {   /* the driver is in RetroExtender's folder: it can be installed now (Firefox 10 on NT 3.51: its crash reporter came, and nobody knew why) */
+        char e[MAX_PATH + 40], d[MAX_PATH]; int k, r, was, st = simd_state(), dos = (GetVersion() & 0x80000000UL) != 0; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD x = 1; UINT how = MB_ICONSTOP | MB_OK | MB_SETFOREGROUND;
+        static const char *const off = "%s uses SSE instructions of the processor, and this Windows has them switched off. It cannot go on.\n\n";
+        if (st == -1 || st == 2) {
+            wsprintfA(t, "%s uses SSE instructions that this processor does not have. It cannot run on this computer.", b); mb(NULL, t, "RetroExtender", how); return;
+        }
+        k = wsprintfA(t, off, b);
+        if (st == 1) {                                                                  /* (simd_state has just tried to start it) */
+            r = !dos && rex_simd_start() == 0;
+            lstrcpyA(t + k, r ? "WINSIMD, the driver that switches them on, was not running. It is running now: start the program again."
+                              : "WINSIMD, the driver that switches them on, is installed but not running. Restart Windows, then start the program again.");
+            mb(NULL, t, "RetroExtender", how); return;
+        }
+        k = (int)GetEnvironmentVariableA("REX_LDR", d, sizeof d); if (k >= MAX_PATH - 24) k = 0; e[0] = 0;
+        while (k > 0 && d[k - 1] != '\\') k--;
+        if (k > 0) { lstrcpyA(d + k, "WINSIMD"); wsprintfA(e, "%s\\WINSIMD.EXE", d); }
+        if (!e[0] || GetFileAttributesA(e) == 0xFFFFFFFFUL) { lstrcpyA(t + lstrlenA(t), "Install WINSIMD (RetroExtender's Setup has it) and start the program again."); mb(NULL, t, "RetroExtender", how); return; }
+        lstrcpyA(t + lstrlenA(t), "WINSIMD, a driver of the Retro Driver Consortium, switches them on. Do you want to install it now?");
+        if (mb(NULL, t, "RetroExtender", MB_ICONSTOP | MB_YESNO | MB_DEFBUTTON2 | MB_SETFOREGROUND) != IDYES) return;
+        wsprintfA(t, strchr(e, ' ') ? "\"%s\" /silent" : "%s /silent", e); memset(&si, 0, sizeof si); si.cb = sizeof si; SetEnvironmentVariableA("REX_LDR", NULL);
+        was = CreateProcessA(NULL, t, NULL, NULL, FALSE, 0, NULL, d, &si, &pi);
+        if (was) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &x); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+        st = simd_state(); r = st && !dos && rex_simd_start() == 0; rexc_trace("WINSIMD installed at the user's wish (its exit code, state)", e, x, (DWORD)st);
+        mb(NULL, r ? "WINSIMD is installed and running. Start the program again." : st ? "WINSIMD is installed. Restart Windows, then start the program again."
+            : "WINSIMD could not be installed. This needs an administrator.", "RetroExtender", (st ? MB_ICONINFORMATION : MB_ICONSTOP) | MB_OK | MB_SETFOREGROUND);
+    }
 }
 static LONG WINAPI rexc_crashfilter(EXCEPTION_POINTERS *ep)
 {
