@@ -219,3 +219,4 @@ maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
 pmlong user32.lib ole32.lib uuid.lib
 sectdir user32.lib gdi32.lib
+sectblt user32.lib gdi32.lib

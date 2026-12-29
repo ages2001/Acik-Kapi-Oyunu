@@ -577,7 +577,7 @@ REXAPI BOOL WINAPI rex_GetLayeredWindowAttributes(HWND h, COLORREF *key, BYTE *a
 /* Is the section in this DC stored from the top down?  GetObject does not tell: NT 3.51 gives the height without its sign (probe
  * sectdir), and every such picture stood on its head (Chrome 159's bubbles).  So one point is drawn and looked for; both rows are as
  * before afterwards. */
-static int down28(HDC dc, BYTE *bits, DWORD st, int h, int bpp, LONG sign)
+int rexsh_section_down(HDC dc, BYTE *bits, DWORD st, int h, int bpp, LONG sign)
 {
     DWORD *a = (DWORD *)bits, *z = (DWORD *)(bits + st * (DWORD)(h - 1)), a0, z0; int s, r;
     if (sign < 0) return 1;
@@ -601,7 +601,7 @@ static int picture28(HDC sd, int sx, int sy, int w, int h, DWORD *out)
         bits = NULL;
         if (hb && GetObjectA(hb, sizeof ds, &ds) == sizeof ds && ds.dsBm.bmBits) {
             bits = (BYTE *)ds.dsBm.bmBits; bw = ds.dsBm.bmWidth; bh = ds.dsBm.bmHeight;
-            bpp = ds.dsBm.bmBitsPixel; st = (DWORD)ds.dsBm.bmWidthBytes; td = down28(sd, bits, st, bh, bpp, ds.dsBmih.biHeight);
+            bpp = ds.dsBm.bmBitsPixel; st = (DWORD)ds.dsBm.bmWidthBytes; td = rexsh_section_down(sd, bits, st, bh, bpp, ds.dsBmih.biHeight);
         }
     }
     if (bits && bpp == 32 && sx >= 0 && sy >= 0 && sx + w <= bw && sy + h <= bh) {
