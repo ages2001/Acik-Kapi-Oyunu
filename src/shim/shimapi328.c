@@ -85,10 +85,13 @@ static A_ first328(int wide, A_ out, A_ name, A_ prov, A_ type, A_ fl)
     r = f ? f(out, name, prov, type, fl) : 0; SetLastError(e);
     return r;                                                         /* (a provider it does not know - a card reader's - is the system's) */
 }
-REXAPI A_ WINAPI rexa_CryptAcquireContextA(A_ out, A_ name, A_ prov, A_ type, A_ fl) { A_ r = first328(0, out, name, prov, type, fl); if (r) return r; r = rexn_CryptAcquireContextA(out, name, prov, type, fl); return r ? r : again328(0, out, name, prov, type, fl); }
+/* CRYPT_SILENT ("no questions to the user") is Windows 2000's; before, any flag not known is NTE_BAD_FLAGS (measured on NT 4.0 SP6a: Office
+ * 2007's source engine could add up no file, deleted every one and asked for the CD).  The providers of those systems ask nothing. */
+static A_ flags328(A_ fl) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5 ? fl & ~(A_)0x40 : fl; }
+REXAPI A_ WINAPI rexa_CryptAcquireContextA(A_ out, A_ name, A_ prov, A_ type, A_ fl) { A_ r; fl = flags328(fl); r = first328(0, out, name, prov, type, fl); if (r) return r; r = rexn_CryptAcquireContextA(out, name, prov, type, fl); return r ? r : again328(0, out, name, prov, type, fl); }
 REXAPI A_ WINAPI rexa_CryptAcquireContextW(A_ out, A_ name, A_ prov, A_ type, A_ fl)
 {
-    char a[260], b[260]; A_ r = first328(1, out, name, prov, type, fl);
+    char a[260], b[260]; A_ r; fl = flags328(fl); r = first328(1, out, name, prov, type, fl);
     if (r) return r;
     if (nine328()) { r = rexn_CryptAcquireContextA(out, (A_)ansi328((LPCWSTR)name, a, 260), (A_)ansi328((LPCWSTR)prov, b, 260), type, fl); }
     else r = rexn_CryptAcquireContextW(out, name, prov, type, fl);
