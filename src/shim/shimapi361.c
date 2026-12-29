@@ -21,6 +21,7 @@
 
 #define SYSTIMER361 0x0118
 void rexsh_view_msg(MSG *m);                                     /* shimapi401.c */
+int rexsh_turn_in(UINT msg, DWORD *t); void rexsh_turn_out(DWORD t);     /* shimapi470.c */
 void rexsh_layered_tick(void);                                   /* shimapi28.c */
 static void later361(LPMSG m) { rexsh_layered_tick(); if (m) rexsh_view_msg(m); if (m && m->message == SYSTIMER361 && m->wParam == (WPARAM)0xFFFFFFFFUL) m->wParam = 0xFFFF; }
 /* the kinds of messages in the high word (src/common/rexpeek.h): Windows 98 / 2000 know them */
@@ -46,5 +47,5 @@ static const MSG *own361(const MSG *m, MSG *c)
     *c = *m; c->wParam = (WPARAM)0xFFFFFFFFUL;
     return c;
 }
-REXAPI LRESULT WINAPI rex_DispatchMessageW(const MSG *m) { MSG c; return DispatchMessageW(own361(m, &c)); }
-REXAPI LRESULT WINAPI rex_DispatchMessageA(const MSG *m) { MSG c; return DispatchMessageA(own361(m, &c)); }
+REXAPI LRESULT WINAPI rex_DispatchMessageW(const MSG *m) { MSG c; DWORD t; int in = m && rexsh_turn_in(m->message, &t); LRESULT r = DispatchMessageW(own361(m, &c)); if (in) rexsh_turn_out(t); return r; }
+REXAPI LRESULT WINAPI rex_DispatchMessageA(const MSG *m) { MSG c; DWORD t; int in = m && rexsh_turn_in(m->message, &t); LRESULT r = DispatchMessageA(own361(m, &c)); if (in) rexsh_turn_out(t); return r; }
