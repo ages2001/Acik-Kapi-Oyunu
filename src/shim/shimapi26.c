@@ -393,7 +393,7 @@ static HANDLE new26(HANDLE h, DWORD acc)
 static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
 static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
 /* a volume opened to ask something: a handle that does not empty its cache (shimapi492.c) */
-HANDLE rexsh_vol_open(char d, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl); HANDLE rexsh_vol_real(HANDLE h); int rexsh_vol_lazy(HANDLE h); void rexsh_vol_close(HANDLE h); int rexsh_vol_pos(HANDLE h, HANDLE real, int back);
+HANDLE rexsh_vol_open(char d, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl); HANDLE rexsh_vol_real(HANDLE h); int rexsh_vol_lazy(HANDLE h); void rexsh_vol_close(HANDLE h); int rexsh_vol_pos(HANDLE h, HANDLE real, int back); HANDLE rexsh_vol_note(HANDLE h, char d, DWORD acc);
 #define VOL26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && ((f)[2] == '.' || (f)[2] == '?') && (f)[3] == '\\' && (((f)[4] | 32) >= 'a' && ((f)[4] | 32) <= 'z') && (f)[5] == ':' && !(f)[6])
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 { DWORD e; HANDLE h = cfw26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); SetLastError(e); return h; }
@@ -403,8 +403,8 @@ static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa,
 {
     WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
     if (inherit26(fl, sa, disp)) { HANDLE h = open26w(f, acc, share, sa, disp, fl & ~FILE_FLAG_DELETE_ON_CLOSE, tmpl); h = apart26(h, acc, sa); noted26(h, f); return h; }
-    if (VOL26(f)) { HANDLE v = rexsh_vol_open((char)f[4], acc, share, sa, disp, fl); if (v) return v; }
-    if (PHYS26(f)) QUIET26(open26w(f, acc, share, sa, disp, fl, tmpl))
+    if (VOL26(f)) { HANDLE v = rexsh_vol_open((char)f[4], acc, share, sa, disp, fl); if (v) return v; return rexsh_vol_note(open26w(f, acc, share, sa, disp, fl, tmpl), (char)f[4], acc); }
+    if (PHYS26(f)) QUIET26(rexsh_vol_note(open26w(f, acc, share, sa, disp, fl, tmpl), (lstrlenW)(f) == 18 && f[17] >= '0' && f[17] <= '9' ? (char)f[17] : 0, acc))
     return open26w(f, acc, share, sa, disp, fl, tmpl);
 }
 static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
@@ -458,8 +458,8 @@ static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, 
         if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) noted26(h, w);
         return h;
     }
-    if (VOL26(f)) { HANDLE v = rexsh_vol_open(f[4], acc, share, sa, disp, fl); if (v) return v; }
-    if (PHYS26(f)) QUIET26(open26a(f, acc, share, sa, disp, fl, tmpl))
+    if (VOL26(f)) { HANDLE v = rexsh_vol_open(f[4], acc, share, sa, disp, fl); if (v) return v; return rexsh_vol_note(open26a(f, acc, share, sa, disp, fl, tmpl), (char)f[4], acc); }
+    if (PHYS26(f)) QUIET26(rexsh_vol_note(open26a(f, acc, share, sa, disp, fl, tmpl), (lstrlenA)(f) == 18 && f[17] >= '0' && f[17] <= '9' ? (char)f[17] : 0, acc))
     return open26a(f, acc, share, sa, disp, fl, tmpl);
 }
 
@@ -1345,6 +1345,7 @@ REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)  
     else if (now >> 32) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_SET_FILE_POINTER; }
     return (DWORD)now;
 }
+int rexsh_old_ntfs_ok(HANDLE h);
 static BOOL dio26(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
@@ -1364,6 +1365,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
 static BOOL dio26(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov)
 {
     BOOL ok; DWORD e, none, ask, prop26; int r; char letter; BYTE req[64];
+    if (code == 0x00090018UL /* FSCTL_LOCK_VOLUME */ && !is9x26() && !rexsh_old_ntfs_ok(h)) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }      /* an NTFS volume of the old kind: the user is asked (shimapi493.c) */
     if (g_dk245n && is9x26()) {
         if ((code == 0x0004D028UL || code == 0x0004D02CUL || code == 0x0004D030UL) && rexsh_dk9_first(h, NULL) && (r = rexsh_atactl(h, code, in, inlen, out, outlen, ret)) != 0) return r > 0;      /* ATA commands for a disk */
         if (rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) {

@@ -197,6 +197,7 @@ typedef LONG (WINAPI *NTQO)(HANDLE, int, PVOID, ULONG, PULONG);
 
 static int wl32(const WCHAR *s) { int n = 0; while (s[n]) n++; return n; }   /* (lstrlenW / lstrcpynW: not on every host) */
 /* the object name of an open file, NT: L"\\Device\\...\\path" into out */
+LONG rexsh_objname(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret);        /* shimapi492.c */
 int rexsh_ntname(HANDLE h, WCHAR *out, int cch)
 {
     NTQO q = (NTQO)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtQueryObject");
@@ -205,7 +206,7 @@ int rexsh_ntname(HANDLE h, WCHAR *out, int cch)
     if (!q) return 0;
     rexl_cs_once(&csi, &cs);
     EnterCriticalSection(&cs);
-    if (q(h, 1 /* ObjectNameInformation */, buf, sizeof buf, &ret) < 0 || !u->Buffer || !u->Length) { LeaveCriticalSection(&cs); return 0; }
+    if (rexsh_objname(h, 1 /* ObjectNameInformation */, buf, sizeof buf, &ret) < 0 || !u->Buffer || !u->Length) { LeaveCriticalSection(&cs); return 0; }
     n = u->Length / 2;
     if (n >= cch) { LeaveCriticalSection(&cs); return 0; }
     memcpy(out, u->Buffer, n * 2);

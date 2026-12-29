@@ -103,6 +103,7 @@ static char g_prog490[MAX_PATH];
 #define REXAPI
 #endif
 REXAPI void WINAPI RexSetProgram(LPCSTR path) { if (!path) g_ans490 = 2; /* its driver host: nobody is asked, SeDebugPrivilege will do */ else if (lstrlenA(path) < MAX_PATH) lstrcpyA(g_prog490, path); }
+int rexsh_ask_user(const char *text, UINT icon);        /* shimapi493.c */
 static int ask490(void)
 {
     char real[MAX_PATH], shown[MAX_PATH], t[MAX_PATH * 2 + 700]; const char *b, *p; int r, was;
@@ -119,7 +120,7 @@ static int ask490(void)
                  "Program: %s\n\n"
                  "Do you want to allow it for this program?\n\n"
                  "(RetroExtender remembers your answer. RetroExtender Compatibility changes it.)", b, shown);
-    r = MessageBoxA(GetActiveWindow(), t, "RetroExtender", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | (GetActiveWindow() ? 0 : MB_SETFOREGROUND));
+    r = rexsh_ask_user(t, MB_ICONQUESTION);
     rexsh_trace("driver right: the user was asked", real, (DWORD)r, GetLastError());
     if (r != IDYES && r != IDNO) return 2;                       /* no box: nobody has answered */
     drvr_set(real, r == IDYES);
