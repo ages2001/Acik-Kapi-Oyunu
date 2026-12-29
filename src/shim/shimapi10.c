@@ -405,8 +405,7 @@ REXAPI RXSTATUS WINAPI rex_NtDeviceIoControlFile(HANDLE h, HANDLE e, PVOID apc, 
     if (rexsh_afd_ioctl(h, e, apc, ctx, io, code, in, nin, out, nout, &st)) return (RXSTATUS)st;        /* waiting for sockets by \Device\Afd (shimapi264.c) */
     return f && (FARPROC)f != (FARPROC)rex_NtDeviceIoControlFile ? f(h, e, apc, ctx, io, code, in, nin, out, nout) : RX10_NOTIMPL;
 }
-REXAPI RXSTATUS WINAPI rex_NtOpenDirectoryObject(PHANDLE h, DWORD a, PVOID oa)
-{ (void)a; (void)oa; if (h) *h = NULL; return RX10_NOTIMPL; }
+/* NtOpenDirectoryObject: shimapi206.c */
 REXAPI RXSTATUS WINAPI rex_NtQueryDirectoryObject(HANDLE h, PVOID b, ULONG l, BOOLEAN one, BOOLEAN rs, PULONG ctx, PULONG ret)
 { (void)h; (void)b; (void)l; (void)one; (void)rs; (void)ctx; if (ret) *ret = 0; return RX10_NOTIMPL; }
 
