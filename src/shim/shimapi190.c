@@ -40,6 +40,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 
 #define REXAPI
@@ -412,11 +413,11 @@ static DWORD tf190(TF *t, DWORD *sum)
 static DWORD WINAPI tfwork190(LPVOID p)
 {
     TF *t = (TF *)p; DWORD sum, e = tf190(t, &sum); LPOVERLAPPED ov = t->ov; void *port; ULONG_PTR key; HANDLE ev = ov->hEvent;
-    int hp = !((ULONG_PTR)ev & 1) && rexsh_port_find((HANDLE)t->s, &port, &key);
+    int hp = !rexovl_noport((HANDLE)t->s, ev) && rexsh_port_find((HANDLE)t->s, &port, &key);
     ov->InternalHigh = sum;
     ov->Internal = !e ? 0 : e == 10053 || e == 995 ? 0xC0000120UL : e == 10054 ? 0xC000020DUL : 0xC0000001UL;       /* STATUS_CANCELLED, CONNECTION_RESET, UNSUCCESSFUL */
     if (hp) rexsh_port_queue(port, sum, key, ov, e == 10053 ? 995 : e == 10054 ? ERROR_NETNAME_DELETED : e);
-    ev = (HANDLE)((ULONG_PTR)ev & ~(ULONG_PTR)1);
+    ev = rexovl_event((HANDLE)t->s, ev);
     if (ev) SetEvent(ev);
     HeapFree(GetProcessHeap(), 0, t);
     return 0;
@@ -438,7 +439,7 @@ REXAPI BOOL WINAPI rex_TransmitFile(SOCK s, HANDLE f, DWORD n, DWORD per, LPOVER
     if (!p) { SetLastError(10055); return FALSE; }
     *p = t;
     ov->Internal = 0x103; ov->InternalHigh = 0;             /* STATUS_PENDING */
-    if (ov->hEvent) ResetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
+    if (ov->hEvent) ResetEvent(rexovl_event((HANDLE)s, ov->hEvent));
     th = CreateThread(NULL, 0, tfwork190, p, 0, &id);
     if (!th) { HeapFree(GetProcessHeap(), 0, p); SetLastError(10055); return FALSE; }
     CloseHandle(th);

@@ -42,6 +42,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 
 #define REXAPI
@@ -261,10 +262,10 @@ static void complete42(RX_RDC *w, DWORD err)
             RX_CRARG *a = (RX_CRARG *)HeapAlloc(GetProcessHeap(), 0, sizeof *a);
             if (a) { a->cr = w->cr; a->err = err; a->bytes = bytes; a->ov = w->ov; }
             if (a && (!w->crthread || !rex_QueueUserAPC(crapc42, w->crthread, (ULONG_PTR)a))) HeapFree(GetProcessHeap(), 0, a);
-        } else if (!((ULONG_PTR)w->ov->hEvent & 1) && rexsh_port_find(w->dir, &port, &key)) {
+        } else if (!rexovl_noport(w->dir, w->ov->hEvent) && rexsh_port_find(w->dir, &port, &key)) {
             rexsh_port_queue(port, bytes, key, w->ov, err);    /* low bit set: kept off the port, as documented */
         }
-        if (w->ov->hEvent && !w->cr) SetEvent((HANDLE)((ULONG_PTR)w->ov->hEvent & ~(ULONG_PTR)1));
+        if (w->ov->hEvent && !w->cr) SetEvent(rexovl_event(w->dir, w->ov->hEvent));
     } else {
         w->syncres = bytes; w->syncerr = err;
         if (w->syncev) SetEvent(w->syncev);
@@ -362,7 +363,7 @@ REXAPI BOOL WINAPI rex_ReadDirectoryChangesW(HANDLE dir, LPVOID buf, DWORD len, 
     if (ov) {
         ov->Internal = 0x103;                           /* STATUS_PENDING */
         ov->InternalHigh = 0;
-        if (ov->hEvent && !cr) ResetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
+        if (ov->hEvent && !cr) ResetEvent(rexovl_event(w->dir, ov->hEvent));
         if (w->npend || w->overflow) complete42(w, 0);  /* changes already waiting */
         runlock();
         if (g_rwake) SetEvent(g_rwake);

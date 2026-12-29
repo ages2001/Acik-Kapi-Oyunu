@@ -40,6 +40,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 
 #ifndef REXAPI
@@ -227,7 +228,7 @@ static DWORD pipe57(HANDLE h, int kind)
 int rexsh_port_io(int kind, HANDLE h, void *in, DWORD nin, void *out, DWORD nout, DWORD code, LPOVERLAPPED ov, DWORD *got, BOOL *ret)
 {
     void *port; ULONG_PTR key; RQ57 *r; volatile LONG st = PENDING57; HANDLE told = NULL;
-    if (!ov || ((ULONG_PTR)ov->hEvent & 1) || !rexsh_port_find(h, &port, &key) || !up57()) return 0;
+    if (!ov || rexovl_noport(h, ov->hEvent) || !rexsh_port_find(h, &port, &key) || !up57()) return 0;
     ov->Internal = PENDING57;
     if (kind == IO_READ || kind == IO_WRITE) { DWORD e = pipe57(h, kind); if (e) { *ret = no57(e); return 1; } }
     r = (RQ57 *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *r);
