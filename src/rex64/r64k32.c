@@ -376,6 +376,10 @@ SYS(GetTokenInformation)
     typedef BOOL (WINAPI *P)(HANDLE, u32, void*, DWORD, DWORD*); P f = (P)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "GetTokenInformation"); u32 cl = (u32)ARG(c, 1), have = (u32)ARG(c, 3), n = 0, h32_, h64, k = 0, i, stp = 0; u8 *b, *o = PA(u8, 2); DWORD x; BOOL r;
     if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     if (cl == 25) { u8 *q = o; if (PA(DWORD, 4)) *PA(DWORD, 4) = 28; if (have < 28 || !q) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; } xset(q, 0, 28); *(u64*)q = (u32)q + 16; *(u32*)(q + 8) = 0x60; q[16] = q[17] = 1; q[23] = 16; *(u32*)(q + 24) = il_token((HANDLE)A32(0)); RET(1); return; }      /* the level (r64il.c) */
+    if (cl == 28) {                                              /* the logon's own SID (Vista): among the groups it is the one with this mark */
+        u32 *g = xalloc(0x8000), i, l; u8 *q = o, *sid = 0; DWORD z; if (!g || !f((HANDLE)A32(0), 2, g, 0x8000, &z)) { LE(GetLastError()); if (g) xfree(g); RET(0); return; } for (i = 0; i < g[0]; i++) if ((g[2 + 2 * i] & 0xC0000000u) == 0xC0000000u) { sid = (u8*)g[1 + 2 * i]; break; }
+        if (!sid) { xfree(g); LE(1168 /* ERROR_NOT_FOUND */); RET(0); return; } l = 8 + 4 * sid[1]; if (PA(DWORD, 4)) *PA(DWORD, 4) = 24 + l; if (have < 24 + l || !q) { xfree(g); LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
+        xset(q, 0, 24); *(u32*)q = 1; *(u64*)(q + 8) = (u32)q + 24; *(u32*)(q + 16) = g[2 + 2 * i]; xcpy(q + 24, sid, l); xfree(g); RET(1); return; }
     if (cl != 1 && cl != 2 && cl != 4 && cl != 5 && cl != 6 && cl != 11) { SetLastError(0); r = f((HANDLE)A32(0), cl, o, have, PA(DWORD, 4)); LE(GetLastError()); RET(r); return; }
     f((HANDLE)A32(0), cl, 0, 0, (DWORD*)&n); if (!n) { LE(GetLastError()); RET(0); return; } b = xalloc(n + 16); if (!f((HANDLE)A32(0), cl, b, n, &x)) { LE(GetLastError()); xfree(b); RET(0); return; }
     if (cl == 2 || cl == 11) { k = *(u32*)b; stp = 4; h32_ = 4 + 8 * k; h64 = 8 + 16 * k; } else if (cl == 1) { k = 1; h32_ = 8; h64 = 16; } else { h32_ = 4; h64 = 8; }

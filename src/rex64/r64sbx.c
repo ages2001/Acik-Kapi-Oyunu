@@ -30,6 +30,16 @@ SYS(DuplicateTokenEx)
     BOOL (WINAPI *f)(HANDLE, u32, void*, u32, u32, HANDLE*) = adv("DuplicateTokenEx"); HANDLE h = 0; u32 sa[3], *q = 0; u8 *s = PA(u8, 2); if (!f) f = (void*)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "DuplicateTokenEx"); if (!f) { no(c, "DuplicateTokenEx"); return; }
     if (s) { sa[0] = 12; sa[1] = sd32(*(u64*)(s + 8)); sa[2] = *(u32*)(s + 16); q = sa; } if (!f((HANDLE)A32(0), (u32)ARG(c, 1), q, (u32)ARG(c, 3), (u32)ARG(c, 4), &h)) { LE(GetLastError()); RET(0); return; } il_made((HANDLE)A32(0), h); *PA(u64, 5) = (u32)h; RET(1);
 }
+/* SE_PRIVILEGE_REMOVED came with XP SP2.  Older systems say yes and leave the privilege as it was (measured on 2000).  There it is switched off, and a
+ * process that is started with such a token cannot switch it on again (il_token's list, r64_mit) */
+SYS(AdjustTokenPrivileges)
+{
+    BOOL (WINAPI *f)(HANDLE, BOOL, void*, u32, void*, DWORD*) = adv("AdjustTokenPrivileges"), r; u32 *p = PA(u32, 2), *q = 0, i, gone = 0, up = 0, n; DWORD e; if (!f) f = (void*)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "AdjustTokenPrivileges"); if (!f) { no(c, "AdjustTokenPrivileges"); return; }
+    n = p && !(u32)ARG(c, 1) ? p[0] : 0; if (n > 256) { LE(ERROR_INVALID_PARAMETER); RET(0); return; } for (i = 0; i < n; i++) { if (p[3 + 3 * i] & 4) gone++; else if (p[3 + 3 * i] & 2) up++; }
+    if (up && (r64_mit[17] & 8) && tok_mine((HANDLE)A32(0))) { trace("privileges that were taken away stay away"); LE(ERROR_NOT_ALL_ASSIGNED); RET(1); return; }
+    if (gone && (q = xalloc(4 + 12 * n)) != 0) { xcpy(q, p, 4 + 12 * n); for (i = 0; i < n; i++) if (q[3 + 3 * i] & 4) q[3 + 3 * i] = LOWORD(r64_ver()) >= 0x0105 && (u8)r64_ver() == 5 ? 4 : 0; }
+    r = f((HANDLE)A32(0), (BOOL)ARG(c, 1), q ? q : p, (u32)ARG(c, 3), PA(void, 4), PA(DWORD, 5)); e = GetLastError(); if (r && gone) tok_gone((HANDLE)A32(0)); if (q) xfree(q); LE(e); RET(r);
+}
 SYS(SetTokenInformation)
 {
     BOOL (WINAPI *f)(HANDLE, u32, void*, u32) = adv("SetTokenInformation"); u32 cl = (u32)ARG(c, 1), n = (u32)ARG(c, 3), v[4]; u8 *p = PA(u8, 2); BOOL ok; if (!f) { no(c, "SetTokenInformation"); return; }
@@ -176,7 +186,7 @@ static void create(CPU *c, int at)
         if (!r && GetLastError() == ERROR_PRIVILEGE_NOT_HELD && same_rights((HANDLE)A32(0))) r = cp(app, line, 0, 0, (u32)AR(4), fl, env, P_(WCHAR, 7), &si, &pi); }
     else r = cp(app, line, 0, 0, (u32)AR(4), fl, env, P_(WCHAR, 7), &si, &pi);
     if (!r) e = GetLastError(); trace("CreateProcess%s(%S) = %d, error %d", at ? "AsUser" : "", line ? line : app, r, e);
-    if (r && w64) { shr_give(pi.hProcess); shr_rules(pi.hProcess, at ? il_token((HANDLE)A32(0)) : il_self(), rules); if (single) shr_nochild(pi.hProcess); }
+    if (r && w64) { shr_give(pi.hProcess); if (at && tok_isgone((HANDLE)A32(0))) rules[17] |= 8; shr_rules(pi.hProcess, at ? il_token((HANDLE)A32(0)) : il_self(), rules); if (single) shr_nochild(pi.hProcess); }
     for (k = 0; r && k < jobs; k++) {                           /* before it does anything */
         BOOL (WINAPI *as)(HANDLE, HANDLE) = k32("AssignProcessToJobObject"); HANDLE j = (HANDLE)h32(jl[k]); if (w64 && job_kills(j)) shr_with(pi.hProcess);
         if (!as || !as(j, pi.hProcess)) { e = GetLastError(); trace("not put into its job (error %d)", e); TerminateProcess(pi.hProcess, 1); CloseHandle(pi.hProcess); CloseHandle(pi.hThread); r = 0; } }

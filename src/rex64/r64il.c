@@ -33,7 +33,7 @@ u32 il_self(void) { return r64_il; }
 static ACL *dflt(void);
 
 /* ---- tokens ---- */
-static struct { u32 lo, hi, il; } toks[256]; static u32 ntok;
+static struct { u32 lo, hi, il, gone; } toks[256]; static u32 ntok;
 typedef struct { u32 id[2], auth[2], exp[2], type, lev, a, b, c, d, mod[2]; } TSTAT;
 static int tid(HANDLE t, u32 *id) { BOOL (WINAPI *f)(HANDLE, u32, void*, DWORD, DWORD*) = adv("GetTokenInformation"); TSTAT s; DWORD k; if (!f || !f(t, 10, &s, sizeof s, &k)) return 0; id[0] = s.id[0]; id[1] = s.id[1]; return 1; }
 static int own(const u32 *id) { static u32 me[2]; if (!me[0] && !me[1]) { BOOL (WINAPI *op)(HANDLE, DWORD, HANDLE*) = adv("OpenProcessToken"); HANDLE t; if (!op || !op(GetCurrentProcess(), TOKEN_QUERY, &t)) return 0; tid(t, me); CloseHandle(t); } return id[0] == me[0] && id[1] == me[1]; }
@@ -45,8 +45,12 @@ u32 il_token(HANDLE t)
     u32 id[2], i, r = IL_MEDIUM; if (!tid(t, id)) return IL_MEDIUM; if (own(id)) return r64_il;
     EnterCriticalSection(&r64_cs); for (i = 0; i < ntok; i++) if (toks[i].lo == id[0] && toks[i].hi == id[1]) r = toks[i].il; LeaveCriticalSection(&r64_cs); return r;
 }
-static int remember(HANDLE t, u32 il) { u32 id[2], i; if (!tid(t, id)) return 0; if (own(id)) { r64_il = il; return 1; } EnterCriticalSection(&r64_cs); for (i = 0; i < ntok && !(toks[i].lo == id[0] && toks[i].hi == id[1]); i++) ; if (i == 256) { ntok = 255; for (i = 0; i < 255; i++) toks[i] = toks[i + 1]; i = 255; } toks[i].lo = id[0]; toks[i].hi = id[1]; toks[i].il = il; if (i == ntok) ntok++; LeaveCriticalSection(&r64_cs); return 1; }
-void il_made(HANDLE from, HANDLE t) { u32 l = il_token(from); if (l != IL_MEDIUM) remember(t, l); }       /* a token made of another one has its level */
+static int remember(HANDLE t, u32 il) { u32 id[2], i; if (!tid(t, id)) return 0; if (own(id)) { r64_il = il; return 1; } EnterCriticalSection(&r64_cs); for (i = 0; i < ntok && !(toks[i].lo == id[0] && toks[i].hi == id[1]); i++) ; if (i == 256) { ntok = 255; for (i = 0; i < 255; i++) toks[i] = toks[i + 1]; i = 255; } toks[i].lo = id[0]; toks[i].hi = id[1]; toks[i].il = il; if (i == ntok) { toks[i].gone = 0; ntok++; } LeaveCriticalSection(&r64_cs); return 1; }
+/* privileges taken away from a token (r64sbx.c) */
+int tok_mine(HANDLE t) { u32 id[2]; return tid(t, id) && own(id); }
+int tok_isgone(HANDLE t) { u32 id[2], i, r = 0; if (!tid(t, id)) return 0; EnterCriticalSection(&r64_cs); for (i = 0; i < ntok; i++) if (toks[i].lo == id[0] && toks[i].hi == id[1]) r = toks[i].gone; LeaveCriticalSection(&r64_cs); return r; }
+void tok_gone(HANDLE t) { u32 id[2], i; if (!tid(t, id)) return; if (own(id)) { r64_mit[17] |= 8; return; } remember(t, il_token(t)); EnterCriticalSection(&r64_cs); for (i = 0; i < ntok; i++) if (toks[i].lo == id[0] && toks[i].hi == id[1]) toks[i].gone = 1; LeaveCriticalSection(&r64_cs); }
+void il_made(HANDLE from, HANDLE t) { u32 l = il_token(from); if (l != IL_MEDIUM) remember(t, l); if (tok_isgone(from)) tok_gone(t); }       /* a token made of another one has its level */
 static int rid(const u8 *s, u32 *il) { if (!s || s[0] != 1 || s[1] != 1 || s[2] || s[3] || s[4] || s[5] || s[6] || s[7] != 16) return 0; *il = *(u32*)(s + 8); return 1; }
 static ACL *mark(ACL *l, u32 il);
 /* what is made without a descriptor gets the token's standard list: from now on with the mark, by the kernel itself */
