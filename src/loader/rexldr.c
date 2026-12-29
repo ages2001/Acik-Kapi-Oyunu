@@ -2963,6 +2963,9 @@ again:
     if (rc ? !MoveFileA(tmp, path) : (!CopyFileA(path, backup, FALSE) || !replace_file(tmp, path))) {
         DWORD e = GetLastError();
         if (rc) MoveFileA(backup, path);
+        /* RetroExtender's own folder: nobody but us writes there, and what is open is loaded somewhere.  It goes aside.  (Measured on NT 3.1: an update
+         * left RXRPCRT4.DLL there as it is shipped, the prepared one in INUSE, and no x64 program started) */
+        if (under_dir(path, instdir) && (!rc || CopyFileA(path, backup, FALSE)) && free_busy(path, bdir) && MoveFileA(tmp, path)) { tier_mark(backup, tier); return 0; }
         if ((e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED) && in_use(bdir, base, tmp, path)) return 4;
         DeleteFileA(tmp);
         ldr_trace("REXLDR could not put the prepared file in place", path, e, 0);
