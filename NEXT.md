@@ -198,3 +198,18 @@ Needs: Microsoft's own evaluation media (no keys), some GB of free disk space on
 1. REX64's interpreter (no driver) on 98: memory, threads, exceptions, SYSTEM64 on REXSHIM's functions instead of NT's own; own tests, then 7-Zip and Notepad++ x64.
 2. A VxD (REX64.VXD) that does what REX64.SYS does on NT: to long mode and back, interrupts handed to Windows in its own mode; one processor.
 3. Limits to state: address space 2 GB shared with 16-bit parts, RAM of 9x, one processor.
+
+## New wishes of 29 December (afternoon)
+
+- All repairs and features for ALL systems, not only 2000 and XP.
+- The sandboxes of browsers in full (restricted tokens, jobs, desktops,
+  integrity levels, mitigations), really enforced, on every system as far as
+  it goes; x64 programs first, then the same code for 32-bit programs.
+- "Media playback and sandboxing" together (user, 15:43): sound and video in
+  the browsers WITH their sandbox on (their media and utility processes):
+  H.264/AAC, VP9/AV1/Opus, WebM and MP4, in Firefox 115, Firefox newest,
+  Chrome newest, x86 and x64; also media players.  Seen means: a picture that
+  moves, sound that is written by the sound card of the test machine.
+- Firefox 115 ESR opens URLs and Settings (tester matthewbs10).
+- Office 2010, the newest Office, download managers (APPLIST.TXT).
+- PSE36NT 1.1 and WINSIMD: RDC's name everywhere, signing where it applies.
