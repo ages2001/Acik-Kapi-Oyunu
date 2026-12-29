@@ -44,7 +44,11 @@ static void aslr(void)
 {
     u32 a, b, k; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(b)); a ^= GetTickCount() * 2654435761u ^ GetCurrentProcessId() * 0x9E3779B1u ^ b; a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12;
     if (!r64_aslr) { b = r64_seed ? r64_seed : a * 0x85EBCA6Bu; b ^= b >> 16; b ^= b >> 8; r64_aslr = 0x10000 | (b & 0xffff); }
-    k = a >> 24; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE, PAGE_NOACCESS); k = r64_aslr >> 8 & 0x7f; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE | MEM_TOP_DOWN, PAGE_NOACCESS); trace("images moved by %x0000, memory by %x0000", r64_aslr & 0xff, a >> 24);
+    { char v[12]; u32 i, n = GetEnvironmentVariableA("REX64_ASLR", v, 12), x = 0; if (n && n < 9 && r64_trace) { for (i = 0; i < n; i++) x = x * 16 + (v[i] <= '9' ? v[i] - 48 : (v[i] | 32) - 87); r64_aslr = 0x10000 | (x & 0xffff); if (x >> 16) a = (a & 0xffffff) | x >> 16 << 24; } }        /* (to repeat a layout: numbers of a trace) */
+    /* USER32 of NT 3.1 maps memory that it shares with the system at a fixed place near the end (7F470000h) with its first call.  What lies there by
+     * then takes the whole user interface away from the program (measured: one start of Windows in eight) */
+    if (!(r64_ver() >> 31) && (r64_ver() & 0xff) <= 4) { FindWindowA("Progman", 0); SetLastError(0); }
+    k = a >> 24; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE, PAGE_NOACCESS); k = r64_aslr >> 8 & 0x7f; if (k) VirtualAlloc(0, k << 16, MEM_RESERVE | MEM_TOP_DOWN, PAGE_NOACCESS); trace("images moved by %x0000, memory by %x0000 (REX64_ASLR=%x)", r64_aslr & 0xff, a >> 24, (a >> 24) << 16 | (r64_aslr & 0xffff));
 }
 void mit_ui(void) { static u32 done; u32 l; if (r64_ui == done) return; done = r64_ui; l = uil_on(r64_ui & 0xff) & ~(UIL_PARAMS | UIL_WINDOWS | UIL_ATOMS); if (l) die("The limits of this program's job cannot be put in place (%x).", l); on(); trace("limits of the user interface: %x", r64_ui); }
 void mit_start(void) { mit_ui(); aslr(); NOW->f[MP_ASLR] |= MF_ASLR_BOTTOMUP; if (r64_nx) NOW->f[MP_DEP] |= MF_DEP_ON | MF_DEP_NOATL; if (NOW->f[MP_CHILD] & MF_CHILD_NONE) sbx_nochild(); if (NOW->f[MP_EXTPOINT] & 1) inj_can(MP_EXTPOINT, 0); if (NOW->f[MP_SIGNED] & 1) inj_can(MP_SIGNED, 0); on(); il_start(); }

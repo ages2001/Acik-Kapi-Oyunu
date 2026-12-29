@@ -70,6 +70,7 @@ static BOOL job_into(HANDLE j, HANDLE p)
     BOOL (WINAPI *as)(HANDLE, HANDLE) = k32("AssignProcessToJobObject"), (WINAPI *si)(HANDLE, u32, void*, u32) = k32("SetInformationJobObject"); u32 f = job_ui(j) | UIL_INJOB, lim[12]; BOOL (WINAPI *qi)(HANDLE, u32, void*, u32, DWORD*) = k32("QueryInformationJobObject"); if (!as) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     if (!shr_ui(p, f) && (f &= ~UIL_INJOB)) { if (nojobs()) { trace("the job %x: its limits cannot be given to a program that runs or is not x64: refused", j); SetLastError(ERROR_ACCESS_DENIED); return 0; } if (!si || !si(j, 4, &f, 4)) return 0; job_setui(j, 0); trace("the job %x: limits %x by the kernel", j, f); }
     if (nojobs() && qi && qi(j, 2, lim, 48, 0) && (lim[4] & 8) && lim[7] <= 1) shr_nochild(p);        /* (at most one process) */
+    if (nojobs() && qi && qi(j, 2, lim, 48, 0) && (lim[4] & KILL)) shr_with(p);
     return as(j, p);
 }
 SYS(AssignProcessToJobObject) { BOOL r = job_into((HANDLE)A32(0), (HANDLE)A32(1)); if (!r) LE(GetLastError()); RET(r); }
@@ -83,7 +84,9 @@ SYS(SetInformationJobObject)
     if (!f) { no(c, "SetInformationJobObject"); return; } if (!p) { LE(ERROR_NOACCESS); RET(0); return; } xset(b, 0, sizeof b);
     switch (cl) {
     case 2: case 9:
-        if (n != (cl == 2 ? 64u : 144u)) { LE(ERROR_BAD_LENGTH); RET(0); return; } lim32(p, b); if (cl == 9) { u64 *q = (u64*)(p + 112); xcpy(b + 48, p + 64, 48); *(u32*)(b + 96) = cut(q[0]); *(u32*)(b + 100) = cut(q[1]); *(u32*)(b + 104) = cut(q[2]); *(u32*)(b + 108) = cut(q[3]); }
+        if (n != (cl == 2 ? 64u : 144u)) { LE(ERROR_BAD_LENGTH); RET(0); return; }
+        /* without jobs in the kernel nobody counts time, memory or more than one process: only "one process", "end with the job" and what allows something */
+        if (nojobs() && ((*(u32*)(p + 16) & ~0x3C08u) || ((*(u32*)(p + 16) & 8) && *(u32*)(p + 40) > 1))) { trace("job limits %x: this Windows has no jobs, not enforced here, refused", *(u32*)(p + 16)); LE(ERROR_NOT_SUPPORTED); RET(0); return; } lim32(p, b); if (cl == 9) { u64 *q = (u64*)(p + 112); xcpy(b + 48, p + 64, 48); *(u32*)(b + 96) = cut(q[0]); *(u32*)(b + 100) = cut(q[1]); *(u32*)(b + 104) = cut(q[2]); *(u32*)(b + 108) = cut(q[3]); }
         r = f(h, cl, b, cl == 2 ? 48 : 112); kill = (*(u32*)(b + 16) & KILL) != 0;
         if (!r && kill && GetLastError() == ERROR_INVALID_PARAMETER && LOWORD(r64_ver()) == 5) { *(u32*)(b + 16) &= ~KILL; if ((r = f(h, cl, b, cl == 2 ? 48 : 112)) != 0 && !job_kills(h)) { int i; EnterCriticalSection(&r64_cs); for (i = 0; i < nkills && kills[i].h; i++) ; if (i < 64) { kills[i].h = h; if (i == nkills) nkills++; } else r = 0; LeaveCriticalSection(&r64_cs); if (!r) SetLastError(ERROR_NOT_ENOUGH_MEMORY); trace("a job that ends with its last handle: by REX64"); } }
         break;

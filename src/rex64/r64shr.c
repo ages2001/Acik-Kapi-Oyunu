@@ -189,6 +189,14 @@ u64 shr_peb(HANDLE process) { SHARE r; DWORD k; return ReadProcessMemory(process
 /* ---- the memory of another x64 program: its images are views there as well, and to make those writable would change them for everybody ---- */
 static BOOL (WINAPI *vpx)(HANDLE, void*, u32, u32, DWORD*); static DWORD (WINAPI *vqx)(HANDLE, void*, MEMORY_BASIC_INFORMATION*, u32);
 static int ex(void) { if (!vpx) { vqx = (void*)k32("VirtualQueryEx"); vpx = (void*)k32("VirtualProtectEx"); } return vpx && vqx; }
+/* without asking for "run and write" first, as KERNEL32's WriteProcessMemory of XP does: refused there for a view */
+static BOOL poke(HANDLE h, u32 at, const void *s, u32 n, DWORD *k)
+{
+    static LONG (WINAPI *f)(HANDLE, void*, const void*, u32, u32*); u32 d = 0; LONG r; if (!f) f = (void*)GetProcAddress(GetModuleHandleA("NTDLL.DLL"), "NtWriteVirtualMemory");
+    if (!f || (r64_ver() >> 31)) return WriteProcessMemory(h, (void*)at, s, n, k); r = f(h, (void*)at, s, n, &d); if (k) *k = d; if (r < 0) SetLastError(ERROR_NOACCESS); return r >= 0;
+}
+/* the other program's own list of image pages that are written and run (runs()): it waits at its start, or is asked to change by its parent */
+static void runs_in(HANDLE h, u32 lo, u32 hi) { u32 i, v[2]; DWORD k; if (!ReadProcessMemory(h, (void*)&nxr, &i, 4, &k) || i >= 256) return; v[0] = lo; v[1] = hi; if (poke(h, (u32)&xr[i], v, 8, &k)) { i++; poke(h, (u32)&nxr, &i, 4, &k); } }
 BOOL shr_protect_in(HANDLE h, void *at, u32 n, u32 pr, DWORD *was)
 {
     u32 a = (u32)at & ~0xfffu, e = ((u32)at + n + 0xfff) & ~0xfffu, z; MEMORY_BASIC_INFORMATION q; DWORD o, p, k; int first = 1; u8 v; if (!ex()) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
@@ -196,15 +204,16 @@ BOOL shr_protect_in(HANDLE h, void *at, u32 n, u32 pr, DWORD *was)
     for (; a < e; a = z) {
         if (!vqx(h, (void*)a, &q, sizeof q)) return 0; z = (u32)q.BaseAddress + q.RegionSize; if (z > e) z = e; p = pr;
         if (q.Type == MEM_MAPPED && (q.Protect & 0x32) && (pr & 0x44)) p = pr & 4 ? PAGE_WRITECOPY : PAGE_EXECUTE_WRITECOPY;
-        if (!vpx(h, (void*)a, z - a, p, &o)) return 0; if (p != pr) for (; a < z; a += 0x1000) if (ReadProcessMemory(h, (void*)a, &v, 1, &k)) WriteProcessMemory(h, (void*)a, &v, 1, &k);
+        if (!vpx(h, (void*)a, z - a, p, &o)) { if (q.Type != MEM_MAPPED || !(pr & 0x40) || !vpx(h, (void*)a, z - a, PAGE_WRITECOPY, &o)) return 0; p = PAGE_WRITECOPY; runs_in(h, a, z); }
+        if (p != pr) for (; a < z; a += 0x1000) if (ReadProcessMemory(h, (void*)a, &v, 1, &k)) poke(h, a, &v, 1, &k);
         if (first && was) *was = o == PAGE_WRITECOPY ? PAGE_READWRITE : o == PAGE_EXECUTE_WRITECOPY ? PAGE_EXECUTE_READWRITE : o; first = 0;
     }
     return 1;
 }
 BOOL shr_write(HANDLE h, u32 at, const void *s, u32 n, u32 *done)
 {
-    MEMORY_BASIC_INFORMATION q; DWORD o, x, k = 0; BOOL r; int ro = ex() && shr_peb(h) && vqx(h, (void*)at, &q, sizeof q) && q.Type == MEM_MAPPED && (q.Protect & 0x32);
-    if (ro && !shr_protect_in(h, (void*)at, n, PAGE_EXECUTE_READWRITE, &o)) return 0; r = WriteProcessMemory(h, (void*)at, s, n, &k); if (ro) { DWORD e = GetLastError(); shr_protect_in(h, (void*)at, n, o, &x); SetLastError(e); } if (done) *done = k; return r;
+    MEMORY_BASIC_INFORMATION q; DWORD o, x, k = 0; BOOL r; int ro; q.Type = 0; ro = ex() && shr_peb(h) && vqx(h, (void*)at, &q, sizeof q) && q.Type == MEM_MAPPED && (q.Protect & 0x32);
+    if (ro && !shr_protect_in(h, (void*)at, n, PAGE_EXECUTE_READWRITE, &o)) return 0; r = ro || (q.Type == MEM_MAPPED && ex() && shr_peb(h)) ? poke(h, at, s, n, &k) : WriteProcessMemory(h, (void*)at, s, n, &k); if (ro) { DWORD e = GetLastError(); shr_protect_in(h, (void*)at, n, o, &x); SetLastError(e); } if (done) *done = k; return r;
 }
 
 /* ---- level and protections: of another x64 program, and for a new one ---- */
