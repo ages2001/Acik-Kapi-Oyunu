@@ -381,6 +381,8 @@ NotifyUnicastIpAddressChange             rex_NotifyUnicastIpAddressChange
 NotifyRouteChange2                       rex_NotifyRouteChange2
 CancelMibChangeNotify2                   rex_CancelMibChangeNotify2
 FreeMibTable                             rex_FreeMibTable
+CreateDirect3D11DeviceFromDXGIDevice     rex_CreateDirect3D11DeviceFromDXGIDevice
+CreateDirect3D11SurfaceFromDXGISurface   rex_CreateDirect3D11SurfaceFromDXGISurface
 D3D11CreateDevice                        rex_D3D11CreateDevice
 CreateDXGIFactory                        rex_CreateDXGIFactory
 CreateDXGIFactory1                       rex_CreateDXGIFactory1
@@ -4438,6 +4440,7 @@ D2D1ConvertColorSpace                    rex_D2D1ConvertColorSpace
 D2D1CreateDevice                         rex_D2D1CreateDevice
 D2D1CreateDeviceContext                  rex_D2D1CreateDeviceContext
 D2D1CreateFactory                        rex_D2D1CreateFactory
+D2D1GetGradientMeshInteriorPointsFromCoonsPatch rex_D2D1GetGradientMeshInteriorPointsFromCoonsPatch
 D2D1InvertMatrix                         rex_D2D1InvertMatrix
 D2D1IsMatrixInvertible                   rex_D2D1IsMatrixInvertible
 D2D1MakeRotateMatrix                     rex_D2D1MakeRotateMatrix

@@ -20,6 +20,11 @@ static const struct { const char *dll; unsigned long ord; const char *name; } g_
     { "shlwapi.dll", 176, "IUnknown_QueryService" },   /* noname; XP shlwapi.dll disassembled: QI IServiceProvider, QueryService, Release */
     { "shlwapi.dll", 219, "QISearch" },
     { "mmdevapi.dll", 17, "ActivateAudioInterfaceAsync" },   /* ordinal as in Wine's mmdevapi */              /* documented as exported by ordinal 219 */
+    { "d2d1.dll", 2, "D2D1MakeRotateMatrix" },
+    { "d2d1.dll", 3, "D2D1MakeSkewMatrix" },
+    { "d2d1.dll", 4, "D2D1IsMatrixInvertible" },
+    { "d2d1.dll", 5, "D2D1InvertMatrix" },
+    { "d2d1.dll", 13, "D2D1GetGradientMeshInteriorPointsFromCoonsPatch" },          /* the last three as Win2D binds them */
     { "d2d1.dll", 1, "D2D1CreateFactory" },             /* as the Windows SDK's d2d1.lib binds it (awt.dll of Java 9 and later uses nothing else of it) */
     { "dsound.dll", 1, "DirectSoundCreate" },
     { "dsound.dll", 2, "DirectSoundEnumerateA" },

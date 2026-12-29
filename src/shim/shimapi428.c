@@ -40,18 +40,19 @@ static void addref28(void *p) { if (p) ((ULONG (WINAPI *)(void *))VT28(p, 1))(p)
 static void release28(void *p) { if (p) ((ULONG (WINAPI *)(void *))VT28(p, 2))(p); }
 
 /* ---- what all objects here have --------------------------------------------------------------------------------- */
-enum { K_RT, K_BMP, K_SOLID, K_LIN, K_RAD, K_PIC, K_STOPS, K_LAYER, K_BLOCK };
+enum { K_RT, K_BMP, K_SOLID, K_LIN, K_RAD, K_PIC, K_STOPS, K_LAYER, K_BLOCK, K_DEV, K_REAL };
 typedef struct { void *const *v; LONG ref; void *fac; int kind; } HD;          /* the beginning of each of them */
-typedef struct { HD h; int w, h_; DWORD *px; int own; float dx, dy; DWORD fmt[2]; void *rt; } BMP;          /* px: blue green red alpha, multiplied with alpha */
+typedef struct { HD h; int w, h_; DWORD *px; int own; float dx, dy; DWORD fmt[2]; void *rt; IUnknown *surf; DWORD opt; int mapped; } BMP;          /* px: blue green red alpha, multiplied with alpha */
 typedef struct { HD h; int n, ext; struct { float at; CF c; } s[64]; } STOPS;
 typedef struct { HD h; float op, m[6]; CF c; P2 a, b; float rx, ry; STOPS *st; BMP *bm; int ex, ey, ip; } BR;
 typedef struct { DWORD *px; float op; BR *mask; BYTE *geo; int cx0, cy0, cx1, cy1, nc; } LY;
-typedef struct RT { HD h; void *const *gi; int type; int w, hh; DWORD *px; HWND wnd; HDC dc, memdc; HBITMAP bm; RECT rc; float m[6], dx, dy; int aa, taa, in; RECT c[40]; int nc; LY ly[8]; int nl; DWORD fmt[2]; void *trp; DWORD tag[4]; BMP *pic; HRESULT hr; } RT;     /* type: 0 window, 1 device context, 2 picture */
+typedef struct RT { HD h; void *const *gi; int type; int w, hh; DWORD *px; HWND wnd; HDC dc, memdc; HBITMAP bm; RECT rc; float m[6], dx, dy; int aa, taa, in; RECT c[40]; int nc; LY ly[8]; int nl; DWORD fmt[2]; void *trp; DWORD tag[4]; BMP *pic; HRESULT hr; BMP *tgt; void *dev; int unit, pb; DWORD ctl[3]; } RT;     /* type: 0 window, 1 device context, 2 picture, 3 ID2D1DeviceContext */
+static int more28(const HD *o, const GUID *i); static void gone28(HD *o); FARPROC rexsh_dx11(const char *fn);
 static ULONG WINAPI o_add(HD *o) { return (ULONG)(InterlockedIncrement(&o->ref), o->ref); }
 static void rt_free(RT *r);
 static ULONG WINAPI o_rel(HD *o)
 {
-    LONG n = InterlockedDecrement(&o->ref); if (n > 0) return (ULONG)o->ref; if (n < 0) return 0; o->ref = 0x40000000;
+    LONG n = InterlockedDecrement(&o->ref); if (n > 0) return (ULONG)o->ref; if (n < 0) return 0; o->ref = 0x40000000; gone28(o);
     if (o->kind == K_BMP) { if (((BMP *)o)->own) free28(((BMP *)o)->px); if (((BMP *)o)->rt) release28(((BMP *)o)->rt); } else if (o->kind == K_RT) rt_free((RT *)o); else if (o->kind >= K_LIN && o->kind <= K_PIC) { release28(((BR *)o)->st); release28(((BR *)o)->bm); }
     release28(o->fac); free28(o); return 0;
 }
@@ -63,7 +64,7 @@ static HRESULT WINAPI o_qi(HD *o, const GUID *i, void **out)
     case K_BMP: ok = ok || same28(i, &BM28) || same28(i, &IM28); break; case K_SOLID: ok = ok || d228(i, 0xA8) || d228(i, 0xA9); break; case K_LIN: ok = ok || d228(i, 0xA8) || d228(i, 0xAB); break; case K_RAD: ok = ok || d228(i, 0xA8) || d228(i, 0xAC); break;
     case K_PIC: ok = ok || d228(i, 0xA8) || d228(i, 0xAA); break; case K_STOPS: ok = ok || d228(i, 0xA7); break; case K_LAYER: ok = ok || d228(i, 0x9B); break; case K_BLOCK: ok = ok || same28(i, &SB28); break;
     }
-    if (!ok) return E_NOINTERFACE; o_add(o); *out = o; return S_OK;
+    if (!ok && !more28(o, i)) return E_NOINTERFACE; o_add(o); *out = o; return S_OK;
 }
 static void WINAPI o_fac(HD *o, void **f) { addref28(o->fac); *f = o->fac; }
 static void *make28(int kind, DWORD size, void *const *v, void *fac) { HD *o = (HD *)mem28(size); if (o) { o->v = v; o->ref = 1; o->fac = fac; addref28(fac); o->kind = kind; } return o; }
@@ -133,7 +134,7 @@ static void WINAPI k_curves(SH *k, const P2 *p, UINT n)
 static void WINAPI k_end(SH *k, int closed) { if (k->in && (closed || !k->stroke)) { piece28(k, k->cur, k->st); if (k->stroke && k->half > 0.6f) disc28(k, k->st, k->half); } k->in = 0; }
 static HRESULT WINAPI k_close(SH *k) { (void)k; return S_OK; }
 static void *const V_SH[] = { (void *)k_qi, (void *)k_add, (void *)k_rel, (void *)k_mode, (void *)k_flags, (void *)k_begin, (void *)k_lines, (void *)k_curves, (void *)k_end, (void *)k_close };
-static void full28(const RT *r, float *m) { float s[6]; memcpy(s, ONE28, 24); s[0] = r->dx / 96; s[3] = r->dy / 96; mul28(r->m, s, m); }          /* from the program's units to pixels */
+static void full28(const RT *r, float *m) { float s[6]; memcpy(s, ONE28, 24); if (!r->unit) { s[0] = r->dx / 96; s[3] = r->dy / 96; } mul28(r->m, s, m); }          /* from the program's units to pixels */
 static void sh28(const RT *r, SH *s) { memset(s, 0, sizeof *s); s->v = V_SH; s->ref = 1; full28(r, s->m); }
 static void strk28(SH *s, float w) { float z = (float)sqrt(fabs(s->m[0] * s->m[3] - s->m[1] * s->m[2])); s->stroke = 1; s->mode = 1; s->half = w * z / 2; if (s->half < 0.35f) s->half = 0.35f; }
 static void clip28(const RT *r, RECT *q) { q->left = q->top = 0; q->right = r->w; q->bottom = r->hh; if (r->nc) *q = r->c[r->nc - 1]; }
@@ -285,12 +286,13 @@ static void WINAPI b_bm(BR *b, void **o) { addref28(b->bm); *o = b->bm; }
 static void *const V_SOLID[] = { BRUSH28, (void *)b_setc, (void *)b_c };
 static void *const V_LIN[] = { BRUSH28, (void *)b_seta, (void *)b_setb, (void *)b_a, (void *)b_b, (void *)b_st };
 static void *const V_RAD[] = { BRUSH28, (void *)b_seta, (void *)b_setb, (void *)b_setrx, (void *)b_setry, (void *)b_a, (void *)b_b, (void *)b_rx, (void *)b_ry, (void *)b_st };
-static void *const V_PICB[] = { BRUSH28, (void *)b_sex, (void *)b_sey, (void *)b_sip, (void *)b_sbm, (void *)b_ex, (void *)b_ey, (void *)b_ip, (void *)b_bm };
+static void WINAPI b_sip1(BR *b, int v); static int WINAPI b_gip1(BR *b); static void WINAPI t_get1(STOPS *q, void *o, UINT n); static int WINAPI t_one(STOPS *q); static int WINAPI t_two(STOPS *q); static int WINAPI t_zero(STOPS *q);
+static void *const V_PICB[] = { BRUSH28, (void *)b_sex, (void *)b_sey, (void *)b_sip, (void *)b_sbm, (void *)b_ex, (void *)b_ey, (void *)b_ip, (void *)b_bm, (void *)b_sip1, (void *)b_gip1 };
 static UINT WINAPI s_n(STOPS *s) { return (UINT)s->n; }
 static void WINAPI s_get(STOPS *s, void *o, UINT n) { UINT i; if (n > (UINT)s->n) { memset((BYTE *)o + s->n * 20, 0, (n - s->n) * 20); n = (UINT)s->n; } for (i = 0; i < n; i++) memcpy((BYTE *)o + i * 20, &s->s[i], 20); }
 static int WINAPI s_gamma(STOPS *s) { (void)s; return 0; }
 static int WINAPI s_ext(STOPS *s) { return s->ext; }
-static void *const V_STOPS[] = { BASE28, (void *)s_n, (void *)s_get, (void *)s_gamma, (void *)s_ext };
+static void *const V_STOPS[] = { BASE28, (void *)s_n, (void *)s_get, (void *)s_gamma, (void *)s_ext, (void *)t_get1, (void *)t_one, (void *)t_two, (void *)t_one, (void *)t_zero };
 static P2 *WINAPI m_size(BMP *b, P2 *p) { p->x = b->w * 96 / b->dx; p->y = b->h_ * 96 / b->dy; return p; }
 static UINT *WINAPI m_psize(BMP *b, UINT *p) { p[0] = (UINT)b->w; p[1] = (UINT)b->h_; return p; }
 static DWORD *WINAPI m_fmt(BMP *b, DWORD *p) { p[0] = b->fmt[0]; p[1] = b->fmt[1]; return p; }
@@ -301,15 +303,18 @@ static int part28(const BMP *b, const UINT *p, const UINT *src, int sw, int sh, 
 static HRESULT WINAPI m_copyb(BMP *b, const UINT *p, BMP *s, const UINT *src) { RECT d; int y; if (!s || !s->px) return E_INVALIDARG; if (!part28(b, p, src, s->w, s->h_, &d)) return S_OK; for (y = d.top; y < d.bottom; y++) memmove(b->px + (DWORD)y * b->w + d.left, s->px + (DWORD)(y - d.top + (src ? src[1] : 0)) * s->w + (src ? src[0] : 0), (d.right - d.left) * 4); return S_OK; }
 static HRESULT WINAPI m_copyrt(BMP *b, const UINT *p, RT *r, const UINT *src) { BMP t; if (!r || r->h.kind != K_RT || !r->px) return E_INVALIDARG; t.px = r->px; t.w = r->w; t.h_ = r->hh; return m_copyb(b, p, &t, src); }
 static HRESULT WINAPI m_copym(BMP *b, const UINT *q, const void *s, UINT pitch) { RECT d; d.left = q ? (int)q[0] : 0; d.top = q ? (int)q[1] : 0; d.right = q ? (int)q[2] : b->w; d.bottom = q ? (int)q[3] : b->h_; if (!s || d.right > b->w || d.bottom > b->h_) return E_INVALIDARG; copy28(b, &d, (const BYTE *)s, pitch, b->fmt[0], b->fmt[1]); return S_OK; }
-static void *const V_BMP[] = { BASE28, (void *)m_size, (void *)m_psize, (void *)m_fmt, (void *)m_dpi, (void *)m_copyb, (void *)m_copyrt, (void *)m_copym };
+static void WINAPI m_ctx(BMP *b, void **o); static DWORD WINAPI m_opt(BMP *b); static HRESULT WINAPI m_surf(BMP *b, void **o); static HRESULT WINAPI m_map(BMP *b, DWORD how, DWORD *o); static HRESULT WINAPI m_unmap(BMP *b);
+static void *const V_BMP[] = { BASE28, (void *)m_size, (void *)m_psize, (void *)m_fmt, (void *)m_dpi, (void *)m_copyb, (void *)m_copyrt, (void *)m_copym, (void *)m_ctx, (void *)m_opt, (void *)m_surf, (void *)m_map, (void *)m_unmap };
 static P2 *WINAPI l_size(HD *h, P2 *p) { (void)h; p->x = p->y = 0; return p; }
 static void *const V_LAYER[] = { BASE28, (void *)l_size };
-typedef struct { HD h; DWORD d[12]; void *trp; } BLK;        /* antialias, text antialias, two tags, matrix */
+typedef struct { HD h; DWORD d[12]; void *trp; DWORD pb, unit; } BLK;        /* antialias, text antialias, two tags, matrix */
 static void WINAPI z_get(BLK *b, void *d) { memcpy(d, b->d, 48); }
 static void WINAPI z_set(BLK *b, const void *d) { memcpy(b->d, d, 48); }
 static void WINAPI z_sett(BLK *b, void *p) { addref28(p); release28(b->trp); b->trp = p; }
 static void WINAPI z_gett(BLK *b, void **p) { addref28(b->trp); *p = b->trp; }
-static void *const V_BLK[] = { BASE28, (void *)z_get, (void *)z_set, (void *)z_sett, (void *)z_gett };
+static void WINAPI z_get1(BLK *b, DWORD *d); static void WINAPI z_set1(BLK *b, const DWORD *d);
+static void *const V_BLK[] = { BASE28, (void *)z_get, (void *)z_set, (void *)z_sett, (void *)z_gett, (void *)z_get1, (void *)z_set1 };
+static void *const V_REAL28[] = { BASE28 };
 HRESULT rexsh_d2_block(void *fac, const void *d, void *trp, void **out) { BLK *b; if (!out) return E_INVALIDARG; *out = b = (BLK *)make28(K_BLOCK, sizeof *b, V_BLK, fac); if (!b) return E_OUTOFMEMORY; if (d) memcpy(b->d, d, 48); else { b->d[6] = b->d[9] = 0x3F800000UL; } z_sett(b, trp); return S_OK; }
 
 static HRESULT brush28(RT *r, int kind, void *const *v, const float *prop, BR **o) { BR *b; *o = b = (BR *)make28(kind, sizeof *b, v, r->h.fac); if (!b) return E_OUTOFMEMORY; b->op = prop ? prop[0] : 1; memcpy(b->m, prop ? prop + 1 : ONE28, 24); return S_OK; }
@@ -419,3 +424,121 @@ static RT *target28(void *fac, int type, const float *prop)  /* D2D1_RENDER_TARG
 HRESULT rexsh_d2_hwnd(void *fac, const void *prop, const DWORD *hp, void **o)          /* D2D1_HWND_RENDER_TARGET_PROPERTIES: window, size, present options */
 { RT *r; HRESULT hr; RECT q; if (!o || !hp) return E_INVALIDARG; *o = NULL; if (!IsWindow((HWND)hp[0])) return E_INVALIDARG; if ((r = target28(fac, 0, (const float *)prop)) == NULL) return E_OUTOFMEMORY; r->wnd = (HWND)hp[0]; GetClientRect(r->wnd, &q); hr = size28(r, hp[1] ? (int)hp[1] : q.right, hp[2] ? (int)hp[2] : q.bottom); if (FAILED(hr)) { o_rel(&r->h); return hr; } *o = r; return S_OK; }
 HRESULT rexsh_d2_dc(void *fac, const void *prop, void **o) { if (!o) return E_INVALIDARG; *o = target28(fac, 1, (const float *)prop); return *o ? S_OK : E_OUTOFMEMORY; }
+
+/* ---- Direct2D 1.1: a device, a device context that draws into pictures, also those of DXGI ------------------------------
+ * The picture of a DXGI surface is copied in when it becomes the target and back
+ * when a drawing ends: the Direct3D here keeps it in memory as well.
+ * Not there: command lists, effects, printing, image brushes, colour contexts. */
+typedef struct { HD h; IUnknown *dxgi; DWORD mem[2]; int prio; } DEV28;
+typedef struct { int pitch; BYTE *bits; int w, h; DWORD fmt; } BITS28;
+static const GUID DV28 = { 0x47DD575D, 0xAC05, 0x4CDD, { 0x80, 0x49, 0x9B, 0x02, 0xCD, 0x16, 0xF4, 0x4C } }, DV128 = { 0xD21768E1, 0x23A4, 0x4823, { 0xA1, 0x4B, 0x7C, 0x3E, 0xBA, 0x85, 0xD6, 0x58 } }, CX28 = { 0xE8F7FE7A, 0x191C, 0x466D, { 0xAD, 0x95, 0x97, 0x56, 0x78, 0xBD, 0xA9, 0x98 } }, CX128 = { 0xD37F57E4, 0x6908, 0x459F, { 0xA1, 0x99, 0xE7, 0x2F, 0x24, 0xF7, 0x99, 0x87 } },
+    BM128 = { 0xA898A84C, 0x3873, 0x4588, { 0xB0, 0x8B, 0xEB, 0xBF, 0x97, 0x8D, 0xF0, 0x41 } }, BB128 = { 0x41343A53, 0xE41A, 0x49A2, { 0x91, 0xCD, 0x21, 0x79, 0x3B, 0xBB, 0x62, 0xE5 } }, SC128 = { 0xAE1572F4, 0x5DD0, 0x4777, { 0x99, 0x8B, 0x92, 0x79, 0x47, 0x2A, 0xE6, 0x3B } }, SB128 = { 0x689F1F85, 0xC72E, 0x4E33, { 0x8F, 0x19, 0x85, 0x75, 0x4E, 0xFD, 0x5A, 0xCE } },
+    SURF28 = { 0xCAFCB56C, 0x6AC3, 0x4889, { 0xBF, 0x47, 0x9E, 0x23, 0xBB, 0xD2, 0x60, 0xEC } }, DXD28 = { 0x54EC77FA, 0x1377, 0x44E6, { 0x8C, 0x32, 0x88, 0xFD, 0x5F, 0x44, 0xC8, 0x4C } }, REAL28 = { 0xA16907D7, 0xBC02, 0x4801, { 0x99, 0xE8, 0x8C, 0xF7, 0xF4, 0x85, 0xF7, 0x74 } };
+static int more28(const HD *o, const GUID *i)                /* interfaces of 1.1 (o_qi) */
+{
+    switch (o->kind) {
+    case K_RT: return ((const RT *)o)->type == 3 && (same28(i, &CX28) || same28(i, &CX128)); case K_BMP: return same28(i, &BM128); case K_PIC: return same28(i, &BB128);
+    case K_STOPS: return same28(i, &SC128); case K_BLOCK: return same28(i, &SB128); case K_DEV: return same28(i, &DV28) || same28(i, &DV128); case K_REAL: return same28(i, &REAL28);
+    } return 0;
+}
+static int bits28(IUnknown *surf, int changed, BITS28 *b)
+{ typedef int (WINAPI *P)(IUnknown *, int, BITS28 *); static P p; if (!p) p = (P)rexsh_dx11("RexDxgiBits"); return p && p(surf, changed, b); }
+static void in28(BMP *b) { BITS28 s; RECT d; if (!b->surf || !b->px || !bits28(b->surf, 0, &s)) return; d.left = d.top = 0; d.right = s.w < b->w ? s.w : b->w; d.bottom = s.h < b->h_ ? s.h : b->h_; copy28(b, &d, s.bits, (UINT)s.pitch, s.fmt == 28 || s.fmt == 29 ? 28 : 87, b->fmt[1]); }
+static void out28(BMP *b)
+{
+    BITS28 s; int x, y, w, h; if (!b || !b->surf || !b->px || !bits28(b->surf, 1, &s)) return; w = s.w < b->w ? s.w : b->w; h = s.h < b->h_ ? s.h : b->h_;
+    for (y = 0; y < h; y++) { const DWORD *q = b->px + (DWORD)y * b->w; DWORD *o = (DWORD *)(s.bits + y * s.pitch); if (s.fmt == 28 || s.fmt == 29) for (x = 0; x < w; x++) o[x] = (q[x] & 0xFF00FF00UL) | (q[x] & 0xFF) << 16 | (q[x] >> 16 & 0xFF); else memcpy(o, q, w * 4); }
+}
+static void gone28(HD *o)
+{ if (o->kind == K_BMP) release28(((BMP *)o)->surf); else if (o->kind == K_DEV) release28(((DEV28 *)o)->dxgi); else if (o->kind == K_RT && ((RT *)o)->type == 3) { RT *r = (RT *)o; while (r->nl) r_unlayer(r); if (r->tgt) { r->px = NULL; release28(r->tgt); } release28(r->dev); } }
+/* ID2D1Bitmap1 */
+static void WINAPI m_ctx(BMP *b, void **o) { (void)b; if (o) *o = NULL; }
+static DWORD WINAPI m_opt(BMP *b) { return b->opt; }
+static HRESULT WINAPI m_surf(BMP *b, void **o) { if (!o) return E_INVALIDARG; if ((*o = b->surf) == NULL) return (HRESULT)0x88990005L; addref28(b->surf); return S_OK; }
+static HRESULT WINAPI m_map(BMP *b, DWORD how, DWORD *o) { (void)how; if (!o) return E_INVALIDARG; if (!(b->opt & 4)) return E_INVALIDARG; if (b->mapped) return BADSTATE28; in28(b); b->mapped = 1; o[0] = (DWORD)b->w * 4; o[1] = (DWORD)b->px; return S_OK; }
+static HRESULT WINAPI m_unmap(BMP *b) { if (!b->mapped) return BADSTATE28; b->mapped = 0; out28(b); return S_OK; }
+/* ID2D1BitmapBrush1, ID2D1GradientStopCollection1, ID2D1DrawingStateBlock1 */
+static void WINAPI b_sip1(BR *b, int v) { b->ip = v; } static int WINAPI b_gip1(BR *b) { return b->ip; }
+static void WINAPI t_get1(STOPS *q, void *o, UINT n) { UINT i; for (i = 0; i < n && i < (UINT)q->n; i++) memcpy((BYTE *)o + i * 20, &q->s[i], 20); }
+static int WINAPI t_one(STOPS *q) { (void)q; return 1; } static int WINAPI t_two(STOPS *q) { (void)q; return 1; } static int WINAPI t_zero(STOPS *q) { (void)q; return 0; }
+static void WINAPI z_get1(BLK *b, DWORD *d) { memcpy(d, b->d, 48); d[12] = b->pb; d[13] = b->unit; }
+static void WINAPI z_set1(BLK *b, const DWORD *d) { memcpy(b->d, d, 48); b->pb = d[12]; b->unit = d[13]; }
+HRESULT rexsh_d2_block1(void *fac, const void *d, void *trp, void **out) { HRESULT hr = rexsh_d2_block(fac, d, trp, out); if (SUCCEEDED(hr) && d) { ((BLK *)*out)->pb = ((const DWORD *)d)[12]; ((BLK *)*out)->unit = ((const DWORD *)d)[13]; } return hr; }
+
+/* ID2D1DeviceContext */
+static void take28(RT *r, BMP *b)
+{
+    if (b) o_add(&b->h); if (r->tgt) { out28(r->tgt); o_rel(&r->tgt->h); } r->tgt = b; r->px = NULL; r->w = r->hh = 0; r->nc = 0; if (!b) return;
+    in28(b); r->px = b->px; r->w = b->w; r->hh = b->h_; r->fmt[0] = b->fmt[0]; r->fmt[1] = b->fmt[1]; r->dx = b->dx; r->dy = b->dy;
+}
+static void WINAPI n_target(RT *r, HD *b) { if (b && b->kind != K_BMP) { r->hr = E_INVALIDARG; return; } if (b && !(((BMP *)b)->opt & 1)) { r->hr = E_INVALIDARG; return; } while (r->nl) r_unlayer(r); take28(r, (BMP *)b); }
+static void WINAPI n_gettgt(RT *r, void **o) { if (!o) return; *o = r->tgt; if (r->tgt) o_add(&r->tgt->h); }
+static void WINAPI n_begin(RT *r) { r->in = 1; r->hr = r->tgt ? S_OK : BADSTATE28; r->nc = 0; if (r->tgt) in28(r->tgt); }
+static HRESULT WINAPI n_flush(RT *r, void *a, void *b) { if (a) memset(a, 0, 8); if (b) memset(b, 0, 8); if (!r->nl) out28(r->tgt); return r->hr; }
+static HRESULT WINAPI n_end(RT *r, void *a, void *b) { HRESULT hr; if (!r->in) return BADSTATE28; while (r->nl) r_unlayer(r); hr = n_flush(r, a, b); r->in = 0; r->hr = S_OK; return hr; }
+static HRESULT WINAPI n_mkbmp(RT *r, UINT w, UINT h, const void *data, UINT pitch, const DWORD *p, void **o)          /* format, alpha, dpi, dpi, options, colour context */
+{ HRESULT hr; float q[4]; if (!o) return E_INVALIDARG; if (p) { memcpy(q, p, 16); if (q[2] <= 0) q[2] = 96; if (q[3] <= 0) q[3] = 96; } hr = r_mkbmp(r, w, h, data, pitch, p ? q : NULL, o); if (SUCCEEDED(hr) && p) ((BMP *)*o)->opt = p[4]; return hr; }
+static HRESULT WINAPI n_mkwic(RT *r, void *src, const DWORD *p, void **o) { HRESULT hr = r_mkwic(r, src, (const float *)p, o); if (SUCCEEDED(hr) && p) ((BMP *)*o)->opt = p[4]; return hr; }
+static HRESULT WINAPI n_no3(RT *r, int a, const void *b, UINT n, void **o) { (void)r; (void)a; (void)b; (void)n; if (o) *o = NULL; return NOTIMPL28; }
+static HRESULT WINAPI n_no3x(RT *r, void *a, const void *b, const void *c, void **o) { (void)r; (void)a; (void)b; (void)c; if (o) *o = NULL; return NOTIMPL28; }
+static HRESULT WINAPI n_no2(RT *r, const void *a, void **o) { (void)r; (void)a; if (o) *o = NULL; return NOTIMPL28; }
+static HRESULT WINAPI n_no1(RT *r, void **o) { (void)r; if (o) *o = NULL; return NOTIMPL28; }
+static HRESULT WINAPI n_mksurf(RT *r, IUnknown *u, const DWORD *p, void **o)
+{
+    BITS28 s; void *q; BMP *b; float f[4]; if (!u || !o) return E_INVALIDARG; *o = NULL; if (FAILED(u->lpVtbl->QueryInterface(u, (REFIID)&SURF28, &q))) return E_INVALIDARG; if (!bits28((IUnknown *)q, 0, &s) || (s.fmt != 87 && s.fmt != 88 && s.fmt != 28 && s.fmt != 91)) { release28(q); return 0x88982F80L; }
+    f[0] = f[1] = 0; f[2] = f[3] = 96; if (p) memcpy(f, p, 16); if (!*(DWORD *)&f[0]) *(DWORD *)&f[0] = s.fmt; if (!*(DWORD *)&f[1]) *(DWORD *)&f[1] = s.fmt == 88 ? 3 : 1; if (f[2] <= 0) f[2] = 96; if (f[3] <= 0) f[3] = 96; if ((b = bitmap28(r->h.fac, (UINT)s.w, (UINT)s.h, f)) == NULL) { release28(q); return E_OUTOFMEMORY; } b->surf = (IUnknown *)q; b->opt = p ? p[4] : 1; in28(b); *o = b; return S_OK;
+}
+static HRESULT WINAPI n_effect(RT *r, const GUID *i, void **o) { char b[60]; (void)r; if (o) *o = NULL; if (i) { wsprintfA(b, "{%08lX-%04X-%04X-%02X%02X...}", i->Data1, i->Data2, i->Data3, i->Data4[0], i->Data4[1]); rexsh_trace("Direct2D: an effect is not there", b, 0, 0); } return (HRESULT)0x88990028L; }
+static HRESULT WINAPI n_mkstops(RT *r, const void *s, UINT n, int pre, int post, int prec, int ext, int how, void **o) { (void)pre; (void)post; (void)prec; (void)how; return r_mkstops(r, s, n, 0, ext, o); }
+static HRESULT WINAPI n_mkpicb(RT *r, BMP *b, const int *ex, const float *prop, void **o) { return r_mkpicb(r, b, ex, prop, o); }
+static BOOL WINAPI n_fmt(RT *r, DWORD f) { (void)r; return f == 87 || f == 28 || f == 88 || f == 65 || f == 91; }
+static BOOL WINAPI n_prec(RT *r, int p) { (void)r; return p == 1 || p == 2; }
+static HRESULT WINAPI n_local(RT *r, BMP *b, float *o) { (void)r; if (!b || !o || b->h.kind != K_BMP) return E_INVALIDARG; o[0] = o[1] = 0; o[2] = b->w * 96 / b->dx; o[3] = b->h_ * 96 / b->dy; return S_OK; }
+static HRESULT WINAPI n_world(RT *r, BMP *b, float *o)
+{ float q[4]; P2 a[4]; int i; HRESULT hr = n_local(r, b, q); if (FAILED(hr)) return hr; a[0] = at28(r->m, q[0], q[1]); a[1] = at28(r->m, q[2], q[1]); a[2] = at28(r->m, q[2], q[3]); a[3] = at28(r->m, q[0], q[3]); o[0] = o[1] = 1e30f; o[2] = o[3] = -1e30f; for (i = 0; i < 4; i++) { if (a[i].x < o[0]) o[0] = a[i].x; if (a[i].y < o[1]) o[1] = a[i].y; if (a[i].x > o[2]) o[2] = a[i].x; if (a[i].y > o[3]) o[3] = a[i].y; } return S_OK; }
+typedef struct { void *const *v; float b[4]; P2 at; } BS28;                    /* a sink that only looks how far it goes */
+static HRESULT WINAPI e_qi(BS28 *k, const GUID *i, void **o) { (void)i; *o = k; return S_OK; } static ULONG WINAPI e_ref(BS28 *k) { (void)k; return 1; } static void WINAPI e_nop(BS28 *k, int m) { (void)k; (void)m; } static HRESULT WINAPI e_close(BS28 *k) { (void)k; return S_OK; }
+static void e_pt(BS28 *k, float x, float y) { if (x < k->b[0]) k->b[0] = x; if (y < k->b[1]) k->b[1] = y; if (x > k->b[2]) k->b[2] = x; if (y > k->b[3]) k->b[3] = y; }
+static void WINAPI e_begin(BS28 *k, float x, float y, int how) { (void)how; e_pt(k, x, y); } static void WINAPI e_lines(BS28 *k, const P2 *p, UINT n) { while (n--) { e_pt(k, p->x, p->y); p++; } } static void WINAPI e_curves(BS28 *k, const P2 *p, UINT n) { e_lines(k, p, n * 3); }
+static void *const V_BS[] = { (void *)e_qi, (void *)e_ref, (void *)e_ref, (void *)e_nop, (void *)e_nop, (void *)e_begin, (void *)e_lines, (void *)e_curves, (void *)e_nop, (void *)e_close };
+static HRESULT WINAPI n_glyphb(RT *r, float x, float y, const DWORD *g, int how, float *o)      /* DWRITE_GLYPH_RUN: face, size, count, indices, advances, offsets, sideways, bidi */
+{ BS28 k; HRESULT hr; P2 a[4]; int i; float z[4]; (void)how; if (!g || !o || !g[0]) return E_INVALIDARG; k.v = V_BS; k.b[0] = k.b[1] = 1e30f; k.b[2] = k.b[3] = -1e30f; hr = ((HRESULT (WINAPI *)(void *, float, const void *, const void *, const void *, UINT, BOOL, BOOL, void *))VT28(g[0], 14))((void *)g[0], *(const float *)&g[1], (const void *)g[3], (const void *)g[4], (const void *)g[5], g[2], (BOOL)g[6], (BOOL)(g[7] & 1), &k); if (FAILED(hr)) return hr;
+  if (k.b[2] < k.b[0]) { memset(o, 0, 16); return S_OK; } z[0] = k.b[0] + x; z[1] = k.b[1] + y; z[2] = k.b[2] + x; z[3] = k.b[3] + y; a[0] = at28(r->m, z[0], z[1]); a[1] = at28(r->m, z[2], z[1]); a[2] = at28(r->m, z[2], z[3]); a[3] = at28(r->m, z[0], z[3]); k.b[0] = k.b[1] = 1e30f; k.b[2] = k.b[3] = -1e30f; for (i = 0; i < 4; i++) e_pt(&k, a[i].x, a[i].y); memcpy(o, k.b, 16); return S_OK; }
+static void WINAPI n_dev(RT *r, void **o) { addref28(r->dev); *o = r->dev; }
+static void WINAPI n_setctl(RT *r, const DWORD *c) { memcpy(r->ctl, c, 12); } static void WINAPI n_getctl(RT *r, DWORD *c) { memcpy(c, r->ctl, 12); }
+static void WINAPI n_setpb(RT *r, int v) { r->pb = v; } static int WINAPI n_getpb(RT *r) { return r->pb; }
+static void WINAPI n_setunit(RT *r, int v) { r->unit = v; } static int WINAPI n_getunit(RT *r) { return r->unit; }
+static void WINAPI n_glyphs(RT *r, P2 at, const void *run, const void *desc, BR *b, int how) { (void)desc; r_glyphs(r, at, run, b, how); }
+static void WINAPI n_image(RT *r, HD *g, const float *at, const float *part, int ip, int comp)
+{ BMP *b = (BMP *)g; float q[4], d[4]; (void)comp; if (!g) return; if (g->kind != K_BMP) { r->hr = E_INVALIDARG; return; } in28(b); n_local(r, b, q); if (part) memcpy(q, part, 16); d[0] = at ? at[0] : 0; d[1] = at ? at[1] : 0; d[2] = d[0] + q[2] - q[0]; d[3] = d[1] + q[3] - q[1]; r_bitmap(r, b, d, 1, ip, q); }
+static void WINAPI n_meta(RT *r, void *m, const float *at) { (void)m; (void)at; r->hr = NOTIMPL28; }
+static void WINAPI n_bitmap(RT *r, BMP *b, const float *dst, float op, int ip, const float *src, const float *persp) { (void)persp; if (b) in28(b); r_bitmap(r, b, dst, op, ip, src); }
+static void WINAPI n_bitmap0(RT *r, BMP *b, const float *dst, float op, int ip, const float *src) { if (b) in28(b); r_bitmap(r, b, dst, op, ip, src); }
+static HRESULT WINAPI n_inval(RT *r, void *e, UINT i, const float *q) { (void)r; (void)e; (void)i; (void)q; return E_INVALIDARG; }
+static HRESULT WINAPI n_invn(RT *r, void *e, UINT *n) { (void)r; (void)e; if (n) *n = 0; return E_INVALIDARG; }
+static HRESULT WINAPI n_need(RT *r, void *e, const float *q, const void *d, float *o, UINT n) { (void)r; (void)e; (void)q; (void)d; (void)o; (void)n; return E_INVALIDARG; }
+static void WINAPI n_mask(RT *r, BMP *b, BR *br, const float *dst, const float *src) { if (b) in28(b); r_mask(r, b, br, 0, dst, src); }
+/* ID2D1GeometryRealization: the geometry itself, drawn anew each time */
+typedef struct { HD h; void *geo, *st; float w; int line; } REA;
+static HRESULT real28(RT *r, void *g, float w, void *st, int line, void **o) { REA *k; if (!g || !o) return E_INVALIDARG; if ((*o = k = (REA *)make28(K_REAL, sizeof *k, V_REAL28, r->h.fac)) == NULL) return E_OUTOFMEMORY; k->geo = g; addref28(g); k->st = st; addref28(st); k->w = w; k->line = line; return S_OK; }
+static HRESULT WINAPI n_fillr(RT *r, void *g, float tol, void **o) { (void)tol; return real28(r, g, 0, NULL, 0, o); }
+static HRESULT WINAPI n_strokr(RT *r, void *g, float tol, float w, void *st, void **o) { (void)tol; return real28(r, g, w, st, 1, o); }
+static void WINAPI n_drawr(RT *r, REA *k, BR *b) { if (!k || !b) return; if (k->line) r_geo(r, k->geo, b, k->w, k->st); else r_fgeo(r, k->geo, b, NULL); }
+static P2 *WINAPI n_size(RT *r, P2 *p) { p->x = r->unit ? (float)r->w : r->w * 96 / r->dx; p->y = r->unit ? (float)r->hh : r->hh * 96 / r->dy; return p; }
+static HRESULT WINAPI n_mkcomp(RT *r, const float *s, const UINT *ps, const DWORD *fmt, int opt, void **o) { return r_mkcomp(r, s, ps, fmt, opt, o); }
+static void *const V_CX[] = { BASE28, (void *)r_mkbmp, (void *)r_mkwic, (void *)r_mkshared, (void *)r_mkpicb, (void *)r_mksolid, (void *)r_mkstops, (void *)r_mklin, (void *)r_mkrad, (void *)n_mkcomp, (void *)r_mklayer, (void *)r_mkmesh,
+    (void *)r_line, (void *)r_rect, (void *)r_frect, (void *)r_round, (void *)r_fround, (void *)r_ell, (void *)r_fell, (void *)r_geo, (void *)r_fgeo, (void *)r_mesh, (void *)r_mask, (void *)n_bitmap0, (void *)r_text, (void *)r_layout, (void *)r_glyphs, (void *)r_setm, (void *)r_getm,
+    (void *)r_setaa, (void *)r_getaa, (void *)r_settaa, (void *)r_gettaa, (void *)r_settrp, (void *)r_gettrp, (void *)r_settags, (void *)r_gettags, (void *)r_layer, (void *)r_unlayer, (void *)n_flush, (void *)r_save, (void *)r_back, (void *)r_push, (void *)r_pop, (void *)r_clear, (void *)n_begin, (void *)n_end,
+    (void *)r_fmt, (void *)r_setdpi, (void *)r_dpi, (void *)n_size, (void *)r_psize, (void *)r_max, (void *)r_sup,
+    (void *)n_mkbmp, (void *)n_mkwic, (void *)n_no3 /* CreateColorContext */, (void *)n_no2, (void *)n_no2, (void *)n_mksurf, (void *)n_effect, (void *)n_mkstops, (void *)n_no3x /* CreateImageBrush */, (void *)n_mkpicb, (void *)n_no1 /* CreateCommandList */, (void *)n_fmt, (void *)n_prec, (void *)n_local, (void *)n_world, (void *)n_glyphb, (void *)n_dev, (void *)n_target, (void *)n_gettgt,
+    (void *)n_setctl, (void *)n_getctl, (void *)n_setpb, (void *)n_getpb, (void *)n_setunit, (void *)n_getunit, (void *)n_glyphs, (void *)n_image, (void *)n_meta, (void *)n_bitmap, (void *)r_layer /* (options stand where the older ones do) */, (void *)n_inval, (void *)n_invn, (void *)n_inval, (void *)n_need, (void *)n_mask,
+    (void *)n_fillr, (void *)n_strokr, (void *)n_drawr };
+/* ID2D1Device */
+static HRESULT WINAPI v_ctx(DEV28 *d, int opt, void **o) { RT *r; (void)opt; if (!o) return E_INVALIDARG; if ((*o = r = target28(d->h.fac, 3, NULL)) == NULL) return E_OUTOFMEMORY; r->h.v = V_CX; r->dev = d; o_add(&d->h); r->aa = 0; r->fmt[0] = r->fmt[1] = 0; return S_OK; }
+static HRESULT WINAPI v_print(DEV28 *d, void *a, void *b, void *c, void **o) { (void)d; (void)a; (void)b; (void)c; if (o) *o = NULL; return NOTIMPL28; }
+static void WINAPI v_setmem(DEV28 *d, DWORD lo, DWORD hi) { d->mem[0] = lo; d->mem[1] = hi; } static ULONGLONG WINAPI v_getmem(DEV28 *d) { ULARGE_INTEGER u; u.LowPart = d->mem[0]; u.HighPart = d->mem[1]; return u.QuadPart; }
+static void WINAPI v_clear(DEV28 *d, UINT ms) { (void)d; (void)ms; }
+static int WINAPI v_getp(DEV28 *d) { return d->prio; } static void WINAPI v_setp(DEV28 *d, int p) { d->prio = p; }
+static void *const V_DV[] = { BASE28, (void *)v_ctx, (void *)v_print, (void *)v_setmem, (void *)v_getmem, (void *)v_clear, (void *)v_getp, (void *)v_setp, (void *)v_ctx };
+HRESULT rexsh_d2_device(void *fac, IUnknown *dxgi, void **o)
+{ void *q; DEV28 *d; if (!o) return E_INVALIDARG; *o = NULL; if (!dxgi || FAILED(dxgi->lpVtbl->QueryInterface(dxgi, (REFIID)&DXD28, &q))) return E_INVALIDARG; if ((*o = d = (DEV28 *)make28(K_DEV, sizeof *d, V_DV, fac)) == NULL) { release28(q); return E_OUTOFMEMORY; } d->dxgi = (IUnknown *)q; d->mem[0] = 0x10000000UL; return S_OK; }

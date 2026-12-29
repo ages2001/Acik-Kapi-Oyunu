@@ -114,7 +114,7 @@ static int unset(void *v)                                    /* DependencyProper
 }
 static void set_to(BD *b, void *v)
 {
-    XV x; HRESULT hr; x.k = v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)v; b->busy = 1; hr = xa_set(b->t, b->owner, b->prop, &x); b->busy = 0;
+    XV x; HRESULT hr; x.k = v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)v; b->busy = 1; if (!xa_under(b->t, b->owner, b->prop, &x, &hr)) hr = xa_set(b->t, b->owner, b->prop, &x); b->busy = 0;
     if (FAILED(hr)) { char m[200]; wsprintfA(m, "%.80s of %.90s: %08lX", b->prop, b->tw && b->tw->c ? NM(b->tw->c->name) : "", hr); wrt_once("a binding cannot set", m); }
 }
 static void *start(BD *b)                                    /* where the path begins; a reference; NULL: not there (yet) */
@@ -216,7 +216,7 @@ static void *value_of(XE *e, WO *bi)                         /* {Binding} as the
     BD b; void *cur, *nx, *c = NULL; int i; WO *p; HS s; char t[300]; memset(&b, 0, sizeof b); b.at = e; b.t = xe_me(e); b.tw = e->o; b.tp = e->o; b.b = bi; b.prop = "Value"; b.src = e->ctx; b.nsub = 9; t[0] = 0; if ((p = wo_of(wrt_get_o(bi, "Path"))) != NULL && (s = wrt_get_s(p, "Path")) != NULL) hs_to_a(s, t, sizeof t); path_of(&b.path, t);
     cur = start(&b); for (i = 0; i < b.path.n && cur; i++) { nx = NULL; if (FAILED(seg_get(cur, &b.path.s[i], &nx))) nx = NULL; RELEASE(cur); cur = nx; } if (conv(&b, 0, cur, "Object", &c)) { if (cur) RELEASE(cur); cur = c; } path_free(&b.path); return cur;
 }
-static void keep_sv(WO *grp, XSV *s) { if (!s) return; s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
+static void keep_sv(WO *grp, XSV *s) { if (!s) return; xa_hold(s); s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
 static void change(WO *grp, WO *o, PATH *p, int from, void *v)          /* the property at the end of a path gets v, for as long as the state lasts */
 {
     void *cur = OBJ(o), *nx = NULL; int i; XV x; HRESULT hr; const char *ow; SEG *s; ADDREF(cur);
@@ -253,7 +253,8 @@ static void setter2(XE *e, WO *grp, WO *s, void *val)        /* Target: "Name.Pr
     WO *t = wo_of(wrt_get_o(s, "Target")), *pp, *o; PATH p; HS n; char b[200]; if (!t) return;
     if ((n = wrt_get_s(t, "*text")) == NULL) { pp = wo_of(wrt_get_o(t, "Path")); o = wo_inner(wrt_get_o(t, "Target")); if (!pp || !o) return; hs_to_a(wrt_get_s(pp, "Path"), b, sizeof b); path_of(&p, b); if (p.n) change(grp, o, &p, 0, val); path_free(&p); return; }
     hs_to_a(n, b, sizeof b); path_of(&p, b);
-    if (p.n > 1 && p.s[0].prop) { if ((o = part(e, p.s[0].prop)) != NULL) change(grp, o, &p, 1, val); else { hs_to_a(n, b, sizeof b); wrt_once("a visual state names what is not there:", b); } }
+    if (p.n > 1 && p.s[0].prop) { if ((o = part(e, p.s[0].prop)) != NULL) { if (p.n == 3 && p.s[1].prop && !p.s[1].own && p.s[2].prop && !p.s[2].own) { char y[200]; xa_type(OBJ(o), NULL, p.s[1].prop, y); if (!y[0] && xa_full(p.s[1].prop)) { p.s[1].own = p.s[1].prop; p.s[1].prop = p.s[2].prop; p.n = 2; } }          /* "Name.Grid.Column": of an attached property, without its brackets */
+        change(grp, o, &p, 1, val); } else { hs_to_a(n, b, sizeof b); wrt_once("a visual state names what is not there:", b); } }
     path_free(&p);
 }
 static void enter(XE *e, WO *grp, WO *st)

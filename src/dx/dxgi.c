@@ -289,3 +289,10 @@ HRESULT WINAPI rxe_D3D11CreateDeviceAndSwapChain(IDXGIAdapter *ad, D3D_DRIVER_TY
     if (dev) *dev = d; else if (d) g_rel(d);
     return h;
 }
+/* for REXSHIM's Direct2D: where the picture of a surface is; changed: it has written there */
+int WINAPI rxe_RexDxgiBits(IUnknown *surf, int changed, int *b)
+{
+    IDXGISurface1 *s = NULL; RXLEV *l; GOBJ *g; if (!surf || !b || FAILED(surf->lpVtbl->QueryInterface(surf, &IID_IDXGISurface1, (void **)&s))) return 0;
+    if (((IUnknown *)s)->lpVtbl->Release != (void *)xs_Release) { s->lpVtbl->Release(s); return 0; }          /* not one of ours */
+    g = (GOBJ *)((BYTE *)s - offsetof(GOBJ, sub)); l = g_level((GTEX *)g, 0, NULL); if (changed) l->dirty = 1; b[0] = l->pitch; b[1] = (int)l->bits; b[2] = l->w; b[3] = l->h; b[4] = (int)((GTEX *)g)->fmt; s->lpVtbl->Release(s); return l->bits != NULL;
+}

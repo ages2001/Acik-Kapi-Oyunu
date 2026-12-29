@@ -85,8 +85,9 @@ void xa_dress(XE *e, int implicit);                          /* its Style, or th
 extern int xa_dark; void xa_theme_of(WO *o); void xa_theme_in(XW *w); void xa_theme_key(void *brush, const char *key);          /* the theme: light or dark */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
 /* ---- wrtxaml.c, for wrtxtpl.c ---- */
-typedef struct XSV { struct XSV *next; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */
-XSV *xa_save(void *obj, const char *owner, const char *prop); void xa_back(XSV *s);         /* xa_back: as it was; gives s back */
+typedef struct XSV { struct XSV *next, *all; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */
+int xa_under(void *obj, const char *owner, const char *prop, XV *x, HRESULT *hr);              /* a visual state holds that property: the value waits beneath it; 0: nobody holds it */
+XSV *xa_save(void *obj, const char *owner, const char *prop); void xa_hold(XSV *s); void xa_back(XSV *s);         /* xa_back: as it was; gives s back */
 int  xa_watch(WO *o, const char *prop, IUnknown *h, const char **key, LONGLONG *tok);        /* h is called when the property changes; 0: no such property */
 void xa_type(void *obj, const char *owner, const char *prop, char *b);                      /* the name of a property's type (200); "" */
 HRESULT xa_member(void *obj, const char *prop, int put, void **v);                          /* a property of any object by its name, also a class of the program's own */

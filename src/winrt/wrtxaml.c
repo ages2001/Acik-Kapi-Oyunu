@@ -451,9 +451,20 @@ XSV *xa_save(void *obj, const char *owner, const char *prop)
     if ((p = wrt_prop(o, k)) != NULL) { s->had = 1; s->was = *p; if (p->code == 's') s->was.v.s = hs_dup(p->v.s); else if (p->code == 'o') { if (p->v.u) ADDREF(p->v.u); } else if (p->size > 16 && (s->was.v.p = wrt_alloc(p->size)) != NULL) memcpy(s->was.v.p, p->v.p, p->size); }
     return s;
 }
+static XSV *g_held;                                          /* all that visual states hold now, the latest first */
+void xa_hold(XSV *s) { if (s) { s->all = g_held; g_held = s; } }
+int xa_under(void *obj, const char *owner, const char *prop, XV *x, HRESULT *hr)
+{
+    WO *o = wo_inner(obj); DPD *d; const char *k; XSV *h, *f = NULL, *now, *n; if (!o || !g_held) return 0;
+    k = key_of(obj, owner, prop, &d); if (!k) return 0; for (h = g_held; h; h = h->all) if (h->o == o && h->key == k) f = h; if (!f) return 0;
+    now = xa_save(obj, owner, prop); *hr = xa_set(obj, owner, prop, x); n = xa_save(obj, owner, prop);
+    if (n) { if (f->own) { if (f->old) RELEASE(f->old); } else if (f->had) wp_free(&f->was); f->had = n->had; f->was = n->was; f->old = n->old; wo_rel(n->o); wrt_free(n); }
+    if (now) xa_back(now); return 1;
+}
 void xa_back(XSV *s)
 {
-    WP *p; if (s->own) { if (s->had) dp_put(s->o, dp_of(wo_def(s->dp)), (IUnknown *)s->old); else unput(s->o, s->key); if (s->old) RELEASE(s->old); }
+    XSV **q; WP *p; for (q = &g_held; *q; q = &(*q)->all) if (*q == s) { *q = s->all; break; }
+    if (s->own) { if (s->had) dp_put(s->o, dp_of(wo_def(s->dp)), (IUnknown *)s->old); else unput(s->o, s->key); if (s->old) RELEASE(s->old); }
     else if (!s->had) unput(s->o, s->key);
     else { wrt_put(s->o, s->key, s->was.code, s->was.size > 16 ? s->was.v.p : (void *)&s->was.v, s->was.size); if ((p = wrt_prop(s->o, s->key)) != NULL) p->src = s->was.src; wp_free(&s->was); if (s->o->chg) s->o->chg(s->o, s->key); }
     wo_rel(s->o); wrt_free(s);
@@ -1169,8 +1180,8 @@ static void crossed(XW *w, XE *now, WO *core)                /* PointerExited fo
 {
     XE *e, *was = w->over; WO *a; if (was == now) return;
     w->over = now;
-    for (e = was; e && !inside(e, now); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 10, a); (void)b; e->hot = 0; xt_looks(e, 1); if (a) { wrt_fire(e->o, "PointerExited", me(e), wo_def(a)); wo_rel(a); } }
-    for (e = now; e && !inside(e, was); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 6, a); if (b) { e->hot = 1; xt_looks(e, 1); } if (a) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
+    for (e = was; e && !inside(e, now); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 10, a); (void)b; e->hot = 0; xt_looks(e, 1); if (a) { wrt_fire(e->o, "PointerExited", me(e), wo_def(a)); wrt_fire(e->o, "*all.PointerExited", me(e), wo_def(a)); wo_rel(a); } }
+    for (e = now; e && !inside(e, was); e = e->up) { int b = 1; a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs"); if (a) b = over_(e, 6, a); if (b) { e->hot = 1; xt_looks(e, 1); } if (a) { wrt_fire(e->o, "PointerEntered", me(e), wo_def(a)); wrt_fire(e->o, "*all.PointerEntered", me(e), wo_def(a)); wo_rel(a); } }
     redraw(w);
 }
 static XE *button_of(XE *e) { for (; e; e = e->up) { if (e->type == ET_POPUP) return NULL; if ((e->type >= ET_BUTTON && e->type <= ET_ITEM) || (e->type == ET_ITEMS && wo_is(e->o, WUC "ComboBox"))) return e; } return NULL; }

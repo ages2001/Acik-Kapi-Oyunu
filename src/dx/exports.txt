@@ -50,3 +50,4 @@ CreateDXGIFactory                        rxe_CreateDXGIFactory1
 CreateDXGIFactory1                       rxe_CreateDXGIFactory1
 CreateDXGIFactory2                       rxe_CreateDXGIFactory2
 RexDxgiPicture                           rxe_RexDxgiPicture
+RexDxgiBits                              rxe_RexDxgiBits
