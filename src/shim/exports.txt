@@ -5861,6 +5861,8 @@ EtwTraceMessageVa                        rex_TraceMessageVa
 RegisterTypeLibForUser                   rex_RegisterTypeLibForUser
 UnRegisterTypeLibForUser                 rex_UnRegisterTypeLibForUser
 OaEnablePerUserTLibRegistration          rex_OaEnablePerUserTLibRegistration
+# shimapi494.c: type libraries of one user
+CreateTypeLib                            rex_CreateTypeLib
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -8661,7 +8663,6 @@ CreateStdAccessibleProxyW                        rexb_CreateStdAccessibleProxyW
 WindowFromAccessibleObject                       rexb_WindowFromAccessibleObject
 BstrFromVector                                   rexb_BstrFromVector
 CreateDispTypeInfo                               rexb_CreateDispTypeInfo
-CreateTypeLib                                    rexb_CreateTypeLib
 CreateTypeLib2                                   rexb_CreateTypeLib2
 DispCallFunc                                     rexb_DispCallFunc
 DispGetParam                                     rexb_DispGetParam

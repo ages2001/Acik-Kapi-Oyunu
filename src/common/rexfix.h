@@ -35,7 +35,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
     { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
-    { "CLSIDFromProgID", FX_PRE2K }, { "LoadRegTypeLib", FX_PRE2K }, { "RegisterTypeLibForUser", FX_ALLNT | FX_9X }, { "UnRegisterTypeLibForUser", FX_ALLNT | FX_9X },                 /* the classes and type libraries of this user (shimapi19.c, shimapi494.c) */
+    { "CLSIDFromProgID", FX_PRE2K }, { "LoadRegTypeLib", FX_PRE2K }, { "CreateTypeLib", FX_NT3 | FX_W95 }, { "RegisterTypeLibForUser", FX_ALLNT | FX_9X }, { "UnRegisterTypeLibForUser", FX_ALLNT | FX_9X },                 /* the classes and type libraries of this user (shimapi19.c, shimapi494.c) */
     { "NtQueryObject", FX_NT31 | FX_NT35 },                                          /* the name of a volume opened without rights: STOP 0x24 (shimapi492.c) */
     { "FlushFileBuffers", FX_NT31 },                                                /* a volume opened to ask something (shimapi492.c) */
     { "GlobalMemoryStatus", FX_NT31 },                                              /* (dwMemoryLoad is 0 there: shimapi10.c) */
