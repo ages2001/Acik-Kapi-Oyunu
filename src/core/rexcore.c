@@ -837,6 +837,20 @@ static void asked_self(const char *exe)
     if (v >= 600) parse_mode(v >= 1000 ? "WIN10" : v >= 603 ? "WIN81" : v >= 602 ? "WIN8" : "WIN7");
     rexc_trace("no profile for this program; the Windows its file asks for", exe, (DWORD)v, (DWORD)g_spoof_on);
 }
+static int in_rexldr(void);
+/* A program that is not RetroExtender's, with a prepared DLL in it: a shell extension in Explorer.  Only what the DLL asks comes
+ * here, so the DLL is told what its own programs are told (REXLDR's mode for a program without a description), not this Windows.
+ * Measured with Office 2007 on Windows 2000: made loadable by RetroExtender, Groove's DLL heard "5.0" in Explorer, gave an
+ * error for it and went round in its own error path until the stack was used up - no desktop any more. */
+static void host_mode(const char *exe)
+{
+    char key[40]; DWORD v = GetVersion();
+    if (in_rexldr() || has_rex_sec(exe) != 0) return;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) * 100 + HIBYTE(LOWORD(v)) >= 601) return;
+    rexos_global_get(key, sizeof key); if (!lstrcmpiA(key, "none") || !lstrcmpiA(key, "host")) return;
+    parse_mode("WIN7");
+    rexc_trace("another program with a prepared DLL in it: the DLL is told Windows 7", exe, 0, 0);
+}
 /* Is this process REXLDR?  It loads a DLL now and then (to look at it, or the system's own DLLs do) that brings REXCORE along.
  * Nothing is prepared from here: REXLDR does that itself, and a second one started from it waits for the lock
  * RetroExtenderPrepare that the first one holds - ten minutes, with the first one waiting for it (REXLDR.COM on NT 3.51: the
@@ -911,7 +925,7 @@ static void load_profile(HINSTANCE self)
         for (i = 0; at != 0xFFFFFFFFUL && i < 60 && (!ini || !rex_ini_count(ini)); i++) { if (ini) rex_ini_free(ini); Sleep(50); ini = rex_ini_load(prof); }
         if (i) rexc_trace(rex_ini_count(ini) ? "the program's profile could be read later" : "the program's profile cannot be read", prof, (DWORD)i, at);
     }
-    if (!ini || !rex_ini_count(ini)) { if (ini) rex_ini_free(ini); global_mode(); if (!g_spoof_on) asked_self(exe); return; }
+    if (!ini || !rex_ini_count(ini)) { if (ini) rex_ini_free(ini); global_mode(); if (!g_spoof_on) asked_self(exe); if (!g_spoof_on) host_mode(exe); return; }
 
     /* compatibility mode: profile CompatMode, else the older SpoofVersion,
      * else the system-wide default */
@@ -1962,10 +1976,71 @@ static void shown_first(HINSTANCE inst)
 }
 
 #include "rexstart.h"
+/* A prepared DLL in a program that is not RetroExtender's (a shell extension in Explorer, an add-on of Internet Explorer, a part of
+ * a common dialog in any program): on this Windows the DLL would often not load at all, and the program would go on without it.  It
+ * must not be worse off with RetroExtender.  Whatever goes wrong in such a DLL ends that program, Explorer starts again and ends
+ * again, and there is no desktop to remove anything from.  So a mark is left while it is loaded and taken away when the program has
+ * lived for half a minute or lets go of the DLL in good order.  If two starts one after the other ended without that, the third
+ * does without the DLL: REXCORE refuses to start, and with it the DLL that needs it.  It is tried again after a day, and at once
+ * with another REXCORE.
+ * HKEY_CURRENT_USER\Software\RetroExtender\Hosts, "<program>|<folder of the DLL>" = starts, time of the last, date of REXCORE */
+#define HOSTKEY "Software\\RetroExtender\\Hosts"
+#define HOSTLIFE 30000UL
+typedef struct { DWORD n; FILETIME at, core; } HOSTMARK;
+static char g_hostval[2 * MAX_PATH]; static DWORD g_hostat; static int volatile g_hostmark;
+static void host_done(void)
+{
+    HKEY k; if (!g_hostmark) return;
+    g_hostmark = 0;
+    if (!RegOpenKeyExA(HKEY_CURRENT_USER, HOSTKEY, 0, KEY_SET_VALUE, &k)) { RegDeleteValueA(k, g_hostval); RegCloseKey(k); }
+}
+static int host_guard(HINSTANCE inst)                /* 0: not again */
+{
+    char exe[MAX_PATH], f[MAX_PATH]; HOSTMARK m; HKEY k; DWORD cb = sizeof m, ty = 0; FILETIME now, core; SYSTEMTIME st; WIN32_FIND_DATAA d; HANDLE h; int n;
+    if (!GetModuleFileNameA(NULL, exe, MAX_PATH) || !GetModuleFileNameA(inst, f, MAX_PATH) || in_rexldr() || has_rex_sec(exe) != 0) return 1;
+    h = FindFirstFileA(f, &d); if (h == INVALID_HANDLE_VALUE) return 1;
+    FindClose(h); core = d.ftLastWriteTime; GetSystemTime(&st); SystemTimeToFileTime(&st, &now);
+    for (n = lstrlenA(f); n > 0 && f[n - 1] != '\\'; n--) ;
+    f[n] = 0; lstrcpyA(g_hostval, rex_basename(exe)); lstrcatA(g_hostval, "|"); lstrcatA(g_hostval, f);
+    if (RegCreateKeyA(HKEY_CURRENT_USER, HOSTKEY, &k)) return 1;
+    if (RegQueryValueExA(k, g_hostval, NULL, &ty, (BYTE *)&m, &cb) || ty != REG_BINARY || cb != sizeof m || CompareFileTime(&m.core, &core)) memset(&m, 0, sizeof m);
+    if (m.n >= 2) {
+        /* a day is C9h in units of 2^32 * 100 ns */
+        if (now.dwHighDateTime >= m.at.dwHighDateTime && now.dwHighDateTime - m.at.dwHighDateTime < 0xC9) {
+            RegCloseKey(k); rexc_trace("this program ended twice with a prepared DLL in it: it does without", g_hostval, m.n, 0);
+            return 0;
+        }
+        m.n = 0;
+    }
+    m.n++; m.at = now; m.core = core; RegSetValueExA(k, g_hostval, 0, REG_BINARY, (const BYTE *)&m, sizeof m); RegFlushKey(k); RegCloseKey(k);
+    g_hostat = GetTickCount(); g_hostmark = 1;
+    return 1;
+}
+/* Did this program write entries for Add/Remove Programs?  (0: at its start, 1: at its end)  Windows NT notes when a key was
+ * written; Windows 95 to Me do not, there it is their number.  Only in programs of RetroExtender's. */
+static FILETIME g_born;
+static int uninst_new(int end)
+{
+    static DWORD had[2]; static int mine; HKEY k; DWORD i, n, cb; FILETIME t; char a[260]; int h, r = 0, nt = !(GetVersion() & 0x80000000UL);
+    if (!end) {
+        FILETIME x, y, z; mine = GetEnvironmentVariableA("REX_LDR", a, sizeof a) > 0 && !GetEnvironmentVariableA("REX_HOST", a, sizeof a) && !in_rexldr();
+        if (nt && !GetProcessTimes(GetCurrentProcess(), &g_born, &x, &y, &z)) mine = 0;
+    }
+    if (!mine || (nt && !end)) return 0;
+    for (h = 0; h < 2 && !r; h++) {
+        if (RegOpenKeyExA(h ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", 0, KEY_READ, &k)) continue;
+        if (!nt) { n = 0; RegQueryInfoKeyA(k, NULL, NULL, NULL, &n, NULL, NULL, NULL, NULL, NULL, NULL, NULL); if (end) r = n > had[h]; else had[h] = n; }
+        else for (i = 0; !r && (cb = sizeof a, !RegEnumKeyExA(k, i, a, &cb, NULL, NULL, NULL, &t)); i++) r = CompareFileTime(&t, &g_born) >= 0;
+        RegCloseKey(k);
+    }
+    return r;
+}
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 {
     (void)reserved;
+    if (g_hostmark && reason != DLL_PROCESS_ATTACH && (reason == DLL_PROCESS_DETACH || GetTickCount() - g_hostat > HOSTLIFE)) host_done();
     if (reason == DLL_PROCESS_ATTACH) {
+        if (!reserved && !host_guard(inst)) return FALSE;
         tls_off_zero();
 #ifndef _WIN64
         rexw9_bind(inst);       /* Windows 9x: working *W functions for REXCORE's own calls */
@@ -1993,6 +2068,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
         front_self();
         shown_first(inst);
+        uninst_new(0);
         { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); dlst_go(); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
@@ -2011,10 +2087,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
     } else if (reason == DLL_PROCESS_DETACH) {
         rexc_trace("process end", reserved ? "ExitProcess" : "FreeLibrary", GetCurrentProcessId(), 0);
-        if (own_msi()) {                              /* what it installed is removed by RetroExtender's MSIEXEC (REXLDR, msi_uninst_fix) */
-            char c[MAX_PATH + 16]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
+        if (own_msi() || uninst_new(1)) {             /* what it installed is removed by RetroExtender's MSIEXEC, and by programs that are prepared (REXLDR msi_uninst_fix, uninst_prep) */
+            char c[MAX_PATH + 40]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
             if (n > 0 && n < MAX_PATH) {
-                c[0] = '"'; lstrcpyA(c + n + 1, "\" /MSIFIX"); memset(&si, 0, sizeof si); si.cb = sizeof si;
+                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); memset(&si, 0, sizeof si); si.cb = sizeof si;
                 if ((CreateProcessA)(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
             }
         }
@@ -4556,6 +4632,11 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
     if ((q - dir) + lstrlenA(al) >= MAX_PATH) return name;
     lstrcpyA(dir + (q - dir), al);
     if (GetFileAttributesA(dir) == 0xFFFFFFFF) {
+        /* a DLL in another folder brought it (Office's MSO.DLL and RXMSI.DLL lie in Common Files): what is loaded is what a bare
+         * name means */
+        HMODULE m = GetModuleHandleA(al);
+        if (m && (k = (int)GetModuleFileNameA(m, dir, MAX_PATH)) > 0 && k < MAX_PATH) { lstrcpyA(out, dir); return out; }
+        k = (int)GetModuleFileNameA(NULL, dir, MAX_PATH);
         if (!vcrt_short(b, al) || (q - dir) + lstrlenA(al) >= MAX_PATH) return name;
         lstrcpyA(dir + (q - dir), al);
         if (GetFileAttributesA(dir) == 0xFFFFFFFF) return name;
@@ -5310,7 +5391,9 @@ static HMODULE alias_loaded(const char *n)
 {
     char al[16]; int i, k;
     for (i = 0; n[i] && n[i] != '.'; i++) if (n[i] == '\\' || n[i] == '/' || n[i] == ':') return NULL;
-    if (i < 4 || i > 32 || (n[i] && lstrcmpiA(n + i, ".dll"))) return NULL;
+    /* (three letters are enough: Office 2007 asks for "msi" and, told that it is not loaded, never asks the installer where its
+     * parts are - "There is not enough memory or disk space to run Word" on Windows 2000) */
+    if (i < 3 || i > 32 || (n[i] && lstrcmpiA(n + i, ".dll"))) return NULL;
     al[0] = 'R'; al[1] = 'X';
     for (k = 0; k < i && k < 6; k++) al[2 + k] = n[k];
     lstrcpyA(al + 2 + k, ".DLL");
@@ -5378,9 +5461,26 @@ static void home_init(void)
     rexc_trace("a program on a CD: its folder", g_home, 0, 0);
 }
 /* the path of a file of the copy's folder as the program is to see it; 0: as it is */
+/* f with the folder of file "from" in place of that of file "to"; 0: it is in another folder, or there is no such file */
+static int cd_swap(const char *f, const char *from, const char *to, int there, char *out)
+{
+    int a = (int)(rex_basename(from) - from), b = (int)(rex_basename(to) - to); const char *q;
+    if (!a || !b || rexl_strnicmp(f, from, a)) return 0;
+    for (q = f + a; *q; q++) if (*q == '\\') return 0;
+    if (b + (int)(q - f) - a >= MAX_PATH) return 0;
+    memcpy(out, to, (size_t)b); lstrcpyA(out + b, f + a);
+    return !there || GetFileAttributesA(out) != 0xFFFFFFFFUL;
+}
+/* A DLL the program loaded from another folder of the CD (cd_note): it is told that path, too.  Office 2007's set-up looks for its
+ * files beside the DLL it loaded from Enterprise.WW ("a required file is either corrupted or not available", Windows 2000). */
+static int cddll_path(const char *f, char *out, int back)
+{
+    int i; for (i = 0; i < g_ncdt; i++) if (back ? cd_swap(f, g_cdt[i].file, g_cdt[i].twin, 0, out) : cd_swap(f, g_cdt[i].twin, g_cdt[i].file, 1, out)) return 1;
+    return 0;
+}
 static int home_path(const char *f, char *out)
 {
-    const char *q; if (!g_homen || rexl_strnicmp(f, g_twin, g_twinn)) return 0;
+    const char *q; if (!g_homen || rexl_strnicmp(f, g_twin, g_twinn)) return g_ncdt ? cddll_path(f, out, 0) : 0;
     for (q = f + g_twinn; *q; q++) if (*q == '\\') return 0;
     if (g_homen + (int)(q - f) - g_twinn >= MAX_PATH) return 0;
     lstrcpyA(out, g_home); lstrcpyA(out + g_homen, f + g_twinn);
@@ -5388,7 +5488,7 @@ static int home_path(const char *f, char *out)
 }
 static int twin_path(const char *f, char *out)             /* the other way */
 {
-    const char *q; if (!g_homen || rexl_strnicmp(f, g_home, g_homen)) return 0;
+    const char *q; if (!g_homen || rexl_strnicmp(f, g_home, g_homen)) return g_ncdt ? cddll_path(f, out, 1) : 0;
     for (q = f + g_homen; *q; q++) if (*q == '\\') return 0;
     if (g_twinn + (int)(q - f) - g_homen >= MAX_PATH) return 0;
     lstrcpyA(out, g_twin); lstrcpyA(out + g_twinn, f + g_homen);
@@ -5405,7 +5505,7 @@ DWORD WINAPI rexc_GetModuleFileNameA(HMODULE m, LPSTR b, DWORD n)
 {
     typedef DWORD (WINAPI *P)(HMODULE, LPSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
     if (!real) { real = (P)shim_modname("GetModuleFileNameA"); if (!real) real = GetModuleFileNameA; }
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
+    if (!(g_homen || g_ncdt) || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
     k = (DWORD)lstrlenA(o);
     if (k >= n) { memcpy(b, o, n); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, o, k + 1); SetLastError(0);
@@ -5417,7 +5517,7 @@ DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
     if (!real && (GetVersion() & 0x80000000UL)) { if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL"); if (g_uni) real = (P)p_GetProcAddress(g_uni, "GetModuleFileNameW"); }
     if (!real) real = (P)shim_modname("GetModuleFileNameW");
     if (!real) real = GetModuleFileNameW;
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
+    if (!(g_homen || g_ncdt) || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
     k = (DWORD)lstrlenW(w);
     if (k >= n) { memcpy(b, w, n * sizeof(WCHAR)); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, w, (k + 1) * sizeof(WCHAR)); SetLastError(0);
@@ -5449,7 +5549,7 @@ HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
     if (!m && n && has_dir_a(n)) m = asked_module(n);
     if (m) return shadow_of(m);
     m = GetModuleHandleA(n);
-    if (!m && n && g_homen) { char t[MAX_PATH]; if (twin_path(n, t)) m = GetModuleHandleA(t); }
+    if (!m && n && (g_homen || g_ncdt)) { char t[MAX_PATH]; if (twin_path(n, t)) m = GetModuleHandleA(t); }
     if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) m = asked_module(n); if (!m) m = absent_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
@@ -5467,7 +5567,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         char a[MAX_PATH]; int i; DWORD e = GetLastError();
         for (i = 0; n[i] && i < MAX_PATH - 1; i++) a[i] = (char)(n[i] < 0x80 ? n[i] : '_');
         a[i] = 0;
-        if (g_homen) { char t[MAX_PATH]; if (twin_path(a, t) && (m = GetModuleHandleA(t)) != NULL) return m; }
+        if (g_homen || g_ncdt) { char t[MAX_PATH]; if (twin_path(a, t) && (m = GetModuleHandleA(t)) != NULL) return m; }
         m = alias_module(a);
         if (!m && !n[i]) m = lfn_module(a);
         if (!m && !n[i]) m = api_set_module(a);
@@ -7385,6 +7485,7 @@ typedef HRESULT (WINAPI *REX_RCI)(const GUID *, const GUID *, void **);
  * are RetroExtender's altogether (DirectX, DirectShow - src/shim/shimapi280.c),
  * for a program that creates its objects through them (.NET's runtime) */
 typedef HRESULT (WINAPI *REX_GCO)(const GUID *, DWORD, void *, const GUID *, void **);
+static void (WINAPI *g_linkw)(const GUID *, void *);                               /* RexLinkWatch (shimapi51.c) */
 static REX_CCI g_cci; static REX_GCO g_gco; static REX_RCI g_cciown, g_gcoown;
 static void com_init(void)
 {
@@ -7398,6 +7499,7 @@ static void com_init(void)
     if (o) { g_cci = (REX_CCI)GetProcAddress(o, "CoCreateInstance"); g_gco = (REX_GCO)GetProcAddress(o, "CoGetClassObject"); }
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
     if (g_shim) {
+        *(FARPROC *)&g_linkw = GetProcAddress(g_shim, "RexLinkWatch");
         g_cciown = (REX_RCI)GetProcAddress(g_shim, "RexCoCreateInstance"); g_gcoown = (REX_RCI)GetProcAddress(g_shim, "RexGetClassObject");
         if (!g_cci) g_cci = (REX_CCI)GetProcAddress(g_shim, "CoCreateInstance");   /* no OLE32: NT 3.1 */
         if (!g_gco) g_gco = (REX_GCO)GetProcAddress(g_shim, "CoGetClassObject");
@@ -7419,6 +7521,7 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
     /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
      * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
     if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
+    if (hr >= 0 && out && g_linkw) g_linkw(clsid, *out);                           /* a shell link: its target is prepared when it is saved */
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
         if (!outer) h2 = g_cciown(clsid, iid, out);
