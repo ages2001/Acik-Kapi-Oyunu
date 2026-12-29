@@ -282,14 +282,20 @@ static BYTE *decode(const WCHAR *file, int *w, int *h)
     if (c) RELEASE(c); if (r) RELEASE(r); if (d) RELEASE(d); RELEASE(f);
     return b;
 }
-typedef struct { int w, h; BYTE *b; } PICT;
+typedef struct { int w, h; BYTE *b; int bw, bh; char *svg; DWORD n; } PICT;           /* w, h: its size; bw, bh: that of the pixels b (an SVG is drawn anew for each size: svg, its text) */
+static int svg(const WCHAR *file, PICT *p)
+{
+    char a[MAX_PATH]; HS s = hs_new(file, -1); HANDLE t; DWORD n, got = 0; char *d; int i, ok = 0; hs_to_a(s, a, sizeof a); hs_del(s); if ((t = wrt_open(a)) == INVALID_HANDLE_VALUE) return 0; n = GetFileSize(t, NULL);
+    if (n > 10 && n < 0x800000UL && (d = (char *)wrt_alloc(n + 1)) != NULL) { if (ReadFile(t, d, n, &got, NULL) && got == n) { d[n] = 0; for (i = 0; i < 4 && (d[i] & 0x80 || d[i] == ' ' || d[i] == '\r' || d[i] == '\n'); i++) ; ok = d[i] == '<' && strstr(d, "<svg") && svg_size(d, n, &p->w, &p->h); } if (ok) { p->svg = d; p->n = n; } else wrt_free(d); } CloseHandle(t); return ok;
+}
+static void svg_as(PICT *p, int w, int h) { BYTE *b; if (!p->svg || (p->b && p->bw == w && p->bh == h) || (b = svg_draw(p->svg, p->n, w, h)) == NULL) return; wrt_free(p->b); p->b = b; p->bw = w; p->bh = h; }
 static PICT *picture(XE *e)                                  /* what an Image shows; kept with its source */
 {
     WO *s = wo_of(wrt_get_o(e->o, "Source")); HS f; PICT p, *r; void *u; WO *a;
     if (!s) return NULL;
     { WP *q = wrt_prop(s, "*pic"); if (q) return (PICT *)(q->size > 16 ? q->v.p : (void *)&q->v); }
     memset(&p, 0, sizeof p); u = wrt_get_o(s, "UriSource"); f = u ? wrt_uri_file(u) : NULL;
-    if (f) { p.b = decode(hs_raw(f, NULL), &p.w, &p.h); if (!p.b) { char n[MAX_PATH]; hs_to_a(f, n, sizeof n); wrt_once("a picture cannot be read:", n); } hs_del(f); }
+    if (f) { if (svg(hs_raw(f, NULL), &p)) svg_as(&p, p.w, p.h); else { p.b = decode(hs_raw(f, NULL), &p.w, &p.h); p.bw = p.w; p.bh = p.h; } if (!p.b) { char n[MAX_PATH]; hs_to_a(f, n, sizeof n); wrt_once("a picture cannot be read:", n); } hs_del(f); }
     wrt_put(s, "*pic", 'v', &p, sizeof p); wrt_put_i(s, "PixelWidth", p.w); wrt_put_i(s, "PixelHeight", p.h);
     if ((a = xa_args(WUX "RoutedEventArgs", NULL)) != NULL) { if (p.b) wrt_fire_own(e->o, "ImageOpened", wo_def(a)); wo_rel(a); }
     r = (PICT *)&wrt_prop(s, "*pic")->v; return r;
@@ -309,9 +315,12 @@ void xg_arc(GEO *g, double x0, double y0, double rx, double ry, double rot, int 
     t0 = atan2((b - uy) / ry, (a - ux) / rx); dt = atan2((-b - uy) / ry, (-a - ux) / rx) - t0; if (sweep && dt < 0) dt += 6.283185307179586; else if (!sweep && dt > 0) dt -= 6.283185307179586; n = (int)(fabs(dt) / 1.5707963) + 1; dt /= n; q = 4.0 / 3.0 * tan(dt / 4);
     for (i = 0; i < n; i++, t0 += dt) { double c0 = cos(t0), s0 = sin(t0), c1 = cos(t0 + dt), s1 = sin(t0 + dt), p[3][2]; int k; p[0][0] = c0 - q * s0; p[0][1] = s0 + q * c0; p[1][0] = c1 + q * s1; p[1][1] = s1 - q * c1; p[2][0] = c1; p[2][1] = s1; for (k = 0; k < 3; k++) { mx = p[k][0] * rx; my = p[k][1] * ry; xg_add(g, (float)(c * mx - s * my + cx), (float)(s * mx + c * my + cy), 2); } }
 }
-static void g_text(GEO *g, HS s)                             /* "M 0,0 L 10,5 C ... Z" */
+static void g_wide(GEO *g, const WCHAR *p, UINT n);
+static void g_text(GEO *g, HS s) { UINT n; const WCHAR *p = hs_raw(s, &n); g_wide(g, p, n); }
+void xg_svg(GEO *g, const char *t, int n) { WCHAR *w = (WCHAR *)wrt_alloc((n + 1) * 2); int i; if (!w) return; for (i = 0; i < n; i++) w[i] = (BYTE)t[i]; g_wide(g, w, (UINT)n); wrt_free(w); }
+static void g_wide(GEO *g, const WCHAR *p, UINT n)           /* "M 0,0 L 10,5 C ... Z" */
 {
-    UINT n; const WCHAR *p = hs_raw(s, &n), *e; char cmd = 0, was = 0; double v[7], x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0; char num[40]; int k, need, i, rel; if (!p) return; e = p + n;
+    const WCHAR *e; char cmd = 0, was = 0; double v[7], x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0; char num[40]; int k, need, i, rel; if (!p) return; e = p + n;
     for (;;) {
         while (p < e && (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r' || *p == '\t')) p++; if (p >= e) break;
         if ((*p | 32) >= 'a' && (*p | 32) <= 'z') { cmd = (char)*p++; if ((cmd | 32) == 'z') { if (g->n) g->t[g->n - 1] |= 8; x = sx; y = sy; was = cmd; continue; } if ((cmd | 32) == 'f') { while (p < e && *p == ' ') p++; p++; continue; } } else if (!cmd || (cmd | 32) == 'z') break;
@@ -701,12 +710,22 @@ static void poly(HDC dc, XE *e, float x, float y, COLORREF under)
     { float m[6]; m[0] = sx; m[3] = sy; m[1] = m[2] = 0; m[4] = ox; m[5] = oy; xg_pen = t * g_z; xg_draw(dc, &g, m, b, p, 0); xg_pen = 0; }
     if (b) DeleteObject(b); if (p) DeleteObject(p); xg_free(&g);
 }
+static DWORD taken(const PICT *p, int x, int y, int w, int h)              /* a pixel of the picture made as large as w x h: the mean of what falls on it, or between its neighbours */
+{
+    const DWORD *s = (const DWORD *)p->b; DWORD c; int x0, x1, y0, y1, i, j; float a = 0, q[3], n = 0; if (p->bw == w && p->bh == h) return s[(DWORD)y * w + x]; q[0] = q[1] = q[2] = 0;
+#define PX(c, f) { float t = (c >> 24) * (float)(f); a += t; q[0] += (c & 255) * t; q[1] += (c >> 8 & 255) * t; q[2] += (c >> 16 & 255) * t; n += (float)(f); }
+    if (p->bw > w || p->bh > h) { x0 = x * p->bw / w; x1 = (x + 1) * p->bw / w; y0 = y * p->bh / h; y1 = (y + 1) * p->bh / h; if (x1 <= x0) x1 = x0 + 1; if (y1 <= y0) y1 = y0 + 1; for (j = y0; j < y1; j++) for (i = x0; i < x1; i++) { c = s[(DWORD)j * p->bw + i]; PX(c, 1) } }
+    else { float fx = (x + 0.5f) * p->bw / w - 0.5f, fy = (y + 0.5f) * p->bh / h - 0.5f; x0 = (int)floor(fx); y0 = (int)floor(fy); fx -= x0; fy -= y0; x1 = x0 + 1; y1 = y0 + 1; if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= p->bw) x1 = p->bw - 1; if (y1 >= p->bh) y1 = p->bh - 1; c = s[(DWORD)y0 * p->bw + x0]; PX(c, (1 - fx) * (1 - fy)) c = s[(DWORD)y0 * p->bw + x1]; PX(c, fx * (1 - fy)) c = s[(DWORD)y1 * p->bw + x0]; PX(c, (1 - fx) * fy) c = s[(DWORD)y1 * p->bw + x1]; PX(c, fx * fy) }
+#undef PX
+    if (a < 0.5f || n <= 0) return 0; return (DWORD)(a / n + 0.5f) << 24 | (DWORD)(q[2] / a + 0.5f) << 16 | (DWORD)(q[1] / a + 0.5f) << 8 | (DWORD)(q[0] / a + 0.5f);
+}
 static void image(HDC dc, XE *e, const RECT *r, COLORREF under)
 {
     DWORD mono = 0;
     PICT *p = picture(e); BITMAPINFOHEADER h; int w = r->right - r->left, k = r->bottom - r->top, x, y; DWORD *o; if (!p || !p->b || w <= 0 || k <= 0 || w > 8000 || k > 8000 || (o = (DWORD *)wrt_alloc((DWORD)w * k * 4)) == NULL) return;
     if (wrt_get_i(e->o, "*ink", 0)) { mono = ink(e, under); mono = 0x1000000UL | (DWORD)GetRValue(mono) << 16 | (DWORD)GetGValue(mono) << 8 | GetBValue(mono); }          /* only its form, in the colour of the text */
-    for (y = 0; y < k; y++) { const DWORD *s = (const DWORD *)p->b + (DWORD)(y * p->h / k) * p->w; for (x = 0; x < w; x++) { DWORD c = s[x * p->w / w]; COLORREF q; if (mono) c = (c & 0xFF000000UL) | (mono & 0xFFFFFFUL); q = mix(c, under); o[(k - 1 - y) * w + x] = (DWORD)GetRValue(q) << 16 | (DWORD)GetGValue(q) << 8 | GetBValue(q); } }
+    svg_as(p, w, k);
+    for (y = 0; y < k; y++) { for (x = 0; x < w; x++) { DWORD c = taken(p, x, y, w, k); COLORREF q; if (mono) c = (c & 0xFF000000UL) | (mono & 0xFFFFFFUL); q = mix(c, under); o[(k - 1 - y) * w + x] = (DWORD)GetRValue(q) << 16 | (DWORD)GetGValue(q) << 8 | GetBValue(q); } }
     memset(&h, 0, sizeof h); h.biSize = sizeof h; h.biWidth = w; h.biHeight = k; h.biPlanes = 1; h.biBitCount = 32;
     { BYTE *b3; int st = (w * 3 + 3) & ~3; if ((b3 = (BYTE *)wrt_alloc((DWORD)st * k)) != NULL) { for (y = 0; y < k; y++) for (x = 0; x < w; x++) { DWORD c = o[y * w + x]; BYTE *q = b3 + y * st + x * 3; q[0] = (BYTE)c; q[1] = (BYTE)(c >> 8); q[2] = (BYTE)(c >> 16); } h.biBitCount = 24; SetDIBitsToDevice(dc, r->left, r->top, w, k, 0, 0, 0, k, b3, (BITMAPINFO *)&h, DIB_RGB_COLORS); wrt_free(b3); } }          /* (24 bits: every driver of these systems knows them) */
     wrt_free(o);

@@ -69,7 +69,8 @@ int  wrt_resource_under(const char *name, int *pack, DWORD *at, char *rest, int 
 HS   wrt_resource_quiet(const char *name);                   /* a text of resources.pri; NULL and no line in the trace */
 /* ---- lines and curves ---- */
 typedef struct { int n, cap; float *p; BYTE *t; float x0, y0, x1, y1; } GEO;          /* t: 0 begins a figure, 1 a line, 2 a point of a curve (three of them), + 8 the figure is closed here */
-void xg_add(GEO *g, float x, float y, int t); void xg_free(GEO *g);
+void xg_add(GEO *g, float x, float y, int t); void xg_free(GEO *g); void xg_svg(GEO *g, const char *t, int n);          /* xg_svg: "M 0,0 L 10,5 C ... Z" */
+int svg_size(const char *txt, DWORD n, int *w, int *h); BYTE *svg_draw(const char *txt, DWORD n, int w, int h);          /* wrtsvg.c */
 void xg_arc(GEO *g, double x0, double y0, double rx, double ry, double rot, int large, int sweep, double x, double y);
 extern float xg_pen; void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
 /* ---- wrtvexp.c: values that follow others, shapes ---- */

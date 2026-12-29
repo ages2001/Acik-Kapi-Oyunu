@@ -458,6 +458,7 @@ void wrt_fire(WO *o, const char *ev, void *sender, void *args)
     for (;;) {
         wrt_lock(); e = next_of(o, ev, h, at, upto); u = NULL; if (e) { at = e->id; u = e->h; ADDREF(u); } wrt_unlock();
         if (!u) break;
+        if (wrt_tracing && strncmp(ev, "Layout", 6) && !strstr(ev, "Pointer")) wrt_log("event %s of %s", ev, o->c ? NM(o->c->name) : "?");
         hr = ((HRESULT (WINAPI *)(void *, void *, void *))VT(u)[3])(u, sender, args);
         if (FAILED(hr) && wrt_tracing) wrt_log("the handler of %s answered %08lX", ev, hr);
         RELEASE(u);
