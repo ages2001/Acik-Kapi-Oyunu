@@ -997,7 +997,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              ERR("RpcServerRegisterIfEx failed: %#lx\n", status);
              return NULL;
-@@ -819,7 +846,11 @@
+@@ -819,11 +846,16 @@
          return NULL;
      }
  
@@ -1010,7 +1010,12 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      info->handle = CreateThread(NULL, 0, custom_client_thread, info, 0, NULL);
      if (!info->handle)
-@@ -985,11 +1016,11 @@
+     {
++        ERR( "no thread for the custom action: %lu\n", GetLastError() );      /* (memory: too small a paging file) */
+         free_custom_action_data( info );
+         return NULL;
+     }
+@@ -985,11 +1017,11 @@
      {
          LPCWSTR error = MSI_RecordGetString( row, 1 );
          if ((package->ui_level & INSTALLUILEVEL_MASK) != INSTALLUILEVEL_NONE)
