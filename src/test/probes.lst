@@ -219,3 +219,4 @@ maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
 cmpflg
 shexerr
+ilstr user32.lib gdi32.lib comctl32.lib

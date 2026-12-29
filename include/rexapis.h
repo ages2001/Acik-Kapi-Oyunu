@@ -615,7 +615,7 @@ static const char *const REX_SHIM_APIS[] = {
     /* batch 103: FormatMessage for Win32 HRESULTs */
     "FormatMessageW", "FormatMessageA",
     /* batch 104: ReactOS COMCTL32 fixes */
-    "ImageList_ReplaceIcon",
+    "ImageList_ReplaceIcon", "ImageList_Add", "GlobalMemoryStatus",
     "CreateCompatibleBitmap",
     /* batch 105: firmware tables before Vista */
     "EnumSystemFirmwareTables", "GetSystemFirmwareTable",

@@ -1785,7 +1785,7 @@ REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g)
     if (r) { PVOID il = r(cx, cy, f, n, g); return il || !(f & ~0x8FFUL) ? il : r(cx, cy, f & 0x8FF, n, g); }
     return NULL;
 }
-REXAPI int WINAPI rex_ImageList_AddMasked(PVOID il, HBITMAP b, COLORREF c) { (void)il; (void)b; (void)c; return -1; }
+/* ImageList_AddMasked, ImageList_Add: shimapi104.c */
 REXAPI BOOL WINAPI rex_ImageList_Destroy(PVOID il) { (void)il; return TRUE; }
 
 /* ======================================================================== */

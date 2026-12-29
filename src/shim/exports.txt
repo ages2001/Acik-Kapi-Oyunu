@@ -612,6 +612,8 @@ DuplicateTokenEx                         rex_DuplicateTokenEx
 SetSecurityInfo                          rex_SetSecurityInfo
 ImageList_Create                         rex_ImageList_Create
 ImageList_AddMasked                      rex_ImageList_AddMasked
+ImageList_Add                            rex_ImageList_Add
+GlobalMemoryStatus                       rex_GlobalMemoryStatus
 ImageList_Destroy                        rex_ImageList_Destroy
 GetSystemTimeAsFileTime                  rex_GetSystemTimeAsFileTime
 lstrcpynW                                rex_lstrcpynW
