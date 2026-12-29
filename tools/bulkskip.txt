@@ -640,8 +640,6 @@ crypt32.dll    RegOpenKeyExU                                no prototype in the 
 crypt32.dll    RegQueryInfoKeyU                             no prototype in the headers
 crypt32.dll    RegQueryValueExU                             no prototype in the headers
 crypt32.dll    RegSetValueExU                               no prototype in the headers
-d3d11.dll      CreateDirect3D11DeviceFromDXGIDevice         no prototype in the headers
-d3d11.dll      CreateDirect3D11SurfaceFromDXGISurface       no prototype in the headers
 d3d11.dll      D3D11CoreCreateDevice                        no prototype in the headers
 d3d11.dll      D3D11CoreCreateLayeredDevice                 no prototype in the headers
 d3d11.dll      D3D11CoreGetLayeredDeviceSize                no prototype in the headers

@@ -10,15 +10,15 @@
 #include <string.h>
 #define M(p, n) (((void **)*(void **)(p))[n])
 #define REL(p) ((ULONG (WINAPI *)(void *))M(p, 2))(p)
+__declspec(dllimport) HRESULT WINAPI D2D1CreateFactory(int, const GUID *, void *, void **); __declspec(dllimport) HRESULT WINAPI D3D11CreateDevice(void *, int, HMODULE, UINT, void *, UINT, UINT, void **, DWORD *, void **);          /* (in the import table: as programs have them) */
 static int good, all;
 static void say(const char *w, int ok, DWORD v) { all++; good += ok != 0; printf("%s %s %08lX\n", ok ? "ok " : "BAD", w, v); fflush(stdout); }
 int main(void)
 {
     static const GUID F2 = { 0x94F81A73, 0x9212, 0x4376, { 0x9C, 0x58, 0xB1, 0x6A, 0x3A, 0x0D, 0x39, 0x92 } }, XD = { 0x54EC77FA, 0x1377, 0x44E6, { 0x8C, 0x32, 0x88, 0xFD, 0x5F, 0x44, 0xC8, 0x4C } }, XS = { 0xCAFCB56C, 0x6AC3, 0x4889, { 0xBF, 0x47, 0x9E, 0x23, 0xBB, 0xD2, 0x60, 0xEC } };
-    HMODULE m = LoadLibraryA("d2d1.dll"), n = LoadLibraryA("d3d11.dll"); HRESULT hr; void *fac = NULL, *dev = NULL, *ctx = NULL, *xd = NULL, *dd = NULL, *dc = NULL, *tx = NULL, *st = NULL, *xs = NULL, *bm = NULL, *br = NULL, *a = NULL, *b = NULL, *p = NULL, *sk = NULL; DWORD lv, td[11], bp[6], *px; struct { void *d; UINT row, dep; } mp;
-    HRESULT (WINAPI *cf)(int, const GUID *, void *, void **) = m ? (void *)GetProcAddress(m, (char *)1) : NULL; HRESULT (WINAPI *cd)(void *, int, HMODULE, UINT, void *, UINT, UINT, void **, DWORD *, void **) = n ? (void *)GetProcAddress(n, "D3D11CreateDevice") : NULL;
+    HRESULT hr; void *fac = NULL, *dev = NULL, *ctx = NULL, *xd = NULL, *dd = NULL, *dc = NULL, *tx = NULL, *st = NULL, *xs = NULL, *bm = NULL, *br = NULL, *a = NULL, *b = NULL, *p = NULL, *sk = NULL; DWORD lv, td[11], bp[6], *px; struct { void *d; UINT row, dep; } mp;
+    HRESULT (WINAPI *cf)(int, const GUID *, void *, void **) = D2D1CreateFactory; HRESULT (WINAPI *cd)(void *, int, HMODULE, UINT, void *, UINT, UINT, void **, DWORD *, void **) = D3D11CreateDevice;
     float r1[4] = { 0, 0, 100, 60 }, r2[4] = { 20, 10, 50, 30 }, c1[4] = { 1, 1, 1, 1 }, c2[4] = { 1, 0, 0, 1 }, ar = 0, r3[6] = { 10, 10, 90, 50, 8, 8 }; int rel = 0; BOOL in = 0;
-    say("exports", cf && cd, 0); if (!cf || !cd) return 1;
     hr = cf(0, &F2, NULL, &fac); say("ID2D1Factory2", hr == 0, hr); if (hr) return 1;
     ((HRESULT (WINAPI *)(void *, float *, void **))M(fac, 5))(fac, r1, &a); ((HRESULT (WINAPI *)(void *, float *, void **))M(fac, 5))(fac, r2, &b); ((HRESULT (WINAPI *)(void *, void **))M(fac, 10))(fac, &p); ((HRESULT (WINAPI *)(void *, void **))M(p, 17))(p, &sk);
     hr = ((HRESULT (WINAPI *)(void *, void *, int, void *, float, void *))M(a, 11))(a, b, 3, NULL, 0.25f, sk); say("exclude", hr == 0, hr); ((HRESULT (WINAPI *)(void *))M(sk, 9))(sk);
