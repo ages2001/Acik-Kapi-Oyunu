@@ -340,6 +340,7 @@ static char g_standin_last[64];
 #define REX_CALLER __builtin_return_address(0)
 #endif
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void dlst_go(void); static int modof(DWORD a, char *name, int cb, DWORD *off);
 static void home_init(void);
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name);
 static HMODULE shadow_real(HMODULE h);
@@ -1640,7 +1641,8 @@ __declspec(dllexport) void WINAPI RexTlsEntry(HMODULE m, DWORD reason, LPVOID re
         else if (!t->blk[slot]) { EnterCriticalSection(&g_tls_cs); tls_block(t, slot); LeaveCriticalSection(&g_tls_cs); }
     }
 calls:
-    if (cb) while (!IsBadReadPtr(cb, sizeof *cb) && *cb) { (*cb)(m, reason, resv); cb++; }
+    i = 0; if (cb) while (!IsBadReadPtr(cb, sizeof *cb) && *cb) { (*cb)(m, reason, resv); cb++; i++; }
+    if (reason == DLL_PROCESS_ATTACH && !resv) { char f[MAX_PATH]; f[0] = 0; GetModuleFileNameA(m, f, MAX_PATH); rexc_trace("thread-local start functions done, now its DllMain", f, (DWORD)(ULONG_PTR)m, (DWORD)i); }
 #else
     (void)m; (void)reason; (void)resv;
 #endif
@@ -1991,7 +1993,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
 #endif
         front_self();
         shown_first(inst);
-        { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); }
+        { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); dlst_go(); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
         first_thread(reserved);
@@ -4836,15 +4838,101 @@ static HMODULE real_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
     if (nt && name && (!ansi || ansi()) && MultiByteToWideChar(CP_ACP, 0, name, -1, w, MAX_PATH * 2) > 0) return rw(w, h, f);
     return real(name, h, f);
 }
+/* REX_TRACE: a line before a DLL's own start code runs and one after it, so that a trace that ends in between tells where.  (A tester's
+ * ended after XUL.DLL's "TLS index" line: hung or fallen over in there, nobody could say which.)  dlst_watch(), started with the
+ * process while tracing, looks after 15, 60 and 180 seconds where such a thread is. */
+#define NDLST 16
+static struct { char name[MAX_PATH]; volatile LONG used; DWORD since; HANDLE thr; int said; } g_dlst[NDLST];
+static int g_dlst_on;
+static int dlst_in(const char *name, DWORD f)
+{
+    int i; DWORD e; const char *b, *q;
+    if (!g_dlst_on || !name || (f & 0x62)) return -1;
+    e = GetLastError(); for (b = q = name; *q; q++) if (*q == '\\' || *q == '/' || *q == ':') b = q + 1;
+    if (GetModuleHandleA(b) || lstrlenA(name) >= MAX_PATH) { SetLastError(e); return -1; }                        /* there already */
+    for (i = 0; i < NDLST; i++) if (rexl_cas((long volatile *)&g_dlst[i].used, 1, 0) == 0) break;
+    if (i < NDLST) {
+        lstrcpyA(g_dlst[i].name, name); g_dlst[i].since = GetTickCount(); g_dlst[i].said = 0; g_dlst[i].thr = NULL;
+        DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_dlst[i].thr, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        InterlockedExchange((LONG *)&g_dlst[i].used, 2); rexc_trace("DLL start in", name, f, 0);
+    } else i = -1;
+    SetLastError(e); return i;
+}
+static void dlst_out(int i, HMODULE m)
+{
+    DWORD e; HANDLE t;
+    if (i < 0) return;
+    e = GetLastError(); while (rexl_cas((long volatile *)&g_dlst[i].used, 3, 2) != 2) Sleep(1);                    /* (the watcher looks at it) */
+    rexc_trace(m ? "DLL start out" : "DLL start out, not loaded", g_dlst[i].name, (DWORD)(ULONG_PTR)m, m ? GetTickCount() - g_dlst[i].since : e);
+    t = g_dlst[i].thr; g_dlst[i].thr = NULL; if (t) CloseHandle(t);
+    InterlockedExchange((LONG *)&g_dlst[i].used, 0); SetLastError(e);
+}
+#if !defined(_WIN64)
+/* the module an address is in, without the loader's lock, which the thread looked at has */
+static int dlst_mod(DWORD a, char *o)
+{
+    MEMORY_BASIC_INFORMATION mi; const BYTE *peb, *l, *head, *q; DWORD base, off; int i = 0, k, n;
+    if (GetVersion() & 0x80000000UL) { char m[64]; if (!modof(a, m, sizeof m, &off)) return 0; wsprintfA(o, "%s+%lx", m, off); return 1; }
+    if (!VirtualQuery((LPCVOID)(ULONG_PTR)a, &mi, sizeof mi) || mi.State != MEM_COMMIT || mi.Type != MEM_IMAGE || !(mi.Protect & 0xF0)) return 0;
+    base = (DWORD)(ULONG_PTR)mi.AllocationBase; off = a - base; wsprintfA(o, "%08lx+%lx", base, off);
+    peb = *(const BYTE **)((const BYTE *)rexc_tib() + 0x30);
+    if (IsBadReadPtr(peb, 0x10) || IsBadReadPtr(l = *(const BYTE **)(peb + 0x0C), 0x14)) return 1;
+    head = l + 0x0C;
+    for (q = *(const BYTE **)head; q != head && i++ < 512 && !IsBadReadPtr(q, 0x34); q = *(const BYTE **)q) if (*(const DWORD *)(q + 0x18) == base) {
+        const WCHAR *w = *(const WCHAR **)(q + 0x30); n = *(const USHORT *)(q + 0x2C) / 2; if (n > 40) n = 40;
+        if (n > 0 && !IsBadReadPtr(w, (UINT)n * 2)) { for (k = 0; k < n; k++) o[k] = w[k] < 0x80 ? (char)w[k] : '?'; wsprintfA(o + n, "+%lx", off); }
+        break;
+    }
+    return 1;
+}
+static DWORD WINAPI dlst_watch(LPVOID x)
+{
+    static const DWORD at[] = { 15000, 60000, 180000 }; static DWORD st[1024]; static char line[MAX_PATH + 100]; char m[120]; int i, k, n; DWORD got, sp; CONTEXT c;
+    (void)x;
+    for (;;) {
+        Sleep(3000);
+        for (i = 0; i < NDLST; i++) if (rexl_cas((long volatile *)&g_dlst[i].used, 4, 2) == 2) {
+            if (g_dlst[i].thr && g_dlst[i].said < 3 && GetTickCount() - g_dlst[i].since > at[g_dlst[i].said]) {
+                g_dlst[i].said++; got = sp = 0;
+                if (SuspendThread(g_dlst[i].thr) != 0xFFFFFFFFUL) {
+                    memset(&c, 0, sizeof c); c.ContextFlags = CONTEXT_CONTROL;
+                    if (GetThreadContext(g_dlst[i].thr, &c)) for (sp = c.Esp, got = 1024; got && IsBadReadPtr((LPCVOID)(ULONG_PTR)sp, got * 4); ) got /= 2;
+                    if (got) memcpy(st, (LPCVOID)(ULONG_PTR)sp, got * 4);
+                    ResumeThread(g_dlst[i].thr);
+                }
+                rexc_trace("DLL start still going on", g_dlst[i].name, GetTickCount() - g_dlst[i].since, sp ? c.Eip : 0);
+                if (sp && dlst_mod(c.Eip, m)) { wsprintfA(line, "... its thread is at %s", m); rexc_trace(line, NULL, 0, 0); }
+                for (k = n = 0; k < (int)got && n < 14; k++) if (dlst_mod(st[k], m)) { wsprintfA(line, "... stack esp+%lx: %s", (DWORD)k * 4, m); rexc_trace(line, NULL, 0, 0); n++; }
+            }
+            InterlockedExchange((LONG *)&g_dlst[i].used, 2);
+        }
+    }
+}
+#endif
+static void dlst_go(void)                                       /* the process starts */
+{
+    char p[4]; DWORD e = GetLastError(), t; HANDLE h;
+    if (GetEnvironmentVariableA("REX_TRACE", p, sizeof p) > 0) {
+        g_dlst_on = 1;
+#if !defined(_WIN64)
+        h = CreateThread(NULL, 0, dlst_watch, NULL, 0, &t); if (h) CloseHandle(h);
+#else
+        (void)h; (void)t;
+#endif
+    }
+    SetLastError(e);
+}
 static HMODULE try_a(REX_LLA real, LPCSTR name, HANDLE h, DWORD f)
 {
-    void *mk = ldr_mark(); HMODULE m = real_a(real, name, h, f);
+    int s = dlst_in(name, f); void *mk = ldr_mark(); HMODULE m = real_a(real, name, h, f);
     if (!m) { ldr_sweep(mk); if (dll_again(name)) { mk = ldr_mark(); m = real_a(real, name, h, f); if (!m) ldr_sweep(mk); } }
-    return m;
+    dlst_out(s, m); return m;
 }
 static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
 {
-    void *mk = ldr_mark(); HMODULE m = real(name, h, f);
+    void *mk; HMODULE m; char dn[MAX_PATH]; int s;
+    if (!name || !WideCharToMultiByte(CP_ACP, 0, name, -1, dn, MAX_PATH, NULL, NULL)) dn[0] = 0;
+    s = dn[0] ? dlst_in(dn, f) : -1; mk = ldr_mark(); m = real(name, h, f);
     if (!m) {
         ldr_sweep(mk);
         if (GetLastError() == ERROR_BAD_EXE_FORMAT && name) {
@@ -4853,6 +4941,7 @@ static HMODULE try_w(REX_LLW real, LPCWSTR name, HANDLE h, DWORD f)
             if (n && dll_again(a)) { mk = ldr_mark(); m = real(name, h, f); if (!m) ldr_sweep(mk); }
         }
     }
+    dlst_out(s, m);
     return m;
 }
 static LONG fcx_now(void);        /* below: the exception a DLL's start ended in (REX_TRACE) */

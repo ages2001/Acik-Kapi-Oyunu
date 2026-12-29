@@ -233,3 +233,4 @@ kidshare user32.lib
 staleclip user32.lib gdi32.lib
 cliplook user32.lib gdi32.lib
 ntnames
+dllhang
