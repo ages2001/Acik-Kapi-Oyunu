@@ -29,7 +29,7 @@ static const REXMIT *can(void)
 }
 static const char *const kinds[MP_NUM] = { "DEP", "ASLR", "dynamic code", "strict handles", "system calls", "", "extension points", "control flow guard", "signatures", "fonts", "images", "system call filter", "payload restrictions", "child processes", "side channels", "shadow stacks", "redirection" };
 static void on(void) { u32 i, a = 0; for (i = 0; i <= MP_NUM; i++) if (NOW->f[i]) a |= 1u << i; r64_mit_on = a; }
-void mit_start(void) { NOW->f[MP_ASLR] |= MF_ASLR_BOTTOMUP | MF_ASLR_FORCE; if (r64_nx) NOW->f[MP_DEP] |= MF_DEP_ON | MF_DEP_NOATL; if (NOW->f[MP_CHILD] & MF_CHILD_NONE) sbx_nochild(); on(); }
+void mit_start(void) { NOW->f[MP_ASLR] |= MF_ASLR_BOTTOMUP | MF_ASLR_FORCE; if (r64_nx) NOW->f[MP_DEP] |= MF_DEP_ON | MF_DEP_NOATL; if (NOW->f[MP_CHILD] & MF_CHILD_NONE) sbx_nochild(); on(); il_start(); }
 
 /* UpdateProcThreadAttribute (KERNEL32, 64-bit code) asks before it takes the words; r64sbx.c hands them over */
 SYS(RexMitigation) { REXMIT m; int r; xset(&m, 0, sizeof m); r = rexmit_attr(PA(u64, 0), (int)ARG(c, 1), can(), &m); if (r) trace("a new process shall have a protection that is not enforced here: word %d, bit %d: refused", r / 100, r % 100 - 1); RET(r); }

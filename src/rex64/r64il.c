@@ -37,6 +37,9 @@ static struct { u32 lo, hi, il; } toks[256]; static u32 ntok;
 typedef struct { u32 id[2], auth[2], exp[2], type, lev, a, b, c, d, mod[2]; } TSTAT;
 static int tid(HANDLE t, u32 *id) { BOOL (WINAPI *f)(HANDLE, u32, void*, DWORD, DWORD*) = adv("GetTokenInformation"); TSTAT s; DWORD k; if (!f || !f(t, 10, &s, sizeof s, &k)) return 0; id[0] = s.id[0]; id[1] = s.id[1]; return 1; }
 static int own(const u32 *id) { static u32 me[2]; if (!me[0] && !me[1]) { BOOL (WINAPI *op)(HANDLE, DWORD, HANDLE*) = adv("OpenProcessToken"); HANDLE t; if (!op || !op(GetCurrentProcess(), TOKEN_QUERY, &t)) return 0; tid(t, me); CloseHandle(t); } return id[0] == me[0] && id[1] == me[1]; }
+/* a program that was started low: what it makes shall carry that */
+static void standard(HANDLE t, u32 il);
+void il_start(void) { BOOL (WINAPI *op)(HANDLE, DWORD, HANDLE*) = adv("OpenProcessToken"); HANDLE t; if (r64_il >= IL_MEDIUM) return; trace("level of integrity: %x", r64_il); if (op && op(GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT, &t)) { standard(t, r64_il); CloseHandle(t); } }
 u32 il_token(HANDLE t)
 {
     u32 id[2], i, r = IL_MEDIUM; if (!tid(t, id)) return IL_MEDIUM; if (own(id)) return r64_il;
