@@ -1232,7 +1232,7 @@ static int pointer(XW *w, const char *ev, WO *core)
     if (!strcmp(ev, "PointerCaptureLost")) { if (w->hold) { b = w->hold; w->hold = NULL; b->down = 0; xt_looks(b, 1); if ((a = point_args(w, b, core, WUX "Input.PointerRoutedEventArgs")) != NULL) { xa_route(b, ev, a); wo_rel(a); } } pressed = NULL; return 0; }
     crossed(w, xw_hit(w, f.x, f.y), core);
     if (!e) return 0;
-    if (wrt_tracing && strcmp(ev, "PointerMoved")) { XE *t = button_of(e); wrt_log("%s %d,%d kind %d on %s, button %s", ev, (int)f.x, (int)f.y, kind, NM(e->o->c->name), t ? NM(t->o->c->name) : "none"); }
+    if (wrt_tracing && strcmp(ev, "PointerMoved")) { XE *t = button_of(e); wrt_log("%s %d,%d kind %d on %s, button %s", ev, (int)f.x, (int)f.y, kind, NM(e->o->c->name), t ? NM(t->o->c->name) : "none"); if (!t && !strcmp(ev, "PointerPressed")) { XE *u; for (u = e; u; u = u->up) { char n[60]; float ux, uy; hs_to_a(wrt_get_s(u->o, "Name"), n, sizeof n); xe_where(u, &ux, &uy); wrt_log("  in %s \"%s\" at %d,%d, %d x %d, kind %d", u->o->c ? NM(u->o->c->name) : "?", n, (int)ux, (int)uy, (int)u->w, (int)u->h, u->type); } } }
     b = w->hold && !strcmp(ev, "PointerReleased") && w->hold->down ? w->hold : button_of(e); g_ndid = 0;
     if (b && b->o->outer && (!strcmp(ev, "PointerReleased") ? b->down : kind == 1 && !strcmp(ev, "PointerPressed")) && (a = point_args(w, e, core, WUX "Input.PointerRoutedEventArgs")) != NULL) {
         if (ev[7] == 'R') { over_(b, 9, a); g_did[g_ndid++] = b->o; }

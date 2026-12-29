@@ -287,7 +287,7 @@ SYS(GetOutlineTextMetricsA) { otm(c, 0); }
 SYS(ScriptGetProperties)
 {
     static HRESULT (WINAPI *p)(void***, int*); static u64 *t; static int n; void **s = 0; int k = 0, i; HRESULT r;
-    if (!p) { HMODULE g = LoadLibraryA("USP10.DLL"); p = g ? (void*)GetProcAddress(g, "ScriptGetProperties") : 0; if (!p) p = u32f("ScriptGetProperties"); if (!p) { RETS(0x80004001u); return; } }
+    if (!p) { HMODULE g = r64_lib("USP10.DLL"); p = g ? (void*)GetProcAddress(g, "ScriptGetProperties") : 0; if (!p) p = u32f("ScriptGetProperties"); if (!p) { RETS(0x80004001u); return; } }
     r = p(&s, &k);
     if (r >= 0 && !t && s) { u64 *m = xalloc(8 * k + 8); for (i = 0; i < k; i++) m[i] = (u32)s[i]; m[k] = 0; n = k; t = m; }
     if (r >= 0) { if (A32(0)) *PA(u64, 0) = (u32)t; if (A32(1)) *PA(int, 1) = n; } RETS(r);
@@ -353,5 +353,5 @@ SYS(RexKnownFolder)
     HMODULE h; HRESULT (WINAPI *f)(void*, u32, HANDLE, WCHAR**) = 0; void (WINAPI *fr)(void*); WCHAR *w = 0; HRESULT r; char k[MAX_PATH]; int i;
     for (i = 0; i < 2 && !f; i++) { if (i) fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); else lstrcpyA(k, "SHELL32.DLL"); if ((h = LoadLibraryA(k)) != 0) f = (void*)GetProcAddress(h, "SHGetKnownFolderPath"); }
     if (!f) { RETS(0x80004001u); return; } r = f(PA(void, 0), (u32)ARG(c, 1), (HANDLE)A32(2), &w); if (r >= 0 && w) { u32 n = wlen(w); if (n >= 520) r = 0x8007007Au; else xcpy(PA(void, 3), w, 2 * n + 2); }
-    if (w && (h = LoadLibraryA("OLE32.DLL")) != 0 && (fr = (void*)GetProcAddress(h, "CoTaskMemFree")) != 0) fr(w); RETS(r);
+    if (w && (h = r64_lib("OLE32.DLL")) != 0 && (fr = (void*)GetProcAddress(h, "CoTaskMemFree")) != 0) fr(w); RETS(r);
 }

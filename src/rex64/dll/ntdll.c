@@ -342,6 +342,27 @@ EXP void WINAPI RtlReleaseSRWLockShared(RTL_SRWLOCK *l) { u64 v, w; do { v = *(v
 EXP void WINAPI RtlInitializeConditionVariable(RTL_CONDITION_VARIABLE *v) { v->Ptr = 0; }
 EXP void WINAPI RtlWakeConditionVariable(RTL_CONDITION_VARIABLE *v) { __sync_fetch_and_add((u32*)v, 1); RexWake(v, 0); }
 EXP void WINAPI RtlWakeAllConditionVariable(RTL_CONDITION_VARIABLE *v) { __sync_fetch_and_add((u32*)v, 1); RexWake(v, 1); }
+/* ---- meetings by a number (keyed events) ----  One thread waits with a key, another releases the same key, and each goes on when both are there.  Windows XP
+ * has them for a handle, Vista for all; done here for the threads of this process.  C runtimes and the locks of Firefox builds for XP rest on them */
+typedef struct KN { struct KN *next; u64 key; u32 release; volatile u32 met; } KN;
+static struct { RTL_SRWLOCK l; KN *first; } kev[64];
+static LONG meet(u64 key, u32 release, const LARGE_INTEGER *t)
+{
+    u32 b = (u32)(key >> 4 ^ key >> 12) & 63, ms = 0xffffffffu, zero = 0, t0 = GetTickCount(), left, in; KN n, **q; if (key & 1) return 0xC00000EF;
+    if (t) { LONGLONG d = t->QuadPart; if (d > 0) { FILETIME f; GetSystemTimeAsFileTime(&f); d = (LONGLONG)((u64)f.dwHighDateTime << 32 | f.dwLowDateTime) - d; if (d > 0) d = 0; } d = (-d + 9999) / 10000; ms = d > 0x7fffffff ? 0x7fffffff : (u32)d; }
+    RtlAcquireSRWLockExclusive(&kev[b].l);
+    for (q = &kev[b].first; *q; q = &(*q)->next) if ((*q)->key == key && (*q)->release != release) { KN *o = *q; *q = o->next; o->met = 1; RexWake((void*)&o->met, 1); RtlReleaseSRWLockExclusive(&kev[b].l); return 0; }
+    n.next = 0; n.key = key; n.release = release; n.met = 0; *q = &n; RtlReleaseSRWLockExclusive(&kev[b].l);
+    while (!n.met) {
+        in = GetTickCount() - t0; left = ms == 0xffffffffu ? ms : in >= ms ? 0 : ms - in; if (left) { RexWait((void*)&n.met, &zero, 4, left); continue; }
+        RtlAcquireSRWLockExclusive(&kev[b].l); if (n.met) { RtlReleaseSRWLockExclusive(&kev[b].l); break; } for (q = &kev[b].first; *q != &n; q = &(*q)->next) ; *q = n.next; RtlReleaseSRWLockExclusive(&kev[b].l); return 0x102; }
+    RtlAcquireSRWLockExclusive(&kev[b].l); RtlReleaseSRWLockExclusive(&kev[b].l); return 0;      /* (the other one has done with this thread's stack) */
+}
+EXP LONG WINAPI NtWaitForKeyedEvent(HANDLE h, void *key, BOOLEAN alert, LARGE_INTEGER *t) { (void)h; (void)alert; return meet((u64)key, 0, t); }
+EXP LONG WINAPI NtReleaseKeyedEvent(HANDLE h, void *key, BOOLEAN alert, LARGE_INTEGER *t) { (void)h; (void)alert; return meet((u64)key, 1, t); }
+LONG WINAPI NtCreateEvent(HANDLE*, ULONG, void*, ULONG, BOOLEAN);
+EXP LONG WINAPI NtCreateKeyedEvent(HANDLE *h, ULONG a, void *oa, ULONG f) { if (f) return 0xC00000F2; if (oa && *(void**)((u8*)oa + 16)) return 0xC00000BB; return NtCreateEvent(h, 0x1F0003, 0, 0, 0); }      /* (with a name: for other processes too - refused) */
+EXP ULONGLONG WINAPI VerSetConditionMask(ULONGLONG m, DWORD t, BYTE c) { int i; c &= 7; for (i = 0; i < 8; i++) if (t >> i & 1) return m | (u64)c << (i * 3) | 1ull << 63; return m; }
 EXP BOOL WINAPI RexSleepCS(RTL_CONDITION_VARIABLE *v, CRITICAL_SECTION *c, DWORD ms) { u32 s = *(volatile u32*)v; u64 r; RtlLeaveCriticalSection(c); r = RexWait(v, &s, 4, ms); RtlEnterCriticalSection(c); return !r; }
 EXP BOOL WINAPI RexSleepSRW(RTL_CONDITION_VARIABLE *v, RTL_SRWLOCK *l, DWORD ms, ULONG fl) { u32 s = *(volatile u32*)v; u64 r; if (fl & 1) RtlReleaseSRWLockShared(l); else RtlReleaseSRWLockExclusive(l); r = RexWait(v, &s, 4, ms); if (fl & 1) RtlAcquireSRWLockShared(l); else RtlAcquireSRWLockExclusive(l); return !r; }
 /* once: 0 new, 1 being done, 2 done | context */

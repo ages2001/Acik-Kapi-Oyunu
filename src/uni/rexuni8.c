@@ -739,7 +739,16 @@ U BOOL WINAPI rexu_IsWindowUnicode(HWND h)
 }
 
 /* ---- the system's default procedures ---------------------------------------------- */
-static LRESULT call_def(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void)ctx; return DefWindowProcA(h, m, wp, lp); }
+static LRESULT call_def(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) 
+{
+    (void)ctx;
+    if (m == WM_SETTEXT || m == WM_NCACTIVATE || (m == WM_NCPAINT && wp == 1)) {          /* not over a title bar of the program's own (REXSHIM, shimapi80.c) */
+        typedef LRESULT (WINAPI *P)(HWND, UINT, WPARAM, LPARAM); static P f; HMODULE s;
+        if (!f && (s = GetModuleHandleA("REXSHIM.DLL")) != NULL) f = (P)GetProcAddress(s, "DefWindowProcA");
+        if (f) return f(h, m, wp, lp);
+    }
+    return DefWindowProcA(h, m, wp, lp);
+}
 static LRESULT call_dlg(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void)ctx; return DefDlgProcA(h, m, wp, lp); }
 static LRESULT call_frm(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { return DefFrameProcA(h, (HWND)ctx, m, wp, lp); }
 static LRESULT call_mdi(void *ctx, HWND h, UINT m, WPARAM wp, LPARAM lp) { (void)ctx; return DefMDIChildProcA(h, m, wp, lp); }

@@ -706,10 +706,11 @@ int rexsh_menuloop(HWND h, UINT m, WPARAM w, LPARAM l, int wide, LRESULT *r);
  * active window at once, over the program's own; where windows are composed
  * (since Vista) it does not.  Such a window is not visible to the painting
  * code for the time of the call - what programs of that time did themselves. */
+static int flat80(void) { DWORD v = GetVersion(); return (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 6; }          /* no windows are composed (Firefox 153 on Windows 2000) */
 static LONG owncap80(HWND h, UINT m)                         /* its style if so, else 0 */
 {
     LONG st; RECT r; POINT o;
-    if ((m != WM_SETTEXT && m != WM_NCACTIVATE) || !nt3x80()) return 0;
+    if ((m != WM_SETTEXT && m != WM_NCACTIVATE && m != 0x00AE && m != 0x00AF) || !flat80()) return 0;
     st = GetWindowLongA(h, GWL_STYLE);
     if ((st & (WS_CAPTION | WS_VISIBLE | WS_CHILD | WS_MINIMIZE)) != (WS_CAPTION | WS_VISIBLE)) return 0;
     o.x = o.y = 0;
@@ -725,7 +726,7 @@ static HRGN ownframe80(HWND h, UINT m, WPARAM w, int *none)
 {
     RECT r, c; POINT o; HRGN a, b; LONG st; int k;
     *none = 0;
-    if (m != WM_NCPAINT || w != 1 || !nt3x80()) return NULL;
+    if (m != WM_NCPAINT || w != 1 || !flat80()) return NULL;
     st = GetWindowLongA(h, GWL_STYLE);
     if ((st & (WS_CAPTION | WS_VISIBLE | WS_CHILD | WS_MINIMIZE)) != (WS_CAPTION | WS_VISIBLE)) return NULL;
     o.x = o.y = 0;
@@ -736,6 +737,16 @@ static HRGN ownframe80(HWND h, UINT m, WPARAM w, int *none)
     if (k == ERROR || k == NULLREGION) { if (a) DeleteObject(a); *none = k == NULLREGION; return NULL; }
     return a;
 }
+/* From NT 4.0 and 95 on a change of the style is told to the window; WM_SETREDRAW does the same to the painting code in silence.
+ * 00AEh and 00AFh: the themes of Windows XP draw a title bar with them. */
+static LRESULT quiet80(HWND h, UINT m, WPARAM w, LPARAM l, int wide)
+{
+    LRESULT r;
+    if (m == 0x00AE || m == 0x00AF) return 0;
+    if (wide) { DefWindowProcW(h, WM_SETREDRAW, FALSE, 0); r = DefWindowProcW(h, m, w, l); DefWindowProcW(h, WM_SETREDRAW, TRUE, 0); }
+    else { DefWindowProcA(h, WM_SETREDRAW, FALSE, 0); r = DefWindowProcA(h, m, w, l); DefWindowProcA(h, WM_SETREDRAW, TRUE, 0); }
+    return r;
+}
 REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     LRESULT r; LONG st; HRGN fr; int none;
@@ -745,8 +756,9 @@ REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
     if ((fr = ownframe80(h, m, w, &none)) != NULL) { r = DefWindowProcW(h, m, (WPARAM)fr, l); DeleteObject(fr); return r; }
     if (none) return 0;
     depth80++; if (on80 != 2) deftrace80(h, m, w, l);
-    if ((st = owncap80(h, m)) != 0) SetWindowLongW(h, GWL_STYLE, st & ~WS_VISIBLE);
-    { void *d = dibmsg80(m, w); r = DefWindowProcW(h, m, w, l); if (d) rexsh_dib_post(d); }
+    if ((st = owncap80(h, m)) != 0 && !nt3x80()) { depth80--; return quiet80(h, m, w, l, 1); }
+    if (st) SetWindowLongW(h, GWL_STYLE, st & ~WS_VISIBLE);
+    { void *d = nt3x80() ? dibmsg80(m, w) : NULL; r = DefWindowProcW(h, m, w, l); if (d) rexsh_dib_post(d); }
     if (st) SetWindowLongW(h, GWL_STYLE, GetWindowLongW(h, GWL_STYLE) | WS_VISIBLE);
     depth80--;
     return r;
@@ -758,8 +770,9 @@ REXAPI LRESULT WINAPI rex_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
     if (defmsg80(h, m, w, l, &r)) return r;
     if ((fr = ownframe80(h, m, w, &none)) != NULL) { r = DefWindowProcA(h, m, (WPARAM)fr, l); DeleteObject(fr); return r; }
     if (none) return 0;
-    if ((st = owncap80(h, m)) != 0) SetWindowLongA(h, GWL_STYLE, st & ~WS_VISIBLE);
-    { void *d = dibmsg80(m, w); r = DefWindowProcA(h, m, w, l); if (d) rexsh_dib_post(d); }
+    if ((st = owncap80(h, m)) != 0 && !nt3x80()) return quiet80(h, m, w, l, 0);
+    if (st) SetWindowLongA(h, GWL_STYLE, st & ~WS_VISIBLE);
+    { void *d = nt3x80() ? dibmsg80(m, w) : NULL; r = DefWindowProcA(h, m, w, l); if (d) rexsh_dib_post(d); }
     if (st) SetWindowLongA(h, GWL_STYLE, GetWindowLongA(h, GWL_STYLE) | WS_VISIBLE);
     return r;
 }

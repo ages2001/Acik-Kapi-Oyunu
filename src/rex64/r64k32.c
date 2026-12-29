@@ -390,7 +390,7 @@ SYS(GetTokenInformation)
     xfree(b); LE(0); RET(1);
 }
 /* the modules of a process: of our own, the x64 ones */
-static void *psapi(const char *n) { char k[60]; void *p = (void*)GetProcAddress(LoadLibraryA("PSAPI.DLL"), n); if (!p) { fmt(k, 60, "K32%s", n); p = k32(k); } return p; }
+static void *psapi(const char *n) { char k[60]; void *p = (void*)GetProcAddress(r64_lib("PSAPI.DLL"), n); if (!p) { fmt(k, 60, "K32%s", n); p = k32(k); } return p; }
 static u32 pid_of(u32 h) { DWORD (WINAPI *f)(HANDLE) = k32("GetProcessId"); return f ? f((HANDLE)h) : 0; }
 static void enum_mods(CPU *c)
 {
@@ -416,7 +416,7 @@ SYS(RexVarChange)
 {
     typedef HRESULT (WINAPI *CH)(void*, void*, u32, u16, u16); typedef u16 *(WINAPI *AL)(const void*, u32); typedef u32 (WINAPI *LN)(void*); typedef void (WINAPI *FR)(void*); static HMODULE l; CH ch; AL al; LN ln; FR fr;
     u32 in[4], out[4], how = (u32)ARG(c, 2), lc = (u32)(ARG(c, 2) >> 32), *st = PA(u32, 3), n; u8 *s = PA(u8, 1), *d = PA(u8, 0); u16 t = (u16)how, v = *(u16*)s; HRESULT r;
-    if (!l) { UINT m = SetErrorMode(1); l = LoadLibraryA("OLEAUT32.DLL"); SetErrorMode(m); } ch = (CH)GetProcAddress(l, "VariantChangeTypeEx"); al = (AL)GetProcAddress(l, "SysAllocStringByteLen"); ln = (LN)GetProcAddress(l, "SysStringByteLen"); fr = (FR)GetProcAddress(l, "SysFreeString");
+    if (!l) l = r64_lib("OLEAUT32.DLL"); ch = (CH)GetProcAddress(l, "VariantChangeTypeEx"); al = (AL)GetProcAddress(l, "SysAllocStringByteLen"); ln = (LN)GetProcAddress(l, "SysStringByteLen"); fr = (FR)GetProcAddress(l, "SysFreeString");
     if (!l || !ch || !al || !ln || !fr) { RETS(0x80020005); return; } xcpy(in, s, 16); if (v == VT_BSTR) in[2] = (u32)al((void*)st[2], st[0]); xset(out, 0, 16); r = ch(out, in, lc, (u16)(how >> 16), t); if (v == VT_BSTR) fr((void*)in[2]);
     xset(d, 0, 24); if (r >= 0) { if (t == VT_BSTR) { n = out[2] ? ln((void*)out[2]) : 0; if (n > 2000) r = 0x8002000A; else { st[1] = n; xcpy(st + 4, (void*)out[2], n); } fr((void*)out[2]); } else xcpy(d, out, 16); } RETS(r);
 }
@@ -426,10 +426,32 @@ SYS(RexVarChange)
 static void pmem(CPU *c)
 {
     u32 b[11], n = (u32)ARG(c, 2), i, k = n >= 80 ? 9 : 8; u8 *o = PA(u8, 1); static BOOL (WINAPI *f)(HANDLE, void*, u32); BOOL r; if (n < 72) { LE(ERROR_INSUFFICIENT_BUFFER); RET(0); return; }
-    if (!f) { UINT m = SetErrorMode(1); HMODULE h = LoadLibraryA("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; if (!f && r64_shim()) f = (void*)GetProcAddress(r64_shim(), "GetProcessMemoryInfo"); } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
+    if (!f) { UINT m = SetErrorMode(1); HMODULE h = r64_lib("PSAPI.DLL"); SetErrorMode(m); f = h ? (void*)GetProcAddress(h, "GetProcessMemoryInfo") : 0; if (!f && r64_shim()) f = (void*)GetProcAddress(r64_shim(), "GetProcessMemoryInfo"); } if (!f) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     xset(b, 0, sizeof b); b[0] = 8 + 4 * k; r = f((HANDLE)A32(0), b, b[0]); if (!r && k == 9) { b[0] = 40; r = f((HANDLE)A32(0), b, 40); b[10] = b[8]; } if (!r) { LE(GetLastError()); RET(0); return; }        /* (2000 has no private size: what it has of the pagefile) */
     *(u32*)o = 8 + 8 * k; *(u32*)(o + 4) = b[1]; for (i = 0; i < k; i++) *(u64*)(o + 8 + 8 * i) = b[2 + i]; RET(1);
 }
+/* the pages a process has in memory: { how many, page | bits ... }, 32-bit numbers in 32-bit Windows, 64-bit ones here; the bits have the same places */
+static u32 *wset(HANDLE h, u32 *n)
+{
+    BOOL (WINAPI *f)(HANDLE, void*, DWORD) = psapi("QueryWorkingSet"); u32 cap = 0x20000, *b; if (!f) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    for (;;) { if (!(b = xalloc(cap))) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; } if (f(h, b, cap)) { *n = b[0]; return b; } if (GetLastError() != ERROR_BAD_LENGTH || cap >= 0x1000000) { DWORD e = GetLastError(); xfree(b); SetLastError(e); return 0; } cap *= 2; xfree(b); }
+}
+static void qws(CPU *c)
+{
+    u32 n, i, *b = wset((HANDLE)A32(0), &n), z = (u32)ARG(c, 2); u64 *d = PA(u64, 1); if (!b) { LE(GetLastError()); RET(0); return; } if (!d || z < 8) { xfree(b); LE(ERROR_BAD_LENGTH); RET(0); return; }
+    d[0] = n; if ((u64)n * 8 + 8 > z) { xfree(b); LE(ERROR_BAD_LENGTH); RET(0); return; } for (i = 0; i < n; i++) d[1 + i] = b[1 + i]; xfree(b); RET(1);
+}
+SYS(QueryWorkingSet) { qws(c); }
+SYS(K32QueryWorkingSet) { qws(c); }
+/* the same for addresses that are named: { address, bits }.  Bit 0: in memory; 1-3 how many share it; 4-14 its protection; 15 shared */
+static void qwx(CPU *c)
+{
+    u32 n, i, k, z = (u32)ARG(c, 2) / 16, *b; u64 *d = PA(u64, 1); if (!d || !z) { LE(ERROR_BAD_LENGTH); RET(0); return; } if (!(b = wset((HANDLE)A32(0), &n))) { LE(GetLastError()); RET(0); return; }
+    for (i = 0; i < z; i++) { u32 pg = h32(d[2 * i]) >> 12; d[2 * i + 1] = 0; if (d[2 * i] >> 32 && h32(d[2 * i]) == (u32)d[2 * i]) continue; for (k = 1; k <= n; k++) if (b[k] >> 12 == pg) { static const u16 pr[8] = { 0, 2, 0x10, 0x20, 4, 8, 0x40, 0x80 }; d[2 * i + 1] = 1 | (b[k] >> 5 & 7) << 1 | (u32)pr[b[k] & 7] << 4 | (b[k] >> 8 & 1) << 15; break; } }
+    xfree(b); RET(1);
+}
+SYS(QueryWorkingSetEx) { qwx(c); }
+SYS(K32QueryWorkingSetEx) { qwx(c); }
 SYS(K32GetProcessMemoryInfo) { pmem(c); }
 SYS(GetProcessMemoryInfo) { pmem(c); }
 SYS(WaitCommEvent) { u64 ovarg = ARG(c, 2); IO(WaitCommEvent((HANDLE)A32(0), PA(DWORD, 1), ov)); }

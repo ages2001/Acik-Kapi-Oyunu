@@ -187,13 +187,13 @@ build_component() {
 # information of NAME.EXT (and what file.rc holds); prints its path.
 # --------------------------------------------------------------------------
 ver_rc() {
-    local f="$OBJ/ver-$1.rc" v t=0x1L; v="$(sed -n 's/^#define REX_VER_STR *"\(.*\)".*/\1/p' include/rex.h)"
+    local f="$OBJ/ver-$1.rc" v t=0x1L; v="$(sed -n 's/^#define REX_VER_STR *"\(.*\)".*/\1/p' include/rex.h)"; local n="${v%%-*}"          # (numbers only: 1.0 of 1.0-prerelease2)
     [ "$2" = DLL ] && t=0x2L
     { echo "#include <winver.h>"; [ -n "${4:-}" ] && echo "#include \"$4\""
       cat <<EOF
 1 VERSIONINFO
-FILEVERSION ${v//./,},0,0
-PRODUCTVERSION ${v//./,},0,0
+FILEVERSION ${n//./,},0,0
+PRODUCTVERSION ${n//./,},0,0
 FILEOS 0x4L
 FILETYPE $t
 BEGIN

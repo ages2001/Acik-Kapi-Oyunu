@@ -124,6 +124,7 @@ heap and memory before, beside and after x64 programs.
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256), 7-Zip File Manager, PuTTY 0.85, Notepad++ 8.6.9, HWMonitor 1.68, HWiNFO64 8.30, CrystalDiskInfo 9.9.5, OpenGL 4.5 (GL3TEST /T: 23 of 23) |
 | XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | Firefox 162.0.2 x64 (one process, see 4): About with "up to date", pages over HTTPS; AIDA64 Extreme 8.50 x64 (trial): main window, Summary; WIC64, IP64, NCTEST (own tests) |
+| 2000 SP4 | ACPI | 1 | direct | Firefox 162 x64, sandbox on, five to seven processes: www.example.com over HTTPS, a second tab with Settings (640 MB committed with one tab, 810 MB with two); all probes of "Sandbox"; 7-Zip File Manager started |
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162.0.2 x64: About |
 | NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 162.0.2 x64: About (about 9 minutes until it stands, in this virtual machine) |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | NT64 (own test) 91 of 91; VLC 3.0.24 x64: a film through DirectDraw and through Direct3D 9 (see 5); HWiNFO64 8.30: first window |

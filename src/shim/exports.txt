@@ -4704,6 +4704,9 @@ RtlGetUnloadEventTrace                   rex_RtlGetUnloadEventTrace
 RtlGetUnloadEventTraceEx                 rex_RtlGetUnloadEventTraceEx
 # shimapi196.c: watching a registry key without a thread to it (Windows 8)
 RegNotifyChangeKeyValue                  rex_RegNotifyChangeKeyValue
+# shimapi471.c: the protected storage
+PStoreCreateInstance                     rex_PStoreCreateInstance
+PStoreEnumProviders                      rex_PStoreEnumProviders
 # shimapi173.c: the Restart Manager
 RmAddFilter                              rex_RmAddFilter
 RmRemoveFilter                           rex_RmRemoveFilter
