@@ -24,6 +24,13 @@ In short:
   (PSTOREC.DLL), which Chrome does not check. It gets an answer now; the import ends and the browser opens.
 - **Firefox 10 ESR and other programs that need SSE** showed only their crash reporter on NT 3.x and 4.0: RetroExtender says why and
   offers to install and start WINSIMD at once.
+- **Windows 98: programs started from their icons after an update of RetroExtender** ended with "illegal operation" from then on, until
+  their folder was renamed or they were started through RetroExtender (Firefox 13). They get the new runtime at the next start now.
+- **An update of RetroExtender on NT 3.1** could leave its RPCRT4 unprepared: no 64-bit program started any more. A foreign
+  IMAGEHLP.DLL in SYSTEM32 did the same.
+- **Classes of one user (HKEY_CURRENT_USER\Software\Classes)** as on Windows 2000, on every system before it: programs that register
+  themselves without being administrator (2GIS), CoCreateInstance, type libraries, RegOverridePredefKey.
+- System DLLs that are used as a copy look for their own files in the system's folder (ODBC in set-ups).
 - COM calls between processes were lost when the server was busy or just starting (Chrome on NT 3.1).
 - Windows that draw their own title bar had the system's drawn over it before Windows Vista.
 - Clock of Windows 11 on NT 3.1: the timers' buttons take the mouse, and a timer runs to its end.
