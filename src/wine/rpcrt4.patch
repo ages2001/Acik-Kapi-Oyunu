@@ -1,6 +1,6 @@
 RPCRT4.DLL from Wine 11 for old Windows (LGPL 2.1 or later, as Wine):
 interface pointers within structures; encapsulated unions (within structures, their size in the
-buffer and in memory); what a failed call leaves in its [out] parameters; strings in the interfaces that a type library describes.
+buffer and in memory); what a failed call leaves in its [out] parameters; strings in the interfaces that a type library describes; message buffers at multiples of 8 (Windows 9x).
 
 --- a/ndr_marshall.c
 +++ b/ndr_marshall.c
@@ -350,3 +350,81 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
      if (connection->pipe == INVALID_HANDLE_VALUE)
      {
          WARN("CreateNamedPipe failed with error %ld\n", GetLastError());
+--- a/rpc_epmap.c
++++ b/rpc_epmap.c
+@@ -655,10 +655,10 @@
+ 
+ void __RPC_FAR * __RPC_USER MIDL_user_allocate(SIZE_T len)
+ {
+-    return malloc(len);
++    return I_RpcAllocate(len);          /* (some of it is given back with I_RpcFree) */
+ }
+ 
+ void __RPC_USER MIDL_user_free(void __RPC_FAR * ptr)
+ {
+-    free(ptr);
++    I_RpcFree(ptr);
+ }
+--- a/rpc_message.c
++++ b/rpc_message.c
+@@ -54,6 +54,7 @@
+ #define ROUND_UP(value, alignment) (((value) + ((alignment) - 1)) & ~((alignment)-1))
+ 
+ static RPC_STATUS I_RpcReAllocateBuffer(PRPC_MESSAGE pMsg);
++extern void *rpc_reallocate(void *Object, unsigned int Size);
+ 
+ DWORD RPCRT4_GetHeaderSize(const RpcPktHdr *Header)
+ {
+@@ -1666,7 +1667,7 @@
+ static RPC_STATUS I_RpcReAllocateBuffer(PRPC_MESSAGE pMsg)
+ {
+   TRACE("(%p): BufferLength=%d\n", pMsg, pMsg->BufferLength);
+-  pMsg->Buffer = realloc(pMsg->Buffer, pMsg->BufferLength);
++  pMsg->Buffer = rpc_reallocate(pMsg->Buffer, pMsg->BufferLength);
+ 
+   TRACE("Buffer=%p\n", pMsg->Buffer);
+   return pMsg->Buffer ? RPC_S_OK : ERROR_OUTOFMEMORY;
+--- a/rpcrt4_main.c
++++ b/rpcrt4_main.c
+@@ -726,9 +726,18 @@
+ /******************************************************************************
+  * I_RpcAllocate   (rpcrt4.@)
+  */
++/* A message's fields of 8 bytes are laid out by the address of its buffer (ndr_marshall.c), so both sides need buffers whose
++ * address is a multiple of 8.  Windows NT's heap gives such blocks, the one of Windows 9x multiples of 4: whether two programs
++ * understood each other was chance.  Before the block: its size and where it really starts. */
+ void * WINAPI I_RpcAllocate(unsigned int Size)
+ {
+-    return malloc(Size);
++    char *raw, *p;
++
++    if (Size > 0xffffffe0 || !(raw = malloc(Size + 24))) return NULL;
++    p = (char *)(((ULONG_PTR)raw + sizeof(void *) * 2 + 7) & ~(ULONG_PTR)7);
++    ((void **)p)[-1] = raw;
++    ((ULONG_PTR *)p)[-2] = Size;
++    return p;
+ }
+ 
+ /******************************************************************************
+@@ -736,7 +745,20 @@
+  */
+ void WINAPI I_RpcFree(void *Object)
+ {
+-    free(Object);
++    if (Object) free(((void **)Object)[-1]);
++}
++
++void *rpc_reallocate(void *Object, unsigned int Size)
++{
++    void *p = I_RpcAllocate(Size);
++
++    if (p && Object)
++    {
++        ULONG_PTR old = ((ULONG_PTR *)Object)[-2];
++        memcpy(p, Object, old < Size ? old : Size);
++        I_RpcFree(Object);
++    }
++    return p;
+ }
+ 
+ /******************************************************************************
