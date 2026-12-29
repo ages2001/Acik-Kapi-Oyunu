@@ -3,7 +3,7 @@
 All notable changes to RetroExtender are recorded here.
 Format loosely follows Keep a Changelog; versions follow SemVer.
 
-## [1.0-prerelease2] - 2026-12-29
+## [1.0-prerelease2] - 2026-12-30
 
 Everything since 1.0-prerelease1. The project now belongs to the Retro Driver
 Consortium; its initial development was done by ages2001.
@@ -20,6 +20,13 @@ In short:
 
 ### Fixed
 
+- **Chrome 0.2 crashed on NT 3.51** while it took over saved passwords from Internet Explorer: the system has no protected storage
+  (PSTOREC.DLL), which Chrome does not check. It gets an answer now; the import ends and the browser opens.
+- **Firefox 10 ESR and other programs that need SSE** showed only their crash reporter on NT 3.x and 4.0: RetroExtender says why and
+  offers to install and start WINSIMD at once.
+- COM calls between processes were lost when the server was busy or just starting (Chrome on NT 3.1).
+- Windows that draw their own title bar had the system's drawn over it before Windows Vista.
+- Clock of Windows 11 on NT 3.1: the timers' buttons take the mouse, and a timer runs to its end.
 - **Firefox 115: "Your tab just crashed", no pages, no Settings.** Firefox gives each new process ten seconds to open the pipe to the
   main one; on a slow machine it needed longer, because it loads its large library first. The main process gives it the pipe now.
 - **Windows stood still for seconds or minutes on NT 3.1** in programs with many threads (Chrome): RetroExtender compared names of
