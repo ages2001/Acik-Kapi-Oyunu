@@ -77,7 +77,7 @@ def seq(n): return struct.unpack('<I', open(d(n) + '/job.raw', 'rb').read(8)[4:]
 def post(n, cmd, files=(), show=0, wait=60):
     D = d(n); s = seq(n) + 1; f = open(D + '/job.raw', 'r+b'); sec = 64; ents = b''
     for x in files:
-        src, _, nm = x.partition('='); b = open(src, 'rb').read(); nm = nm or os.path.basename(src).upper(); f.seek(sec * 512); f.write(b); ents += struct.pack('<56sII', nm.encode(), sec, len(b)); sec += (len(b) + 511) // 512
+        src, _, nm = x.partition('='); b = open(src, 'rb').read(); nm = nm or os.path.basename(src).upper(); len(nm) < 56 or sys.exit('path too long for the agent (55 characters): ' + nm); f.seek(sec * 512); f.write(b); ents += struct.pack('<56sII', nm.encode(), sec, len(b)); sec += (len(b) + 511) // 512
     if sec > 0x10000: sys.exit('too much data')
     f.seek(1024); f.write(ents.ljust(8192, b'\0')); f.seek(8192 + 0); f.flush(); f.seek(16 * 512) ; f.flush()
     f.seek(0); f.write((b'RJOB' + struct.pack('<IIIII', s, len(files), show, wait * 1000, 8 << 20) + cmd.encode()).ljust(512, b'\0')); f.close(); return s
@@ -169,7 +169,9 @@ def run(n, a, more=False):
             for i, x in enumerate(gl): open(TMP + '/G%d.BIN' % i, 'wb').write(big[i * m:i * m + m]); trees.append((TMP + '/G%d.BIN' % i, x))
             trees += [(B + '/SYSTEM64/' + x, q + x) for x in GL if x != 'REXGAL3.DLL']; joins.append('cmd /c copy /b ' + '+'.join(gl) + ' ' + q + 'REXGAL3.DLL')
         elif o == '-D':                                                  # a whole folder: DIR=C:\\DEST
-            p, _, q = a.pop(0).partition('='); trees += [(os.path.join(w, x), q + os.path.join(w, x)[len(p):].replace('/', '\\')) for w, _, fs in sorted(os.walk(p)) for x in sorted(fs)]
+            p, _, q = a.pop(0).partition('='); t = [(os.path.join(w, x), q + os.path.join(w, x)[len(p):].replace('/', '\\')) for w, _, fs in sorted(os.walk(p)) for x in sorted(fs)]; trees += [x for x in t if len(x[1]) < 56]
+            for x in t:
+                if len(x[1]) >= 56: print('NOT COPIED (the agent takes 55 characters): ' + x[1])
         elif o == '-t': tmo = int(a.pop(0))
         elif o == '-s': pics.append((None, a.pop(0)))
         elif o == '-S': pics.append((float(a.pop(0)), a.pop(0)))

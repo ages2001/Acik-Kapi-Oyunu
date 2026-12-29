@@ -126,7 +126,7 @@ heap and memory before, beside and after x64 programs.
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162.0.2 x64: About |
 | NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 162.0.2 x64: About (about 9 minutes until it stands, in this virtual machine) |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | NT64 (own test) 91 of 91; VLC 3.0.24 x64: a film through DirectDraw and through Direct3D 9 (see 5); HWiNFO64 8.30: first window |
-| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | NT64 91 of 91; VLC 3.0.24 x64 (Direct3D 9), 7-Zip File Manager 23.01, Notepad++ 8.6.9, HWiNFO64 8.30 (first window), CrystalDiskInfo 9.9.5 (values right; lines through its fields and plain buttons), Teeworlds 0.7.5 (first menu, OpenGL) |
+| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | NT64 91 of 91; VLC 3.0.24 x64 (Direct3D 9), 7-Zip File Manager 23.01, Notepad++ 8.6.9, HWiNFO64 8.30 (first window), CrystalDiskInfo 9.9.5 (values, fields and pictures right), Teeworlds 0.7.5 (first menu, OpenGL) |
 | NT 3.1 | Standard PC (8259) | 1 | direct | NT64 90 of 90; VLC 3.0.24 x64: a film of two minutes to its end, through DirectDraw and through Direct3D 9; HWMonitor 1.68; DRV64 40 of 40 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
@@ -211,7 +211,7 @@ First step: written, seen on Windows 98 (first edition, 256 MB, QEMU with `-cpu 
 `REX64_VXD=1`; otherwise the interpreter runs, on every processor. 95, ME and real computers: not tried.
 
 What was seen with it: HELLO64, TEST64 17 of 17 (also for 50 seconds while a DOS box lists folders, in a window and in full screen), NT64 78 of
-90 (the same as with the interpreter), 7-Zip 23.01 (`a`, `t` of 2.8 MB in seconds, `b`), its File Manager, Notepad++ 8.6.9, three such programs
+90 (the same as with the interpreter), 7-Zip 23.01 (packing 2.8 MB with -mx5 in 15 seconds, `t`, `b`), its File Manager, Notepad++ 8.6.9, three such programs
 at once, 24 programs ended by TerminateProcess in the middle of x64 code: free memory afterwards the same. WINSIMD's VxD was loaded all the time.
 
 `sys/r64vxd.c` includes `sys/r64sys.c`: tables, block and switch are the same source; `sys/r64vxd.h` has the services of VMM. What came out differently

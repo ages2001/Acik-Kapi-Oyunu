@@ -67,9 +67,13 @@ static int names6(const char *p, DWORD n)
     }
     return 0;
 }
+static int g_cc6 = -1;
+/* REX64.EXE runs an x64 program: these are that program's resources, not REX64's own */
+void WINAPI rex_RexProgramResources(const char *p, DWORD n) { g_cc6 = names6(p, n); }
 int rexsh_cc6(void)
 {
     static int r = -1; int id, t = 0; HRSRC f; HGLOBAL g; char fn[MAX_PATH + 12], *m; HANDLE h; DWORD n;
+    if (g_cc6 >= 0) return g_cc6;
     if (r >= 0) return r;
     for (id = 1; id <= 3 && !t; id++)
         if ((f = FindResourceA(NULL, MAKEINTRESOURCEA(id), MAKEINTRESOURCEA(24))) != NULL && (g = LoadResource(NULL, f)) != NULL && (m = (char *)LockResource(g)) != NULL) t = names6(m, SizeofResource(NULL, f));
