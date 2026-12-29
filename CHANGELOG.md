@@ -25,6 +25,12 @@ Consortium; its initial development was done by ages2001.
 - **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
   updater, and set-ups that start one.
 - Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
+- **The menus of the right mouse button on NT 3.x**: these systems do not know WM_CONTEXTMENU, and programs that wait for it showed
+  no menu at all. Windows, dialogs, controls and MDI windows get it now (Shift+F10 too), edit fields have their menu (Undo, Cut,
+  Copy, Paste, Delete, Select All), the title bar its system menu.
+- **Pop-up menus on NT 3.1** follow the pointer without a button held down, open their submenus by themselves and take arrows,
+  letters, Enter and Escape as on later systems.
+- Menu bars made of a toolbar (WTL) were seven pixels high on NT 3.1 and lay under the rest of the window (Q-Dir).
 - DefSubclassProc taken by its name went round in a circle until the stack was full (programs with Visual C++'s "isolation aware"
   headers: Explorer++).
 - The icon number of SHGetFileInfo belongs to all system image lists (16, 32, 48 and 256 points), comes with SHGFI_ICON too, and a
@@ -208,6 +214,9 @@ Consortium; its initial development was done by ages2001.
 
 ### Added
 
+- **RXSHVIEW.DLL**: the view of a folder (IShellView, IFolderView2), the menus of files and folders with their Properties page, the
+  data object, and the controls ExplorerBrowser and NamespaceTreeControl for systems that lack them (from Wine 11, LGPL), over the
+  folders of the system or of RetroExtender. File managers that use the shell's own views show their lists (Q-Dir).
 - **OpenGL 4.5** (Mesa 24.3.3, llvmpipe) on every system before Vista whose display driver has none of its own, for programs
   that ask for an old version, too, when the processor has SSE2. docs/RUNTIME-PACKS.md. For x64 programs as well.
 - **Drivers of x64 programs** run in a host of their own on 32-bit Windows (HWMonitor x64 with its driver, Windows XP);
