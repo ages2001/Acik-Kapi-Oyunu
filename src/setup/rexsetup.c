@@ -548,6 +548,20 @@ static void was_put(const char *id, char *d)
     }
     SetErrorMode(em); d[0] = 0;
 }
+/* The proposed folder's drive is too small and another hard disk is not: that one is proposed */
+static unsigned long free_kb(const char *r) { DWORD a, b, c, d; return GetDiskFreeSpaceA(r, &a, &b, &c, &d) ? (unsigned long)((double)a * b * c / 1024.0 > 4e9 ? 4e9 : (double)a * b * c / 1024.0) : 0; }
+static void room_elsewhere(char *d, unsigned long need, int longnames)
+{
+    char r[4]; int i; UINT em;
+    r[0] = d[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
+    if (d[1] != ':' || free_kb(r) >= need) return;
+    em = SetErrorMode(SEM_FAILCRITICALERRORS);
+    for (i = 'C'; i <= 'Z'; i++) {
+        r[0] = (char)i; if (GetDriveTypeA(r) != DRIVE_FIXED || free_kb(r) < need || (longnames && vol_maxname(r) < 255)) continue;
+        d[0] = (char)i; break;
+    }
+    SetErrorMode(em);
+}
 /* An uninstaller leaves what was in use to the next start of Windows.  Installed again before that start, the new files had gone
  * with it: such notes about this folder, and about the drivers Setup and REXLDR put into Windows' folder, are taken away. */
 static int pend_ours(const WCHAR *w, const char *dir)
@@ -1397,7 +1411,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_ini *pkg;
     rex_tier_t tier; rex_shell_t shell;
     char buf[1024];
-    int longnames, fw = 0, pages, back = 0, there = 0;
+    int longnames, fw = 0, pages, back = 0, there = 0, usual = 0;
     (void)prev; (void)show; (void)inst;
 
     self_path(self);
@@ -1538,11 +1552,12 @@ again:
             char dl = longname_drive();
             if (dl) win[0] = dl;
         }
-        wsprintfA(instdir, "%sREXAPPS\\%s", win, appId);
+        wsprintfA(instdir, "%sREXAPPS\\%s", win, appId); usual = 1;
     }
     if (pages) {
         int go; unsigned long need;
         g_work = 0; g_npe = 0; count_tree(srcdir); need = (unsigned long)g_work;
+        if (usual) room_elsewhere(instdir, need + need / 3 + 2048, longnames);
         go = pg_second(instdir, name, group, need + need / 3 + 2048, shell != REX_SHELL_PROGMAN);     /* (prepared copies come on top) */
         if (go < 0) { back = 1; goto again; }
         if (!go) { wiz_close(); rex_ini_free(pkg); return 8; }
