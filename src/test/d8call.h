@@ -10,9 +10,14 @@
 #define D8CALL_H
 #pragma disable_message(202)
 #define V8(o, n, T) ((T)(*(void ***)(o))[n])
-typedef HRESULT (WINAPI *X0)(void *); typedef HRESULT (WINAPI *X1)(void *, DWORD); typedef HRESULT (WINAPI *X2)(void *, DWORD, DWORD); typedef HRESULT (WINAPI *X3)(void *, DWORD, DWORD, DWORD); typedef HRESULT (WINAPI *X4)(void *, DWORD, DWORD, DWORD, DWORD);
-typedef HRESULT (WINAPI *X5)(void *, DWORD, DWORD, DWORD, DWORD, DWORD); typedef HRESULT (WINAPI *X6)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD); typedef HRESULT (WINAPI *X7)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD); typedef HRESULT (WINAPI *X8)(void *, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
-#define P(x) ((DWORD)(x))
+#ifdef __WATCOMC__
+#ifndef DWORD_PTR
+#define DWORD_PTR DWORD
+#endif
+#endif
+typedef HRESULT (WINAPI *X0)(void *); typedef HRESULT (WINAPI *X1)(void *, DWORD_PTR); typedef HRESULT (WINAPI *X2)(void *, DWORD_PTR, DWORD_PTR); typedef HRESULT (WINAPI *X3)(void *, DWORD_PTR, DWORD_PTR, DWORD_PTR); typedef HRESULT (WINAPI *X4)(void *, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR);
+typedef HRESULT (WINAPI *X5)(void *, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR); typedef HRESULT (WINAPI *X6)(void *, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR); typedef HRESULT (WINAPI *X7)(void *, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR); typedef HRESULT (WINAPI *X8)(void *, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR, DWORD_PTR);
+#define P(x) ((DWORD_PTR)(x))                                   /* (as wide as a pointer: the same source is an x64 test) */
 static void *x8_rt, *x8_z;
 static HRESULT x8_SetRenderState(void *d, DWORD s, DWORD v) { return s > 171 ? 0 : V8(d, 50, X2)(d, s, v); }                    /* (scissor test, two sided stencil, blend factor: version 9) */
 static HRESULT x8_SetTextureStageState(void *d, DWORD i, DWORD s, DWORD v) { return V8(d, 63, X3)(d, i, s, v); }

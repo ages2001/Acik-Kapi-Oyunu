@@ -341,6 +341,8 @@ static void look(void)
     a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
 }
 
+#include "rexwide9.h"
+HMODULE r64_uni;                                                /* REXUNI.DLL on Windows 9x */
 static int opt_list; int look_list(const WCHAR *path);
 void __cdecl r64_start(void)
 {
@@ -349,6 +351,8 @@ void __cdecl r64_start(void)
     GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
     /* RetroExtender's other files: in the folder above (REX64\ is a folder of it), or here */
     { char k[MAX_PATH]; lstrcpyA(r64_rex, r64_dir); fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_dir); if (GetFileAttributesA(k) == 0xffffffff && i > 1) { for (i--; i && r64_rex[i - 1] != '\\'; i--) ; r64_rex[i] = 0; } }
+    /* Windows 95 / 98 / ME: the W functions of KERNEL32, USER32 ... are empty there: REXUNI's, for this program as well (before the first of them is called) */
+    if (GetVersion() & 0x80000000u) { char k[MAX_PATH]; HMODULE u; fmt(k, MAX_PATH, "%sREXUNI.DLL", r64_rex); u = LoadLibraryA(k); if (u) rexw9_bind(GetModuleHandleA(0)); r64_uni = u; }
     if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ' && *p != '\t') p++;
     if (GetEnvironmentVariableA("REX64_TRACE", v, MAX_PATH)) {
         tr_file = CreateFileA(v, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, 0, 0); if (tr_file != INVALID_HANDLE_VALUE) { SetFilePointer(tr_file, 0, 0, FILE_END); r64_trace = 1; if (GetEnvironmentVariableA("REX64_LEVEL", v, 20)) r64_trace = v[0] - '0'; }

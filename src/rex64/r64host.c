@@ -19,3 +19,4 @@ int r64_lacks(const char *dll, const char *fn)
     if (b[0] && ((fn[0] | 32) < b[0] || (fn[0] | 32) > b[1])) return 0;
     return rexh_lacks(dll, fn, 0);
 }
+int r64_stub9(const char *n, void *p) { return rexh_9x_stub(n, (FARPROC)p); }       /* a function of Windows 9x that says "not implemented" */

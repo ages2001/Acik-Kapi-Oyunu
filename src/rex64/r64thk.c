@@ -96,6 +96,7 @@ u64 cb_orig(u32 p) { CB *b; for (b = cbs; b; b = b->next) if ((u32)b == p) retur
 
 /* ---- where the 32-bit function is ---- */
 HMODULE r64_shim(void);
+extern HMODULE r64_uni; int r64_stub9(const char *n, void *p);
 static HMODULE shim(void) { return r64_shim(); }
 HMODULE r64_shim(void) { static HMODULE h; static int t; if (!t) { char p[MAX_PATH]; fmt(p, MAX_PATH, "%sREXSHIM.DLL", r64_rex); h = LoadLibraryA(p); t = 1; if (!h) trace("no REXSHIM.DLL (error %d)", GetLastError()); } return h; }
 /* The system DLL's own function, from its export table: REXCORE answers our GetProcAddress with RetroExtender's version of many (dialogs,
@@ -118,6 +119,7 @@ int api_there(API *a)
     if (!xicmp(f, "WINSPOOL.DLL")) lstrcpyA(f, "WINSPOOL.DRV"), n = 12;      /* (its 32-bit name) */
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
     if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (r64_uni && !a->proc) { a->proc = (void*)GetProcAddress(r64_uni, a->name); if (!a->proc && h) { void *q = (void*)GetProcAddress(h, a->name); if (q && r64_stub9(a->name, q)) h = 0; } }        /* Windows 9x: the W functions, and those that are there in name only */
     if (h && !a->proc && (GetVersion() & 0xff) >= 5) a->proc = own_proc(h, a->name);
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */

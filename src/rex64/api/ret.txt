@@ -333,6 +333,9 @@ SetPerTcpConnectionEStats E
 SetTcpEntry E
 UnenableRouter E
 [KERNEL32]
+PssCaptureSnapshot E
+PssFreeSnapshot E
+PssQuerySnapshot E
 ApplicationRecoveryInProgress H
 CopyFile2 H
 CreateFileTransactedA I

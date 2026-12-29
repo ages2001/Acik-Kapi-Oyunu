@@ -141,6 +141,7 @@ def fin(n, st0, t0):                                                    # the ag
     for k in range(int(os.environ.get('VX_TRY', 3))):
         time.sleep(6); settle(n, 4, 60); s = post(n, 'cmd /c ver', wait=30); r = result(n, s, 30); print(r)
         if r[0] == 0:
+            if os.environ.get('VX_STAY'): print('it runs, freshly started (vx.py more %s ...)' % n); return      # sound cards do not get their interrupts after a restored state
             if os.environ.get('VX_FIRST'): x = os.environ['VX_FIRST']; print(result(n, post(n, 'C:\\J\\' + os.path.basename(x).upper(), [x], wait=60), 90)[1].decode('latin1'))      # a program on the freshly started system
             break
         qmp(n, 'key', 'esc', 'wait', 3, *(['key', 'alt-f', 'wait', 2, 'key', 'r'] if c['kind'] == 'nt31' else ['key', 'meta_l-r'] if c['kind'] == 'xp' else ['key', 'ctrl-esc', 'wait', 3, 'key', 'r']), 'wait', 15 if os.environ.get('VX_SMP') else 6, 'type', 'a:\\agent.exe', 'wait', 1, 'key', 'ret')
