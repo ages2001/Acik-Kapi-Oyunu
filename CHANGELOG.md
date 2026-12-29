@@ -25,6 +25,11 @@ Consortium; its initial development was done by ages2001.
 - **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
   updater, and set-ups that start one.
 - Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
+- **NT 3.1: STOP 0x1E or 0x0A caused by REXK.SYS.** It wrote 28 entries into the driver object's table of functions, which has 22 there,
+  and so six addresses into the kernel's memory behind it. Whether, when and where Windows stopped depended on what lay there; it looked
+  like the fault of another driver, WINVBE for example. Found by ages2001. The size the system gives is used now.
+- **FATWIN (NT 3.1): a changed floppy disk is noticed.** Setup renews an older FATWIN.
+- **.NET 5 and later on NT 3.1**: DLLs with their import table on a read-only page load (.NET 11 "Failed to initialize assembly").
 - **Uninstalling RetroExtender** (NT 3.x): its drivers REXK.SYS and WINSIMD.SYS go as well, and on NT 3.1 it asks whether the FAT
   driver of Windows comes back in the place of FATWIN. A new installation right after it, without a restart, stays complete.
 - NT 3.1: programs that were installed before FATWIN are found under their long names after it too.
