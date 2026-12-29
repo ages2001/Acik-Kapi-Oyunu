@@ -385,6 +385,9 @@ static HANDLE new26(HANDLE h, DWORD acc)
 }
 static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
 static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
+/* a volume opened to ask something: a handle that does not empty its cache (shimapi492.c) */
+HANDLE rexsh_vol_open(char d, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl); HANDLE rexsh_vol_real(HANDLE h); int rexsh_vol_lazy(HANDLE h); void rexsh_vol_close(HANDLE h); int rexsh_vol_pos(HANDLE h, HANDLE real, int back);
+#define VOL26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && ((f)[2] == '.' || (f)[2] == '?') && (f)[3] == '\\' && (((f)[4] | 32) >= 'a' && ((f)[4] | 32) <= 'z') && (f)[5] == ':' && !(f)[6])
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 { DWORD e; HANDLE h = cfw26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); SetLastError(e); return h; }
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
@@ -393,6 +396,7 @@ static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa,
 {
     WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
     if (inherit26(fl, sa, disp)) { HANDLE h = open26w(f, acc, share, sa, disp, fl & ~FILE_FLAG_DELETE_ON_CLOSE, tmpl); h = apart26(h, acc, sa); noted26(h, f); return h; }
+    if (VOL26(f)) { HANDLE v = rexsh_vol_open((char)f[4], acc, share, sa, disp, fl); if (v) return v; }
     if (PHYS26(f)) QUIET26(open26w(f, acc, share, sa, disp, fl, tmpl))
     return open26w(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -443,6 +447,7 @@ static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, 
         if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) noted26(h, w);
         return h;
     }
+    if (VOL26(f)) { HANDLE v = rexsh_vol_open(f[4], acc, share, sa, disp, fl); if (v) return v; }
     if (PHYS26(f)) QUIET26(open26a(f, acc, share, sa, disp, fl, tmpl))
     return open26a(f, acc, share, sa, disp, fl, tmpl);
 }
@@ -1064,6 +1069,7 @@ REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOV
 {
     DWORD dummy = 0; BOOL r;
     if (!got) got = &dummy;
+    if (rexsh_vol_lazy(h)) { HANDLE v = rexsh_vol_real(h); *got = 0; if (!v || (!ov && !rexsh_vol_pos(h, v, 0))) return FALSE; r = rex_ReadFile(v, buf, n, got, ov); if (!ov) rexsh_vol_pos(h, v, 1); return r; }
     if (!ov && !rexsh_syncread(h, &r)) { *got = 0; return r; }
     if (!is9x26() && !old26()) return (ReadFile)(h, buf, n, got, ov);              /* (Windows NT 4.0 to 2003 are here for that only) */
     if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
@@ -1077,6 +1083,7 @@ REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LP
 {
     DWORD dummy = 0; BOOL r;
     if (!put) put = &dummy;
+    if (rexsh_vol_lazy(h)) { HANDLE v = rexsh_vol_real(h); *put = 0; if (!v || (!ov && !rexsh_vol_pos(h, v, 0))) return FALSE; r = rex_WriteFile(v, buf, n, put, ov); if (!ov) rexsh_vol_pos(h, v, 1); return r; }
     if (is9x26()) return rw9x(h, (LPVOID)buf, n, put, ov, 1);
     if (!ov && rexsh_con_utf8(h, buf, n, put, &r)) return r;
     if (g_nap26 > 0 && n && appends26(h)) {
@@ -1118,6 +1125,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r; WCHAR *dm;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
+    rexsh_vol_close(h);                                 /* a volume's real handle (shimapi492.c) */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends - while the port it reports to is still known (VS Code waited for that for ever when it was closed) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
@@ -1321,8 +1329,23 @@ REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)  
     else if (now >> 32) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_SET_FILE_POINTER; }
     return (DWORD)now;
 }
+static BOOL dio26(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
+{
+    int z = rexsh_vol_lazy(h);                                                       /* a volume opened to ask something (shimapi492.c) */
+    if (z) {
+        BOOL ok; HANDLE v;
+        if (z == 1 && code >> 16 != 9 && !(code & 0x8000)) {                          /* not for the file system, nothing that needs the right to write */
+            ok = dio26(h, code, in, inlen, out, outlen, ret, ov);
+            if (ok || GetLastError() != ERROR_ACCESS_DENIED) return ok;
+        }
+        if ((v = rexsh_vol_real(h)) == NULL) return FALSE;
+        return dio26(v, code, in, inlen, out, outlen, ret, ov);
+    }
+    return dio26(h, code, in, inlen, out, outlen, ret, ov);
+}
+static BOOL dio26(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov)
 {
     BOOL ok; DWORD e, none, ask, prop26; int r; char letter; BYTE req[64];
     if (g_dk245n && is9x26()) {
