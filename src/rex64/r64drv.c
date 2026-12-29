@@ -108,6 +108,12 @@ static void svc_stop(SC_HANDLE s)
     BOOL (WINAPI *ctls)(SC_HANDLE, DWORD, LPSERVICE_STATUS) = (void*)adv("ControlService"); BOOL (WINAPI *qs)(SC_HANDLE, LPSERVICE_STATUS) = (void*)adv("QueryServiceStatus"); SERVICE_STATUS st; int i;
     if (ctls && qs && ctls(s, SERVICE_CONTROL_STOP, &st)) for (i = 0; i < 50 && qs(s, &st) && st.dwCurrentState != SERVICE_STOPPED; i++) Sleep(100);
 }
+static BOOL starting(SC_HANDLE s)                               /* another program starts it in this moment: until that is done (the answer to StartService is already "runs") */
+{
+    BOOL (WINAPI *qs)(SC_HANDLE, LPSERVICE_STATUS) = (void*)adv("QueryServiceStatus"); SERVICE_STATUS st; int i;
+    for (i = 0; qs && i < 500 && qs(s, &st) && st.dwCurrentState == SERVICE_START_PENDING; i++) Sleep(20);
+    return TRUE;
+}
 /* what 0: started, put in place first where it is not (a program asks); 1: put in place, a newer file replaces the old one (Setup);
  * 2: taken away (Uninstall).  1 = it runs (2: it is gone) */
 int drv_service(int what)
@@ -119,7 +125,7 @@ int drv_service(int what)
     if (!open || !mk || !os || !st || !cl || !del) return 0;     /* (Windows 9x) */
     svc_paths(src, dst);
     if (!what && (m = open(0, 0, SC_MANAGER_CONNECT)) != 0) {
-        if ((s = os(m, "REX64", SERVICE_START)) != 0) { r = st(s, 0, 0); if (!r) { e = GetLastError(); r = e == ERROR_SERVICE_ALREADY_RUNNING; } cl(s); }
+        if ((s = os(m, "REX64", SERVICE_START | SERVICE_QUERY_STATUS)) != 0) { r = st(s, 0, 0); if (!r) { e = GetLastError(); r = e == ERROR_SERVICE_ALREADY_RUNNING && starting(s); } cl(s); }
         cl(m); if (r) return 1; if (e) trace("REX64.SYS: not started (error %d)", e);
     }
     m = open(0, 0, SC_MANAGER_CREATE_SERVICE | SC_MANAGER_CONNECT); if (!m) { trace("REX64.SYS: no right to install it (error %d)", GetLastError()); return 0; }
@@ -140,8 +146,9 @@ int drv_service(int what)
     }
     if (!s) s = mk(m, "REX64", "RetroExtender: x64 programs", SERVICE_ALL_ACCESS, SERVICE_KERNEL_DRIVER, SERVICE_DEMAND_START, SERVICE_ERROR_NORMAL, dst, 0, 0, 0, 0, 0);      /* (a plain path: the service manager makes the kernel's name of it) */
     else if (cf) cf(s, SERVICE_NO_CHANGE, SERVICE_DEMAND_START, SERVICE_NO_CHANGE, dst, 0, 0, 0, 0, 0, 0);       /* (one of an older REX64, beside REX64.EXE) */
+    if (!s && GetLastError() == ERROR_SERVICE_EXISTS) { int i; for (i = 0; !s && i < 50; i++) { s = os(m, "REX64", SERVICE_ALL_ACCESS); if (!s) { if (GetLastError() != ERROR_SERVICE_DOES_NOT_EXIST) break; Sleep(20); } } }       /* a second x64 program, started in the same moment, made it */
     if (!s) trace("REX64.SYS: service not made (error %d)", GetLastError());
-    else { everybody(s); r = st(s, 0, 0); if (!r) { e = GetLastError(); r = e == ERROR_SERVICE_ALREADY_RUNNING; if (!r) trace("REX64.SYS: not started (error %d)", e); } cl(s); }
+    else { everybody(s); r = st(s, 0, 0); if (!r) { e = GetLastError(); r = e == ERROR_SERVICE_ALREADY_RUNNING && starting(s); if (!r) trace("REX64.SYS: not started (error %d)", e); } cl(s); }
     cl(m); return r;
 }
 int long_mode(void)                                             /* has the processor it? */

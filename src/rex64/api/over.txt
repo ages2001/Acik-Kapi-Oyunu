@@ -8,6 +8,7 @@
 ;   structure itself; Fn W as above; Bnnn; nnn bytes
 $SA cpd
 $BLOB dp
+$SCTAB ddpd
 $SI cpppddddddddwwpppp
 $PI ppdd
 $MEMST cdssssss
@@ -473,6 +474,10 @@ SetThreadToken Hp
 TreeResetNamedSecurityInfoW !
 TreeSetNamedSecurityInfoW !
 WriteEncryptedFileRaw !
+[USP10]
+ScriptStringAnalyse lplllllppp{<SCTAB}pH
+ScriptShapeOpenType !
+ScriptPlaceOpenType !
 [MSIMG32]
 GradientFill lplpll
 AlphaBlend llllllllllp
@@ -614,6 +619,9 @@ TranslateAccelerator ll{<MSG}
 UnhookWindowsHook !
 UnpackDDElParam llHH
 [GDI32]
+ScriptStringAnalyse lplllllppp{<SCTAB}pH
+ScriptShapeOpenType !
+ScriptPlaceOpenType !
 StartDocA l{<DOCINFO}
 StartDocW l{<DOCINFO}
 EnumFontsA lpF4l

@@ -267,6 +267,15 @@ static void otm(CPU *c, int wide)
 }
 SYS(GetOutlineTextMetricsW) { otm(c, 1); }
 SYS(GetOutlineTextMetricsA) { otm(c, 0); }
+/* ScriptGetProperties: gives a table of pointers that belongs to USP10 */
+SYS(ScriptGetProperties)
+{
+    static HRESULT (WINAPI *p)(void***, int*); static u64 *t; static int n; void **s = 0; int k = 0, i; HRESULT r;
+    if (!p) { HMODULE g = LoadLibraryA("USP10.DLL"); p = g ? (void*)GetProcAddress(g, "ScriptGetProperties") : 0; if (!p) p = u32f("ScriptGetProperties"); if (!p) { RETS(0x80004001u); return; } }
+    r = p(&s, &k);
+    if (r >= 0 && !t && s) { u64 *m = xalloc(8 * k + 8); for (i = 0; i < k; i++) m[i] = (u32)s[i]; m[k] = 0; n = k; t = m; }
+    if (r >= 0) { if (A32(0)) *PA(u64, 0) = (u32)t; if (A32(1)) *PA(int, 1) = n; } RETS(r);
+}
 /* PolyTextOut: an array of structures with two pointers in each */
 static void ptxt(CPU *c, int wide)
 {
