@@ -13,6 +13,7 @@
  */
 #include "wrt.h"
 #include "wrtcore.h"
+int wrt_go(void *uri);
 #include "../common/rexlegacy.h"
 #define OUTP(x) if (!out) return E_POINTER; *out = (x); return S_OK
 static void put_b(WO *o, const char *k, int v) { BYTE b = (BYTE)(v != 0); wrt_put(o, k, 'b', &b, 1); }
@@ -401,6 +402,7 @@ static void launch(WO *op, void *ctx)
 }
 static HRESULT start(HS s, void **out) { LNC *l = (LNC *)wrt_alloc(sizeof *l); if (!l) return E_OUTOFMEMORY; l->s = hs_dup(s); return wa_run("Boolean", launch, l, out); }
 static HRESULT WINAPI ln_uri(WF *t, void *u, void **out) { WO *o = wo_of(u); HS s = NULL; HRESULT hr; (void)t; if (!out) return E_POINTER; *out = NULL; if (!o || o->fin != ufin) return E_INVALIDARG; s = hs_new(((URI *)o->d)->s, ((URI *)o->d)->n); hr = start(s, out); hs_del(s); return hr; }
+int wrt_go(void *uri) { void *op = NULL; HRESULT hr = ln_uri(NULL, uri, &op); if (op) RELEASE(op); return SUCCEEDED(hr); }          /* a link in a page */
 static HRESULT WINAPI ln_uri2(WF *t, void *u, void *opt, void **out) { (void)opt; return ln_uri(t, u, out); }
 static HRESULT WINAPI ln_file(WF *t, void *u, void **out) { WO *o = wo_of(u); (void)t; if (!out) return E_POINTER; *out = NULL; return o && wrt_get_s(o, "Path") ? start(wrt_get_s(o, "Path"), out) : E_INVALIDARG; }
 static HRESULT WINAPI ln_file2(WF *t, void *u, void *opt, void **out) { (void)opt; return ln_file(t, u, out); }

@@ -1,6 +1,6 @@
 RetroExtender (REX) 1.0 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-29, 12:30.  1.0 is not released yet; this is the state
+State of: 2026-12-29, 14:50.  1.0 is not released yet; this is the state
 of the work.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
@@ -47,6 +47,7 @@ Windows 95, 98
     report: "exception 406D1388H in module MOZJS.DLL").
   * Firefox 13 with its texts.
 Windows 2000, XP
+  * Firefox 162 x64 on 2000 with four processes, a local page, its sandbox off.
   * Java 8 (8u513) with its set-up on 2000, also its removal.
   * Steam's client on XP: set-up, update, start; not its login page.
   * GoldWave 5.70 on 2000.
@@ -80,7 +81,10 @@ Everywhere
   * NT 3.1: STOP 1E / 0A by REXK.SYS (a table written too far), found by
     ages2001, repaired; not tried with WINVBE by us.
   * NT 3.1: Notepad of Windows 11 (Store package 11.2204): its window with
-    title bar, menus, settings, typing; "Save as" opens. .NET 10.0.16 and
+    title bar, menus, settings, typing, saving, opening, light and dark
+    theme. Calculator of Windows 11 (11.2607): Standard (a calculation, the
+    history), Scientific, menu, settings, both themes. Chrome 159: installed
+    (see "Known faults"), a page over HTTPS. .NET 10.0.16 and
     RetroBar 1.21.32 (a taskbar; its Start button has no menu to open).
   * 98: x64 programs (7-Zip File Manager, Notepad++) by the interpreter, set
     up by Setup; a first driver for the processor's own x64 mode there is
@@ -225,6 +229,14 @@ C. KNOWN FAULTS
     lines that divide nothing.
   * NT 3.1: menus that open from a menu bar light up under the pointer only
     while a button is held, as in all of its programs; pop-up menus follow it.
+  * NT 3.1, AOMEI Partition Assistant's NTFS to FAT32 converter: DO NOT USE
+    IT ON REAL DATA. It said "completed successfully", the volume was empty.
+  * NT 3.1, Chrome 159: its set-up takes longer than the updater's limit of
+    15 minutes in our test machine (error 0x80040904), the rest goes on and
+    ends well; a page can stay white for minutes while Chrome is in front;
+    Enter in the address bar opens nothing, a click on the suggestion does.
+  * Firefox 162 x64 on 2000 opens no pages with its sandbox on.
+  * Calculator of Windows 11 on NT 3.1: Graphing shows no graph.
   * CrystalDiskMark on NT 3.1: the frame of its comment field is incomplete.
   * NT 3.1: Inside Out USB 4.10 over 4.06 asks for a restart; no USB keyboard before
     the first restart.

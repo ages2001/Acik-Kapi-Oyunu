@@ -55,7 +55,7 @@ void xe_kids(XE *e);                                         /* its properties h
 void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
 void xe_changed(WO *o, const char *key); void xe_toggled(XE *e, int sw);
 void xe_where(XE *e, float *x, float *y);                    /* its place in the window */
-XE  *xe_hit(XE *e, float x, float y);
+XE  *xe_hit(XE *e, float x, float y); WO *xe_link(XE *e, float px, float py); int wrt_go(void *uri);          /* wrtsys.c: opens an address */
 void xe_gone(XE *e);
 double xe_d(XE *e, const char *k, double def); int xe_i(XE *e, const char *k, int def); int xe_b(XE *e, const char *k, int def);
 XE  *xe_viewer(XE *e); XE *xe_scroller(XE *e); void sv_told(XE *e, int mid);
