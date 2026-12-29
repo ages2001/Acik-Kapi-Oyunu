@@ -155,6 +155,15 @@
      /* Now we're going to read in the iconfile and iconindex.
         If we don't find them, that's not a failure case -- it's possible
         that they just aren't in there. */
+@@ -518,7 +494,7 @@
+         ps.ulKind = PRSPEC_PROPID;
+         ps.propid = PID_IS_ICONINDEX;
+         pv.vt = VT_I4;
+-        pv.iVal = iconindex;
++        pv.lVal = iconindex;                            /* RetroExtender: all of the VT_I4, not its low word */
+         hr = IPropertyStorage_WriteMultiple(pPropStg, 1, &ps, &pv, 0);
+         if (FAILED(hr))
+            TRACE("Failed to store the iconindex to our property storage.  hr = 0x%lx\n", hr);
 @@ -586,7 +562,36 @@
              WriteFile(file, url, lstrlenA(url), &bytesWritten, NULL);
              WriteFile(file, str_eol, ARRAY_SIZE(str_eol) - 1, &bytesWritten, NULL);

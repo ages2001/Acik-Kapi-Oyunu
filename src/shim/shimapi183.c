@@ -1458,6 +1458,15 @@ REXAPI int WINAPI rex_WSAIoctl(SOCK s, DWORD c, void *in, DWORD nin, void *out, 
     case 0x9800000CUL:                                              /* SIO_UDP_CONNRESET: Winsock 1.1 never reports one */
         if (!in || nin < 4) e = E_FAULT; else if (*(DWORD *)in) e = E_OPNOTSUPP;
         break;
+    case 0x98000004UL: {                                            /* SIO_KEEPALIVE_VALS: on or off, then two times in ms */
+        const DWORD *k = (const DWORD *)in; int on, a, b;
+        if (!rexsh_lo_on(NULL)) { e = E_OPNOTSUPP; break; }         /* (the system's TCP/IP here has one time for all, in the registry) */
+        if (!in || nin < 12) { e = E_FAULT; break; }
+        on = k[0] != 0; a = (int)(k[1] / 1000); b = (int)(k[2] / 1000);
+        if (on && (!k[1] || !k[2])) { e = E_INVAL; break; }
+        if (!a) a = 1; if (!b) b = 1;
+        if (rex_setsockopt(s, 0xFFFF, 8, (const char *)&on, 4) || (on && (rex_setsockopt(s, 6, 3, (const char *)&a, 4) || rex_setsockopt(s, 6, 17, (const char *)&b, 4)))) e = gete183();
+        break; }
     default: e = E_OPNOTSUPP;
     }
     if (ret) *ret = n;

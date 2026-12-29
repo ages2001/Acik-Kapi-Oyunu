@@ -485,8 +485,11 @@ REXAPI BOOL WINAPI rex_SetFileCompletionNotificationModes(HANDLE h, UCHAR m)
     typedef BOOL (WINAPI *P)(HANDLE, UCHAR); P f = (P)host11("KERNEL32.DLL", "SetFileCompletionNotificationModes"); int i, at = -1; DWORD t;
     if (f) return f(h, m);
     if (m & ~3) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    SetLastError(0); t = GetFileType(h);
-    if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    /* a socket of REX's own (no TCP/IP) is no file for the system: GetFileType said "unknown", and libuv could not listen (Node.js 22: EBADF) */
+    if (!(host11("NTDLL.DLL", "NtSetIoCompletion") && rexsh_sock_is(h, &i))) {
+        SetLastError(0); t = GetFileType(h);
+        if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    }
     /* 2 alone asks that a finished operation does not signal the file itself.  Nobody who asks for that waits on the file, and there is
      * nothing else to be seen of it (wepoll in Java's NIO.DLL asks so for its \Device\Afd and has no second way when the answer is no) */
     if (m == 2 && host11("NTDLL.DLL", "NtSetIoCompletion")) return TRUE;
