@@ -18,6 +18,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "shimovl.h"
 
 static FARPROC k163(const char *dll, const char *fn) { HMODULE m = GetModuleHandleA(dll); return m ? GetProcAddress(m, fn) : NULL; }
 static BOOL bad163(DWORD e) { SetLastError(e); return FALSE; }
@@ -52,8 +53,8 @@ static BOOL seg163(HANDLE h, void *const *seg, DWORD n, LPOVERLAPPED o, int wr)
         o->Internal = ok ? 0 : t.Internal; o->InternalHigh = done;
         if (ev) CloseHandle(ev);
         if (ok) {
-            if (o->hEvent) SetEvent((HANDLE)((ULONG_PTR)o->hEvent & ~(ULONG_PTR)1));
-            if (!((ULONG_PTR)o->hEvent & 1) && rexsh_port_find(h, &port, &key) && port) rex_PostQueuedCompletionStatus((HANDLE)port, done, key, o);
+            if (o->hEvent) SetEvent(rexovl_event(h, o->hEvent));
+            if (!rexovl_noport(h, o->hEvent) && rexsh_port_find(h, &port, &key) && port) rex_PostQueuedCompletionStatus((HANDLE)port, done, key, o);
         }
     }
     SetLastError(ok ? ERROR_IO_PENDING : e);

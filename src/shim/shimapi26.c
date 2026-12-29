@@ -44,6 +44,7 @@
 #include "rex.h"
 #define REXSH_NO_DEVPATH
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 #include "rexvol.h"
 #include "rexkeep.h"
@@ -975,10 +976,10 @@ static BOOL pos26(HANDLE h, LPOVERLAPPED ov)
     DWORD lo = SetFilePointer(h, (LONG)ov->Offset, &hi, FILE_BEGIN);
     return !(lo == 0xFFFFFFFFUL && GetLastError() != NO_ERROR);
 }
-static HANDLE event26(LPOVERLAPPED ov) { return ov ? (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) : NULL; }       /* (bit 0: not to a completion port) */
+static HANDLE event26(HANDLE h, LPOVERLAPPED ov) { return ov ? rexovl_event(h, ov->hEvent) : NULL; }       /* (bit 0: not to a completion port) */
 static BOOL rw9x26(HANDLE h, LPVOID buf, DWORD n, LPDWORD done, LPOVERLAPPED ov, int write)
 {
-    BOOL r; DWORD e; HANDLE ev = event26(ov);
+    BOOL r; DWORD e; HANDLE ev = event26(h, ov);
     if (ev) ResetEvent(ev);
     rexl_cs_once(&g_pos26i, &g_pos26);
     EnterCriticalSection(&g_pos26);
@@ -1055,7 +1056,7 @@ static int pieces26(HANDLE h, void *buf, DWORD n, LPDWORD done, LPOVERLAPPED ov,
     }
     if (!ok) { DWORD e2 = GetLastError(); if (!all) { if (e2 == ERROR_HANDLE_EOF) e = e2; } else if (!write && e2 == ERROR_HANDLE_EOF) ok = 1; else e = e2; }
     if (ev) CloseHandle(ev);
-    if (ov) { ov->Internal = ok ? 0 : 0xC0000001UL; ov->InternalHigh = all; if (ok && ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1)); }
+    if (ov) { ov->Internal = ok ? 0 : 0xC0000001UL; ov->InternalHigh = all; if (ok && ov->hEvent) SetEvent(rexovl_event(h, ov->hEvent)); }
     *done = all; *r = ok; SetLastError(ok ? ERROR_SUCCESS : e);
     return 1;
 }

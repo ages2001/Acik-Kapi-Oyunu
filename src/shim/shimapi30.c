@@ -69,6 +69,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 #include "rexpid.h"
 
@@ -440,7 +441,7 @@ static void complete30(LPOVERLAPPED ov, IOSB30 *io, HANDLE appev, int has_port, 
     if (io) { io->Information = bytes; io->Status = (LONG)status30(err); }
     ov->InternalHigh = bytes;
     ov->Internal = status30(err);
-    if ((ULONG_PTR)appev & ~(ULONG_PTR)1) SetEvent((HANDLE)((ULONG_PTR)appev & ~(ULONG_PTR)1));
+    if (appev) SetEvent(appev);
     if (has_port) rexsh_port_queue(port, bytes, key, ov, err);
     if (io) HeapFree(GetProcessHeap(), 0, ov);
 }
@@ -532,11 +533,11 @@ int rexsh_p9_cancel(HANDLE h, LPOVERLAPPED ov, int anythread)
 
 static BOOL async30(HANDLE h, const char *self, int kind, BYTE *buf, DWORD n, LPDWORD xfer, LPOVERLAPPED ov, IOSB30 *io)
 {
-    void *port = NULL; ULONG_PTR key = 0; HANDLE appev = ov->hEvent, ev = NULL, lk; P9 *me;
+    void *port = NULL; ULONG_PTR key = 0; HANDLE appev = io ? ov->hEvent : rexovl_event(h, ov->hEvent), ev = NULL, lk; P9 *me;
     int has_port, r = 0, queued = 0, nowait = 0; DWORD done = 0, err = 0; P9_OP *o, **pp;
-    has_port = !io && rexsh_port_find(h, &port, &key) && !((ULONG_PTR)appev & 1);
+    has_port = !io && rexsh_port_find(h, &port, &key) && appev == ov->hEvent;
     ov->Internal = ST_PENDING; ov->InternalHigh = 0;
-    if ((ULONG_PTR)appev & ~(ULONG_PTR)1) ResetEvent((HANDLE)((ULONG_PTR)appev & ~(ULONG_PTR)1));
+    if (appev) ResetEvent(appev);
     olock30();
     for (o = g_ops; o; o = o->next) if (o->kind == kind && !lstrcmpA(o->self, self)) { queued = 1; break; }
     me = view_h30(h);
@@ -620,7 +621,7 @@ static int io30(HANDLE h, int kind, LPVOID buf, DWORD n, LPDWORD xfer, LPOVERLAP
     if (xfer) *xfer = done;
     if (ov) {
         ov->Internal = status30(err); ov->InternalHigh = done;
-        if ((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1));
+        if (ov->hEvent) SetEvent(rexovl_event(h, ov->hEvent));
     }
     SetLastError(err);
     *ret = ok;
@@ -1030,7 +1031,7 @@ BOOL WINAPI rex9_GetOverlappedResult(HANDLE h, LPOVERLAPPED ov, LPDWORD n, BOOL 
 {
     if (!is9x30() || !ov || !rexsh_p9_is(h)) return (GetOverlappedResult)(h, ov, n, wait);
     while (ov->Internal == ST_PENDING) {
-        HANDLE ev = (HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1);
+        HANDLE ev = rexovl_event(h, ov->hEvent);
         if (!wait) { SetLastError(ERROR_IO_INCOMPLETE); return FALSE; }
         if (ev) WaitForSingleObject(ev, 100); else Sleep(5);
     }

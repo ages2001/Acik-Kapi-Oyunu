@@ -33,6 +33,7 @@
 #include "rex.h"
 #define REXSH_NO_DEVPATH
 #include "shimhost.h"
+#include "shimovl.h"
 #include "rexlegacy.h"
 #include "rexdevs.h"
 
@@ -591,7 +592,7 @@ int rexsh_dk9_rw(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *ov, int wri
         else { if (got) *got = n; d->pos = at + n; }
     }
     OUT245
-    if (ov) { ov->Internal = e ? 0xC0000001UL : 0; ov->InternalHigh = e ? 0 : n; if (ov->hEvent) SetEvent((HANDLE)((ULONG_PTR)ov->hEvent & ~(ULONG_PTR)1)); }
+    if (ov) { ov->Internal = e ? 0xC0000001UL : 0; ov->InternalHigh = e ? 0 : n; if (ov->hEvent) SetEvent(rexovl_event(h, ov->hEvent)); }
     SetLastError(e); *r = !e;
     return 1;
 }
