@@ -116,5 +116,7 @@ int main(int argc, char **argv)
     w[0] = e; w[1] = pi.hProcess; r = WaitForMultipleObjects(2, w, FALSE, 300000);
     if (r != WAIT_OBJECT_0) { GetExitCodeProcess(pi.hProcess, &x); fprintf(o, "the second program offers no class: wait %lu, its code %lu\n", r, x); bad++; }
     else { fill(); lib(me); client("from an apartment of many threads", COINIT_MULTITHREADED); client("from an apartment of one thread", COINIT_APARTMENTTHREADED); unlib(); }
-    fprintf(o, "%d wrong\n", bad); fclose(o); TerminateProcess(pi.hProcess, 0); return bad;
+    fprintf(o, "%d wrong\n", bad); fclose(o); PostThreadMessageA(pi.dwThreadId, WM_QUIT, 0, 0);          /* (it takes its class back; killed, its entry stays for a while) */
+    if (WaitForSingleObject(pi.hProcess, 20000)) TerminateProcess(pi.hProcess, 0);
+    return bad;
 }
