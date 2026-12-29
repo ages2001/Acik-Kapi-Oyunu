@@ -20,6 +20,12 @@ In short:
 
 ### Fixed
 
+- **Google's newest Chrome set-up on NT 3.51** said "your version of Windows is not supported" when an older Windows was set for all
+  programs: a program that asks for a newer one in its own file is told of that one.
+- **A full drive**: a program was prepared although RetroExtender's DLLs did not fit beside it ("REXSHIM.DLL could not be found"), or
+  was started unprepared ("not a valid Windows NT application"). Everything is taken back now, and a message names the drive, the room
+  needed and the room there is.
+- The proxy a program sets on its own request is used (WinHTTP), and cookies stay with the site they came from behind a proxy.
 - **Chrome 0.2 crashed on NT 3.51** while it took over saved passwords from Internet Explorer: the system has no protected storage
   (PSTOREC.DLL), which Chrome does not check. It gets an answer now; the import ends and the browser opens.
 - **Firefox 10 ESR and other programs that need SSE** showed only their crash reporter on NT 3.x and 4.0: RetroExtender says why and
