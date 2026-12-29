@@ -1,0 +1,59 @@
+FATWIN 1.4: a changed floppy disk was not noticed - what was done, what is to do
+===============================================================================
+29 December 2026
+
+1. The fault
+   Windows NT 3.1, FATWIN as Fastfat.sys: DIR A:\, change the disk, DIR A:\
+   again - the files and the serial number of the FIRST disk are shown.
+   Programs start the old disk's files from the cache. A write goes to the new
+   disk with the FAT and directory of the old one: data can be lost.
+   Windows' own Fastfat.sys shows the new disk.
+
+2. The cause
+   FatVerifyVcb (src\NT\fatdisp.c) looks at DO_VERIFY_VOLUME only. The drive's
+   driver sets that flag when it is asked for something. When everything an
+   open needs is in the cache, nobody asks the drive.
+
+3. The repair (FATMEDIA.PAT, one place, 21 lines)
+   At every IRP_MJ_CREATE on a removable drive FatVerifyVcb first sends
+   IOCTL_DISK_CHECK_VERIFY to the drive. On STATUS_VERIFY_REQUIRED it sets the
+   flag, and the existing verify path does the rest.
+
+4. DONE in RetroExtender (at your word, 29 December)
+   [x] runtime\fatwin\src\NT\fatdisp.c changed, fatwin.sys built again with
+       build\build_cross.sh, changelog.txt and SOURCES.TXT of the copy say so.
+       The version number stays 1.4.
+   [x] Setup renews an older FATWIN that is in the place of Fastfat.sys.
+       Seen on NT 3.1: Setup put the new driver over the 1.4 of 23 December.
+   [x] Tested on NT 3.1 with the driver of the package: three disks one after
+       another, DIR and TYPE show the right one each time; a new file written
+       on the third is on that disk's image, its other file is unharmed.
+
+5. TO DO in the FATWIN project itself
+   [ ] Apply FATMEDIA.PAT in FATWIN's folder:  patch -p1 < FATMEDIA.PAT
+       If the file is at another place there, put the block into
+       FatVerifyVcb, before "if ((RealDevice->Flags & DO_VERIFY_VOLUME)".
+   [ ] Build the NT 3.1-4.0, the 2000/XP and the Vista-11 drivers (i386 and
+       amd64) from it, if they share this file.
+   [ ] Take the line of the changelog:
+       "Fixed: a changed floppy disk was not noticed when all that was asked
+       for lay in memory."
+   [ ] Test: floppy on NT 3.5, 3.51, 4.0; a USB stick, ZIP or CD drive where
+       FATWIN serves it; a file left open while the disk is changed; a write
+       protected disk; a real computer. None of this was tested.
+   [ ] Look at the same place in NTFSWIN, EXFATWIN, EXTWIN, BTRFSWIN, HPFSWIN,
+       REFSWIN and UDFWIN. They were not looked at. How to see it: search for
+       CHECK_VERIFY - a driver without it that serves removable drives has
+       probably the same gap.
+
+6. REXK.SYS (your screenshot: STOP 1E / 0A on NT 3.1)
+   You were right. src\kernel\rexk.c wrote 28 entries into a table that has 22
+   on NT 3.1, and so into the kernel's memory behind it.
+   [x] Repaired: the number comes from the size the system itself gives in the
+       driver object, so it is right on every version.
+   [x] The other places were searched: REX64.SYS, REXKSP and FATWIN have no
+       such loop beyond the table.
+   [x] NT 3.1 starts and works with the new REXK.SYS (512 MB, without WINVBE).
+   [ ] Not tried by us: WINVBE 1.3 / 1.4 together with it, 256 and 640 MB.
+       Please try your own case with the next package.
+   The first two test packages of 29 December still have both faults.
