@@ -2178,7 +2178,9 @@ int rexpe_span(const char *path, unsigned long *base, unsigned long *size, int *
     if (v.fh->Machine == 0x014C) f |= REXPE_SPAN_X86;
     if (!(v.fh->Characteristics & 0x0001)) f |= REXPE_SPAN_MOVABLE;       /* relocations not stripped */
     if (base) *base = v.is64 ? 0 : *(u32 *)(v.opt + 28);
-    if (size) *size = v.opt_sizeofimage;
+    /* (a file whose reads of the PEB are changed gets its relocation table a second time, in REX's section: Firefox 115's XUL.DLL
+     * grew by 3.8 MB into the room of the DLL above it, and Windows 98 had to move all of its 120 MB at each start) */
+    if (size) *size = v.opt_sizeofimage + (!v.is64 && v.nrva > 5 && v.dd[5].VirtualAddress && v.dd[5].Size < v.opt_sizeofimage ? v.dd[5].Size : 0);
     if (flags) *flags = f;
     pe_close(&v);
     return REXPE_OK;
