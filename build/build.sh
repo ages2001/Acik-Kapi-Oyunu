@@ -77,6 +77,9 @@ wc_cc() { # srcs... -> echoes objs          (WCFL: other compiler flags)
 # --------------------------------------------------------------------------
 build_common() {
     echo "[*] common runtime"
+    # src/loader/rexknm.h, the kernel functions REXK has: before REXLDR is compiled with it (it was made with REXK.SYS,
+    # later, and a new function was known to the loader of the next build only)
+    [ -f tools/mkrexk.py ] && { mkdir -p "$OBJ/rexknm"; python3 -I tools/mkrexk.py "$OBJ/rexknm" >/dev/null || fail "mkrexk"; }
     [ "$REX_HAVE_MINGW32" = 1 ] && { mg_cc x86 "${REX_MINGW32}-gcc" $COMMON_SRC >/dev/null; say mgx86 cc "rexcommon"; }
     [ "$REX_HAVE_MINGW64" = 1 ] && { mg_cc x64 "${REX_MINGW64}-gcc" $COMMON_SRC >/dev/null; say x64 cc "rexcommon"; }
     [ "$REX_HAVE_WATCOM"  = 1 ] && { wc_cc $COMMON_SRC >/dev/null; say x86 cc "rexcommon"; }

@@ -90,6 +90,13 @@ static void notify_assoc(void)
     }
 }
 
+/* A file goes now, or - it is open, a font Windows has loaded for one - with the next start.  (The last page says so; the
+ * fonts of RetroExtender stayed on NT 3.51.)  Windows 95, 98 and ME: MoveFileEx is not there and answers no. */
+static void file_out(const char *f)
+{
+    SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
+    if (!DeleteFileA(f) && GetFileAttributesA(f) != 0xFFFFFFFFUL) MoveFileExA(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+}
 /* A folder of copies RetroExtender made in its own install folder: gone with it, and the folders in it.  own 0: everything.
  * own 1 (CD\\number: programs that cannot be prepared where they are, on a CD): the copies of programs and what belongs to
  * them; what such a program wrote beside itself is the user's and stays, with its folder. */
@@ -120,17 +127,89 @@ static void drop_copies(const char *dir, int own)
                 for (i = 0; e && i < (int)(sizeof mine / sizeof mine[0]) && lstrcmpiA(e, mine[i]); i++) ;
                 if (!e || i == (int)(sizeof mine / sizeof mine[0])) continue;
             }
-            SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
-            DeleteFileA(f);
+            file_out(f);
         } while (FindNextFileA(h, &fd));
         if (h != INVALID_HANDLE_VALUE) FindClose(h);
     } while (again);
-    RemoveDirectoryA(dir);
+    if (!RemoveDirectoryA(dir) && !own && GetFileAttributesA(dir) != 0xFFFFFFFFUL) MoveFileExA(dir, NULL, 4);
+}
+
+/* a driver's file: now, or when Windows starts again (it is in memory until then) */
+static void drop_driver(const char *n)
+{
+    typedef BOOL (WINAPI *MX)(LPCSTR, LPCSTR, DWORD); MX mx = (MX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA"); char p[MAX_PATH];
+    if (GetVersion() & 0x80000000UL) return;
+    GetSystemDirectoryA(p, MAX_PATH - 40); lstrcatA(p, "\\drivers\\"); lstrcatA(p, n);
+    if (GetFileAttributesA(p) == 0xFFFFFFFFUL) return;
+    if (!DeleteFileA(p) && mx) mx(p, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+}
+static int file_has(const char *path, const char *what, int wide)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0, k; int r = 0; char *b;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    k = GetFileSize(h, NULL);
+    if (k < 0x800000UL && (b = (char *)malloc(k + 1)) != NULL) { if (ReadFile(h, b, k, &n, NULL)) { DWORD l = (DWORD)lstrlenA(what), j; for (k = 0; !r && k + l * (wide ? 2 : 1) <= n; k++) { for (j = 0; j < l && b[k + j * (wide ? 2 : 1)] == what[j]; j++) ; r = j == l; } } free(b); }
+    CloseHandle(h);
+    return r;
+}
+/* FATWIN, which Setup put in the place of Windows NT 3.1's Fastfat.sys: the original comes back if the user wants it, else the folder
+ * with the program that can do it later stays.  1: keep that folder */
+static int fat_driver(const char *dir, int silent)
+{
+    char d[MAX_PATH], x[MAX_PATH], f[MAX_PATH], q[600], cl[MAX_PATH + 8]; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 1;
+    rex_path_join(dir, "FATWIN", d, MAX_PATH); rex_path_join(d, "FATINST.EXE", x, MAX_PATH);
+    GetSystemDirectoryA(f, MAX_PATH - 40); lstrcatA(f, "\\drivers\\fastfat.sav"); if (GetFileAttributesA(f) == 0xFFFFFFFFUL || GetFileAttributesA(x) == 0xFFFFFFFFUL) return 0;
+    lstrcpyA(f + lstrlenA(f) - 3, "sys"); if (!file_has(f, "\\FatWin", 1) && !file_has(f, "fatwin.sys", 0)) return 0;
+    if (!silent) {
+        wsprintfA(q, "FATWIN, the driver that keeps long file names on FAT drives, is in the place of Windows' own Fastfat.sys.\n\nPut the driver of Windows back?\n\n"
+                  "Long names are not seen without FATWIN; programs that were installed under one may not find their files. With No, FATWIN stays, and\n    %s /U\nputs the original back later.", x);
+        if (MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return 1;
+    } else return 1;
+    wsprintfA(cl, "\"%s\" /U", x); ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+    if (CreateProcessA(x, cl, NULL, NULL, FALSE, 0, NULL, d, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+    if (!rc) return 0;
+    wsprintfA(q, "The driver of Windows could not be put back (error %lu).\n\n    %s\n\nstays, so that you can try again: FATINST /U.", (unsigned long)rc, d); MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_OK | MB_ICONEXCLAMATION);
+    return 1;
+}
+/* REXK.SYS, the functions of later systems for drivers (REXLDR copied it to Windows' drivers).  A driver prepared by RetroExtender
+ * that Windows starts by itself (ImDisk) does not load without it: then it stays, and the user hears why. */
+static void kernel_layer(int silent)
+{
+    typedef SC_HANDLE (WINAPI *OM)(LPCSTR, LPCSTR, DWORD); typedef SC_HANDLE (WINAPI *OS)(SC_HANDLE, LPCSTR, DWORD); typedef BOOL (WINAPI *DS)(SC_HANDLE); typedef BOOL (WINAPI *CS)(SC_HANDLE, DWORD, LPSERVICE_STATUS);
+    HMODULE a = LoadLibraryA("ADVAPI32.DLL"); OM om = (OM)GetProcAddress(a, "OpenSCManagerA"); OS os = (OS)GetProcAddress(a, "OpenServiceA"); DS ds = (DS)GetProcAddress(a, "DeleteService"), cl = (DS)GetProcAddress(a, "CloseServiceHandle"); CS cs = (CS)GetProcAddress(a, "ControlService");
+    static const char base[] = "SYSTEM\\CurrentControlSet\\Services"; HKEY k, v; char n[128], p[MAX_PATH], f[MAX_PATH], who[300]; DWORD i, cb, ty, st; SC_HANDLE m, s; SERVICE_STATUS ss;
+    if ((GetVersion() & 0x80000000UL) || !om || !os || !ds || !cl || !cs) return;
+    who[0] = 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, base, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        for (i = 0; RegEnumKeyA(k, i, n, sizeof n) == ERROR_SUCCESS; i++) {
+            if (!lstrcmpiA(n, "RexK") || RegOpenKeyExA(k, n, 0, KEY_READ, &v) != ERROR_SUCCESS) continue;
+            st = 9; cb = sizeof st; if (RegQueryValueExA(v, "Start", NULL, &ty, (BYTE *)&st, &cb) != ERROR_SUCCESS) st = 9;
+            p[0] = 0; cb = sizeof p; if (RegQueryValueExA(v, "ImagePath", NULL, &ty, (BYTE *)p, &cb) != ERROR_SUCCESS) wsprintfA(p, "%s.SYS", n);
+            RegCloseKey(v);
+            if (st > 2) continue;
+            GetSystemDirectoryA(f, MAX_PATH - 60); lstrcatA(f, "\\drivers\\"); lstrcatA(f, rex_basename(p));
+            if (file_has(f, "REXK.SYS", 0) && lstrlenA(who) < 200) { if (who[0]) lstrcatA(who, ", "); lstrcatA(who, n); }
+        }
+        RegCloseKey(k);
+    }
+    if (who[0]) {
+        char q[700];
+        wsprintfA(q, "These drivers of other programs start with Windows and need RetroExtender's REXK.SYS:\n\n    %s\n\nIt stays in Windows' folder of drivers. Remove those programs first, or delete it when they are gone.", who);
+        if (!silent) MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    /* It starts before the session manager, which deletes the files that were in use: loaded once more, its file would stay (measured on
+     * NT 3.1).  Off by the key: ChangeServiceConfig ends NT 3.1's controller. */
+    lstrcpyA(p, base); lstrcatA(p, "\\RexK");
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, p, 0, KEY_SET_VALUE, &v) == ERROR_SUCCESS) { st = 4; RegSetValueExA(v, "Start", 0, REG_DWORD, (const BYTE *)&st, sizeof st); RegCloseKey(v); }
+    if ((m = om(NULL, NULL, SC_MANAGER_ALL_ACCESS)) == NULL) return;
+    if ((s = os(m, "RexK", SERVICE_ALL_ACCESS)) != NULL) { cs(s, SERVICE_CONTROL_STOP, &ss); ds(s); cl(s); }
+    cl(m); drop_driver("REXK.SYS");
 }
 
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
-    char logpath[MAX_PATH], self[MAX_PATH];
+    char logpath[MAX_PATH], self[MAX_PATH]; int simd = 0;
     char name[256] = "this application";
     FILE *f; char line[1024];
     /* collected items */
@@ -177,6 +256,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         else if (!strncmp(line,"PROGID ",7)&&np<4)   rex_strlcpy(progids[np++],line+7,128);
         else if (!strncmp(line,"FONTSUB ",8)&&nfs<4) rex_strlcpy(fontsub[nfs++],line+8,128);
         else if (!strncmp(line,"STDKEY ",7)&&nsk<4)  rex_strlcpy(stdkeys[nsk++],line+7,128);
+        else if (!strncmp(line,"PACK winsimd",12)||!strncmp(line,"PACKKEPT winsimd",16)) simd = 1;
     }
     fclose(f);
 
@@ -195,6 +275,24 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             wiz_progress("Removing", "The files are being removed.");
             rexg_begin(t, "Removing shortcuts and settings.", name);
         } else if (MessageBoxA(NULL, q, REX_NAME " - Uninstall", MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES) return 0;
+    }
+
+    if (nd) for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "FATINST.EXE")) {
+        if (fat_driver(dirs[0], silent)) for (i=0;i<nf;i++) { int l = lstrlenA(dirs[0]); if (lstrlenA(files[i]) > l + 8 && !rexl_strnicmp(files[i] + l, "\\FATWIN\\", 8)) files[i][0] = 0; }
+        break;
+    }
+    /* WINSIMD, the driver Setup installed for SSE (PACKS.INI): it takes itself away, before its files go */
+    if (simd && nd) {
+        char d[MAX_PATH], x[MAX_PATH], cl[MAX_PATH + 24]; STARTUPINFOA si; PROCESS_INFORMATION pi; HKEY k; DWORD rc = 1;
+        rex_path_join(dirs[0], "WINSIMD", d, MAX_PATH); rex_path_join(d, "WINSIMD.EXE", x, MAX_PATH);
+        if (GetFileAttributesA(x) != 0xFFFFFFFFUL && !silent &&
+            MessageBoxA(wiz.w, "Setup also installed WINSIMD, a driver that lets programs use the SSE instructions of the processor.\n\nRemove it as well?\n\nChoose No if you use it without RetroExtender.",
+                        REX_NAME " - Uninstall", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            wsprintfA(cl, "\"%s\" /remove /silent", x); ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+            if (CreateProcessA(x, cl, NULL, NULL, FALSE, 0, NULL, d, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+            if (!rc) drop_driver("WINSIMD.SYS");
+            if (!rc && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs", 0, KEY_WRITE, &k) == ERROR_SUCCESS) { RegDeleteValueA(k, "winsimd"); RegCloseKey(k); RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs"); }
+        }
     }
 
     /* shortcuts */
@@ -230,6 +328,18 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         if (RegQueryInfoKeyA(k, NULL, NULL, NULL, &nsub, NULL, NULL, &nval, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) nsub = 1;
         RegCloseKey(k);
         if (!nsub && !nval) RegDeleteKeyA(root, bar);
+    }
+
+    /* the note of the folder a package was put in (rexsetup.c, was_put): for every one whose log is gone now or is this one */
+    {
+        HKEY k; char v[MAX_PATH], d[MAX_PATH], f[MAX_PATH]; DWORD q = 0, vc, dc, ty;
+        if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Folders", 0, KEY_READ | KEY_WRITE, &k) == ERROR_SUCCESS) {
+            while (vc = MAX_PATH, dc = MAX_PATH, RegEnumValueA(k, q, v, &vc, NULL, &ty, (BYTE *)d, &dc) == ERROR_SUCCESS) {
+                rex_path_join(d, "UNINST.LOG", f, MAX_PATH);
+                if (ty == REG_SZ && (!lstrcmpiA(f, logpath) || GetFileAttributesA(f) == 0xFFFFFFFFUL)) RegDeleteValueA(k, v); else q++;
+            }
+            RegCloseKey(k); if (!q) RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Folders");
+        }
     }
 
     /* RetroExtender's own loader, recorded by REXLDR and REXSETUP for
@@ -299,21 +409,22 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     if (wiz.w) rexg_begin("", "Removing files.", name);
     for (i=0;i<nf;i++) {
         if (wiz.w && !(i & 7)) { rexg_file(rex_basename(files[i])); rexg_pos(i, nf); }
-        if (lstrcmpiA(files[i], self) == 0) continue;
-        SetFileAttributesA(files[i], FILE_ATTRIBUTE_NORMAL);
-        DeleteFileA(files[i]);
+        if (!files[i][0] || lstrcmpiA(files[i], self) == 0) continue;
+        file_out(files[i]);
     }
 
     /* RetroExtender itself: the prepared copies REXLDR made beside it (SHADOW\,
      * the DLLs of its Windows Installer in MSI\, its store of patched runtime DLLs) are in no log */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) {
-        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ROSRT\\_REX", "RT\\_REX", "RT", "RUND\\_REX", "RUND", "ICONS", "CMD", "ORIG", "_REX" };
+        static const char *sub[] = { "MSI\\_REX", "MSI", "COM\\_REX", "COM", "SHADOW\\_REX", "SHADOW", "ROSRT\\_C", "ROSRT\\_REX", "RT\\_REX", "RT", "RUND\\_REX", "RUND", "ICONS", "CMD\\_REX", "CMD", "GECKO\\_REX", "GECKO", "HH\\_REX", "HH", "ORIG", "_REX" };     /* (GECKO: 84 MB stayed on NT 3.51 after a help file had been read) */
         char d[MAX_PATH], s2[MAX_PATH]; int j;
         rex_dirname(files[i], d, MAX_PATH);
         for (j = 0; j < (int)(sizeof sub / sizeof sub[0]); j++) { rex_path_join(d, sub[j], s2, MAX_PATH); drop_copies(s2, 0); }
         rex_path_join(d, "CD", s2, MAX_PATH); drop_copies(s2, 1);
         rex_path_join(d, "REXPREP.TXT", s2, MAX_PATH); DeleteFileA(s2);
     }
+
+    for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) { kernel_layer(silent); break; }
 
     DeleteFileA(logpath);                                  /* (this program's own list) */
     /* directories: try now; schedule leftover (incl. this exe) for reboot */

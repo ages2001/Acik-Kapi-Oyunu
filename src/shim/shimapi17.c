@@ -1653,6 +1653,25 @@ static int masks9_17(HDC dc, HBITMAP bm, BITMAPINFO *bi)
     h = bi->bmiHeader.biHeight < 0 ? -bi->bmiHeader.biHeight : bi->bmiHeader.biHeight; bi->bmiHeader.biSizeImage = ((DWORD)w * bpp + 31) / 32 * 4 * (DWORD)h;
     return ds.dsBm.bmHeight;
 }
+/* Eight bits out of a bitmap of one or four: Windows gives the numbers of its standard colours, 0 for black and 255 for white, and
+ * programs take the numbers for shades of grey (Total Commander scales the masks of icons so).  NT 3.1 has a table of its own,
+ * with 255 for black and 1 for white (measured, src/test/maskdib.c): such icons were black squares.  The points and the table
+ * are put in the usual order. */
+static void std8_17(HBITMAP bm, int rows, BYTE *bits, BITMAPINFO *bi)
+{
+    BITMAP o; RGBQUAD t[256], *c = (RGBQUAD *)((BYTE *)bi + bi->bmiHeader.biSize); BYTE to[256], used[256]; DWORD st = ((DWORD)bi->bmiHeader.biWidth + 3) & ~3UL, k; int i, j, y; LONG w = bi->bmiHeader.biWidth;
+    if (!GetObjectA(bm, sizeof o, &o) || o.bmPlanes * o.bmBitsPixel > 4 || w <= 0 || (bi->bmiHeader.biClrUsed && bi->bmiHeader.biClrUsed != 256)) return;
+    stdtab17(t, 8); memset(used, 0, sizeof used);
+    for (y = 0; y < rows; y++) for (k = 0; k < (DWORD)w; k++) used[bits[(DWORD)y * st + k]] = 1;
+    for (i = 0; i < 256; i++) if (used[i]) {
+        for (j = 255; j >= 0 && (t[j].rgbRed != c[i].rgbRed || t[j].rgbGreen != c[i].rgbGreen || t[j].rgbBlue != c[i].rgbBlue); j--) ;
+        if (j < 0) return;                                              /* a colour the table does not have: as it is */
+        if (!t[j].rgbRed && !t[j].rgbGreen && !t[j].rgbBlue) j = 0;
+        to[i] = (BYTE)j;
+    }
+    for (y = 0; y < rows; y++) for (k = 0; k < (DWORD)w; k++) bits[(DWORD)y * st + k] = to[bits[(DWORD)y * st + k]];
+    memcpy(c, t, sizeof t);
+}
 REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, BITMAPINFO *bi, UINT use)
 {
     RX17_DIB *d = NULL; int r, H, td = 0, sel = 0; BF17 b;
@@ -1749,6 +1768,7 @@ REXAPI int WINAPI rex_GetDIBits(HDC dc, HBITMAP bm, UINT s, UINT n, void *bits, 
         bi->bmiHeader.biHeight = -bi->bmiHeader.biHeight;
         for (b = a + (long)(r - 1) * (long)st; r > 1 && a < b; a += st, b -= st) for (k = 0; k < st; k += 4) { DWORD v = *(DWORD *)(a + k); *(DWORD *)(a + k) = *(DWORD *)(b + k); *(DWORD *)(b + k) = v; }
     } else r = r_GetDIBits ? r_GetDIBits(dc, bm, s, n, bits, bi, use) : 0;
+    if (r > 0 && !d && bits && bi && use == DIB_RGB_COLORS && !host_cds17() && bi->bmiHeader.biSize >= sizeof(BITMAPINFOHEADER) && bi->bmiHeader.biBitCount == 8 && bi->bmiHeader.biCompression == BI_RGB) std8_17(bm, r, (BYTE *)bits, bi);
     if (sel) { lock17(); if (d->dc) r_SelectObject(d->dc, d->bm); unlock17(); }
     if (d && bits && use == DIB_RGB_COLORS && s == 0 && (H = hdr32_17(bi, &td)) != 0) {
         lock17();
@@ -2847,7 +2867,8 @@ static HBITMAP mode_bitmap17(int w, int h, int bpp)
  * bits BI_BITFIELDS, with masks of zero where it was made as BI_RGB: the call
  * answers NULL without an error (measured; 24, 16, 8, 4 and 1 bits work).
  * Programs copy 32-bit sections that way before they blend them: SumatraPDF's
- * pictures and those of the common controls were not there. */
+ * pictures and those of the common controls were not there.  Windows NT 3.51
+ * fails with 16 bits, too: image lists of 16 bits stayed empty (ILGROW). */
 HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h)
 {
     typedef HBITMAP (WINAPI *P)(HDC, int, int); static P r;
@@ -2857,9 +2878,9 @@ HBITMAP rexsh_compat_bitmap(HDC dc, int w, int h)
     b = r ? r(dc, w, h) : NULL;
     if (b || w <= 0 || h <= 0 || GetObjectType(dc) != OBJ_MEMDC || (cds = (P_CDS)host_cds17()) == NULL) return b;
     s = GetCurrentObject(dc, OBJ_BITMAP); memset(&ds, 0, sizeof ds);
-    if (!s || GetObjectA(s, sizeof ds, &ds) != sizeof ds || ds.dsBmih.biBitCount != 32) return NULL;
+    if (!s || GetObjectA(s, sizeof ds, &ds) != sizeof ds || (ds.dsBmih.biBitCount != 32 && ds.dsBmih.biBitCount != 16)) return NULL;
     memset(&bi, 0, sizeof bi);
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = ds.dsBmih.biBitCount;
     return cds(dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
 }
 /* A memory DC with a DIB section in it: one of the same format, as every

@@ -489,10 +489,27 @@ static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
     }
     return NULL;                                       /* no room here: asked anew each time */
 }
+/* WaitOnAddress and its two wakers: KERNELBASE's, reached by the API set api-ms-win-core-synch-l1-2-0; KERNEL32 has never
+ * exported them.  VLC 3 asks KERNEL32, takes an answer for Windows 8 and prepares none of what it needs elsewhere: a call to
+ * address 0 in its start (measured on NT 3.1).  So the API set has a handle of its own here - REXSHIM's - and KERNEL32 has
+ * them not. */
+static int synch_set(LPCSTR n)
+{
+    LPCSTR b; if (!n) return 0;
+    for (b = n; *n; n++) if (*n == '\\' || *n == '/' || *n == ':') b = n + 1;
+    return !rexl_strnicmp(b, "api-ms-win-core-synch-l1-2-", 27);
+}
+static int synch_name(LPCSTR n) { return *n == 'W' && (!rexl_ncmp(n, "WaitOnAddress") || !rexl_ncmp(n, "WakeByAddressSingle") || !rexl_ncmp(n, "WakeByAddressAll")); }
+static int g_synch;                                    /* a program has that set's handle */
+static HMODULE synch_mod(int ref) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); if (ref || !m) m = LoadLibraryA("REXSHIM.DLL"); if (m) g_synch = 1; return m ? m : GetModuleHandleA("kernel32.dll"); }
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
     GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
+    if (((ULONG_PTR)name >> 16) != 0 && mod) {
+        static HMODULE k32; if (!k32) k32 = GetModuleHandleA("kernel32.dll");
+        if (mod == k32 && synch_name(name) && !(p_GetProcAddress && p_GetProcAddress(mod, name))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    }
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
 #ifndef _WIN64
     { static int n3 = -1; if (n3 < 0) n3 = LOWORD(GetVersion()) == 0x0A03; if (n3 && early_pending(mod)) { early_needed(mod, 0); SetLastError(e0); } }
@@ -507,6 +524,7 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
     }
     {
         FARPROC r = my_GetProcAddress0(mod, name);
+        if (!r && g_synch && ((ULONG_PTR)name >> 16) != 0 && mod && mod == g_shim) r = my_GetProcAddress0(GetModuleHandleA("kernel32.dll"), name);      /* (the set's others are KERNEL32's) */
         if (!r && ((ULONG_PTR)name >> 16) != 0) {      /* REX_TRACE: what a program looked for and did not get */
             char m[MAX_PATH]; DWORD e = GetLastError();
             m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
@@ -1014,6 +1032,35 @@ static int reg_str(HKEY root, const char *key, const char *val, char *out)
     if (ok) out[MAX_PATH - 1] = 0; else out[0] = 0;
     return ok;
 }
+/* What names one of these variables had to wait for it: a set-up puts GOPATH = "%USERPROFILE%\\go" into the registry (Go 1.27),
+ * and Windows NT 3.x, which has no USERPROFILE, hands it on as it stands ("GOPATH entry is relative"). */
+static void env_resolve(void)
+{
+    static const char *const nm[] = { "%USERPROFILE%", "%APPDATA%", "%LOCALAPPDATA%", "%ALLUSERSPROFILE%", "%PROGRAMDATA%", "%PROGRAMFILES%", "%COMMONPROGRAMFILES%", "%SYSTEMDRIVE%", "%WINDIR%" };
+    HMODULE k32 = GetModuleHandleA("KERNEL32.DLL"); LPSTR (WINAPI *get)(void) = (LPSTR (WINAPI *)(void))GetProcAddress(k32, "GetEnvironmentStrings");     /* (NT 3.1 has this one alone) */
+    BOOL (WINAPI *fr)(LPSTR) = (BOOL (WINAPI *)(LPSTR))GetProcAddress(k32, "FreeEnvironmentStringsA"); LPSTR all = get ? get() : NULL; const char *e; char *b = (char *)HeapAlloc(GetProcessHeap(), 0, 40 * 64 + 3 * 8192), *v, *x; int n = 0, i, k, j;
+    if (!all || !b) { if (b) HeapFree(GetProcessHeap(), 0, b); return; }
+    v = b + 40 * 64; x = v + 8192;
+    for (e = all; *e && n < 40; e += lstrlenA(e) + 1) {          /* first the names: setting one may move the block */
+        for (k = 1; e[k] && e[k] != '='; k++) ;
+        if (*e == '=' || !e[k] || k >= 64) continue;
+        for (i = k + 1; e[i]; i++) {
+            if (e[i] != '%') continue;
+            for (j = 0; j < (int)(sizeof nm / sizeof nm[0]); j++) if (!rexl_strnicmp(e + i, nm[j], lstrlenA(nm[j]))) break;
+            if (j < (int)(sizeof nm / sizeof nm[0])) break;
+        }
+        if (!e[i]) continue;
+        for (j = 0; j < k; j++) b[n * 64 + j] = e[j];
+        b[n++ * 64 + k] = 0;
+    }
+    if (fr) fr(all);
+    for (i = 0; i < n; i++) {
+        DWORD c = GetEnvironmentVariableA(b + i * 64, v, 8192);
+        if (!c || c >= 8192 || !(c = ExpandEnvironmentStringsA(v, x, 2 * 8192)) || c > 2 * 8192) continue;
+        SetEnvironmentVariableA(b + i * 64, x);
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+}
 static void later_env(void)
 {
     static const char CV[] = "Software\\Microsoft\\Windows\\CurrentVersion";
@@ -1061,6 +1108,7 @@ static void later_env(void)
     GetSystemInfo(&si);
     wsprintfA(v, "%lu", si.dwNumberOfProcessors); env_def("NUMBER_OF_PROCESSORS", v, 0);
     env_def("PROCESSOR_ARCHITECTURE", "x86", 0);
+    env_resolve();
 }
 
 /* ---- NT-layout PEB for Windows 9x --------------------------------------
@@ -2646,12 +2694,17 @@ static int front_first(FRONT1 *f)
     typedef BOOL (WINAPI *SFW)(HWND);
     DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    DWORD pause = 200, t, e;                   /* less and less often: a twentieth of the time waited, ten times what a look takes, 3 seconds at most.
+        * Every child of a program is waited for like this, also the many that never have a window: on NT 3.51 two thirds of all calls
+        * to the window manager were these looks, five a second for each process of Chrome 159, and its threads for the network came
+        * too late for the server's patience (measured) */
     f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
-        if (!f->proc) Sleep(200);
-        else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
-        EnumWindows(front_enum1, (LPARAM)f);
+        if (!f->proc) Sleep(pause);
+        else if (WaitForSingleObject(f->proc, pause) == WAIT_OBJECT_0) break;
+        t = GetTickCount(); EnumWindows(front_enum1, (LPARAM)f); t = (GetTickCount() - t) * 10; e = (GetTickCount() - t0) / 20;
+        pause = e > t ? e : t; if (pause < 200) pause = 200; if (pause > 3000) pause = 3000;
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
@@ -4262,10 +4315,14 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
        * RoGetParameterizedTypeInstanceIID") */
       if (g_spoof_on && g_os.plat == 2 && (g_os.major < 6 || (g_os.major == 6 && g_os.minor < 2)) && (ll_same(base, "combase.dll") || !rexl_strnicmp(base, "api-ms-win-core-winrt-", 22))) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
-          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
+          /* loaded like any other, also when it is there already: the use counts, for the caller may free it.  (Chrome 159 on NT 3.51:
+           * CommandLineToArgvW through "api-ms-win-downlevel-shell32-l1-1-0"; SHELL32 was there for VERSION.DLL alone, got no second
+           * use, went with Chrome's FreeLibrary, and the next question for a file's version called what had gone.) */
+          if (h && h[0] != 'K') { HMODULE u = rexc_LoadLibraryA(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
+      if (synch_set(base)) return synch_mod(1);
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
         sl = GetSystemDirectoryA(sys, sizeof sys);
@@ -5103,6 +5160,7 @@ static HMODULE api_set_module(const char *n)
     lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
     if (!b[i]) lstrcpyA(b + i, ".dll");
     if (!rexl_strnicmp(b, "api-ms-win-crt-", 15)) return GetModuleHandleA("ucrtbase.dll");
+    if (synch_set(b)) return synch_mod(0);
     h = rex_set_host(b);
     if (!h) return NULL;
     if (h[0] == 'K' || h[0] == 'k') return GetModuleHandleA("kernel32.dll");

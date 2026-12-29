@@ -102,9 +102,12 @@ end:
     if (d) IDispatch_Release(d); if (s) ISequentialStream_Release(s); if (p) IPersist_Release(p); if (u) IUnknown_Release(u); if (f) IClassFactory_Release(f);
     CoUninitialize(); fprintf(o, "  %lu ms\n", GetTickCount() - t);
 }
+#ifdef FORCE            /* a function of Windows 8 that REXSHIM does not have: RetroExtender's OLE32 on every system that has CoGetCallContext itself */
+#define CoGetCallContext CoCreateInstanceFromApp
+#endif
 int main(int argc, char **argv)
 {
-    char me[MAX_PATH], cl[2 * MAX_PATH + 8]; STARTUPINFOA si; PROCESS_INFORMATION pi; HANDLE e, w[2]; DWORD v = GetVersion(), r, x = 0; HRESULT (WINAPI *volatile keep)(REFIID, void **) = CoGetCallContext; (void)keep;
+    char me[MAX_PATH], cl[2 * MAX_PATH + 8]; STARTUPINFOA si; PROCESS_INFORMATION pi; HANDLE e, w[2]; DWORD v = GetVersion(), r, x = 0; void *volatile keep = (void *)CoGetCallContext; (void)keep;
     if (argc > 1 && !strcmp(argv[1], "/S")) { list = argc > 2 ? argv[2] : NULL; return server(); }
     o = argc > 1 ? (fclose(fopen(argv[1], "w")), fopen(argv[1], "a")) : stdout; if (!o) return 99;
     fprintf(o, "Windows %d.%d\n", LOBYTE(LOWORD(v)), HIBYTE(LOWORD(v)));
@@ -113,5 +116,7 @@ int main(int argc, char **argv)
     w[0] = e; w[1] = pi.hProcess; r = WaitForMultipleObjects(2, w, FALSE, 300000);
     if (r != WAIT_OBJECT_0) { GetExitCodeProcess(pi.hProcess, &x); fprintf(o, "the second program offers no class: wait %lu, its code %lu\n", r, x); bad++; }
     else { fill(); lib(me); client("from an apartment of many threads", COINIT_MULTITHREADED); client("from an apartment of one thread", COINIT_APARTMENTTHREADED); unlib(); }
-    fprintf(o, "%d wrong\n", bad); fclose(o); TerminateProcess(pi.hProcess, 0); return bad;
+    fprintf(o, "%d wrong\n", bad); fclose(o); PostThreadMessageA(pi.dwThreadId, WM_QUIT, 0, 0);          /* (it takes its class back; killed, its entry stays for a while) */
+    if (WaitForSingleObject(pi.hProcess, 20000)) TerminateProcess(pi.hProcess, 0);
+    return bad;
 }

@@ -1870,6 +1870,44 @@ PDEVICE_OBJECT NTAPI rk_impl_IoGetDeviceAttachmentBaseRef(PDEVICE_OBJECT d)
     s_ObReferenceObjectByPointer(d, 0, NULL, KernelMode);
     return d;
 }
+/* the device a filter device lies on, referenced; NULL for the lowest one.  No downward link there either: the
+ * device whose AttachedDevice this one is, among the devices of all drivers and file systems. */
+PDEVICE_OBJECT NTAPI rk_impl_IoGetLowerDeviceObject(PDEVICE_OBJECT x)
+{
+    static WCHAR dn[2][12] = { L"\\Driver", L"\\FileSystem" };
+    t_MmIsAddressValid ok = (t_MmIsAddressValid)s_host("MmIsAddressValid"); t_ZwOpenDir od = (t_ZwOpenDir)rk_find("ZwOpenDirectoryObject");
+    t_ObRefByHandle rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle"); t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
+    UNICODE_STRING dir; OBJECT_ATTRIBUTES oa; HANDLE h; PVOID d; PDEVICE_OBJECT v, f = NULL; DENT *e; ULONG b, i, k, n;
+    if (!x || !ok || !od || !rb || !cl || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return NULL;
+    for (k = 0; k < 2 && !f; k++) {
+        for (n = 0; dn[k][n]; n++) ;
+        dir.Buffer = dn[k]; dir.Length = dir.MaximumLength = (USHORT)(n * 2);
+        InitializeObjectAttributes(&oa, &dir, OBJ_CASE_INSENSITIVE, NULL, NULL);
+        if (!NT_SUCCESS(od(&h, 1 /* DIRECTORY_QUERY */, &oa))) continue;
+        n = NT_SUCCESS(rb(h, 0, NULL, KernelMode, &d, NULL)); cl(h); if (!n) continue;
+        for (b = 0; b < 37 && !f; b++) {
+            if (!ok((DENT **)d + b)) break;
+            for (e = ((DENT **)d)[b], i = 0; e && i < 4096 && !f; e = e->next, i++) {
+                PDRIVER_OBJECT o;
+                if ((ULONG_PTR)e < 0x80000000UL || !ok(e) || !ok(&e->obj)) break;
+                o = (PDRIVER_OBJECT)e->obj;
+                if ((ULONG_PTR)o < 0x80000000UL || !ok(o) || o->Type != 4 /* IO_TYPE_DRIVER */) continue;
+                for (v = o->DeviceObject, n = 0; v && n < 4096 && ok(v) && v->Type == 3 /* IO_TYPE_DEVICE */; v = v->NextDevice, n++)
+                    if (v != x && v->AttachedDevice == x) { f = v; break; }
+            }
+        }
+        if (f && !NT_SUCCESS(s_ObReferenceObjectByPointer(f, 0, NULL, KernelMode))) f = NULL;
+        s_ObDereferenceObject(d);
+    }
+    return f;
+}
+/* The start picture of Windows 2000 and later.  These systems have none: the answers are the ones Windows gives when the
+ * screen is not the start picture's - nothing is drawn, FALSE. */
+BOOLEAN NTAPI rk_impl_InbvResetDisplay(VOID) { return FALSE; }
+BOOLEAN NTAPI rk_impl_InbvDisplayString(PUCHAR t) { (void)t; return FALSE; }
+VOID NTAPI rk_impl_InbvSetScrollRegion(ULONG l, ULONG t, ULONG w, ULONG h) { (void)l; (void)t; (void)w; (void)h; }
+VOID NTAPI rk_impl_InbvSetTextColor(ULONG c) { (void)c; }
+VOID NTAPI rk_impl_InbvSolidColorFill(ULONG l, ULONG t, ULONG w, ULONG h, ULONG c) { (void)l; (void)t; (void)w; (void)h; (void)c; }
 /* Plug and Play device properties: NT 3.x has no physical device objects,
  * and Windows answers this for a device that is not one */
 NTSTATUS NTAPI rk_impl_IoGetDeviceProperty(PDEVICE_OBJECT d, ULONG prop, ULONG len, PVOID buf, PULONG ret)
@@ -1944,6 +1982,7 @@ const RX_IMPL rkx_impl[] = {
     I(RtlxUnicodeStringToOemSize), I(RtlRandomEx), I(RtlCaptureStackBackTrace), I(RtlWalkFrameChain),
     I(KeRegisterBugCheckCallback), I(KeDeregisterBugCheckCallback), I(RexKDriverEntry),
     I(PsSetCreateProcessNotifyRoutine), I(IoEnumerateDeviceObjectList), I(IoGetDeviceAttachmentBaseRef), I(IoGetDeviceProperty),
+    I(IoGetLowerDeviceObject), I(InbvResetDisplay), I(InbvDisplayString), I(InbvSetScrollRegion), I(InbvSetTextColor), I(InbvSolidColorFill),
     { NULL, NULL }
 };
 static PVOID own_impl(const char *n) { int i; for (i = 0; rkx_impl[i].n; i++) if (!rk_strcmp97(n, rkx_impl[i].n)) return rkx_impl[i].f; return NULL; }
