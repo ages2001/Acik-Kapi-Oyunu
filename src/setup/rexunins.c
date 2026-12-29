@@ -134,6 +134,56 @@ static void drop_copies(const char *dir, int own)
     if (!RemoveDirectoryA(dir) && !own && GetFileAttributesA(dir) != 0xFFFFFFFFUL) MoveFileExA(dir, NULL, 4);
 }
 
+/* a driver's file: now, or when Windows starts again (it is in memory until then) */
+static void drop_driver(const char *n)
+{
+    typedef BOOL (WINAPI *MX)(LPCSTR, LPCSTR, DWORD); MX mx = (MX)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExA"); char p[MAX_PATH];
+    if (GetVersion() & 0x80000000UL) return;
+    GetSystemDirectoryA(p, MAX_PATH - 40); lstrcatA(p, "\\drivers\\"); lstrcatA(p, n);
+    if (GetFileAttributesA(p) == 0xFFFFFFFFUL) return;
+    if (!DeleteFileA(p) && mx) mx(p, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+}
+static int needs_rexk(const char *path)
+{
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); DWORD n = 0, k; int r = 0; char *b;
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    k = GetFileSize(h, NULL);
+    if (k < 0x800000UL && (b = (char *)malloc(k + 1)) != NULL) { if (ReadFile(h, b, k, &n, NULL)) for (k = 0; !r && k + 8 <= n; k++) if (b[k] == 'R' && !memcmp(b + k, "REXK.SYS", 8)) r = 1; free(b); }
+    CloseHandle(h);
+    return r;
+}
+/* REXK.SYS, the functions of later systems for drivers (REXLDR copied it to Windows' drivers).  A driver prepared by RetroExtender
+ * that Windows starts by itself (ImDisk) does not load without it: then it stays, and the user hears why. */
+static void kernel_layer(int silent)
+{
+    typedef SC_HANDLE (WINAPI *OM)(LPCSTR, LPCSTR, DWORD); typedef SC_HANDLE (WINAPI *OS)(SC_HANDLE, LPCSTR, DWORD); typedef BOOL (WINAPI *DS)(SC_HANDLE); typedef BOOL (WINAPI *CS)(SC_HANDLE, DWORD, LPSERVICE_STATUS);
+    HMODULE a = LoadLibraryA("ADVAPI32.DLL"); OM om = (OM)GetProcAddress(a, "OpenSCManagerA"); OS os = (OS)GetProcAddress(a, "OpenServiceA"); DS ds = (DS)GetProcAddress(a, "DeleteService"), cl = (DS)GetProcAddress(a, "CloseServiceHandle"); CS cs = (CS)GetProcAddress(a, "ControlService");
+    static const char base[] = "SYSTEM\\CurrentControlSet\\Services"; HKEY k, v; char n[128], p[MAX_PATH], f[MAX_PATH], who[300]; DWORD i, cb, ty, st; SC_HANDLE m, s; SERVICE_STATUS ss;
+    if ((GetVersion() & 0x80000000UL) || !om || !os || !ds || !cl || !cs) return;
+    who[0] = 0;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, base, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+        for (i = 0; RegEnumKeyA(k, i, n, sizeof n) == ERROR_SUCCESS; i++) {
+            if (!lstrcmpiA(n, "RexK") || RegOpenKeyExA(k, n, 0, KEY_READ, &v) != ERROR_SUCCESS) continue;
+            st = 9; cb = sizeof st; if (RegQueryValueExA(v, "Start", NULL, &ty, (BYTE *)&st, &cb) != ERROR_SUCCESS) st = 9;
+            p[0] = 0; cb = sizeof p; if (RegQueryValueExA(v, "ImagePath", NULL, &ty, (BYTE *)p, &cb) != ERROR_SUCCESS) wsprintfA(p, "%s.SYS", n);
+            RegCloseKey(v);
+            if (st > 2) continue;
+            GetSystemDirectoryA(f, MAX_PATH - 60); lstrcatA(f, "\\drivers\\"); lstrcatA(f, rex_basename(p));
+            if (needs_rexk(f) && lstrlenA(who) < 200) { if (who[0]) lstrcatA(who, ", "); lstrcatA(who, n); }
+        }
+        RegCloseKey(k);
+    }
+    if (who[0]) {
+        char q[700];
+        wsprintfA(q, "These drivers of other programs start with Windows and need RetroExtender's REXK.SYS:\n\n    %s\n\nIt stays in Windows' folder of drivers. Remove those programs first, or delete it when they are gone.", who);
+        if (!silent) MessageBoxA(wiz.w, q, REX_NAME " - Uninstall", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if ((m = om(NULL, NULL, SC_MANAGER_ALL_ACCESS)) == NULL) return;
+    if ((s = os(m, "RexK", SERVICE_ALL_ACCESS)) != NULL) { cs(s, SERVICE_CONTROL_STOP, &ss); ds(s); cl(s); }
+    cl(m); drop_driver("REXK.SYS");
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 {
     char logpath[MAX_PATH], self[MAX_PATH]; int simd = 0;
@@ -213,6 +263,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                         REX_NAME " - Uninstall", MB_YESNO | MB_ICONQUESTION) == IDYES) {
             wsprintfA(cl, "\"%s\" /remove /silent", x); ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
             if (CreateProcessA(x, cl, NULL, NULL, FALSE, 0, NULL, d, &si, &pi)) { WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+            if (!rc) drop_driver("WINSIMD.SYS");
             if (!rc && RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs", 0, KEY_WRITE, &k) == ERROR_SUCCESS) { RegDeleteValueA(k, "winsimd"); RegCloseKey(k); RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\Packs"); }
         }
     }
@@ -345,6 +396,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         rex_path_join(d, "CD", s2, MAX_PATH); drop_copies(s2, 1);
         rex_path_join(d, "REXPREP.TXT", s2, MAX_PATH); DeleteFileA(s2);
     }
+
+    for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) { kernel_layer(silent); break; }
 
     DeleteFileA(logpath);                                  /* (this program's own list) */
     /* directories: try now; schedule leftover (incl. this exe) for reboot */

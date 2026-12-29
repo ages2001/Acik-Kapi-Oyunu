@@ -548,6 +548,41 @@ static void was_put(const char *id, char *d)
     }
     SetErrorMode(em); d[0] = 0;
 }
+/* An uninstaller leaves what was in use to the next start of Windows.  Installed again before that start, the new files had gone
+ * with it: such notes about this folder, and about the drivers Setup and REXLDR put into Windows' folder, are taken away. */
+static int pend_ours(const WCHAR *w, const char *dir)
+{
+    char a[MAX_PATH * 2]; const char *p; int l = lstrlenA(dir);
+    if (!WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL)) return 0;
+    for (p = a; *p && p[1] != ':'; p++) ;                             /* (\DosDevices\C:\.. on NT 3.x, \??\C:\.. later) */
+    if (*p && !rexl_strnicmp(p, dir, l) && (!p[l] || p[l] == '\\')) return 1;
+    for (p = a + lstrlenA(a); p > a && p[-1] != '\\'; p--) ;
+    return !lstrcmpiA(p, "REXK.SYS") || !lstrcmpiA(p, "WINSIMD.SYS");
+}
+static void keep_pending(const char *instdir)
+{
+    static const WCHAR val[] = { 'P','e','n','d','i','n','g','F','i','l','e','R','e','n','a','m','e','O','p','e','r','a','t','i','o','n','s',0 };
+    HKEY k; DWORD ty = 0, cb = 0; WCHAR *b, *o; DWORD n, i, j, c, at = 0; int cut = 0; char full[MAX_PATH], *fp;
+    if ((GetVersion() & 0x80000000UL) || !GetFullPathNameA(instdir, MAX_PATH, full, &fp)) return;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) return;
+    if (RegQueryValueExW(k, val, NULL, &ty, NULL, &cb) == ERROR_SUCCESS && ty == REG_MULTI_SZ && cb > 4 && (b = (WCHAR *)malloc(cb * 2 + 8)) != NULL) {
+        o = b + cb / 2 + 2; memset(b, 0, cb * 2 + 8);
+        if (RegQueryValueExW(k, val, NULL, &ty, (BYTE *)b, &cb) == ERROR_SUCCESS) {
+            n = cb / 2;
+            for (i = 0; i < n && b[i]; i = c) {                          /* pairs: the file, and its new name or nothing */
+                for (j = i; j < n && b[j]; j++) ;
+                for (c = j + 1; c < n && b[c]; c++) ;
+                c++;
+                if (!b[j + 1] && pend_ours(b + i, full)) { cut = 1; continue; }
+                if (c > n) c = n;
+                memcpy(o + at, b + i, (c - i) * 2); at += c - i;
+            }
+            if (cut) { if (at) { o[at++] = 0; RegSetValueExW(k, val, 0, REG_MULTI_SZ, (BYTE *)o, at * 2); } else RegDeleteValueW(k, val); }
+        }
+        free(b);
+    }
+    RegCloseKey(k);
+}
 static void setup_mark(const char *instdir, int on)
 {
     char p[MAX_PATH]; HANDLE h; DWORD n;
@@ -1557,6 +1592,7 @@ again:
     logline("NAME", name);
     logline("APPID", appId);
     logline("DIR", instdir);     /* first: the reversed walk removes it last */
+    keep_pending(instdir);
     { HKEY k; if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, FOLDERS, 0, NULL, 0, KEY_WRITE, NULL, &k, NULL) == ERROR_SUCCESS) { RegSetValueExA(k, appId, 0, REG_SZ, (const BYTE *)instdir, lstrlenA(instdir) + 1); RegCloseKey(k); } }
 
     if (rex_ini_get_bool(pkg, "Package", "Prepare", 0)) setup_mark(instdir, 1);      /* (until all files are there) */
