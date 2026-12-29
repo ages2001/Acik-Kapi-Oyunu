@@ -218,3 +218,4 @@ alphacut user32.lib gdi32.lib
 dbcptest
 selptr user32.lib
 ilgrow user32.lib gdi32.lib
+pmlong user32.lib ole32.lib uuid.lib
