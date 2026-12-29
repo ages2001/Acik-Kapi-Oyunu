@@ -5,6 +5,7 @@
  * OSFPROT OUT.TXT [name of a driver of Windows, else the first of a list that is there]
  * Three files are tried: one without a version (another maker's), Windows' own said to be of version 6.9, Windows' own with something
  * behind it (a repair: may come in).  A driver of a program's own is replaced as ever.  What was changed is put back at once.
+ * OSFPROT OUT.TXT NAME PEND, and after a restart OSFPROT OUT.TXT NAME SUM: does the system do what was left for the next start?
  * "kept" or "replaced" is what the file says; "Windows put it back" is Windows File Protection (2000 and later), waited for 12 s.
  */
 #include <windows.h>
@@ -40,6 +41,16 @@ static void pend(char *out)            /* is anything of ours to be done at the 
         HKEY k; static WCHAR v[4096]; DWORD c = sizeof v, t, i; WCHAR n[64]; int hit = 0;
         if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", 0, KEY_ALL_ACCESS, &k)) return;
         MultiByteToWideChar(CP_ACP, 0, NAME, -1, n, 64);
+        {   HKEY f; WCHAR m[600]; DWORD cm = 600, cv = sizeof v, j;             /* NT 3.1: a key of its own, a value for each */
+            if (!RegOpenKeyExA(k, "FileRenameOperations", 0, KEY_ALL_ACCESS, &f)) {
+                while (!RegEnumValueW(f, 0, m, &cm, NULL, &t, (BYTE *)v, &cv)) {
+                    for (j = 0; j + lstrlenW(n) < cv / 2; j++) { WCHAR z = v[j + lstrlenW(n)]; v[j + lstrlenW(n)] = 0; if (!lstrcmpiW(v + j, n)) lstrcpyA(out, "FileRenameOperations names it"); v[j + lstrlenW(n)] = z; }
+                    { int a = lstrlenW(m), b = lstrlenW(n); if (a >= b && !lstrcmpiW(m + a - b, n)) lstrcpyA(out, "FileRenameOperations names it"); }
+                    if (RegDeleteValueW(f, m)) break; cm = 600; cv = sizeof v;
+                }
+                RegCloseKey(f);
+            }
+        }
         if (!RegQueryValueExW(k, L"PendingFileRenameOperations", NULL, &t, (BYTE *)v, &c)) {
             c /= 2; for (i = 0; i + lstrlenW(n) < c; i++) { WCHAR z = v[i + lstrlenW(n)]; v[i + lstrlenW(n)] = 0; if (!lstrcmpiW(v + i, n)) hit = 1; v[i + lstrlenW(n)] = z; }
             if (hit) lstrcpyA(out, "PendingFileRenameOperations names it"); RegDeleteValueW(k, L"PendingFileRenameOperations");
@@ -116,9 +127,12 @@ int main(int c, char **v)
     MultiByteToWideChar(CP_ACP, 0, T, -1, TW, MAX_PATH); MultiByteToWideChar(CP_ACP, 0, S, -1, SW, MAX_PATH); MultiByteToWideChar(CP_ACP, 0, OLD, -1, OW, MAX_PATH);
     org = load(T, &norg); if (!org || !norg) { fprintf(o, "%s: not to be read\n", T); return 2; }
     fprintf(o, "Windows %d.%02d%s, %s, %lu bytes, sum %08lx\n", LOBYTE(LOWORD(ver)), HIBYTE(LOWORD(ver)), nine ? " (9x)" : "", T, norg, sum(org, norg));
+    /* OSFPROT OUT.TXT NAME PEND: a foreign file is to come at the next start, no more; OSFPROT OUT.TXT NAME SUM: which one is there? */
+    if (c > 3 && !lstrcmpiA(v[3], "SUM")) { fprintf(o, "%s\n", norg == 5000 ? "the foreign one" : "not the foreign one"); fclose(o); return norg == 5000; }
     nfor[0] = 5000; for_[0] = (BYTE *)malloc(5064); for (i = 0; i < 5000; i++) for_[0][i] = (BYTE)(i * 7 + (i >> 8)); memcpy(for_[0], "MZ", 2);
     nfor[1] = norg; for_[1] = (BYTE *)malloc(norg + 64); memcpy(for_[1], org, norg); w = 0;
     for (i = 0; i + 60 < norg; i++) if (*(DWORD *)(org + i) == 0xFEEF04BDUL) { *(DWORD *)(for_[1] + i + 8) = 0x00060009UL; *(DWORD *)(for_[1] + i + 16) = 0x00060009UL; w = 1; }
+    if (c > 3 && !lstrcmpiA(v[3], "PEND")) { P3W f = (P3W)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "MoveFileExW"); store(S, for_[0], nfor[0]); w = f ? f(SW, TW, 5) : 0; fprintf(o, "to come at the next start: %d (error %lu)\n", w, GetLastError()); fclose(o); return 0; }
     if (!w) fprintf(o, "  (it has no version block)\n");
     nfor[2] = norg + 32; for_[2] = (BYTE *)malloc(norg + 96); memcpy(for_[2], org, norg); memcpy(for_[2] + norg, "repaired, repaired, repaired ....", 32);
     { char p[80]; pend(p); }
