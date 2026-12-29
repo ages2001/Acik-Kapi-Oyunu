@@ -1,6 +1,6 @@
 RetroExtender (REX) 1.0 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-29, 18:20.  1.0 is not released yet; this is the state
+State of: 2026-12-29, 22:00.  1.0 is not released yet; this is the state
 of the work.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
@@ -47,19 +47,27 @@ Windows 95, 98
     report: "exception 406D1388H in module MOZJS.DLL").
   * Firefox 13 with its texts.
 Windows 2000, XP
-  * Firefox 162 x64 on 2000 with four processes, a local page, its sandbox off.
-    (With its sandbox on it shows HTTPS pages in our work tree; that is NOT
-    in this package yet.)
+  * Firefox 162 x64 on 2000 without a service pack and with SP4: five
+    processes, its sandbox on, a page over HTTPS.  It needs about 640 MB of
+    memory (RAM and paging file together) with one tab.  What REX64 enforces
+    itself does not hold against somebody who has taken over a process
+    completely; what the kernel enforces does (docs/REX64.md, "Sandbox").
+    The fault of the package of 29 December, 18:18 (REX64W.EXE ended at once
+    on SP4 and on XP) is repaired.
   * Firefox 115.47 ESR on 2000 with Mozilla's own set-up, sandbox off: a page
     over HTTPS, Settings, Add-ons, new tabs. Before, "Your tab just crashed"
     when a new process of it took longer than ten seconds to start (probably
     a tester's "cannot load URLs and Settings").
-  * Office 2007 on 2000 SP4: set up, Word started and typed in, in our work
-    tree; NOT in this package yet.
+  * Office 2007 Enterprise on 2000 SP4: set up, Word from its icon, removal;
+    Excel and PowerPoint with an earlier build.  208 fonts and some libraries
+    stay, as Office's own packages want it.
+  * Firefox 153.9 ESR (32-bit) on 2000 SP4: set-up, welcome page, Settings.  A
+    page over HTTPS did not load yet.
   * Java 8 (8u513) with its set-up on 2000, also its removal.
   * Steam's client on XP: set-up, update, start; not its login page.
   * GoldWave 5.70 on 2000.
-  * Firefox 115.47 ESR on XP: set-up, window, About box.  Pages: not seen.
+  * Firefox 115.47 ESR on XP SP3: a page over HTTPS, Settings, a new tab; on
+    NT 4.0 SP1 Settings, a local page, a new tab (no network there).
 x64 programs on 32-bit Windows (REX64; docs/REX64.md has the tables)
   * Run directly by an x64 processor: 7-Zip and Notepad++ with About boxes on
     NT 3.1 (one and two processors, also with four: a test program) and XP
@@ -93,9 +101,12 @@ Everywhere
     theme. Calculator of Windows 11 (11.2607): Standard (a calculation, the
     history), Scientific, menu, settings, both themes. Notepad asks whether
     to save, with all three buttons. Clock of Windows 11 (11.2610): its pages
-    Focus, Timer, Alarm, Stopwatch and World clock open; faults: see C.
-    Direct2D 1.1 (device context), own test 20 of 20. Chrome 159: installed
-    (see "Known faults"), a page over HTTPS. .NET 10.0.16 and
+    Focus, Timer, Alarm, Stopwatch (running, with laps) and World clock open;
+    faults: see C.  Direct2D 1.1 (device context) with 57 effects, command
+    lists and image brushes; own tests 20 of 20 and 16 of 16 (not every effect
+    is in them).  Chrome 159: installed (see "Known faults"), a page over
+    HTTPS; films (VP9, H.264, AV1) and MP3 with sound, not smooth in our test
+    machine, its sandbox off. .NET 10.0.16 and
     RetroBar 1.21.32 (a taskbar; its Start button has no menu to open).
   * 98: x64 programs (7-Zip File Manager, Notepad++) by the interpreter, set
     up by Setup; a first driver for the processor's own x64 mode there is
@@ -241,18 +252,25 @@ C. KNOWN FAULTS
     while a button is held, as in all of its programs; pop-up menus follow it.
   * NT 3.1, AOMEI Partition Assistant's NTFS to FAT32 converter: DO NOT USE
     IT ON REAL DATA. It said "completed successfully", the volume was empty.
-    Its writes all arrive; the old NTFS format 1.1 of NT 3.1 is suspected.
+    The converter itself loses all files of a volume that NT 3.1 made (NTFS
+    1.1), on Windows XP as well, also after XP has upgraded the volume; a
+    volume made by XP came out right.  RetroExtender asks now, with No as the
+    default, before a program writes to such a volume (seen on NT 3.1 and XP).
+    We found no free tool that does it; one of our own is being written.
   * NT 3.1, AOMEI Partition Assistant itself: DO NOT OPEN IT ON A MACHINE
-    WHOSE DATA YOU NEED. While it ran, the disk stood still twice in our
-    tests, and after switching off a folder of C: was damaged. Cause open.
-  * NT 3.1, Clock of Windows 11: the digits of the timers and of the
-    stopwatch and the list of World clock are missing; two texts of the
-    Focus page lie on each other.
+    WHOSE DATA YOU NEED. The standstill of the disk is repaired (20 of 20
+    rounds went through).  Whether the damaged folder of C: after one of them
+    came from it is not proven.
+  * NT 3.1, Clock of Windows 11: the play button of a timer takes no click;
+    two texts of the Focus page lie on each other; no alarms or timers when
+    the program is closed.
   * NT 3.1, Chrome 159: its set-up takes longer than the updater's limit of
     15 minutes in our test machine (error 0x80040904), the rest goes on and
-    ends well; a page can stay white for minutes while Chrome is in front;
-    Enter in the address bar opens nothing, a click on the suggestion does.
-  * Firefox 162 x64 on 2000 opens no pages with its sandbox on (see A).
+    ends well; a page can stay white for minutes while Chrome is in front.
+    Its windows stood still for minutes because RetroExtender waited for the
+    lock of the memory at every message; repaired.  Once the browser ended by
+    itself after a film; not seen again.
+  * Firefox 162 x64 on 2000 does not paint again what another window covered.
   * Calculator of Windows 11 on NT 3.1: Graphing shows no graph.
   * CrystalDiskMark on NT 3.1: the frame of its comment field is incomplete.
   * NT 3.1: Inside Out USB 4.10 over 4.06 asks for a restart; no USB keyboard before
@@ -310,6 +328,8 @@ Not seen working yet
   * Office 2010 and the newest Office; download managers (Internet Download
     Manager, Free Download Manager and others); playing media in browsers
     with their sandbox on.
+  * Microsoft's own DWriteCore as a choice instead of RetroExtender's
+    DirectWrite.
   * The Explorers of Windows 98, 2000, XP, Vista, 7, 8.x, 10 and 11 as shell
     of older systems, with their themes.
   * .NET 4.8 on systems other than NT 3.1; lists with groups of the newest
