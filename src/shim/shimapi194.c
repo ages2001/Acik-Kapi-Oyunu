@@ -142,7 +142,7 @@ REXAPI HANDLE WINAPI rex_CreateNamedPipeW(LPCWSTR name, DWORD om, DWORD pm, DWOR
     e = GetLastError();
     free194(&t);
     if (h != INVALID_HANDLE_VALUE && v < 5 && (om & FIRST194) && GetNamedPipeHandleStateA(h, NULL, &n, NULL, NULL, NULL, 0) && n > 1) { CloseHandle(h); h = INVALID_HANDLE_VALUE; e = ERROR_ACCESS_DENIED; }
-    if (h == INVALID_HANDLE_VALUE) rexsh_trace("CreateNamedPipe failed", "", e, om); else rexsh_pipe66_made(h, name, om);
+    if (h == INVALID_HANDLE_VALUE) rexsh_trace("CreateNamedPipe failed", "", e, om); else { char t[MAX_PATH]; rexsh_pipe66_made(h, name, om); if (!WideCharToMultiByte(CP_ACP, 0, name, -1, t, MAX_PATH, NULL, NULL)) t[0] = 0; rexsh_trace("CreateNamedPipe", t, (DWORD)(ULONG_PTR)h, om); }
     SetLastError(e);
     return h;
 }
