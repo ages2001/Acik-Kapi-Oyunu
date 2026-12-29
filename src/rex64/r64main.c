@@ -377,7 +377,7 @@ void __cdecl r64_start(void)
        DLLs ask for comes from REXSHIM / REXUNI where this Windows has it not, or not right */
     /* (REXSHIM first: REXCORE asks for it by its name alone, which Windows finds only when it is loaded already or beside this
        program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
-    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); for (i = 0; i < 6 && !LoadLibraryA(k); i++) { trace("REXSHIM.DLL is not loaded (error %d)", GetLastError()); Sleep(50 << i); } if (i == 6) trace("no REXSHIM.DLL"); }       /* (NT 3.1, about one start of 15 directly after its files were copied: error 998, and the next attempt succeeds; cause not found) */
+    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); for (i = 0; i < 6 && !LoadLibraryA(k); i++) { trace("REXSHIM.DLL is not loaded (error %d)", GetLastError()); r64_fresh(k); Sleep(50 << i); } if (i == 6) trace("no REXSHIM.DLL"); }       /* (NT 3.1, about one start of 15 directly after its files were copied: error 998.  The driver showed what it is: an image made from the disk before the cache was written) */
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
