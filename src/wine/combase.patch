@@ -22,6 +22,24 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
          DeleteCriticalSection(&apt->cs);
  
          free(apt);
+@@ -659,7 +662,7 @@
+     EnterCriticalSection(&apt_cs);
+     LIST_FOR_EACH_ENTRY(apt, &apts, struct apartment, entry)
+     {
+-        if (apt != mta && apt->tid == tid)
++        if (apt != mta && (USHORT)apt->tid == (USHORT)tid)     /* (an IPID has 16 bits of it; the numbers of Windows 9x are larger) */
+         {
+             result = apt;
+             apartment_addref(result);
+@@ -667,7 +670,7 @@
+         }
+     }
+ 
+-    if (!result && mta && mta->tid == tid)
++    if (!result && mta && (USHORT)mta->tid == (USHORT)tid)
+     {
+         result = mta;
+         apartment_addref(result);
 @@ -1112,6 +1115,9 @@
      case DM_EXECUTERPC:
          rpc_execute_call((struct dispatch_params *)lParam);
@@ -186,7 +204,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      free(tlsdata);
      NtCurrentTeb()->ReservedForOle = NULL;
-@@ -571,6 +450,23 @@
+@@ -571,6 +450,43 @@
  
  static IClassFactory global_options_factory = { &global_options_factory_vtbl };
  
@@ -207,10 +225,30 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
 +    return FALSE;
 +}
 +
++/* (RetroExtender) The proxies of IDispatch, ITypeInfo ... and of everything a type library describes, {00020420} to {00020425}, are
++ * OLEAUT32's.  Where the program has RetroExtender's OLEAUT32 beside this OLE32 (RXOLEAUT.DLL: the system has an older one), they come
++ * from there and not from the registered file: the system's OLEAUT32 marshals objects with the system's OLE32, where nobody
++ * called CoInitialize.  Measured on NT 3.51 (tests: comsrv): every call that gives an object back ended with CO_E_NOTINITIALIZED. */
++static BOOL oleaut_class(REFCLSID rclsid, REFIID riid, void **obj, HRESULT *hr)
++{
++    static const CLSID first = {0x00020420, 0, 0, {0xc0, 0, 0, 0, 0, 0, 0, 0x46}};
++    HRESULT (WINAPI *get)(REFCLSID, REFIID, void **);
++    HMODULE module;
++    CLSID clsid = *rclsid;
++
++    if (clsid.Data1 < 0x20420 || clsid.Data1 > 0x20425) return FALSE;
++    clsid.Data1 = first.Data1;
++    if (!IsEqualCLSID(&clsid, &first)) return FALSE;
++    if (!(module = GetModuleHandleA("RXOLEAUT.DLL")) && !(module = LoadLibraryA("RXOLEAUT.DLL"))) return FALSE;
++    if (!(get = (void *)GetProcAddress(module, "DllGetClassObject"))) return FALSE;
++    *hr = get(rclsid, riid, obj);
++    return TRUE;
++}
++
  static HRESULT get_builtin_class_factory(REFCLSID rclsid, REFIID riid, void **obj)
  {
      if (IsEqualCLSID(rclsid, &CLSID_GlobalOptions))
-@@ -1779,10 +1675,13 @@
+@@ -1779,10 +1695,13 @@
          if (IsEqualCLSID(rclsid, &CLSID_InProcFreeMarshaler) ||
                  IsEqualCLSID(rclsid, &CLSID_GlobalOptions) ||
                  (!(clscontext & CLSCTX_APPCONTAINER) && IsEqualCLSID(rclsid, &CLSID_ManualResetEvent)) ||
@@ -224,7 +262,20 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
              if (IsEqualCLSID(rclsid, &CLSID_GlobalOptions))
                  return get_builtin_class_factory(rclsid, riid, obj);
              else
-@@ -2163,6 +2062,19 @@
+@@ -1790,6 +1709,12 @@
+         }
+     }
+ 
++    if ((clscontext & CLSCTX_INPROC_SERVER) && oleaut_class(rclsid, riid, obj, &hr))
++    {
++        apartment_release(apt);
++        return hr;
++    }
++
+     if (clscontext & CLSCTX_INPROC)
+     {
+         ACTCTX_SECTION_KEYED_DATA data;
+@@ -2163,6 +2088,19 @@
                  check_apc = FALSE;
              }
  
@@ -244,7 +295,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
              if (res == WAIT_TIMEOUT)
                  res = MsgWaitForMultipleObjectsEx(handle_count, handles,
                          timeout == INFINITE ? INFINITE : start_time + timeout - now,
-@@ -2377,6 +2289,15 @@
+@@ -2377,6 +2315,15 @@
          return S_OK;
      }
  
@@ -260,7 +311,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      /* Interface\\{string form of riid}\\ProxyStubClsid32 */
      lstrcpyW(path, interfaceW);
      StringFromGUID2(riid, path + ARRAY_SIZE(interfaceW) - 1, CHARS_IN_GUID);
-@@ -2443,8 +2364,36 @@
+@@ -2443,8 +2390,36 @@
      IContextCallback IContextCallback_iface;
      IObjContext IObjContext_iface;
      LONG refcount;
@@ -297,7 +348,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  static inline struct thread_context *impl_from_IComThreadingInfo(IComThreadingInfo *iface)
  {
      return CONTAINING_RECORD(iface, struct thread_context, IComThreadingInfo_iface);
-@@ -2500,15 +2449,25 @@
+@@ -2500,15 +2475,25 @@
  {
      struct thread_context *context = impl_from_IComThreadingInfo(iface);
  
@@ -331,7 +382,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  static HRESULT WINAPI thread_context_info_GetCurrentApartmentType(IComThreadingInfo *iface, APTTYPE *apttype)
-@@ -2591,9 +2550,47 @@
+@@ -2591,9 +2576,47 @@
  static HRESULT WINAPI thread_context_callback_ContextCallback(IContextCallback *iface,
          PFNCONTEXTCALL callback, ComCallData *param, REFIID riid, int method, IUnknown *punk)
  {
@@ -381,7 +432,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  }
  
  static const IContextCallbackVtbl thread_context_callback_vtbl =
-@@ -2709,6 +2706,7 @@
+@@ -2709,6 +2732,7 @@
  HRESULT WINAPI CoGetContextToken(ULONG_PTR *token)
  {
      struct tlsdata *tlsdata;
@@ -389,7 +440,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      HRESULT hr;
  
      TRACE("%p\n", token);
-@@ -2725,13 +2723,22 @@
+@@ -2725,13 +2749,22 @@
      if (!token)
          return E_POINTER;
  
@@ -413,7 +464,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
          context->IComThreadingInfo_iface.lpVtbl = &thread_context_info_vtbl;
          context->IContextCallback_iface.lpVtbl = &thread_context_callback_vtbl;
-@@ -2739,9 +2746,13 @@
+@@ -2739,9 +2772,13 @@
          /* Context token does not take a reference, it's always zero until the
             interface is explicitly requested with CoGetObjectContext(). */
          context->refcount = 0;
@@ -428,7 +479,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      *token = (ULONG_PTR)tlsdata->context_token;
      TRACE("context_token %p\n", tlsdata->context_token);
-@@ -3363,8 +3374,17 @@
+@@ -3363,8 +3400,17 @@
   */
  HRESULT WINAPI CoGetCallerTID(DWORD *tid)
  {
@@ -654,7 +705,16 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
              tlsdata->pending_call_count_client--;
          }
      }
-@@ -1878,11 +1922,15 @@
+@@ -1553,6 +1597,8 @@
+     TRACE("(%p)\n", msg);
+ 
+     message_state = msg->Handle;
++    /* (RetroExtender) a message without a buffer: the type library marshaler of NT 3.51's OLEAUT32 gives one back after a call that failed */
++    if (!message_state) return S_OK;
+     /* restore the binding handle and the real start of data */
+     msg->Handle = message_state->binding_handle;
+     msg->Buffer = (char *)msg->Buffer - message_state->prefix_data_len;
+@@ -1878,11 +1924,15 @@
      GUID old_causality_id;
      struct tlsdata *tlsdata;
      struct apartment *apt;
@@ -670,7 +730,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      /* handle ORPCTHIS and server extensions */
  
-@@ -1986,6 +2034,7 @@
+@@ -1986,6 +2036,7 @@
      msg->BufferLength += message_state->prefix_data_len;
  
  exit:
@@ -678,7 +738,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
      free(message_state);
      if (params->handle) SetEvent(params->handle);
  }
-@@ -2024,6 +2073,8 @@
+@@ -2024,6 +2075,8 @@
      params->hr = S_OK;
      params->handle = NULL;
      params->bypass_rpcrt = FALSE;
@@ -687,7 +747,7 @@ the registry's classes through ADVAPI32; a context for each apartment, with ICon
  
      /* Note: this is the important difference between STAs and MTAs - we
       * always execute RPCs to STAs in the thread that originally created the
-@@ -2035,7 +2086,17 @@
+@@ -2035,7 +2088,17 @@
          TRACE("Calling apartment thread %#lx...\n", apt->tid);
  
          if (PostMessageW(apartment_getwindow(apt), DM_EXECUTERPC, 0, (LPARAM)params))

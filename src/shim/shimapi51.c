@@ -731,7 +731,7 @@ static void prep51(const WCHAR *path)
  * away deletes its .lnk): its Program Manager item goes too.  Measured: ImDisk
  * Toolkit's setup removed MountImg.exe and "Mount Image File.lnk", the item
  * stayed in Program Manager and gave "Cannot find file". */
-void rexsh_link_deleted_w(const WCHAR *file)
+static void link_deleted_here(const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };
     WCHAR d[MAX_PATH], group[MAX_PATH], name[MAX_PATH]; const WCHAR *sub = NULL;
@@ -768,7 +768,7 @@ void rexsh_link_deleted_w(const WCHAR *file)
 }
 /* ... and the folder deleted: its group goes when nothing is left in it (the uninstaller of Inside Out Networks' drivers on NT 3.51 left
  * an empty "Inside Out Networks Utilities").  Items of the user's own keep it. */
-void rexsh_group_deleted_w(const WCHAR *dir)
+static void group_deleted_here(const WCHAR *dir)
 {
     static const int dirs[] = { 0x02, 0x17 };
     WCHAR d[MAX_PATH], group[MAX_PATH]; const WCHAR *sub = NULL; char g[MAX_PATH + 2], tmp[MAX_PATH * 2], c2[MAX_PATH + 32]; int k; PMDDE dd; HWND fg;
@@ -791,7 +791,7 @@ void rexsh_group_deleted_w(const WCHAR *dir)
 #include "../setup/rexicon.h"
 int rexsh_foreign_win(const char *f);                    /* shimapi95.c */
 int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
-static void progman51(L51 *o, const WCHAR *file)
+static void progman51_here(L51 *o, const WCHAR *file)
 {
     static const int dirs[] = { 0x02, 0x17, 0x07, 0x18 };    /* PROGRAMS, COMMON_PROGRAMS, STARTUP, COMMON_STARTUP */
     const WCHAR *sub = NULL; int k, kind = -1, r, ix;
@@ -880,6 +880,43 @@ have_icon:
     back51(fg);
     HeapFree(GetProcessHeap(), 0, v);
 }
+/* A set-up that a service runs (Google Chrome's, by its updater) is in a window station of its own from Windows NT 3.5 on: Program Manager
+ * is not to be seen from there, and the icon was never made ("Program Manager not reached").  A thread goes over to the user's window
+ * station for it and back, as Windows' own samples of services do; that needs the rights of the system's account, which services have.
+ * With nobody logged on there is no Program Manager, and nothing is made. */
+typedef struct { int what; L51 *o; const WCHAR *f; int went; } GO51;
+static void do51(GO51 *g) { if (g->what == 0) progman51_here(g->o, g->f); else if (g->what == 1) link_deleted_here(g->f); else group_deleted_here(g->f); }
+static DWORD WINAPI over51(LPVOID p)
+{
+    typedef HANDLE (WINAPI *OW)(LPCSTR, BOOL, DWORD); typedef HANDLE (WINAPI *OD)(LPCSTR, DWORD, BOOL, DWORD); typedef HANDLE (WINAPI *GP)(void); typedef BOOL (WINAPI *S1)(HANDLE);
+    OW ow = (OW)rexl_proc("USER32.DLL", "OpenWindowStationA"); OD od = (OD)rexl_proc("USER32.DLL", "OpenDesktopA"); GP gp = (GP)rexl_proc("USER32.DLL", "GetProcessWindowStation"); S1 sp = (S1)rexl_proc("USER32.DLL", "SetProcessWindowStation"), st = (S1)rexl_proc("USER32.DLL", "SetThreadDesktop"), cs = (S1)rexl_proc("USER32.DLL", "CloseWindowStation");
+    HANDLE was, sta, dt; GO51 *g = (GO51 *)p;
+    if (!ow || !od || !gp || !sp || !st || !(was = gp()) || !(sta = ow("WinSta0", FALSE, 0x02000000UL /* MAXIMUM_ALLOWED */))) return 0;
+    if (sp(sta)) {
+        dt = od("Default", 0, FALSE, 0x02000000UL);
+        if (dt && st(dt)) { g->went = 1; do51(g); }                       /* (the desktop's handle goes with this program: a thread's own cannot be closed) */
+        else rexsh_trace("shell link: no way to the user's desktop", NULL, GetLastError(), 0);
+        sp(was);
+    }
+    if (cs) cs(sta);
+    return 0;
+}
+static void go51(GO51 *g)
+{
+    typedef HANDLE (WINAPI *GP)(void); typedef BOOL (WINAPI *GU)(HANDLE, int, void *, DWORD, DWORD *); GP gp = (GP)rexl_proc("USER32.DLL", "GetProcessWindowStation"); GU gu = (GU)rexl_proc("USER32.DLL", "GetUserObjectInformationA");
+    char n[80]; DWORD got = 0, id; HANDLE t;
+    n[0] = 0; g->went = 0;
+    if (gp && gu && gu(gp(), 2 /* UOI_NAME */, n, sizeof n, &got) && n[0] && lstrcmpiA(n, "WinSta0")) {
+        t = CreateThread(NULL, 0, over51, g, 0, &id);
+        if (t) { WaitForSingleObject(t, INFINITE); CloseHandle(t); }
+        rexsh_trace(g->went ? "shell link: Program Manager by way of the user's window station" : "shell link: the user's window station is not to be reached from", n, 0, 0);
+        if (g->went) return;
+    }
+    do51(g);
+}
+static void progman51(L51 *o, const WCHAR *file) { GO51 g; g.what = 0; g.o = o; g.f = file; go51(&g); }
+void rexsh_link_deleted_w(const WCHAR *file) { GO51 g; int k = file ? wlen51(file) : 0; if (k < 5 || file[k - 4] != '.' || (file[k - 3] | 32) != 'l' || (file[k - 2] | 32) != 'n' || (file[k - 1] | 32) != 'k') return; g.what = 1; g.o = NULL; g.f = file; go51(&g); }
+void rexsh_group_deleted_w(const WCHAR *dir) { GO51 g; WCHAR d[MAX_PATH]; if (!dir || is9x51() || ((rex_SHGetFolderPathW(NULL, 0x02, NULL, 0, d) != S_OK || !below51(dir, d)) && (rex_SHGetFolderPathW(NULL, 0x17, NULL, 0, d) != S_OK || !below51(dir, d)))) return; g.what = 2; g.o = NULL; g.f = dir; go51(&g); }
 
 /* ---- IPersistFile ---------------------------------------------------------- */
 static HRESULT WINAPI f_class(void *t, GUID *c) { (void)t; if (!c) return E_POINTER; *c = clsid51_link; return S_OK; }

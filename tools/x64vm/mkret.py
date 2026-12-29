@@ -33,4 +33,17 @@ for f in sorted(glob.glob(A + '*.lst')):
 with open(A + 'ret.txt', 'w') as f:
     f.write('; made by tools/x64vm/mkret.py: how a function says that something went wrong where 0 means success (letters: see there)\n')
     for d in o: f.write('[%s]\n' % d + ''.join('%s %s\n' % x for x in sorted(o[d].items())) if d != 'GDIPLUS' else '')
-print({d: len(x) for d, x in o.items()})
+# results that are a number, a handle of a window, a file ...: 32 bits that are no address (r64thk.c must not take them for one: a colour, the time)
+W = set("""BOOL WINBOOL BOOLEAN BYTE UCHAR CHAR WORD USHORT SHORT ATOM DWORD ULONG LONG UINT INT int long short unsigned COLORREF HRESULT NTSTATUS MMRESULT CONFIGRET SECURITY_STATUS RPC_STATUS NET_API_STATUS
+ LSTATUS DNS_STATUS MCIERROR MMVERSION LCID LANGID GEOID HFILE EXECUTION_STATE REGSAM DEVNODE_STATUS u_short u_long LOGICAL WCHAR HWND HDC HMENU HICON HCURSOR HBITMAP HBRUSH HPEN HFONT HRGN HPALETTE HGDIOBJ HENHMETAFILE HMETAFILE HKL HHOOK
+ HACCEL HDWP HWINSTA HDESK HMONITOR HKEY SC_HANDLE SOCKET HCOLORSPACE HWINEVENTHOOK SERVICE_STATUS_HANDLE DPI_AWARENESS DPI_HOSTING_BEHAVIOR UINT32 INT32 ULONG32""".split()) | {'unsigned int', 'unsigned long'}
+num = {}
+for f in sorted(glob.glob(A + '*.lst')):
+    d = os.path.basename(f)[:-4]
+    for l in open(f):
+        l = l.split(';')[0].split()
+        if l and l[-1] != '?' and T.get(l[-2]) in W: num.setdefault(d, []).append(l[-2])
+with open(A + 'num.txt', 'w') as f:
+    f.write('; made by tools/x64vm/mkret.py: functions whose result is a number or a handle, never an address\n')
+    for d in num: f.write('[%s]\n' % d + ''.join(n + '\n' for n in sorted(num[d])))
+print({d: len(x) for d, x in o.items()}, {d: len(x) for d, x in num.items()})

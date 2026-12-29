@@ -1,1 +1,2 @@
 ; D3D9.DLL: all of it is in dll/d3d9.c
+Direct3DCreate9 =REXDX.Direct3DCreate9

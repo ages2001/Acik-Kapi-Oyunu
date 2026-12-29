@@ -239,7 +239,7 @@ void rexsh_front_new(HWND h);
 REXAPI BOOL WINAPI rex_RexCtlFix(HWND h, HINSTANCE hi, const void *title, BOOL wide)
 {
     char c[32];
-    if (!nt3_143()) { if (h) { rexsh_vbutton(h); rexsh_cdbutton(h); rexsh_alignedit(h); } return FALSE; }        /* shimapi337.c, shimapi338.c */
+    if (!nt3_143()) { if (h) { rexsh_textfix(h); rexsh_vbutton(h); rexsh_cdbutton(h); rexsh_alignedit(h); } return FALSE; }        /* shimapi337.c, shimapi338.c */
     if (!h || !GetClassNameA(h, c, sizeof c)) return FALSE;
     rexsh_textfix(h);                                                   /* shimapi187.c: characters the system cannot draw */
     if (!(GetWindowLongA(h, GWL_STYLE) & WS_CHILD)) { rexsh_front_new(h); return FALSE; }       /* (a window with a title bar; shimapi345.c) */

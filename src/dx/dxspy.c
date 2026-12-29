@@ -39,6 +39,9 @@ static BYTE *call(BYTE *c, void *f) { *c++ = 0xE8; *(DWORD *)c = (DWORD)f - (DWO
 void rx_spy(const RXTAB *t)                                          /* t: the tables, the last one with a name only */
 {
     static BYTE *code, *common; static ENT *ent; static int n; BYTE *c; int i; char b[16]; DWORD old;
+#ifdef _WIN64
+    return;                                                         /* (the code made here is 32-bit code) */
+#endif
     if (!rx_tracing) return;
     if (!code) {
         g_left = GetEnvironmentVariableA("REX_DXAPI", b, sizeof b) ? atoi(b) : 0; if (!g_left) return;

@@ -132,6 +132,7 @@ SKIP_TYPES = {"void", "VOID", "ULONGLONG", "LONGLONG", "DWORD64", "ULONG64", "LO
               "float", "LARGE_INTEGER", "ULARGE_INTEGER", "TRACEHANDLE", "__int64", "unsigned __int64",
               "long long", "unsigned long long", "INT64", "UINT64", "FLOAT", "DATE", "CY"}
 TYPED = {
+    "PDH_STATUS": ("DWORD", "0xC0000BD3UL /* PDH_NOT_IMPLEMENTED */", False),      # (not a pointer: NULL would be ERROR_SUCCESS)
     "WINBOOL": ("BOOL", "FALSE", True), "BOOL": ("BOOL", "FALSE", True), "BOOLEAN": ("BOOLEAN", "FALSE", True),
     "HRESULT": ("HRESULT", "(HRESULT)0x80004001L /* E_NOTIMPL */", False),
     "NTSTATUS": ("LONG", "(LONG)0xC0000002L /* STATUS_NOT_IMPLEMENTED */", False),
@@ -180,12 +181,17 @@ ADV_ERR = re.compile(r"^(Reg[A-Z]|(Get|Set)(Named)?SecurityInfo|SetEntriesInAcl|
                      r"(Lsa|Mqi|Cred|Safer)\w*Status)")
 
 
+# libusp10.a says @0 for these: a stub made from that left the caller's stack 8 to 56 bytes off (seen on NT 3.1)
+LIB_WRONG = {"ScriptApplyDigitSubstitution": 12, "ScriptCPtoX": 36, "ScriptGetFontProperties": 12, "ScriptGetLogicalWidths": 28,
+             "ScriptGetProperties": 8, "ScriptTextOut": 56, "ScriptXtoCP": 36}
 def stdcall_sizes(dll):
     lib = os.path.join(MINGWLIB, "lib%s.a" % LIBNAME.get(dll, dll))
     if not os.path.exists(lib):
         return {}
     out = subprocess.run(["i686-w64-mingw32-nm", lib], capture_output=True, text=True).stdout
-    return {m.group(1): int(m.group(2)) for m in re.finditer(r" T _([A-Za-z0-9_]+)@(\d+)", out)}
+    r = {m.group(1): int(m.group(2)) for m in re.finditer(r" T _([A-Za-z0-9_]+)@(\d+)", out)}
+    r.update({k: v for k, v in LIB_WRONG.items() if k in r})
+    return r
 
 
 def prototypes():

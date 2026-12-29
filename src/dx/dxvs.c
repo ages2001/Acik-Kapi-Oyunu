@@ -108,6 +108,7 @@ static void walk(const RXVS *p, const RXSTATE *st)
 /* Everything the FPU does lies in memory at known places: fld, fmul, fadd,
  * fstp with a 32-bit address each.  A result is stored when all of its parts
  * are there, for a source may be the destination. */
+typedef void (__cdecl *VSCODE)(void);
 #if defined(__WATCOMC__) || (defined(__GNUC__) && defined(__i386__))
 typedef struct { BYTE *p, *end; } EM;
 static void e1(EM *e, int b) { if (e->p < e->end) *e->p++ = (BYTE)b; }
@@ -127,7 +128,6 @@ static void dots(EM *e, const VINS *I, int row, int n)
     int c; for (c = 0; c < n; c++) { load(e, &I->s[0], c, 0); arith(e, 1, &I->s[1], c, row); if (c) { e1(e, 0xDE); e1(e, 0xC1); } }
 }
 static void call1(EM *e, const VINS *I) { e1(e, 0x68); e4(e, (DWORD)I); e1(e, 0xB8); e4(e, (DWORD)stepc); e1(e, 0xFF); e1(e, 0xD0); e1(e, 0x83); e1(e, 0xC4); e1(e, 4); }                      /* push I; mov eax, stepc; call eax; add esp, 4 */
-typedef void (__cdecl *VSCODE)(void);
 static void compile(RXVS *p)
 {
     EM e; int i, c, k, n; DWORD room = (DWORD)p->n * 260 + 64;

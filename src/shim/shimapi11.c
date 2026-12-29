@@ -775,17 +775,27 @@ HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWOR
 static int nt5_11(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5; }
 #undef CreateFileW       /* (the system's own here, not rex_CreateFileW: shimhost.h) */
 #undef CreateFileA
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static HANDLE dev11(HANDLE h, LPCWSTR f, LPCSTR fa, DWORD acc)            /* a device's name goes into the trace, with the handle or the refusal */
+{
+    char t[80]; int i; DWORD e;
+    if (f ? f[0] != '\\' || f[1] != '\\' || f[2] != '.' : !fa || fa[0] != '\\' || fa[1] != '\\' || fa[2] != '.') return h;
+    e = GetLastError();
+    for (i = 0; i < 79 && (f ? f[i] : fa[i]); i++) t[i] = (char)(f ? f[i] < 128 ? f[i] : '?' : fa[i]);
+    t[i] = 0; rexsh_trace("device opened", t, (DWORD)(ULONG_PTR)h, acc); SetLastError(e);
+    return h;
+}
 REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR b[MAX_PATH * 2];
     if (ASKS11(acc, disp, fl)) f = exe11(f, b);
-    return nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t);
+    return dev11(nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t), f, NULL, acc);
 }
 REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR w[MAX_PATH], b[MAX_PATH * 2]; const WCHAR *q;
     if (ASKS11(acc, disp, fl) && is_nt11() && f && MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH) && (q = exe11(w, b)) != w) return CreateFileW(q, acc, share, sa, disp, fl, t);
-    return nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t);
+    return dev11(nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t), NULL, f, acc);
 }
 #define CreateFileW rex_CreateFileW
 #define CreateFileA rex_CreateFileA
@@ -1718,7 +1728,13 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
     }
     r = s(e->hwnd, v[0] ? v : NULL, f, p[0] ? p : NULL, d[0] ? d : NULL, e->nShow);
     e->hInstApp = r;
-    return (INT_PTR)r > 32;
+    if ((INT_PTR)r <= 32) {      /* the error number of later systems for each answer of 16 bits (a set-up reported "code 0, NO_ERROR" for a .pdf without a reader) */
+        static const WORD E[33] = { 8, 0, 2, 3, 0, 5, 0, 0, 8, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 1155 /* ERROR_NO_ASSOCIATION */, 1156 /* ERROR_DDE_FAIL */, 1156, 1156, 1155, 1157 /* ERROR_DLL_NOT_FOUND */ };
+        int k = (INT_PTR)r < 0 ? 0 : (int)(INT_PTR)r; if (E[k]) SetLastError(E[k]); else if (!GetLastError()) SetLastError(ERROR_BAD_FORMAT);
+        rexsh_trace("ShellExecuteEx: not opened (answer, error)", f, (DWORD)k, GetLastError());
+        return FALSE;
+    }
+    return TRUE;
 }
 /* SHGetSpecialFolderLocation, SHGetPathFromIDListW, SHGetFileInfoW, SHBrowseForFolderW: shimapi50.c */
 /* SHFileOperationW: shimapi21.c */
@@ -1769,7 +1785,7 @@ REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g)
     if (r) { PVOID il = r(cx, cy, f, n, g); return il || !(f & ~0x8FFUL) ? il : r(cx, cy, f & 0x8FF, n, g); }
     return NULL;
 }
-REXAPI int WINAPI rex_ImageList_AddMasked(PVOID il, HBITMAP b, COLORREF c) { (void)il; (void)b; (void)c; return -1; }
+/* ImageList_AddMasked, ImageList_Add: shimapi104.c */
 REXAPI BOOL WINAPI rex_ImageList_Destroy(PVOID il) { (void)il; return TRUE; }
 
 /* ======================================================================== */

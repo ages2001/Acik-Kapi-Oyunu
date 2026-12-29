@@ -32,6 +32,7 @@
 #include "rexordmap.h"
 #include "rexosver.h"
 #include "rexbat.h"
+#include "rexsep.h"
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
@@ -488,10 +489,27 @@ static GPC *gpc_slot(HMODULE mod, LPCSTR name, int *hit)
     }
     return NULL;                                       /* no room here: asked anew each time */
 }
+/* WaitOnAddress and its two wakers: KERNELBASE's, reached by the API set api-ms-win-core-synch-l1-2-0; KERNEL32 has never
+ * exported them.  VLC 3 asks KERNEL32, takes an answer for Windows 8 and prepares none of what it needs elsewhere: a call to
+ * address 0 in its start (measured on NT 3.1).  So the API set has a handle of its own here - REXSHIM's - and KERNEL32 has
+ * them not. */
+static int synch_set(LPCSTR n)
+{
+    LPCSTR b; if (!n) return 0;
+    for (b = n; *n; n++) if (*n == '\\' || *n == '/' || *n == ':') b = n + 1;
+    return !rexl_strnicmp(b, "api-ms-win-core-synch-l1-2-", 27);
+}
+static int synch_name(LPCSTR n) { return *n == 'W' && (!rexl_ncmp(n, "WaitOnAddress") || !rexl_ncmp(n, "WakeByAddressSingle") || !rexl_ncmp(n, "WakeByAddressAll")); }
+static int g_synch;                                    /* a program has that set's handle */
+static HMODULE synch_mod(int ref) { HMODULE m = GetModuleHandleA("REXSHIM.DLL"); if (ref || !m) m = LoadLibraryA("REXSHIM.DLL"); if (m) g_synch = 1; return m ? m : GetModuleHandleA("kernel32.dll"); }
 static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
 {
     GPC *c = NULL; int hit = 0; DWORD e0 = GetLastError();
     mod = shadow_real(mod);
+    if (((ULONG_PTR)name >> 16) != 0 && mod) {
+        static HMODULE k32; if (!k32) k32 = GetModuleHandleA("kernel32.dll");
+        if (mod == k32 && synch_name(name) && !(p_GetProcAddress && p_GetProcAddress(mod, name))) { SetLastError(ERROR_PROC_NOT_FOUND); return NULL; }
+    }
     if (((ULONG_PTR)name >> 16) != 0 && mod && (c = gpc_slot(mod, name, &hit)) != NULL && hit) return c->r;
 #ifndef _WIN64
     { static int n3 = -1; if (n3 < 0) n3 = LOWORD(GetVersion()) == 0x0A03; if (n3 && early_pending(mod)) { early_needed(mod, 0); SetLastError(e0); } }
@@ -506,6 +524,7 @@ static FARPROC WINAPI my_GetProcAddress(HMODULE mod, LPCSTR name)
     }
     {
         FARPROC r = my_GetProcAddress0(mod, name);
+        if (!r && g_synch && ((ULONG_PTR)name >> 16) != 0 && mod && mod == g_shim) r = my_GetProcAddress0(GetModuleHandleA("kernel32.dll"), name);      /* (the set's others are KERNEL32's) */
         if (!r && ((ULONG_PTR)name >> 16) != 0) {      /* REX_TRACE: what a program looked for and did not get */
             char m[MAX_PATH]; DWORD e = GetLastError();
             m[0] = 0; if (mod) GetModuleFileNameA(mod, m, sizeof m);
@@ -564,7 +583,7 @@ static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
         return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
     }
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
-    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") ? name :
+    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") || !rexl_ncmp(name, "ImageList_Add") || !rexl_ncmp(name, "ImageList_AddMasked") ? name :
              !rexl_ncmp(name, "DllGetVersion") ? "RexCcVersion" : NULL;
     if (!n || !mod || mod != GetModuleHandleA("RXCOMCTL.DLL")) return NULL;
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
@@ -828,6 +847,24 @@ static int in_rexldr(void)
     return is;
 }
 static int g_exptab;          /* profile ExportTables=1: augment_exports() */
+/* Env=NAME=@file,section,key : the value stands in an .INI of the program's folder.  Firefox takes
+ * MOZ_FORCE_DISABLE_E10S only with its own version in it, and that is another one after each update
+ * (measured on 98: 115.47.0 with "115.45.0" started content processes there) */
+static void env_from_ini(const char *name, const char *what, const char *exe)
+{
+    char f[MAX_PATH], sec[64]; const char *a, *b, *v; int n, i; rex_ini *ini;
+    a = strchr(what, ','); b = a ? strchr(a + 1, ',') : NULL;
+    if (!b || b - a > (int)sizeof sec) return;
+    rex_strlcpy(f, exe, MAX_PATH);
+    for (n = lstrlenA(f); n && f[n - 1] != '\\' && f[n - 1] != ':'; n--) ;
+    if (n + (int)(a - what) >= MAX_PATH) return;
+    memcpy(f + n, what, (size_t)(a - what)); f[n + (int)(a - what)] = 0;
+    for (i = 0, a++; a < b; a++) sec[i++] = *a;
+    sec[i] = 0; ini = rex_ini_load(f); v = ini ? rex_ini_get(ini, sec, b + 1, NULL) : NULL;
+    if (v && *v) SetEnvironmentVariableA(name, v);
+    rexc_trace(v && *v ? "environment from the program's own file" : "environment: nothing in the program's own file", f, 0, 0);
+    if (ini) rex_ini_free(ini);
+}
 static void load_profile(HINSTANCE self)
 {
     char exe[MAX_PATH], prof[MAX_PATH];
@@ -904,7 +941,7 @@ static void load_profile(HINSTANCE self)
     if (v) {
         char item[512]; const char *p = v;
         while (*p) {
-            int L = 0; char *eq;
+            int L = 0; char *eq; static char own[] = "=@application.ini,App,Version";
             while (*p == ';' || *p == ' ') p++;
             while (*p && *p != ';' && L < (int)sizeof item - 1) item[L++] = *p++;
             item[L] = 0;
@@ -917,6 +954,8 @@ static void load_profile(HINSTANCE self)
                  * driver file" with TEMP on a missing R:) */
                 if ((!lstrcmpiA(item, "TEMP") || !lstrcmpiA(item, "TMP") || !lstrcmpiA(item, "REX_DATADIR")) &&
                     GetFileAttributesA(eq + 1) == 0xFFFFFFFF && !CreateDirectoryA(eq + 1, NULL)) continue;
+                if (!lstrcmpiA(item, "MOZ_FORCE_DISABLE_E10S") && strchr(eq + 1, '.')) eq = "=@application.ini,App,Version";      /* (a profile of an older RetroExtender names one version) */
+                if (eq[1] == '@') { env_from_ini(item, eq + 2, exe); continue; }
                 SetEnvironmentVariableA(item, eq + 1);
             }
         }
@@ -2655,12 +2694,17 @@ static int front_first(FRONT1 *f)
     typedef BOOL (WINAPI *SFW)(HWND);
     DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    DWORD pause = 200, t, e;                   /* less and less often: a twentieth of the time waited, ten times what a look takes, 3 seconds at most.
+        * Every child of a program is waited for like this, also the many that never have a window: on NT 3.51 two thirds of all calls
+        * to the window manager were these looks, five a second for each process of Chrome 159, and its threads for the network came
+        * too late for the server's patience (measured) */
     f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
-        if (!f->proc) Sleep(200);
-        else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
-        EnumWindows(front_enum1, (LPARAM)f);
+        if (!f->proc) Sleep(pause);
+        else if (WaitForSingleObject(f->proc, pause) == WAIT_OBJECT_0) break;
+        t = GetTickCount(); EnumWindows(front_enum1, (LPARAM)f); t = (GetTickCount() - t) * 10; e = (GetTickCount() - t0) / 20;
+        pause = e > t ? e : t; if (pause < 200) pause = 200; if (pause > 3000) pause = 3000;
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
@@ -4271,10 +4315,14 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
        * RoGetParameterizedTypeInstanceIID") */
       if (g_spoof_on && g_os.plat == 2 && (g_os.major < 6 || (g_os.major == 6 && g_os.minor < 2)) && (ll_same(base, "combase.dll") || !rexl_strnicmp(base, "api-ms-win-core-winrt-", 22))) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
-          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
+          /* loaded like any other, also when it is there already: the use counts, for the caller may free it.  (Chrome 159 on NT 3.51:
+           * CommandLineToArgvW through "api-ms-win-downlevel-shell32-l1-1-0"; SHELL32 was there for VERSION.DLL alone, got no second
+           * use, went with Chrome's FreeLibrary, and the next question for a file's version called what had gone.) */
+          if (h && h[0] != 'K') { HMODULE u = rexc_LoadLibraryA(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
+      if (synch_set(base)) return synch_mod(1);
       if (ll_same(pre, "api-ms-win-") || ll_same(pre, "ext-ms-win-")) return GetModuleHandleA("kernel32.dll"); }
     if (b != name) {                               /* a path: only the system folder's */
         sl = GetSystemDirectoryA(sys, sizeof sys);
@@ -4847,6 +4895,7 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
  * them, and no window).  buf: MAX_PATH */
 static LPCSTR noprefix_a(LPCSTR n, char *buf)
 {
+    if ((GetVersion() & 0x80000000UL) && rexsep_at(n) && lstrlenA(n) < MAX_PATH) { lstrcpyA(buf, n); return rexsep_one(buf); }      /* "C:\\\\dir\\x.dll" (rexsep.h) */
     if (!n || n[0] != '\\' || n[1] != '\\' || n[2] != '?' || n[3] != '\\') return n;
     if (n[4] && n[5] == ':' && n[6] == '\\') return n + 4;
     if (rexl_strnicmp(n + 4, "UNC\\", 4) || lstrlenA(n) >= MAX_PATH) return n;
@@ -5111,6 +5160,7 @@ static HMODULE api_set_module(const char *n)
     lstrcpyA(b, n); for (i = 0; b[i] && b[i] != '.'; i++) ;
     if (!b[i]) lstrcpyA(b + i, ".dll");
     if (!rexl_strnicmp(b, "api-ms-win-crt-", 15)) return GetModuleHandleA("ucrtbase.dll");
+    if (synch_set(b)) return synch_mod(0);
     h = rex_set_host(b);
     if (!h) return NULL;
     if (h[0] == 'K' || h[0] == 'k') return GetModuleHandleA("kernel32.dll");
@@ -5896,6 +5946,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     if (!r && pg_more(real, a, n, type)) r = real(a, n, type & ~0x00300000UL, prot);
+    if (!r && n >= 0x10000 && !(type & 0x00080000UL)) { DWORD e = GetLastError(); static LONG told; if (told < 40) { MEMORYSTATUS m; told++; m.dwLength = sizeof m; GlobalMemoryStatus(&m); rexc_trace("VirtualAlloc refused: bytes, how", "", (DWORD)n, type); rexc_trace("  MB free: paging file and memory, address space", "", (DWORD)(m.dwAvailPageFile >> 20), (DWORD)(m.dwAvailVirtual >> 20)); } SetLastError(e); }
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: private pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows.  Pages only
@@ -6362,7 +6413,7 @@ static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wi
     static P f; static int asked;
     DWORD v = GetVersion();
     if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION)) return;
-    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit")))) return;      /* (later ones: shimapi337.c, 338.c) */
+    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit") || (LOWORD(v) == 4 && is_class(cls, wide, "static"))))) return;      /* (later ones: shimapi337.c, 338.c; NT 4.0: 187.c) */
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");

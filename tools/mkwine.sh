@@ -24,7 +24,7 @@ CPU="${CPU--march=i586 -mtune=generic}"
 G="$HERE/src/wine"
 W="$SRC/wine-$WV"
 mkdir -p "$SRC"
-NEED=""; for M in "$@"; do case "$M" in rxrpcss|*.tlb|prog_*) continue;; esac; [ "$M" != rxstg ] || { M=ole32; [ -d "$W/dlls/coml2" ] || NEED=1; }; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
+NEED=""; for M in "$@"; do case "$M" in rxshview|rxrpcss|*.tlb|prog_*) continue;; esac; [ "$M" != rxstg ] || { M=ole32; [ -d "$W/dlls/coml2" ] || NEED=1; }; [ "$M" != rexnls ] || { M=kernelbase; [ -s "$W/nls/sortdefault.nls" ] || NEED=1; }; [ -d "$W/dlls/$M" ] || NEED=1; done
 if [ -n "$NEED" ] || [ ! -d "$W/libs/musl" ]; then
     [ -s "$SRC/wine-$WV.tar.xz" ] || curl -fsSL -m 900 -o "$SRC/wine-$WV.tar.xz" "https://dl.winehq.org/wine/source/${WV%.*}.0/wine-$WV.tar.xz"
     tar -C "$SRC" -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls" "wine-$WV/include" "wine-$WV/libs" "wine-$WV/nls" "wine-$WV/COPYING.LIB" "wine-$WV/AUTHORS"
@@ -224,6 +224,28 @@ mkstg() {
         -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxstg.map" -s -lole32 -loleaut32 -luuid -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
     ls -l "$OUT/rxstg.dll"
 }
+# RXSHVIEW.DLL: the view of a folder, its menus and the ExplorerBrowser control out of Wine's SHELL32, over the folders of the
+# system or of REXSHIM (src/wine/rxshview.c)
+mkshview() {
+    local d="$B/rxshview" p="$W/dlls/shell32" f="$FL -DWDLL=\"rxshview\"" s O=""
+    [ -s "$p/shlview.c" ] && [ -s "$W/dlls/explorerframe/nstc.c" ] || tar -C "$(cd "$W" && pwd -P)" --strip-components=1 -xJf "$SRC/wine-$WV.tar.xz" "wine-$WV/dlls/shell32" "wine-$WV/dlls/explorerframe"
+    mkdir -p "$d"; sed '/DebugInfo->Spare\[0\] *=/d' "$W/dlls/explorerframe/nstc.c" > "$d/nstc.c"
+    for s in ebrowser shlview shlview_cmenu dataobject enumfmt; do [ ! -f "$p/$s.c" ] || sed '/DebugInfo->Spare\[0\] *=/d' "$p/$s.c" > "$d/$s.c"; done
+    (cd "$d" && patch -s -p1 < "$G/rxshview.patch")
+    for s in ebrowser shlview shlview_cmenu dataobject nstc; do compile $f -Dexplorerframe_hinstance=shell32_hInstance -I"$W/dlls/explorerframe" -I"$p" -I"$G" $WINC -o "$d/$s.o" "$d/$s.c"; O="$O $d/$s.o"; done
+    compile $f -I"$p" -I"$G" $WINC -o "$d/own.o" "$G/rxshview.c"; compile $f $WINC -o "$d/wdbg.o" "$G/wdbg.c"
+    for s in exception setjmp; do compile $f $WINC -o "$d/we_$s.o" "$W/dlls/winecrt0/$s.c"; done
+    # the menus, words and dialogs of the view alone
+    { sed -n '1,/^LANGUAGE LANG_ENGLISH/p' "$p/shell32.rc"
+      sed -n '/^MENU_001 MENU/,/^MENU_RECYCLEBIN MENU/p' "$p/shell32.rc" | sed '$d' | sed '/^ Recycle Bin item menu/d'
+      sed -n '/^MENU_SHV_FILE MENU/,/^END/p; /^STRINGTABLE/,/^}/p; /^IDD_FOLDER_PROPERTIES DIALOG/,/^END/p; /^IDD_FILE_PROPERTIES DIALOG/,/^END/p; /^shv_accel /,/^END/p' "$p/shell32.rc"; } | sed 's/"#msgctxt#[^#"]*#/"/; /^#pragma/d' > "$d/view.rc"
+    cp "$G/rxshview.rgs" "$d/"; echo '1 WINE_REGISTRY rxshview.rgs' >> "$d/view.rc"
+    (cd "$d" && "$T-windres" --preprocessor-arg=-w -I "$p" -I "$GEN" -I "$W/include" -O coff -o "$d/res.o" view.rc)
+    printf 'LIBRARY RXSHVIEW.DLL\nEXPORTS\nDllGetClassObject=DllGetClassObject@12\nDllCanUnloadNow=DllCanUnloadNow@0\nRexFolderView=RexFolderView@12\nRexBackgroundMenu=RexBackgroundMenu@16\nRexItemMenu=RexItemMenu@24\nRexDataObject=RexDataObject@20\n' > "$d/rxshview.def"
+    "$T-gcc" -shared -nostdlib -o "$OUT/rxshview.dll" $O "$d/own.o" "$d/wdbg.o" "$d/we_exception.o" "$d/we_setjmp.o" "$d/res.o" "$d/rxshview.def" \
+        -Wl,-e,_wine_entry@12 -Wl,--gc-sections -Wl,--enable-stdcall-fixup -Wl,-Map,"$d/rxshview.map" -s -lole32 -loleaut32 -luuid -lshlwapi -lshell32 -lcomctl32 -luxtheme -lversion -lgdi32 -luser32 -ladvapi32 -lkernel32 -lntdll "$CRT" -lgcc
+    ls -l "$OUT/rxshview.dll"
+}
 # prog_NAME: a program of the command line (Wine's programs/NAME): runtime/cmd/x86, CMD.EXE as RXCMD.EXE
 mkprog() {
     local n="$1" d="$B/prog_$1" o="${OUTCMD:-$HERE/runtime/cmd/x86}" f="$FL -DWDLL=\"$1\"" s O="" L x
@@ -256,6 +278,7 @@ for M in "$@"; do
     if [ "$M" = rexnls ]; then mknls; continue; fi
     if [ "$M" = rxrpcss ]; then mkrpcss; continue; fi
     if [ "$M" = rxstg ]; then mkstg; continue; fi
+    if [ "$M" = rxshview ]; then mkshview; continue; fi
     case "$M" in *.tlb) mktlb "$M"; continue;; prog_*) mkprog "${M#prog_}"; continue;; esac
     if [ ! -f "$P/.done" ] || { [ -f "$G/$M.patch" ] && [ "$G/$M.patch" -nt "$P/.done" ]; }; then
         N="$P.new"; [ ! -d "$N" ] || find "$N" -type f -delete

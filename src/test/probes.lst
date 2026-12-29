@@ -37,7 +37,6 @@ dptest
 iltest
 envtest
 sftest
-cwtest
 dltest
 nmtest
 oltest
@@ -109,8 +108,6 @@ iotest
 dhtest dbghelp.lib
 rgtest gdi32.lib
 altest
-pitest
-cwtest
 nltest
 hwtest
 alptest
@@ -119,8 +116,6 @@ fmttest
 wndat
 tbwtest
 clptest user32.lib gdi32.lib
-clptest user32.lib gdi32.lib
-alptest
 rdwtest user32.lib gdi32.lib
 sh1test user32.lib
 rkdup
@@ -132,8 +127,6 @@ rndtest user32.lib gdi32.lib
 icntest user32.lib shell32.lib advapi32.lib
 regtest user32.lib
 nstest
-lctest
-edgetst user32.lib gdi32.lib
 setdw advapi32.lib
 hogtest
 semtst
@@ -210,12 +203,24 @@ glymask user32.lib gdi32.lib
 rodata user32.lib gdi32.lib
 regsec advapi32.lib
 lbpt user32.lib
-glymask user32.lib gdi32.lib
 midup user32.lib
 ldbmp user32.lib gdi32.lib
 picdib user32.lib gdi32.lib
+dblsep user32.lib
 alphacut user32.lib gdi32.lib
 dbcptest
 selptr user32.lib
+ctxm user32.lib
+ctxed user32.lib gdi32.lib
+sbicon user32.lib gdi32.lib
+typotst user32.lib gdi32.lib
+shico user32.lib gdi32.lib shell32.lib comctl32.lib
+tickhog user32.lib gdi32.lib
+maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
 pmlong user32.lib ole32.lib uuid.lib
+cmpflg
+shexerr
+ilstr user32.lib gdi32.lib comctl32.lib
+sectdir user32.lib gdi32.lib
+sectblt user32.lib gdi32.lib

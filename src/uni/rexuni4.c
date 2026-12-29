@@ -101,6 +101,7 @@ static WCHAR *skip4(WCHAR *w, const WCHAR *e, int *hit)              /* a number
     for (dummy = 0; w + dummy < e && w[dummy]; dummy++) ;
     return w + dummy + 1;
 }
+LPCWSTR rexu_plain(LPCWSTR s, WCHAR *b, int cap);           /* rexuni10.c */
 static BYTE *fit_dlg(const BYTE *p, DWORD cb)
 {
     BYTE *c; WCHAR *w, *e; int hit = 0, ex, n; DWORD style;
@@ -113,7 +114,10 @@ static BYTE *fit_dlg(const BYTE *p, DWORD cb)
     while (n-- > 0 && w < e) {
         w = (WCHAR *)(c + (((BYTE *)w - c + 3) & ~3));
         w += ex ? 12 : 9;
-        w = skip4(w, e, NULL); w = skip4(w, e, &hit);
+        {   WCHAR *cl = w; int shown = w + 1 < e && w[0] == 0xFFFF && (w[1] == 0x80 || w[1] == 0x82), k; (void)cl;
+            w = skip4(w, e, NULL);
+            if (shown && w < e && *w != 0xFFFF) for (k = 0; w + k < e && w[k]; k++) if (w[k] >= 0x2013 && w[k] < 0x2026) { WCHAR o[2], b[4]; o[0] = w[k]; o[1] = 0; if (rexu_plain(o, b, 4) == b) { w[k] = b[0]; hit = 1; } }
+            w = skip4(w, e, &hit); }
         if (w < e) w = (WCHAR *)((BYTE *)w + 2 + (ex ? *w : *w > 2 ? *w - 2 : 0));
     }
     {   BYTE *g = rexface_dlg(hit ? c : p, cb);           /* a font this system does not have (uniface.h) */
@@ -202,21 +206,22 @@ U HWND WINAPI rexu_CreateDialogIndirectParamW(HINSTANCE h, LPCDLGTEMPLATEW t, HW
 }
 
 /* ---- menus ------------------------------------------------------------------ */
+LPCWSTR rexu_plain(LPCWSTR s, WCHAR *b, int cap);           /* rexuni10.c */
 #define REX_MF_NOSTRING (MF_BITMAP | MF_OWNERDRAW | MF_SEPARATOR)
 U BOOL WINAPI rexu_AppendMenuW(HMENU m, UINT f, UINT_PTR id, LPCWSTR s)
 {
-    char a[512];
-    return AppendMenuA(m, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(s, a, sizeof a));
+    char a[512]; WCHAR w[512];
+    return AppendMenuA(m, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(rexu_plain(s, w, 512), a, sizeof a));
 }
 U BOOL WINAPI rexu_InsertMenuW(HMENU m, UINT pos, UINT f, UINT_PTR id, LPCWSTR s)
 {
-    char a[512];
-    return InsertMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(s, a, sizeof a));
+    char a[512]; WCHAR w[512];
+    return InsertMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(rexu_plain(s, w, 512), a, sizeof a));
 }
 U BOOL WINAPI rexu_ModifyMenuW(HMENU m, UINT pos, UINT f, UINT_PTR id, LPCWSTR s)
 {
-    char a[512];
-    return ModifyMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(s, a, sizeof a));
+    char a[512]; WCHAR w[512];
+    return ModifyMenuA(m, pos, f, id, (f & REX_MF_NOSTRING) ? (LPCSTR)s : wm4(rexu_plain(s, w, 512), a, sizeof a));
 }
 U int WINAPI rexu_GetMenuStringW(HMENU m, UINT id, LPWSTR s, int n, UINT f)
 {
@@ -250,11 +255,11 @@ static int menu98(void) { DWORD v = GetVersion(); return LOBYTE(LOWORD(v)) > 4 |
 
 static BOOL mii_put(HMENU m, UINT i, BOOL byp, const REX_MIIW *w, int wide, int insert)
 {
-    REX_MIIA48 x; REX_MIIA *a = &x.a; char b[512], cur[512]; UINT fm; int text;
+    REX_MIIA48 x; REX_MIIA *a = &x.a; char b[512], cur[512]; WCHAR pl[512]; UINT fm; int text;
     if (!w || (w->cbSize != sizeof(REX_MIIA) && w->cbSize != sizeof(REX_MIIA48))) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
     fm = w->fMask; memset(&x, 0, sizeof x); memcpy(a, w, sizeof *a);
     text = (fm & REX_MIIM_STRING) || ((fm & REX_MIIM_TYPE) && !(w->fType & REX_MFT_STRING_MASK));
-    if (text) a->dwTypeData = wide ? wm4(w->dwTypeData ? w->dwTypeData : L"", b, sizeof b) : w->dwTypeData ? (LPSTR)w->dwTypeData : (LPSTR)"";
+    if (text) a->dwTypeData = wide ? wm4(w->dwTypeData ? rexu_plain(w->dwTypeData, pl, 512) : L"", b, sizeof b) : w->dwTypeData ? (LPSTR)w->dwTypeData : (LPSTR)"";
     if (menu98()) {
         a->cbSize = sizeof x;
         if (w->cbSize == sizeof x) x.bmp = ((const REX_MIIA48 *)w)->bmp; else a->fMask &= ~(UINT)REX_MIIM_BITMAP;
@@ -359,7 +364,7 @@ U BOOL WINAPI rexu_GetVersionExW(void *vi)
 }
 
 U HMODULE WINAPI rexu_LoadLibraryExW(LPCWSTR f, HANDLE r, DWORD fl)
-{ char a[MAX_PATH * 2]; return LoadLibraryExA(wa4(f, a, sizeof a), r, fl & 0x0BUL);   /* 9x knows 1, 2, 8 */ }
+{ char a[MAX_PATH * 2]; return LoadLibraryExA(rexsep_one(wa4(f, a, sizeof a)), r, fl & 0x0BUL);   /* 9x knows 1, 2, 8 */ }
 
 U HINSTANCE WINAPI rexu_ShellExecuteW(HWND h, LPCWSTR op, LPCWSTR f, LPCWSTR p, LPCWSTR d, INT sh)
 {

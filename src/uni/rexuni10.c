@@ -164,6 +164,54 @@ WCHAR rexu_fit(WCHAR c)
     while (a < b) { int m = (a + b + 1) / 2; if (FIT10[m].a <= c) a = m; else b = m - 1; }
     return c >= FIT10[a].a && c <= FIT10[a].b ? (WCHAR)(BYTE)FIT10[a].c : c;
 }
+/* The bitmap fonts of Windows 95 and 98 (MS Sans Serif, that of every dialog, button and menu) draw a bar for the
+ * dots, quotation marks and dashes of typography, which the code page has: "Browse|", "Installing Firefox|" (Mozilla's
+ * set-ups).  On buttons, labels and in menus, where a text is only shown, the plain characters stand for them.  Asked of
+ * the font itself: such a character looks like its sign for characters it has not. */
+static int bar10(WCHAR c)
+{
+    static signed char known[8]; static const WCHAR T[8] = { 0x2018, 0x2019, 0x201C, 0x201D, 0x2013, 0x2014, 0x2026, 0x2022 };
+    int k, i, same = 1; char a[4]; HDC s, d; HBITMAP b; HFONT f; HGDIOBJ ob, of; TEXTMETRICA tm; SIZE z1, z2; DWORD e;
+    for (k = 0; k < 8 && T[k] != c; k++) ;
+    if (k == 8) return 0;
+    if (known[k]) return known[k] > 0;
+    e = GetLastError();
+    if (WideCharToMultiByte(CP_ACP, 0, &c, 1, a, sizeof a, NULL, NULL) != 1) { known[k] = -1; SetLastError(e); return 0; }
+    s = GetDC(NULL); d = CreateCompatibleDC(s); ReleaseDC(NULL, s); b = CreateBitmap(48, 24, 1, 1, NULL);
+    f = CreateFontA(-11, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, "MS Sans Serif");
+    if (d && b && f) {
+        ob = SelectObject(d, b); of = SelectObject(d, f); a[1] = 0;
+        if (!GetTextMetricsA(d, &tm) || (tm.tmPitchAndFamily & TMPF_TRUETYPE)) same = 0;
+        else {
+            a[1] = (char)tm.tmDefaultChar;
+            if (!GetTextExtentPointA(d, a, 1, &z1) || !GetTextExtentPointA(d, a + 1, 1, &z2) || z1.cx != z2.cx) same = 0;
+            PatBlt(d, 0, 0, 48, 24, WHITENESS); TextOutA(d, 0, 0, a, 1); TextOutA(d, 24, 0, a + 1, 1);
+            for (i = 0; same && i < 24 * 20; i++) if (GetPixel(d, i % 24, i / 24) != GetPixel(d, 24 + i % 24, i / 24)) same = 0;
+        }
+        SelectObject(d, ob); SelectObject(d, of);
+    } else same = 0;
+    if (f) DeleteObject(f);
+    if (b) DeleteObject(b);
+    if (d) DeleteDC(d);
+    known[k] = (signed char)(same ? 1 : -1); SetLastError(e);
+    return same;
+}
+/* s, or a copy of it in b (cap characters) with plain ones */
+LPCWSTR rexu_plain(LPCWSTR s, WCHAR *b, int cap)
+{
+    int i, o = 0, hit = 0;
+    if (!s || !((ULONG_PTR)s >> 16)) return s;
+    for (i = 0; s[i]; i++) if (s[i] >= 0x2013 && s[i] <= 0x2026 && bar10(s[i])) hit = 1;
+    if (!hit || i * 3 >= cap) return s;
+    for (i = 0; s[i]; i++) {
+        WCHAR c = s[i];
+        if (c < 0x2013 || c > 0x2026 || !bar10(c)) b[o++] = c;
+        else if (c == 0x2026) { b[o++] = '.'; b[o++] = '.'; b[o++] = '.'; }
+        else b[o++] = c <= 0x2014 ? '-' : c <= 0x2019 ? '\'' : c <= 0x201D ? '"' : 0xB7;
+    }
+    b[o] = 0;
+    return b;
+}
 int rexu_fit_a(LPCWSTR w, int n, char *a, int cb)
 {
     BOOL bad = FALSE; int k = WideCharToMultiByte(CP_ACP, 0, w, n, a, cb, NULL, &bad), i; WCHAR *t;

@@ -205,9 +205,11 @@ static int height150(HMENU m, HWND w)
     }
     return (h > best ? h : best) + 2 * GetSystemMetrics(SM_CYBORDER) + 2;
 }
+int rexsh_popup(HMENU m, UINT f, int x, int y, HWND w, const RECT *keep, BOOL *r);     /* shimapi453.c: NT 3.1, where a menu of today would not answer */
 static BOOL track150(HMENU m, UINT f, int x, int y, int res, HWND w, const RECT *keep, const RECT *free_)
 {
     SET150 s; BOOL r; MSG msg; int sub = 1, scr = GetSystemMetrics(SM_CYSCREEN), mh; HGDIOBJ o; UINT low = f & (TPM_CENTERALIGN | TPM_RIGHTALIGN | TPM_RIGHTBUTTON);
+    if (rexsh_popup(m, f, x, y, w, keep, &r)) return r;
     memset(&s, 0, sizeof s);
     s.limit = scr - 4; s.dc = CreateCompatibleDC(NULL);
     o = SelectObject(s.dc, GetStockObject(SYSTEM_FONT));

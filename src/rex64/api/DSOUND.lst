@@ -1,0 +1,13 @@
+; DSOUND.DLL for x64 programs: RetroExtender's own DirectX (src/dx) as 64-bit code, SYSTEM64\REXDX.DLL
+#1 DirectSoundCreate =REXDX.DirectSoundCreate
+#2 DirectSoundEnumerateA =REXDX.DirectSoundEnumerateA
+#3 DirectSoundEnumerateW =REXDX.DirectSoundEnumerateW
+#6 DirectSoundCaptureCreate =REXDX.DirectSoundCaptureCreate
+#7 DirectSoundCaptureEnumerateA =REXDX.DirectSoundCaptureEnumerateA
+#8 DirectSoundCaptureEnumerateW =REXDX.DirectSoundCaptureEnumerateW
+#9 GetDeviceID =REXDX.GetDeviceID
+#10 DirectSoundFullDuplexCreate =REXDX.DirectSoundFullDuplexCreate
+#11 DirectSoundCreate8 =REXDX.DirectSoundCreate8
+#12 DirectSoundCaptureCreate8 =REXDX.DirectSoundCaptureCreate8
+DllGetClassObject =REXDX.DllGetClassObject
+DllCanUnloadNow =REXDX.DllCanUnloadNow

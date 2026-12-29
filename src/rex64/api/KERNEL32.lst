@@ -1354,3 +1354,6 @@ timeEndPeriod l
 timeGetDevCaps pl
 timeGetSystemTime pl
 timeGetTime -
+PssCaptureSnapshot !
+PssFreeSnapshot !
+PssQuerySnapshot !

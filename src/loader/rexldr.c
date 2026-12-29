@@ -348,8 +348,9 @@ static int fwd_lacks(const char *fwd, void *ctx)
  * Explorer's process list had no icons; its GetWindowSubclass writes the
  * reference data through the pointer given, also when that is NULL - "is it
  * subclassed?" - and Notepad++'s Plugins Admin ended there; ImageList_Create:
- * lists of a 16-colour display's depth, shimapi11.c) */
-static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Create", "GetWindowSubclass", "#411", NULL };
+ * lists of a 16-colour display's depth, shimapi11.c; ImageList_Add and
+ * AddMasked: a bitmap still selected into a DC, shimapi104.c) */
+static const char *const ros_over[] = { "ImageList_ReplaceIcon", "ImageList_Create", "ImageList_Add", "ImageList_AddMasked", "GetWindowSubclass", "#411", NULL };
 static int ros_wrapped(const char *dll, const char *fn)
 {
     int i;
@@ -1066,12 +1067,24 @@ static int rosrt_local(const char *file, const char *dir, const char *rini, char
     free(im);
     return n;
 }
+/* "RXCOMCTL.DLL", the name a prepared file has for the runtime's COMCTL32.DLL: that name */
+static const char *rx_key(const char *q, const char *rini)
+{
+    static char keys[4096]; const char *k; int i;
+    if (rexl_strnicmp(q, "RX", 2) || lstrlenA(q) > 12 || ini_has("copy", q, rini)) return q;
+    if (!keys[0]) GetPrivateProfileStringA("copy", NULL, "", keys, sizeof keys, rini);
+    for (k = keys; *k; k += lstrlenA(k) + 1) {
+        for (i = 0; i < 6 && k[i] && k[i] != '.' && (k[i] | 32) == (q[2 + i] | 32); i++) ;
+        if (i && (i == 6 || !k[i] || k[i] == '.') && q[2 + i] == '.') return k;
+    }
+    return q;
+}
 static int rosrt_need(const char *file, const char *dir, const char *rdir, const char *rini, char (*set)[40])
 {
     int n = 0, i; char *im, *q, f[MAX_PATH];
     if (g_rt_want[0]) { rex_strlcpy(set[n++], g_rt_want, 40); file = NULL; }
     im = file ? rexpe_import_dlls(file) : NULL;
-    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, q, rini);
+    for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, rx_key(q, rini), rini);
     free(im);
     if (file && rexpe_is_dll(file) == 0) n = rosrt_local(file, dir, rini, set, n, 0);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
@@ -1086,6 +1099,11 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
         im = rexpe_import_dlls(f);
         for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(f, q, rini)) n = rosrt_add(set, n, q, rini);
         free(im);
+        /* who gets the runtime's OLE32 gets its OLEAUT32 too: the system's marshals the objects of a type library's interfaces with
+         * the system's OLE32, where nobody called CoInitialize.  (Measured on NT 3.51 with Chrome's updater and the probe comsrv: a
+         * call that gives an object back ended with CO_E_NOTINITIALIZED; on 95, whose OLEAUT32 cannot read the type library: 80004002.
+         * Later systems: not measured, left as they are.) */
+        if (!rex_stricmp(set[i], "OLE32.DLL") && ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) == 3)) n = rosrt_add(set, n, "OLEAUT32.DLL", rini);
     }
     return n;
 }
@@ -1242,6 +1260,7 @@ static int rosrt_use(int n, const char *k, const char *rini, int *old)
         }
     }
     if (!use && !rex_stricmp(k, "MSI.DLL") && old_installer()) use = 1;       /* (only who asks for it gets it: system_will_do) */
+    if (!use && !rex_stricmp(k, "OLEAUT32.DLL") && ((GetVersion() & 0x80000000UL) || LOBYTE(LOWORD(GetVersion())) == 3)) use = 1;      /* (the same: rosrt_need, with the runtime's OLE32) */
     *old = m != NULL;
     if (!use && rexl_soft_gl(k)) { use = 1; if (rexl_nt31_gl()) *old = 0; }      /* (NT 3.1: beside the program it comes first under its own name) */
     if (m && !GetModuleHandleA(k)) FreeLibrary(m);
@@ -1420,6 +1439,8 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                         FlushFileBuffers(t);
                         CloseHandle(t);
                     }
+                    to_disk(d);                            /* (that flush is of a handle nothing was written with.  Measured on NT 3.1 with FATWIN: Total
+                                                            * Commander, just prepared, "failed to initialize properly (0xc0000005)"; at the next start right) */
                 }
             }
             for (ik = 0; ik < nown; ik++) {                                /* the program's own under their other names */
@@ -1434,6 +1455,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 {
                     HANDLE t = CreateFileA(d, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL); SYSTEMTIME st; FILETIME ft;
                     if (t != INVALID_HANDLE_VALUE) { GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); CloseHandle(t); }
+                    to_disk(d);
                 }
             }
             g_nrset = 0;
@@ -1912,6 +1934,30 @@ static int burn_ten(HANDLE h)
     free(b);
     return r;
 }
+/* The programs a set-up has unpacked beside itself say which Windows they need, the set-up does not: Mozilla's says 4.0
+ * in its file and then asks for Windows 10 (Firefox 162: core\\firefox.exe says 10.0; the box it showed on 98 was empty).
+ * exe: SETUP*.EXE, INSTALL*.EXE; the EXE files of its sub-folders, one level, 40 at most.  The highest number, or 0 */
+static int beside_asks(const char *exe)
+{
+    char d[MAX_PATH], p[MAX_PATH], s[MAX_PATH], f[MAX_PATH]; const char *n = rex_basename(exe); WIN32_FIND_DATAA a, b; HANDLE h, g, x; BYTE t[1024]; DWORD k, pe; int v = 0, w, left = 40;
+    if (rexl_strnicmp(n, "SETUP", 5) && rexl_strnicmp(n, "INSTALL", 7)) return 0;
+    rex_dirname(exe, d, MAX_PATH); rex_path_join(d, "*.*", p, MAX_PATH); h = FindFirstFileA(p, &a);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (!(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || a.cFileName[0] == '.' || !rex_stricmp(a.cFileName, "_REX") || lstrlenA(d) + lstrlenA(a.cFileName) > MAX_PATH - 20) continue;
+        rex_path_join(d, a.cFileName, s, MAX_PATH); rex_path_join(s, "*.EXE", p, MAX_PATH); g = FindFirstFileA(p, &b);
+        if (g == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (lstrlenA(s) + lstrlenA(b.cFileName) > MAX_PATH - 4) continue;
+            rex_path_join(s, b.cFileName, f, MAX_PATH); x = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (x == INVALID_HANDLE_VALUE) continue;
+            if (ReadFile(x, t, sizeof t, &k, NULL) && k > 0x40 && t[0] == 'M' && (pe = *(DWORD *)(t + 0x3C)) < k && pe + 76 < k && *(DWORD *)(t + pe) == 0x4550 && (w = *(WORD *)(t + pe + 72) * 100 + *(WORD *)(t + pe + 74)) > v && w <= 1000) v = w;
+            CloseHandle(x);
+        } while (--left > 0 && FindNextFileA(g, &b));
+        FindClose(g);
+    } while (left > 0 && FindNextFileA(h, &a));
+    FindClose(h);
+    return v;
+}
 static const char *asked_mode(const char *exe)
 {
     char d[MAX_PATH], o[MAX_PATH]; BYTE b[1024]; HANDLE h; DWORD n = 0, pe; int v = 0;
@@ -1923,6 +1969,7 @@ static const char *asked_mode(const char *exe)
             v = *(WORD *)(b + pe + 72) * 100 + *(WORD *)(b + pe + 74);        /* Major-, MinorSubsystemVersion */
         { int w = rexinno_wants(h); if (w > v) { v = w; ldr_trace("REXLDR: an Inno Setup installer asks for Windows", exe, (DWORD)w, 0); } }
         if (v < 1000 && burn_ten(h)) { v = 1000; ldr_trace("REXLDR: a WiX bundle for Windows 10", exe, 0, 0); }
+        { int w = v < 1000 ? beside_asks(exe) : 0; if (w > v && w >= 602) { v = w; ldr_trace("REXLDR: what this set-up installs asks for Windows", exe, (DWORD)w, 0); } }
         if (v < 500) nt4 = for_nt4(h);
         CloseHandle(h);
     }
@@ -1963,6 +2010,12 @@ static void right_mode(const char *exe, const char *par, int known, char *mode, 
         static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = 0, b = -1;
         for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
         if ((b >= 0 && a > b) || (b == 0 && !known && before_seven(am))) lstrcpyA(mode, am);
+    }
+    /* a description was made for one version of the program, a later one may need a newer Windows by its own file: 115's fits Firefox 162 */
+    if (mode[0] && known && !par[0]) {
+        static const char *const m[] = { "WIN7", "WIN8", "WIN81", "WIN10" }; const char *am = asked_mode(exe); int i, a = -1, b = -1;
+        for (i = 0; i < 4; i++) { if (!lstrcmpiA(mode, m[i])) b = i; if (!lstrcmpA(am, m[i])) a = i; }
+        if (b >= 0 && a > b) { lstrcpyA(mode, am); ldr_trace("REXLDR: the file asks for a newer Windows than its description", exe, 0, 0); }
     }
     if (!mode[0]) {
         /* Today's programs and their installers refuse a Windows older than
@@ -2249,6 +2302,7 @@ static int prep_sysdll(const char *instdir, const char *dir, const char *name, c
             SYSTEMTIME st; FILETIME ft;
             GetSystemTime(&st); SystemTimeToFileTime(&st, &ft); SetFileTime(t, NULL, NULL, &ft); FlushFileBuffers(t); CloseHandle(t);
         }
+        to_disk(d);
     }
     deploy(instdir, dir, "REXSHIM.DLL");
     deploy(instdir, dir, "REXCORE.DLL");
@@ -2710,7 +2764,9 @@ static int prep_locked(const char *instdir, const char *arg)
         deploy(instdir, dir, "REXSHIM.DLL");
         deploy(instdir, dir, "REXCORE.DLL");
         if (is9x) deploy(instdir, dir, "REXUNI.DLL");
-        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, NULL);   /* (copies of an older REX are renewed) */
+        /* (copies of an older REX are renewed.  A prepared program that was copied to another folder, without _REX and the DLLs, gets them
+         * anew: measured on NT 3.1, "ole32.dll could not be found") */
+        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, GetFileAttributesA(backup) == 0xFFFFFFFF ? path : NULL);
         prep_deps(instdir, path, path, dir);     /* (a preparation that was cut short is completed) */
         return 1;
     }

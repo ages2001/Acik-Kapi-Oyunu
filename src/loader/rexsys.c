@@ -36,6 +36,7 @@
 #include <windows.h>
 #include <string.h>
 #include "rexknm.h"
+#include "../common/rexfresh.h"
 
 void rexsys_trace(const char *what, const char *detail, DWORD a, DWORD b);   /* rexldr.c */
 
@@ -536,6 +537,7 @@ static int rexk_running(const char *instdir)
             if (h2 == INVALID_HANDLE_VALUE) { rexsys_trace("REXK.SYS copy failed", dst, GetLastError(), 0); return 0; }
             rexk_swap(src, dst);
         }
+        if (LOBYTE(LOWORD(GetVersion())) < 4) rexfr_to_disk(dst);     /* (NT 3.1 makes a driver's image from the disk: zeros in REX64.SYS once, STOP 1E) */
     }
     {   /* the device class key drivers built with the WDK's IoCreateDeviceSecure
          * (wdmsec.lib) open; Windows NT 3.x has none - an empty key, as NT 4.0 has */
@@ -568,6 +570,11 @@ static int rexk_running(const char *instdir)
         if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Services\\RexK", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &gk) == ERROR_SUCCESS) {
             have[0] = 0; if (RegQueryValueExA(gk, "Group", NULL, &gt, (BYTE *)have, &gn) != ERROR_SUCCESS) have[0] = 0;
             if (lstrcmpiA(have, grp)) RegSetValueExA(gk, "Group", 0, REG_SZ, (const BYTE *)grp, sizeof grp);
+            {   /* removed and installed again with no restart between: switched off and marked for deletion by REXUNINS */
+                DWORD on = 9; gn = sizeof on;
+                RegDeleteValueA(gk, "DeleteFlag");
+                if (RegQueryValueExA(gk, "Start", NULL, &gt, (BYTE *)&on, &gn) == ERROR_SUCCESS && on != SERVICE_SYSTEM_START) { on = SERVICE_SYSTEM_START; RegSetValueExA(gk, "Start", 0, REG_DWORD, (const BYTE *)&on, sizeof on); }
+            }
             RegCloseKey(gk);
         }
     }
