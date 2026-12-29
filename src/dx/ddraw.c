@@ -25,6 +25,9 @@
 #include "dxddraw.h"
 #include "rexlegacy.h"
 
+#if defined(__GNUC__) && !defined(DDCAPS_DX1)
+#define DDCAPS_DX1 DDCAPS_DX3                                       /* (mingw's header leaves the first one out) */
+#endif
 #define VRAM (32UL << 20)                                           /* what surfaces in "video memory" may take together */
 static CRITICAL_SECTION g_cs; static LONG g_csi; static DDX *g_dd;
 void rx_dd_in(void) { rexl_cs_once(&g_csi, &g_cs); EnterCriticalSection(&g_cs); }

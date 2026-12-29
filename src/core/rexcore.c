@@ -583,7 +583,7 @@ static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
         return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
     }
     if (((ULONG_PTR)name >> 16) == 0) n = (unsigned)(ULONG_PTR)name == 411 ? "GetWindowSubclass" : NULL;
-    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") ? name :
+    else n = !rexl_ncmp(name, "GetWindowSubclass") || !rexl_ncmp(name, "ImageList_ReplaceIcon") || !rexl_ncmp(name, "ImageList_Create") || !rexl_ncmp(name, "ImageList_Add") || !rexl_ncmp(name, "ImageList_AddMasked") ? name :
              !rexl_ncmp(name, "DllGetVersion") ? "RexCcVersion" : NULL;
     if (!n || !mod || mod != GetModuleHandleA("RXCOMCTL.DLL")) return NULL;
     if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");

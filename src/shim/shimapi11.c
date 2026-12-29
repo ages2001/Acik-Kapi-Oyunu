@@ -1728,7 +1728,13 @@ REXAPI BOOL WINAPI rex_ShellExecuteExW(LPSHELLEXECUTEINFOW e)
     }
     r = s(e->hwnd, v[0] ? v : NULL, f, p[0] ? p : NULL, d[0] ? d : NULL, e->nShow);
     e->hInstApp = r;
-    return (INT_PTR)r > 32;
+    if ((INT_PTR)r <= 32) {      /* the error number of later systems for each answer of 16 bits (a set-up reported "code 0, NO_ERROR" for a .pdf without a reader) */
+        static const WORD E[33] = { 8, 0, 2, 3, 0, 5, 0, 0, 8, 0, 0, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 1155 /* ERROR_NO_ASSOCIATION */, 1156 /* ERROR_DDE_FAIL */, 1156, 1156, 1155, 1157 /* ERROR_DLL_NOT_FOUND */ };
+        int k = (INT_PTR)r < 0 ? 0 : (int)(INT_PTR)r; if (E[k]) SetLastError(E[k]); else if (!GetLastError()) SetLastError(ERROR_BAD_FORMAT);
+        rexsh_trace("ShellExecuteEx: not opened (answer, error)", f, (DWORD)k, GetLastError());
+        return FALSE;
+    }
+    return TRUE;
 }
 /* SHGetSpecialFolderLocation, SHGetPathFromIDListW, SHGetFileInfoW, SHBrowseForFolderW: shimapi50.c */
 /* SHFileOperationW: shimapi21.c */
@@ -1779,7 +1785,7 @@ REXAPI PVOID WINAPI rex_ImageList_Create(int cx, int cy, UINT f, int n, int g)
     if (r) { PVOID il = r(cx, cy, f, n, g); return il || !(f & ~0x8FFUL) ? il : r(cx, cy, f & 0x8FF, n, g); }
     return NULL;
 }
-REXAPI int WINAPI rex_ImageList_AddMasked(PVOID il, HBITMAP b, COLORREF c) { (void)il; (void)b; (void)c; return -1; }
+/* ImageList_AddMasked, ImageList_Add: shimapi104.c */
 REXAPI BOOL WINAPI rex_ImageList_Destroy(PVOID il) { (void)il; return TRUE; }
 
 /* ======================================================================== */
