@@ -762,7 +762,7 @@ static int rexh_path31(const char *fn)
         "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA",
         "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
         "VerInstallFileW", "VerInstallFileA", "VerFindFileW", "VerFindFileA", "RegLoadKeyW", "RegLoadKeyA", "RegSaveKeyW", "RegSaveKeyA",   /* shimapi408.c */
-        "LZOpenFileW", "LZOpenFileA", NULL                                                                                              /* shimapi113.c */
+        "LZOpenFileW", "LZOpenFileA", "LZClose", NULL                                                                                              /* shimapi113.c */
     };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;

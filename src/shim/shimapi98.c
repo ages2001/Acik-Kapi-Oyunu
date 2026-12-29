@@ -40,6 +40,7 @@
  */
 #include <windows.h>
 #include "rex.h"
+int rexsh_osf_w(int op, const WCHAR *s, const WCHAR *d, DWORD fl);                  /* shimapi460.c */
 #include "shimhost.h"
 #include "rexbat.h"
 #include "../common/rexlegacy.h"
@@ -377,6 +378,7 @@ static void copyone98(INF98 *f, const WCHAR *dd, const WCHAR *dst, const WCHAR *
     lstrcpyW(to, dd); lstrcatW(to, L"\\"); lstrcatW(to, dst);
     if (GetFileAttributesW(from) == 0xFFFFFFFFUL) { tr98("INF: source file missing", from, GetLastError()); return; }
     if ((flags & 0x10) && GetFileAttributesW(to) != 0xFFFFFFFFUL) return;     /* COPYFLG_NO_OVERWRITE */
+    if (rexsh_osf_w(1, from, to, 0) > 0) { tr98("INF: Windows' own file stays", to, 0); return; }
     SetFileAttributesW(to, FILE_ATTRIBUTE_NORMAL);
     if (CopyFileW(from, to, FALSE)) { WCHAR sh[MAX_PATH]; tr98("INF: copied", to, 0); shadow98(to, sh); return; }
     {   /* in use: put it in place when Windows starts again */
@@ -397,7 +399,7 @@ static void files98(INF98 *f, const WCHAR *lists, int del)
         if (fl[i][0] == '@') {                                  /* a single file to the default folder */
             if (!destdir98(f, L"DefaultDestDir", dd)) continue;
             mkdirs98(dd);
-            if (del) { WCHAR t[MAX_PATH * 2]; lstrcpyW(t, dd); lstrcatW(t, L"\\"); lstrcatW(t, fl[i] + 1); DeleteFileW(t); }
+            if (del) { WCHAR t[MAX_PATH * 2]; lstrcpyW(t, dd); lstrcatW(t, L"\\"); lstrcatW(t, fl[i] + 1); if (!rexsh_osf_w(3, t, NULL, 0)) DeleteFileW(t); }
             else copyone98(f, dd, fl[i] + 1, fl[i] + 1, 0);
             continue;
         }
@@ -417,7 +419,7 @@ static void files98(INF98 *f, const WCHAR *lists, int del)
                     WCHAR t[MAX_PATH * 2];
                     lstrcpyW(t, dd); lstrcatW(t, L"\\"); lstrcatW(t, one[0]);
                     SetFileAttributesW(t, FILE_ATTRIBUTE_NORMAL);
-                    if (!DeleteFileW(t) && GetFileAttributesW(t) != 0xFFFFFFFFUL) {
+                    if (!rexsh_osf_w(3, t, NULL, 0) && !DeleteFileW(t) && GetFileAttributesW(t) != 0xFFFFFFFFUL) {
                         MoveFileExW(t, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); f->reboot = 1;
                     }
                 } else {

@@ -189,8 +189,9 @@ U DWORD WINAPI rexu_VerFindFileW(DWORD fl, LPWSTR file, LPWSTR win, LPWSTR app, 
 }
 U DWORD WINAPI rexu_VerInstallFileW(DWORD fl, LPWSTR sf, LPWSTR df, LPWSTR sd, LPWSTR dd, LPWSTR cur, LPWSTR tmp, PUINT ntmp)
 {
-    typedef DWORD (WINAPI *P)(DWORD, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, PUINT); P f = (P)up11("VERSION.DLL", "VerInstallFileA");
+    typedef DWORD (WINAPI *P)(DWORD, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, LPSTR, PUINT); HMODULE sm = GetModuleHandleA("REXSHIM.DLL"); P f = sm ? (P)GetProcAddress(sm, "VerInstallFileA") : NULL;      /* (Windows' own files stay) */
     UBUFA a, b, c, d, e; char bt[MAX_PATH]; UINT nt = MAX_PATH, wt; DWORD r;
+    if (!f) f = (P)up11("VERSION.DLL", "VerInstallFileA");
     if (!f) NOFN(0)
     bt[0] = 0;
     if ((fl & 2 /* VIFF_DONTDELETEOLD ... the name of an earlier temporary file comes in */) && tmp) WideCharToMultiByte(CP_ACP, 0, tmp, -1, bt, sizeof bt, NULL, NULL);

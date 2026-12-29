@@ -29,7 +29,16 @@ static const char *s451(const char *n, char *b)     /* b: MAX_PATH * 2 */
 ONE(DWORD, GetFileAttributesA, rex_GetFileAttributesA, (LPCSTR n), (s451(n, b)), (n))
 ONE(BOOL, SetFileAttributesA, rex_SetFileAttributesA, (LPCSTR n, DWORD a), (s451(n, b), a), (n, a))
 ONE(HANDLE, FindFirstFileA, rexd_FindFirstFileA, (LPCSTR n, LPWIN32_FIND_DATAA d), (s451(n, b), d), (n, d))
-ONE(BOOL, DeleteFileA, rex_DeleteFileA, (LPCSTR n), (s451(n, b)), (n))
+/* Windows' own files stay (shimapi460.c) */
+int WINAPI rex_RexOsFile(int op, const char *s, const char *d, DWORD fl); int rexsh_osf_gone_a(const char *f); int rexsh_osf_new_a(const char *f, char *to); void rexsh_osf_opened_a(HANDLE h, const char *f, const char *prg); void rexsh_osf_ini(HANDLE h, const char *f);
+BOOL WINAPI rex_DeleteFileA(LPCSTR n);
+REXAPI BOOL WINAPI rexs_DeleteFileA(LPCSTR n)
+{
+    static FARPROC f_; typedef BOOL (WINAPI *P)(LPCSTR); char b[MAX_PATH * 2];
+    if (!NINE) return rex_DeleteFileA(n);
+    n = s451(n, b);
+    return rex_RexOsFile(3, n, NULL, 0) > 0 ? TRUE : ((P)k451(&f_, "DeleteFileA"))(n);
+}
 ONE(BOOL, CreateDirectoryA, rex_CreateDirectoryA, (LPCSTR n, LPSECURITY_ATTRIBUTES s), (s451(n, b), s), (n, s))
 ONE(BOOL, RemoveDirectoryA, rex_RemoveDirectoryA, (LPCSTR n), (s451(n, b)), (n))
 ONE(BOOL, SetCurrentDirectoryA, rex_SetCurrentDirectoryA, (LPCSTR n), (s451(n, b)), (n))
@@ -43,6 +52,16 @@ REXAPI HANDLE WINAPI rexs_CreateFileA(LPCSTR n, DWORD acc, DWORD sh, LPSECURITY_
     if (!NINE) return rexd_CreateFileA(n, acc, sh, sa, disp, fl, t);
     n = s451(n, b);
     if ((n && n[0] == '\\' && n[1] == '\\' && (n[2] == '.' || n[2] == '?')) || (fl & FILE_FLAG_BACKUP_SEMANTICS)) return rexd_CreateFileA(n, acc, sh, sa, disp, fl, t);      /* devices, pipes, folders (shimapi26.c); as REXUNI's CreateFileW */
+    if (n && (acc & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA))) {
+        char to[MAX_PATH]; HANDLE h;
+        if ((disp == CREATE_ALWAYS || disp == TRUNCATE_EXISTING || (disp != OPEN_EXISTING && rexsh_osf_gone_a(n))) && rexsh_osf_new_a(n, to)) {
+            h = ((P)k451(&f_, "CreateFileA"))(to, acc, sh & ~4UL, sa, CREATE_ALWAYS, fl, t); rexsh_osf_opened_a(h, n, to);
+            if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0);
+            return h;
+        }
+        h = ((P)k451(&f_, "CreateFileA"))(n, acc, sh & ~4UL, sa, disp, fl, t); rexsh_osf_ini(h, n);
+        return h;
+    }
     return ((P)k451(&f_, "CreateFileA"))(n, acc, sh & ~4UL /* FILE_SHARE_DELETE: error 87 there */, sa, disp, fl, t);
 }
 BOOL WINAPI rex_CopyFileA(LPCSTR, LPCSTR, BOOL);
@@ -50,14 +69,18 @@ REXAPI BOOL WINAPI rexs_CopyFileA(LPCSTR a, LPCSTR c, BOOL no)
 {
     static FARPROC f_; typedef BOOL (WINAPI *P)(LPCSTR, LPCSTR, BOOL); char b[MAX_PATH * 2], d[MAX_PATH * 2];
     if (!NINE) return rex_CopyFileA(a, c, no);
-    return ((P)k451(&f_, "CopyFileA"))(s451(a, b), s451(c, d), no);
+    a = s451(a, b); c = s451(c, d);
+    if (!no || rexsh_osf_gone_a(c)) { int o = rex_RexOsFile(1, a, c, 0); if (o && c) return o > 0; }
+    return ((P)k451(&f_, "CopyFileA"))(a, c, no);
 }
 BOOL WINAPI rex_MoveFileA(LPCSTR, LPCSTR);
 REXAPI BOOL WINAPI rexs_MoveFileA(LPCSTR a, LPCSTR c)
 {
     static FARPROC f_; typedef BOOL (WINAPI *P)(LPCSTR, LPCSTR); char b[MAX_PATH * 2], d[MAX_PATH * 2];
     if (!NINE) return rex_MoveFileA(a, c);
-    return ((P)k451(&f_, "MoveFileA"))(s451(a, b), s451(c, d));
+    a = s451(a, b); c = s451(c, d);
+    if (c) { int o = rex_RexOsFile(2, a, c, 0); if (o) return o > 0; }
+    return ((P)k451(&f_, "MoveFileA"))(a, c);
 }
 BOOL WINAPI rex_MoveFileExA(LPCSTR, LPCSTR, DWORD);
 REXAPI BOOL WINAPI rexs_MoveFileExA(LPCSTR a, LPCSTR c, DWORD fl)

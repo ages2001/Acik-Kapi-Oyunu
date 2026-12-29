@@ -44,6 +44,8 @@ static FARPROC up(const char *dll, const char *fn)
 
 /* wide -> ANSI into buf, NULL stays NULL */
 #include "unidev.h"
+#include "../common/rexboot9.h"
+int rexu_osfile(int op, const char *s, const char *d, DWORD fl); int rexu_osgone(const char *y);        /* rexuni.c */
 static char *wa(LPCWSTR w, char *buf, int cb)
 {
     if (!w) return NULL;
@@ -83,7 +85,9 @@ U BOOL WINAPI rexu_CopyFileExW(LPCWSTR s, LPCWSTR d, void *prog, LPVOID data, LP
 {
     char x[MAX_PATH * 2], y[MAX_PATH * 2];
     (void)prog; (void)data; (void)cancel;          /* 9x: no progress routine */
-    return CopyFileA(pa(s, x, sizeof x), pa(d, y, sizeof y), (f & 1) != 0);
+    pa(s, x, sizeof x); pa(d, y, sizeof y);
+    if (s && d && (!(f & 1) || rexu_osgone(y))) { int o = rexu_osfile(1, x, y, 0); if (o) return o > 0; }
+    return CopyFileA(s ? x : NULL, d ? y : NULL, (f & 1) != 0);
 }
 
 /* an object's name: in a private namespace REXSHIM knows the real one (shimapi344.c) */
@@ -293,12 +297,13 @@ U BOOL WINAPI rexu_GetDiskFreeSpaceExW(LPCWSTR r, PULARGE_INTEGER avail, PULARGE
  * "at the next restart" case through WININIT.INI */
 static BOOL move_a(const char *s, const char *d, DWORD f)
 {
-    DWORD e;
+    DWORD e; int o = s ? rexu_osfile(2, s, d, f) : 0;     /* Windows' own file stays */
+    if (o) return o > 0;
     if (!d) {                                   /* delete at restart */
         if (f & 4 /* DELAY_UNTIL_REBOOT */) {
-            char sh[MAX_PATH];
-            if (!GetShortPathNameA(s, sh, sizeof sh)) { int i = 0; while (s[i] && i < (int)sizeof sh - 1) { sh[i] = s[i]; i++; } sh[i] = 0; }
-            return WritePrivateProfileStringA("rename", "NUL", sh, "WININIT.INI");
+            if (rexboot9(NULL, s)) return TRUE;
+            if (GetFileAttributesA(s) != 0xFFFFFFFFUL) SetLastError(ERROR_ACCESS_DENIED);
+            return FALSE;
         }
         return DeleteFileA(s);
     }
@@ -315,7 +320,7 @@ static BOOL move_a(const char *s, const char *d, DWORD f)
             for (n = 0; n < i; n++) dir[n] = d[n]; dir[n] = 0;
             if (!GetTempFileNameA(n ? dir : ".", "mfx", 0, keep)) return FALSE;
             DeleteFileA(keep);
-            if (!MoveFileA(d, keep)) return FALSE;                 /* in use */
+            if (!MoveFileA(d, keep)) { e = GetLastError(); if ((f & 4) && rexboot9(d, s)) return TRUE; SetLastError(e); return FALSE; }        /* in use: at the next start, if that will do */
             if (MoveFileA(s, d) || ((f & 2) && CopyFileA(s, d, FALSE) && (DeleteFileA(s), 1))) { DeleteFileA(keep); return TRUE; }
             e = GetLastError(); DeleteFileA(d); MoveFileA(keep, d); SetLastError(e);
             return FALSE;

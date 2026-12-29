@@ -216,12 +216,17 @@ U DWORD WINAPI rexu_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR d
     return r;
 }
 
+int rexu_osfile(int op, const char *s, const char *d, DWORD fl);        /* rexuni.c */
 U BOOL WINAPI rexu_WritePrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR val, LPCWSTR file)
 {
     char s[256], k[256], v[2048], f[MAX_PATH];
     typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR);
     P sh = (P)rexu_ini_shim(file, "WritePrivateProfileStringW");
     if (sh) return sh(sec, key, val, file);
+    if (file && sec && key && val && !lstrcmpiA(wa6(sec, s, sizeof s), "rename")) {            /* WININIT.INI: Windows' own files stay (shimapi460.c) */
+        int n = lstrlenA(wa6(file, f, sizeof f)); wa6(key, k, sizeof k); wa6(val, v, sizeof v);
+        if (n >= 11 && !lstrcmpiA(f + n - 11, "WININIT.INI") && (lstrcmpiA(k, "NUL") ? rexu_osfile(2, v, k, 5) : rexu_osfile(3, v, NULL, 0)) > 0) return TRUE;
+    }
     return WritePrivateProfileStringA(wa6(sec, s, sizeof s), wa6(key, k, sizeof k), wa6(val, v, sizeof v),
                                       rexsep_one(wa6(file, f, sizeof f)));
 }
