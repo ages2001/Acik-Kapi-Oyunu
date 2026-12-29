@@ -334,18 +334,19 @@ static void look(void)
 {
     static const char want[] = "Microsoft.Windows.Common-Controls"; HANDLE (WINAPI *mk)(const ACTCTXW*) = (void*)k32("CreateActCtxW"); BOOL (WINAPI *on)(HANDLE, ULONG_PTR*) = (void*)k32("ActivateActCtx");
     HANDLE f, m, a; const u8 *b, *q, *e; DWORD n, pe, i; int hit = 0; ULONG_PTR ck; ACTCTXW x; WCHAR me[MAX_PATH];
-    if (!mk || !on || (f = CreateFileW(prog_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
+    if ((f = CreateFileW(prog_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING, 0, 0)) == INVALID_HANDLE_VALUE) return;
     n = GetFileSize(f, 0); m = CreateFileMappingW(f, 0, PAGE_READONLY, 0, 0, 0); CloseHandle(f); if (!m) return;
     b = MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0); CloseHandle(m); if (!b) return;
     if (n > 0x400 && *(u16*)b == 0x5A4D && (pe = *(u32*)(b + 0x3C)) < n - 0x200) {
         const u8 *s = b + pe + 24 + *(u16*)(b + pe + 20);
         for (i = 0; i < *(u16*)(b + pe + 6) && s + 40 <= b + n && !hit; i++, s += 40) if (*(u32*)s == 0x7273722E) {      /* .rsrc */
             u32 o = *(u32*)(s + 20), z = *(u32*)(s + 16); if (o >= n || z > n - o || z < sizeof want) break;
+            { HMODULE sh = GetModuleHandleA("REXSHIM.DLL"); void (WINAPI *tell)(const char*, DWORD) = sh ? (void*)GetProcAddress(sh, "RexProgramResources") : 0; if (tell) tell((const char*)b + o, z); }      /* REXSHIM's repairs for programs with Common Controls 6 */
             for (q = b + o, e = q + z - sizeof want; q < e && !hit; q++) if (*q == 'M') { for (i = 1; want[i] && q[i] == (u8)want[i]; i++) ; hit = !want[i]; }
             break;
         }
     }
-    UnmapViewOfFile(b); if (!hit) return;
+    UnmapViewOfFile(b); if (!hit || !mk || !on) return;
     GetModuleFileNameW(0, me, MAX_PATH); xset(&x, 0, sizeof x); x.cbSize = sizeof x; x.dwFlags = ACTCTX_FLAG_RESOURCE_NAME_VALID; x.lpSource = me; x.lpResourceName = (LPCWSTR)64;
     a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
 }
