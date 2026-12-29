@@ -82,6 +82,7 @@ static int shell445(void)
 {
     static int is = -1; BYTE *b = (BYTE *)GetModuleHandleA(NULL); IMAGE_NT_HEADERS *nt; IMAGE_IMPORT_DESCRIPTOR *d; DWORD rva, size, k; ULONG_PTR *t;
     if (is >= 0) return is;
+    { char f[MAX_PATH]; DWORD n = GetModuleFileNameA(NULL, f, MAX_PATH); if (n > 13 && n < MAX_PATH && !lstrcmpiA(f + n - 13, "\\EXPLORER.EXE")) return is = 1; }        /* (Windows 2000's: SHELL32 and BROWSEUI make its desktop) */
     is = 0; nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew); size = nt->OptionalHeader.SizeOfImage;
     rva = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
     if (!rva || rva >= size || IsBadReadPtr(b + rva, sizeof *d)) return 0;

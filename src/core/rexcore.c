@@ -355,6 +355,7 @@ static char g_standin_last[64];
 #define REX_CALLER __builtin_return_address(0)
 #endif
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
+#include "rexcalls.h"
 static void dlst_go(void); static int modof(DWORD a, char *name, int cb, DWORD *off);
 static void home_init(void);
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name);
@@ -2091,7 +2092,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         front_self();
         shown_first(inst);
         uninst_new(0);
-        { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); dlst_go(); }
+        { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); dlst_go(); calls_go(); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
         first_thread(reserved);
@@ -3437,19 +3438,29 @@ static int rt_name(const char *b)
     if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
     return i;
 }
+static int same_image(const char *path, HMODULE m)          /* the file is the module's: time stamp and size of the code */
+{
+    const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C); BYTE d[1024]; DWORD got = 0, k; int r = 0;
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4))
+        r = *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28);
+    CloseHandle(h); return r;
+}
 static const char *loaded_twin(const char *path, char *out)
 {
-    const char *b = rex_basename(path); HMODULE m; HANDLE h; BYTE d[1024]; DWORD got = 0, e = GetLastError(), k; const char *res = NULL;
+    const char *b = rex_basename(path); HMODULE m; DWORD e = GetLastError(), k; const char *res = NULL;
+    /* a DLL that lies beside the program under RX + six letters, because the system has one of its name (REXLDR's own_names): the
+     * program's imports went to that one.  Asked for by its path (a COM server's, say), it would be there twice (measured: SHELL32.DLL
+     * of Windows 2000's Explorer on NT 3.1). */
+    if (!has_dir_a(path) || (b[0] == 'R' && b[1] == 'X')) m = NULL;
+    else {
+        char al[16]; int i; lstrcpyA(al, "RX"); for (i = 0; b[i] && b[i] != '.' && i < 6; i++) { al[2 + i] = b[i]; al[3 + i] = 0; } lstrcatA(al, ".DLL"); m = GetModuleHandleA(al);
+        if (m && (k = GetModuleFileNameA(m, out, MAX_PATH)) > 0 && k < MAX_PATH && (int)(rex_basename(out) - out) == (int)(b - path) && !rexl_strnicmp(out, path, (int)(b - path)) && same_image(path, m)) { SetLastError(e); return out; }
+    }
     if (!has_dir_a(path) || (m = GetModuleHandleA(b)) == NULL || !rt_name(b)) { SetLastError(e); return NULL; }
     k = GetModuleFileNameA(m, out, MAX_PATH);
     if (k && k < MAX_PATH && lstrcmpiA(out, path)) {
-        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-        if (h != INVALID_HANDLE_VALUE) {
-            const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C);
-            if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4) &&
-                *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28)) res = out;          /* TimeDateStamp, SizeOfCode */
-            CloseHandle(h);
-        }
+        if (same_image(path, m)) res = out;
         if (res) rexc_trace("RetroExtender's own, loaded already from another folder", out, 0, 0);
     }
     SetLastError(e);
@@ -5176,7 +5187,7 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
         if (t != INVALID_HANDLE_VALUE) { CloseHandle(t); SetLastError(ERROR_GEN_FAILURE); } else if (GetLastError() == ERROR_FILE_NOT_FOUND) SetLastError(ERROR_GEN_FAILURE);
     }
     em_off(o);
-    if (m) { dlls_changed(); SetLastError(e); }
+    if (m) { dlls_changed(); calls_go(); SetLastError(e); }
     return m;
 }
 /* "\\\\?\\C:\\..." and "\\\\?\\UNC\\server\\...": the path without what only says
