@@ -62,6 +62,19 @@ static char letter493(const WCHAR *dev)                                         
     for (c = 'A'; c <= 'Z'; c++) { d[0] = (WCHAR)c; t[0] = 0; if (q(d, t, 600) && !lstrcmpiW(t, dev)) return (char)c; }
     return 0;
 }
+/* a question of RetroExtender's own with Yes and No, "No" chosen: IDYES, IDNO, or something else: no box possible.  A thread without a window of its
+ * own has nothing to own the box, and it lay behind the program's window (seen on NT 3.51, a console program): then a small one that is always on top owns it */
+int rexsh_ask_user(const char *text, UINT icon)
+{
+    HWND a = GetActiveWindow(), o = a; int r;
+    if (!o) {
+        o = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, "STATIC", "RetroExtender", WS_POPUP, GetSystemMetrics(SM_CXSCREEN) / 2, GetSystemMetrics(SM_CYSCREEN) / 2, 0, 0, NULL, NULL, GetModuleHandleA(NULL), NULL);
+        if (o) { SetWindowPos(o, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW); SetForegroundWindow(o); }
+    }
+    r = MessageBoxA(o, text, "RetroExtender", MB_YESNO | icon | MB_DEFBUTTON2 | (a ? 0 : MB_SETFOREGROUND));
+    if (o && o != a) DestroyWindow(o);
+    return r;
+}
 #define N493 16
 static struct { WCHAR n[80]; int yes; DWORD at; } g_a493[N493]; static int g_n493; static CRITICAL_SECTION g_cs493; static LONG g_csi493;
 /* before FSCTL_LOCK_VOLUME: 1 go on, 0 the user said no */
@@ -87,7 +100,7 @@ int rexsh_old_ntfs_ok(HANDLE h)
                      "with an NTFS to FAT32 converter ALL FILES WERE LOST, although the tool reported success.\n\n"
                      "Make a copy of your files on another disk first.\n\n"
                      "Do you want to let this program work on the volume?", vn, w, b);
-        i = MessageBoxA(NULL, t, "RetroExtender", MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TASKMODAL);
+        i = rexsh_ask_user(t, MB_ICONEXCLAMATION);
         r = i == IDYES; rexsh_trace("old NTFS volume: the user was asked before the lock", vn, ver, (DWORD)r);
         for (i = 0; i < g_n493 && lstrcmpiW(g_a493[i].n, n); i++) ;
         if (i < N493) { if (i == g_n493) g_n493++; lstrcpyW(g_a493[i].n, n); g_a493[i].yes = r; g_a493[i].at = GetTickCount(); }
