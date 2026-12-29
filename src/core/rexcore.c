@@ -5268,9 +5268,26 @@ static void home_init(void)
     rexc_trace("a program on a CD: its folder", g_home, 0, 0);
 }
 /* the path of a file of the copy's folder as the program is to see it; 0: as it is */
+/* f with the folder of file "from" in place of that of file "to"; 0: it is in another folder, or there is no such file */
+static int cd_swap(const char *f, const char *from, const char *to, int there, char *out)
+{
+    int a = (int)(rex_basename(from) - from), b = (int)(rex_basename(to) - to); const char *q;
+    if (!a || !b || rexl_strnicmp(f, from, a)) return 0;
+    for (q = f + a; *q; q++) if (*q == '\\') return 0;
+    if (b + (int)(q - f) - a >= MAX_PATH) return 0;
+    memcpy(out, to, (size_t)b); lstrcpyA(out + b, f + a);
+    return !there || GetFileAttributesA(out) != 0xFFFFFFFFUL;
+}
+/* A DLL the program loaded from another folder of the CD (cd_note): it is told that path, too.  Office 2007's set-up looks for its
+ * files beside the DLL it loaded from Enterprise.WW ("a required file is either corrupted or not available", Windows 2000). */
+static int cddll_path(const char *f, char *out, int back)
+{
+    int i; for (i = 0; i < g_ncdt; i++) if (back ? cd_swap(f, g_cdt[i].file, g_cdt[i].twin, 0, out) : cd_swap(f, g_cdt[i].twin, g_cdt[i].file, 1, out)) return 1;
+    return 0;
+}
 static int home_path(const char *f, char *out)
 {
-    const char *q; if (!g_homen || rexl_strnicmp(f, g_twin, g_twinn)) return 0;
+    const char *q; if (!g_homen || rexl_strnicmp(f, g_twin, g_twinn)) return g_ncdt ? cddll_path(f, out, 0) : 0;
     for (q = f + g_twinn; *q; q++) if (*q == '\\') return 0;
     if (g_homen + (int)(q - f) - g_twinn >= MAX_PATH) return 0;
     lstrcpyA(out, g_home); lstrcpyA(out + g_homen, f + g_twinn);
@@ -5278,7 +5295,7 @@ static int home_path(const char *f, char *out)
 }
 static int twin_path(const char *f, char *out)             /* the other way */
 {
-    const char *q; if (!g_homen || rexl_strnicmp(f, g_home, g_homen)) return 0;
+    const char *q; if (!g_homen || rexl_strnicmp(f, g_home, g_homen)) return g_ncdt ? cddll_path(f, out, 1) : 0;
     for (q = f + g_homen; *q; q++) if (*q == '\\') return 0;
     if (g_twinn + (int)(q - f) - g_homen >= MAX_PATH) return 0;
     lstrcpyA(out, g_twin); lstrcpyA(out + g_twinn, f + g_homen);
@@ -5295,7 +5312,7 @@ DWORD WINAPI rexc_GetModuleFileNameA(HMODULE m, LPSTR b, DWORD n)
 {
     typedef DWORD (WINAPI *P)(HMODULE, LPSTR, DWORD); static P real; char t[MAX_PATH], o[MAX_PATH]; DWORD r, k;
     if (!real) { real = (P)shim_modname("GetModuleFileNameA"); if (!real) real = GetModuleFileNameA; }
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
+    if (!(g_homen || g_ncdt) || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o)) return real(m, b, n);
     k = (DWORD)lstrlenA(o);
     if (k >= n) { memcpy(b, o, n); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, o, k + 1); SetLastError(0);
@@ -5307,7 +5324,7 @@ DWORD WINAPI rexc_GetModuleFileNameW(HMODULE m, LPWSTR b, DWORD n)
     if (!real && (GetVersion() & 0x80000000UL)) { if (g_uni == NULL) g_uni = LoadLibraryA("REXUNI.DLL"); if (g_uni) real = (P)p_GetProcAddress(g_uni, "GetModuleFileNameW"); }
     if (!real) real = (P)shim_modname("GetModuleFileNameW");
     if (!real) real = GetModuleFileNameW;
-    if (!g_homen || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
+    if (!(g_homen || g_ncdt) || !b || !n || (r = GetModuleFileNameA(m, t, MAX_PATH)) == 0 || r >= MAX_PATH || !home_path(t, o) || !MultiByteToWideChar(CP_ACP, 0, o, -1, w, MAX_PATH)) return real(m, b, n);
     k = (DWORD)lstrlenW(w);
     if (k >= n) { memcpy(b, w, n * sizeof(WCHAR)); b[n - 1] = 0; SetLastError(ERROR_INSUFFICIENT_BUFFER); return n; }
     memcpy(b, w, (k + 1) * sizeof(WCHAR)); SetLastError(0);
@@ -5339,7 +5356,7 @@ HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n)
     if (!m && n && has_dir_a(n)) m = asked_module(n);
     if (m) return shadow_of(m);
     m = GetModuleHandleA(n);
-    if (!m && n && g_homen) { char t[MAX_PATH]; if (twin_path(n, t)) m = GetModuleHandleA(t); }
+    if (!m && n && (g_homen || g_ncdt)) { char t[MAX_PATH]; if (twin_path(n, t)) m = GetModuleHandleA(t); }
     if (!m && n) { DWORD e = GetLastError(); m = alias_module(n); if (!m) m = lfn_module(n); if (!m) m = api_set_module(n); if (!m) m = asked_module(n); if (!m) m = absent_module(n); if (!m) SetLastError(e); }
     return n ? shadow_of(m) : m;
 }
@@ -5357,7 +5374,7 @@ HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n)
         char a[MAX_PATH]; int i; DWORD e = GetLastError();
         for (i = 0; n[i] && i < MAX_PATH - 1; i++) a[i] = (char)(n[i] < 0x80 ? n[i] : '_');
         a[i] = 0;
-        if (g_homen) { char t[MAX_PATH]; if (twin_path(a, t) && (m = GetModuleHandleA(t)) != NULL) return m; }
+        if (g_homen || g_ncdt) { char t[MAX_PATH]; if (twin_path(a, t) && (m = GetModuleHandleA(t)) != NULL) return m; }
         m = alias_module(a);
         if (!m && !n[i]) m = lfn_module(a);
         if (!m && !n[i]) m = api_set_module(a);

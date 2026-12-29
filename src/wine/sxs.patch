@@ -1,0 +1,89 @@
+sxs.patch - changes of RetroExtender (Retro Driver Consortium; initial development: ages2001) to Wine 11.0's dlls/sxs, LGPL 2.1 or later
+* cache.c: the store <Windows>\winsxs is made when something is to be stored there (NT 3.x and 4.0, 2000, 9x have none);
+  a manifest whose files could not be copied does not stay.
+
+--- a/cache.c
++++ b/cache.c
+@@ -536,8 +536,36 @@
+     return S_OK;
+ }
+ 
++/* RetroExtender: <Windows>\\winsxs with its folders is there on every system since Windows XP.  Where it is not, it is made when something
++ * is to be stored in it.  Without it, Windows Installer could not install the assemblies of Visual C++ 2005: Office 2007's set-up ended
++ * with an error after its last and largest package (Windows 2000 SP4; before that measured on NT 3.1). */
++static BOOL copy_to_store( const WCHAR *src, const WCHAR *dst )
++{
++    WCHAR dir[MAX_PATH];
++    unsigned int i, len = build_sxs_path( dir );
++    BOOL made = FALSE;
++
++    if (CopyFileW( src, dst, FALSE )) return TRUE;
++    if (GetLastError() != ERROR_PATH_NOT_FOUND || lstrlenW( dst ) >= MAX_PATH) return FALSE;
++    lstrcpyW( dir, dst );
++    for (i = len - 1; dir[i]; i++)
++    {
++        if (dir[i] != '\\') continue;
++        dir[i] = 0;
++        if (CreateDirectoryW( dir, NULL )) made = TRUE;
++        dir[i] = '\\';
++    }
++    if (!made)
++    {
++        SetLastError( ERROR_PATH_NOT_FOUND );
++        return FALSE;
++    }
++    return CopyFileW( src, dst, FALSE );
++}
++
+ static HRESULT install_assembly( const WCHAR *manifest, struct assembly *assembly )
+ {
++    WCHAR *stored;                                      /* RetroExtender: the manifest in the store */
+     WCHAR sxsdir[MAX_PATH], *p, *name, *dst, *src;
+     unsigned int len, len_name, len_sxsdir = build_sxs_path( sxsdir );
+     struct file *file;
+@@ -555,18 +583,24 @@
+         return S_OK;
+     }
+ 
+-    ret = CopyFileW( manifest, dst, FALSE );
+-    free( dst );
++    ret = copy_to_store( manifest, dst );
+     if (!ret)
+     {
+         hr = HRESULT_FROM_WIN32( GetLastError() );
+         WARN("failed to copy manifest file 0x%08lx\n", hr);
++        free( dst );
+         return hr;
+     }
++    stored = dst;
+ 
+     name = build_assembly_name( assembly->arch, assembly->name, assembly->token, assembly->version,
+                                 assembly->language, &len_name );
+-    if (!name) return E_OUTOFMEMORY;
++    if (!name)
++    {
++        DeleteFileW( stored );
++        free( stored );
++        return E_OUTOFMEMORY;
++    }
+ 
+     /* FIXME: this should be a transaction */
+     LIST_FOR_EACH_ENTRY( file, &assembly->files, struct file, entry )
+@@ -587,7 +621,7 @@
+         lstrcatW( dst, file->name );
+         for (p = dst; *p; p++) *p = towlower( *p );
+ 
+-        ret = CopyFileW( src, dst, FALSE );
++        ret = copy_to_store( src, dst );
+         free( src );
+         free( dst );
+         if (!ret)
+@@ -600,6 +634,8 @@
+     hr = S_OK;
+ 
+ done:
++    if (FAILED( hr )) DeleteFileW( stored );            /* RetroExtender: with it there the next try counts as done */
++    free( stored );
+     free( name );
+     return hr;
+ }

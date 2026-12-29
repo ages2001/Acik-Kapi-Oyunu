@@ -125,6 +125,17 @@ static void sock182(void)
     f = (P)GetProcAddress(m, "WSAStartup"); if (f) { int r = f(MAKEWORD(2, 2), data); rexsh_trace("Winsock started for REXNET.DLL", NULL, (DWORD)r, 0); }
 }
 
+/* Addresses as objects (IUri) came with Internet Explorer 7.  A URLMON before that neither gives nor takes one, so there is nothing
+ * to be mixed up when REXNET's functions for them stand in for those it lacks; the monikers made here are complete objects.
+ * RetroExtender's MSXML3 needs them for every file it loads: on Windows 2000 SP4, which has no MSXML3 of its own, no document
+ * could be loaded, and Office 2007's set-up said "a required file is either corrupted or not available". */
+static int uri182(const char *n)
+{
+    static const char *const f[] = { "CreateUri", "CreateUriWithFragment", "CreateIUriBuilder", "CreateURLMonikerEx", "CreateURLMonikerEx2", "CoInternetCombineIUri",
+        "CoInternetCombineUrlEx", "CoInternetParseIUri", "CoInternetGetSecurityUrlEx" };
+    int i; for (i = 0; i < (int)(sizeof f / sizeof f[0]); i++) if (!strcmp(n, f[i])) return 1;
+    return 0;
+}
 FARPROC rexsh_net(int i, const char *name, int dll)
 {
     FARPROC f; HMODULE h, n; DWORD e;
@@ -139,7 +150,7 @@ FARPROC rexsh_net(int i, const char *name, int dll)
     }
     h = host182(dll);
     f = h ? GetProcAddress(h, name) : NULL;
-    if (!f && (!h || dll == D_ADVAPI)) {
+    if (!f && (!h || dll == D_ADVAPI || (dll == D_URLMON && uri182(name)))) {
         n = net182();
         if (n) f = GetProcAddress(n, name);
         if (f && dll <= D_URLMON) sock182();
