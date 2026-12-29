@@ -53,6 +53,7 @@ def start(n, cdisk, extra=()):
            '-drive', 'file=%s/flop.img,format=raw,if=floppy,index=0' % D, '-serial', 'file:%s/serial.txt' % D, '-debugcon', 'file:%s/debug.txt' % D, '-d', 'cpu_reset,guest_errors', '-D', D + '/qlog.txt'] + (os.environ.get('VX_ARGS', '') + ' ' + c.get('args', '')).split() + list(extra)
     if c.get('d'): cmd += ['-drive', 'file=%s,format=qcow2,if=ide,index=1,cache=unsafe' % cdisk.replace('.qcow2', 'd.qcow2')]      # its own second disk (NT 3.1's set-up of disks wants it)
     if '/opt/qemu-fpu/' in cmd[0]: cmd = [x + ',aio=io_uring' if x.endswith('cache=unsafe') else x for x in cmd]      # (faster; not every build of QEMU has it)
+    if os.environ.get('VX_GATE') and subprocess.run([os.environ['VX_GATE'], os.environ.get('VX_MEM') or str(c['mem'])]).returncode: sys.exit('no memory for a guest now')      # a program that waits for room
     subprocess.Popen(cmd, stdout=open(D + '/qemu.log', 'w'), stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     t = time.time()
     while not os.path.exists(D + '/q.sock') and time.time() - t < 20: time.sleep(0.1)
