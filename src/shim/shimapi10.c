@@ -327,8 +327,9 @@ int rexsh_ppid_override(const char *name)
 /* NtQueryInformationProcess: shimapi63.c */
 
 /* NtQuerySystemInformation: shimapi29.c */
+LONG rexsh_objname(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret);        /* shimapi492.c: Windows NT, 3.1 without its trap */
 REXAPI RXSTATUS WINAPI rex_NtQueryObject(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret)
-{ (void)h; (void)cls; (void)buf; (void)len; if (ret) *ret = 0; return RX10_NOTIMPL; }
+{ if (!(GetVersion() & 0x80000000UL)) return rexsh_objname(h, cls, buf, len, ret); (void)h; (void)cls; (void)buf; (void)len; if (ret) *ret = 0; return RX10_NOTIMPL; }
 
 REXAPI RXSTATUS WINAPI rex_NtQueryVirtualMemory(HANDLE p, PVOID addr, int cls, PVOID buf, SIZE_T len, PSIZE_T ret)
 {

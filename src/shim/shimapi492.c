@@ -13,6 +13,11 @@
  * what needs it, and stays with the first one until that is closed.  The position is kept in the handle the program has.
  * If the real one cannot be opened then, the program gets that error from its call.
  *
+ * Handles without data rights have a trap of their own there (measured without REX, probe volnoacc.c): the system hands the question
+ * for the NAME of one to the file system, which never saw that handle.  NTFS stops the machine then (STOP 0x24); FAT answers with an error.
+ * Seen with this file's own handles, and any program can run into it.  rexsh_objname asks so only where it is safe; for such a
+ * handle it says the device's name from the drive letter it was opened with, or that there is none.
+ *
  * Not for: overlapped handles, removable drives, handles used with the native functions (NtReadFile ...).
  */
 #include <windows.h>
@@ -44,14 +49,24 @@ HANDLE rexsh_vol_open(char d, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, 
     SetLastError(0);
     return h;
 }
-int rexsh_vol_lazy(HANDLE h) { int i; if (!g_n492 || !h) return 0; lock492(); i = find492(h); i = i < 0 ? 0 : g_v492[i].real ? 2 : 1; UNLOCK492; return i; }      /* 1: only asked so far, 2: the real one is open */
+/* a handle opened without data rights, by the program or by us: D the drive letter, or the digit of "\\\\.\\PhysicalDriveN" */
+HANDLE rexsh_vol_note(HANDLE h, char d, DWORD acc)
+{
+    int i; DWORD e = GetLastError();
+    if (h == INVALID_HANDLE_VALUE || !h || (acc & DATA492) || !purges492()) return h;
+    lock492(); if ((i = find492(h)) < 0 && (i = find492(NULL)) >= 0) InterlockedIncrement((LONG *)&g_n492);
+    if (i >= 0) { g_v492[i].h = h; g_v492[i].real = NULL; g_v492[i].d = d; g_v492[i].acc = acc; }
+    UNLOCK492; SetLastError(e);
+    return h;
+}
+int rexsh_vol_lazy(HANDLE h) { int i; if (!g_n492 || !h) return 0; lock492(); i = find492(h); i = i < 0 || !(g_v492[i].acc & DATA492) ? 0 : g_v492[i].real ? 2 : 1; UNLOCK492; return i; }      /* 1: only asked so far, 2: the real one is open */
 /* the handle to work with: H itself, or the real one behind it; NULL: it cannot be opened, the error is set */
 HANDLE rexsh_vol_real(HANDLE h)
 {
     int i; char n[8]; HANDLE r;
     if (!g_n492 || !h) return h;
     lock492(); i = find492(h);
-    if (i < 0) { UNLOCK492; return h; }
+    if (i < 0 || !(g_v492[i].acc & DATA492)) { UNLOCK492; return h; }
     r = g_v492[i].real;
     if (!r) {
         lstrcpyA(n, "\\\\.\\X:"); n[4] = g_v492[i].d;
@@ -77,4 +92,27 @@ int rexsh_vol_pos(HANDLE h, HANDLE real, int back)
     if (ok) { SetLastError(0); lo = SetFilePointer(b, (LONG)lo, &hi, FILE_BEGIN); ok = lo != 0xFFFFFFFFUL || !GetLastError(); }
     if (ok) SetLastError(e);
     return ok;
+}
+
+/* NtQueryObject for everybody: the name of a volume opened without data rights is not asked of the kernel of NT 3.1 */
+typedef LONG (WINAPI *NQO492)(HANDLE, int, PVOID, ULONG, PULONG); typedef LONG (WINAPI *NQF492)(HANDLE, PVOID, PVOID, ULONG, int);
+typedef struct { USHORT n, max; WCHAR *s; } US492;
+#define ST492(x) ((LONG)(x))
+LONG rexsh_objname(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret)
+{
+    static NQO492 q; static NQF492 f; DWORD b[14], io[2], g = 0; char d = 0, l[3]; WCHAR n[300], t[4]; int i, k; US492 *u = (US492 *)buf;
+    if (!q) { HMODULE m = GetModuleHandleA("NTDLL.DLL"); f = (NQF492)GetProcAddress(m, "NtQueryInformationFile"); q = (NQO492)GetProcAddress(m, "NtQueryObject"); if (!q) return ST492(0xC0000002L); }
+    if (cls != 1 || !purges492() || !f) return q(h, cls, buf, len, ret);
+    memset(b, 0, sizeof b);
+    if (q(h, 0, b, 56, &g) < 0 || (b[1] & 0x0F0037)) return q(h, cls, buf, len, ret);      /* read, write, append, extended attributes, execute, DELETE .. WRITE_OWNER: the file system knows the handle */
+    { DWORD x[6]; if (f(h, io, x, 24, 5 /* FileStandardInformation */) != ST492(0xC0000010L)) return q(h, cls, buf, len, ret); }        /* a file, a pipe, a key ... (a device says: invalid request) */
+    lock492(); if ((i = find492(h)) >= 0) d = g_v492[i].d; UNLOCK492;
+    n[0] = 0;
+    if (d >= '0' && d <= '9') { char a[40]; wsprintfA(a, "\\Device\\Harddisk%c\\Partition0", d); for (k = 0; (n[k] = (WCHAR)a[k]) != 0; k++) ; }
+    else if (d) { l[0] = d; l[1] = ':'; l[2] = 0; t[0] = (WCHAR)d; t[1] = ':'; t[2] = 0; if (!QueryDosDeviceW(t, n, 300)) n[0] = 0; }
+    if (!n[0]) { if (ret) *ret = 0; rexsh_trace("name of a device handle without rights: not asked", "", (DWORD)(ULONG_PTR)h, b[1]); return ST492(0xC0000010L); }
+    k = lstrlenW(n) * 2; g = sizeof(US492) + k + 2; if (ret) *ret = g;
+    if (len < g) return ST492(0xC0000004L);                                          /* STATUS_INFO_LENGTH_MISMATCH */
+    u->n = (USHORT)k; u->max = (USHORT)(k + 2); u->s = (WCHAR *)(u + 1); memcpy(u->s, n, k + 2);
+    return 0;
 }
