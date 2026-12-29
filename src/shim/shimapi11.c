@@ -775,17 +775,27 @@ HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWOR
 static int nt5_11(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5; }
 #undef CreateFileW       /* (the system's own here, not rex_CreateFileW: shimhost.h) */
 #undef CreateFileA
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static HANDLE dev11(HANDLE h, LPCWSTR f, LPCSTR fa, DWORD acc)            /* a device's name goes into the trace, with the handle or the refusal */
+{
+    char t[80]; int i; DWORD e;
+    if (f ? f[0] != '\\' || f[1] != '\\' || f[2] != '.' : !fa || fa[0] != '\\' || fa[1] != '\\' || fa[2] != '.') return h;
+    e = GetLastError();
+    for (i = 0; i < 79 && (f ? f[i] : fa[i]); i++) t[i] = (char)(f ? f[i] < 128 ? f[i] : '?' : fa[i]);
+    t[i] = 0; rexsh_trace("device opened", t, (DWORD)(ULONG_PTR)h, acc); SetLastError(e);
+    return h;
+}
 REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR b[MAX_PATH * 2];
     if (ASKS11(acc, disp, fl)) f = exe11(f, b);
-    return nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t);
+    return dev11(nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t), f, NULL, acc);
 }
 REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR w[MAX_PATH], b[MAX_PATH * 2]; const WCHAR *q;
     if (ASKS11(acc, disp, fl) && is_nt11() && f && MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH) && (q = exe11(w, b)) != w) return CreateFileW(q, acc, share, sa, disp, fl, t);
-    return nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t);
+    return dev11(nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t), NULL, f, acc);
 }
 #define CreateFileW rex_CreateFileW
 #define CreateFileA rex_CreateFileA
