@@ -892,7 +892,44 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
                      return hr;
 --- a/custom.c
 +++ b/custom.c
-@@ -320,11 +320,24 @@
+@@ -226,6 +226,7 @@
+     {
+         if (!GetTempFileNameW( db->tempfolder, L"msi", 0, ret ))
+         {
++            ERR( "no name in %s (attributes %lx): %lu\n", debugstr_w(db->tempfolder), GetFileAttributesW( db->tempfolder ), GetLastError() );
+             free( ret );
+             return NULL;
+         }
+@@ -244,13 +245,25 @@
+     DWORD sz, write;
+     UINT r;
+ 
+-    if (!(tmpfile = msi_create_temp_file( package->db ))) return NULL;
++    if (!(tmpfile = msi_create_temp_file( package->db )))
++    {
++        ERR( "no temporary file for %s: %lu\n", debugstr_w(source), GetLastError() );
++        return NULL;
++    }
+ 
+-    if (!(row = MSI_QueryGetRecord( package->db, L"SELECT * FROM `Binary` WHERE `Name` = '%s'", source ))) goto error;
++    if (!(row = MSI_QueryGetRecord( package->db, L"SELECT * FROM `Binary` WHERE `Name` = '%s'", source )))
++    {
++        ERR( "%s is not among the binaries\n", debugstr_w(source) );
++        goto error;
++    }
+     if (!(binary = calloc( 1, sizeof(MSIBINARY) ))) goto error;
+ 
+     file = CreateFileW( tmpfile, GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL );
+-    if (file == INVALID_HANDLE_VALUE) goto error;
++    if (file == INVALID_HANDLE_VALUE)
++    {
++        ERR( "%s cannot be written: %lu\n", debugstr_w(tmpfile), GetLastError() );
++        goto error;
++    }
+ 
+     do
+     {
+@@ -320,11 +333,24 @@
      return ERROR_SUCCESS;
  }
  
@@ -919,7 +956,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      switch (rc)
      {
-@@ -413,7 +426,7 @@
+@@ -413,7 +439,7 @@
          msi_dialog_check_messages( info->handle );
  
          if (!(info->type & msidbCustomActionTypeContinue))
@@ -928,7 +965,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
          free_custom_action_data( info );
      }
-@@ -597,6 +610,7 @@
+@@ -597,6 +623,7 @@
      HANDLE token;
      void *cookie;
      HANDLE pipe;
@@ -936,7 +973,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      if ((arch == SCS_32BIT_BINARY && package->custom_server_32_process) ||
          (arch == SCS_64BIT_BINARY && package->custom_server_64_process))
-@@ -621,12 +635,20 @@
+@@ -621,12 +648,20 @@
      if (is_wow64 && arch == SCS_64BIT_BINARY)
      {
          Wow64DisableWow64FsRedirection(&cookie);
@@ -959,7 +996,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (token) CloseHandle(token);
  
      CloseHandle(pi.hThread);
-@@ -642,10 +664,13 @@
+@@ -642,10 +677,13 @@
          package->custom_server_64_pipe = pipe;
      }
  
@@ -977,7 +1014,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      }
  
      return ERROR_SUCCESS;
-@@ -791,7 +816,9 @@
+@@ -791,7 +829,9 @@
          swprintf(endpoint, ARRAY_SIZE(endpoint), L"msi%x", GetCurrentProcessId());
          status = RpcServerUseProtseqEpW((WCHAR *)L"ncalrpc", RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
              endpoint, NULL);
@@ -988,7 +1025,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              ERR("RpcServerUseProtseqEp failed: %#lx\n", status);
              return NULL;
-@@ -799,7 +826,7 @@
+@@ -799,7 +839,7 @@
  
          status = RpcServerRegisterIfEx(s_IWineMsiRemote_v0_0_s_ifspec, NULL, NULL,
              RPC_IF_AUTOLISTEN, RPC_C_LISTEN_MAX_CALLS_DEFAULT, NULL);
@@ -997,7 +1034,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              ERR("RpcServerRegisterIfEx failed: %#lx\n", status);
              return NULL;
-@@ -819,11 +846,16 @@
+@@ -819,11 +859,16 @@
          return NULL;
      }
  
@@ -1015,7 +1052,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          free_custom_action_data( info );
          return NULL;
      }
-@@ -985,11 +1017,11 @@
+@@ -985,11 +1030,11 @@
      {
          LPCWSTR error = MSI_RecordGetString( row, 1 );
          if ((package->ui_level & INSTALLUILEVEL_MASK) != INSTALLUILEVEL_NONE)

@@ -873,10 +873,37 @@ REXAPI BOOL WINAPI rex_SetCurrentDirectoryA(LPCSTR d) { char j[MAX_PATH * 2]; if
  * start again with every start of Windows, so a folder left behind by a
  * program that was cut off (a Multimedia Fusion game's C:\TEMP\MRT6.TMP)
  * kept that program from starting ever after: "Cannot create subdirectory
- * in temporary directory !". */
-#define TEMPTRY(call) \
-    UINT r; int i = 0; \
-    do r = call; while (!r && !uniq && GetLastError() == ERROR_ACCESS_DENIED && ++i < 100); \
+ * in temporary directory !".
+ * Windows NT 4.0 (SP6a) does the same: REX's Windows Installer had made 103
+ * folders msi1.tmp ... msi67.tmp for Office 2007's assemblies, and the first
+ * custom action after that got no name: "1627", and the set-up went back.  So
+ * 100 tries are not enough either; after them a file of our own shows whether
+ * it is the names or the folder that is refused. */
+static int temp26(LPCWSTR dw, LPCSTR da)
+{
+    WCHAR w[MAX_PATH + 32]; char a[MAX_PATH + 32], t[24]; HANDLE h; int i, n;
+    wsprintfA(t, "\\r%lx.%03x", GetTickCount() & 0xFFFFFFFUL, (UINT)GetCurrentThreadId() & 0xFFF);
+    if (dw) {
+        n = lstrlenW(dw); if (n >= MAX_PATH) return 0;
+        for (i = 0; i < n; i++) w[i] = dw[i];
+        if (n && w[n - 1] == '\\') n--;
+        for (i = 0; t[i]; i++) w[n + i] = (WCHAR)t[i];
+        w[n + i] = 0; h = CreateFileW(w, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    } else {
+        if (!da || lstrlenA(da) >= MAX_PATH) return 0;
+        lstrcpyA(a, da); n = lstrlenA(a); if (n && a[n - 1] == '\\') a[n - 1] = 0;
+        lstrcatA(a, t); h = CreateFileA(a, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+    }
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(h); return 1;
+}
+#define TEMPTRY(call, dw, da) \
+    UINT r; long i = 0; \
+    for (;;) { \
+        r = call; if (r || uniq || GetLastError() != ERROR_ACCESS_DENIED) break; \
+        if (++i == 100 && !temp26(dw, da)) { SetLastError(ERROR_ACCESS_DENIED); break; } \
+        if (i >= 65535L) { SetLastError(ERROR_ACCESS_DENIED); break; } \
+    } \
     return r
 /* Windows NT 3.1 puts the end of GetTempPathW's answer at twice its length -
  * the number of bytes taken for one of characters - when it adds the
@@ -892,9 +919,9 @@ REXAPI DWORD WINAPI rex_GetTempPathW(DWORD n, LPWSTR out)
     return r;
 }
 REXAPI UINT WINAPI rex_GetTempFileNameW(LPCWSTR dir, LPCWSTR pre, UINT uniq, LPWSTR out)
-{ PW(b, dir); { TEMPTRY(GetTempFileNameW(b_, pre, uniq, out)); } }
+{ PW(b, dir); { TEMPTRY(GetTempFileNameW(b_, pre, uniq, out), b_, NULL); } }
 REXAPI UINT WINAPI rex_GetTempFileNameA(LPCSTR dir, LPCSTR pre, UINT uniq, LPSTR out)
-{ PA(b, dir); { TEMPTRY(GetTempFileNameA(b_, pre, uniq, out)); } }
+{ PA(b, dir); { TEMPTRY(GetTempFileNameA(b_, pre, uniq, out), NULL, b_); } }
 
 DWORD rexsh_full_long(LPCWSTR given, LPWSTR full, DWORD n, DWORD cap);      /* shimapi219.c */
 /* GetFullPathName keeps the prefix: "\\?\C:\a\..\b" -> "\\?\C:\b" */

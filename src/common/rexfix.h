@@ -133,6 +133,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */
     { "CreateFileA", FX_9X }, { "GetFileAttributesA", FX_9X }, { "SetFileAttributesA", FX_9X }, { "FindFirstFileA", FX_9X }, { "DeleteFileA", FX_9X }, { "CreateDirectoryA", FX_9X }, { "RemoveDirectoryA", FX_9X },
     { "SetCurrentDirectoryA", FX_9X }, { "GetTempFileNameA", FX_9X }, { "GetShortPathNameA", FX_9X }, { "CopyFileA", FX_9X }, { "MoveFileA", FX_9X }, { "GetFullPathNameA", FX_9X },
+    /* a name that belongs to a folder ends it (shimapi26.c; Office 2007's set-up; Windows NT 3.x: rexh_devpath has it) */
+    { "GetTempFileNameW", FX_NT4 }, { "GetTempFileNameA", FX_NT4 },
     /* what was kept of a prepared file goes, moves and is copied with it, everywhere (shimapi167.c) */
     { "RemoveDirectoryW", FX_NT4 | FX_W2K | FX_XP }, { "RemoveDirectoryA", FX_NT4 | FX_W2K | FX_XP }, { "DeleteFileW", FX_NT4 | FX_W2K | FX_XP }, { "DeleteFileA", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileW", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileA", FX_NT4 | FX_W2K | FX_XP },
     { "MoveFileExW", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileExA", FX_NT4 | FX_W2K | FX_XP | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 | FX_W2K | FX_XP }, { "CopyFileA", FX_NT4 | FX_W2K | FX_XP }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
