@@ -188,8 +188,14 @@ Mozilla's list of roots. Test NCTEST: 43 right, 0 wrong on XP; damaged or foreig
 
 ## Windows 98: the interpreter
 Seen on Windows 98 (first edition, 256 MB, 16 colours, QEMU): HELLO64; TEST64 15 of 16 (writing to address 0 is no fault there, for a 32-bit
-program neither); NT64 78 of 90; 7-Zip 23.01 x64 (`7z a` of a file, File Manager with a folder's list); Notepad++ 8.6.9 x64, text typed. It is slow:
-2.8 MB packed with -mx1 were not done after several minutes in this virtual machine. 95 and ME: not tried. REXSETUP does not install REX64 there yet.
+program neither); NT64 78 of 90; 7-Zip 23.01 x64 (`7z a` of a file, File Manager with a folder's list); Notepad++ 8.6.9 x64, text typed. `7z t` of an archive packed there says "Everything is Ok" and the three
+unpacked files are the same as the originals (FC). Set up by REXSETUP /S, started by REXLDR.EXE, REXLDR.COM, CreateProcess and ShellExecuteEx of a
+program that runs with RetroExtender, taken away by REXUNINS. A double click in Windows' own Explorer goes to Windows, as for every program that
+was not started with RetroExtender: it says that this is no program for it.
+Speed of the interpreter, measured with short loops: about 170 million instructions per second of processor time on a 2.3 GHz Xeon (under Wine),
+that is about 13 clock cycles for one; 3 million in this virtual machine. A program of today starts in seconds or minutes, not at once; what
+computes for long (packing, films) is not practical on a computer of that time. 95 and ME: not tried. REXSETUP installs REX64 there without the driver, the host for
+x64 drivers and OpenGL (8.4 MB instead of 61); REXLDR and programs that RetroExtender runs (CreateProcess, ShellExecute) start x64 programs.
 What is different from NT:
 * 9x finds resources (icons, menus, dialogs, texts) only in modules that it has loaded itself. The small 32-bit DLL with a copy of a module's
   resources, which NT gets as memory, is a file in the TEMP folder there (`R64*.TMP`); it goes when the program ends, or at the next start.
@@ -247,7 +253,8 @@ idea of who owns the coprocessor stays true. What WINSIMD's VxD teaches:
 * FXSAVE's area has to be aligned to 16 bytes also when it comes from VMM's heap (its test results have a protection error from exactly that).
 * The gate for vector 7 belongs to WINSIMD's guard (TS set, saves at the first use). With TS restored as found the guard sees nothing of us.
 * A VxD needs `verP`, `Rsv1` ... in its descriptor block, or 95 says LoadFailed; it must not call a VMM service at Sys_Critical_Init.
-  Its build (PE by lld-link, `pe2le.py` to LE) can be used for REX64.VXD: both projects are GPL-2.0.
+  WINSIMD's sources are GPL-3 (its LICENSE file; what stood here before, GPL-2.0, was wrong): nothing of them is taken, its build tools
+  neither. Open Watcom's linker writes the LE file (`format windows vxd`).
 
 **What the VxD must refuse:** a processor without long mode; CR4.PAE found set (somebody else changed the paging); a second open at the
 same time as the first enters (no nesting).  Memory: at most half of the physical memory is locked, as on NT.
@@ -263,6 +270,7 @@ with a timer of its own, a 16-bit program, the floppy (DMA and IRQ 6), WINSIMD l
 soon as there is one, a real machine: TLB faults do not show in TCG.
 
 ## Known limits
+* The processor needs CPUID, a coprocessor and CMPXCHG8B (Pentium); on an older one REX64.EXE says so and ends. (The message has not been seen.)
 * COM within the program: its own classes, WINDOWSCODECS.DLL (pictures; Wine 11.0's), x64 DLLs that are registered. The classes of 32-bit
   Windows and servers in other processes are "not registered" for x64 programs. No drag and drop, no running object table.
 * Visual styles on XP: the controls of USER32 (buttons, fields, boxes); the common controls are drawn in the classic way.

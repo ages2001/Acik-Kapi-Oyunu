@@ -353,15 +353,21 @@ static void look(void)
 #include "rexwide9.h"
 HMODULE r64_uni;                                                /* REXUNI.DLL on Windows 9x */
 static int opt_list; int look_list(const WCHAR *path);
+static int cpu_586(void)                                        /* CPUID, a coprocessor and CMPXCHG8B: this program's own code needs them */
+{
+    u32 a, b, d; __asm__ __volatile__("pushfl; popl %0; movl %0,%1; xorl $0x200000,%0; pushl %0; popfl; pushfl; popl %0; pushl %1; popfl" : "=&r"(a), "=&r"(b)); if (!((a ^ b) & 0x200000)) return 0;
+    __asm__ __volatile__("cpuid" : "=a"(a) : "0"(0) : "ebx", "ecx", "edx"); if (!a) return 0; __asm__ __volatile__("cpuid" : "=d"(d), "=a"(a) : "1"(1) : "ebx", "ecx"); return (d & 0x101) == 0x101;
+}
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
+    if (!cpu_586()) { MessageBoxA(0, "This is a 64-bit program (x64). To run it, RetroExtender needs a Pentium or a newer processor with a coprocessor; this computer has an older one.", "RetroExtender - x64 programs", MB_ICONERROR); ExitProcess(1); }
     InitializeCriticalSection(&r64_cs); tls_thr = TlsAlloc(); wa_start(); big_start();
     GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
     /* RetroExtender's other files: in the folder above (REX64\ is a folder of it), or here */
     { char k[MAX_PATH]; lstrcpyA(r64_rex, r64_dir); fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_dir); if (GetFileAttributesA(k) == 0xffffffff && i > 1) { for (i--; i && r64_rex[i - 1] != '\\'; i--) ; r64_rex[i] = 0; } }
     /* Windows 95 / 98 / ME: the W functions of KERNEL32, USER32 ... are empty there: REXUNI's, for this program as well (before the first of them is called) */
-    if (GetVersion() & 0x80000000u) { char k[MAX_PATH]; HMODULE u; fmt(k, MAX_PATH, "%sREXUNI.DLL", r64_rex); u = LoadLibraryA(k); if (u) rexw9_bind(GetModuleHandleA(0)); r64_uni = u; }
+    if (r64_ver() & 0x80000000u) { char k[MAX_PATH]; HMODULE u; fmt(k, MAX_PATH, "%sREXUNI.DLL", r64_rex); u = LoadLibraryA(k); if (!u) { MessageBoxA(0, "REXUNI.DLL is not in RetroExtender's folder. Install RetroExtender again.", "RetroExtender - x64 programs", MB_ICONERROR); ExitProcess(1); } rexw9_bind(GetModuleHandleA(0)); r64_uni = u; }
     if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ' && *p != '\t') p++;
     if (GetEnvironmentVariableA("REX64_TRACE", v, MAX_PATH)) {
         tr_file = CreateFileA(v, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, 0, 0); if (tr_file != INVALID_HANDLE_VALUE) { SetFilePointer(tr_file, 0, 0, FILE_END); r64_trace = 1; if (GetEnvironmentVariableA("REX64_LEVEL", v, 20)) r64_trace = v[0] - '0'; }
@@ -400,7 +406,7 @@ void __cdecl r64_start(void)
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();
     /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
-    if ((GetVersion() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
+    if ((r64_ver() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }

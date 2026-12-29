@@ -3825,16 +3825,12 @@ static BOOL std_handles(STARTUPINFOA *si)
     return TRUE;
 }
 
-/* An x64 program on a 32-bit Windows NT: REX64\ runs it (src/rex64, docs/REX64.md) - its code on the processor itself where that has
- * long mode and REX64.SYS could be started, else in an interpreter.  Nothing is written beside the program.  Returns its exit code. */
+/* An x64 program on a 32-bit Windows: REX64\ runs it (src/rex64, docs/REX64.md) - its code on the processor itself where that has
+ * long mode and REX64.SYS could be started (Windows NT), else in an interpreter (always on 95, 98 and ME).  Nothing is written beside the program.  Returns its exit code. */
 static void rex64_mark(const char *file);
 static DWORD rex64_run(const char *self, const char *instdir, const char *target, const char *targdir, const char *args, int nested)
 {
     char x[MAX_PATH], d[MAX_PATH], cur[MAX_PATH], own[MAX_PATH], m[MAX_PATH + 300], *cmd; STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD code = 0; int con = console_exe(target), inh = 0, k;
-    if (GetVersion() & 0x80000000UL) {
-        wsprintfA(m, "%s is a 64-bit program (x64).\n\nRetroExtender runs such programs on Windows NT, 2000 and XP, not on Windows 95, 98 and ME. Look for the program's 32-bit (x86) version.", rex_basename(target));
-        die(m);
-    }
     rex_path_join(instdir, "REX64\\SYSTEM64\\NTDLL.DLL", x, MAX_PATH);
     rex_path_join(instdir, con ? "REX64\\REX64.EXE" : "REX64\\REX64W.EXE", d, MAX_PATH);
     if (GetFileAttributesA(x) == 0xFFFFFFFFUL || GetFileAttributesA(d) == 0xFFFFFFFFUL) {

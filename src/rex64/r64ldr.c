@@ -182,13 +182,13 @@ static u32 load9(u8 *f, u32 size, u32 base)
 }
 void mod_gone9(void)                                            /* the program ends */
 {
-    MOD *m; char p[MAX_PATH]; if (!(GetVersion() >> 31)) return;
+    MOD *m; char p[MAX_PATH]; if (!(r64_ver() >> 31)) return;
     for (m = r64_mods; m; m = m->next) if (m->res32 && GetModuleFileNameA((HMODULE)m->res32, p, MAX_PATH)) { while (FreeLibrary((HMODULE)m->res32)) ; m->res32 = 0; DeleteFileA(p); }
 }
 /* what 32-bit Windows gets as module handle: a small PE32 head with a copy of the resources */
 u32 mod_h32(u64 hm)
 {
-    MOD *m; u8 *h, *f; u32 rva, sz, base, ver9 = GetVersion() >> 31; static const u8 mz[2] = { 'M', 'Z' };
+    MOD *m; u8 *h, *f; u32 rva, sz, base, ver9 = r64_ver() >> 31; static const u8 mz[2] = { 'M', 'Z' };
     if (!hm) m = r64_main; else for (m = r64_mods; m && m->base != (hm & ~3ull); m = m->next) ;
     if (!m) return h32(hm);
     if (m->res32) return m->res32;
@@ -323,7 +323,7 @@ static void load(CPU *c, const WCHAR *w, u32 fl)
     if (!w || !*w) { lasterr(ERROR_INVALID_PARAMETER); RET(0); return; }
     if (fl & (LOAD_LIBRARY_AS_DATAFILE | 0x20 | 0x40)) {         /* for its resources only: any image, Windows does it */
         HMODULE h; u32 k; char up[64]; upname(up, w); m = mod_find(up); if (m) { RET(m->base); return; }
-        if ((GetVersion() & 0xff) < 5 && (m = mod_data(w, up)) != 0) { RET(m->base); return; }
+        if ((r64_ver() & 0xff) < 5 && (m = mod_data(w, up)) != 0) { RET(m->base); return; }
         { UINT em = SetErrorMode(1); SetErrorMode(em | 1); h = LoadLibraryExW(w, 0, LOAD_LIBRARY_AS_DATAFILE); k = GetLastError(); SetErrorMode(em); } if (!h) lasterr(k); RET((u32)h); return; }
     InterlockedIncrement(&dyn); m = mod_load(w, 0, &err); InterlockedDecrement(&dyn); if (!m) { trace("LoadLibrary(%S): error %d", w, err); lasterr(err); RET(0); } else RET(m->base);
 }

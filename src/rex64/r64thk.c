@@ -64,7 +64,7 @@ void str_to64(const char *f, const u8 *s, u8 *d)
     }
 }
 /* (Windows 9x: from 2 to 3 GB lies memory of all programs - views of files, bitmaps, KERNEL32 itself - and a pointer there is no negative number) */
-u64 g64s(u32 v) { static u32 top = 1; if (top == 1) top = GetVersion() >> 31 ? 0xC0000000u : 0x80000000u; return v >= top ? (u64)(s64)(s32)v : (s32)v < 0 ? v : g64(v); }
+u64 g64s(u32 v) { static u32 top = 1; if (top == 1) top = r64_ver() >> 31 ? 0xC0000000u : 0x80000000u; return v >= top ? (u64)(s64)(s32)v : (s32)v < 0 ? v : g64(v); }
 
 /* ---- functions of the program that Windows calls ---- */
 typedef struct CB { u8 code[12]; u32 n; u64 fn; struct CB *next; } CB;
@@ -110,6 +110,8 @@ void *own_proc(HMODULE h, const char *n)
     while (lo < hi) { u32 m = (lo + hi) / 2; const char *x = (char*)b + names[m], *y = n; while (*x && *x == *y) { x++; y++; } if (*(u8*)x == *(u8*)y) { u32 r = fn[ord[m]]; return r >= d && r < d + z ? 0 : b + r; } if (*(u8*)x < *(u8*)y) lo = m + 1; else hi = m; }
     return 0;                                                    /* (not there, or in another DLL: GetProcAddress) */
 }
+/* this Windows' version.  Not by the import: a program prepared by RetroExtender that starts this one brings REXCORE along, and that says 6.1 or 10 */
+u32 r64_ver(void) { static u32 v; DWORD (WINAPI *p)(void); if (!v) { p = own_proc(GetModuleHandleA("KERNEL32.DLL"), "GetVersion"); v = p ? p() : GetVersion(); } return v; }
 int api_there(API *a)
 {
     char f[32]; HMODULE h; u32 n;
@@ -121,7 +123,7 @@ int api_there(API *a)
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
     if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
     if (r64_uni && !a->proc) { a->proc = (void*)GetProcAddress(r64_uni, a->name); if (!a->proc && h) { void *q = (void*)GetProcAddress(h, a->name); if (q && r64_stub9(a->name, q)) h = 0; } }        /* Windows 9x: the W functions, and those that are there in name only */
-    if (h && !a->proc && (GetVersion() & 0xff) >= 5) a->proc = own_proc(h, a->name);
+    if (h && !a->proc && (r64_ver() & 0xff) >= 5) a->proc = own_proc(h, a->name);
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);
     if (!a->proc && !xicmp(f, "WS2_32.DLL")) {                 /* before Winsock 2: RetroExtender's network layer, then WSOCK32 */
         char p[MAX_PATH]; HMODULE n; fmt(p, MAX_PATH, "%sREXNET.DLL", r64_rex); if ((n = LoadLibraryA(p)) != 0) a->proc = (void*)GetProcAddress(n, a->name);

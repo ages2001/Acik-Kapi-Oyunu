@@ -148,7 +148,7 @@ static u32 control(const WCHAR *svc, u32 op, u64 *info, u32 *pid) /* asks the ho
 extern HMODULE r64_shim(void);
 static int allowed(void)
 {
-    BOOL (WINAPI *adj)(HANDLE, BOOL, void*, DWORD, void*, DWORD*); HANDLE t; struct { DWORD n; LUID l; DWORD a; } p; BOOL r; DWORD e; if ((GetVersion() & 0xffff) != 0x0A03 || !r64_shim()) return 1;
+    BOOL (WINAPI *adj)(HANDLE, BOOL, void*, DWORD, void*, DWORD*); HANDLE t; struct { DWORD n; LUID l; DWORD a; } p; BOOL r; DWORD e; if ((r64_ver() & 0xffff) != 0x0A03 || !r64_shim()) return 1;
     adj = (void*)GetProcAddress(r64_shim(), "AdjustTokenPrivileges"); if (!adj || !OpenProcessToken(GetCurrentProcess(), 0x28, &t)) return 1; p.n = 1; p.l.LowPart = 10; p.l.HighPart = 0; p.a = 2; r = adj(t, FALSE, &p, 0, 0, 0); e = GetLastError(); CloseHandle(t); return r && e == 0;
 }
 static u32 start_host(const WCHAR *svc, const WCHAR *file)      /* 0: the driver runs; else the error */

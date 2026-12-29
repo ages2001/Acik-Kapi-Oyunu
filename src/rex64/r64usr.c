@@ -262,7 +262,7 @@ SYS(GetObjectA) { gob(c, 0); }
 extern HMODULE r64_uni; HMODULE r64_shim(void);
 static void *gdi32(const char *n)                               /* GDI32's; on Windows 9x, whose W functions only say that they are none, REXUNI's or REXSHIM's */
 {
-    void *p = 0; if (GetVersion() >> 31) { if (r64_uni) p = (void*)GetProcAddress(r64_uni, n); if (!p && r64_shim()) p = (void*)GetProcAddress(r64_shim(), n); }
+    void *p = 0; if (r64_ver() >> 31) { if (r64_uni) p = (void*)GetProcAddress(r64_uni, n); if (!p && r64_shim()) p = (void*)GetProcAddress(r64_shim(), n); }
     return p ? p : (void*)GetProcAddress(LoadLibraryA("GDI32.DLL"), n);
 }
 /* GetOutlineTextMetrics: the same up to its end, where four pointers stand (offsets from its beginning), and the names behind them.  How a too
