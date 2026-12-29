@@ -851,11 +851,13 @@ static HRESULT WINAPI fd_Show(FD243 *t, HWND owner)
     return hr;
 }
 typedef struct { LPCWSTR name, spec; } SPEC243;
+/* REX_TRACE: what a program asks of the dialog and gets "no" for */
+static HRESULT no243(const char *what, HRESULT hr, DWORD a) { if (hr < 0) rexsh_trace("the file dialog says no to", what, (DWORD)hr, a); return hr; }
 static HRESULT WINAPI fd_SetFileTypes(FD243 *t, UINT n, const SPEC243 *fs)
 {
     UINT i; int len = 1, k, a, c, pat; LPWSTR b, p;
     if (!fs) return H_INVALID;
-    if (t->types) return H_UNEXPECTED;
+    if (t->types) return no243("SetFileTypes", H_UNEXPECTED, n);
     if (!n) return S_OK;
     for (i = 0; i < n; i++) len += wl243(fs[i].name) + 2 * wl243(fs[i].spec) + 6;
     b = (LPWSTR)mem243((SIZE_T)(len + 1) * sizeof(WCHAR));
@@ -904,14 +906,14 @@ static HRESULT WINAPI fd_Unadvise(FD243 *t, DWORD c)
     e = t->ev[c - 1]; t->ev[c - 1] = NULL; release243(e);
     return S_OK;
 }
-static HRESULT WINAPI fd_SetOptions(FD243 *t, DWORD o) { if (o & O_WRONG) return H_INVALID; t->opts = o; return S_OK; }
+static HRESULT WINAPI fd_SetOptions(FD243 *t, DWORD o) { if (o & O_WRONG) return no243("SetOptions", H_INVALID, o); t->opts = o; return S_OK; }
 static HRESULT WINAPI fd_GetOptions(FD243 *t, DWORD *o) { if (!o) return H_INVALID; *o = t->opts; return S_OK; }
 static HRESULT WINAPI fd_SetFolder(FD243 *t, void *item)
 {
     LPWSTR p;
     if (!item) { set243(&t->folder, NULL); return S_OK; }
     p = rexsh_item_path(item);
-    if (!p) return H_INVALID;
+    if (!p) return no243("SetFolder", H_INVALID, 0);
     free243(t->folder); t->folder = p;
     if (t->up && t->dlg) want243(t, p);
     return S_OK;
@@ -919,7 +921,7 @@ static HRESULT WINAPI fd_SetFolder(FD243 *t, void *item)
 static HRESULT WINAPI fd_SetDefaultFolder(FD243 *t, void *item)
 {
     LPWSTR p = item ? rexsh_item_path(item) : NULL;
-    if (item && !p) return H_INVALID;
+    if (item && !p) return no243("SetDefaultFolder", H_INVALID, 0);
     free243(t->deffolder); t->deffolder = p;
     return S_OK;
 }
@@ -1019,7 +1021,7 @@ static HRESULT WINAPI fd_Close(FD243 *t, HRESULT hr)
 }
 static HRESULT WINAPI fd_SetClientGuid(FD243 *t, const GUID *g) { (void)t; return g ? S_OK : H_INVALID; }     /* (a name for what Windows remembers of the dialog: the classic one remembers nothing) */
 static HRESULT WINAPI fd_ClearClientData(FD243 *t) { (void)t; return H_FAIL; }                                /* (nothing remembered: as Windows answers then) */
-static HRESULT WINAPI fd_SetFilter(FD243 *t, void *f) { (void)t; return f ? H_NOTIMPL : S_OK; }
+static HRESULT WINAPI fd_SetFilter(FD243 *t, void *f) { (void)t; return f ? no243("SetFilter", H_NOTIMPL, 0) : S_OK; }
 static HRESULT WINAPI fd_GetResults(FD243 *t, void **out)
 {
     if (!out) return H_INVALID;
@@ -1240,6 +1242,7 @@ HRESULT rexsh_filedlg_create(const GUID *clsid, const GUID *iid, void **out)    
     t->v = save ? g_save243 : g_open243; t->vc = g_cust243; t->vw = g_wind243; t->ref = 1; t->save = save; t->group = -1;
     t->opts = save ? O_OVERWRITE | O_NOREADONLY | O_PATHEXIST | O_NOCHDIR : O_PATHEXIST | O_FILEEXIST | O_NOCHDIR;                /* the documented defaults */
     hr = fd_QI(t, iid, out);
+    rexsh_trace("a file dialog of Vista's kind is made", save ? "(save)" : "(open)", (DWORD)hr, iid->Data1);
     fd_Release(t);
     return hr;
 }
