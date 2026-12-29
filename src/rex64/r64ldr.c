@@ -160,25 +160,52 @@ static void res_move(u8 *r, u32 at, u32 rva, u32 sz, u32 out, int depth)
     u8 *d = r + at; u32 n = W16(d + 12) + W16(d + 14), i; if (depth > 4) return;
     for (i = 0; i < n; i++) { u32 o = W32(d + 16 + 8 * i + 4); if (o & 0x80000000u) res_move(r, o & 0x7fffffff, rva, sz, out, depth + 1); else *(u32*)(r + o) += *(u32*)(r + o) - rva < sz ? 0x1000 - rva : out; }
 }
+/* Windows 9x finds resources only in modules that it has loaded itself: the small PE32 becomes a file in the folder for temporary files and is
+ * loaded.  Its name is REX64xxx.TMP; those that a program left behind (it was ended from outside) go at the next start. */
+static char tmp9[MAX_PATH];
+static void sweep9(void)
+{
+    WIN32_FIND_DATAA d; HANDLE f; char p[MAX_PATH]; u32 n; if (!GetTempPathA(MAX_PATH - 20, tmp9)) { tmp9[0] = 0; return; } n = lstrlenA(tmp9);
+    lstrcpyA(p, tmp9); lstrcpyA(p + n, "R64*.TMP"); f = FindFirstFileA(p, &d); if (f == INVALID_HANDLE_VALUE) return;
+    do { lstrcpyA(p + n, d.cFileName); DeleteFileA(p); } while (FindNextFileA(f, &d)); FindClose(f);       /* (one that is in use stays) */
+}
+static u32 load9(u8 *f, u32 size, u32 base)
+{
+    static u32 no; char p[MAX_PATH]; HANDLE h; DWORD n = 0; HMODULE m; int i; if (!tmp9[0]) { sweep9(); if (!tmp9[0]) return 0; }
+    for (i = 0; i < 1000; i++) {
+        fmt(p, MAX_PATH, "%sR64%x%x.TMP", tmp9, (GetCurrentProcessId() ^ GetTickCount()) & 0xfff, no++ & 0xff);
+        if ((h = CreateFileA(p, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY, 0)) != INVALID_HANDLE_VALUE) break; if (GetLastError() != ERROR_FILE_EXISTS && GetLastError() != ERROR_ALREADY_EXISTS) break; }
+    if (h == INVALID_HANDLE_VALUE) { trace("%s: not made (error %d)", p, GetLastError()); return 0; }
+    WriteFile(h, f, size, &n, 0); CloseHandle(h); m = n == size ? LoadLibraryA(p) : 0;
+    if (!m) { trace("%s: not loaded (error %d)", p, GetLastError()); DeleteFileA(p); return 0; }
+    if ((u32)m != base) trace("%s: at %x, not at %x", p, m, base); return (u32)m;
+}
+void mod_gone9(void)                                            /* the program ends */
+{
+    MOD *m; char p[MAX_PATH]; if (!(GetVersion() >> 31)) return;
+    for (m = r64_mods; m; m = m->next) if (m->res32 && GetModuleFileNameA((HMODULE)m->res32, p, MAX_PATH)) { while (FreeLibrary((HMODULE)m->res32)) ; m->res32 = 0; DeleteFileA(p); }
+}
 /* what 32-bit Windows gets as module handle: a small PE32 head with a copy of the resources */
 u32 mod_h32(u64 hm)
 {
-    MOD *m; u8 *h, *f; u32 rva, sz; static const u8 mz[2] = { 'M', 'Z' };
+    MOD *m; u8 *h, *f; u32 rva, sz, base, ver9 = GetVersion() >> 31; static const u8 mz[2] = { 'M', 'Z' };
     if (!hm) m = r64_main; else for (m = r64_mods; m && m->base != (hm & ~3ull); m = m->next) ;
     if (!m) return h32(hm);
     if (m->res32) return m->res32;
     h = (u8*)m->host; rva = W32(DIR(h, 2)); sz = W32(DIR(h, 2) + 4); if (!rva) sz = 0;
     if (sz) { u8 *s = OPT(h) + W16(h + W32(h + 0x3C) + 20); int n = W16(h + W32(h + 0x3C) + 6); for (; n--; s += 40) if (rva >= W32(s + 12) && rva < W32(s + 12) + W32(s + 8) && W32(s + 12) + W32(s + 8) - rva > sz) sz = W32(s + 12) + W32(s + 8) - rva; }
-    f = VirtualAlloc(0, 0x1000 + sz, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); if (!f) return m->host;
+    f = VirtualAlloc(0, 0x1000 + sz, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); if (!f) return m->host; base = (u32)f;
+    if (ver9) { void *b = r64_high(0x1000 + ((sz + 0xfff) & ~0xfffu), MEM_RESERVE, PAGE_NOACCESS); if (b) { base = (u32)b; VirtualFree(b, 0, MEM_RELEASE); } }       /* where it will be loaded: a free place */
     xcpy(f, mz, 2); *(u32*)(f + 0x3C) = 0x80; *(u32*)(f + 0x80) = 0x4550; *(u16*)(f + 0x84) = 0x14C; *(u16*)(f + 0x86) = 1; *(u16*)(f + 0x94) = 0xE0; *(u16*)(f + 0x96) = 0x210E;
-    f[0x98] = 0x0B; f[0x99] = 1; *(u32*)(f + 0x98 + 28) = (u32)f; *(u32*)(f + 0x98 + 32) = 0x1000; *(u32*)(f + 0x98 + 36) = 0x200; *(u16*)(f + 0x98 + 48) = 4; *(u16*)(f + 0x98 + 40) = 4; *(u32*)(f + 0x98 + 56) = 0x1000 + ((sz + 0xfff) & ~0xfffu); *(u32*)(f + 0x98 + 60) = 0x1000;
+    f[0x98] = 0x0B; f[0x99] = 1; *(u32*)(f + 0x98 + 28) = base; *(u32*)(f + 0x98 + 32) = 0x1000; *(u32*)(f + 0x98 + 36) = 0x200; *(u16*)(f + 0x98 + 48) = 4; *(u16*)(f + 0x98 + 40) = 4; *(u32*)(f + 0x98 + 56) = 0x1000 + ((sz + 0xfff) & ~0xfffu); *(u32*)(f + 0x98 + 60) = 0x1000;
     *(u16*)(f + 0x98 + 68) = 2; *(u32*)(f + 0x98 + 92) = 16;
     if (sz) {
         u8 *r = f + 0x1000;
         *(u32*)(f + 0x98 + 96 + 16) = 0x1000; *(u32*)(f + 0x98 + 96 + 20) = sz; xcpy(r, h + rva, sz);
-        xcpy(f + 0x178, ".rsrc", 5); *(u32*)(f + 0x178 + 8) = sz; *(u32*)(f + 0x178 + 12) = 0x1000; *(u32*)(f + 0x178 + 16) = sz; *(u32*)(f + 0x178 + 36) = 0x40000040;
-        res_move(r, 0, rva, sz, m->host - (u32)f, 0);
+        xcpy(f + 0x178, ".rsrc", 5); *(u32*)(f + 0x178 + 8) = sz; *(u32*)(f + 0x178 + 12) = 0x1000; *(u32*)(f + 0x178 + 16) = (sz + 0x1ff) & ~0x1ffu; *(u32*)(f + 0x178 + 20) = 0x1000; *(u32*)(f + 0x178 + 36) = 0x40000040;
+        res_move(r, 0, rva, sz, m->host - base, 0);
     }
+    if (ver9) { u32 g = load9(f, 0x1000 + ((sz + 0x1ff) & ~0x1ffu), base); VirtualFree(f, 0, MEM_RELEASE); m->res32 = g ? g : m->host; return m->res32; }
     m->res32 = (u32)f; return m->res32;
 }
 u64 mod_h64(u32 h) { MOD *m; for (m = r64_mods; m; m = m->next) if (m->res32 == h && h) return m->base; return h; }
