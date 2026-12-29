@@ -51,6 +51,11 @@ static HANDLE wopen(const WCHAR *w)
     if (g_9x) { char a[MAX_PATH * 2]; WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL); return CreateFileA(a, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL); }
     return g_cf(w, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 }
+static int wthere(const WCHAR *w)                       /* asked for the way it was made: long names on the FAT disks of NT 3.1 */
+{
+    HANDLE h; if (g_9x) { char a[MAX_PATH * 2]; WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, NULL, NULL); return GetFileAttributesA(a) != 0xFFFFFFFFUL; }
+    h = g_cf(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0; CloseHandle(h); return 1;
+}
 static void wdirs(WCHAR *w)                              /* every folder on the way to that file */
 {
     int i;
@@ -379,7 +384,7 @@ static void unpack(const ZIP *z, const char *dir, int dep, const char *skip, ULO
         if (!lstrcmpiA(a, "AppxBlockMap.xml") || (dep >= 0 && !lstrcmpiA(a, "AppxSignature.p7x")) || !lstrcmpiA(a, "[Content_Types].xml") || !rexl_strnicmp(a, "AppxMetadata\\", 13)) continue;
         if (dep >= 0) {
             if (!lstrcmpiA(a, "AppxManifest.xml")) wsprintfA(a, "REXDEP%d.XML", dep); else if (!lstrcmpiA(a, "resources.pri")) wsprintfA(a, "REXDEP%d.PRI", dep);
-            else { char t[MAX_PATH * 2]; wsprintfA(t, "%s\\%s", dir, a); if (GetFileAttributesA(t) != 0xFFFFFFFFUL) continue; }
+            else if (n + L < MAX_PATH - 1) { lstrcpyW(full + n, w); if (wthere(full)) continue; }          /* (the framework named first is asked first) */
             MultiByteToWideChar(CP_ACP, 0, a, -1, w, 600);
         }
         rexpk_file(a); lstrcpyW(full + n, w); wdirs(full);
