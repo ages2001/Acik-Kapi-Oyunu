@@ -716,7 +716,12 @@ static void prep51(const WCHAR *path)
     wsprintfA(cmd, "\"%s\" /PREP \"%s\"", ldr, f);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, INFINITE);         /* (as long as it takes, see rexcore.c run_ldr) */
+        /* as long as it takes (rexcore.c run_ldr); this thread's windows are painted meanwhile, nothing else is fetched: the page of
+         * Node.js 22's set-up stood there empty for the minutes node.exe took */
+        while (MsgWaitForMultipleObjects(1, &pi.hProcess, FALSE, INFINITE, QS_PAINT) == WAIT_OBJECT_0 + 1) {
+            MSG m; int k;
+            for (k = 0; k < 64 && PeekMessageA(&m, NULL, WM_PAINT, WM_PAINT, PM_REMOVE); k++) DispatchMessageA(&m);
+        }
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
     rexsh_trace("shell link: target prepared", f, 0, 0);

@@ -1,18 +1,19 @@
 --- a/intshcut.c
 +++ b/intshcut.c
-@@ -49,6 +49,11 @@
+@@ -49,6 +49,12 @@
      IUniformResourceLocatorW IUniformResourceLocatorW_iface;
      IPersistFile IPersistFile_iface;
      IPropertySetStorage IPropertySetStorage_iface;
 +    IShellLinkA IShellLinkA_iface;                      /* RetroExtender: from here */
 +    IShellLinkW IShellLinkW_iface;
 +    WCHAR *workdir, *description;
++    IPropertyStorage *props;                            /* the one open FMTID_Intshcut, see open_props */
 +    WORD hotkey;
 +    int showcmd;                                        /* ... to here */
  
      LONG refCount;
  
-@@ -80,66 +85,6 @@
+@@ -80,68 +86,26 @@
      return CONTAINING_RECORD(iface, InternetShortcut, IPropertySetStorage_iface);
  }
  
@@ -54,12 +55,24 @@
 -        CloseHandle( pi.hProcess );
 -        CloseHandle( pi.hThread );
 -    }
--
++/* interface functions */
+ 
 -    return ret;
--}
--
++/* RetroExtender: storage opens a property set for one at a time.  A caller that wrote the icon and still holds the set while it
++ * asks for Save is usual (WiX's set-ups do it): Save opened it again, was refused and gave that as its own result, with the
++ * shortcut on the disk (NT 3.51: Node.js 22's set-up ended with an error there).  The object keeps the set open, everybody gets it. */
++static HRESULT open_props(InternetShortcut *This, REFFMTID fmt, DWORD mode, IPropertyStorage **out)
++{
++    if (!This->props || !IsEqualGUID(fmt, &FMTID_Intshcut))
++        return IPropertySetStorage_Open(This->property_set_storage, fmt, mode, out);
++    IPropertyStorage_AddRef(This->props);
++    *out = This->props;
++    return S_OK;
+ }
+ 
 -static BOOL StartLinkProcessor( LPCOLESTR szLink )
--{
++static void drop_props(InternetShortcut *This)
+ {
 -    static const WCHAR szFormat[] = L" -w -u \"%s\"";
 -    LONG len;
 -    LPWSTR buffer;
@@ -74,12 +87,16 @@
 -    ret = run_winemenubuilder( buffer );
 -    free( buffer );
 -    return ret;
--}
--
- /* interface functions */
++    if (This->props) IPropertyStorage_Release(This->props);
++    This->props = NULL;
+ }
  
+-/* interface functions */
+-
  static HRESULT Unknown_QueryInterface(InternetShortcut *This, REFIID riid, PVOID *ppvObject)
-@@ -157,15 +102,9 @@
+ {
+     TRACE("(%p, %s, %p)\n", This, debugstr_guid(riid), ppvObject);
+@@ -157,15 +121,9 @@
      else if (IsEqualGUID(&IID_IPropertySetStorage, riid))
          *ppvObject = &This->IPropertySetStorage_iface;
      else if (IsEqualGUID(&IID_IShellLinkA, riid))
@@ -97,16 +114,26 @@
      else
      {
          FIXME("Interface with GUID %s not yet implemented by InternetShortcut\n", debugstr_guid(riid));
-@@ -190,6 +129,8 @@
+@@ -190,6 +148,9 @@
      {
          CoTaskMemFree(This->url);
          CoTaskMemFree(This->currentFile);
 +        CoTaskMemFree(This->workdir);
 +        CoTaskMemFree(This->description);
++        drop_props(This);
          IPropertySetStorage_Release(This->property_set_storage);
          free(This);
          unlock_module();
-@@ -491,6 +432,21 @@
+@@ -476,7 +437,7 @@
+         return hr;
+     }
+ 
+-    hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut,
++    hr = open_props(This, &FMTID_Intshcut,
+                 STGM_READWRITE | STGM_SHARE_EXCLUSIVE, &pPropStg);
+     if (FAILED(hr))
+     {
+@@ -491,6 +452,21 @@
      This->url = url;
      This->isDirty = FALSE;
  
@@ -128,10 +155,11 @@
      /* Now we're going to read in the iconfile and iconindex.
         If we don't find them, that's not a failure case -- it's possible
         that they just aren't in there. */
-@@ -586,6 +542,35 @@
+@@ -586,7 +562,36 @@
              WriteFile(file, url, lstrlenA(url), &bytesWritten, NULL);
              WriteFile(file, str_eol, ARRAY_SIZE(str_eol) - 1, &bytesWritten, NULL);
  
+-            hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READ|STGM_SHARE_EXCLUSIVE, &pPropStgRead);
 +            if (This->workdir && *This->workdir)
 +            {
 +                char *dir;
@@ -161,10 +189,48 @@
 +                WriteFile(file, num, lstrlenA(num), &bytesWritten, NULL);
 +            }
 +
-             hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READ|STGM_SHARE_EXCLUSIVE, &pPropStgRead);
++            hr = open_props(This, &FMTID_Intshcut, STGM_READ|STGM_SHARE_EXCLUSIVE, &pPropStgRead);
              if (SUCCEEDED(hr))
              {
-@@ -631,7 +616,6 @@
+                 hr = IPropertyStorage_ReadMultiple(pPropStgRead, 2, ps, pvread);
+@@ -599,8 +604,12 @@
+                 else if (SUCCEEDED(hr))
+                 {
+                     char indexString[50];
+-                    len = WideCharToMultiByte(CP_UTF8, 0, pvread[0].pwszVal, -1, NULL, 0, 0, 0);
+-                    iconfile = malloc(len);
++                    iconfile = NULL;                    /* RetroExtender: either may be missing; an empty name is no icon */
++                    if (pvread[0].vt == VT_LPWSTR && pvread[0].pwszVal && *pvread[0].pwszVal)
++                    {
++                        len = WideCharToMultiByte(CP_UTF8, 0, pvread[0].pwszVal, -1, NULL, 0, 0, 0);
++                        iconfile = malloc(len);
++                    }
+                     if (iconfile != NULL)
+                     {
+                         WideCharToMultiByte(CP_UTF8, 0, pvread[0].pwszVal, -1, iconfile, len, 0, 0);
+@@ -608,12 +617,11 @@
+                         WriteFile(file, iconfile, lstrlenA(iconfile), &bytesWritten, NULL);
+                         WriteFile(file, str_eol, lstrlenA(str_eol), &bytesWritten, NULL);
+                         free(iconfile);
++                        sprintf(indexString, "ICONINDEX=%d", pvread[1].vt == VT_I4 ? (int)pvread[1].lVal : 0);
++                        WriteFile(file, indexString, lstrlenA(indexString), &bytesWritten, NULL);
++                        WriteFile(file, str_eol, lstrlenA(str_eol), &bytesWritten, NULL);
+                     }
+ 
+-                    sprintf(indexString, "ICONINDEX=%d", pvread[1].iVal);
+-                    WriteFile(file, indexString, lstrlenA(indexString), &bytesWritten, NULL);
+-                    WriteFile(file, str_eol, lstrlenA(str_eol), &bytesWritten, NULL);
+-
+                     IPropertyStorage_Release(pPropStgRead);
+                     PropVariantClear(&pvread[0]);
+                     PropVariantClear(&pvread[1]);
+@@ -626,12 +634,12 @@
+             else
+             {
+                TRACE("Unable to get the IPropertyStorage.\n");
++               hr = S_OK;                               /* RetroExtender: the caller deleted the set: no icon */
+             }
+ 
              CloseHandle(file);
              if (pszFileName == NULL || fRemember)
                  This->isDirty = FALSE;
@@ -172,7 +238,54 @@
          }
          else
              hr = E_FAIL;
-@@ -742,6 +726,447 @@
+@@ -697,12 +705,22 @@
+     InternetShortcut *This = impl_from_IPropertySetStorage(iface);
+     TRACE("(%s, %p, 0x%lx, 0x%lx, %p)\n", debugstr_guid(rfmtid), pclsid, grfFlags, grfMode, ppprstg);
+ 
+-    return IPropertySetStorage_Create(This->property_set_storage,
+-                                      rfmtid,
+-                                      pclsid,
+-                                      grfFlags,
+-                                      grfMode,
+-                                      ppprstg);
++    {
++        HRESULT hr;                                     /* RetroExtender: a new set in the place of the one that is kept */
++        BOOL own = IsEqualGUID(rfmtid, &FMTID_Intshcut);
++
++        if (own) drop_props(This);
++        hr = IPropertySetStorage_Create(This->property_set_storage, rfmtid, pclsid, grfFlags, grfMode, ppprstg);
++        if (!own) return hr;
++        if (SUCCEEDED(hr))
++        {
++            This->props = *ppprstg;
++            IPropertyStorage_AddRef(This->props);
++        }
++        else if (FAILED(IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READWRITE | STGM_SHARE_EXCLUSIVE, &This->props)))
++            This->props = NULL;
++        return hr;
++    }
+ }
+ 
+ static HRESULT WINAPI PropertySetStorage_Open(
+@@ -720,8 +738,7 @@
+         grfMode = (grfMode & ~STGM_ACCESS_MASK) | STGM_READWRITE;
+ 
+     /* Note:  The |STGM_SHARE_EXCLUSIVE is to cope with a bug in the implementation.  Should be fixed in ole32. */
+-    return IPropertySetStorage_Open(This->property_set_storage,
+-                                    rfmtid,
++    return open_props(This, rfmtid,
+                                     grfMode|STGM_SHARE_EXCLUSIVE,
+                                     ppprstg);
+ }
+@@ -732,6 +749,7 @@
+     TRACE("(%s)\n", debugstr_guid(rfmtid));
+ 
+ 
++    if (IsEqualGUID(rfmtid, &FMTID_Intshcut)) drop_props(This);
+     return IPropertySetStorage_Delete(This->property_set_storage,
+                                       rfmtid);
+ }
+@@ -742,6 +760,447 @@
      return E_NOTIMPL;
  }
  
@@ -222,7 +335,7 @@
 +
 +    if (!index)
 +        return E_INVALIDARG;
-+    hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READ | STGM_SHARE_EXCLUSIVE, &stg);
++    hr = open_props(This, &FMTID_Intshcut, STGM_READ | STGM_SHARE_EXCLUSIVE, &stg);
 +    if (FAILED(hr))
 +        return hr;
 +    ps[0].ulKind = ps[1].ulKind = PRSPEC_PROPID;
@@ -247,7 +360,7 @@
 +    PROPVARIANT pv[2];
 +    HRESULT hr;
 +
-+    hr = IPropertySetStorage_Open(This->property_set_storage, &FMTID_Intshcut, STGM_READWRITE | STGM_SHARE_EXCLUSIVE, &stg);
++    hr = open_props(This, &FMTID_Intshcut, STGM_READWRITE | STGM_SHARE_EXCLUSIVE, &stg);
 +    if (FAILED(hr))
 +        return hr;
 +    ps[0].ulKind = ps[1].ulKind = PRSPEC_PROPID;
@@ -620,7 +733,7 @@
  static const IUniformResourceLocatorWVtbl uniformResourceLocatorWVtbl = {
      UniformResourceLocatorW_QueryInterface,
      UniformResourceLocatorW_AddRef,
-@@ -796,6 +1221,9 @@
+@@ -796,6 +1255,9 @@
          newshortcut->IUniformResourceLocatorW_iface.lpVtbl = &uniformResourceLocatorWVtbl;
          newshortcut->IPersistFile_iface.lpVtbl = &persistFileVtbl;
          newshortcut->IPropertySetStorage_iface.lpVtbl = &propertySetStorageVtbl;
@@ -630,3 +743,12 @@
          newshortcut->refCount = 1;
          hr = StgCreateStorageEx(NULL, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE | STGM_DELETEONRELEASE,
                                  STGFMT_STORAGE, 0, NULL, NULL, &IID_IPropertySetStorage, (void **) &newshortcut->property_set_storage);
+@@ -814,7 +1276,7 @@
+             free(newshortcut);
+             return NULL;
+         }
+-        IPropertyStorage_Release(dummy);
++        newshortcut->props = dummy;                     /* RetroExtender: stays open */
+     }
+ 
+     return newshortcut;
