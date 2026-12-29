@@ -10,6 +10,7 @@
  * copying; only structures with pointers in them are converted (r64thk.c).
  */
 #include "r64.h"
+#include "../common/rexpid.h"
 
 CRITICAL_SECTION r64_cs; THR *r64_thrs; int r64_trace; char r64_dir[MAX_PATH], r64_rex[MAX_PATH]; u32 r64_peb, r64_retstub;
 static DWORD tls_thr; static HANDLE tr_file; static int opt_flat;
@@ -50,10 +51,12 @@ int xfmt(char *d, u32 n, const char *f, __builtin_va_list v)
     d[k < n ? k : n - 1] = 0; return k < n ? k : n - 1;
 }
 int fmt(char *d, u32 n, const char *f, ...) { __builtin_va_list v; int r; __builtin_va_start(v, f); r = xfmt(d, n, f, v); __builtin_va_end(v); return r; }
+/* REX64_AFTER=1: all calls of the thread that has just started a program with fewer rights (r64sbx.c), 1500 lines of them */
+static u32 loud, loudn; void trace_after(void) { char v[4]; static int done; if (r64_trace == 1 && done < 2 && GetEnvironmentVariableA("REX64_AFTER", v, 4)) { done++; loudn = 1500; loud = GetCurrentThreadId(); r64_trace = 3; } }
 void trace(const char *f, ...)
 {
     char b[600]; int n; DWORD w, e; __builtin_va_list v;
-    if (!r64_trace) return;
+    if (!r64_trace) return; if (loud) { if (GetCurrentThreadId() != loud) return; if (!--loudn) { loud = 0; r64_trace = 1; } }
     e = GetLastError(); n = fmt(b, 20, "%x ", GetCurrentThreadId());
     __builtin_va_start(v, f); n += xfmt(b + n, sizeof b - n - 2, f, v); __builtin_va_end(v); b[n++] = '\r'; b[n++] = '\n';
     SetFilePointer(tr_file, 0, 0, FILE_END); WriteFile(tr_file, b, n, &w, 0); SetLastError(e);      /* (several processes may write to it: a program and its driver) */
@@ -142,7 +145,7 @@ static void thr_attach(THR *t)                                  /* in the new th
 {
     MOD *m;
     TlsSetValue(tls_thr, t); t->tid = GetCurrentThreadId();
-    TEB64(t, 0x40, u64) = GetCurrentProcessId(); TEB64(t, 0x48, u64) = t->tid;
+    TEB64(t, 0x40, u64) = rexpid_flip(GetCurrentProcessId());      /* (Windows 9x: a small number, as REXSHIM gives and takes it) */ TEB64(t, 0x48, u64) = t->tid;
     EnterCriticalSection(&r64_cs); t->next = r64_thrs; r64_thrs = t;
     for (m = r64_mods; m; m = m->next) if (m->tlsdir) mod_tls(t, m);
     LeaveCriticalSection(&r64_cs);
@@ -217,6 +220,9 @@ static int fault(THR *t, CPU *c)                                /* 1: repaired, 
 /* REX64_PROF=1: every 10 seconds the trace names the 30 functions whose calls took most of the time since then */
 static struct PROF { u32 n, sum, max; } *prof;                  /* one for each function; time in 1024 counts of the processor's clock */
 static u32 clock10(void) { u32 a, d; __asm__ __volatile__("rdtsc" : "=a"(a), "=d"(d)); return a >> 10 | d << 22; }
+/* the interpreter asks before it goes on in memory it has not seen: may it run?  (The processor does that by itself, r64sys.c) */
+volatile u32 r64_xgen = 1; int r64_nx; u32 r64_seed;
+int r64_canrun(u32 at, u32 *lo, u32 *n) { MEMORY_BASIC_INFORMATION m; if (r64_ver() >> 31) { *lo = 0; *n = ~0u; return 1; } if (!VirtualQuery((void*)at, &m, sizeof m) || m.State != MEM_COMMIT || (!(m.Protect & 0xF0) && !shr_runs(at))) return 0; *lo = (u32)m.BaseAddress; *n = m.RegionSize; return 1; }        /* (Windows 9x does not keep the difference) */
 static void run(THR *t, u64 *ret)
 {
     CPU *c = t->c; u32 n; API *a;
@@ -227,9 +233,15 @@ static void run(THR *t, u64 *ret)
             if (n == N_RETURN) { *ret = c->r[R10]; return; }
             if (n >= (u32)r64_napi) { trace("call number %x at %I?", n, c->rip); raise64(c, 0xC000001C, 0, 0, 0, 0); break; }
             a = &r64_api[n]; t->api = a; t->calls++;
-            { u32 t0 = prof ? clock10() : 0;
+            { u32 t0 = prof ? clock10() : 0, was = 0, e0 = 0; u64 h0 = c->r[RCX]; int strict = r64_mit_on >> 3 & 1;
+            if (r64_mit_on && mit_call(c, a)) goto done;
+            if (il_low() && il_before(c, a, &was)) goto done;
+            if (strict) { e0 = TEB64(t, 0x68, u32); TEB64(t, 0x68, u32) = 0; }
             if (a->sys) { if (r64_trace > 1) trace("%s(%I, %I, %I, %I)", a->name, c->r[RCX], c->r[RDX], c->r[R8], c->r[R9]); a->sys(c); if (r64_trace > 2) trace("  = %I", c->r[RAX]); }
             else generic(c, a);
+            if (was) il_after(c, a, was);
+            if (strict) { if (!TEB64(t, 0x68, u32)) TEB64(t, 0x68, u32) = e0; else mit_after(c, a, h0); }
+        done:;
             if (prof) { u32 d = clock10() - t0; prof[n].n++; prof[n].sum += d; if (d > prof[n].max) prof[n].max = d; } }
             break;
         case EV_FAULT:
@@ -353,8 +365,9 @@ static LONG WINAPI last_chance(EXCEPTION_POINTERS *e)
 {
     CONTEXT *c = e->ContextRecord; EXCEPTION_RECORD *r = e->ExceptionRecord; u32 *sp = (u32*)c->Esp, i, k = 0; char nm[MAX_PATH]; MEMORY_BASIC_INFORMATION m; static LONG times;
     if (r->ExceptionCode < 0x80000000u || r->ExceptionCode == 0xC0000139u || r->ExceptionCode == 0xC0000135u || InterlockedIncrement(&times) > 6) return EXCEPTION_CONTINUE_SEARCH;
-    trace("32-bit fault %x at %x (%x %x) eax %x ebx %x ecx %x edx %x esi %x edi %x ebp %x esp %x", r->ExceptionCode, c->Eip, (u32)r->ExceptionInformation[0], (u32)r->ExceptionInformation[1], c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
+    trace("32-bit fault (often handled by who caused it) %x at %x (%x %x) eax %x ebx %x ecx %x edx %x esi %x edi %x ebp %x esp %x", r->ExceptionCode, c->Eip, (u32)r->ExceptionInformation[0], (u32)r->ExceptionInformation[1], c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi, c->Ebp, c->Esp);
     if (VirtualQuery((void*)c->Eip, &m, sizeof m) && m.AllocationBase && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) trace("  in %s + %x", nm, c->Eip - (u32)m.AllocationBase);
+    if (r->ExceptionCode == 0xC0000005u && r->NumberParameters > 1 && VirtualQuery((void*)r->ExceptionInformation[1], &m, sizeof m)) { MEMORYSTATUS ms; ms.dwLength = sizeof ms; GlobalMemoryStatus(&ms); trace("  there: piece %x + %x of %x, state %x, protection %x (%x at first), kind %x, driver's mark %d; %d MB may still be committed", m.BaseAddress, m.RegionSize, m.AllocationBase, m.State, m.Protect, m.AllocationProtect, m.Type, drv_marked((u32)r->ExceptionInformation[1]), ms.dwAvailPageFile >> 20); }
     for (i = 0; i < 1500 && k < 40 && !IsBadReadPtr(sp + i, 4); i++) if (sp[i] > 0x10000 && VirtualQuery((void*)sp[i], &m, sizeof m) && m.Type == 0x1000000 && (m.Protect & 0xF0) && GetModuleFileNameA(m.AllocationBase, nm, MAX_PATH)) { trace("  [%x] %s + %x", i * 4, nm, sp[i] - (u32)m.AllocationBase); k++; }
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -428,7 +441,7 @@ void __cdecl r64_start(void)
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
-    if (!opt_flat) drv_start();
+    if (!opt_flat) drv_start(); if (!r64_direct) r64_nx = !(r64_ver() >> 31);        /* (the interpreter looks itself) */ mit_start();
     make_peb(); if (r64_trace) { void *(WINAPI *ve)(ULONG, LONG (WINAPI*)(EXCEPTION_POINTERS*)) = (void*)k32("AddVectoredExceptionHandler"); if (ve && r64_direct) ve(1, last_chance); else SetUnhandledExceptionFilter(last_chance); }
     t = thr_new(0x100000); if (!t) die("no memory for the first thread"); thr_attach(t);
     shr_take();
@@ -441,6 +454,8 @@ void __cdecl r64_start(void)
     peb_modules();
     /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
     if ((r64_ver() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
+    { char v[64], a[1024]; u32 k = GetEnvironmentVariableA("REX64_ONLY", v, 64), n = wlen(prog_cmd), i, j; if (r64_trace && k && k < 64) {       /* all calls of the one process whose command line ends with this */
+        i = n > 1000 ? n - 1000 : 0; for (j = 0; prog_cmd[i]; i++) a[j++] = (char)prog_cmd[i]; while (j && a[j - 1] == ' ') j--; a[j] = 0; r64_trace = j >= k && !xicmp(a + j - k, v) ? 3 : 1; } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }

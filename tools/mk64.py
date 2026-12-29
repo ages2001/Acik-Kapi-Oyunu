@@ -74,7 +74,7 @@ def main():
     tab = [('RexReturn', '-', 0), ('RexMissing', '-', 0)]; idx = {'RexReturn': 0, 'RexMissing': 1}; where = {}
     def number(dn, n, sig):
         k = n if n in sysf else (dn, n)
-        if k not in idx: idx[k] = len(tab); tab.append((n, sig, dn))
+        if k not in idx: idx[k] = len(tab); tab.append((n[3:] if n.startswith('Raw') else n, sig, dn))
         return idx[k]
     for i, (d, f, b) in enumerate(DLLS):
         for n in api[d]:
@@ -94,6 +94,7 @@ def main():
                 s.append('.globl "%s"\n"%s": .byte 0x4C,0x8B,0xD1,0xB8\n .long %d\n .byte 0xF6,0x04,0x25,0x08,0x03,0xFE,0x7F,0x01,0x75,0x03,0x0F,0x05,0xC3,0xCD,0x2E,0xC3\n .p2align 5' % (n, n, k)); return
             s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k))
         for n in sorted(lst):
+            if n.startswith('Raw'): continue                    # for the C part only
             sig, o = lst[n]; od = ' @%d' % o if o else ''
             if n in ex: de.append('"%s"%s%s' % (n, od, ' DATA' if n == 'RexBuild' else '')); continue
             if sig[:1] == '=': de.append('"%s"=%s%s' % (n, sig[1:], od)); continue
@@ -104,6 +105,7 @@ def main():
         imps = []
         for u in sorted(und):                                   # what the C part calls
             n = u[6:] if u.startswith('__imp_') else u
+            if u.startswith('__imp_Nt') and d != 'NTDLL': continue  # NTDLL's own one, at the place where a sandbox would put its function
             if u.startswith('__imp_'): imps.append(n)
             if n in have or n in df: continue
             if FWD.get(n) == n and d != 'NTDLL': continue

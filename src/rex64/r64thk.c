@@ -18,8 +18,8 @@ static u32 num(const char **f) { u32 n = 0; while (**f >= '0' && **f <= '9') n =
 /* a security descriptor of the program: in one piece it is the same in both worlds, else its four pointers have 8 bytes there (dll/secdesc.c) */
 u32 sd32(u64 a)
 {
-    static u32 ring[256][5]; static LONG at; u8 *s = (u8*)h32(a); u32 *d; int i; if (!s || (*(u16*)(s + 2) & 0x8000)) return (u32)s;
-    d = ring[InterlockedIncrement(&at) & 255]; d[0] = *(u32*)s; for (i = 0; i < 4; i++) d[1 + i] = h32(*(u64*)(s + 8 + 8 * i)); return (u32)d;
+    static u32 ring[256][5], mark[256][5]; static LONG at; u8 *s = (u8*)h32(a); u32 *d; int i, k; if (!s) return 0; k = InterlockedIncrement(&at) & 255; if (*(u16*)(s + 2) & 0x8000) return il_descr((u32)s, mark[k]);
+    d = ring[k]; d[0] = *(u32*)s; for (i = 0; i < 4; i++) d[1 + i] = h32(*(u64*)(s + 8 + 8 * i)); return il_descr((u32)d, mark[k]);         /* (a label in it: r64il.c) */
 }
 /* sizes of both layouts */
 void str_size(const char *f, u32 *s64_, u32 *s32_)
@@ -128,7 +128,8 @@ int api_there(API *a)
     n = xlen(r64_dlls[a->dll]); xcpy(f, r64_dlls[a->dll], n + 1);
     if (!xicmp(f, "WINSPOOL.DLL")) lstrcpyA(f, "WINSPOOL.DRV"), n = 12;      /* (its 32-bit name) */
     { char p[MAX_PATH]; u32 k = GetSystemDirectoryA(p, MAX_PATH - 16); p[k] = '\\'; xcpy(p + k + 1, f, n + 1); h = GetModuleHandleA(f); if (!h && GetFileAttributesA(p) != 0xffffffff) h = LoadLibraryA(p); }       /* Windows' own only */
-    if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
+    if (r64_lacks(f, a->name) && shim()) { a->proc = (void*)GetProcAddress(shim(), a->name); if (!a->proc && xlen(a->name) < 60) { char x[66]; fmt(x, 66, "rex_%s", a->name); a->proc = (void*)GetProcAddress(shim(), x); }       /* (some have only the name that 32-bit programs are led to) */
+        if (a->proc) trace("RetroExtender's %s in place of %s's", a->name, f); }       /* RetroExtender's own takes its place, as for 32-bit programs */
     if (r64_uni && !a->proc) { a->proc = (void*)GetProcAddress(r64_uni, a->name); if (!a->proc && h) { void *q = (void*)GetProcAddress(h, a->name); if (q && r64_stub9(a->name, q)) h = 0; } }        /* Windows 9x: the W functions, and those that are there in name only */
     if (h && !a->proc && (r64_ver() & 0xff) >= 5) a->proc = own_proc(h, a->name);
     if (h && !a->proc) a->proc = (void*)GetProcAddress(h, a->name);

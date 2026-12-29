@@ -211,7 +211,7 @@ RAW(ff)
     if (FAILED(hr)) { wo_rel(o); return hr; } return wo_out(o, (void *)a[last[s]]);
 }
 RAW(fs) { static const char *const N[] = { "longdate", "longtime", "shortdate", "shorttime" }; WO *o; int s = SLOT(h) - 6; if (s < 0 || s > 3) return wrt_missing(h, a); if (!a[1]) return E_POINTER; *(void **)a[1] = NULL; return (o = fm_new(N[s])) != NULL ? wo_out(o, (void *)a[1]) : E_OUTOFMEMORY; }
-static HRESULT format(FMT *f, const DWORD *p, HS *out) { TK t; DT d; OUTB o; int x; if (!out) return E_POINTER; memcpy(&t, p, 8); split(to_local(t, 0, &x), &d); o.n = 0; o.b[0] = 0; picture(&o, f->pic, &d, f->clock); *out = hs_new(o.b, o.n); return S_OK; }
+static HRESULT format(FMT *f, const DWORD *p, HS *out) { TK t; DT d; OUTB o; int x; if (!out) return E_POINTER; memcpy(&t, p, 8); split(to_local(t, 0, &x), &d); o.n = 0; o.b[0] = 0; picture(&o, f->pic, &d, f->clock); { int i, n = 0; for (i = 0; i < o.n; i++) if (o.b[i] != 0x200E) o.b[n++] = o.b[i]; *out = hs_new(o.b, n); } return S_OK; }          /* (marks for "left to right" are left out where all is: Windows Clock takes the first sign behind the hour for the one between hour and minute) */
 RAW(fm)
 {
     FMT *f = (FMT *)SELF->d; int s = SLOT(h); char b[32]; if (!f) return E_FAIL; if (!a[1]) return E_POINTER;

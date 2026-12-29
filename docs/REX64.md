@@ -19,7 +19,8 @@ NT (console programs; `REX64W` for windowed ones, without a console).
   tells another processor, and it is slower (about 50 times in the tests).
 
 `REX64_TRACE=file` says which engine runs, `REX64_LEVEL=2` (calls) and `3` (results), `REX64_WATCH=1`
-what each thread does every 10 seconds, `REX64_PROF=1` which functions took the time (calls, ms, longest).
+what each thread does every 10 seconds, `REX64_PROF=1` which functions took the time (calls, ms, longest), `REX64_AFTER=1` the calls
+that follow the start of a program with fewer rights, `REX64_ONLY=text` the calls (level 3) of the one program whose command line ends with it.
 
 ## Memory
 The program lives in REX64.EXE's process. Below 4 GB its addresses are the process's own, so
@@ -126,14 +127,14 @@ heap and memory before, beside and after x64 programs.
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162.0.2 x64: About |
 | NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 162.0.2 x64: About (about 9 minutes until it stands, in this virtual machine) |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | NT64 (own test) 91 of 91; VLC 3.0.24 x64: a film through DirectDraw and through Direct3D 9 (see 5); HWiNFO64 8.30: first window |
-| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | NT64 91 of 91; VLC 3.0.24 x64 (Direct3D 9), 7-Zip File Manager 23.01, Notepad++ 8.6.9, HWiNFO64 8.30 (first window), CrystalDiskInfo 9.9.5 (values, fields and pictures right), Teeworlds 0.7.5 (first menu, OpenGL) |
+| 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162 x64 with several processes and its sandbox on: www.example.com over HTTPS (512 MB, about 620 MB committed); NT64 121 of 121; VLC 3.0.24 x64 (Direct3D 9), 7-Zip File Manager 23.01, Notepad++ 8.6.9, HWiNFO64 8.30 (first window), CrystalDiskInfo 9.9.5 (values, fields and pictures right), Teeworlds 0.7.5 (first menu, OpenGL) |
 | NT 3.1 | Standard PC (8259) | 1 | direct | NT64 90 of 90; VLC 3.0.24 x64: a film of two minutes to its end, through DirectDraw and through Direct3D 9; HWMonitor 1.68; DRV64 40 of 40 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
 2. Without the loader pair of NTCPUPAE (it makes the table of processors) NT 3.51 starts one processor in this QEMU. With it it
    starts two, but not in the unchanged QEMU 8.2.2: that does not look for a waiting interrupt after STI; RET, the idle loop of
    this HAL, and the start stands still. Seen with a QEMU in which that is corrected.
-4. MOZ_FORCE_DISABLE_E10S and MOZ_DISABLE_CONTENT_SANDBOX set: Firefox with several processes has not been seen working.
+4. MOZ_FORCE_DISABLE_E10S and MOZ_DISABLE_CONTENT_SANDBOX set. With several processes and its sandbox on: see 2000 above and "Sandbox".
 3. Seen with a key pressed every second. What was written here before - that the system comes to a stand by itself - was at least
    mostly a fault of the test tool, and the QEMU fault of 2. applies too. To be repeated.
 
@@ -286,6 +287,56 @@ beside a DOS box that plays sound; then the rest.
 **How it would be tested:** STATE32 (registers, FPU, MMX, XMM, segments, debug registers) before, beside and after x64 programs, a DOS box
 with a timer of its own, a 16-bit program, the floppy (DMA and IRQ 6), WINSIMD loaded and not loaded, 95 and 98 SE and ME; QEMU's TCG and, as
 soon as there is one, a real machine: TLB faults do not show in TCG.
+
+## Sandbox
+What a browser (or any program) sets up to lock its own processes in. A call says yes only where the thing is enforced; everything else is
+refused, and the trace names it. Each line was tested with a program that asks for the protection and then tries what is forbidden
+(src/rex64/test: mitt64, ilt64, sbxt64, uit64); "seen" columns only, nothing is taken from one system for another.
+
+**K**: Windows' kernel or the page tables of REX64.SYS enforce it. **R**: REX64 enforces it in the process of the x64 program. **-**: refused.
+
+| | NT 3.1 | 2000 | XP SP3 | 98 |
+|---|---|---|---|---|
+| Restricted token, groups without use, restricting SIDs | - | K | K | - |
+| Privileges taken away for good | - | K + R (2000 only switches them off, REX64 keeps them off) | K | - |
+| Window station and desktop of its own | - | K | K | - |
+| Job: at most one process | R | K | K | not tested |
+| Job: ends with its last handle, or with the program that has it | R | R | K | - |
+| Job: time, memory, more than one process | - | K | K | - |
+| Job: clipboard, system parameters, display, desktops, shutdown | R | R | R | - |
+| Job: windows and atoms of others | R | K (then with all limits of the line above) | K (the same) | - |
+| Integrity levels: no writing upwards (files, registry, objects, processes, windows) | R | R, the token below it K | R, the token below it K | - |
+| Data does not run (DEP) | K, interpreter R | K, interpreter R | K, interpreter R | - |
+| Images and memory at changing addresses (ASLR) | R | R | R | R |
+| No code at run time | R | R | R | R |
+| Handles are checked | R | R | R | R |
+| No user interface (USER32, GDI32) | R | R | R | R |
+| No FSCTL | R | R | R | R |
+| Only DLLs of the system ("signatures") | R | R | R | - |
+| No extension points (hooks, input methods, network providers of others) | R | R | R | - |
+| Only fonts of Windows | R | R | R | R |
+| Images: not from other computers, not from low integrity, SYSTEM64 first | R | R | R | R |
+| No child processes | R | R | R | R |
+| A damaged heap ends the program | R | R | R | R |
+| Control flow guard, shadow stacks (CET), side channels, high entropy, system call filter, payload restrictions | - | - | - | - |
+
+NT 3.5, 3.51, 4.0, 95 and ME: not tested. A processor without NX: no DEP.
+
+**What R is worth.** An x64 program reaches Windows only through REX64, so R stops every call it makes, and mistakes and ordinary malicious
+calls with it. But REX64.EXE lies in the same process, in memory the program can write to. Somebody who has already taken over the program
+completely (a flaw in it that lets him write anywhere) can also change REX64 there and go round everything marked R. Only K holds against
+him. On 2000 and XP that is the restricted token, the job and the desktop, and they are what a browser's sandbox rests on; on NT 3.1 and 98
+nothing of it is left then. 64-bit Windows 10 enforces all these lines in its kernel.
+
+* "Only DLLs of the system" is stricter than Microsoft's: SYSTEM64, Windows' SYSTEM32 and RetroExtender's folder; a DLL that Microsoft has
+  signed and that lies elsewhere is refused.
+* Limits on the user interface: Windows 2000 and XP take away the windows of all other programs with ANY of them (measured, all eight).
+  A browser that limits only the clipboard of its drawing process then draws nothing. So these six are REX64's (src/common/rexuilim.h). A
+  32-bit program put into such a job gets the kernel's limits, windows and all.
+* No extension points and "signatures" at the start of a process are refused while AppInit_DLLs is set: those DLLs come before REX64.
+* KERNEL32 asks a function that a sandbox has put in front of NTDLL's NtCreateFile, NtOpenFile, NtQueryAttributesFile ..., as 64-bit
+  Windows does (dll/files.c). FindFirstFile and LoadLibrary do not yet.
+* Not done: labels by SetFileSecurity and SetNamedSecurityInfo; 32-bit programs (REXSHIM) - this table is about x64 programs.
 
 ## Known limits
 * The processor needs CPUID, a coprocessor and CMPXCHG8B (Pentium); on an older one REX64.EXE says so and ends. (The message has not been seen.)

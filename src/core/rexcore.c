@@ -3992,9 +3992,30 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
 }
 static BOOL cp_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi);
+/* a Gecko program's child gets its pipe on the way (shimapi461.c) */
+static void *line_before(LPCWSTR cmd)
+{
+    typedef void *(WINAPI *P)(LPCWSTR); P f; const WCHAR *p;
+    for (p = cmd; p && *p && !(p[0] == '-' && p[1] == 'c' && p[2] == 'o' && p[3] == 'n' && p[4] == 't' && p[5] == 'e' && p[6] == 'n' && p[7] == 't' && p[8] == 'p'); p++) ;
+    if (!p || !*p) return NULL;
+    if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
+    f = g_shim ? (P)p_GetProcAddress(g_shim, "RexLineBefore") : NULL;
+    return f ? f(cmd) : NULL;
+}
+static void line_after(void *st, BOOL ok, LPPROCESS_INFORMATION pi)
+{ typedef void (WINAPI *P)(void *, BOOL, HANDLE); P f = (P)p_GetProcAddress(g_shim, "RexLineAfter"); if (f) f(st, ok && pi, pi ? pi->hProcess : NULL); }
+static BOOL cp3_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi);
 BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
+{
+    void *ln = line_before(cmd); BOOL ok;
+    if (ln) { ok = cp3_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi); line_after(ln, ok, pi); return ok; }
+    return cp3_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
+}
+static BOOL cp3_w(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
+                  LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
     STARTUPINFOW plain; void *st, *pty; BOOL ok;
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);

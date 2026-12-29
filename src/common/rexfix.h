@@ -35,6 +35,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
     { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
+    { "FlushFileBuffers", FX_NT31 },                                                /* a volume opened to ask something (shimapi492.c) */
     { "GlobalMemoryStatus", FX_NT31 },                                              /* (dwMemoryLoad is 0 there: shimapi10.c) */
     { "WaitForMultipleObjects", FX_OLDNT }, { "MsgWaitForMultipleObjects", FX_OLDNT },      /* (NT 3.1 and 4.0 measured with WAITALL: RXCMD lost the exit code of every pipe) */
     /* what the composition of the desktop does since Windows 8: the title bar inside a program's window (shimapi429.c) */
@@ -237,6 +238,8 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a MIDI stream's handle is the device's: its buffers come back first (shimapi285.c) */
     /* only a display driver (WINVBE 1.3) gives GDI32 these on NT 3.1, as forwarders to whatever OPENGL32 is loaded (shimapi14.c) */
     { "ChoosePixelFormat", FX_ALLNT | FX_9X }, { "DescribePixelFormat", FX_ALLNT | FX_9X }, { "GetPixelFormat", FX_ALLNT | FX_9X }, { "SetPixelFormat", FX_ALLNT | FX_9X }, { "SwapBuffers", FX_ALLNT | FX_9X },
+    /* NT 3.1 ends the program when the device is not named, and what it wants instead is not known (shimapi233.c) */
+    { "CreateDesktopA", FX_NT31 },
     { "midiOutReset", FX_NT31 | FX_NT35 }, { "midiOutClose", FX_NT31 | FX_NT35 },
     { 0, 0 }
 };
