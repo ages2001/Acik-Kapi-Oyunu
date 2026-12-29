@@ -119,3 +119,17 @@ ADDED 29 DEC (00:33)  disk tools, free or official trial editions only
   OPEN  NTFS to FAT32 converter (AOMEI's first): counts as working only after
         a real conversion on a copy of a test disk, all files compared
   NEEDS A LINK  FreeCommander XE (its site answers 403), EasyBCD (page not opened: asks permission), Tulips 1.0.6
+
+ADDED 29 DEC (15:40)
+  OPEN  Office 2010 (32-bit; needs the user's own set-up files: Microsoft
+        offers no trial download of it any more)
+  OPEN  the newest Office (32-bit, Click-to-Run, from Microsoft's own servers;
+        started without an account, up to its sign-in or activation page)
+  OPEN  Internet Download Manager (trial), Free Download Manager, Neat
+        Download Manager, Xtreme Download Manager, JDownloader, uGet, aria2,
+        Motrix, Persepolis, Ninja Download Manager, FlashGet, Orbit and alike:
+        a real download with a pause and a resume counts, file compared
+ADDED 29 DEC (Store programs)
+  SEEN  Calculator 11.2607 and Notepad 11.2204 of Windows 11, Hill Climb
+        Racing 1.41.1 on NT 3.1
+  NOW   Windows Clock 11.2610 on NT 3.1
