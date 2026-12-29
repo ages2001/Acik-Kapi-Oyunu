@@ -14,7 +14,7 @@
 # FATWIN (long file names on FAT drives of Windows NT 3.1), the manual and the licence.  Every name is 8.3, so the folder can be copied to any
 # medium.  Needs the built binaries in bin/x86 and the runtime/ folders
 # (tools/fetchpacks.sh, tools/mkdwrite.sh, tools/mknet.sh).  REX64\ runs x64
-# programs on 32-bit Windows NT.
+# programs on 32-bit Windows.
 set -eu
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$HERE/SETUP}"
@@ -38,6 +38,7 @@ sed 's/\r$//; s/$/\r/' "$HERE/LICENSE"   > "$PAY/LICENSE.TXT"
 # x64 programs on 32-bit Windows NT (docs/REX64.md; build/build.sh rex64)
 mkdir -p "$PAY/REX64/SYSTEM64"
 cp "$HERE/bin/x86/REX64.EXE" "$HERE/bin/x86/REX64W.EXE" "$HERE/bin/x86/REX64.SYS" "$PAY/REX64/"
+[ ! -f "$HERE/bin/x86/REX64.VXD" ] || cp "$HERE/bin/x86/REX64.VXD" "$PAY/REX64/"      # (Windows 9x; used only with REX64_VXD=1 so far)
 cp "$HERE"/bin/x86/SYSTEM64/*.DLL "$HERE"/bin/x86/SYSTEM64/*.OCX "$HERE"/bin/x86/SYSTEM64/REX64DRV.EXE "$PAY/REX64/SYSTEM64/"   # (the EXE: the host of x64 drivers)
 [ ! -f "$HERE/runtime/gl64/GLSRC.TXT" ] || cp "$HERE/runtime/gl64/GLSRC.TXT" "$PAY/REX64/"
 cp "$HERE"/runtime/rex64/*.TXT "$PAY/REX64/"
