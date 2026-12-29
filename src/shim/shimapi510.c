@@ -650,7 +650,10 @@ static int WINAPI l_ioctl(SOCK h, long c, ULONG *v)
     ulk();
     return e ? fail(e) : 0;
 }
-static const struct { int lv, o, d; } OPT[] = { { 0xFFFF, 8, 0 }, { 0xFFFF, 0x10, 0 }, { 0xFFFF, 0x20, 0 }, { 6, 1, 0 }, { 0, 8, 0 }, { 0, 7, 128 }, { 0, 9, 0 }, { 0, 2, 0 }, { 0, 3, 1 }, { 0, 4, 1 } };
+/* (6, 3 / 17 / 16: TCP_KEEPIDLE, TCP_KEEPINTVL, TCP_KEEPCNT of Windows 10 1709.  They say how soon a peer that has gone without a
+ * word is noticed; here it is noticed at once, whatever they say.  libuv sets them before it connects: Node.js 22's fetch.) */
+static const struct { int lv, o, d; } OPT[] = { { 0xFFFF, 8, 0 }, { 0xFFFF, 0x10, 0 }, { 0xFFFF, 0x20, 0 }, { 6, 1, 0 }, { 0, 8, 0 }, { 0, 7, 128 }, { 0, 9, 0 }, { 0, 2, 0 }, { 0, 3, 1 }, { 0, 4, 1 },
+    { 6, 3, 7200 }, { 6, 17, 1 }, { 6, 16, 10 } };
 static int WINAPI l_setopt(SOCK h, int lv, int o, const char *v, int n)
 {
     SL *s; LK *k; int e = 0, i, x;
@@ -669,7 +672,7 @@ static int WINAPI l_setopt(SOCK h, int lv, int o, const char *v, int n)
     else if (lv == 0 && (o == 5 || o == 6)) e = 10049;              /* multicast groups: no interface that has any */
     else {
         for (i = 0; i < (int)(sizeof OPT / sizeof OPT[0]) && (OPT[i].lv != lv || OPT[i].o != o); i++) ;
-        if (i == (int)(sizeof OPT / sizeof OPT[0])) e = 10042; else s->opt[i] = x ^ OPT[i].d;
+        if (i == (int)(sizeof OPT / sizeof OPT[0])) e = 10042; else if (lv == 6 && o != 1 && x < 1) e = 10022; else s->opt[i] = x ^ OPT[i].d;
     }
     ulk();
     return e ? fail(e) : 0;

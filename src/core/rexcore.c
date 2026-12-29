@@ -4453,6 +4453,24 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
  * name, rexldr.c deploy_rosrt) - asked for by its real bare name at run
  * time (Inno Setup's LoadLibrary("riched20.dll") on NT 3.51, whose RichEdit
  * 2.0 has no SF_USECODEPAGE): the alias in the program's folder, full path. */
+/* A Visual C++ runtime DLL with a long name lies beside the program under its short one (REXLDR deploy_vcrt: VCRUN140.DLL is
+ * vcruntime140.dll) and the imports point there.  A program asks for it by its own name too: PHP 8.6 wants the handle of
+ * "vcruntime140.dll", compares its linker version with its own and ends without it.  b: the name alone; al: the short one */
+static int vcrt_short(const char *b, char *al)
+{
+    char w[40], v[MAX_PATH]; int i, k;
+    for (i = 0; b[i] && b[i] != '.' && i < 32; i++) w[i] = b[i];
+    if (i < 9 || i > 31 || (b[i] && lstrcmpiA(b + i, ".dll"))) return 0;
+    for (k = 0; k < i && !(w[k] >= '1' && w[k] <= '9'); k++) ;
+    if (k == i) return 0;                                                       /* (each has its version in the name) */
+    lstrcpyA(w + i, ".dll");
+    k = (int)GetEnvironmentVariableA("REX_LDR", v, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH - 16) return 0;
+    while (k > 0 && v[k - 1] != '\\') k--;
+    lstrcpyA(v + k, "VCRT\\VCRT.INI");
+    k = (int)GetPrivateProfileStringA("copy", w, "", al, 16, v);
+    return k > 4 && k < 13 && lstrcmpiA(al, w) != 0;
+}
 static const char *ros_alias_a(const char *name, DWORD f, char *out)
 {
     char dir[MAX_PATH], al[16]; const char *q, *b = name, *dll; int i, n, k;
@@ -4495,7 +4513,11 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
     for (q = dir + k; q > dir && q[-1] != '\\' && q[-1] != '/'; q--) ;
     if ((q - dir) + lstrlenA(al) >= MAX_PATH) return name;
     lstrcpyA(dir + (q - dir), al);
-    if (GetFileAttributesA(dir) == 0xFFFFFFFF) return name;
+    if (GetFileAttributesA(dir) == 0xFFFFFFFF) {
+        if (!vcrt_short(b, al) || (q - dir) + lstrlenA(al) >= MAX_PATH) return name;
+        lstrcpyA(dir + (q - dir), al);
+        if (GetFileAttributesA(dir) == 0xFFFFFFFF) return name;
+    }
     lstrcpyA(out, dir);
     return out;
 }
@@ -5143,7 +5165,7 @@ static HMODULE alias_module(const char *n)
     char al[MAX_PATH]; const char *r, *b;
     if (!n || has_dir_a(n)) return NULL;
     r = ros_alias_a(n, 0, al);
-    if (r != al) return NULL;
+    if (r != al) return vcrt_short(n, al) ? GetModuleHandleA(al) : NULL;       /* (beside a DLL in another folder) */
     for (b = al + lstrlenA(al); b > al && b[-1] != '\\'; b--) ;
     return GetModuleHandleA(b);
 }
