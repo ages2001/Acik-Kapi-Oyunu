@@ -59,6 +59,8 @@ static void *templated(XE *e, WO *t, void *data)             /* what a DataTempl
     wrt_put_o(e->o, "*made", r); wrt_put_o(e->o, "*madeof", data); wrt_put_o(e->o, "*madeby", wo_def(t)); RELEASE(r); r = wrt_get_o(e->o, "*made"); if ((k = xe_from(r)) != NULL) { wrt_put_o(k->o, "DataContext", data); k->ctxed = 0; }
     return r;
 }
+static void boxes(XE *e, WO *v, XE ***pp, int depth)         /* the elements that stand in a text */
+{ DWORD i; WO *o; XE *k; if (v && depth < 6) for (i = 0; i < wv_n(v); i++) if ((o = wo_inner(wv_at(v, i))) != NULL) { if (wo_is(o, WUX "Documents.InlineUIContainer")) { if ((k = xe_from(wrt_get_o(o, "Child"))) != NULL && !k->up && k != e) { k->up = e; k->next = NULL; **pp = k; *pp = &k->next; } } else boxes(e, wo_of(wrt_get_o(o, "Inlines")), pp, depth + 1); } }
 static void kids_of(XE *e)
 {
     XE *k, *n, **pp = &e->kid; WO *v; DWORD i; void *p = NULL; int t = kind(e); XE *old = e->kid;
@@ -72,6 +74,7 @@ static void kids_of(XE *e)
     case ET_IPRES: case ET_SPLIT: { static const char *const N[] = { "*hdr", "*panel", "*ftr", "Content", "Pane", NULL }; int j; for (j = t == ET_SPLIT ? 3 : 0; j < (t == ET_SPLIT ? 5 : 3); j++) if ((k = xe_from(wrt_get_o(e->o, N[j]))) != NULL && !k->up && k != e) { k->up = e; k->next = NULL; *pp = k; pp = &k->next; } return; }
     case ET_POPUP: if (!e->nx) return; p = wrt_get_o(e->o, "Child"); break;          /* (what is closed takes no part in anything) */
     case ET_BORDER: case ET_VIEWBOX: p = wrt_get_o(e->o, "Child"); break;
+    case ET_TEXT: boxes(e, wo_of(wrt_get_o(e->o, "Inlines")), &pp, 0); boxes(e, wo_of(wrt_get_o(e->o, "Blocks")), &pp, 0); return;
     case ET_PRESENT: case ET_CONTENT: case ET_BUTTON: case ET_CHECK: case ET_RADIO: case ET_TOGGLE: case ET_SCROLL:
         p = wrt_get_o(e->o, "Content");
         if ((v = wo_inner(wrt_get_o(e->o, "ContentTemplate"))) != NULL && p && xb_has(v)) p = templated(e, v, p);
@@ -170,16 +173,16 @@ static int put_text(WCHAR *b, int n, int max, HS s)          /* without the mark
     return n;
 }
 /* The parts of a text that look different (Run, Bold, Hyperlink ...), the innermost first; words() lists them. */
-typedef struct { int a, z; WO *o; BYTE link; } SPAN; static SPAN g_sp[64]; static int g_nsp;
+typedef struct { int a, z; WO *o; BYTE link; XE *box; } SPAN;          /* box: an element in the text (InlineUIContainer); one letter stands for it */ static SPAN g_sp[64]; static int g_nsp;
 static void span(WO *o, int a, int z)
 {
     int link = wo_is(o, WUX "Documents.Hyperlink"); if (z <= a || g_nsp >= 64) return;
-    if (link || wo_is(o, WUX "Documents.Bold") || wo_is(o, WUX "Documents.Italic") || wo_is(o, WUX "Documents.Underline") || wrt_prop(o, "Foreground") || wrt_prop(o, "FontWeight") || wrt_prop(o, "FontStyle") || wrt_prop(o, "FontSize") || wrt_prop(o, "TextDecorations")) { g_sp[g_nsp].a = a; g_sp[g_nsp].z = z; g_sp[g_nsp].o = o; g_sp[g_nsp++].link = (BYTE)link; }
+    if (link || wo_is(o, WUX "Documents.Bold") || wo_is(o, WUX "Documents.Italic") || wo_is(o, WUX "Documents.Underline") || wrt_prop(o, "Foreground") || wrt_prop(o, "FontWeight") || wrt_prop(o, "FontStyle") || wrt_prop(o, "FontSize") || wrt_prop(o, "TextDecorations")) { g_sp[g_nsp].a = a; g_sp[g_nsp].z = z; g_sp[g_nsp].o = o; g_sp[g_nsp].box = NULL; g_sp[g_nsp++].link = (BYTE)link; }
 }
 static int inlines(WO *v, WCHAR *b, int n, int max, int depth)
 {
     DWORD i; int n0; WO *o, *q; HS s; if (!v || depth > 6) return n;
-    for (i = 0; i < wv_n(v); i++) { if ((o = wo_inner(wv_at(v, i))) == NULL) continue; if (wo_is(o, WUX "Documents.LineBreak")) { if (n < max) b[n++] = '\n'; continue; } n0 = n; if ((s = wrt_get_s(o, "Text")) != NULL) n = put_text(b, n, max, s); if ((q = wo_of(wrt_get_o(o, "Inlines"))) != NULL) n = inlines(q, b, n, max, depth + 1); span(o, n0, n); if (wo_is(o, WUX "Documents.Paragraph") && i + 1 < wv_n(v) && n < max) b[n++] = '\n'; }
+    for (i = 0; i < wv_n(v); i++) { if ((o = wo_inner(wv_at(v, i))) == NULL) continue; if (wo_is(o, WUX "Documents.LineBreak")) { if (n < max) b[n++] = '\n'; continue; } if (wo_is(o, WUX "Documents.InlineUIContainer")) { XE *k = xe_from(wrt_get_o(o, "Child")); if (k && n < max && g_nsp < 64) { SPAN *p = &g_sp[g_nsp++]; p->a = n; p->z = n + 1; p->o = o; p->link = 0; p->box = k; b[n++] = 0xFFFC; } continue; } n0 = n; if ((s = wrt_get_s(o, "Text")) != NULL) n = put_text(b, n, max, s); if ((q = wo_of(wrt_get_o(o, "Inlines"))) != NULL) n = inlines(q, b, n, max, depth + 1); span(o, n0, n); if (wo_is(o, WUX "Documents.Paragraph") && i + 1 < wv_n(v) && n < max) b[n++] = '\n'; }
     return n;
 }
 static WCHAR *words(XE *e, int *n)                           /* the text of an element; to be freed */
@@ -204,12 +207,12 @@ static void sign_put(HDC dc, WCHAR c, int x, int y)
 static void put(HDC dc, TXF *t, int x, int y, const WCHAR *w, int n, int high)
 { int i = 0, k; while (i < n) { for (k = i; k < n && !sign_(w[k]); k++) ; if (k > i) { tx_out(dc, t, x, y + (high - t->lh) / 2, w + i, k - i); x += tx_wide(t, w + i, k - i); } for (i = k; i < n && sign_(w[i]); i++, x += g_em) sign_put(dc, w[i], x, y + (high - g_em) / 2); } }
 /* one stretch of a line whose letters look alike: up to where, its font, its colour, underlined, the Hyperlink it is in */
-typedef struct { int z; TXF *f; DWORD c; BYTE hc, under; WO *link; } PART;
+typedef struct { int z; TXF *f; DWORD c; BYTE hc, under; WO *link; XE *box; } PART;
 static void rich(XE *e, TXF *f, int at, int end, PART *p)
 {
     int i, em = g_em, own = g_own, ln; DWORD c; BYTE q[4]; memset(p, 0, sizeof *p); p->z = end; g_fw = g_fi = 0; g_fz = 0;
     for (i = 0; i < g_nsp; i++) {
-        WO *o = g_sp[i].o, *b; WORD w = 0; double z; if (g_sp[i].a > at && g_sp[i].a < p->z) p->z = g_sp[i].a; if (at < g_sp[i].a || at >= g_sp[i].z) continue; if (g_sp[i].z < p->z) p->z = g_sp[i].z;
+        WO *o = g_sp[i].o, *b; WORD w = 0; double z; if (g_sp[i].a > at && g_sp[i].a < p->z) p->z = g_sp[i].a; if (at < g_sp[i].a || at >= g_sp[i].z) continue; if (g_sp[i].z < p->z) p->z = g_sp[i].z; if (g_sp[i].box) { p->box = g_sp[i].box; continue; }
         if (!g_fw) { if (wrt_get(o, "FontWeight", &w, 2) && w) g_fw = w; else if (wo_is(o, WUX "Documents.Bold")) g_fw = 700; }
         if (!g_fi) { int k = wrt_get_i(o, "FontStyle", -1); if (k >= 0) g_fi = k == 2 ? 1 : -1; else if (wo_is(o, WUX "Documents.Italic")) g_fi = 1; }
         if (g_fz <= 0 && (z = wrt_get_d(o, "FontSize", 0)) > 0) g_fz = z;
@@ -219,37 +222,38 @@ static void rich(XE *e, TXF *f, int at, int end, PART *p)
     }
     (void)c; if (g_fw || g_fi || g_fz > 0) { p->f = font(e, &ln); g_fw = g_fi = 0; g_fz = 0; } else p->f = f; g_em = em; g_own = own;
 }
-static int rich_w(XE *e, TXF *f, const WCHAR *b, int i, int k) { int c = 0; PART p; if (!g_nsp) return width(f, b + i, k - i); while (i < k) { rich(e, f, i, k, &p); c += width(p.f, b + i, p.z - i); i = p.z; } return c; }
+static int rich_w(XE *e, TXF *f, const WCHAR *b, int i, int k) { int c = 0; PART p; if (!g_nsp) return width(f, b + i, k - i); while (i < k) { rich(e, f, i, k, &p); c += p.box ? (int)(p.box->dw * g_z + 0.5f) : width(p.f, b + i, p.z - i); i = p.z; } return c; }
 static int g_px, g_py; static WO *g_plink;                   /* lines(on 2): the point asked for, and the link there */
 static void rich_put(XE *e, HDC dc, TXF *f, int x, int y, const WCHAR *b, int i, int k, int ln, int on)
 {
     PART p; if (!g_nsp) { if (on == 1) put(dc, f, x, y, b + i, k - i, ln); return; }
     while (i < k) {
-        int w; rich(e, f, i, k, &p); w = width(p.f, b + i, p.z - i);
+        int w; rich(e, f, i, k, &p); if (p.box) { if (on == 3) xe_arrange(p.box, (float)x, (float)(y + (ln - f->lh) / 2 + f->base) - p.box->dh, p.box->dw, p.box->dh); x += (int)(p.box->dw * g_z + 0.5f); i = p.z; continue; } w = width(p.f, b + i, p.z - i); if (on == 3) { x += w; i = p.z; continue; }
         if (on == 2) { if (p.link && g_px >= x && g_px < x + w && g_py >= y && g_py < y + ln) g_plink = p.link; }
         else { COLORREF was = GetTextColor(dc); if (p.hc) SetTextColor(dc, RGB(p.c >> 16 & 255, p.c >> 8 & 255, p.c & 255)); put(dc, p.f, x, y, b + i, p.z - i, ln); if (p.under) { RECT r; COLORREF bk = SetBkColor(dc, GetTextColor(dc)); r.left = x; r.right = x + w; r.top = y + ln - (ln + 4) / 8 - 1; r.bottom = r.top + 1; ExtTextOutA(dc, 0, 0, ETO_OPAQUE, &r, "", 0, NULL); SetBkColor(dc, bk); } SetTextColor(dc, was); }
         x += w; i = p.z;
     }
 }
-/* goes through the lines: draws them (on 1), or finds the size (0), or what is at a point (2) */
+/* goes through the lines: draws them (on 1), or finds the size (0), or what is at a point (2), or puts the elements in it to their places (3) */
 static void lines(XE *e, HDC dc, float wide, int on, int x, int y, int w, SIZE *z)
 {
-    int n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); TXF *f = font(e, &ln); int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
+    int up = 0, down = 0, n = 0, i, k, last, ln, wrap = xe_i(e, "TextWrapping", 1) != 1, al = xe_i(e, "TextAlignment", 1), max = xe_i(e, "MaxLines", 0), c = 0; WCHAR *b = words(e, &n); TXF *f = font(e, &ln); int lim = wide > 30000 ? 30000 : (int)(wide + 0.5f); double lh = xe_d(e, "LineHeight", 0);
     z->cx = z->cy = 0; if (!b) return;
     for (i = 0; i < n && sign_(b[i]); i++) ; if (n && i == n) ln = g_em;       /* (that font has no room above and below) */
     for (i = 0; i < g_nsp; i++) { PART p; rich(e, f, g_sp[i].a, n, &p); if (p.f != f && p.f->lh > ln) ln = p.f->lh; }
-    if (lh > ln) ln = (int)lh;
+    for (i = 0; i < g_nsp; i++) if (g_sp[i].box) { int q = (int)(g_sp[i].box->dh * g_z + 0.5f) + f->lh - f->base; if (q > ln) ln = q; }
+    if (lh > ln) ln = (int)lh; if (n && !sign_(b[0])) { int t = xe_i(e, "TextLineBounds", 0), feet = (ln - f->lh) / 2 + f->base; if (t & 1) up = feet - f->h * 7 / 10; if (t & 2) down = ln - feet; if (up < 0) up = 0; }          /* the first line from the top of its capitals, the last to the letters' feet */
     for (i = 0; i <= n; ) {
         for (k = i; k < n && b[k] != '\n' && b[k] != '\r'; k++) ;
         if (wrap && rich_w(e, f, b, i, k) > lim) {          /* as many words as fit */
             int a = i + 1, q = k, m; while (a < q) { m = (a + q + 1) / 2; if (rich_w(e, f, b, i, m) <= lim) a = m; else q = m - 1; }
             for (last = a; last > i && b[last] != ' '; last--) ; if (last <= i) last = a; k = last;
         }
-        { int cx = rich_w(e, f, b, i, k), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) rich_put(e, dc, f, x + (at > 0 ? at : 0), y + z->cy, b, i, k, ln, on); }
+        { int cx = rich_w(e, f, b, i, k), at = al == 0 ? (w - cx) / 2 : al == 2 ? w - cx : 0; if (cx > z->cx) z->cx = cx; if (on && k > i) rich_put(e, dc, f, x + (at > 0 ? at : 0), y - up + z->cy, b, i, k, ln, on); }
         z->cy += ln; if (max && ++c >= max) break;
         i = k; if (i < n && b[i] == '\r') i++; if (i < n && b[i] == '\n') i++; else if (i < n && b[i] == ' ') i++; else if (i >= n) break;
     }
-    wrt_free(b);
+    z->cy -= up + down; wrt_free(b);
 }
 
 /* the Hyperlink at a point of the window; NULL */
@@ -459,7 +463,7 @@ static void wants(XE *e, float w, float h)
         if (e->type == ET_CHECK || e->type == ET_RADIO) e->uh = MAXF(e->uh, 22);
         e->uw += p[0] + p[2]; e->uh += p[1] + p[3]; return;
     case ET_SCROLL: if ((k = e->kid) != NULL) { XE *v = xe_viewer(e); if (v == e) { thick(e, "Padding", p); w -= p[0] + p[2]; h -= p[1] + p[3]; } else p[0] = p[1] = p[2] = p[3] = 0; xe_measure(k, xe_i(v, "HorizontalScrollMode", 1) && xe_i(v, "HorizontalScrollBarVisibility", 0) != 0 ? INF : w, xe_i(v, "VerticalScrollMode", 1) && xe_i(v, "VerticalScrollBarVisibility", 1) != 0 ? INF : h); e->uw = k->dw + p[0] + p[2]; e->uh = k->dh + p[1] + p[3]; } return;
-    case ET_TEXT: dc = GetDC(NULL); lines(e, dc, w, 0, 0, 0, 0, &z); ReleaseDC(NULL, dc); thick(e, "Padding", p); e->uw = (float)z.cx + p[0] + p[2]; e->uh = (float)z.cy + p[1] + p[3]; return;
+    case ET_TEXT: if (wrt_prop(e->o, "Inlines") || wrt_prop(e->o, "Blocks")) xe_kids(e); for (k = e->kid; k; k = k->next) xe_measure(k, INF, INF); dc = GetDC(NULL); lines(e, dc, w, 0, 0, 0, 0, &z); ReleaseDC(NULL, dc); thick(e, "Padding", p); e->uw = (float)z.cx + p[0] + p[2]; e->uh = (float)z.cy + p[1] + p[3]; return;
     case ET_BOX: font(e, &i); e->uw = 64; e->uh = (float)i + 12; return;
     case ET_IMAGE: { PICT *q = picture(e); float s = 1; int how = xe_i(e, "Stretch", 2); if (!q || !q->b) return; e->uw = (float)q->w; e->uh = (float)q->h; if (how == 0) return; if (w < INF && h < INF) s = how == 3 ? MAXF(w / q->w, h / q->h) : MINF(w / q->w, h / q->h); else if (w < INF) s = w / q->w; else if (h < INF) s = h / q->h; if (how == 1 && w < INF && h < INF) { e->uw = w; e->uh = h; } else { e->uw = q->w * s; e->uh = q->h * s; } return; }
     case ET_POLY: { GEO g; float sx, sy, ox, oy, t2 = (float)xe_d(e, "StrokeThickness", 1); if (!wrt_get_o(e->o, "Stroke")) t2 = 0; g_shape(e, &g); if (g.n) { g_scale(e, &g, w - t2, h - t2, &sx, &sy, &ox, &oy); if (xe_i(e, "Stretch", 0)) { e->uw = (g.x1 - g.x0) * sx + t2; e->uh = (g.y1 - g.y0) * sy + t2; } else { e->uw = MAXF(g.x1, 0) + t2 / 2; e->uh = MAXF(g.y1, 0) + t2 / 2; } } xg_free(&g); return; }
@@ -515,6 +519,7 @@ static void inner(XE *e, float w, float h)                   /* its children get
     case ET_IPRES: { int side = 0; for (k = e->kid; k; k = k->next) if (k->type == ET_STACK && across(k)) side = 1; thick(e, "Padding", p); x = p[0]; y = p[1]; w -= p[0] + p[2]; h -= p[1] + p[3]; for (k = e->kid; k; k = k->next) { int body = wrt_get_i(k->o, "*items", 0) != 0; if (side) { s = body && !k->next ? MAXF(w - (x - p[0]), k->dw) : k->dw; xe_arrange(k, x, y, s, h); x += s; } else { s = body && !k->next ? MAXF(h - (y - p[1]), k->dh) : k->dh; xe_arrange(k, x, y, w, s); y += s; } } return; }
     case ET_POPUP: return;
     case ET_SPLIT: { float pw, le; XE *z = xe_from(wrt_get_o(e->o, "Content")), *q = xe_from(wrt_get_o(e->o, "Pane")); int right = xe_i(e, "PanePlacement", 0); split_room(e, w, &pw, &le); if (z && z->up == e) xe_arrange(z, right ? 0 : le, 0, MAXF(w - le, 0), h); if (q && q->up == e) xe_arrange(q, right ? w - pw : 0, 0, pw > 0 ? (float)xe_d(e, "OpenPaneLength", 320) : 0, h); return; }
+    case ET_TEXT: if (e->kid) { SIZE z; HDC dc = GetDC(NULL); float q[4]; thick(e, "Padding", q); lines(e, dc, w - q[0] - q[2] + 0.6f, 3, (int)q[0], (int)q[1], (int)(w - q[0] - q[2]), &z); ReleaseDC(NULL, dc); } return;
     case ET_CANVAS: for (k = e->kid; k; k = k->next) xe_arrange(k, (float)xe_d(k, "Canvas.Left", 0), (float)xe_d(k, "Canvas.Top", 0), k->dw, k->dh); return;
     case ET_REL: for (k = e->kid; k; k = k->next) { int bo = xe_b(k, "RelativePanel.AlignBottomWithPanel", 0), ri = xe_b(k, "RelativePanel.AlignRightWithPanel", 0), le = xe_b(k, "RelativePanel.AlignLeftWithPanel", 0), to = xe_b(k, "RelativePanel.AlignTopWithPanel", 0); s = le && ri ? w : k->dw; t = bo && to ? h : k->dh; x = ri && !le ? w - s : xe_b(k, "RelativePanel.AlignHorizontalCenterWithPanel", 0) ? (w - s) / 2 : 0; y = bo && !to ? h - t : xe_b(k, "RelativePanel.AlignVerticalCenterWithPanel", 0) ? (h - t) / 2 : 0; xe_arrange(k, x, y, s, t); } return;
     case ET_PANEL: if (!e->tab) for (k = e->kid; k; k = k->next) xe_arrange(k, 0, 0, w, h); return;          /* (its base method, called at the end of its own one, leaves alone what that has placed) */
