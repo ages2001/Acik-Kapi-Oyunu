@@ -350,6 +350,27 @@ buffer and in memory); what a failed call leaves in its [out] parameters; string
      if (connection->pipe == INVALID_HANDLE_VALUE)
      {
          WARN("CreateNamedPipe failed with error %ld\n", GetLastError());
+@@ -115,7 +157,7 @@
+ {
+   RpcConnection_np *npc = (RpcConnection_np *) Connection;
+   HANDLE pipe;
+-  DWORD err, dwMode;
++  DWORD err, dwMode, busy = 0;
+ 
+   TRACE("connecting to %s\n", pname);
+ 
+@@ -154,6 +196,11 @@
+         TRACE("retrying busy server\n");
+         continue;
+       }
++      /* (RetroExtender) The next instance comes within milliseconds, and the wait is not to be relied on (NT 3.1 says "not found" for
++       * names of several parts): a call that gives up here is lost, nobody repeats it - Google's updater waited for its last one for
++       * ever.  So the open is tried again, for as long as the server says it is there, half a minute at most. */
++      if (!busy) busy = GetTickCount() | 1;
++      if (GetTickCount() - busy < 30000) { Sleep(10); continue; }
+       TRACE("connection failed, error=%lx\n", err);
+       return RPC_S_SERVER_TOO_BUSY;
+     }
 --- a/rpc_epmap.c
 +++ b/rpc_epmap.c
 @@ -655,10 +655,10 @@
