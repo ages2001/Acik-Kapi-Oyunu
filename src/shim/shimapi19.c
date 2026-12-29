@@ -29,6 +29,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+#include "rexclass.h"
 LRESULT WINAPI rex_CallWindowProcA(WNDPROC, HWND, UINT, WPARAM, LPARAM); LRESULT WINAPI rex_CallWindowProcW(WNDPROC, HWND, UINT, WPARAM, LPARAM);      /* shimapi80.c: a DC goes with the message on NT 3.x */
 
 #define REXAPI
@@ -458,14 +459,14 @@ REXAPI HRESULT WINAPI rex_CLSIDFromProgID(LPCOLESTR progid, LPCLSID clsid)
     typedef HRESULT (WINAPI *P)(LPCOLESTR, LPCLSID);
     P h = (P)host19("OLE32.DLL", "CLSIDFromProgID");
     char key[160], val[64]; WCHAR w[64]; LONG cb = sizeof val; int i, n;
-    if (h) return h(progid, clsid);
+    if (h) { HRESULT hr = h(progid, clsid); if (hr != (HRESULT)0x800401F3L || !rexl_pre2k()) return hr; }       /* (a name of this user's classes: OLE32 before 2000 does not look there) */
     if (!progid || !clsid) return (HRESULT)0x80070057L;
     memset(clsid, 0, sizeof *clsid);
     n = wl19(progid);
     if (n <= 0 || n > 120) return (HRESULT)0x800401F3L;          /* CO_E_CLASSSTRING */
     for (i = 0; i < n; i++) key[i] = progid[i] < 0x80 ? (char)progid[i] : '?';
     lstrcpyA(key + n, "\\CLSID");
-    if (RegQueryValueA(HKEY_CLASSES_ROOT, key, val, &cb) != ERROR_SUCCESS) return (HRESULT)0x800401F3L;
+    { HKEY k; LONG r; if (rexl_class_key(key, KEY_READ, &k) != ERROR_SUCCESS) return (HRESULT)0x800401F3L; r = RegQueryValueA(k, NULL, val, &cb); RegCloseKey(k); if (r != ERROR_SUCCESS) return (HRESULT)0x800401F3L; }
     for (i = 0; i < 63 && val[i]; i++) w[i] = (WCHAR)(unsigned char)val[i];
     w[i] = 0;
     return rex_CLSIDFromString(w, clsid);
