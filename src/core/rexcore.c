@@ -1032,6 +1032,35 @@ static int reg_str(HKEY root, const char *key, const char *val, char *out)
     if (ok) out[MAX_PATH - 1] = 0; else out[0] = 0;
     return ok;
 }
+/* What names one of these variables had to wait for it: a set-up puts GOPATH = "%USERPROFILE%\\go" into the registry (Go 1.27),
+ * and Windows NT 3.x, which has no USERPROFILE, hands it on as it stands ("GOPATH entry is relative"). */
+static void env_resolve(void)
+{
+    static const char *const nm[] = { "%USERPROFILE%", "%APPDATA%", "%LOCALAPPDATA%", "%ALLUSERSPROFILE%", "%PROGRAMDATA%", "%PROGRAMFILES%", "%COMMONPROGRAMFILES%", "%SYSTEMDRIVE%", "%WINDIR%" };
+    HMODULE k32 = GetModuleHandleA("KERNEL32.DLL"); LPSTR (WINAPI *get)(void) = (LPSTR (WINAPI *)(void))GetProcAddress(k32, "GetEnvironmentStrings");     /* (NT 3.1 has this one alone) */
+    BOOL (WINAPI *fr)(LPSTR) = (BOOL (WINAPI *)(LPSTR))GetProcAddress(k32, "FreeEnvironmentStringsA"); LPSTR all = get ? get() : NULL; const char *e; char *b = (char *)HeapAlloc(GetProcessHeap(), 0, 40 * 64 + 3 * 8192), *v, *x; int n = 0, i, k, j;
+    if (!all || !b) { if (b) HeapFree(GetProcessHeap(), 0, b); return; }
+    v = b + 40 * 64; x = v + 8192;
+    for (e = all; *e && n < 40; e += lstrlenA(e) + 1) {          /* first the names: setting one may move the block */
+        for (k = 1; e[k] && e[k] != '='; k++) ;
+        if (*e == '=' || !e[k] || k >= 64) continue;
+        for (i = k + 1; e[i]; i++) {
+            if (e[i] != '%') continue;
+            for (j = 0; j < (int)(sizeof nm / sizeof nm[0]); j++) if (!rexl_strnicmp(e + i, nm[j], lstrlenA(nm[j]))) break;
+            if (j < (int)(sizeof nm / sizeof nm[0])) break;
+        }
+        if (!e[i]) continue;
+        for (j = 0; j < k; j++) b[n * 64 + j] = e[j];
+        b[n++ * 64 + k] = 0;
+    }
+    if (fr) fr(all);
+    for (i = 0; i < n; i++) {
+        DWORD c = GetEnvironmentVariableA(b + i * 64, v, 8192);
+        if (!c || c >= 8192 || !(c = ExpandEnvironmentStringsA(v, x, 2 * 8192)) || c > 2 * 8192) continue;
+        SetEnvironmentVariableA(b + i * 64, x);
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+}
 static void later_env(void)
 {
     static const char CV[] = "Software\\Microsoft\\Windows\\CurrentVersion";
@@ -1079,6 +1108,7 @@ static void later_env(void)
     GetSystemInfo(&si);
     wsprintfA(v, "%lu", si.dwNumberOfProcessors); env_def("NUMBER_OF_PROCESSORS", v, 0);
     env_def("PROCESSOR_ARCHITECTURE", "x86", 0);
+    env_resolve();
 }
 
 /* ---- NT-layout PEB for Windows 9x --------------------------------------
