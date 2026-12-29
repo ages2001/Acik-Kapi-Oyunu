@@ -200,15 +200,18 @@ int rexsh_dlgnav_msg(MSG *m) { return m && nav76(m); }
 
 /* a program's own message loop: the same keys, then the system's function, which sends the message on (shimapi452.c: the right button) */
 void rexsh_ctx_sent(const MSG *m);
+int rexsh_turn_in(UINT msg, DWORD *t); void rexsh_turn_out(DWORD t);     /* shimapi470.c */
 REXAPI BOOL WINAPI rex_IsDialogMessageA(HWND dlg, LPMSG m)
 {
+    DWORD t; int in; BOOL r;
     if (m && on76() && (nav76(m) || enter76(dlg, m))) return TRUE;
-    { MSG c; BOOL r; if (m) c = *m; r = IsDialogMessageA(dlg, m); if (r && m) rexsh_ctx_sent(&c); return r; }
+    { MSG c; if (m) c = *m; in = m && rexsh_turn_in(m->message, &t); r = IsDialogMessageA(dlg, m); if (in) rexsh_turn_out(t); if (r && m) rexsh_ctx_sent(&c); return r; }      /* (it dispatches itself: Chrome's updater) */
 }
 REXAPI BOOL WINAPI rex_IsDialogMessageW(HWND dlg, LPMSG m)
 {
+    DWORD t; int in; BOOL r;
     if (m && on76() && (nav76(m) || enter76(dlg, m))) return TRUE;
-    { MSG c; BOOL r; if (m) c = *m; r = IsDialogMessageW(dlg, m); if (r && m) rexsh_ctx_sent(&c); return r; }
+    { MSG c; if (m) c = *m; in = m && rexsh_turn_in(m->message, &t); r = IsDialogMessageW(dlg, m); if (in) rexsh_turn_out(t); if (r && m) rexsh_ctx_sent(&c); return r; }      /* (it dispatches itself: Chrome's updater) */
 }
 int rexsh_dlgnav_override(const char *name)
 {
