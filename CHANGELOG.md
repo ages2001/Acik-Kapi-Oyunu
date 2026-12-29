@@ -30,6 +30,8 @@ Consortium; its initial development was done by ages2001.
   Copy, Paste, Delete, Select All), the title bar its system menu.
 - **Pop-up menus on NT 3.1** follow the pointer without a button held down, open their submenus by themselves and take arrows,
   letters, Enter and Escape as on later systems.
+- GetDIBits of a bitmap of few colours into 8 bits gives 0 for black and 255 for white on NT 3.1 (black squares for icons in Total
+  Commander).
 - Menu bars made of a toolbar (WTL) were seven pixels high on NT 3.1 and lay under the rest of the window (Q-Dir).
 - DefSubclassProc taken by its name went round in a circle until the stack was full (programs with Visual C++'s "isolation aware"
   headers: Explorer++).
