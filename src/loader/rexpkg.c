@@ -480,6 +480,7 @@ int rexpkg_install(const char *self, const char *instdir, const char *path, int 
         for (at = 0; nin < 24 && znext(&z, &at, &e); ) {
             WCHAR w[600]; char nm[300]; BYTE lh[30]; int L = zname(&e, w); if (!L) continue; WideCharToMultiByte(CP_ACP, 0, w, -1, nm, sizeof nm, NULL, NULL); L = lstrlenA(nm);
             if (L < 6 || (lstrcmpiA(nm + L - 5, ".appx") && lstrcmpiA(nm + L - 5, ".msix")) || e.method || !rd(h, e.at, lh, 30)) continue;
+            { static const char st[] = "AppxMetadata/"; int i; for (i = 0; st[i] && (nm[i] == st[i] || (st[i] == '/' && nm[i] == '\\')); i++) ; if (!st[i]) continue; }          /* AppxMetadata/Stub: a placeholder that fetches the program from the Store */
             if (!zopen(&in[nin], h, e.at + 30 + W2(lh + 26) + W2(lh + 28), e.size)) continue;
             memset(&b, 0, sizeof b); t2 = ztext(&in[nin], "AppxManifest.xml", &n2); if (!t2 || !rexa_read(t2, n2, &b)) { free(t2); free(in[nin].dir); continue; } free(t2);
             if (b.resid[0] || b.resource) { if (!language_fits(b.resid[0] ? b.resid : nm)) { free(in[nin].dir); continue; } in[nin].name[0] = 'r'; nin++; continue; }
