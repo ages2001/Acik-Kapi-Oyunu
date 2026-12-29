@@ -257,6 +257,64 @@ REXAPI LONG WINAPI rex_NtCreateFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB2
     unfix206(&x);
     return st;
 }
+/* ---- the links of disks ----
+ * From Windows 2000 on "\\Device\\Harddisk0\\Partition0" is a link, to the disk's device ("\\Device\\Harddisk0\\DR0"), and the other
+ * partitions are links to volumes.  On Windows NT 3.x and 4.0 these names are the devices themselves: "wrong type of object",
+ * and a program that looks for disks that way finds none (AOMEI Partition Assistant: "Sorry, no disks found", NT 3.1).  Here
+ * such a name leads to itself, which is where the device is; the whole disk's leads to the name of later systems, "...\\DR0",
+ * where that is there: REXK makes it, a link to the device, when it starts a driver bound to it (disk_links, rexkx.c). */
+#define LINKS206 64
+static struct { HANDLE h; WCHAR n[48]; } g_link206[LINKS206]; static LONG g_linkn206;
+static int disk206(const WCHAR *s, int n)                                            /* \Device\HarddiskN\PartitionM ? */
+{
+    int k = wpre206(s, n, "\\Device\\Harddisk"), i = k;
+    if (!k) return 0;
+    while (i < n && s[i] >= '0' && s[i] <= '9') i++;
+    if (i == k) return 0;
+    k = wpre206(s + i, n - i, "\\Partition"); if (!k) return 0;
+    k += i; i = k; while (i < n && s[i] >= '0' && s[i] <= '9') i++;
+    return i > k && i == n && n < 48;
+}
+static int dr206(const WCHAR *s, int n, WCHAR *out)                                  /* \\Device\\HarddiskN\\Partition0 -> ...\\DRN, if that is there */
+{
+    typedef LONG (WINAPI *P)(HANDLE *, DWORD, const OA206 *); P op = (P)nt206("NtOpenSymbolicLinkObject"); US206 a; OA206 o; HANDLE h; int i, k, d;
+    if (n < 12 || s[n - 1] != '0' || s[n - 2] == '0' || (s[n - 2] >= '1' && s[n - 2] <= '9') || !op || n >= 44) return 0;
+    k = wpre206(s, n, "\\Device\\Harddisk"); for (i = k; s[i] >= '0' && s[i] <= '9'; i++) ;
+    d = i - k; memcpy(out, s, (size_t)i * sizeof(WCHAR)); out[i++] = '\\'; out[i++] = 'D'; out[i++] = 'R'; memcpy(out + i, s + k, (size_t)d * sizeof(WCHAR)); i += d; out[i] = 0;
+    a.s = out; a.n = (USHORT)(i * 2); a.max = (USHORT)(a.n + 2);
+    memset(&o, 0, sizeof o); o.len = sizeof o; o.name = &a; o.attr = 0x40;
+    if (op(&h, 1 /* SYMBOLIC_LINK_QUERY */, &o) < 0) return 0;                          /* (nobody made it: no driver bound to REXK runs) */
+    CloseHandle(h);
+    return 1;
+}
+REXAPI LONG WINAPI rex_NtOpenSymbolicLinkObject(HANDLE *h, DWORD acc, const OA206 *oa)
+{
+    typedef LONG (WINAPI *P)(HANDLE *, DWORD, const OA206 *); P f = (P)nt206("NtOpenSymbolicLinkObject"); FIX206 x; LONG st; const OA206 *o; HANDLE e; int i, n;
+    if (!f) return S_NOTIMPL206;
+    o = fix206(oa, &x, 0); st = f(h, acc, o);
+    if (st == (LONG)0xC0000024UL /* STATUS_OBJECT_TYPE_MISMATCH */ && os206() < 0x500 && h && o && !o->root && o->name && o->name->s && disk206(o->name->s, n = o->name->n / 2) &&
+        (e = CreateEventA(NULL, TRUE, FALSE, NULL)) != NULL) {                       /* (a handle of its own, that can be closed) */
+        for (i = 0; i < LINKS206 && g_link206[i].h != e; i++) ;
+        if (i == LINKS206) i = (int)((DWORD)InterlockedIncrement(&g_linkn206) % LINKS206);
+        g_link206[i].h = NULL; if (!dr206(o->name->s, n, g_link206[i].n)) { memcpy(g_link206[i].n, o->name->s, (size_t)n * sizeof(WCHAR)); g_link206[i].n[n] = 0; }
+        g_link206[i].h = e;
+        *h = e; st = 0;
+    }
+    unfix206(&x);
+    return st;
+}
+REXAPI LONG WINAPI rex_NtQuerySymbolicLinkObject(HANDLE h, US206 *to, ULONG *ret)
+{
+    typedef LONG (WINAPI *P)(HANDLE, US206 *, ULONG *); P f = (P)nt206("NtQuerySymbolicLinkObject"); LONG st; int i, n;
+    if (!f) return S_NOTIMPL206;
+    st = f(h, to, ret); if (st != (LONG)0xC0000024UL || !h || !to) return st;
+    for (i = 0; i < LINKS206 && g_link206[i].h != h; i++) ;
+    if (i == LINKS206) return st;
+    n = lstrlenW(g_link206[i].n) * 2; if (ret) *ret = (ULONG)n + 2;
+    if (!to->s || to->max < n) return S_SMALL206;
+    memcpy(to->s, g_link206[i].n, (size_t)n); to->n = (USHORT)n; if (to->max >= n + 2) to->s[n / 2] = 0;
+    return 0;
+}
 REXAPI LONG WINAPI rex_NtOpenFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, ULONG share, ULONG op)
 {
     POF f = (POF)nt206("NtOpenFile"); FIX206 x; LONG st; WCHAR w[80]; OA206 o; US206 u;

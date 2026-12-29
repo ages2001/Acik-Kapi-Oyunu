@@ -199,8 +199,7 @@ PASS78(NtQueryMutant, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l
 PASS78(NtQuerySemaphore, (HANDLE h, int c, PVOID b, ULONG l, PULONG r), (h, c, b, l, r))
 /* NtQueryInformationThread, NtSetInformationThread: shimapi232.c */
 /* NtQueryInformationProcess, NtSetInformationProcess: shimapi63.c */
-PASS78(NtOpenSymbolicLinkObject, (PHANDLE h, DWORD a, PVOID oa), (h, a, oa))
-PASS78(NtQuerySymbolicLinkObject, (HANDLE h, PVOID s, PULONG r), (h, s, r))
+/* NtOpenSymbolicLinkObject, NtQuerySymbolicLinkObject: shimapi206.c */
 /* NtLoadDriver / NtUnloadDriver: shimapi95.c (a program's kernel driver) */
 
 /* the debug buffer: NT 3.5+ have the real ones; elsewhere an empty buffer
