@@ -156,7 +156,7 @@ static int bind(MOD *m, int *err)                               /* the imports *
         const char *dn = (char*)h + W32(d + 12); u64 *in = (u64*)(h + (W32(d) ? W32(d) : W32(d + 16))), *at = (u64*)(h + W32(d + 16)); WCHAR w[128]; char up[64]; MOD *t = 0; u32 i;
         a2w(w, dn); upname(up, w);
         if (!is_apiset(up)) { t = mod_load(w, m->path, err); if (!t) { trace("%s needs %s: error %d", m->name, dn, *err); if (!m->own && !dyn) { if (*err == ERROR_MOD_NOT_FOUND || !ldr_why[0]) die("%s needs %s, which was not found (error %d)", m->name, dn, *err); die("%s needs %s. The file is there, but it cannot be used: %s", m->name, dn, ldr_why); } return 0; } }
-        if (m->shared) { for (i = 0; in[i]; i++) ; shr_writable(at, 8 * i); }
+        if (m->shared) { for (i = 0; in[i]; i++) ; if (!shr_writable(at, 8 * i)) die("%s cannot be prepared: Windows gives no memory that can be written to at %x (error %d). With the environment variable REX64_SHARE=0 it is loaded in another way.", m->name, at, GetLastError()); }
         for (i = 0; in[i]; i++) {
             u64 a; const char *n = 0; u32 o = 0;
             if ((s64)in[i] < 0) o = (u16)in[i]; else n = (char*)h + (u32)in[i] + 2;

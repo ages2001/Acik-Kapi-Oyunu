@@ -295,7 +295,7 @@ refused, and the trace names it. Each line was tested with a program that asks f
 
 **K**: Windows' kernel or the page tables of REX64.SYS enforce it. **R**: REX64 enforces it in the process of the x64 program. **-**: refused.
 
-| | NT 3.1 | 2000 | XP SP3 | 98 |
+| | NT 3.1 | 2000 (without a service pack, and SP4) | XP SP3 | 98 |
 |---|---|---|---|---|
 | Restricted token, groups without use, restricting SIDs | - | K | K | - |
 | Privileges taken away for good | - | K + R (2000 only switches them off, REX64 keeps them off) | K | - |

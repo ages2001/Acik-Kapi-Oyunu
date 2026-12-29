@@ -24,6 +24,7 @@ T = {   # disk, format, memory, processor, logon keys, run keys
  'nt31f': dict(disk='/home/claude/vm/x64/n31/c.qcow2', fmt='qcow2', mem=256, cpu='core2duo', kind='nt31', d='/home/claude/vm/x64/n31/n.qcow2', dfmt='qcow2', args='-global apic.vapic=off'),      # NT 3.1 with programs on an NTFS drive D:, WINVBE
  'w2k': dict(disk='/home/claude/vm/x64/w2k/w2k.qcow2', fmt='qcow2', mem=192, cpu='core2duo', kind='w2k', d='/home/claude/vm/nt/w2k/d.raw', args='-global apic.vapic=off'),
  'w2kf': dict(disk='/home/claude/vm/x64/w2k/w2kf.qcow2', fmt='qcow2', mem=512, cpu='core2duo', kind='w2k', d='/home/claude/vm/x64/w2k/d.qcow2', dfmt='qcow2', args='-global apic.vapic=off'),      # with a paging file on D: (Firefox)
+ 'w2ks': dict(disk='/home/claude/vm/lw2k/base.qcow2', fmt='qcow2', mem=512, cpu='core2duo', kind='w2k', args='-global apic.vapic=off'),      # Windows 2000 with service pack 4 (the others have none)
  'xpc': dict(disk='/home/claude/vm/x64/xp.qcow2', fmt='qcow2', mem=192, cpu='coreduo', kind='xp'),
 }
 GL = ('OPENGL32.DLL', 'REXGAL3.DLL', 'REXGLA.DLL')
