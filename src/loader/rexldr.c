@@ -3514,6 +3514,29 @@ static void system_dll_out(const char *instdir)
     RegCloseKey(h);
     RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender\\SystemReg");
 }
+/* the Control Panel's applets as they were (cpl_standins): a stand-in without RetroExtender starts nothing.  Seen on
+ * Windows NT 3.51: after Uninstall SYSTEM32\CONSOLE.CPL was still the stand-in, the original lay in SYSTEM32\_REX. */
+static void cpl_out(void)
+{
+    char sys[MAX_PATH], rx[MAX_PATH], pat[MAX_PATH], f[MAX_PATH], o[MAX_PATH], n[16][16]; WIN32_FIND_DATAA fd; HANDLE h; int i, k = 0;
+    if (!GetSystemDirectoryA(sys, MAX_PATH)) return;
+    rex_path_join(sys, "_REX", rx, MAX_PATH); rex_path_join(rx, "*.CPL", pat, MAX_PATH);
+    h = FindFirstFileA(pat, &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do if (k < 16 && lstrlenA(fd.cFileName) < 16) lstrcpyA(n[k++], fd.cFileName); while (FindNextFileA(h, &fd));
+    FindClose(h);
+    for (i = 0; i < k; i++) {
+        int kind;
+        rex_path_join(sys, n[i], f, MAX_PATH); rex_path_join(rx, n[i], o, MAX_PATH);
+        kind = cpl_kind(f);
+        if (kind == 2) {                                         /* ours: the original in its place */
+            SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL); SetFileAttributesA(o, FILE_ATTRIBUTE_NORMAL);
+            if (!CopyFileA(o, f, FALSE)) { MoveFileExA(o, f, 1 | 4 /* MOVEFILE_REPLACE_EXISTING | MOVEFILE_DELAY_UNTIL_REBOOT */); continue; }      /* (open now) */
+        }
+        SetFileAttributesA(o, FILE_ATTRIBUTE_NORMAL); DeleteFileA(o);      /* (the product put a new one there, or took it away) */
+    }
+    SetFileAttributesA(rx, FILE_ATTRIBUTE_NORMAL); RemoveDirectoryA(rx);      /* (stays when there is something in it) */
+}
 /* REXLDR /UNREGCOM (REXUNINS): the classes registered above taken out again */
 static void com_unregister(const char *instdir)
 {
@@ -4059,7 +4082,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     {
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
-        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { com_unregister(instdir); msi_service(instdir, 1); rex64_driver(instdir, "/UNSETUP"); ExitProcess(0); }
+        if (rexl_strnicmp(p, "/UNREGCOM", 9) == 0) { cpl_out(); com_unregister(instdir); msi_service(instdir, 1); rex64_driver(instdir, "/UNSETUP"); ExitProcess(0); }
         if (rexl_strnicmp(p, "/SETUP", 6) == 0) { int r = prep_shared(instdir); shadow_renew(instdir); ExitProcess((UINT)r); }
     }
 
