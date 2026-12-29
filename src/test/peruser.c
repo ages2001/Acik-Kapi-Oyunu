@@ -7,7 +7,6 @@
 #include <stdio.h>
 #define ID "{5B2D8F10-3C41-4E0A-9B77-52444347A001}"
 static const GUID CL = { 0x5B2D8F10, 0x3C41, 0x4E0A, { 0x9B, 0x77, 0x52, 0x44, 0x43, 0x47, 0xA0, 0x01 } };
-#ifdef DLL_
 typedef struct { void **v; LONG n; } OBJ; static OBJ g_o;
 static HRESULT STDMETHODCALLTYPE qi(OBJ *o, const GUID *i, void **p) { if (i->Data1 > 1 || i->Data2) { *p = NULL; return E_NOINTERFACE; } *p = o; o->n++; return S_OK; }
 static ULONG STDMETHODCALLTYPE ar(OBJ *o) { return ++o->n; }
@@ -15,11 +14,23 @@ static ULONG STDMETHODCALLTYPE rl(OBJ *o) { return --o->n; }
 static HRESULT STDMETHODCALLTYPE ci(OBJ *o, void *u, const GUID *i, void **p) { (void)u; return qi(o, i, p); }
 static HRESULT STDMETHODCALLTYPE lk(OBJ *o, BOOL b) { (void)o; (void)b; return S_OK; }
 static void *g_v[5] = { qi, ar, rl, ci, lk };
+#ifdef DLL_
 __declspec(dllexport) HRESULT __stdcall DllGetClassObject(const GUID *c, const GUID *i, void **p) { if (memcmp(c, &CL, 16)) return CLASS_E_CLASSNOTAVAILABLE; g_o.v = g_v; return qi(&g_o, i, p); }
 __declspec(dllexport) HRESULT __stdcall DllCanUnloadNow(void) { return S_FALSE; }
 int WINAPI DllMain(HINSTANCE h, DWORD r, LPVOID x) { (void)h; (void)r; (void)x; return 1; }
 #else
 static FILE *f;
+#define IX "{5B2D8F12-3C41-4E0A-9B77-52444347A003}"
+static const GUID CX = { 0x5B2D8F12, 0x3C41, 0x4E0A, { 0x9B, 0x77, 0x52, 0x44, 0x43, 0x47, 0xA0, 0x03 } };
+/* started with -Embedding: the program is the server of the class CX, for half a minute */
+static int server(void)
+{
+    MSG m; DWORD k = 0, t = GetTickCount(); HRESULT q; HANDLE l; DWORD g; char b[80];
+    CoInitialize(NULL); g_o.v = g_v; q = CoRegisterClassObject(&CX, (IUnknown *)&g_o, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, &k);
+    l = CreateFileA("PERUSRV.TXT", GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL); wsprintfA(b, "server: CoRegisterClassObject %08lx\r\n", q); WriteFile(l, b, lstrlenA(b), &g, NULL); CloseHandle(l);
+    while (GetTickCount() - t < 30000) { while (PeekMessageA(&m, NULL, 0, 0, PM_REMOVE)) DispatchMessageA(&m); Sleep(20); }
+    if (k) CoRevokeClassObject(k); CoUninitialize(); return 0;
+}
 static LONG del(HKEY k, const char *s) { HKEY h; char n[260]; LONG r = RegOpenKeyExA(k, s, 0, KEY_ALL_ACCESS, &h); if (r) return r; while (!RegEnumKeyA(h, 0, n, sizeof n) && !del(h, n)) ; RegCloseKey(h); return RegDeleteKeyA(k, s); }
 static LONG put(HKEY k, const char *s, const char *v) { HKEY h; DWORD d; LONG r = RegCreateKeyExA(k, s, 0, NULL, 0, KEY_ALL_ACCESS, NULL, &h, &d); if (!r) { r = RegSetValueExA(h, NULL, 0, REG_SZ, (const BYTE *)v, lstrlenA(v) + 1); RegCloseKey(h); } return r; }
 static void look(const char *what, HKEY k, const char *s) { HKEY h; char v[300]; DWORD n = sizeof v, t; LONG r = RegOpenKeyExA(k, s, 0, KEY_READ, &h); v[0] = 0; if (!r) { r = RegQueryValueExA(h, NULL, NULL, &t, (BYTE *)v, &n); RegCloseKey(h); } fprintf(f, "%-58s %ld %s\n", what, r, v); fflush(f); }
@@ -28,6 +39,7 @@ int main(int c, char **v)
     typedef LONG (WINAPI *OV)(HKEY, HKEY); typedef HRESULT (WINAPI *TL)(ITypeLib *, OLECHAR *, OLECHAR *); HMODULE a = LoadLibraryA("ADVAPI32.DLL"), o = LoadLibraryA("OLEAUT32.DLL"); OV ov = (OV)GetProcAddress(a, "RegOverridePredefKey");
     TL tf = (TL)GetProcAddress(o, "RegisterTypeLibForUser"), un = (TL)GetProcAddress(o, "RegisterTypeLib"); HRESULT (WINAPI *lt)(const OLECHAR *, ITypeLib **) = (void *)GetProcAddress(o, "LoadTypeLib");
     char d[MAX_PATH], *b; HKEY h; LONG r; IUnknown *u = NULL; HRESULT q; CLSID g; ITypeLib *t = NULL;
+    if (c > 1 && !lstrcmpiA(v[c - 1] + 1, "Embedding")) return server();
     if (c < 2 || !(f = fopen(v[1], "w"))) return 2;
     del(HKEY_LOCAL_MACHINE, "Software\\Classes\\Rex.Over");
     if (c > 2) fprintf(f, "HKCU\\Software\\Classes taken away: %ld\n", del(HKEY_CURRENT_USER, "Software\\Classes"));
@@ -37,6 +49,12 @@ int main(int c, char **v)
     look("HKCR\\CLSID\\{id}", HKEY_CLASSES_ROOT, "CLSID\\" ID); look("HKCR\\CLSID\\{id}\\InprocServer32", HKEY_CLASSES_ROOT, "CLSID\\" ID "\\InprocServer32"); look("HKCR\\Rex.PerUser\\CLSID", HKEY_CLASSES_ROOT, "Rex.PerUser\\CLSID"); look("HKCR\\.txt (the computer's)", HKEY_CLASSES_ROOT, ".txt");
     CoInitialize(NULL); q = CLSIDFromProgID(L"Rex.PerUser", &g); fprintf(f, "%-58s %08lx %d\n", "CLSIDFromProgID", q, !memcmp(&g, &CL, 16));
     q = CoCreateInstance(&CL, NULL, CLSCTX_INPROC_SERVER, &IID_IUnknown, (void **)&u); fprintf(f, "%-58s %08lx\n", "CoCreateInstance", q); fflush(f);
+    {   /* a class whose server is a program */
+        char x[MAX_PATH]; DWORD t; GetModuleFileNameA(NULL, x, sizeof x); u = NULL;
+        fprintf(f, "%-58s %ld\n", "write a class with a program for this user", put(HKEY_CURRENT_USER, "Software\\Classes\\CLSID\\" IX "\\LocalServer32", x)); fflush(f); t = GetTickCount();
+        q = CoCreateInstance(&CX, NULL, CLSCTX_LOCAL_SERVER, &IID_IUnknown, (void **)&u); fprintf(f, "%-58s %08lx after %lu ms\n", "CoCreateInstance, its program", q, GetTickCount() - t); fflush(f); if (u) u->lpVtbl->Release(u);
+        del(HKEY_CURRENT_USER, "Software\\Classes\\CLSID\\" IX);
+    }
     if (ov) {
         RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Classes", 0, KEY_ALL_ACCESS, &h); r = ov(HKEY_CLASSES_ROOT, h); fprintf(f, "%-58s %ld\n", "RegOverridePredefKey HKCR -> the user's", r);
         fprintf(f, "%-58s %ld\n", "write HKCR\\Rex.Over", put(HKEY_CLASSES_ROOT, "Rex.Over", "over")); fprintf(f, "%-58s %ld\n", "RegOverridePredefKey back", ov(HKEY_CLASSES_ROOT, NULL)); RegCloseKey(h);
