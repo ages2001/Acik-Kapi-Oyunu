@@ -51,10 +51,12 @@ static BOOL replace9(LPCWSTR to, LPCWSTR from, LPCWSTR keep, DWORD at)          
     SetFileAttributesA(a, at);
     return TRUE;
 }
+int rexsh_osf_replace(const WCHAR *to, const WCHAR *from, const WCHAR *keep);        /* shimapi460.c */
 REXAPI BOOL WINAPI rex_ReplaceFileW(LPCWSTR to, LPCWSTR from, LPCWSTR keep, DWORD fl, LPVOID ex, LPVOID res)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, LPCWSTR, DWORD, LPVOID, LPVOID); K228(P, "ReplaceFileW");
     HANDLE h; DWORD at; FILETIME made; BOOL timed = FALSE; WCHAR dir[PL228], tmp[PL228], *part;
+    if (to && from) { int o = rexsh_osf_replace(to, from, keep); if (o) return o > 0; }
     if (f && !nine228()) return f(to, from, keep, fl, ex, res);
     if (!to || !from) return no228(ERROR_INVALID_PARAMETER);
     if (nine228()) {

@@ -1742,6 +1742,7 @@ NTSTATUS NTAPI rk_impl_IoAssignResources(PUNICODE_STRING reg, PUNICODE_STRING cl
     return STATUS_SUCCESS;
 }
 /* functions REXK answers itself even where the system has them */
+NTSTATUS NTAPI rk_impl_IoGetDeviceObjectPointer(PUNICODE_STRING name, ACCESS_MASK acc, PFILE_OBJECT *file, PDEVICE_OBJECT *dev);
 const struct { const char *n; PVOID f; } rkx_over[] = {
     { "KeQueryPerformanceCounter", (PVOID)rk_impl_KeQueryPerformanceCounter },
     { "HalGetBusData", (PVOID)rk_impl_HalGetBusData }, { "HalTranslateBusAddress", (PVOID)rk_impl_HalTranslateBusAddress },
@@ -1749,6 +1750,7 @@ const struct { const char *n; PVOID f; } rkx_over[] = {
     { "ExAllocatePool", (PVOID)rg_ExAllocatePool }, { "ExAllocatePoolWithTag", (PVOID)rg_ExAllocatePoolWithTag }, { "IoCreateDevice", (PVOID)rg_IoCreateDevice },
     { "PsCreateSystemThread", (PVOID)rg_PsCreateSystemThread }, { "RtlAnsiStringToUnicodeString", (PVOID)rg_RtlAnsiStringToUnicodeString }, { "RtlInitUnicodeString", (PVOID)rg_RtlInitUnicodeString },
     { "KeInitializeSpinLock", (PVOID)rg_KeInitializeSpinLock }, { "KeInitializeEvent", (PVOID)rg_KeInitializeEvent },
+    { "IoGetDeviceObjectPointer", (PVOID)rk_impl_IoGetDeviceObjectPointer },
     { NULL, NULL }
 };
 int rkx_over_active(const char *n) { return !rk_strcmp97(n, "KeQueryPerformanceCounter") ? s_tscfreq != 0 : IS_NT31(); }
@@ -1895,15 +1897,35 @@ PDEVICE_OBJECT NTAPI rk_impl_IoGetDeviceAttachmentBaseRef(PDEVICE_OBJECT d)
     s_ObReferenceObjectByPointer(d, 0, NULL, KernelMode);
     return d;
 }
+/* A disk's device by its name.  Windows NT 3.1 answers with the volume that is mounted there, if there is one: any program that has
+ * "\\\\.\\PhysicalDrive0" open makes one, of the raw file system, and it is gone when that program closes its handle.  From Windows 2000 on
+ * an open that wants no data is one of the device itself.  Measured with AMPA.SYS (AOMEI) and three programs at a time: its requests
+ * went to a volume that was no more - "invalid access" (998), requests that never ended, STOP 35. */
+NTSTATUS NTAPI rk_impl_IoGetDeviceObjectPointer(PUNICODE_STRING name, ACCESS_MASK acc, PFILE_OBJECT *file, PDEVICE_OBJECT *dev)
+{
+    static NTSTATUS (NTAPI *f)(PUNICODE_STRING, ACCESS_MASK, PFILE_OBJECT *, PDEVICE_OBJECT *); NTSTATUS st; PFILE_OBJECT o;
+    if (!f) f = (NTSTATUS (NTAPI *)(PUNICODE_STRING, ACCESS_MASK, PFILE_OBJECT *, PDEVICE_OBJECT *))s_host("IoGetDeviceObjectPointer");
+    if (!f) return STATUS_NOT_IMPLEMENTED;
+    st = f(name, acc, file, dev);
+    if (!NT_SUCCESS(st) || (acc & ~(ACCESS_MASK)(SYNCHRONIZE | FILE_READ_ATTRIBUTES | READ_CONTROL | WRITE_DAC | WRITE_OWNER | ACCESS_SYSTEM_SECURITY))) return st;
+    o = *file;
+    if (!o->FileName.Length && o->DeviceObject) *dev = rk_impl_IoGetAttachedDevice(o->DeviceObject);
+    return st;
+}
 /* the device a filter device lies on, referenced; NULL for the lowest one.  No downward link there either: the
  * device whose AttachedDevice this one is, among the devices of all drivers and file systems. */
 PDEVICE_OBJECT NTAPI rk_impl_IoGetLowerDeviceObject(PDEVICE_OBJECT x)
 {
     static WCHAR dn[2][12] = { L"\\Driver", L"\\FileSystem" };
-    t_MmIsAddressValid ok = (t_MmIsAddressValid)s_host("MmIsAddressValid"); t_ZwOpenDir od = (t_ZwOpenDir)rk_find("ZwOpenDirectoryObject");
-    t_ObRefByHandle rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle"); t_ZwClose cl = (t_ZwClose)s_host("ZwClose");
+    t_MmIsAddressValid ok; t_ZwOpenDir od; t_ObRefByHandle rb; t_ZwClose cl;
     UNICODE_STRING dir; OBJECT_ATTRIBUTES oa; HANDLE h; PVOID d; PDEVICE_OBJECT v, f = NULL; DENT *e; ULONG b, i, k, n;
-    if (!x || !ok || !od || !rb || !cl || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return NULL;
+    /* A device that lies on another one has a stack of two or more (attaching sets it to one more than the lower one's): most questions
+     * end here.  It must be quick: AMPA.SYS (AOMEI) keeps the disk it is opening in one variable for all while it asks this, and with the
+     * long way through all drivers another program's open came in between - its handle for disk 0 read disk 1 (measured) */
+    if (!x || x->StackSize <= 1) return NULL;
+    ok = (t_MmIsAddressValid)s_host("MmIsAddressValid"); od = (t_ZwOpenDir)rk_find("ZwOpenDirectoryObject");
+    rb = (t_ObRefByHandle)s_host("ObReferenceObjectByHandle"); cl = (t_ZwClose)s_host("ZwClose");
+    if (!ok || !od || !rb || !cl || s_KeGetCurrentIrql() != PASSIVE_LEVEL) return NULL;
     for (k = 0; k < 2 && !f; k++) {
         for (n = 0; dn[k][n]; n++) ;
         dir.Buffer = dn[k]; dir.Length = dir.MaximumLength = (USHORT)(n * 2);

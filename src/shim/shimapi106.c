@@ -198,13 +198,15 @@ REXAPI HRESULT WINAPI rex_CreateAssemblyCache(void **cache, DWORD res)
     return 0x80004001L;                                 /* E_NOTIMPL: no side-by-side assemblies here */
 }
 
+void *rexsh_osf_lztake(INT h); void rexsh_osf_lzdone(void *o);                       /* shimapi460.c */
 REXAPI VOID WINAPI rex_LZClose(INT f)
 {
+    void *o = rexsh_osf_lztake(f);
     typedef VOID (WINAPI *P)(INT);
     P h = (P)host106("KERNEL32.DLL", "LZClose");
     if (!h) h = (P)load106("LZ32.DLL", "LZClose");
-    if (h) { h(f); return; }
-    if (f >= 0) _lclose((HFILE)f);
+    if (h) h(f); else if (f >= 0) _lclose((HFILE)f);
+    if (o) rexsh_osf_lzdone(o);
 }
 
 /* APPHELP.DLL: the real one where the system has it, else "no entry" */

@@ -20,6 +20,7 @@
 #include <windows.h>
 #include "rex.h"
 #include "shimhost.h"
+#include "rexlegacy.h"
 
 #define REXAPI
 #define T_NOTIMPL ((LONG)0x80004001L)    /* E_NOTIMPL */
@@ -34,9 +35,10 @@ static FARPROC u32(const char *fn)
 { HMODULE m = GetModuleHandleA("USER32.DLL"); return m ? GetProcAddress(m, fn) : NULL; }
 
 /* ---- theme state ------------------------------------------------------- */
-REXAPI HTH  WINAPI rex_OpenThemeData(HWND h, LPCWSTR cls) { (void)h;(void)cls; return NULL; }
+HANDLE rexsh_theme29(LPCWSTR cls); int rexsh_istheme29(HANDLE t);          /* shimapi429.c: "CompositedWindow::Window" */
+REXAPI HTH  WINAPI rex_OpenThemeData(HWND h, LPCWSTR cls) { typedef HTH (WINAPI *P)(HWND, LPCWSTR); P f = (P)rexl_proc("UXTHEME.DLL", "OpenThemeData"); HTH t = f ? f(h, cls) : NULL; return t ? t : (HTH)rexsh_theme29(cls); }
 REXAPI HTH  WINAPI rex_OpenThemeDataEx(HWND h, LPCWSTR cls, DWORD f) { (void)h;(void)cls;(void)f; return NULL; }
-REXAPI LONG WINAPI rex_CloseThemeData(HTH t) { (void)t; return T_OK; }
+REXAPI LONG WINAPI rex_CloseThemeData(HTH t) { typedef LONG (WINAPI *P)(HTH); P f; if (rexsh_istheme29((HANDLE)t) || (f = (P)rexl_proc("UXTHEME.DLL", "CloseThemeData")) == NULL) return T_OK; return f(t); }
 REXAPI BOOL WINAPI rex_IsThemeActive(void) { return FALSE; }
 REXAPI BOOL WINAPI rex_IsAppThemed(void) { return FALSE; }
 REXAPI BOOL WINAPI rex_IsCompositionActive(void) { return FALSE; }

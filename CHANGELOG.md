@@ -10,6 +10,26 @@ Consortium; its initial development was done by ages2001.
 
 ### Fixed
 
+- **Firefox 115: "Your tab just crashed", no pages, no Settings.** Firefox gives each new process ten seconds to open the pipe to the
+  main one; on a slow machine it needed longer, because it loads its large library first. The main process gives it the pipe now.
+- **x64 programs on Windows 2000 SP4 and XP SP3: REX64W.EXE ended at once** (every program of 256 KB or more, Firefox 162 for
+  example). These service packs refuse to make a page of a common image writable in one step.
+- **Sandboxes of x64 programs** work with REX64: job limits (also those for windows and the clipboard), restricted tokens, integrity
+  levels, desktops, process mitigations, as far as the system or REX64 can enforce them; the rest is refused and said
+  (docs/REX64.md). Firefox 162 x64 opens pages on 2000 with its sandbox on.
+- **Windows stood still for seconds or minutes on NT 3.1** in programs with many threads (Chrome): RetroExtender compared names of
+  modules with a function that takes memory from the common heap, at every message.
+- **Office 2007 on Windows 2000 SP4**: set-up, start and removal; several faults of the installer engine.
+- **Names of NTDLL** that programs for Windows 7 import directly (65, NtSetEventBoostPriority for example: Firefox 153).
+- **Disk tools on NT 3.1**: opening a volume only to ask something emptied its cache each time and could stop the disk for ever.
+- **A question before an old NTFS volume (1.x) is written** by a tool that locks it: some lose all files and report success.
+- **Direct2D**: 57 effects, command lists, image brushes, targets on DXGI surfaces; pictures a Store program draws itself
+  (SurfaceImageSource).
+- Kinds of characters (GetStringTypeW) by Unicode's own table before Windows Vista; Windows NT 3.1 knows only 4700 of them.
+- Clock of Windows 11 on NT 3.1: digits, stopwatch, World clock.
+- With REX_TRACE set, the start of each DLL is written down, also when it hangs.
+- **Notepad of Windows 11**: the question whether to save had no "Save" button and a grey "Don't save"; it stands over the whole
+  window now, with the page behind it.
 - **NT 3.51 on NTFS: "The file or directory \REXAPPS\REX is corrupt and unreadable"** during
   Setup, and the same for folders of programs. A file moved from another folder over one whose
   name differs in the case of its letters breaks the NTFS driver of NT 3.51, which then marks
@@ -25,6 +45,18 @@ Consortium; its initial development was done by ages2001.
 - **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
   updater, and set-ups that start one.
 - Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
+- **NT 3.1: STOP 0x1E or 0x0A caused by REXK.SYS.** It wrote 28 entries into the driver object's table of functions, which has 22 there,
+  and so six addresses into the kernel's memory behind it. Whether, when and where Windows stopped depended on what lay there; it looked
+  like the fault of another driver, WINVBE for example. Found by ages2001. The size the system gives is used now.
+- **FATWIN (NT 3.1): a changed floppy disk is noticed.** Setup renews an older FATWIN.
+- **Store programs**: title bars inside a program's own window ("glass": Notepad of Windows 11), the DLLs of a package's frameworks for
+  programs in a folder of it, descriptions of properties (PSGetPropertyDescription..., "Save as" of Notepad opens).
+- Store programs: light and dark theme, links and letters of several kinds inside a text, radio buttons, shades of the accent colour;
+  Calculator of Windows 11 (11.2607) and Notepad of Windows 11 on NT 3.1.
+- x64 programs share the images of their DLLs between processes (Firefox: about 200 MB less for each).
+- x64 programs on Windows 98: Setup installs REX64 there; a trial driver (REX64.VXD) with REX64_VXD=1.
+- Office 2007's set-up on plain Windows 2000 SP4: MSXML got no CreateUri ("a required file is either corrupted or not available").
+- **.NET 5 and later on NT 3.1**: DLLs with their import table on a read-only page load (.NET 11 "Failed to initialize assembly").
 - **Uninstalling RetroExtender** (NT 3.x): its drivers REXK.SYS and WINSIMD.SYS go as well, and on NT 3.1 it asks whether the FAT
   driver of Windows comes back in the place of FATWIN. A new installation right after it, without a restart, stays complete.
 - NT 3.1: programs that were installed before FATWIN are found under their long names after it too.
@@ -230,6 +262,10 @@ Consortium; its initial development was done by ages2001.
 
 ### Added
 
+- **Direct2D 1.1**: devices and device contexts that draw into Direct3D 11 textures, geometries combined, outlined, widened and cut into
+  triangles; Win2D (Microsoft.Graphics.Canvas) loads. Not there: effects, command lists, printing.
+- **Store programs**: SVG pictures, visual states that hold their values above bindings, dialogs of XAML islands; only what has changed
+  is laid out again. Clock of Windows 11 opens (its digits are still missing).
 - **RXSHVIEW.DLL**: the view of a folder (IShellView, IFolderView2), the menus of files and folders with their Properties page, the
   data object, and the controls ExplorerBrowser and NamespaceTreeControl for systems that lack them (from Wine 11, LGPL), over the
   folders of the system or of RetroExtender. File managers that use the shell's own views show their lists (Q-Dir).

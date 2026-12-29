@@ -151,11 +151,14 @@ const char *rexsh_sysfile_a(const char *in, char *out);
 const WCHAR *rexsh_orig_w(const WCHAR *p, WCHAR *out);
 const char *rexsh_orig_a(const char *p, char *out);
 void rexsh_orig_deleted(const WCHAR *p); int rexsh_own_deleted(const WCHAR *p);
-void rexsh_orig_moved(const WCHAR *from, const WCHAR *to);
+void rexsh_orig_moved(const WCHAR *from, const WCHAR *to); void rexsh_orig_later(const WCHAR *p); void rexsh_orig_dirlater(const WCHAR *dir);
 int rexsh_orig_emptied(const WCHAR *dir);
 /* a Control Panel item in the system folder of NT 3.x (shimapi159.c) */
 void rexsh_cpl_put(const WCHAR *p); void rexsh_cpl_put_a(const char *p); void rexsh_cpl_open(HANDLE h, const WCHAR *p); void rexsh_cpl_open_a(HANDLE h, const char *p);
-int rexsh_cpl_closing(HANDLE h); void rexsh_cpl_closed(void); void rexsh_sys_before(const WCHAR *p); void rexsh_sys_before_a(const char *p); int rexsh_sys_later(const WCHAR *p, const WCHAR *d);
+int rexsh_cpl_closing(HANDLE h); void rexsh_cpl_closed(void); void rexsh_sys_before(const WCHAR *p); void rexsh_sys_before_a(const char *p);
+int rexsh_osf_w(int op, const WCHAR *s, const WCHAR *d, DWORD fl); int WINAPI rex_RexOsFile(int op, const char *s, const char *d, DWORD fl); int rexsh_osf_new_w(const WCHAR *f, WCHAR *to); int rexsh_osf_new_a(const char *f, char *to);
+void rexsh_osf_opened_w(HANDLE h, const WCHAR *f, const WCHAR *prg); void rexsh_osf_opened_a(HANDLE h, const char *f, const char *prg); int rexsh_osf_close(HANDLE h, BOOL *r); void rexsh_osf_ini(HANDLE h, const char *f); int rexsh_osf_gone_a(const char *f); int rexsh_osf_gone_w(const WCHAR *f);       /* shimapi460.c: Windows' own files */
+int rexsh_sys_later(const WCHAR *p, const WCHAR *d);
 #define ONLYREADS26(acc, fl) (READS26(acc) && !((acc) & (GENERIC_EXECUTE | FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_ATTRIBUTES | WRITE_DAC | WRITE_OWNER)) && !((fl) & (FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_BACKUP_SEMANTICS)))
 
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
@@ -274,6 +277,10 @@ static HANDLE open26w(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES s
     }
     /* a read-only file cannot be opened to be deleted (NT 3.1 deletes it: Wine's file test) */
     if ((fl & FILE_FLAG_DELETE_ON_CLOSE) && old26()) { DWORD at; PW(ro, f); at = GetFileAttributesW(ro_); if (at != 0xFFFFFFFFUL && (at & FILE_ATTRIBUTE_READONLY)) { SetLastError(ERROR_ACCESS_DENIED); return INVALID_HANDLE_VALUE; } }
+    if ((disp == CREATE_ALWAYS || disp == TRUNCATE_EXISTING || (disp != OPEN_EXISTING && rexsh_osf_gone_w(f))) && (acc & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA))) {
+        WCHAR o26[MAX_PATH]; NW(c, f);
+        if (rexsh_osf_new_w(c_, o26)) { h = CreateFileW(o26, acc, share, sa, CREATE_ALWAYS, fl, tmpl); rexsh_osf_opened_w(h, c_, o26); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; }
+    }
     if (!OPENS26(disp)) { NW(c, f); rexsh_sys_before(c_); h = CreateFileW(c_, acc, share, sa, disp, fl, tmpl); MADE26(h != INVALID_HANDLE_VALUE, c_); rexsh_cpl_open(h, c_); }
     else {
         PW(b, f);
@@ -385,15 +392,19 @@ static HANDLE new26(HANDLE h, DWORD acc)
 }
 static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
 static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl);
+/* a volume opened to ask something: a handle that does not empty its cache (shimapi492.c) */
+HANDLE rexsh_vol_open(char d, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl); HANDLE rexsh_vol_real(HANDLE h); int rexsh_vol_lazy(HANDLE h); void rexsh_vol_close(HANDLE h); int rexsh_vol_pos(HANDLE h, HANDLE real, int back); HANDLE rexsh_vol_note(HANDLE h, char d, DWORD acc);
+#define VOL26(f) ((f) && (f)[0] == '\\' && (f)[1] == '\\' && ((f)[2] == '.' || (f)[2] == '?') && (f)[3] == '\\' && (((f)[4] | 32) >= 'a' && ((f)[4] | 32) <= 'z') && (f)[5] == ':' && !(f)[6])
 REXAPI HANDLE WINAPI rex_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 { DWORD e; HANDLE h = cfw26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); SetLastError(e); return h; }
 REXAPI HANDLE WINAPI rex_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
-{ DWORD e; HANDLE h = cfa26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); SetLastError(e); return h; }
+{ DWORD e; HANDLE h = cfa26(f, acc, share, sa, disp, fl, tmpl); e = GetLastError(); new26(h, acc); if (acc & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA)) rexsh_osf_ini(h, f); SetLastError(e); return h; }
 static HANDLE cfw26(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
 {
     WCHAR pb[MAX_PATH]; f = rexsh_pipename_w(f, pb);
     if (inherit26(fl, sa, disp)) { HANDLE h = open26w(f, acc, share, sa, disp, fl & ~FILE_FLAG_DELETE_ON_CLOSE, tmpl); h = apart26(h, acc, sa); noted26(h, f); return h; }
-    if (PHYS26(f)) QUIET26(open26w(f, acc, share, sa, disp, fl, tmpl))
+    if (VOL26(f)) { HANDLE v = rexsh_vol_open((char)f[4], acc, share, sa, disp, fl); if (v) return v; return rexsh_vol_note(open26w(f, acc, share, sa, disp, fl, tmpl), (char)f[4], acc); }
+    if (PHYS26(f)) QUIET26(rexsh_vol_note(open26w(f, acc, share, sa, disp, fl, tmpl), (lstrlenW)(f) == 18 && f[17] >= '0' && f[17] <= '9' ? (char)f[17] : 0, acc))
     return open26w(f, acc, share, sa, disp, fl, tmpl);
 }
 static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tmpl)
@@ -426,6 +437,10 @@ static HANDLE open26a(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa
         HANDLE d;
         if (rexsh_d9_open(b_, acc, disp, fl, sa, &d)) return d;
     }
+    if ((disp == CREATE_ALWAYS || disp == TRUNCATE_EXISTING || (disp != OPEN_EXISTING && rexsh_osf_gone_a(f))) && (acc & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA))) {
+        char o26[MAX_PATH]; HANDLE h; NA(c, f);
+        if (rexsh_osf_new_a(c_, o26)) { h = CreateFileA(o26, acc, share, sa, CREATE_ALWAYS, fl, tmpl); rexsh_osf_opened_a(h, c_, o26); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; }
+    }
     if (!OPENS26(disp)) { HANDLE h; NA(c, f); rexsh_sys_before_a(c_); h = CreateFileA(c_, acc, share, sa, disp, fl, tmpl); MADE26A(h != INVALID_HANDLE_VALUE, c_); rexsh_cpl_open_a(h, c_); return h; }
     if (READS26(acc)) b_ = rexsh_sysfile_a(b_, b);
     if (disp == OPEN_EXISTING && ONLYREADS26(acc, fl) && old26()) { char o26[MAX_PATH * 2]; return CreateFileA(rexsh_orig_a(b_, o26), acc, share, sa, disp, fl, tmpl); }
@@ -443,7 +458,8 @@ static HANDLE cfa26(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, 
         if (MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH)) noted26(h, w);
         return h;
     }
-    if (PHYS26(f)) QUIET26(open26a(f, acc, share, sa, disp, fl, tmpl))
+    if (VOL26(f)) { HANDLE v = rexsh_vol_open(f[4], acc, share, sa, disp, fl); if (v) return v; return rexsh_vol_note(open26a(f, acc, share, sa, disp, fl, tmpl), (char)f[4], acc); }
+    if (PHYS26(f)) QUIET26(rexsh_vol_note(open26a(f, acc, share, sa, disp, fl, tmpl), (lstrlenA)(f) == 18 && f[17] >= '0' && f[17] <= '9' ? (char)f[17] : 0, acc))
     return open26a(f, acc, share, sa, disp, fl, tmpl);
 }
 
@@ -458,7 +474,7 @@ static BOOL rmdir26(const WCHAR *p)
     BOOL r = RemoveDirectoryW(p);
     if (!r && old26() && GetLastError() == ERROR_SHARING_VIOLATION && release26(p)) r = RemoveDirectoryW(p);
     if (!r && rexsh_lfn_active()) { DWORD e = GetLastError(); if (rexsh_lfn_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(e); }
-    if (!r && old26() && GetLastError() == ERROR_DIR_NOT_EMPTY) { if (rexsh_orig_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(ERROR_DIR_NOT_EMPTY); }
+    if (!r && GetLastError() == ERROR_DIR_NOT_EMPTY) { if (rexsh_orig_emptied(p)) r = RemoveDirectoryW(p); else SetLastError(ERROR_DIR_NOT_EMPTY); }
     if (r) { rexsh_lfn_gone(p, 0); rexsh_lfn_dirs(NULL); }
     return r;
 }
@@ -497,17 +513,18 @@ REXAPI BOOL WINAPI rex_RemoveDirectoryA(LPCSTR d)
     WCHAR w[MAX_PATH * 2], o[MAX_PATH]; int l = rexsh_junc_is_a(d); PA(b, d); BOOL r;
     if (!b_ || !MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) w[0] = 0;
     whole26(w, o);
-    r = unlinked26((old26() || rexsh_lfn_active()) && w[0] ? rmdir26(w) : RemoveDirectoryA(b_), NULL, d, l);
+    r = unlinked26(w[0] ? rmdir26(w) : RemoveDirectoryA(b_), NULL, d, l);
     return gonedir26(r, o);
 }
 void rexsh_link_deleted_w(const WCHAR *file);                              /* shimapi51.c */
 REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
 {
     BOOL r; PW(b, f);
+    if (rexsh_osf_w(3, b_, NULL, 0)) return TRUE;
     rexsh_sys_before(b_);
     r = DeleteFileW(b_);
-    if (!r && old26() && rexsh_own_deleted(b_)) r = TRUE;
-    if (r && old26()) rexsh_orig_deleted(b_);
+    if (!r && rexsh_own_deleted(b_)) r = TRUE;
+    if (r && b_) rexsh_orig_deleted(b_);
     if (r) rexsh_lfn_gone(b_, 0);
     if (f) { DWORD e = GetLastError(); rexsh_link_deleted_w(f); SetLastError(e); }
     return r;
@@ -515,10 +532,11 @@ REXAPI BOOL WINAPI rex_DeleteFileW(LPCWSTR f)
 REXAPI BOOL WINAPI rex_DeleteFileA(LPCSTR f)
 {
     BOOL r; PA(b, f);
+    if (rex_RexOsFile(3, b_, NULL, 0)) return TRUE;
     rexsh_sys_before_a(b_);
     r = DeleteFileA(b_);
-    if (!r && old26() && b_) { DWORD e = GetLastError(); WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) { SetLastError(e); if (rexsh_own_deleted(w)) r = TRUE; } SetLastError(e); }
-    if (r && old26() && b_) { WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) rexsh_orig_deleted(w); }
+    if (!r && b_) { DWORD e = GetLastError(); WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) { SetLastError(e); if (rexsh_own_deleted(w)) r = TRUE; } SetLastError(e); }
+    if (r && b_) { WCHAR w[MAX_PATH * 2]; if (MultiByteToWideChar(CP_ACP, 0, b_, -1, w, MAX_PATH * 2)) rexsh_orig_deleted(w); }
     if (r) gone26a(b_, 0);
     if (f) {
         WCHAR w[MAX_PATH]; DWORD e = GetLastError();
@@ -751,16 +769,17 @@ REXAPI BOOL WINAPI rex_FindClose(HANDLE h)
 /* from (a) to (b), asked for as d: which long names are true now */
 static BOOL moved26(BOOL r, const WCHAR *a, const WCHAR *b, const WCHAR *d, DWORD fl)
 {
-    if (r && b && old26() && !(fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) rexsh_orig_moved(a, b);
+    if (r && a && !b && (fl & 4)) rexsh_orig_later(a);
+    if (r && b && !(fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) rexsh_orig_moved(a, b);
     if (!b || !rexsh_lfn_active() || (fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) return r;
     if (!r) { DWORD e = GetLastError(); rexsh_lfn_gone(b, 1); SetLastError(e == ERROR_ALREADY_EXISTS && (fl & 1) ? ERROR_ACCESS_DENIED : e); }      /* (a folder is not replaced) */
     else { if (lstrcmpiW(a, b)) rexsh_lfn_gone(a, 0); rexsh_lfn_recase(b, d); rexsh_lfn_dirs(b); }        /* (a file that was replaced has the new name's letters too) */
     return r;
 }
-REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { BOOL r; int l = rexsh_junc_is(s); PW(a, s); NW(b, d); rexsh_sys_before(a_); rexsh_sys_before(b_); r = moved26(MoveFileW(a_, b_), a_, b_, d, 0); relinked26(r, s, d, l); if (r) rexsh_cpl_put(b_); return r; }
+REXAPI BOOL WINAPI rex_MoveFileW(LPCWSTR s, LPCWSTR d) { BOOL r; int l = rexsh_junc_is(s), o; PW(a, s); NW(b, d); if ((o = rexsh_osf_w(2, a_, b_, 0)) != 0) return o > 0; rexsh_sys_before(a_); rexsh_sys_before(b_); r = moved26(MoveFileW(a_, b_), a_, b_, d, 0); relinked26(r, s, d, l); if (r) rexsh_cpl_put(b_); return r; }
 REX_KEEP(keep26w, WCHAR, WIN32_FIND_DATAW, FindFirstFileW, lstrlenW, lstrcmpiW)
 REX_KEEP(keep26a, char, WIN32_FIND_DATAA, FindFirstFileA, lstrlenA, lstrcmpiA)
-REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { BOOL r; int l = rexsh_junc_is(s); WCHAR k[MAX_PATH]; PW(a, s); NW(b, d); if (fl & 4) { if (b_ && !rexsh_sys_later(a_, b_)) return TRUE; } else { rexsh_sys_before(a_); rexsh_sys_before(b_); } r = moved26(MoveFileExW(a_, (fl & 5) == 1 && keep26w(b_, k, MAX_PATH) ? k : b_, fl), a_, b_, d, fl); if (!(fl & 4)) relinked26(r, s, d, l); if (r && !(fl & 4)) rexsh_cpl_put(b_); return r; }
+REXAPI BOOL WINAPI rex_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl) { BOOL r; int l = rexsh_junc_is(s), o; WCHAR k[MAX_PATH]; PW(a, s); NW(b, d); if ((o = rexsh_osf_w(2, a_, d ? b_ : NULL, fl)) != 0) return o > 0; if (fl & 4) { if (b_ && !rexsh_sys_later(a_, b_)) return TRUE; if (!b_) rexsh_orig_dirlater(a_); } else { rexsh_sys_before(a_); rexsh_sys_before(b_); } r = moved26(MoveFileExW(a_, (fl & 5) == 1 && keep26w(b_, k, MAX_PATH) ? k : b_, fl), a_, b_, d, fl); if (!(fl & 4)) relinked26(r, s, d, l); if (r && !(fl & 4)) rexsh_cpl_put(b_); return r; }
 /* a file onto itself: refused (NT 3.1 answers that it was copied; measured with Wine's file test) */
 int rexsh_same_file(LPCWSTR s, LPCWSTR d);                                     /* shimapi218.c */
 /* The store of side-by-side assemblies, <Windows>\winsxs with its folders
@@ -783,35 +802,36 @@ static int winsxs26(LPCWSTR d)
 }
 REXAPI BOOL WINAPI rex_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail)
 {
-    BOOL r; DWORD e; WCHAR o26[MAX_PATH * 2]; PW(a, s); NW(b, d);
+    BOOL r; int o; DWORD e; WCHAR o26[MAX_PATH * 2]; PW(a, s); NW(b, d);
     if (!fail && rexsh_same_file(a_, b_)) { SetLastError(ERROR_SHARING_VIOLATION); return FALSE; }
+    if ((!fail || rexsh_osf_gone_w(b_)) && (o = rexsh_osf_w(1, a_, b_, 0)) != 0) return o > 0;
     if (!fail) rexsh_sys_before(b_);
-    r = CopyFileW(old26() ? rexsh_orig_w(a_, o26) : a_, b_, fail); e = GetLastError();
+    r = CopyFileW(rexsh_orig_w(a_, o26), b_, fail);      /* (as it was: NSIS' uninstaller copies itself and adds itself up there) */ e = GetLastError();
     MADE26(r, b_);
     if (r) { rexsh_cpl_put(b_); SetLastError(0); return r; }
     if (e == ERROR_PATH_NOT_FOUND && winsxs26(d)) return rex_CopyFileW(s, d, fail);
     SetLastError(e);
     return r;
 }
-#define WIDE26(w, a) ((rexsh_lfn_active() || rexsh_junc_is_a(s)) && (a) && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH * 2))
+#define WIDE26(w, a) ((a) && MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH * 2))
 REXAPI BOOL WINAPI rex_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 {
     WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
-    if (WIDE26(ws, s) && (!d || WIDE26(wd, d))) return rex_MoveFileExW(ws, d ? wd : NULL, fl);
+    if (!is9x_26() && WIDE26(ws, s) && (!d || WIDE26(wd, d))) return rex_MoveFileExW(ws, d ? wd : NULL, fl);
     /* Windows 9x has a stub under this name ("not implemented", 120: Java 8's set-up); the wide one is REXUNI's there and does it */
     if (is9x_26()) {
         if (!s || !MultiByteToWideChar(CP_ACP, 0, s, -1, ws, MAX_PATH * 2) || (d && !MultiByteToWideChar(CP_ACP, 0, d, -1, wd, MAX_PATH * 2))) { SetLastError(ERROR_PATH_NOT_FOUND); return FALSE; }
         return MoveFileExW(ws, d ? wd : NULL, fl);
     }
-    { char k[MAX_PATH]; PA(a, s); NA(b, d); return MoveFileExA(a_, (fl & 5) == 1 && keep26a(b_, k, MAX_PATH) ? k : b_, fl); }
+    { char k[MAX_PATH]; int o; PA(a, s); NA(b, d); if ((o = rex_RexOsFile(2, a_, d ? b_ : NULL, fl)) != 0) return o > 0; return MoveFileExA(a_, (fl & 5) == 1 && keep26a(b_, k, MAX_PATH) ? k : b_, fl); }
 }
 REXAPI BOOL WINAPI rex_MoveFileA(LPCSTR s, LPCSTR d)
 {
     WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2];
     if (WIDE26(ws, s) && WIDE26(wd, d)) return rex_MoveFileW(ws, wd);
-    { BOOL r; PA(a, s); NA(b, d); r = MoveFileA(a_, b_); if (r) rexsh_cpl_put_a(b_); return r; }
+    { BOOL r; int o; PA(a, s); NA(b, d); if ((o = rex_RexOsFile(2, a_, b_, 0)) != 0) return o > 0; r = MoveFileA(a_, b_); if (r) rexsh_cpl_put_a(b_); return r; }
 }
-REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { BOOL r; char o26[MAX_PATH * 2]; WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2]; if (old26() && s && d && MultiByteToWideChar(CP_ACP, 0, s, -1, ws, MAX_PATH * 2) && MultiByteToWideChar(CP_ACP, 0, d, -1, wd, MAX_PATH * 2)) return rex_CopyFileW(ws, wd, fail); { PA(a, s); NA(b, d); r = CopyFileA(old26() ? rexsh_orig_a(a_, o26) : a_, b_, fail); MADE26A(r, b_); if (r) rexsh_cpl_put_a(b_); return r; } }
+REXAPI BOOL WINAPI rex_CopyFileA(LPCSTR s, LPCSTR d, BOOL fail) { BOOL r; int o; char o26[MAX_PATH * 2]; WCHAR ws[MAX_PATH * 2], wd[MAX_PATH * 2]; if (s && d && MultiByteToWideChar(CP_ACP, 0, s, -1, ws, MAX_PATH * 2) && MultiByteToWideChar(CP_ACP, 0, d, -1, wd, MAX_PATH * 2)) return rex_CopyFileW(ws, wd, fail); { PA(a, s); NA(b, d); if ((!fail || rexsh_osf_gone_a(b_)) && (o = rex_RexOsFile(1, a_, b_, 0)) != 0) return o > 0; r = CopyFileA(rexsh_orig_a(a_, o26), b_, fail); MADE26A(r, b_); if (r) rexsh_cpl_put_a(b_); return r; } }
 /* NT 3.x stores through every pointer; later systems take NULL for a number
  * the caller does not want (measured on NT 3.1: BOOTICE 1.3.4 died in
  * GetDiskFreeSpaceA before its window) */
@@ -1064,6 +1084,7 @@ REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOV
 {
     DWORD dummy = 0; BOOL r;
     if (!got) got = &dummy;
+    if (rexsh_vol_lazy(h)) { HANDLE v = rexsh_vol_real(h); *got = 0; if (!v || (!ov && !rexsh_vol_pos(h, v, 0))) return FALSE; r = rex_ReadFile(v, buf, n, got, ov); if (!ov) rexsh_vol_pos(h, v, 1); return r; }
     if (!ov && !rexsh_syncread(h, &r)) { *got = 0; return r; }
     if (!is9x26() && !old26()) return (ReadFile)(h, buf, n, got, ov);              /* (Windows NT 4.0 to 2003 are here for that only) */
     if (is9x26()) return rw9x(h, buf, n, got, ov, 0);
@@ -1072,11 +1093,14 @@ REXAPI BOOL WINAPI rex_ReadFile(HANDLE h, LPVOID buf, DWORD n, LPDWORD got, LPOV
     if (!r && n > 0x100000UL && GetLastError() != ERROR_IO_PENDING) pieces26(h, buf, n, got, ov, 0, &r);
     return r && ov && n && !*got && eof26(h) ? (SetLastError(ERROR_HANDLE_EOF), FALSE) : r;
 }
+int rexsh_con_utf8(HANDLE h, const void *buf, DWORD n, DWORD *put, BOOL *ret);             /* shimapi513.c: UTF-8 to a console */
 REXAPI BOOL WINAPI rex_WriteFile(HANDLE h, LPCVOID buf, DWORD n, LPDWORD put, LPOVERLAPPED ov)
 {
     DWORD dummy = 0; BOOL r;
     if (!put) put = &dummy;
+    if (rexsh_vol_lazy(h)) { HANDLE v = rexsh_vol_real(h); *put = 0; if (!v || (!ov && !rexsh_vol_pos(h, v, 0))) return FALSE; r = rex_WriteFile(v, buf, n, put, ov); if (!ov) rexsh_vol_pos(h, v, 1); return r; }
     if (is9x26()) return rw9x(h, (LPVOID)buf, n, put, ov, 1);
+    if (!ov && rexsh_con_utf8(h, buf, n, put, &r)) return r;
     if (g_nap26 > 0 && n && appends26(h)) {
         OVERLAPPED end;
         if (ov) ov->Offset = ov->OffsetHigh = 0xFFFFFFFFUL;
@@ -1116,6 +1140,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
 {
     BOOL r; WCHAR *dm;
     if (rexsh_kept(h)) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }        /* HANDLE_FLAG_PROTECT_FROM_CLOSE (shimapi11.c) */
+    rexsh_vol_close(h);                                 /* a volume's real handle (shimapi492.c) */
     rexsh_rdc_close(h);                                 /* a watched directory: its pending call ends - while the port it reports to is still known (VS Code waited for that for ever when it was closed) */
     if (rexsh_port_close(h)) return TRUE;
     rexsh_pipe66_closed(h);                             /* one end of a named pipe */
@@ -1134,6 +1159,7 @@ REXAPI BOOL WINAPI rex_CloseHandle(HANDLE h)
         vol9_close(h);
         rexsh_d9_closed(h);
     }
+    if (rexsh_osf_close(h, &r)) return r;
     if (rexsh_cpl_closing(h)) { r = (CloseHandle)(h); rexsh_cpl_closed(); return r; }
     { DEL26 *d = taken26(h); if (d) { r = (CloseHandle)(h); gone26(d->f); HeapFree(GetProcessHeap(), 0, d); return r; } }
     return (CloseHandle)(h);
@@ -1157,6 +1183,7 @@ static int stor26(void)
 }
 int rexsh_usb_open(const char *f, DWORD acc, HANDLE *out); void rexsh_usb_closed(HANDLE h);                                            /* shimapi323.c */
 int rexsh_usb_ioctl(HANDLE h, DWORD code, const void *in, DWORD ni, void *out, DWORD no, LPDWORD ret, LPOVERLAPPED ov);
+void rexsh_diskcyl(HANDLE h, void *geo); void rexsh_partnum(HANDLE h, DWORD code, void *out, DWORD got);                                              /* shimapi324.c */
 int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                           /* shimapi324.c */
 int rexsh_atactl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *out, DWORD outlen, LPDWORD ret);                            /* shimapi325.c */
 int rexsh_smart9(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp, DWORD outlen, LPDWORD ret);
@@ -1318,10 +1345,27 @@ REXAPI DWORD WINAPI rex_SetFilePointer(HANDLE h, LONG lo, PLONG hi, DWORD how)  
     else if (now >> 32) { SetLastError(ERROR_INVALID_PARAMETER); return INVALID_SET_FILE_POINTER; }
     return (DWORD)now;
 }
+int rexsh_old_ntfs_ok(HANDLE h);
+static BOOL dio26(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov);
 REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen,
                                        LPDWORD ret, LPOVERLAPPED ov)
 {
+    int z = rexsh_vol_lazy(h);                                                       /* a volume opened to ask something (shimapi492.c) */
+    if (z) {
+        BOOL ok; HANDLE v;
+        if (z == 1 && code >> 16 != 9 && !(code & 0x8000)) {                          /* not for the file system, nothing that needs the right to write */
+            ok = dio26(h, code, in, inlen, out, outlen, ret, ov);
+            if (ok || GetLastError() != ERROR_ACCESS_DENIED) return ok;
+        }
+        if ((v = rexsh_vol_real(h)) == NULL) return FALSE;
+        return dio26(v, code, in, inlen, out, outlen, ret, ov);
+    }
+    return dio26(h, code, in, inlen, out, outlen, ret, ov);
+}
+static BOOL dio26(HANDLE h, DWORD code, LPVOID in, DWORD inlen, LPVOID out, DWORD outlen, LPDWORD ret, LPOVERLAPPED ov)
+{
     BOOL ok; DWORD e, none, ask, prop26; int r; char letter; BYTE req[64];
+    if (code == 0x00090018UL /* FSCTL_LOCK_VOLUME */ && !is9x26() && !rexsh_old_ntfs_ok(h)) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }      /* an NTFS volume of the old kind: the user is asked (shimapi493.c) */
     if (g_dk245n && is9x26()) {
         if ((code == 0x0004D028UL || code == 0x0004D02CUL || code == 0x0004D030UL) && rexsh_dk9_first(h, NULL) && (r = rexsh_atactl(h, code, in, inlen, out, outlen, ret)) != 0) return r > 0;      /* ATA commands for a disk */
         if (rexsh_dk9_ctl(h, code, in, inlen, (BYTE *)out, outlen, ret, &ok)) {
@@ -1349,7 +1393,7 @@ REXAPI BOOL WINAPI rex_DeviceIoControl(HANDLE h, DWORD code, LPVOID in, DWORD in
         rexsh_trace("disk property: the driver said yes and gave nothing, not taken", NULL, prop26, outlen);
         if (ret) *ret = 0; ok = FALSE; SetLastError(ERROR_INVALID_FUNCTION);      /* (what the disk itself has told is asked for below: shimapi324.c) */
     }
-    if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); return ok; }
+    if (ok) { if (ask) rexsh_atamend(h, code, req, ask, out, outlen); if (code == 0x00070000UL && !ov && out && outlen >= 24) rexsh_diskcyl(h, out); else if ((code == 0x0007400CUL || code == 0x00074004UL) && !ov && out && ret) rexsh_partnum(h, code, out, *ret); return ok; }
     if ((e = GetLastError()) == ERROR_IO_PENDING) return ok;
     r = rexsh_usbex(h, code, in, inlen, out, outlen, ret);
     if (!r) { SetLastError(e); r = rexsh_atactl(h, code, in, inlen, out, outlen, ret); }

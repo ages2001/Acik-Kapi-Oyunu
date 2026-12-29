@@ -2,6 +2,8 @@ FATWIN - Changelog
 
 v1.4.0.0
 Changelog:
+- Update of 29 December 2026 (same version number; so far only in the copy that comes with RetroExtender):
+  - Fixed: a changed floppy disk was not noticed when all that was asked for lay in memory. The files of the disk before were shown, and writing could have damaged the new disk. Every open on a removable drive asks the drive first now (IOCTL_DISK_CHECK_VERIFY).
 - Update of 23 December 2026 (same version number):
   - Faster (every system: Windows NT to 11 and DOS): the 8.3 name of a long one is NAME~1 to ~4 and then a checksum with ~1, as Windows makes it. Before, the number was counted on, and the directory was read once for every name there: 1000 files with similar names took 12 seconds in the test, now 1.
   - New: FATWIN.EXE has a second, 16-bit layer besides the 32-bit one, as UDFWIN has it: an engine of its own for FAT12, FAT16 and FAT32, read and write, that never enters protected mode. It takes 62 KB of conventional or upper memory, only while it is needed.

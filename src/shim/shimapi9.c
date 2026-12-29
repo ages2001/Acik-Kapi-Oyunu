@@ -337,7 +337,7 @@ REXAPI ULONG WINAPI rex_EventRegister(const GUID *g, PVOID cb, PVOID ctx, ULONGL
 {
     (void)cb; (void)ctx;
     if (!g || !h) return ERROR_INVALID_PARAMETER;
-    *h = (ULONGLONG)(0x52580000UL + (ULONG)InterlockedIncrement(&g_etw_next));
+    *h = (ULONGLONG)(0x52580000UL + (ULONG)rexl_add(&g_etw_next, 1));
     return ERROR_SUCCESS;
 }
 REXAPI ULONG WINAPI rex_EventUnregister(ULONGLONG h) { (void)h; return ERROR_SUCCESS; }
@@ -1226,8 +1226,7 @@ REXAPI HRESULT WINAPI rex_PropVariantToString(const void *pv, PWSTR out, UINT cc
 
 /* RoInitialize ..., WindowsCreateString ...: shimapi204.c */
 
-REXAPI BOOL WINAPI rex_DwmDefWindowProc(HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r)
-{ (void)h; (void)m; (void)w; (void)l; if (r) *r = 0; return FALSE; }
+/* DwmDefWindowProc: shimapi429.c */
 
 REXAPI BOOL WINAPI rex_BeginPanningFeedback(HWND h) { (void)h; return FALSE; }
 REXAPI BOOL WINAPI rex_EndPanningFeedback(HWND h, BOOL a) { (void)h; (void)a; return FALSE; }

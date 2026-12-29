@@ -13,6 +13,7 @@ RexFlsThreadEnd                          rex_FlsThreadEnd
 RexThreadWrap                            rex_ThreadWrap
 RexCName                                 rex_CName
 RexPngBGRA                               rex_PngBGRA
+RexD2dBits                               rex_RexD2dBits
 # origin: kernel32 ----------------------------------------------------------
 InitializeCriticalSectionAndSpinCount    rex_InitializeCriticalSectionAndSpinCount
 TryEnterCriticalSection                  rex_TryEnterCriticalSection
@@ -155,6 +156,7 @@ SymFromAddr                              rex_SymFromAddr
 # reached through the uxtheme.dll whole-DLL redirect, never per-function
 DrawThemeBackgroundEx                    rex_DrawThemeBackgroundEx @47
 OpenThemeData                            rex_OpenThemeData
+EndPaint                                 rex_EndPaint
 OpenThemeDataEx                          rex_OpenThemeDataEx
 CloseThemeData                           rex_CloseThemeData
 IsThemeActive                            rex_IsThemeActive
@@ -380,6 +382,8 @@ NotifyUnicastIpAddressChange             rex_NotifyUnicastIpAddressChange
 NotifyRouteChange2                       rex_NotifyRouteChange2
 CancelMibChangeNotify2                   rex_CancelMibChangeNotify2
 FreeMibTable                             rex_FreeMibTable
+CreateDirect3D11DeviceFromDXGIDevice     rex_CreateDirect3D11DeviceFromDXGIDevice
+CreateDirect3D11SurfaceFromDXGISurface   rex_CreateDirect3D11SurfaceFromDXGISurface
 D3D11CreateDevice                        rex_D3D11CreateDevice
 CreateDXGIFactory                        rex_CreateDXGIFactory
 CreateDXGIFactory1                       rex_CreateDXGIFactory1
@@ -842,6 +846,8 @@ InSendMessageEx                          rex_InSendMessageEx
 CreateWindowStationW                     rex_CreateWindowStationW
 CloseWindowStation                       rex_CloseWindowStation
 CreateDesktopW                           rex_CreateDesktopW
+CreateDesktopA                           rex_CreateDesktopA
+CreateWindowStationA                     rex_CreateWindowStationA
 OpenInputDesktop                         rex_OpenInputDesktop
 RegisterDeviceNotificationW              rex_RegisterDeviceNotificationW
 UnregisterDeviceNotification             rex_UnregisterDeviceNotification
@@ -964,6 +970,7 @@ GetGlyphOutlineA                         rex_GetGlyphOutlineA
 InterlockedCompareExchange               rex_InterlockedCompareExchange
 EnumSystemLocalesA                       rex_EnumSystemLocalesA
 GetStringTypeExW                         rexn_GetStringTypeExW
+GetStringTypeW                           rex_GetStringTypeW
 GetBinaryTypeA                           rex_GetBinaryTypeA
 GetBinaryTypeW                           rex_GetBinaryTypeW
 IsTextUnicode                            rex_IsTextUnicode
@@ -4437,6 +4444,7 @@ D2D1ConvertColorSpace                    rex_D2D1ConvertColorSpace
 D2D1CreateDevice                         rex_D2D1CreateDevice
 D2D1CreateDeviceContext                  rex_D2D1CreateDeviceContext
 D2D1CreateFactory                        rex_D2D1CreateFactory
+D2D1GetGradientMeshInteriorPointsFromCoonsPatch rex_D2D1GetGradientMeshInteriorPointsFromCoonsPatch
 D2D1InvertMatrix                         rex_D2D1InvertMatrix
 D2D1IsMatrixInvertible                   rex_D2D1IsMatrixInvertible
 D2D1MakeRotateMatrix                     rex_D2D1MakeRotateMatrix
@@ -4640,6 +4648,7 @@ PowerReadFriendlyName                    rex_PowerReadFriendlyName
 PowerRegisterForEffectivePowerModeNotifications rex_PowerRegisterForEffectivePowerModeNotifications
 PowerUnregisterFromEffectivePowerModeNotifications rex_PowerUnregisterFromEffectivePowerModeNotifications
 PropVariantToStringWithDefault           rex_PropVariantToStringWithDefault
+PropVariantToStringVectorAlloc           rex_PropVariantToStringVectorAlloc
 RegisterGPNotification                   rex_RegisterGPNotification
 RegisterPointerDeviceNotifications       rex_RegisterPointerDeviceNotifications
 RegisterTouchHitTestingWindow            rex_RegisterTouchHitTestingWindow
@@ -4818,6 +4827,7 @@ RtlEqualLuid                             rex_RtlEqualLuid
 RtlEqualPrefixSid                        rex_RtlEqualPrefixSid
 RtlEqualSid                              rex_RtlEqualSid
 RtlEraseUnicodeString                    rex_RtlEraseUnicodeString
+RtlExpandEnvironmentStrings              rex_RtlExpandEnvironmentStrings
 RtlExpandEnvironmentStrings_U            rex_RtlExpandEnvironmentStrings_U
 RtlFillMemory                            rex_RtlFillMemory
 RtlFillMemoryUlong                       rex_RtlFillMemoryUlong
@@ -5166,6 +5176,7 @@ ReadEncryptedFileRaw                     rex_ReadEncryptedFileRaw
 WriteEncryptedFileRaw                    rex_WriteEncryptedFileRaw
 CloseEncryptedFileRaw                    rex_CloseEncryptedFileRaw
 EncryptFileW                             rex_EncryptFileW
+DuplicateEncryptionInfoFile              rex_DuplicateEncryptionInfoFile
 EnumerateTraceGuids                      rex_EnumerateTraceGuids
 EnumerateTraceGuidsEx                    rex_EnumerateTraceGuidsEx
 FileEncryptionStatusA                    rex_FileEncryptionStatusA
@@ -5441,6 +5452,9 @@ InitPropVariantFromFileTime              rex_InitPropVariantFromFileTime
 PSCoerceToCanonicalValue                 rex_PSCoerceToCanonicalValue
 PSGetNameFromPropertyKey                 rex_PSGetNameFromPropertyKey
 PSGetPropertyKeyFromName                 rex_PSGetPropertyKeyFromName
+PSGetPropertyDescription                 rex_PSGetPropertyDescription
+PSGetPropertyDescriptionByName           rex_PSGetPropertyDescriptionByName
+PSGetPropertyDescriptionListFromString   rex_PSGetPropertyDescriptionListFromString
 PSPropertyKeyFromString                  rex_PSPropertyKeyFromString
 PSStringFromPropertyKey                  rex_PSStringFromPropertyKey
 # shimapi62.c: programs started with an attribute list
@@ -5754,6 +5768,92 @@ VerifyConsoleIoHandle                    rex_VerifyConsoleIoHandle
 GetFullPathNameA                         rexs_GetFullPathNameA
 # shimapi27.c: GetMapMode beside a world transform on 9x
 GetMapMode                               rex_GetMapMode
+# shimapi513.c: UTF-8 as the code page of a console's output
+SetConsoleOutputCP                       rex_SetConsoleOutputCP
+GetConsoleOutputCP                       rex_GetConsoleOutputCP
+WriteConsoleA                            rex_WriteConsoleA
+# shimapi452.c: the message of the right mouse button in MDI windows
+DefMDIChildProcA                         rex_DefMDIChildProcA
+DefMDIChildProcW                         rex_DefMDIChildProcW
+DefFrameProcA                            rex_DefFrameProcA
+DefFrameProcW                            rex_DefFrameProcW
+# shimapi460.c: a program does not put its files in the place of Windows' own
+RexOsFile                                rex_RexOsFile
+# shimapi300.c: index 0 of the thread local storage
+TlsGetValue                              rex_TlsGetValue
+TlsFree                                  rex_TlsFree
+# shimapi51.c: the targets of the system's shell links
+RexLinkWatch                             rex_RexLinkWatch
+RexProgramResources                      rex_RexProgramResources
+# shimapi461.c: a Gecko program's child process gets its pipe on the way
+RexLineBefore                            rex_RexLineBefore
+RexLineAfter                             rex_RexLineAfter
+# shimapi462.c: names of NTDLL of Windows XP to 7
+NtSetEventBoostPriority                  rex_NtSetEventBoostPriority
+ZwSetEventBoostPriority                  rex_NtSetEventBoostPriority
+NtIsProcessInJob                         rex_NtIsProcessInJob
+ZwIsProcessInJob                         rex_NtIsProcessInJob
+NtCancelSynchronousIoFile                rex_NtCancelSynchronousIoFile
+ZwCancelSynchronousIoFile                rex_NtCancelSynchronousIoFile
+NtCompareObjects                         rex_NtCompareObjects
+ZwCompareObjects                         rex_NtCompareObjects
+RtlInitUnicodeStringEx                   rex_RtlInitUnicodeStringEx
+RtlInitAnsiStringEx                      rex_RtlInitAnsiStringEx
+RtlUnicodeToUTF8N                        rex_RtlUnicodeToUTF8N
+RtlUTF8ToUnicodeN                        rex_RtlUTF8ToUnicodeN
+RtlQueryEnvironmentVariable              rex_RtlQueryEnvironmentVariable
+RtlFlsAlloc                              rex_RtlFlsAlloc
+RtlFlsFree                               rex_RtlFlsFree
+RtlFlsGetValue                           rex_RtlFlsGetValue
+RtlFlsSetValue                           rex_RtlFlsSetValue
+RtlIsProcessorFeaturePresent             rex_RtlIsProcessorFeaturePresent
+RtlInitializeCriticalSectionEx           rex_RtlInitializeCriticalSectionEx
+RtlIsCriticalSectionLocked               rex_RtlIsCriticalSectionLocked
+RtlIsCriticalSectionLockedByThread       rex_RtlIsCriticalSectionLockedByThread
+RtlSetUnhandledExceptionFilter           rex_RtlSetUnhandledExceptionFilter
+RtlGetSystemTimePrecise                  rex_RtlGetSystemTimePrecise
+RtlRandomEx                              rex_RtlRandomEx
+RtlCopyMemory                            rex_RtlCopyMemory
+RtlSetHeapInformation                    rex_RtlSetHeapInformation
+RtlQueryHeapInformation                  rex_RtlQueryHeapInformation
+RtlActivateActivationContext             rex_RtlActivateActivationContext
+RtlDeactivateActivationContext           rex_RtlDeactivateActivationContext
+RtlGetActiveActivationContext            rex_RtlGetActiveActivationContext
+RtlWow64EnableFsRedirection              rex_RtlWow64EnableFsRedirection
+RtlWow64EnableFsRedirectionEx            rex_RtlWow64EnableFsRedirectionEx
+WinSqmIsOptedIn                          rex_WinSqmIsOptedIn
+RtlEncodePointer                         rex_EncodePointer
+RtlDecodePointer                         rex_DecodePointer
+RtlEncodeSystemPointer                   rex_EncodeSystemPointer
+RtlDecodeSystemPointer                   rex_DecodeSystemPointer
+NtFlushProcessWriteBuffers               rex_FlushProcessWriteBuffers
+ZwFlushProcessWriteBuffers               rex_FlushProcessWriteBuffers
+NtGetCurrentProcessorNumber              rex_GetCurrentProcessorNumber
+ZwGetCurrentProcessorNumber              rex_GetCurrentProcessorNumber
+RtlGetCurrentProcessorNumberEx           rex_GetCurrentProcessorNumberEx
+RtlInterlockedCompareExchange64          rex_InterlockedCompareExchange64
+RtlGetProductInfo                        rex_GetProductInfo
+RtlAddRefActivationContext               rex_AddRefActCtx
+RtlReleaseActivationContext              rex_ReleaseActCtx
+EtwEventRegister                         rex_EventRegister
+EtwEventUnregister                       rex_EventUnregister
+EtwEventWrite                            rex_EventWrite
+EtwEventWriteEx                          rex_EventWriteEx
+EtwEventWriteString                      rex_EventWriteString
+EtwEventWriteTransfer                    rex_EventWriteTransfer
+EtwEventEnabled                          rex_EventEnabled
+EtwEventProviderEnabled                  rex_EventProviderEnabled
+EtwEventActivityIdControl                rex_EventActivityIdControl
+EtwEventSetInformation                   rex_EventSetInformation
+EtwRegisterTraceGuidsA                   rex_RegisterTraceGuidsA
+EtwRegisterTraceGuidsW                   rex_RegisterTraceGuidsW
+EtwUnregisterTraceGuids                  rex_UnregisterTraceGuids
+EtwGetTraceLoggerHandle                  rex_GetTraceLoggerHandle
+EtwGetTraceEnableLevel                   rex_GetTraceEnableLevel
+EtwGetTraceEnableFlags                   rex_GetTraceEnableFlags
+EtwLogTraceEvent                         rex_TraceEvent
+EtwTraceMessage                          rex_TraceMessage
+EtwTraceMessageVa                        rex_TraceMessageVa
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
@@ -9087,9 +9187,6 @@ PSGetImageReferenceForValue                      rexb_PSGetImageReferenceForValu
 PSGetItemPropertyHandler                         rexb_PSGetItemPropertyHandler
 PSGetItemPropertyHandlerWithCreateObject         rexb_PSGetItemPropertyHandlerWithCreateObject
 PSGetNamedPropertyFromPropertyStorage            rexb_PSGetNamedPropertyFromPropertyStorage
-PSGetPropertyDescription                         rexb_PSGetPropertyDescription
-PSGetPropertyDescriptionByName                   rexb_PSGetPropertyDescriptionByName
-PSGetPropertyDescriptionListFromString           rexb_PSGetPropertyDescriptionListFromString
 PSGetPropertyFromPropertyStorage                 rexb_PSGetPropertyFromPropertyStorage
 PSGetPropertySystem                              rexb_PSGetPropertySystem
 PSGetPropertyValue                               rexb_PSGetPropertyValue
@@ -9989,10 +10086,3 @@ ScriptFreeCache                          rexg_ScriptFreeCache
 ScriptGetCMap                            rexg_ScriptGetCMap
 ScriptShape                              rexg_ScriptShape
 WSCEnumProtocols                         rexg_WSCEnumProtocols
-DefMDIChildProcA                         rex_DefMDIChildProcA
-DefMDIChildProcW                         rex_DefMDIChildProcW
-DefFrameProcA                            rex_DefFrameProcA
-DefFrameProcW                            rex_DefFrameProcW
-RexProgramResources                      rex_RexProgramResources
-CreateDesktopA                           rex_CreateDesktopA
-CreateWindowStationA                     rex_CreateWindowStationA

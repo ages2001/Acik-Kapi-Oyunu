@@ -1,6 +1,6 @@
 RetroExtender (REX) 1.0 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-28, 20:30.  1.0 is not released yet; this is the state
+State of: 2026-12-29, 22:00.  1.0 is not released yet; this is the state
 of the work.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
@@ -47,10 +47,27 @@ Windows 95, 98
     report: "exception 406D1388H in module MOZJS.DLL").
   * Firefox 13 with its texts.
 Windows 2000, XP
+  * Firefox 162 x64 on 2000 without a service pack and with SP4: five
+    processes, its sandbox on, a page over HTTPS.  It needs about 640 MB of
+    memory (RAM and paging file together) with one tab.  What REX64 enforces
+    itself does not hold against somebody who has taken over a process
+    completely; what the kernel enforces does (docs/REX64.md, "Sandbox").
+    The fault of the package of 29 December, 18:18 (REX64W.EXE ended at once
+    on SP4 and on XP) is repaired.
+  * Firefox 115.47 ESR on 2000 with Mozilla's own set-up, sandbox off: a page
+    over HTTPS, Settings, Add-ons, new tabs. Before, "Your tab just crashed"
+    when a new process of it took longer than ten seconds to start (probably
+    a tester's "cannot load URLs and Settings").
+  * Office 2007 Enterprise on 2000 SP4: set up, Word from its icon, removal;
+    Excel and PowerPoint with an earlier build.  208 fonts and some libraries
+    stay, as Office's own packages want it.
+  * Firefox 153.9 ESR (32-bit) on 2000 SP4: set-up, welcome page, Settings.  A
+    page over HTTPS did not load yet.
   * Java 8 (8u513) with its set-up on 2000, also its removal.
   * Steam's client on XP: set-up, update, start; not its login page.
   * GoldWave 5.70 on 2000.
-  * Firefox 115.47 ESR on XP: set-up, window, About box.  Pages: not seen.
+  * Firefox 115.47 ESR on XP SP3: a page over HTTPS, Settings, a new tab; on
+    NT 4.0 SP1 Settings, a local page, a new tab (no network there).
 x64 programs on 32-bit Windows (REX64; docs/REX64.md has the tables)
   * Run directly by an x64 processor: 7-Zip and Notepad++ with About boxes on
     NT 3.1 (one and two processors, also with four: a test program) and XP
@@ -72,7 +89,28 @@ Everywhere
     window had been minimized for a minute.
   * NT 3.51: Go 1.27.5 and Rust 1.99.0 (32-bit) build and run programs;
     Digital and Logisim-evolution 4.0.0 on Java 21.
-  * 98: 7-Zip File Manager and Notepad++ as x64 programs, by the interpreter.
+  * NT 3.1: .NET 6.0.36 and .NET 11.0.1 (32-bit): a console program (15
+    checks), Windows Forms and WPF windows. .NET 11 wants a processor with
+    SSE4.2 by itself.
+  * NT 3.51: Chrome's online set-up with its icon in Program Manager;
+    Node.js 22.24.0 (its .msi, a server, fetch, workers), PHP 8.6.1.
+  * NT 3.1: STOP 1E / 0A by REXK.SYS (a table written too far), found by
+    ages2001, repaired; not tried with WINVBE by us.
+  * NT 3.1: Notepad of Windows 11 (Store package 11.2204): its window with
+    title bar, menus, settings, typing, saving, opening, light and dark
+    theme. Calculator of Windows 11 (11.2607): Standard (a calculation, the
+    history), Scientific, menu, settings, both themes. Notepad asks whether
+    to save, with all three buttons. Clock of Windows 11 (11.2610): its pages
+    Focus, Timer, Alarm, Stopwatch (running, with laps) and World clock open;
+    faults: see C.  Direct2D 1.1 (device context) with 57 effects, command
+    lists and image brushes; own tests 20 of 20 and 16 of 16 (not every effect
+    is in them).  Chrome 159: installed (see "Known faults"), a page over
+    HTTPS; films (VP9, H.264, AV1) and MP3 with sound, not smooth in our test
+    machine, its sandbox off. .NET 10.0.16 and
+    RetroBar 1.21.32 (a taskbar; its Start button has no menu to open).
+  * 98: x64 programs (7-Zip File Manager, Notepad++) by the interpreter, set
+    up by Setup; a first driver for the processor's own x64 mode there is
+    tried with REX64_VXD=1 only.
   * NT 3.51: Free Pascal 3.2.2 with its set-up, compiler, IDE and debugger.
   * 95: Firefox 162.0.2's set-up and its first page.
   * NT 3.1: VLC 3.0.21 (window, a WAV file, no sound card), Karen's
@@ -190,14 +228,9 @@ C. KNOWN FAULTS
     tries, until Windows was restarted. Cause not known. Restart Windows
     after an update.
   * NT 3.1: HWMonitor's small pictures are black squares on a display with 16
-    bits; AOMEI Partition Assistant lists the disks, but its main window is
-    not completely painted. Converting NTFS to FAT32 was not tried yet.
+    bits.
   * 95 and 98: Firefox's ground around its first page is black in 16
     colours; Firefox 115's New Tab page is empty on 98.
-  * FATWIN 1.4 on NT 3.1: a changed floppy disk is not noticed, the files of
-    the disk before are shown. DO NOT WRITE to a floppy that was put in
-    after another one; data can be lost. Restart Windows first, or say No to
-    FATWIN in Setup. A repair is proposed to FATWIN and works in our tests.
   * The first test package (29 December, 02:50) left files behind when it
     was uninstalled. Install this one over it, then uninstall.
   * Python 3.15.3 on NT 3.51: the set-up program ended with a fault when its
@@ -217,11 +250,31 @@ C. KNOWN FAULTS
     lines that divide nothing.
   * NT 3.1: menus that open from a menu bar light up under the pointer only
     while a button is held, as in all of its programs; pop-up menus follow it.
+  * NT 3.1, AOMEI Partition Assistant's NTFS to FAT32 converter: DO NOT USE
+    IT ON REAL DATA. It said "completed successfully", the volume was empty.
+    The converter itself loses all files of a volume that NT 3.1 made (NTFS
+    1.1), on Windows XP as well, also after XP has upgraded the volume; a
+    volume made by XP came out right.  RetroExtender asks now, with No as the
+    default, before a program writes to such a volume (seen on NT 3.1 and XP).
+    We found no free tool that does it; one of our own is being written.
+  * NT 3.1, AOMEI Partition Assistant itself: DO NOT OPEN IT ON A MACHINE
+    WHOSE DATA YOU NEED. The standstill of the disk is repaired (20 of 20
+    rounds went through).  Whether the damaged folder of C: after one of them
+    came from it is not proven.
+  * NT 3.1, Clock of Windows 11: the play button of a timer takes no click;
+    two texts of the Focus page lie on each other; no alarms or timers when
+    the program is closed.
+  * NT 3.1, Chrome 159: its set-up takes longer than the updater's limit of
+    15 minutes in our test machine (error 0x80040904), the rest goes on and
+    ends well; a page can stay white for minutes while Chrome is in front.
+    Its windows stood still for minutes because RetroExtender waited for the
+    lock of the memory at every message; repaired.  Once the browser ended by
+    itself after a film; not seen again.
+  * Firefox 162 x64 on 2000 does not paint again what another window covered.
+  * Calculator of Windows 11 on NT 3.1: Graphing shows no graph.
   * CrystalDiskMark on NT 3.1: the frame of its comment field is incomplete.
   * NT 3.1: Inside Out USB 4.10 over 4.06 asks for a restart; no USB keyboard before
     the first restart.
-  * NT 3.1: one STOP 0A when an old and a new REXK.SYS were in memory; a new
-    one is taken only at the next start of Windows now.
   * NT 4.0: CPU-Z's pages Chipset and Graphics are empty; Process Explorer 17
     stops.
   * NT 3.51: Program Manager once came in front of Firefox by itself.
@@ -271,8 +324,14 @@ Not seen working yet
   * Unity, Unigine, Unreal, GameMaker, 3DMark, Flash with the wished games,
     Shockwave; Qt 1 to 6 as programs of their own.
   * Office 2007 SP3, the last Office with 32-bit set-up; Acrobat, Foxit.
-  * A Store client of our own (REXSTORE); Notepad of Windows 11 beyond its
-    window.
+  * A Store client of our own (REXSTORE); more Store programs.
+  * Office 2010 and the newest Office; download managers (Internet Download
+    Manager, Free Download Manager and others); playing media in browsers
+    with their sandbox on.
+  * Microsoft's own DWriteCore as a choice instead of RetroExtender's
+    DirectWrite.
+  * The Explorers of Windows 98, 2000, XP, Vista, 7, 8.x, 10 and 11 as shell
+    of older systems, with their themes.
   * .NET 4.8 on systems other than NT 3.1; lists with groups of the newest
     common controls.
   * Vulkan; use of a display driver's own OpenGL (GPUWIN) by today's

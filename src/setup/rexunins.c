@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "rex.h"
+#include "../common/rexboot9.h"
 #include "rexstr.h"
 #include "rexlegacy.h"
 #include "rexshort.h"
@@ -90,12 +91,31 @@ static void notify_assoc(void)
     }
 }
 
+/* Windows 95, 98 and ME: MoveFileEx is not there and answers no.  What WININIT.INI names in [rename] as NUL=file is deleted
+ * at the next start; the file's short name, one line for each (the same key again and again: not for the profile functions). */
 /* A file goes now, or - it is open, a font Windows has loaded for one - with the next start.  (The last page says so; the
- * fonts of RetroExtender stayed on NT 3.51.)  Windows 95, 98 and ME: MoveFileEx is not there and answers no. */
+ * fonts of RetroExtender stayed on NT 3.51.) */
 static void file_out(const char *f)
 {
     SetFileAttributesA(f, FILE_ATTRIBUTE_NORMAL);
-    if (!DeleteFileA(f) && GetFileAttributesA(f) != 0xFFFFFFFFUL) MoveFileExA(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+    if (DeleteFileA(f) || GetFileAttributesA(f) == 0xFFFFFFFFUL) return;
+    if (GetVersion() & 0x80000000UL) rexboot9(NULL, f); else MoveFileExA(f, NULL, 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */);
+}
+/* Windows 95, 98 and ME have nothing that takes a folder away at the next start, and a program that runs keeps its file and so
+ * its folder (REXUNINS.EXE alone stayed in C:\\REXAPPS\\REX).  There a copy in the folder for temporary files does the work.  1: it does */
+static int from_temp(const char *self, const char *cmdline)
+{
+    char t[MAX_PATH], x[MAX_PATH], *cl; STARTUPINFOA si; PROCESS_INFORMATION pi; int r = 0; DWORD n;
+    if (!(GetVersion() & 0x80000000UL) || !lstrcmpiA(rex_basename(self), "REXUNTMP.EXE")) return 0;
+    n = GetTempPathA(MAX_PATH - 16, t); if (!n || n >= MAX_PATH - 16) return 0;
+    rex_path_join(t, "REXUNTMP.EXE", x, MAX_PATH);
+    SetFileAttributesA(x, FILE_ATTRIBUTE_NORMAL); if (!CopyFileA(self, x, FALSE)) return 0;
+    SetFileAttributesA(x, FILE_ATTRIBUTE_NORMAL);
+    cl = (char *)malloc((size_t)lstrlenA(x) + (size_t)lstrlenA(cmdline) + 8); if (!cl) return 0;
+    wsprintfA(cl, "\"%s\" ", x); lstrcatA(cl, cmdline); ZeroMemory(&si, sizeof si); si.cb = sizeof si;
+    if (CreateProcessA(x, cl, NULL, NULL, FALSE, 0, NULL, t, &si, &pi)) { r = 1; CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
+    free(cl);
+    return r;
 }
 /* A folder of copies RetroExtender made in its own install folder: gone with it, and the folders in it.  own 0: everything.
  * own 1 (CD\\number: programs that cannot be prepared where they are, on a CD): the copies of programs and what belongs to
@@ -173,6 +193,9 @@ static int fat_driver(const char *dir, int silent)
 }
 /* REXK.SYS, the functions of later systems for drivers (REXLDR copied it to Windows' drivers).  A driver prepared by RetroExtender
  * that Windows starts by itself (ImDisk) does not load without it: then it stays, and the user hears why. */
+/* how many keys and values a key has.  NT 3.1 writes through every pointer without looking whether it is NULL: an access violation in RegQueryInfoKey */
+static LONG key_counts(HKEY k, DWORD *keys, DWORD *values)
+{ char c[MAX_PATH]; DWORD n = sizeof c, d[8]; FILETIME f; return RegQueryInfoKeyA(k, c, &n, NULL, keys, &d[0], &d[1], values, &d[2], &d[3], &d[4], &f); }
 static void kernel_layer(int silent)
 {
     typedef SC_HANDLE (WINAPI *OM)(LPCSTR, LPCSTR, DWORD); typedef SC_HANDLE (WINAPI *OS)(SC_HANDLE, LPCSTR, DWORD); typedef BOOL (WINAPI *DS)(SC_HANDLE); typedef BOOL (WINAPI *CS)(SC_HANDLE, DWORD, LPSERVICE_STATUS);
@@ -227,17 +250,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
 
-    { const char *q; int n=2;
-      for (q=cmdline; *q; q++)
-        if ((q[0]=='/'||q[0]=='-') && (q[1]=='S'||q[1]=='s')) { silent=1; break; }
-      (void)n; }
 
     { char *p=cmdline,*t=logpath,*e=logpath+MAX_PATH-1; int quoted;
       while(*p==' ')p++;
       quoted = (*p=='"'); if (quoted) p++;
       while(*p && t<e && (quoted ? *p!='"' : *p!=' ')) *t++=*p++;
-      *t=0; }
+      *t=0;
+      /* /S after it (looked for in all of the line it was found in a folder's name: C:\\MY-SETUP) */
+      for (; *p; p++) if ((p[0]=='/'||p[0]=='-') && (p[1]=='S'||p[1]=='s') && (p[-1]==' '||p[-1]=='"')) { silent=1; break; } }
     if (!logpath[0]) { MessageBoxA(NULL,"No uninstall log specified.",REX_NAME,MB_ICONERROR); return 1; }
+    if (!silent && from_temp(self, cmdline)) return 0;           /* (with /S somebody waits for this very program) */
 
     f = fopen(logpath, "rb");
     if (!f) { MessageBoxA(NULL,"Uninstall log not found.",REX_NAME,MB_ICONERROR); return 1; }
@@ -325,7 +347,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         *bar++ = 0;
         root = !lstrcmpA(stdkeys[i], "HKCU") ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE;
         if (RegOpenKeyExA(root, bar, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
-        if (RegQueryInfoKeyA(k, NULL, NULL, NULL, &nsub, NULL, NULL, &nval, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) nsub = 1;
+        if (key_counts(k, &nsub, &nval) != ERROR_SUCCESS) nsub = 1;
         RegCloseKey(k);
         if (!nsub && !nval) RegDeleteKeyA(root, bar);
     }
@@ -386,7 +408,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                     RegDeleteValueA(k, "MadeKeyboardLayouts");
                     break;
                 }
-            RegCloseKey(k);
+            {   /* nothing in it any more: the key too (Windows 9x would take keys in it along, so look first) */
+                DWORD ns = 1, nv = 1; if (key_counts(k, &ns, &nv) != ERROR_SUCCESS) ns = 1;
+                RegCloseKey(k); if (!ns && !nv) RegDeleteKeyA(HKEY_LOCAL_MACHINE, "Software\\RetroExtender");
+            }
         }
     }
 
@@ -399,7 +424,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     /* RetroExtender itself: the time zones it put into the registry (REXSETUP, time_zones) */
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXSHIM.DLL")) {
         int j; HMODULE m = NULL; int (WINAPI *f)(int);
-        for (j=0;j<nf;j++) if (!lstrcmpiA(rex_basename(files[j]), "REXLDR.EXE")) { m = LoadLibraryA(files[i]); break; }
+        for (j=0;j<nf;j++) if (!lstrcmpiA(rex_basename(files[j]), "REXLDR.EXE")) {
+            m = LoadLibraryExA(files[i], NULL, 8 /* LOAD_WITH_ALTERED_SEARCH_PATH */);      /* (this program may run in another folder, and what REXSHIM needs lies beside it: from_temp) */
+            break;
+        }
         f = m ? (int (WINAPI *)(int))GetProcAddress(m, "RexTimeZones") : NULL;
         if (f) f(2);
         if (m) FreeLibrary(m);
@@ -431,6 +459,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     for (i=0;i<nf;i++) if (!lstrcmpiA(rex_basename(files[i]), "REXLDR.EXE")) { kernel_layer(silent); break; }
 
     DeleteFileA(logpath);                                  /* (this program's own list) */
+    if (GetVersion() & 0x80000000UL) rexboot9(NULL, self);
     if (nd) { char r[MAX_PATH]; rex_path_join(dirs[0], "SETUP.RUN", r, MAX_PATH); DeleteFileA(r); }      /* (Setup's mark, when it was cut off) */
     /* directories: try now; schedule leftover (incl. this exe) for reboot */
     for (i=nd-1;i>=0;i--) {
@@ -440,6 +469,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             MoveFileExA(dirs[i], NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
 #endif
         }
+    }
+
+    if (nd) {                                              /* C:\\REXAPPS, the folder over it that Setup made: when nothing is in it any more */
+        char up[MAX_PATH]; rex_dirname(dirs[0], up, MAX_PATH);
+        if (!lstrcmpiA(rex_basename(up), "REXAPPS")) RemoveDirectoryA(up);
     }
 
     if (wiz.w) {

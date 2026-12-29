@@ -71,6 +71,7 @@ static int tell218(CB218 *c, int reason, ULONGLONG size, ULONGLONG done, DWORD p
     }
     return 0;
 }
+int rexsh_osf_w(int op, const WCHAR *s, const WCHAR *d, DWORD fl); int WINAPI rex_RexOsFile(int op, const char *s, const char *d, DWORD fl); int rexsh_osf_gone_a(const char *f); int rexsh_osf_gone_w(const WCHAR *f);       /* shimapi460.c */
 static DWORD copy218(LPCWSTR s, LPCWSTR d, DWORD fl, LPBOOL cancel, CB218 *c)
 {
     HANDLE a, b; DWORD e = 0, n, w, hi = 0, no = 0, at; ULONGLONG size, done = 0; BYTE *buf; BY_HANDLE_FILE_INFORMATION bi; int r = 0; BOOL drop = FALSE, known;
@@ -108,7 +109,8 @@ static DWORD copy218(LPCWSTR s, LPCWSTR d, DWORD fl, LPBOOL cancel, CB218 *c)
 }
 REXAPI BOOL WINAPI rex_CopyFileExW(LPCWSTR s, LPCWSTR d, PVOID prog, LPVOID data, LPBOOL cancel, DWORD fl)
 {
-    typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, PVOID, LPVOID, LPBOOL, DWORD); K218(P, "CopyFileExW"); CB218 c; DWORD e;
+    typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, PVOID, LPVOID, LPBOOL, DWORD); K218(P, "CopyFileExW"); CB218 c; DWORD e; int o;
+    if (s && d && (!(fl & 1) || rexsh_osf_gone_w(d)) && (o = rexsh_osf_w(1, s, d, 0)) != 0) return o > 0;
     if (f && !nine218()) return f(s, d, prog, data, cancel, fl);
     memset(&c, 0, sizeof c); c.fn = (PR218)prog; c.arg = data;
     e = copy218(s, d, fl, cancel, &c); SetLastError(e);
@@ -116,7 +118,8 @@ REXAPI BOOL WINAPI rex_CopyFileExW(LPCWSTR s, LPCWSTR d, PVOID prog, LPVOID data
 }
 REXAPI BOOL WINAPI rex_CopyFileExA(LPCSTR s, LPCSTR d, PVOID prog, LPVOID data, LPBOOL cancel, DWORD fl)
 {
-    typedef BOOL (WINAPI *P)(LPCSTR, LPCSTR, PVOID, LPVOID, LPBOOL, DWORD); K218(P, "CopyFileExA"); WCHAR *a, *b; BOOL r;
+    typedef BOOL (WINAPI *P)(LPCSTR, LPCSTR, PVOID, LPVOID, LPBOOL, DWORD); K218(P, "CopyFileExA"); WCHAR *a, *b; BOOL r; int o;
+    if (s && d && (!(fl & 1) || rexsh_osf_gone_a(d)) && (o = rex_RexOsFile(1, s, d, 0)) != 0) return o > 0;
     if (f) return f(s, d, prog, data, cancel, fl);
     a = wide218(s); b = wide218(d); r = rex_CopyFileExW(a, b, prog, data, cancel, fl);
     { DWORD e = GetLastError(); free218(a); free218(b); SetLastError(e); }
@@ -136,6 +139,7 @@ REXAPI HRESULT WINAPI rex_CopyFile2(LPCWSTR s, LPCWSTR d, const DWORD *p)
 REXAPI BOOL WINAPI rex_MoveFileWithProgressW(LPCWSTR s, LPCWSTR d, PVOID prog, PVOID data, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(LPCWSTR, LPCWSTR, PVOID, PVOID, DWORD); K218(P, "MoveFileWithProgressW"); CB218 c; DWORD e, at;
+    { int o = s ? rexsh_osf_w(2, s, d, fl) : 0; if (o) return o > 0; }
     if (f && !nine218()) return f(s, d, prog, data, fl);
     if (nine218()) { typedef BOOL (WINAPI *M)(LPCWSTR, LPCWSTR); HMODULE u = GetModuleHandleA("REXUNI.DLL"); M m; if (!u) u = LoadLibraryA("REXUNI.DLL"); m = u ? (M)GetProcAddress(u, "MoveFileW") : NULL; return m ? m(s, d) : no218(ERROR_CALL_NOT_IMPLEMENTED); }
     if (!prog || !d || (fl & 4 /* MOVEFILE_DELAY_UNTIL_REBOOT */)) return rex_MoveFileExW(s, d, fl & 0x0F);
@@ -150,6 +154,7 @@ REXAPI BOOL WINAPI rex_MoveFileWithProgressW(LPCWSTR s, LPCWSTR d, PVOID prog, P
 REXAPI BOOL WINAPI rex_MoveFileWithProgressA(LPCSTR s, LPCSTR d, PVOID prog, PVOID data, DWORD fl)
 {
     typedef BOOL (WINAPI *P)(LPCSTR, LPCSTR, PVOID, PVOID, DWORD); K218(P, "MoveFileWithProgressA"); WCHAR *a, *b; BOOL r; DWORD e;
+    { int o = s ? rex_RexOsFile(2, s, d, fl) : 0; if (o) return o > 0; }
     if (f) return f(s, d, prog, data, fl);
     if (nine218()) return MoveFileA(s, d);
     a = wide218(s); b = wide218(d); r = rex_MoveFileWithProgressW(a, b, prog, data, fl); e = GetLastError(); free218(a); free218(b); SetLastError(e);

@@ -117,6 +117,24 @@ static int mem_use(PEV *v, u32 at, u32 n) { (void)v; (void)at; (void)n; return 1
 static void mem_put(PEV *v)             { free(v->base); v->base = NULL; }
 #endif
 
+/* Never more than 128 KB in one request.  Windows 95 whose disk goes through the BIOS ("real mode drivers" in its IOS.LOG)
+ * stands still or starts the computer again when a section of some 50 MB is asked for at once and is not in its cache yet
+ * (RetroExtender's Setup at GECKO\\XUL.DLL, 3 of 3; probe src/test/rebtst.c: at once it hung, in pieces it came through). */
+#ifndef PE_PIECE
+#define PE_PIECE 0x20000UL
+#endif
+static size_t get_n(void *to, size_t n, FILE *f)
+{
+    size_t at = 0, k, g;
+    while (at < n) { k = n - at > PE_PIECE ? PE_PIECE : n - at; g = fread((u8 *)to + at, 1, k, f); at += g; if (g != k) break; }
+    return at;
+}
+static size_t put_n(const void *from, size_t n, FILE *f)
+{
+    size_t at = 0, k, g;
+    while (at < n) { k = n - at > PE_PIECE ? PE_PIECE : n - at; g = fwrite((const u8 *)from + at, 1, k, f); at += g; if (g != k) break; }
+    return at;
+}
 static void pe_close(PEV *v)
 {
     if (v->lf) { fclose(v->lf); v->lf = NULL; }
@@ -143,7 +161,7 @@ static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
     if (!b) { fclose(f); return REXPE_ERR_MEM; }
     hn = lazy || v->big ? (n < 0x1000 ? n : 0x1000) : n;
     if (!mem_use(v, 0, (u32)hn)) { fclose(f); mem_put(v); return REXPE_ERR_MEM; }
-    if (fread(b,1,(size_t)hn,f)!=(size_t)hn){fclose(f);mem_put(v);seterr(err,es,"read failed");return REXPE_ERR_OPEN;}
+    if (get_n(b, (size_t)hn,f)!=(size_t)hn){fclose(f);mem_put(v);seterr(err,es,"read failed");return REXPE_ERR_OPEN;}
     if (lazy || v->big) {                     /* the whole header block        */
         u32 po = ((DOSH *)b)->e_lfanew, sh;
         long want = hn;
@@ -153,7 +171,7 @@ static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
             {   long se = (long)po + 4 + 20 + *(u16 *)(b + po + 4 + 16) + 40L * *(u16 *)(b + po + 4 + 2);
                 if (se > want) want = se < n ? se : n; }
         }
-        if (want > hn && (!mem_use(v, 0, (u32)want) || fread(b + hn, 1, (size_t)(want - hn), f) != (size_t)(want - hn)))
+        if (want > hn && (!mem_use(v, 0, (u32)want) || get_n(b + hn, (size_t)(want - hn), f) != (size_t)(want - hn)))
             { fclose(f); mem_put(v); seterr(err,es,"read failed"); return REXPE_ERR_OPEN; }
         v->lf = f; hn = want;
     } else fclose(f);
@@ -202,7 +220,7 @@ static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
             v->mem = (long)e;
         }                                                        /* else an odd image: read it all */
         if (!mem_use(v, 0, (u32)v->mem)) { pe_close(v); return REXPE_ERR_MEM; }
-        if (fseek(v->lf, 0, SEEK_SET) || fread(b, 1, (size_t)v->mem, v->lf) != (size_t)v->mem)
+        if (fseek(v->lf, 0, SEEK_SET) || get_n(b, (size_t)v->mem, v->lf) != (size_t)v->mem)
             { pe_close(v); seterr(err,es,"read failed"); return REXPE_ERR_OPEN; }
         fclose(v->lf); v->lf = NULL;
     }
@@ -273,7 +291,7 @@ static void pe_load(PEV *v, int i)
     if (!rs || po >= (u32)v->size) return;
     if (po + rs > (u32)v->size) rs = (u32)v->size - po;
     if (!mem_use(v, po, rs)) { v->bad = 1; return; }
-    if (fseek(v->lf, (long)po, SEEK_SET) || fread(v->base + po, 1, rs, v->lf) != rs) { memset(v->base + po, 0, rs); if (v->delta) v->bad = 1; }
+    if (fseek(v->lf, (long)po, SEEK_SET) || get_n(v->base + po, rs, v->lf) != rs) { memset(v->base + po, 0, rs); if (v->delta) v->bad = 1; }
     else if (v->delta) move_sec(v, i);
 }
 /* lazy: write the header block and every section read back in place (only
@@ -285,12 +303,12 @@ static int pe_writeback(PEV *v, const char *path)
     if (v->bad) return REXPE_ERR_MEM;
     of = fopen(path, "r+b");
     if (!of) return REXPE_ERR_WRITE;
-    if (fwrite(v->base, 1, hdr, of) != hdr) { fclose(of); return REXPE_ERR_WRITE; }
+    if (put_n(v->base, hdr, of) != hdr) { fclose(of); return REXPE_ERR_WRITE; }
     for (i = 0; i < v->nsec; i++) {
         u32 po = v->sec[i].PointerToRawData, rs = v->sec[i].SizeOfRawData;
         if (!v->lz[i] || i + 1 == v->rsec || !rs || po >= (u32)v->size) continue;
         if (po + rs > (u32)v->size) rs = (u32)v->size - po;
-        if (fseek(of, (long)po, SEEK_SET) || fwrite(v->base + po, 1, rs, of) != rs) { fclose(of); return REXPE_ERR_WRITE; }
+        if (fseek(of, (long)po, SEEK_SET) || put_n(v->base + po, rs, of) != rs) { fclose(of); return REXPE_ERR_WRITE; }
     }
     return fclose(of) ? REXPE_ERR_WRITE : REXPE_OK;
 }
@@ -298,7 +316,7 @@ static int pe_writeback(PEV *v, const char *path)
 static int put_zero(FILE *of, u32 n)
 {
     static const u8 z[512]; u32 k;
-    for (; n; n -= k) { k = n > sizeof z ? (u32)sizeof z : n; if (fwrite(z, 1, k, of) != k) return 0; }
+    for (; n; n -= k) { k = n > sizeof z ? (u32)sizeof z : n; if (put_n(z, k, of) != k) return 0; }
     return 1;
 }
 /* the file ends here */
@@ -354,7 +372,7 @@ static int thin_put(THIN *t, u32 rva, u32 len)            /* a small one: behind
     u32 o = alignup(t->at, 16);
     if (rva < t->rva || rva - t->rva > t->rs || len > t->rs - (rva - t->rva)) return 0;
     if (o + len + 16 > t->cap) { u32 c = (o + len + 16) * 2; u8 *b = (u8 *)realloc(t->d, c); if (!b) return 0; memset(b + t->cap, 0, c - t->cap); t->d = b; t->cap = c; }
-    if (fseek(t->in, (long)(t->raw + (rva - t->rva)), SEEK_SET) || fread(t->d + o, 1, len, t->in) != len) return 0;
+    if (fseek(t->in, (long)(t->raw + (rva - t->rva)), SEEK_SET) || get_n(t->d + o, len, t->in) != len) return 0;
     t->at = o + len;
     return (int)(t->rva + o);
 }
@@ -392,7 +410,7 @@ int rexpe_thin(const char *infile, const char *outfile, unsigned long max)
     for (i = 0; i < ri; i++) if (v.sec[i].VirtualAddress > r->VirtualAddress || (v.sec[i].SizeOfRawData && v.sec[i].PointerToRawData + v.sec[i].SizeOfRawData > r->PointerToRawData)) goto done;
     t.in = v.lf; t.rva = r->VirtualAddress; t.raw = r->PointerToRawData; t.rs = r->SizeOfRawData; t.n = t.rs < THIN_TREE ? t.rs : THIN_TREE;
     t.t = (u8 *)malloc(t.n); cb = (u8 *)malloc(0x10000);
-    if (!t.t || !cb || fseek(v.lf, (long)t.raw, SEEK_SET) || fread(t.t, 1, t.n, v.lf) != t.n) goto done;
+    if (!t.t || !cb || fseek(v.lf, (long)t.raw, SEEK_SET) || get_n(t.t, t.n, v.lf) != t.n) goto done;
     thin_walk(&t, 0, 1, 0);
     if (t.bad) goto done;
     t.cap = t.end + 0x10000; t.d = (u8 *)calloc(1, t.cap); if (!t.d) goto done;
@@ -407,12 +425,12 @@ int rexpe_thin(const char *infile, const char *outfile, unsigned long max)
     *(u32 *)(v.opt + v.sizeofimage_off) = va; *(u32 *)(v.opt + 64) = 0; v.dd[4].VirtualAddress = v.dd[4].Size = 0;      /* (check sum, signature: the original's) */
     of = fopen(outfile, "wb"); if (!of) goto done;
     n = v.sizeofheaders < (u32)v.size ? v.sizeofheaders : (u32)v.size;
-    ok = fwrite(v.base, 1, n, of) == n && !fseek(v.lf, (long)n, SEEK_SET);
-    for (; ok && n < t.raw; n += i) { i = (int)(t.raw - n > 0x10000 ? 0x10000 : t.raw - n); ok = fread(cb, 1, (size_t)i, v.lf) == (size_t)i && fwrite(cb, 1, (size_t)i, of) == (size_t)i; }
-    ok = ok && fwrite(t.d, 1, t.at, of) == t.at && put_zero(of, raw - t.at);
+    ok = put_n(v.base, n, of) == n && !fseek(v.lf, (long)n, SEEK_SET);
+    for (; ok && n < t.raw; n += i) { i = (int)(t.raw - n > 0x10000 ? 0x10000 : t.raw - n); ok = get_n(cb, (size_t)i, v.lf) == (size_t)i && put_n(cb, (size_t)i, of) == (size_t)i; }
+    ok = ok && put_n(t.d, t.at, of) == t.at && put_zero(of, raw - t.at);
     if (ok && l) {
         ok = !fseek(v.lf, (long)k, SEEK_SET);
-        for (n = 0; ok && n < l->SizeOfRawData; n += i) { i = (int)(l->SizeOfRawData - n > 0x10000 ? 0x10000 : l->SizeOfRawData - n); ok = fread(cb, 1, (size_t)i, v.lf) == (size_t)i && fwrite(cb, 1, (size_t)i, of) == (size_t)i; }
+        for (n = 0; ok && n < l->SizeOfRawData; n += i) { i = (int)(l->SizeOfRawData - n > 0x10000 ? 0x10000 : l->SizeOfRawData - n); ok = get_n(cb, (size_t)i, v.lf) == (size_t)i && put_n(cb, (size_t)i, of) == (size_t)i; }
     }
 done:
     if (of && fclose(of)) ok = 0;
@@ -434,15 +452,15 @@ static int pe_put(PEV *v, const char *infile, const char *outfile, u32 at, const
         if (r != REXPE_OK) return r;
         of = fopen(outfile, "r+b");
         if (!of) return REXPE_ERR_WRITE;
-        ok = !fseek(of, (long)at, SEEK_SET) && fwrite(data, 1, len, of) == len && put_zero(of, raw - len) && cut_at(of, (long)(at + raw));
+        ok = !fseek(of, (long)at, SEEK_SET) && put_n(data, len, of) == len && put_zero(of, raw - len) && cut_at(of, (long)(at + raw));
         if (fclose(of)) ok = 0;
         return ok ? REXPE_OK : REXPE_ERR_WRITE;
     }
     if (left > 0 && g_keeptail) {
         of = fopen(outfile, "r+b");
         if (!of) return REXPE_ERR_WRITE;
-        ok = fwrite(v->base, 1, (size_t)v->mem, of) == (size_t)v->mem && !fseek(of, v->size, SEEK_SET) &&
-             put_zero(of, at - (u32)v->size) && fwrite(data, 1, len, of) == len && put_zero(of, raw - len);
+        ok = put_n(v->base, (size_t)v->mem, of) == (size_t)v->mem && !fseek(of, v->size, SEEK_SET) &&
+             put_zero(of, at - (u32)v->size) && put_n(data, len, of) == len && put_zero(of, raw - len);
         if (fclose(of)) ok = 0;
         return ok ? REXPE_OK : REXPE_ERR_WRITE;
     }
@@ -454,13 +472,13 @@ static int pe_put(PEV *v, const char *infile, const char *outfile, u32 at, const
     }
     of = fopen(outfile, "wb");
     if (!of) { if (f) fclose(f); free(cb); return REXPE_ERR_WRITE; }
-    ok = fwrite(v->base, 1, (size_t)v->mem, of) == (size_t)v->mem;
+    ok = put_n(v->base, (size_t)v->mem, of) == (size_t)v->mem;
     for (; ok && left > 0; left -= (long)k) {
         k = left > 0x40000 ? 0x40000 : (size_t)left;
-        ok = fread(cb, 1, k, f) == k && fwrite(cb, 1, k, of) == k;
+        ok = get_n(cb, k, f) == k && put_n(cb, k, of) == k;
         if (g_progress) g_progress(v->size - left + (long)k, v->size);
     }
-    ok = ok && put_zero(of, at - (u32)v->size) && fwrite(data, 1, len, of) == len && put_zero(of, raw - len);
+    ok = ok && put_zero(of, at - (u32)v->size) && put_n(data, len, of) == len && put_zero(of, raw - len);
     if (fclose(of)) ok = 0;                  /* (a full disk may show only here) */
     if (f) fclose(f);
     free(cb);
@@ -497,7 +515,7 @@ static long pe_peek(PEV *v, u32 rva, u32 n)
         po = v->sec[i].PointerToRawData + at;
         if (v->lz[i]) break;
         if (n > v->sec[i].SizeOfRawData - at || po + n > (u32)v->size) return -1;
-        if (!mem_use(v, po, n) || fseek(v->lf, (long)po, SEEK_SET) || fread(v->base + po, 1, n, v->lf) != n) return -1;
+        if (!mem_use(v, po, n) || fseek(v->lf, (long)po, SEEK_SET) || get_n(v->base + po, n, v->lf) != n) return -1;
         return (long)po;
     }
     return rva2off(v, rva);
@@ -1994,7 +2012,7 @@ int rexpe_one_language(const char *path, unsigned lang, int *changed)
         of = fopen(path, "r+b");
         if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, ro, SEEK_SET);
-        fwrite(res, 1, (size_t)(v.size - ro < (long)v.dd[2].Size ? v.size - ro : (long)v.dd[2].Size), of);
+        put_n(res, (size_t)(v.size - ro < (long)v.dd[2].Size ? v.size - ro : (long)v.dd[2].Size), of);
         fclose(of);
         if (changed) *changed = n;
     }
@@ -2056,7 +2074,7 @@ int rexpe_low_resids(const char *path, int *changed)
         of = fopen(path, "r+b");
         if (!of) { pe_close(&v); return REXPE_ERR_WRITE; }
         fseek(of, ro, SEEK_SET);
-        fwrite(res, 1, rs, of);
+        put_n(res, rs, of);
         fclose(of);
         if (changed) *changed = n;
     }
@@ -2492,7 +2510,7 @@ int rexpe_tls_entry(const char *path)
         u8 *blk = (u8 *)calloc(1, v.filealign);
         f = blk ? fopen(path, "ab") : NULL;
         if (!f) rc = REXPE_ERR_WRITE;
-        else { memcpy(blk, c, (size_t)k); if (fwrite(blk, 1, v.filealign, f) != v.filealign) rc = REXPE_ERR_WRITE; fclose(f); }
+        else { memcpy(blk, c, (size_t)k); if (put_n(blk, v.filealign, f) != v.filealign) rc = REXPE_ERR_WRITE; fclose(f); }
         free(blk);
     }
     if (rc == REXPE_OK && cbo >= 0) {        /* (last: an address in the image, so its relocation stays right) */
@@ -2576,7 +2594,7 @@ int rexpe_hdr_entry(const char *path, const char *orig)
     if (rc == REXPE_OK && add) {
         u8 *b = (u8 *)calloc(1, have + add - used);
         if (!b || (f = fopen(path, "r+b")) == NULL) rc = REXPE_ERR_WRITE;
-        else { memcpy(b, c, len); if (fseek(f, (long)(s->PointerToRawData + used), SEEK_SET) || fwrite(b, 1, have + add - used, f) != have + add - used) rc = REXPE_ERR_WRITE; if (fclose(f)) rc = REXPE_ERR_WRITE; }
+        else { memcpy(b, c, len); if (fseek(f, (long)(s->PointerToRawData + used), SEEK_SET) || put_n(b, have + add - used, f) != have + add - used) rc = REXPE_ERR_WRITE; if (fclose(f)) rc = REXPE_ERR_WRITE; }
         free(b);
     }
 done:
@@ -2634,7 +2652,7 @@ int rexpe_neuter_export(const char *path, const char *name, int argbytes)
             f = fopen(path, "r+b");
             if (!f) { rc = REXPE_ERR_WRITE; break; }
             fseek(f, at, SEEK_SET);
-            fwrite(code, 1, argbytes ? 3 : 1, f);
+            put_n(code, argbytes ? 3 : 1, f);
             if (((DOSH *)v.base)->e_lfanew >= 0x40 && *(u32 *)(v.base + MARK_AT) == REX_MARK) { fseek(f, (long)MARK_AT, SEEK_SET); fwrite(&none, 4, 1, f); }
             fclose(f);
             rc = REXPE_OK;

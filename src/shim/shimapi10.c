@@ -327,8 +327,9 @@ int rexsh_ppid_override(const char *name)
 /* NtQueryInformationProcess: shimapi63.c */
 
 /* NtQuerySystemInformation: shimapi29.c */
+LONG rexsh_objname(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret);        /* shimapi492.c: Windows NT, 3.1 without its trap */
 REXAPI RXSTATUS WINAPI rex_NtQueryObject(HANDLE h, int cls, PVOID buf, ULONG len, PULONG ret)
-{ (void)h; (void)cls; (void)buf; (void)len; if (ret) *ret = 0; return RX10_NOTIMPL; }
+{ if (!(GetVersion() & 0x80000000UL)) return rexsh_objname(h, cls, buf, len, ret); (void)h; (void)cls; (void)buf; (void)len; if (ret) *ret = 0; return RX10_NOTIMPL; }
 
 REXAPI RXSTATUS WINAPI rex_NtQueryVirtualMemory(HANDLE p, PVOID addr, int cls, PVOID buf, SIZE_T len, PSIZE_T ret)
 {
@@ -405,8 +406,7 @@ REXAPI RXSTATUS WINAPI rex_NtDeviceIoControlFile(HANDLE h, HANDLE e, PVOID apc, 
     if (rexsh_afd_ioctl(h, e, apc, ctx, io, code, in, nin, out, nout, &st)) return (RXSTATUS)st;        /* waiting for sockets by \Device\Afd (shimapi264.c) */
     return f && (FARPROC)f != (FARPROC)rex_NtDeviceIoControlFile ? f(h, e, apc, ctx, io, code, in, nin, out, nout) : RX10_NOTIMPL;
 }
-REXAPI RXSTATUS WINAPI rex_NtOpenDirectoryObject(PHANDLE h, DWORD a, PVOID oa)
-{ (void)a; (void)oa; if (h) *h = NULL; return RX10_NOTIMPL; }
+/* NtOpenDirectoryObject: shimapi206.c */
 REXAPI RXSTATUS WINAPI rex_NtQueryDirectoryObject(HANDLE h, PVOID b, ULONG l, BOOLEAN one, BOOLEAN rs, PULONG ctx, PULONG ret)
 { (void)h; (void)b; (void)l; (void)one; (void)rs; (void)ctx; if (ret) *ret = 0; return RX10_NOTIMPL; }
 

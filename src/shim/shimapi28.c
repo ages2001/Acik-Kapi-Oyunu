@@ -90,6 +90,7 @@ typedef struct {
     BYTE attr, aalpha; COLORREF akey; DWORD aflags;            /* SetLayeredWindowAttributes: set, its values */
     HRGN rgn; int child;                                       /* SetWindowRgn: the shape, from the window's corner */
     DWORD *ring; int rw, rh; int timer;                        /* the pixels around the window: w above, w below, h left, h right */
+    int calm; DWORD seen;       /* looks at the edge without a change, and the last one */
 } LW28;
 #define EDGE28 24
 #define TIMER28 0x52584C57UL
@@ -356,7 +357,7 @@ static void shape28(HWND h)
     e = find28(h, 0);
     if (!e || !e->rgn || !IsWindowVisible(h) || !GetWindowRect(h, &wr) || (w = wr.right - wr.left) <= 0 || (x = wr.bottom - wr.top) <= 0) { unlock28(); return; }
     out = CreateRectRgn(0, 0, w, x);
-    if (!out || CombineRgn(out, out, e->rgn, RGN_DIFF) == NULLREGION) { unlock28(); if (out) DeleteObject(out); return; }
+    if (!out || CombineRgn(out, out, e->rgn, RGN_DIFF) <= NULLREGION) {                       /* (ERROR leaves all of the window in it) */ unlock28(); if (out) DeleteObject(out); return; }
     child = e->child;
     dc = GetDCEx(h, NULL, DCX_WINDOW | DCX_CACHE);             /* (its children, too, end at the shape) */
     if (dc && !child && e->back && e->x == wr.left && e->y == wr.top && e->w == w && e->hgt == x) {
@@ -402,10 +403,11 @@ static LRESULT CALLBACK proc28(HWND h, UINT m, WPARAM wp, LPARAM lp)
     LW28 *e; WNDPROC old = NULL; int wide = 0, shaped = 0; LRESULT r;
     if (m == WM_NCHITTEST && !hit28(h, lp)) return HTTRANSPARENT;
     if (m == WM_TIMER && wp == TIMER28) {
-        int sh = 0;
+        int sh = 0, any; DWORD now = GetTickCount();
         lock28(); e = find28(h, 0);
         if (e && !IsWindowVisible(h)) { KillTimer(h, TIMER28); e->timer = 0; }
-        else if (e && edge28(e)) { if (e->attr) attr28(e, UNSEEN28(e)); else if (e->pic) present28(e); sh = e->rgn != NULL; }
+        else if (e && (e->calm < 8 || now - e->seen >= 1600) && (any = edge28(e), e->seen = GetTickCount(), e->calm = any ? 0 : e->calm + (e->calm < 8), any)) {      /* (nothing new eight times: looked at less often) */
+            if (e->attr) attr28(e, UNSEEN28(e)); else if (e->pic) present28(e); sh = e->rgn != NULL; }
         unlock28();
         if (sh) shape28(h);
         return 0;
@@ -497,24 +499,40 @@ int rexsh_layer_proc(HWND h, int wide, int set, ULONG_PTR nw, ULONG_PTR *inner)
     return r;
 #endif
 }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+static void note28(HWND h, HRGN r)                             /* the trace: the window, its place, the shape's box */
+{
+    char t[120]; RECT w, b; DWORD e = GetLastError(); int k = 0;
+    SetRectEmpty(&w); SetRectEmpty(&b); GetWindowRect(h, &w); if (r) k = GetRgnBox(r, &b);
+    wsprintfA(t, "%ld,%ld,%ld,%ld shape %ld,%ld,%ld,%ld", w.left, w.top, w.right, w.bottom, b.left, b.top, b.right, b.bottom); rexsh_trace("SetWindowRgn: window, its shape", t, (DWORD)(ULONG_PTR)h, (DWORD)k); SetLastError(e);
+}
 REXAPI int WINAPI rex_SetWindowRgn(HWND h, HRGN r, BOOL redraw)
 {
-    typedef int (WINAPI *P)(HWND, HRGN, BOOL); P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetWindowRgn"); LW28 *e; DWORD pid = 0; HRGN was; RECT wr; int vis, need = 0;
+    typedef int (WINAPI *P)(HWND, HRGN, BOOL); P n = (P)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetWindowRgn"); LW28 *e; DWORD pid = 0; HRGN was, own = NULL; RECT wr, in; int vis, need = 0;
     if (n) return n(h, r, redraw);
     if (!IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return 0; }
+    note28(h, r);
     if (r && GetObjectType(r) != OBJ_REGION) { SetLastError(ERROR_INVALID_HANDLE); return 0; }
     GetWindowThreadProcessId(h, &pid);
     if (pid != GetCurrentProcessId()) { SetLastError(ERROR_ACCESS_DENIED); return 0; }
+    /* The region is the system's from here on and it has a copy of its own: a program may delete its handle right after (MFC's CRgn
+     * does), and then everything of the window was taken for "outside" (AOMEI Partition Assistant: the desktop instead of its frame) */
+    if (r) {
+        if ((own = CreateRectRgn(0, 0, 0, 0)) == NULL) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; }
+        if (CombineRgn(own, r, NULL, RGN_COPY) == ERROR) { DeleteObject(own); SetLastError(ERROR_INVALID_HANDLE); return 0; }
+    }
     lock28();
     e = find28(h, 0);
     if (!r && (!e || !e->rgn)) { unlock28(); return 1; }                       /* it is a rectangle already */
     e = take28(h);
-    if (!e) { unlock28(); return 0; }
-    was = e->rgn; e->rgn = r; e->child = (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) != 0;
+    if (!e) { unlock28(); if (own) DeleteObject(own); return 0; }
+    if (r) DeleteObject(r);
+    was = e->rgn; e->rgn = own; e->child = (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) != 0;
     vis = IsWindowVisible(h);
     if (r && vis && !e->child && GetWindowRect(h, &wr) && (!e->back || e->x != wr.left || e->y != wr.top || e->w != wr.right - wr.left || e->hgt != wr.bottom - wr.top)) need = 1;
+    if (need && GetRgnBox(own, &in) == SIMPLEREGION && in.left <= 0 && in.top <= 0 && in.right >= wr.right - wr.left && in.bottom >= wr.bottom - wr.top) need = 0;     /* all of it: nothing to see behind */
     unlock28();
-    if (was && was != r) DeleteObject(was);
+    if (was) DeleteObject(was);
     if (need) {   /* it is on the screen and nobody has seen what is behind it: it goes away for a moment */
         SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
         Sleep(60);                                                             /* the windows of others paint themselves */

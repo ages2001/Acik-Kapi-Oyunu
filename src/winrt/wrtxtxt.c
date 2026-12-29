@@ -176,6 +176,7 @@ static void *make(BC *c, ND *n)
         if (!strcmp(f + 2, "Null")) return NULL; if (!strcmp(f + 2, "String")) { h = u8(n->text ? n->text : ""); wrt_box_s(h, &o); hs_del(h); } else if (!strcmp(f + 2, "Boolean")) { y = (BYTE)(*s == 'T' || *s == 't'); wrt_box(PT_BOOL, &y, &o); } else { h = u8(s); { WT dt; XV v; DWORD q[9]; const MIF *m = wm_gen("Windows.Foundation.IReference`1", "Double"); d = 0; if (m) { dt = wm_argtype(m, 0); v.k = XK_STR; v.v.s = h; if (SUCCEEDED(xa_convert(&v, &dt, q))) memcpy(&d, q, 8); } } hs_del(h); i = (int)d; if (!strcmp(f + 2, "Int32")) wrt_box(PT_I4, &i, &o); else wrt_box(PT_F8, &d, &o); } return o; }
     { const MCL *k = wm_class(f); if (k == NULL) { if ((o = typed(f, n->text ? n->text : "")) != NULL) return o; { char g[260]; static const char *const P[] = { "Windows.UI.", "Windows.UI.Text.", "Windows.Foundation." }; int i; const char *s = strrchr(f, '.'); s = s ? s + 1 : f; for (i = 0; i < 3; i++) { wsprintfA(g, "%s%.100s", P[i], s); if ((o = typed(g, n->text ? n->text : "")) != NULL) return o; } } } }
     if ((o = xa_make(f)) == NULL) { wrt_once("a page's text: cannot be made:", f); c->hr = PARSE; return NULL; }
+    if (c->tp && strstr(f, "Presenter")) { WO *w = wo_inner(o); if (w) wrt_put_i(w, "*tp", (int)c->tp); }
     if ((w = wo_inner(o)) == NULL) return o;
     if (c->d >= 63) { c->hr = PARSE; return o; }
     c->st[c->d++] = o;

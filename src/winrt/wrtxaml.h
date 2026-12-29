@@ -42,6 +42,8 @@ typedef struct XE {
     float z;                                                 /* Viewbox: how much larger */
     DWORD based;                                             /* which of its class's own methods have been reached (wrtxaml.c, over_()) */
     float slot[4];                                           /* the room it was given, with the margin */
+    BYTE md, ad, nm; DWORD gen; float mc[2][6], ca, ch, ra, rh, aw, ah;      /* md, ad: to be measured, arranged again; mc: the last two answers of xe_measure; ca/ch: the room asked with last, ra/rh: really measured with; aw/ah: arranged to */
+    struct XE *was;                                          /* what it was in last */
     void *x_; int nx; float sx, sy, mx, my;                  /* what its kind keeps: tracks, a bitmap, a swap chain; scrolled to, at most */
 } XE;
 typedef struct XW { CVIEW *v; WO *win; XE *root; int dirty, posted, shown, busy; float w, h; XE *over, *hold, *focus; HDC mem; HBITMAP bm, old; int bw, bh; struct XW *next; CRITICAL_SECTION cs;  WO *xroot, *uictx; } XW;       /* what a view has of XAML */
@@ -49,13 +51,13 @@ XE  *xe_of(WO *o);                                           /* NULL: no UIEleme
 XE  *xe_from(void *p);                                       /* also behind the program's own class */
 XW  *xe_win(XE *e);                                          /* the window it is in; NULL */
 XW  *xw_here(void);                                          /* of this thread */
-XW  *xw_make(CVIEW *v); XW *xw_for(WO *o); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
-int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
+XW  *xw_make(CVIEW *v); XW *xw_for(WO *o); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y, int behind);          /* behind: what is seen through it is in dc already */
+void dlg_look(XE *e); int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); COLORREF isle_ground(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
-void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
-void xe_changed(WO *o, const char *key);
+void xe_dirty(XE *e); void xe_mark(XE *e, int arr, int deep); void xw_post(XW *w); void xw_dirty(XW *w); extern DWORD xw_gen; void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
+void xe_changed(WO *o, const char *key); void xe_toggled(XE *e, int sw);
 void xe_where(XE *e, float *x, float *y);                    /* its place in the window */
-XE  *xe_hit(XE *e, float x, float y);
+XE  *xe_hit(XE *e, float x, float y); WO *xe_link(XE *e, float px, float py); int wrt_go(void *uri);          /* wrtsys.c: opens an address */
 void xe_gone(XE *e);
 double xe_d(XE *e, const char *k, double def); int xe_i(XE *e, const char *k, int def); int xe_b(XE *e, const char *k, int def);
 XE  *xe_viewer(XE *e); XE *xe_scroller(XE *e); void sv_told(XE *e, int mid);
@@ -67,9 +69,11 @@ int  wrt_resource_under(const char *name, int *pack, DWORD *at, char *rest, int 
 HS   wrt_resource_quiet(const char *name);                   /* a text of resources.pri; NULL and no line in the trace */
 /* ---- lines and curves ---- */
 typedef struct { int n, cap; float *p; BYTE *t; float x0, y0, x1, y1; } GEO;          /* t: 0 begins a figure, 1 a line, 2 a point of a curve (three of them), + 8 the figure is closed here */
-void xg_add(GEO *g, float x, float y, int t); void xg_free(GEO *g);
+void xg_add(GEO *g, float x, float y, int t); void xg_free(GEO *g); void xg_svg(GEO *g, const char *t, int n);          /* xg_svg: "M 0,0 L 10,5 C ... Z" */
+void xp_give(WO *source, int w, int h, BYTE *px);             /* a picture source has other pixels now (blue green red alpha); it keeps them */
+int svg_size(const char *txt, DWORD n, int *w, int *h); BYTE *svg_draw(const char *txt, DWORD n, int w, int h);          /* wrtsvg.c */
 void xg_arc(GEO *g, double x0, double y0, double rx, double ry, double rot, int large, int sweep, double x, double y);
-void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
+extern float xg_pen; void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
 /* ---- wrtvexp.c: values that follow others, shapes ---- */
 void vx_start(WO *o, HS name, WO *an); void vx_stop(WO *o, HS name); void *vx_ctl(WO *o, HS name);
 int  vx_val(WO *o, const char *name, float *v, int depth);   /* a property's value at this moment; how many numbers, 0: it has none */
@@ -80,10 +84,12 @@ HRESULT xb_load(const BYTE *b, DWORD n, void *root, void **out);                
 const char *xb_typename(int stable); HRESULT xb_template(WO *t, const XTC *c, WO **names, void **out);         /* what a DataTemplate or ControlTemplate describes, made once more; names: String -> Object of its named parts */
 WO *xb_deferred(XE *from, HS name); HRESULT xb_unload(void *obj); void xt_presenters(XE *e, WO *tp);
 void xa_dress(XE *e, int implicit);                          /* its Style, or the one for all of its type */
+extern int xa_dark; void xa_theme_of(WO *o); void xa_theme_in(XW *w); void xa_theme_key(void *brush, const char *key);          /* the theme: light or dark */
 void *xa_look(WO *o, const char *key);                       /* only in what this object has itself */
 /* ---- wrtxaml.c, for wrtxtpl.c ---- */
-typedef struct XSV { struct XSV *next; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */
-XSV *xa_save(void *obj, const char *owner, const char *prop); void xa_back(XSV *s);         /* xa_back: as it was; gives s back */
+typedef struct XSV { struct XSV *next, *all; WO *o; const char *key; WP was; int had, own; WO *dp; void *old; } XSV;           /* a property as it was before a visual state changed it */
+int xa_under(void *obj, const char *owner, const char *prop, XV *x, HRESULT *hr);              /* a visual state holds that property: the value waits beneath it; 0: nobody holds it */
+XSV *xa_save(void *obj, const char *owner, const char *prop); void xa_hold(XSV *s); void xa_back(XSV *s);         /* xa_back: as it was; gives s back */
 int  xa_watch(WO *o, const char *prop, IUnknown *h, const char **key, LONGLONG *tok);        /* h is called when the property changes; 0: no such property */
 void xa_type(void *obj, const char *owner, const char *prop, char *b);                      /* the name of a property's type (200); "" */
 HRESULT xa_member(void *obj, const char *prop, int put, void **v);                          /* a property of any object by its name, also a class of the program's own */
@@ -95,7 +101,7 @@ void xt_bind(XE *at, void *obj, const char *owner, const char *prop, WO *b, WO *
 void xt_tbind(XE *at, void *obj, const char *owner, const char *prop, const char *sprop, WO *tp);      /* {TemplateBinding} */
 void xt_unbind(XE *e);                                       /* (the element is going) */
 void xt_sync(XE *e, void *ctx);                              /* bindings of e and below, for the DataContext from above */
-void xt_icon(XE *e); void xt_apply(XE *e); void xt_header(XE *e);                                        /* the Template of a control */
+void xt_icon(XE *e); void xt_panes(XE *e, float w, float h); void xt_apply(XE *e); void xt_header(XE *e);                                        /* the Template of a control */
 void xt_looks(XE *e, int go);                                /* the states a control has by itself: PointerOver, Pressed, Disabled, Checked, Focused ... */
 int  xt_goto(XE *e, HS name); void xt_adapt(XW *w);          /* AdaptiveTrigger */
 WO  *xt_named(XE *e, const char *name);                      /* in the name scope e belongs to; no reference */

@@ -1,0 +1,4 @@
+LIBRARY MSCOREE.DLL
+EXPORTS
+  _CorDllMain=cor_dll_main@12
+  _CorExeMain=cor_exe_main@0

@@ -59,11 +59,24 @@ static int pg_drive_ok(const char *d)
     t = GetDriveTypeA(r);
     return t != 0 && t != 1 && t != DRIVE_CDROM;
 }
+/* what an installation that is there already takes, in KB: its files are written over */
+static double pg_sum(const char *dir, int deep)
+{
+    char p[MAX_PATH]; WIN32_FIND_DATAA f; HANDLE h; double kb = 0; if (deep > 8 || lstrlenA(dir) > MAX_PATH - 20) return 0; wsprintfA(p, "%s\\*.*", dir); if ((h = FindFirstFileA(p, &f)) == INVALID_HANDLE_VALUE) return 0;
+    do { if (f.cFileName[0] == '.') continue; if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { if (lstrlenA(dir) + lstrlenA(f.cFileName) < MAX_PATH - 8) { wsprintfA(p, "%s\\%s", dir, f.cFileName); kb += pg_sum(p, deep + 1); } } else kb += f.nFileSizeHigh * 4194304.0 + f.nFileSizeLow / 1024.0; } while (FindNextFileA(h, &f));
+    FindClose(h); return kb;
+}
+static unsigned long pg_net(const char *d, unsigned long need)          /* what is still missing there */
+{
+    static char last[MAX_PATH]; static unsigned long have; char lg[MAX_PATH], c[MAX_PATH]; int n; rex_strlcpy(c, d, MAX_PATH); n = lstrlenA(c); while (n > 3 && (c[n - 1] == '\\' || c[n - 1] == ' ')) c[--n] = 0;
+    if (lstrcmpiA(last, c)) { rex_strlcpy(last, c, MAX_PATH); rex_path_join(c, UNINST_LOG, lg, MAX_PATH); have = GetFileAttributesA(lg) == 0xFFFFFFFFUL ? 0 : (unsigned long)(pg_sum(c, 0) * 0.95); }
+    return need > have + need / 20 ? need - have : need / 20;
+}
 static void pg_roomline(void)
 {
     char d[MAX_PATH], a[24], b[24], s[120]; unsigned long f;
     GetWindowTextA(pg_dir, d, MAX_PATH);
-    f = pg_free(d); pg_kb(pg_need, a);
+    f = pg_free(d); pg_kb(pg_net(d, pg_need), a);
     if (f == 0xFFFFFFFFUL) lstrcpyA(b, "-"); else pg_kb(f, b);
     wsprintfA(s, "%s\n%s", a, b);
     SetWindowTextA(pg_room, s);
@@ -268,9 +281,9 @@ static int pg_second(char *instdir, const char *name, const char *group, unsigne
             rex_strlcpy(instdir, d, MAX_PATH);
             if (!pg_drive_ok(d)) { MessageBoxA(wiz.w, "Please give the folder with its drive, for example C:\\REXAPPS\\REX, on a disk that can be written.", REX_NAME " - Setup", MB_OK | MB_ICONEXCLAMATION); continue; }
             f = pg_free(d);
-            {   char lg[MAX_PATH]; rex_path_join(d, UNINST_LOG, lg, MAX_PATH);                        /* (over an installation: most of the room is there already) */
-                if (f < need && GetFileAttributesA(lg) == 0xFFFFFFFFUL) {
-                    pg_kb(need, a); pg_kb(f, b);
+            {   unsigned long net = pg_net(d, need);
+                if (f < net) {
+                    pg_kb(net, a); pg_kb(f, b);
                     wsprintfA(s, "The drive %c: has not enough free space: %s are needed, %s are free.\n\nChoose another drive.", d[0], a, b);
                     MessageBoxA(wiz.w, s, REX_NAME " - Setup", MB_OK | MB_ICONEXCLAMATION); continue;
                 } }

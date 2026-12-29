@@ -81,7 +81,32 @@ static int layout324(HANDLE h, BYTE *b, DWORD bps)
     }
     return k;
 }
+/* DISK_GET_DRIVE_LAYOUT, _PARTITION_INFO that the system answered: the numbers NT 3.1 leaves at 0.  A program finds the volume of a
+ * partition by them ("\\Device\\Harddisk1\\Partition2") and took the whole disk for each one (AOMEI Partition Assistant: no drive letters) */
+void rexsh_partnum(HANDLE h, DWORD code, void *out, DWORD got)
+{
+    PI324 *p = (PI324 *)((BYTE *)out + 8); int i, k, n = 0; DWORD e = GetLastError(), num, part; WCHAR nm[300];
+    if (LOBYTE(LOWORD(GetVersion())) >= 4) return;
+    if (code == O_LAYOUT) {
+        for (k = got >= 8 ? *(int *)out : 0, i = 0; i < k && 8 + 32 * (DWORD)(i + 1) <= got; i++) if (p[i].type && !container324(p[i].type)) { n++; if (!p[i].num) p[i].num = (DWORD)n; }
+    } else if (got >= 28 && !((PI324 *)out)->num && rexsh_devname(h, nm, &k, &num, &part) && part != 0xFFFFFFFFUL) ((PI324 *)out)->num = part;
+    SetLastError(e);
+}
 static int whole324(HANDLE h) { WCHAR n[300]; int k; DWORD num, part; return !rexsh_devname(h, n, &k, &num, &part) || k != 7 || !part || part == 0xFFFFFFFFUL; }        /* the handle of a whole disk (or of what has no partitions) */
+/* can the sector that ends at END be read from the disk? */
+static int read324(HANDLE h, LARGE_INTEGER at, BYTE *m, DWORD bps)
+{ DWORD got = 0; SetLastError(0); return (SetFilePointer(h, (LONG)at.LowPart, &at.HighPart, FILE_BEGIN) != 0xFFFFFFFFUL || !GetLastError()) && ReadFile(h, m, bps, &got, NULL) && got >= bps; }                 /* (that driver says 262144 for 512) */
+static int last324(HANDLE h, LONGLONG end, DWORD bps)
+{   /* through the handle itself, whose place stays (a tool's own driver has names nobody else knows: "\\\\.\\wowrt\\DR1\\DISK1"), else through another one */
+    WCHAR n[300]; int k, ok = 0; DWORD a, b, lo, e = GetLastError(); LONG hi = 0; HANDLE x; LARGE_INTEGER at; BYTE *m;
+    at.QuadPart = end - bps;
+    if (bps < 512 || bps > 65536 || at.QuadPart <= 0 || (m = (BYTE *)VirtualAlloc(NULL, bps, MEM_COMMIT, PAGE_READWRITE)) == NULL) return 0;
+    SetLastError(0); lo = SetFilePointer(h, 0, &hi, FILE_CURRENT);
+    if (lo != 0xFFFFFFFFUL || !GetLastError()) { ok = read324(h, at, m, bps); SetFilePointer(h, (LONG)lo, &hi, FILE_BEGIN); }
+    if (!ok && rexsh_devname(h, n, &k, &a, &b) && (x = rexsh_reopen(n, GENERIC_READ)) != NULL) { ok = read324(x, at, m, bps); CloseHandle(x); }
+    VirtualFree(m, 0, MEM_RELEASE); SetLastError(e);
+    return ok;
+}
 /* the geometry of the disk, and its size */
 static int size324(HANDLE h, GEO324 *g, LARGE_INTEGER *s)
 {
@@ -106,15 +131,46 @@ static int size324(HANDLE h, GEO324 *g, LARGE_INTEGER *s)
         }
     }
     b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, LAY324);
-    if (b) { k = layout324(w, b, 0); p = (PI324 *)(b + 8); for (i = 0; i < k; i++) if (p[i].type) { end = p[i].start.QuadPart + p[i].len.QuadPart; if (end > s->QuadPart && p[i].start.QuadPart < s->QuadPart) s->QuadPart = end; } HeapFree(GetProcessHeap(), 0, b); }
+    if (b) {
+        /* a partition that begins beyond the size known so far is one if its last sector can be read (or the entry is rubbish).  Without that
+         * the second partition of a disk of 1 GB lay "behind the end of the disk" (NT 3.1, AOMEI Partition Assistant) */
+        k = layout324(w, b, 0); p = (PI324 *)(b + 8);
+        for (i = 0; i < k; i++) if (p[i].type) { end = p[i].start.QuadPart + p[i].len.QuadPart; if (end > s->QuadPart && (p[i].start.QuadPart < s->QuadPart || (!container324(p[i].type) && last324(w, end, g->bps)))) s->QuadPart = end; }
+        HeapFree(GetProcessHeap(), 0, b);
+    }
     if (d) CloseHandle(d);
     return 1;
 }
+/* DISK_GET_DRIVE_GEOMETRY that the system answered: ATDISK of NT 3.x gives the BIOS's 1024 cylinders at most, later systems all
+ * cylinders of the disk, and programs work out its size from them (AOMEI Partition Assistant).  Not less than the partitions need */
+void rexsh_diskcyl(HANDLE h, void *geo)
+{
+    GEO324 *g = (GEO324 *)geo, x; LARGE_INTEGER s; LONGLONG c; DWORD e = GetLastError();
+    if (LOBYTE(LOWORD(GetVersion())) < 4 && g->type == 12 /* FixedMedia */ && g->cyl.QuadPart <= 1024 && g->cyl.QuadPart >= 1023 && g->heads && g->secs && g->bps && size324(h, &x, &s)) {
+        c = (LONGLONG)g->heads * g->secs * g->bps; c = (s.QuadPart + c - 1) / c; if (c > g->cyl.QuadPart) g->cyl.QuadPart = c;
+    }
+    SetLastError(e);
+}
 /* the partition behind a volume's handle */
+/* ... from the disk's own table, for a handle without the right to read: opening the volume again for that empties its cache on NT 3.1 */
+static int bydisk324(HANDLE h, PI324 *p)
+{
+    WCHAR n[300]; int k, i, c, ok = 0; DWORD num, part; char nm[32]; HANDLE d; BYTE *b; PI324 *q;
+    if (!rexsh_devname(h, n, &k, &num, &part) || k != 7 || !part || part == 0xFFFFFFFFUL) return 0;
+    wsprintfA(nm, "\\\\.\\PhysicalDrive%lu", num); d = CreateFileA(nm, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (d == INVALID_HANDLE_VALUE) return 0;
+    if ((b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, LAY324)) != NULL) {
+        c = layout324(d, b, 512); q = (PI324 *)(b + 8);
+        for (i = 0; i < c && !ok; i++) if (q[i].type && q[i].num == part) { *p = q[i]; ok = 1; }
+        HeapFree(GetProcessHeap(), 0, b);
+    }
+    CloseHandle(d);
+    return ok;
+}
 static int part324(HANDLE h, PI324 *p)
 {
     DWORD got = 0; WCHAR n[300]; int k; DWORD num, part;
     memset(p, 0, sizeof *p);
+    if ((DeviceIoControl)(h, O_PART, NULL, 0, p, sizeof *p, &got, NULL)) ; else if (GetLastError() == ERROR_ACCESS_DENIED && bydisk324(h, p)) return 1;
     if (!old324(h, O_PART, NULL, 0, p, sizeof *p, &got) || got < 28) return 0;
     if (!p->num && rexsh_devname(h, n, &k, &num, &part) && part != 0xFFFFFFFFUL) p->num = part;
     if (p->hidden == p->start.LowPart && !p->start.HighPart) p->hidden /= 512;
@@ -268,6 +324,11 @@ int rexsh_diskctl(HANDLE h, DWORD code, const void *in, DWORD inlen, void *outp,
         if (!size324(h, &g, &sz)) return 0;
         NEED324(32)
         memset(out, 0, 32); ((DWORD *)out)[0] = ((DWORD *)out)[1] = 32; ((DWORD *)out)[2] = g.bps; memcpy(out + 24, &sz, 8); sz.QuadPart /= g.bps; memcpy(out + 16, &sz, 8);
+        return 1;
+    case O_PART:                                                                    /* DISK_GET_PARTITION_INFO, the handle has no right to read */
+        if (GetLastError() != ERROR_ACCESS_DENIED || whole324(h) || !bydisk324(h, &p)) return 0;
+        NEED324(sizeof p)
+        memcpy(out, &p, sizeof p);
         return 1;
     case 0x00070048UL:                                                              /* DISK_GET_PARTITION_INFO_EX */
         if (whole324(h)) { memset(&p, 0, sizeof p); if (!size324(h, &g, &p.len)) return 0; }

@@ -67,6 +67,25 @@ static FARPROC shim_fn(const char *fn)
     if (!m) m = LoadLibraryA("REXSHIM.DLL");
     return m ? GetProcAddress(m, fn) : NULL;
 }
+/* a file of a program does not come in the place of Windows' own, nor is that deleted or moved away (REXSHIM, shimapi460.c, says
+ * whose it is; op 1 copy, 2 move, 3 delete).  Only where such files lie: REXSHIM is not loaded for the others.  0: go on; 1: done; -1: it failed */
+static int sysname(const char *p)
+{
+    char f[MAX_PATH], *q; int n, k = 0;
+    if (!p || !(n = (int)GetFullPathNameA(p, MAX_PATH, f, &q)) || n >= MAX_PATH) return 0;
+    for (q = f; *q; q++) if (*q == '\\') k++;
+    if (k == 1) return 1;                                                            /* the root of a drive */
+    { char w[MAX_PATH], c; n = (int)GetWindowsDirectoryA(w, MAX_PATH); if (n <= 0 || n >= MAX_PATH || lstrlenA(f) < n) return 0; c = f[n]; f[n] = 0; k = !lstrcmpiA(f, w); f[n] = c; return k && c == '\\'; }
+}
+int rexu_osfile(int op, const char *s, const char *d, DWORD fl)
+{
+    typedef int (WINAPI *P)(int, const char *, const char *, DWORD); P f;
+    if (!sysname(op == 1 ? d : s) && !(op == 2 && d && sysname(d))) return 0;
+    f = (P)shim_fn("RexOsFile");
+    return f ? f(op, s, d, fl) : 0;
+}
+/* y is gone to the program, though it is there */
+int rexu_osgone(const char *y) { return GetFileAttributesA(y) != 0xFFFFFFFFUL && rexu_osfile(4, y, NULL, 0); }
 #define p2a(w, a, n) (w2a(w, a, n), rexsep_one(a))          /* the name of a file */
 U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
         LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE tpl)
@@ -76,7 +95,7 @@ U HANDLE WINAPI rexu_CreateFileW(LPCWSTR fn, DWORD acc, DWORD sh,
      * which is what the system can do. */
     typedef HANDLE (WINAPI *P)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
     char a[MAX_PATH*2]; p2a(fn,a,sizeof a);
-    if ((a[0] == '\\' && a[1] == '\\' && (a[2] == '.' || a[2] == '?') && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS)) {   /* + device interfaces ("\\?\usbstor#disk..."), directories */
+    if ((a[0] == '\\' && a[1] == '\\' && (a[2] == '.' || a[2] == '?') && a[3] == '\\') || (fl & FILE_FLAG_BACKUP_SEMANTICS) || ((acc & (GENERIC_WRITE | GENERIC_ALL)) && fn && sysname(a))) {   /* + device interfaces ("\\?\usbstor#disk..."), directories */
         P f = (P)shim_fn("CreateFileA");
         if (f) {
             HANDLE d_ = f(a,acc,sh & ~4UL,sa,disp,fl,tpl);
@@ -112,13 +131,13 @@ U BOOL WINAPI rexu_SetFileAttributesW(LPCWSTR fn, DWORD at)
 { char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("SetFileAttributesW", SetFileAttributesA(a,at), a, NULL) }
 
 U BOOL WINAPI rexu_DeleteFileW(LPCWSTR fn)
-{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("DeleteFileW", DeleteFileA(a), a, NULL) }
+{ char a[MAX_PATH*2]; p2a(fn,a,sizeof a); if (rexu_osfile(3, a, NULL, 0) > 0) return TRUE; FT_BOOL("DeleteFileW", DeleteFileA(a), a, NULL) }
 
 U BOOL WINAPI rexu_MoveFileW(LPCWSTR a1, LPCWSTR a2)
-{ char x[MAX_PATH*2],y[MAX_PATH*2]; p2a(a1,x,sizeof x); p2a(a2,y,sizeof y); FT_BOOL("MoveFileW", MoveFileA(x,y), x, y) }
+{ char x[MAX_PATH*2],y[MAX_PATH*2]; p2a(a1,x,sizeof x); p2a(a2,y,sizeof y); { int o = rexu_osfile(2, x, y, 0); if (o) return o > 0; } FT_BOOL("MoveFileW", MoveFileA(x,y), x, y) }
 
 U BOOL WINAPI rexu_CopyFileW(LPCWSTR a1, LPCWSTR a2, BOOL noover)
-{ char x[MAX_PATH*2],y[MAX_PATH*2]; p2a(a1,x,sizeof x); p2a(a2,y,sizeof y); FT_BOOL("CopyFileW", CopyFileA(x,y,noover), x, y) }
+{ char x[MAX_PATH*2],y[MAX_PATH*2]; p2a(a1,x,sizeof x); p2a(a2,y,sizeof y); if (!noover || rexu_osgone(y)) { int o = rexu_osfile(1, x, y, 0); if (o) return o > 0; } FT_BOOL("CopyFileW", CopyFileA(x,y,noover), x, y) }
 
 U BOOL WINAPI rexu_CreateDirectoryW(LPCWSTR fn, LPSECURITY_ATTRIBUTES sa)
 { char a[MAX_PATH*2]; p2a(fn,a,sizeof a); FT_BOOL("CreateDirectoryW", CreateDirectoryA(a,sa), a, NULL) }

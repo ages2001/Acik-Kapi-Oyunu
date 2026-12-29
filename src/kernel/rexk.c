@@ -563,14 +563,18 @@ void __cdecl rk_lazy(void)
 
 NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 {
-    UNICODE_STRING dn, ln; PDEVICE_OBJECT dev; int i;
+    UNICODE_STRING dn, ln; PDEVICE_OBJECT dev; int i, n;
     (void)reg;
     rk_lazy();
     if (!g_ntos || !g_hal) return STATUS_UNSUCCESSFUL;
     nt_RtlInitUnicodeString(&dn, L"\\Device\\RexK");
     nt_RtlInitUnicodeString(&ln, L"\\DosDevices\\RexK");
     if (NT_SUCCESS(nt_IoCreateDevice(drv, 0, &dn, FILE_DEVICE_UNKNOWN, 0, FALSE, &dev))) nt_IoCreateSymbolicLink(&ln, &dn);
-    for (i = 0; i <= IRP_MJ_MAXIMUM_FUNCTION; i++) drv->MajorFunction[i] = rk_dispatch;
+    /* As many entries as this system's DRIVER_OBJECT has, by its own Size: 28 since Windows 2000, 22 on NT 3.1.  The header's 28 there wrote six
+     * addresses behind the object, over whatever lay next in the kernel's memory: STOP 1E or 0A at another time and place on every computer
+     * (found by ages2001 with WINVBE 1.3 and 1.4 on NT 3.1, 256 MB). */
+    n = ((int)*(PUSHORT)((PUCHAR)drv + 2) - (int)((PUCHAR)&drv->MajorFunction[0] - (PUCHAR)drv)) / (int)sizeof(drv->MajorFunction[0]);
+    for (i = 0; i <= IRP_MJ_MAXIMUM_FUNCTION && i < n; i++) drv->MajorFunction[i] = rk_dispatch;
     /* no DriverUnload: drivers bound to REXK may still run */
     return STATUS_SUCCESS;
 }

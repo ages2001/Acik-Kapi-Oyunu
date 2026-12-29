@@ -590,7 +590,8 @@ static int rexh_utf8(const char *fn)
 {
     if (IsValidCodePage(65001)) return 0;
     return !rexl_ncmp(fn, "IsValidCodePage") || !rexl_ncmp(fn, "GetCPInfo") ||
-           !rexl_ncmp(fn, "GetCPInfoExA") || !rexl_ncmp(fn, "GetCPInfoExW");
+           !rexl_ncmp(fn, "GetCPInfoExA") || !rexl_ncmp(fn, "GetCPInfoExW") ||
+           (!(GetVersion() & 0x80000000UL) && (!rexl_ncmp(fn, "SetConsoleOutputCP") || !rexl_ncmp(fn, "GetConsoleOutputCP") || !rexl_ncmp(fn, "WriteConsoleA")));      /* shimapi513.c */
 }
 /* LOCALE_INVARIANT refused by the system (before 2000/XP): REXSHIM's
  * CompareString, LCMapString, GetLocaleInfo and GetStringTypeEx map it
@@ -761,7 +762,7 @@ static int rexh_path31(const char *fn)
         "sndPlaySoundW", "sndPlaySoundA", "PlaySoundW", "PlaySoundA", "mmioOpenW", "mmioOpenA",
         "mciSendStringW", "mciSendStringA", "mciSendCommandW", "mciSendCommandA",
         "VerInstallFileW", "VerInstallFileA", "VerFindFileW", "VerFindFileA", "RegLoadKeyW", "RegLoadKeyA", "RegSaveKeyW", "RegSaveKeyA",   /* shimapi408.c */
-        "LZOpenFileW", "LZOpenFileA", NULL                                                                                              /* shimapi113.c */
+        "LZOpenFileW", "LZOpenFileA", "LZClose", NULL                                                                                              /* shimapi113.c */
     };
     DWORD v = GetVersion(); int i;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;

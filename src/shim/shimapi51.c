@@ -702,7 +702,7 @@ static void back51(HWND was)         /* it comes to the front by itself, sometim
 static void prep51(const WCHAR *path)
 {
     char ldr[MAX_PATH], f[MAX_PATH], cmd[2 * MAX_PATH + 16], win[MAX_PATH];
-    STARTUPINFOA si; PROCESS_INFORMATION pi; int n; DWORD e = GetLastError();
+    STARTUPINFOA si; PROCESS_INFORMATION pi; int n, hm; DWORD e = GetLastError();
     if (!path || !GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     if (!WideCharToMultiByte(CP_ACP, 0, path, -1, f, MAX_PATH, NULL, NULL)) return;
     n = lstrlenA(f);
@@ -715,13 +715,67 @@ static void prep51(const WCHAR *path)
     }
     wsprintfA(cmd, "\"%s\" /PREP \"%s\"", ldr, f);
     memset(&si, 0, sizeof si); si.cb = sizeof si;
+    /* the program is for itself: not this set-up's Windows Installer (rexcore.c run_ldr says so for what is loaded here) */
+    hm = GetEnvironmentVariableA("REX_MSI", win, 8) > 0; if (hm) SetEnvironmentVariableA("REX_MSI", NULL);
     if (CreateProcessA(ldr, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, INFINITE);         /* (as long as it takes, see rexcore.c run_ldr) */
+        /* as long as it takes (rexcore.c run_ldr); this thread's windows are painted meanwhile, nothing else is fetched: the page of
+         * Node.js 22's set-up stood there empty for the minutes node.exe took */
+        while (MsgWaitForMultipleObjects(1, &pi.hProcess, FALSE, INFINITE, QS_PAINT) == WAIT_OBJECT_0 + 1) {
+            MSG m; int k;
+            for (k = 0; k < 64 && PeekMessageA(&m, NULL, WM_PAINT, WM_PAINT, PM_REMOVE); k++) DispatchMessageA(&m);
+        }
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
+    if (hm) SetEnvironmentVariableA("REX_MSI", "1");
     rexsh_trace("shell link: target prepared", f, 0, 0);
     SetLastError(e);
 }
+/* Windows NT 4.0 and later have shell links of their own, and the program a set-up made one for was not prepared: started from its
+ * icon it is not REXLDR's.  (Measured on Windows 2000 SP4: Office 2007 "has been successfully installed", then Word's icon gave
+ * "The procedure entry point TzSpecificLocalTimeToSystemTime could not be located".)  The system's object goes on doing the work; its
+ * IPersistFile::Save, in this process alone, is followed by a look at the link's target.  A target that is not there yet (a set-up
+ * that makes its links first) waits for the next link.  Only in programs of RetroExtender's: Explorer saves links too. */
+typedef HRESULT (WINAPI *WSAVE51)(void *, LPCOLESTR, BOOL); static WSAVE51 g_wsave51; static void **g_wsavevt51;
+static WCHAR *g_wlate51[32]; static int g_nwlate51;
+static void wlater51(const WCHAR *w)                  /* NULL: those that waited */
+{
+    int i; WCHAR *p;
+    if (w) {
+        for (i = 0; i < g_nwlate51; i++) if (!lstrcmpiW(g_wlate51[i], w)) return;
+        if (g_nwlate51 < 32 && (p = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (DWORD)(lstrlenW(w) + 1) * sizeof(WCHAR))) != NULL) { lstrcpyW(p, w); g_wlate51[g_nwlate51++] = p; }
+        return;
+    }
+    for (i = 0; i < g_nwlate51; i++) if (GetFileAttributesW(g_wlate51[i]) != 0xFFFFFFFFUL) { p = g_wlate51[i]; g_wlate51[i--] = g_wlate51[--g_nwlate51]; prep51(p); HeapFree(GetProcessHeap(), 0, p); }
+}
+static HRESULT WINAPI wsave51(void *t, LPCOLESTR file, BOOL keep)
+{
+    static const GUID linkw = { 0x000214F9, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *l = NULL; WCHAR w[MAX_PATH]; int n;
+    HRESULT hr = g_wsave51(t, file, keep);
+    if (hr < 0) return hr;
+    if (((HRESULT (WINAPI *)(void *, const GUID *, void **))(*(void ***)t)[0])(t, &linkw, &l) >= 0 && l) {
+        w[0] = 0;
+        if (((HRESULT (WINAPI *)(void *, LPWSTR, int, void *, DWORD))(*(void ***)l)[3])(l, w, MAX_PATH, NULL, 0) == 0 && (n = lstrlenW(w)) > 4 && !lstrcmpiW(w + n - 4, L".exe")) {
+            if (GetFileAttributesW(w) != 0xFFFFFFFFUL) prep51(w); else wlater51(w);
+        }
+        ((ULONG (WINAPI *)(void *))(*(void ***)l)[2])(l);
+    }
+    wlater51(NULL);
+    return hr;
+}
+void rexsh_link_watch(const GUID *clsid, void *obj)     /* a shell link of the system's, just made (shimapi11.c, rexcore.c) */
+{
+    static const GUID pfile = { 0x0000010B, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; static int mine = -1; void *p = NULL; void **vt; DWORD v = GetVersion(), o;
+    if (!obj || !clsid || memcmp(clsid, &clsid51_link, sizeof(GUID)) || (v & 0x80000000UL) || LOBYTE(LOWORD(v)) < 4) return;
+    if (mine < 0) { char a[8]; mine = GetEnvironmentVariableA("REX_LDR", a, sizeof a) > 0 && GetEnvironmentVariableA("REX_HOST", a, sizeof a) == 0; }
+    if (!mine || ((HRESULT (WINAPI *)(void *, const GUID *, void **))(*(void ***)obj)[0])(obj, &pfile, &p) < 0 || !p) return;
+    vt = *(void ***)p;
+    if (!g_wsavevt51 && vt[6] != (void *)wsave51 && VirtualProtect(&vt[6], sizeof(void *), PAGE_READWRITE, &o)) {
+        g_wsave51 = (WSAVE51)vt[6]; g_wsavevt51 = vt; vt[6] = (void *)wsave51; VirtualProtect(&vt[6], sizeof(void *), o, &o);
+        rexsh_trace("the targets of shell links saved here are prepared", NULL, 0, 0);
+    }
+    ((ULONG (WINAPI *)(void *))(*(void ***)p)[2])(p);
+}
+REXAPI void WINAPI rex_RexLinkWatch(const GUID *clsid, void *obj) { rexsh_link_watch(clsid, obj); }
 /* A link file of those folders deleted (a setup program taking a component
  * away deletes its .lnk): its Program Manager item goes too.  Measured: ImDisk
  * Toolkit's setup removed MountImg.exe and "Mount Image File.lnk", the item

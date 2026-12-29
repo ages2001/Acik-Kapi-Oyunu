@@ -284,6 +284,7 @@ HRESULT wo_qi(WO *o, const GUID *iid, void **out)
     *out = NULL;
     if (EQ(iid, &I_UNK) || EQ(iid, &I_INSP) || EQ(iid, &I_AGILE)) { if ((*out = wo_def(o)) == NULL) return E_OUTOFMEMORY; wo_ref(o); return S_OK; }
     if (EQ(iid, &I_OWN)) { *out = o; wo_ref(o); return S_OK; }
+    if (o->fac && EQ(iid, &I_ACTFAC)) return wrt_factory(o->c, out);          /* asked by one of its statics: the same object to a program */
     if (EQ(iid, &I_WEAKSRC) && !o->fac) {
         WP *p = wrt_prop(o, "*weak"); WKS *s;
         if (!p) { WKS n; n.v = V_WKS; n.o = o; wrt_put(o, "*weak", 'v', &n, sizeof n); p = wrt_prop(o, "*weak"); if (!p) return E_OUTOFMEMORY; }
@@ -382,7 +383,7 @@ typedef struct { void *const *v; WO *o; } AFA;
 static HRESULT WINAPI af_qi(AFA *t, const GUID *r, void **o)
 {
     if (!o) return E_POINTER;
-    if (EQ(r, &I_UNK) || EQ(r, &I_INSP) || EQ(r, &I_AGILE) || EQ(r, &I_ACTFAC)) { *o = t; return S_OK; }
+    if (EQ(r, &I_ACTFAC) || EQ(r, &I_INSP)) { *o = t; return S_OK; }
     return wo_qi(t->o, r, o);
 }
 static ULONG WINAPI af_ref(AFA *t) { (void)t; return 2; }     /* there is one for each class, as long as the program runs */
@@ -458,6 +459,7 @@ void wrt_fire(WO *o, const char *ev, void *sender, void *args)
     for (;;) {
         wrt_lock(); e = next_of(o, ev, h, at, upto); u = NULL; if (e) { at = e->id; u = e->h; ADDREF(u); } wrt_unlock();
         if (!u) break;
+        if (wrt_tracing && strncmp(ev, "Layout", 6) && !strstr(ev, "Pointer")) wrt_log("event %s of %s", ev, o->c ? NM(o->c->name) : "?");
         hr = ((HRESULT (WINAPI *)(void *, void *, void *))VT(u)[3])(u, sender, args);
         if (FAILED(hr) && wrt_tracing) wrt_log("the handler of %s answered %08lX", ev, hr);
         RELEASE(u);

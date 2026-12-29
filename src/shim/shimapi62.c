@@ -311,6 +311,7 @@ REXAPI BOOL WINAPI rex_RexAttrAfter(void *state, BOOL ok, LPPROCESS_INFORMATION 
 }
 
 /* ---- CreateProcessAsUserW -------------------------------------------------- */
+void *WINAPI rex_RexLineBefore(LPCWSTR cmd); void WINAPI rex_RexLineAfter(void *st, BOOL ok, HANDLE child);
 typedef BOOL (WINAPI *CPU62)(HANDLE, LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
 typedef BOOL (WINAPI *CPW62)(LPCWSTR, LPWSTR, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION);
 REXAPI BOOL WINAPI rex_CreateProcessAsUserW(HANDLE tok, LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta, BOOL inh,
@@ -334,6 +335,7 @@ REXAPI BOOL WINAPI rex_CreateProcessAsUserW(HANDLE tok, LPCWSTR app, LPWSTR cmd,
         memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain; si = &plain;
         how = (fl & ~EXT62) | (st ? CREATE_SUSPENDED : 0);
     }
-    ok = u ? u(tok, app, cmd, pa, ta, inh, how, env, dir, si, pi) : w(app, cmd, pa, ta, inh, how, env, dir, si, pi);
+    if (u) { void *ln = rex_RexLineBefore(cmd); ok = u(tok, app, cmd, pa, ta, inh, how, env, dir, si, pi); if (ln) rex_RexLineAfter(ln, ok && pi, pi ? pi->hProcess : NULL); }        /* shimapi461.c */
+    else ok = w(app, cmd, pa, ta, inh, how, env, dir, si, pi);
     return st ? rex_RexAttrAfter(st, ok, pi, fl, NULL) : ok;
 }

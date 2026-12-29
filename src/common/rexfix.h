@@ -35,14 +35,19 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
     { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */
+    { "NtQueryObject", FX_NT31 | FX_NT35 },                                          /* the name of a volume opened without rights: STOP 0x24 (shimapi492.c) */
+    { "FlushFileBuffers", FX_NT31 },                                                /* a volume opened to ask something (shimapi492.c) */
     { "GlobalMemoryStatus", FX_NT31 },                                              /* (dwMemoryLoad is 0 there: shimapi10.c) */
     { "WaitForMultipleObjects", FX_OLDNT }, { "MsgWaitForMultipleObjects", FX_OLDNT },      /* (NT 3.1 and 4.0 measured with WAITALL: RXCMD lost the exit code of every pipe) */
+    /* what the composition of the desktop does since Windows 8: the title bar inside a program's window (shimapi429.c) */
+    { "EndPaint", FX_ALLNT | FX_9X }, { "OpenThemeData", FX_XP }, { "CloseThemeData", FX_XP }, { "GetThemeSysFont", FX_XP },
     /* Windows Installer 3.0's; what is there before Windows 2000 (2.0, or RetroExtender's MSI.DLL) has
      * no such function or a name without code (shimapi172.c) */
     { "MsiExtractPatchXMLDataW", FX_PRE2K }, { "MsiExtractPatchXMLDataA", FX_PRE2K },
     { "MsiGetPatchFileListW", FX_PRE2K }, { "MsiGetPatchFileListA", FX_PRE2K },
     /* "\\??\\" names, options of later file systems, pipes without a name (shimapi206.c) */
     { "NtOpenSymbolicLinkObject", FX_OLDNT }, { "NtQuerySymbolicLinkObject", FX_OLDNT }, { "ZwOpenSymbolicLinkObject", FX_OLDNT }, { "ZwQuerySymbolicLinkObject", FX_OLDNT },      /* \\Device\\Harddisk0\\Partition0 is no link (shimapi206.c) */
+    { "NtOpenDirectoryObject", FX_OLDNT }, { "ZwOpenDirectoryObject", FX_OLDNT },              /* "\\??" and "\\GLOBAL??" are \\DosDevices there */
     { "NtCreateFile", FX_ALLNT }, { "NtOpenFile", FX_ALLNT }, { "NtCreateNamedPipeFile", FX_ALLNT },
     { "RtlNtStatusToDosError", FX_ALLNT },                    /* a Windows error kept as a status (shimapi11.c) */
     { "NtQueryAttributesFile", FX_NT3 }, { "NtQueryFullAttributesFile", FX_NT3 }, { "NtDeleteFile", FX_NT3 },
@@ -114,13 +119,21 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* "Program Files (x86)" of a 32-bit system (shimapi387.c) */
     { "SHGetFolderPathW", FX_W2K | FX_XP }, { "SHGetFolderPathA", FX_W2K | FX_XP }, { "SHGetSpecialFolderPathW", FX_NT4 | FX_W2K | FX_XP }, { "SHGetSpecialFolderPathA", FX_9X | FX_NT4 | FX_W2K | FX_XP } /* (the shells of 9x and NT 4.0 do not know Local Application Data, Program Files, ...) */,
     /* access lists with an integrity level (shimapi38.c) */
+    /* a program's files do not come in the place of Windows' own drivers (shimapi460.c); Windows 2000 and XP put theirs back after some seconds, here they are not touched at all */
+#define FX_SFP (FX_W2K | FX_XP)
+    { "CopyFileW", FX_SFP }, { "CopyFileA", FX_SFP }, { "MoveFileW", FX_SFP }, { "MoveFileA", FX_SFP }, { "MoveFileExW", FX_SFP }, { "MoveFileExA", FX_SFP }, { "MoveFileWithProgressW", FX_SFP }, { "MoveFileWithProgressA", FX_SFP },
+    { "DeleteFileW", FX_SFP }, { "DeleteFileA", FX_SFP }, { "CloseHandle", FX_SFP }, { "ReplaceFileW", FX_SFP }, { "ReplaceFileA", FX_SFP },
+    { "CopyFileExW", FX_NT4 | FX_SFP }, { "CopyFileExA", FX_NT4 | FX_SFP }, { "RegSetValueExW", FX_NT4 | FX_SFP }, { "RegSetValueExA", FX_NT4 | FX_SFP }, { "VerInstallFileA", FX_9X | FX_ALLNT }, { "VerInstallFileW", FX_ALLNT },
+    { "LZOpenFileA", FX_9X | FX_ALLNT }, { "LZOpenFileW", FX_ALLNT }, { "LZClose", FX_9X | FX_ALLNT },
+    { "SetupDefaultQueueCallback", FX_9X | FX_NT4 | FX_SFP }, { "SetupDefaultQueueCallbackA", FX_9X | FX_NT4 | FX_SFP }, { "SetupDefaultQueueCallbackW", FX_9X | FX_NT4 | FX_SFP },
     /* junctions on NT 4.0 (shimjunc.c): names below one; opening and searching (above, shimapi11.c) and DeviceIoControl are REXSHIM's already */
     { "GetFileAttributesW", FX_NT4 }, { "GetFileAttributesA", FX_NT4 }, { "SetFileAttributesW", FX_NT4 }, { "SetFileAttributesA", FX_NT4 }, { "CreateDirectoryW", FX_NT4 }, { "CreateDirectoryA", FX_NT4 },
     /* "C:\\\\name", two separators in a row: a server's name to Windows 9x (shimapi451.c; REXUNI for the *W functions) */
     { "CreateFileA", FX_9X }, { "GetFileAttributesA", FX_9X }, { "SetFileAttributesA", FX_9X }, { "FindFirstFileA", FX_9X }, { "DeleteFileA", FX_9X }, { "CreateDirectoryA", FX_9X }, { "RemoveDirectoryA", FX_9X },
     { "SetCurrentDirectoryA", FX_9X }, { "GetTempFileNameA", FX_9X }, { "GetShortPathNameA", FX_9X }, { "CopyFileA", FX_9X }, { "MoveFileA", FX_9X }, { "GetFullPathNameA", FX_9X },
-    { "RemoveDirectoryW", FX_NT4 }, { "RemoveDirectoryA", FX_NT4 }, { "DeleteFileW", FX_NT4 }, { "DeleteFileA", FX_NT4 }, { "MoveFileW", FX_NT4 }, { "MoveFileA", FX_NT4 },
-    { "MoveFileExW", FX_NT4 }, { "MoveFileExA", FX_NT4 | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 }, { "CopyFileA", FX_NT4 }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
+    /* what was kept of a prepared file goes, moves and is copied with it, everywhere (shimapi167.c) */
+    { "RemoveDirectoryW", FX_NT4 | FX_W2K | FX_XP }, { "RemoveDirectoryA", FX_NT4 | FX_W2K | FX_XP }, { "DeleteFileW", FX_NT4 | FX_W2K | FX_XP }, { "DeleteFileA", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileW", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileA", FX_NT4 | FX_W2K | FX_XP },
+    { "MoveFileExW", FX_NT4 | FX_W2K | FX_XP }, { "MoveFileExA", FX_NT4 | FX_W2K | FX_XP | FX_9X } /* (9x: no more than a name) */, { "CopyFileW", FX_NT4 | FX_W2K | FX_XP }, { "CopyFileA", FX_NT4 | FX_W2K | FX_XP }, { "SetCurrentDirectoryW", FX_NT4 }, { "SetCurrentDirectoryA", FX_NT4 },
     { "VirtualQuery", FX_9X }, { "VirtualQueryEx", FX_9X },                /* a module's memory is MEM_IMAGE (shimapi391.c) */
     { "CreateDIBSection", FX_9X },                                         /* new sections up to some 10 KB hold what lay there before (shimapi17.c) */
     { "GetRandomRgn", FX_9X },                                             /* the paint region counted from the corner of the DC (shimapi391.c) */
@@ -155,6 +168,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "MsgWaitForMultipleObjectsEx", FX_NT4 },
     /* index 0 is a system DLL's, and programs write to it by mistake (shimapi300.c) */
     { "TlsAlloc", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsSetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
+    { "TlsGetValue", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP }, { "TlsFree", FX_NT35 | FX_NT351 | FX_NT4 | FX_W2K | FX_XP },
     /* answers a program does not want (NULL) are written all the same (shimapi26.c; NT 3.x: rexh_devpath) */
     /* NT 4.0 has no names for device interfaces ("\\?\usbstor#disk...") and volumes ("\\?\Volume{...}\") either (shimapi26.c) */
     { "CloseHandle", FX_NT4 } /* (what REXSHIM knows of a handle goes with it, its number comes again) */, { "CreateFileA", FX_NT4 }, { "CreateFileW", FX_NT4 }, { "GetVolumeInformationA", FX_NT4 }, { "GetVolumeInformationW", FX_NT4 }, { "GetDriveTypeA", FX_NT4 }, { "GetDriveTypeW", FX_NT4 },
@@ -168,6 +182,7 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     { "NtOpenProcessToken", FX_OLDNT }, { "NtOpenThreadToken", FX_OLDNT }, { "DuplicateTokenEx", FX_OLDNT },
     /* AreFileApisANSI wants to know (shimapi234.c) */
     { "SetFileApisToOEM", FX_NT31 },
+    { "NtAllocateVirtualMemory", FX_NT31 | FX_NT35 },                /* pages committed a second time (shimapi244.c) */
     /* IMAGEHLP of Windows NT 3.51: these have no process handle yet (compared as REX_ARGS below) */
     { "SymEnumerateModules", FX_NT351 }, { "SymEnumerateSymbols", FX_NT351 }, { "SymGetSearchPath", FX_NT351 }, { "SymGetSymFromAddr", FX_NT351 },
     { "SymGetSymFromName", FX_NT351 }, { "SymLoadModule", FX_NT351 }, { "SymUnDName", FX_NT351 },

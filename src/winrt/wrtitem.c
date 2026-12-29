@@ -365,6 +365,11 @@ void dlg_end(WO *d, int result)                              /* 0 none, 1 the fi
     if (wrt_has(d, "Closed") && (a = xa_args(WUC "ContentDialogClosedEventArgs", NULL)) != NULL) { wrt_put_i(a, "Result", result); wrt_fire(d, "Closed", d->outer ? (void *)d->outer : wo_def(d), wo_def(a)); wo_rel(a); }
     wo_rel(p); wo_rel(d);
 }
+void dlg_look(XE *e)                                         /* which of its buttons there are, and which is the first choice */
+{
+    static const char *const V[] = { "NoneVisible", "PrimaryVisible", "SecondaryVisible", "PrimaryAndSecondaryVisible", "CloseVisible", "PrimaryAndCloseVisible", "SecondaryAndCloseVisible", "AllVisible" }, *const D[] = { "NoDefaultButton", "PrimaryAsDefaultButton", "SecondaryAsDefaultButton", "CloseAsDefaultButton" }, *const T[] = { "PrimaryButtonText", "SecondaryButtonText", "CloseButtonText" };
+    int i, n = 0; UINT L; for (i = 0; i < 3; i++) { HS s = wrt_get_s(e->o, T[i]); if (s && (hs_raw(s, &L), L)) n |= 1 << i; } xt_goto_a(e, V[n]); i = xe_i(e, "DefaultButton", 0); xt_goto_a(e, D[i & 3]); xt_goto_a(e, xe_b(e, "FullSizeDesired", 0) ? "FullDialogSizing" : "DefaultDialogSizing"); xt_goto_a(e, "DialogShowing");
+}
 int dlg_click(XE *b)                                         /* one of a dialog's buttons; 1: it was one */
 {
     XE *q; HS n = wrt_get_s(b->o, "Name"); int which = hs_isa(n, "PrimaryButton") ? 1 : hs_isa(n, "SecondaryButton") ? 2 : hs_isa(n, "CloseButton") ? 3 : 0; WO *d, *a; void *c, *p; static const char *const E[] = { "PrimaryButtonClick", "SecondaryButtonClick", "CloseButtonClick" }, *const C[] = { "PrimaryButtonCommand", "SecondaryButtonCommand", "CloseButtonCommand" }; char k[60]; int no = 0; if (!which) return 0;

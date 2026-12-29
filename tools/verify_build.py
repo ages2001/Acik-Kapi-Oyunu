@@ -129,11 +129,11 @@ else:
 #    REX provides) or are built for the newer tiers only.
 import glob
 NEEDS_REX = {"SHICO.exe", "DBLSEP.exe", "ALPHACUT.exe", "DBCPTEST.exe", "MIXTEST.exe", "VERTEST.exe", "GRTEST.exe", "WMTEST.exe", "VFWTEST.exe", "REXSYNCT.exe", "LVTEST.exe", "TVTEST.exe", "DDTEST.exe", "CBXTEST.exe", "DRVTEST.exe", "TABTEST.exe", "IMGTEST.exe", "TBTEST.exe", "GPTEST.exe",
-             "WS2TEST.exe", "V6TEST.exe", "NCTEST.exe", "AFDTEST.exe", "DHTEST.exe", "POLLT.exe", "GLTEST.exe", "GLCMP.exe",
+             "WS2TEST.exe", "KEEPAL.exe", "HOSTGD.exe", "V6TEST.exe", "NCTEST.exe", "AFDTEST.exe", "DHTEST.exe", "POLLT.exe", "GLTEST.exe", "GLCMP.exe",
              "PALTEST.exe", "GDXTEST.exe",      # DIB sections: REX's, or those of NT 3.5 and later
              "ALFTST.exe", "DIBZERO.exe", "GLYMASK.exe", "RODATA.exe", "EDGETST.exe", "ICNTEST.exe", "MSGWFIND.exe", "TLSTR.exe", "WATAPC.exe", "WATPORT.exe", "ZEROREAD.exe",      # sections, waits and sockets: through REX, or on newer systems
              "PMLONG.exe",      # shortcuts: OLE32
-             "ILGROW.exe",      # image lists out of DIB sections
+             "ILGROW.exe", "ILSTR.exe",      # image lists out of DIB sections
              "SCRTST.exe",      # script engines: OLE32, Windows NT 3.5 and later or REX's
              "UNITEST.exe"}      # the UNICODE layer: menu item functions of Windows 98 and later
 probes = sorted(glob.glob("build/obj/test/*.exe"))

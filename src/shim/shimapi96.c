@@ -125,12 +125,39 @@ static HANDLE named96(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, 
     }
     return h;
 }
+/* Sections whose pages may be executed came with Windows XP SP2.  Before, CreateFileMapping refuses the PAGE_EXECUTE_ values with
+ * error 87 and OpenFileMapping the right FILE_MAP_EXECUTE with error 5, while VirtualProtect makes the pages of any view
+ * executable and MapViewOfFile takes no notice of the right (measured on NT 3.51; PHP 8's opcache asks so, and its web server
+ * ended with "Unable to create file mapping").  What was refused is asked for once more without them. */
+static DWORD noexec96(DWORD prot)
+{
+    DWORD e = GetLastError(), p = prot & 0xF0;
+    if (e != ERROR_INVALID_PARAMETER || (p != 0x20 && p != 0x40 && p != 0x80)) return 0;       /* (PAGE_EXECUTE alone is no section's anywhere) */
+    return (prot & ~0xFFUL) | p >> 4;
+}
 REXAPI HANDLE WINAPI rex_CreateFileMappingA(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCSTR n)
-{ return !n && listed96(sa) ? named96(f, sa, prot, hi, lo) : CreateFileMappingA(f, sa, prot, hi, lo, rexsh_objname_a(n)); }
+{
+    HANDLE h; DWORD p;
+    if (!n && listed96(sa)) return named96(f, sa, prot, hi, lo);
+    n = rexsh_objname_a(n); h = CreateFileMappingA(f, sa, prot, hi, lo, n);
+    return !h && (p = noexec96(prot)) != 0 ? CreateFileMappingA(f, sa, p, hi, lo, n) : h;
+}
 REXAPI HANDLE WINAPI rex_CreateFileMappingW(HANDLE f, LPSECURITY_ATTRIBUTES sa, DWORD prot, DWORD hi, DWORD lo, LPCWSTR n)
-{ return !n && listed96(sa) ? named96(f, sa, prot, hi, lo) : CreateFileMappingW(f, sa, prot, hi, lo, rexsh_objname_w(n)); }
-REXAPI HANDLE WINAPI rex_OpenFileMappingA(DWORD acc, BOOL inh, LPCSTR n) { return OpenFileMappingA(acc, inh, rexsh_objname_a(n)); }
-REXAPI HANDLE WINAPI rex_OpenFileMappingW(DWORD acc, BOOL inh, LPCWSTR n) { return OpenFileMappingW(acc, inh, rexsh_objname_w(n)); }
+{
+    HANDLE h; DWORD p;
+    if (!n && listed96(sa)) return named96(f, sa, prot, hi, lo);
+    n = rexsh_objname_w(n); h = CreateFileMappingW(f, sa, prot, hi, lo, n);
+    return !h && (p = noexec96(prot)) != 0 ? CreateFileMappingW(f, sa, p, hi, lo, n) : h;
+}
+static DWORD noexmap96(DWORD acc)
+{
+    if (!(acc & 0x20) || GetLastError() != ERROR_ACCESS_DENIED) return 0;
+    acc &= ~0x20UL; return acc ? acc : FILE_MAP_READ;
+}
+REXAPI HANDLE WINAPI rex_OpenFileMappingA(DWORD acc, BOOL inh, LPCSTR n)
+{ HANDLE h; n = rexsh_objname_a(n); h = OpenFileMappingA(acc, inh, n); return !h && (acc = noexmap96(acc)) != 0 ? OpenFileMappingA(acc, inh, n) : h; }
+REXAPI HANDLE WINAPI rex_OpenFileMappingW(DWORD acc, BOOL inh, LPCWSTR n)
+{ HANDLE h; n = rexsh_objname_w(n); h = OpenFileMappingW(acc, inh, n); return !h && (acc = noexmap96(acc)) != 0 ? OpenFileMappingW(acc, inh, n) : h; }
 
 /* RexWantsOverride (shimapi17.c): the system has these, REXSHIM's go first */
 int rexsh_objns_override(const char *name)

@@ -66,7 +66,7 @@ class X:
         elif t in (6, 9, 746, 745):
             r += ' x:Load ' + s.st()
             if t in (6, 9): r += ' ' + ' '.join('%s=%s' % (s.pn(), s.con()) for _ in range(s.u7()))
-            if t == 9: s.u7()
+            if t == 9: r += " realize=%d" % s.u7()
         else:
             l = lambda f: [f() for _ in range(s.u7())]; l(s.u7)
             r += ' states ' + ' '.join(l(lambda: (s.st(), s.u7(), s.u7(), l(s.u7), l(lambda: l(s.u7)), l(s.u7), l(s.u7), s.u7())[0])) + ' groups ' + ' '.join(l(lambda: (s.st(), s.u7(), s.u7())[0]))

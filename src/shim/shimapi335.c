@@ -80,7 +80,7 @@ REXAPI void WINAPI rex_CachedGetUserFromSid(PSID sid, PWCHAR out, PULONG cch)
     for (i = 0; i < (n < 16 ? n : 16); i++) if (len <= 68 && EqualSid(sid, c[i].sid)) { lstrcpyW(nm, c[i].name); break; }
     if (i == (n < 16 ? n : 16)) {
         nm[0] = 0; if (!LookupAccountSidW(NULL, sid, nm, &a, dom, &b, &use)) { nm[0] = '?'; nm[1] = 0; }
-        if (len <= 68 && lstrlenW(nm) < 40 && (k = (int)InterlockedIncrement(&n) - 1) < 16) { lstrcpyW(c[k].name, nm); CopySid(68, c[k].sid, sid); }
+        if (len <= 68 && lstrlenW(nm) < 40 && (k = (int)rexl_add(&n, 1) - 1) < 16) { lstrcpyW(c[k].name, nm); CopySid(68, c[k].sid, sid); }
     }
     k = lstrlenW(nm); if (k >= (int)*cch) k = (int)*cch - 1;
     memcpy(out, nm, (size_t)k * sizeof(WCHAR)); out[k] = 0; *cch = (ULONG)k;

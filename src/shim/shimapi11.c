@@ -485,8 +485,11 @@ REXAPI BOOL WINAPI rex_SetFileCompletionNotificationModes(HANDLE h, UCHAR m)
     typedef BOOL (WINAPI *P)(HANDLE, UCHAR); P f = (P)host11("KERNEL32.DLL", "SetFileCompletionNotificationModes"); int i, at = -1; DWORD t;
     if (f) return f(h, m);
     if (m & ~3) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    SetLastError(0); t = GetFileType(h);
-    if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    /* a socket of REX's own (no TCP/IP) is no file for the system: GetFileType said "unknown", and libuv could not listen (Node.js 22: EBADF) */
+    if (!(host11("NTDLL.DLL", "NtSetIoCompletion") && rexsh_sock_is(h, &i))) {
+        SetLastError(0); t = GetFileType(h);
+        if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    }
     /* 2 alone asks that a finished operation does not signal the file itself.  Nobody who asks for that waits on the file, and there is
      * nothing else to be seen of it (wepoll in Java's NIO.DLL asks so for its \Device\Afd and has no second way when the answer is no) */
     if (m == 2 && host11("NTDLL.DLL", "NtSetIoCompletion")) return TRUE;
@@ -556,7 +559,9 @@ static HANDLE sysport11(HANDLE file, HANDLE port, ULONG_PTR key, DWORD conc)    
     punlock11();
     if (i < RX_ASSOC_MAX) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (!port && (port = made = f(INVALID_HANDLE_VALUE, NULL, 0, conc)) == NULL) return NULL;
-    if (!ours) f(file, port, key, conc);                                              /* ReadFile and WriteFile on the system's socket report by themselves */
+    /* The system's own socket is not given to the port as well: from then on WSOCK32's window messages for it no longer say that data
+     * or a connection is there, and those are what the operations wait for (measured on NT 3.51 with TCP/IP: WS2TEST stopped at the
+     * first receive, Node.js at its first connection). */
     plock11();
     for (i = 0; i < RX_ASSOC_MAX && g_assoc[i].port; i++) ;
     if (i < RX_ASSOC_MAX) { g_assoc[i].h = file; g_assoc[i].port = (RX_PORT *)port; g_assoc[i].key = key; InterlockedIncrement((LONG *)&g_nassoc); }
@@ -785,16 +790,24 @@ static HANDLE dev11(HANDLE h, LPCWSTR f, LPCSTR fa, DWORD acc)            /* a d
     t[i] = 0; rexsh_trace("device opened", t, (DWORD)(ULONG_PTR)h, acc); SetLastError(e);
     return h;
 }
+/* written anew on 2000 and XP: Windows' own files stay (shimapi460.c; on the others shimapi26.c and shimapi451.c ask) */
+int rexsh_osf_new_w(const WCHAR *f, WCHAR *to); int rexsh_osf_new_a(const char *f, char *to); int rexsh_osf_gone_w(const WCHAR *f); int rexsh_osf_gone_a(const char *f);
+void rexsh_osf_opened_w(HANDLE h, const WCHAR *f, const WCHAR *prg); void rexsh_osf_opened_a(HANDLE h, const char *f, const char *prg);
+#define ANEW11(disp, acc, gone) (((disp) == CREATE_ALWAYS || (disp) == TRUNCATE_EXISTING || ((disp) != OPEN_EXISTING && gone(f))) && ((acc) & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA)))
+HANDLE rexsh_line_w(LPCWSTR n, DWORD acc, DWORD disp, DWORD fl);
 REXAPI HANDLE WINAPI rexd_CreateFileW(LPCWSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
-    WCHAR b[MAX_PATH * 2];
+    WCHAR b[MAX_PATH * 2]; HANDLE l;
+    if ((l = rexsh_line_w(f, acc, disp, fl)) != NULL) return l;                /* shimapi461.c */
     if (ASKS11(acc, disp, fl)) f = exe11(f, b);
+    else if (nt5_11() && ANEW11(disp, acc, rexsh_osf_gone_w) && rexsh_osf_new_w(f, b)) { HANDLE h = CreateFileW(b, acc, share, sa, CREATE_ALWAYS, fl, t); rexsh_osf_opened_w(h, f, b); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; }
     return dev11(nt5_11() ? CreateFileW(f, acc, share, sa, disp, fl, t) : rex_CreateFileW(f, acc, share, sa, disp, fl, t), f, NULL, acc);
 }
 REXAPI HANDLE WINAPI rexd_CreateFileA(LPCSTR f, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disp, DWORD fl, HANDLE t)
 {
     WCHAR w[MAX_PATH], b[MAX_PATH * 2]; const WCHAR *q;
     if (ASKS11(acc, disp, fl) && is_nt11() && f && MultiByteToWideChar(CP_ACP, 0, f, -1, w, MAX_PATH) && (q = exe11(w, b)) != w) return CreateFileW(q, acc, share, sa, disp, fl, t);
+    if (nt5_11() && ANEW11(disp, acc, rexsh_osf_gone_a)) { char o[MAX_PATH]; HANDLE h; if (rexsh_osf_new_a(f, o)) { h = CreateFileA(o, acc, share, sa, CREATE_ALWAYS, fl, t); rexsh_osf_opened_a(h, f, o); if (h != INVALID_HANDLE_VALUE) SetLastError(disp == CREATE_ALWAYS ? ERROR_ALREADY_EXISTS : 0); return h; } }
     return dev11(nt5_11() ? CreateFileA(f, acc, share, sa, disp, fl, t) : rex_CreateFileA(f, acc, share, sa, disp, fl, t), NULL, f, acc);
 }
 #define CreateFileW rex_CreateFileW
@@ -1208,6 +1221,7 @@ HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void 
 HRESULT rexsh_com_create(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out);   /* shimapi49.c */
 int rexsh_com_here(const GUID *c); int rexsh_com_none(const GUID *c, void *outer, DWORD ctx, const GUID *iid, void **out, HRESULT *hr);
 void rexsh_ole_whose(void);                                              /* shimlook.c */
+void rexsh_link_watch(const GUID *clsid, void *obj);                     /* shimapi51.c */
 REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REFIID i, LPVOID *pv)
 {
     typedef HRESULT (WINAPI *P)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *);
@@ -1221,6 +1235,7 @@ REXAPI HRESULT WINAPI rex_CoCreateInstance(REFCLSID c, LPUNKNOWN o, DWORD x, REF
     if (!h || !pv || !rexsh_com_none((const GUID *)c, o, x, (const GUID *)i, pv, &hr))                       /* (3.5x: a class that is not there, none49) */
     hr = h ? h(c, o, x, i, pv) : rexsh_com_create((const GUID *)c, o, x, (const GUID *)i, pv);
     if (hr == (HRESULT)0x80070057L && h && (x & ~0xFUL) && (x & 0xFUL)) hr = h(c, o, x & 0xFUL, i, pv);      /* OLE32 before DCOM: no CLSCTX_REMOTE_SERVER (rexcore.c, rexc_CoCreateInstance) */
+    if (hr >= 0 && pv) rexsh_link_watch((const GUID *)c, *pv);
     /* classes of newer Windows versions REXSHIM implements itself (shimapi16.c) */
     if (hr < 0 && !o && pv) {
         HRESULT h2 = rex_RexCoCreateInstance((const GUID *)c, (const GUID *)i, pv);

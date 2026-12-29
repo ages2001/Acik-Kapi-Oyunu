@@ -126,7 +126,7 @@ REXAPI HANDLE WINAPI rex_CreateWaitableTimerExW(LPSECURITY_ATTRIBUTES sa, LPCWST
     P h = (P)K13("CreateWaitableTimerExW"); PW w = (PW)K13("CreateWaitableTimerW");
     (void)acc;
     if (h) return h(sa, name, fl, acc);
-    if (w) return w(sa, (fl & 1) != 0 /* CREATE_WAITABLE_TIMER_MANUAL_RESET */, name);
+    if (w && !(GetVersion() & 0x80000000UL)) return w(sa, (fl & 1) != 0 /* CREATE_WAITABLE_TIMER_MANUAL_RESET */, name);      /* (Windows 98 has the name, and nothing behind it) */
     return rex_CreateWaitableTimerW(sa, (fl & 1) != 0, name);       /* waitable timers: NT 4 / 98, else REXSHIM's */
 }
 REXAPI BOOL WINAPI rex_SetWaitableTimerEx(HANDLE t, const LARGE_INTEGER *due, LONG per, PVOID fn, PVOID arg, PVOID ctx, ULONG tol)

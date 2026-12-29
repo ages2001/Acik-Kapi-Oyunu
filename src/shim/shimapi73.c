@@ -23,6 +23,8 @@
 #include <windows.h>
 #include <string.h>
 #include "rex.h"
+int rexsh_cmpia(LPCSTR a, LPCSTR b);            /* shimhost.h */
+#define lstrcmpiA(a, b) rexsh_cmpia(a, b)
 
 #define REXAPI
 
@@ -73,7 +75,7 @@ REXAPI int WINAPI rex_lstrcmpiW(LPCWSTR a, LPCWSTR b)
 }
 REXAPI int WINAPI rex_lstrcmpiA(LPCSTR a, LPCSTR b)
 {
-    int r = lstrcmpiA(a, b);
+    int r = (lstrcmpiA)(a, b);
     if (r == 0 && a && b && !(GetVersion() & 0x80000000UL)) {
         char sa[128], sb[128], *pa = sa, *pb = sb; int na = lstrlenA(a), nb = lstrlenA(b);
         if (na > 127) pa = (char *)HeapAlloc(GetProcessHeap(), 0, na + 1);

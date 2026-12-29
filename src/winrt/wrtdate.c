@@ -3,8 +3,9 @@
  * by the Retro Driver Consortium (initial development: ages2001)
  *
  * Days, months and hours as the user's Windows writes them (GetLocaleInfo).
- * The calendar is the Gregorian one, the zone the computer's own or UTC; what
- * is asked for beyond that is refused, not answered wrongly.
+ * The calendar is the Gregorian one, zones go by their IANA names (wrtzones.h,
+ * the rules of today for every year); what is asked for beyond that is refused,
+ * not answered wrongly.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,8 +39,31 @@ static long bias(TK t, int utc, int *dst)                    /* what local time 
     x = utc ? t - (TK)(z.Bias + z.StandardBias) * 60 * SEC : t; split(x, &d); a = rule(d.y, &z.DaylightDate); b = rule(d.y, &z.StandardDate); if (utc) b -= (TK)(z.StandardBias - z.DaylightBias) * 60 * SEC;          /* (in standard time) */
     on = a < b ? x >= a && x < b : x >= a || x < b; *dst = on; return z.Bias + (on ? z.DaylightBias : z.StandardBias);
 }
-static TK to_local(TK t, int zone, int *dst) { *dst = 0; return zone ? t : t - (TK)bias(t, 1, dst) * 60 * SEC; }
-static TK to_utc(TK t, int zone) { int d; return zone ? t : t + (TK)bias(t, 0, &d) * 60 * SEC; }
+/* zones: 0 the computer's own, 1 UTC, from 2 on those of ZN[] */
+#include "wrtzones.h"
+#define NZN ((int)(sizeof ZN / sizeof ZN[0]))
+static TK zrule(int y, int m, int wd, int week, int min) { SYSTEMTIME s; memset(&s, 0, sizeof s); s.wMonth = (WORD)m; s.wDayOfWeek = (WORD)wd; s.wDay = (WORD)week; return rule(y, &s) + (TK)min * 60 * SEC; }
+static long zbias(TK t, int utc, int *dst, int zone)
+{
+    DT d; TK a, b, x; int on, i; if (!zone) return bias(t, utc, dst); *dst = 0; if (zone == 1) return 0; i = ZN[zone - 2].r; if (!ZR[i].m1) return ZR[i].std;
+    x = utc ? t - (TK)ZR[i].std * 60 * SEC : t; split(x, &d); a = zrule(d.y, ZR[i].m1, ZR[i].w1, ZR[i].k1, ZR[i].t1); b = zrule(d.y, ZR[i].m2, ZR[i].w2, ZR[i].k2, ZR[i].t2); if (utc) b += (TK)ZR[i].dst * 60 * SEC;
+    on = a < b ? x >= a && x < b : x >= a || x < b; *dst = ZR[i].dst < 0 ? on : !on; return ZR[i].std + (on ? ZR[i].dst : 0);          /* (Ireland's "summer time" is the winter's, one hour back) */
+}
+static TK to_local(TK t, int zone, int *dst) { return t - (TK)zbias(t, 1, dst, zone) * 60 * SEC; }
+static TK to_utc(TK t, int zone) { int d; return t + (TK)zbias(t, 0, &d, zone) * 60 * SEC; }
+static int own_zone(void)                                    /* the computer's own among ZN[]: by the name Windows has for it, else by its rules; 1: none */
+{
+    static int got; TIME_ZONE_INFORMATION z; char n[64]; int i, k, r; if (got) return got; memset(&z, 0, sizeof z); if (GetTimeZoneInformation(&z) == 0xFFFFFFFFUL) return got = 1; WideCharToMultiByte(CP_ACP, 0, z.StandardName, -1, n, 63, NULL, NULL); n[63] = 0;
+    for (i = 0; i < (int)(sizeof ZW / sizeof ZW[0]); i++) if (!lstrcmpiA(ZW[i].w, n)) for (k = 0; k < NZN; k++) if (!strcmp(ZN[k].n, ZW[i].n)) return got = k + 2;
+    for (i = 0; i < (int)(sizeof ZW / sizeof ZW[0]); i++) for (k = 0; k < NZN; k++) if (!strcmp(ZN[k].n, ZW[i].n)) { r = ZN[k].r; if (ZR[r].std == z.Bias + z.StandardBias && (z.DaylightDate.wMonth ? ZR[r].m1 == z.DaylightDate.wMonth && ZR[r].m2 == z.StandardDate.wMonth : !ZR[r].m1)) return got = k + 2; }
+    for (k = 0; k < NZN; k++) if (!strncmp(ZN[k].n, "Etc/GMT", 7) && ZR[ZN[k].r].std == z.Bias + z.StandardBias) return got = k + 2;
+    return got = 1;
+}
+static void zone_name(int zone, int dst, int brief, char *b) /* "Pacific Daylight Time", "PDT" */
+{
+    int w = zone < 2 ? 255 : ZN[zone - 2].w; const char *q, *s; b[0] = 0; if (zone < 2) { lstrcpyA(b, "UTC"); return; } if (brief || w == 255) { lstrcpyA(b, dst && ZR[ZN[zone - 2].r].b[0] ? ZR[ZN[zone - 2].r].b : ZR[ZN[zone - 2].r].a); return; }
+    s = ZW[w].w; if (dst && (q = strstr(s, "Standard")) != NULL) { memcpy(b, s, q - s); lstrcpyA(b + (q - s), "Daylight"); lstrcatA(b, q + 8); } else lstrcpyA(b, s);
+}
 TK wrt_now(void) { FILETIME f; TK t; SYSTEMTIME s; GetSystemTime(&s); SystemTimeToFileTime(&s, &f); memcpy(&t, &f, 8); return t; }
 
 /* ---- texts of the user's Windows ---------------------------------------------------------------------- */
@@ -83,7 +107,7 @@ static HRESULT outw(DWORD p, const WCHAR *w) { if (!p) return E_POINTER; *(HS *)
 static HRESULT outn(DWORD p, long v, int width) { char b[24]; sprintf(b, "%0*ld", width > 0 && width < 20 ? width : 1, v); return outs(p, b); }
 static HRESULT months(CALD *c, long n) { DT t; long k; split(c->t, &t); k = t.y * 12L + t.m - 1 + n; if (k < 1601L * 12 || k >= 10000L * 12) return E_INVALIDARG; t.y = (int)(k / 12); t.m = (int)(k % 12) + 1; if (t.d > mdays(t.y, t.m)) t.d = mdays(t.y, t.m); c->t = join(&t); return S_OK; }
 static HRESULT lang_list(DWORD p) { WO *v = wv_view("String"); char b[32]; HS h; if (!p) return E_POINTER; *(void **)p = NULL; if (!v) return E_OUTOFMEMORY; wrt_language(b); h = hs_a(b); wv_add(v, &h); hs_del(h); return wo_out(v, (void *)p); }
-static int zone_of(HS s) { if (hs_isa(s, "Etc/UTC") || hs_isa(s, "UTC") || hs_isa(s, "Etc/GMT") || hs_isa(s, "GMT") || hs_isa(s, "Etc/Universal")) return 1; return -1; }
+static int zone_of(HS s) { if (hs_isa(s, "Etc/UTC") || hs_isa(s, "UTC") || hs_isa(s, "Etc/GMT") || hs_isa(s, "GMT") || hs_isa(s, "Etc/Universal")) return 1; { char b[80]; int i; hs_to_a(s, b, sizeof b); for (i = 0; i < NZN; i++) if (!lstrcmpiA(ZN[i].n, b)) return i + 2; } return -1; }
 RAW(ca)
 {
     CALD *c = (CALD *)SELF->d, *q; DT t; int s = SLOT(h), k; WCHAR w[80]; WO *o; long n = (long)a[1]; if (!c) return E_FAIL; split(c->t, &t); k = c->h12 ? (t.h + 11) % 12 + 1 : t.h;
@@ -113,15 +137,16 @@ RAW(ca)
     case 93: if ((o = wo_of((void *)a[1])) == NULL || (q = (CALD *)o->d) == NULL || !a[2]) return E_POINTER; { TK x = to_utc(c->t, c->zone), y = to_utc(q->t, q->zone); *(int *)a[2] = x < y ? -1 : x > y; } return S_OK;
     case 94: { TK x = to_utc(c->t, c->zone), y; memcpy(&y, a + 1, 8); if (!a[3]) return E_POINTER; *(int *)a[3] = x < y ? -1 : x > y; return S_OK; }
     case 95: if ((o = wo_of((void *)a[1])) == NULL || !o->d) return E_POINTER; memcpy(o->d, c, sizeof *c); return S_OK;
-    case 96: case 99: I(0); case 97: case 100: I(59); case 98: case 101: I(60); case 102: { char b[32]; wrt_language(b); return outs(a[1], b); } case 103: { int d = 0; if (!c->zone) bias(c->t, 0, &d); if (!a[1]) return E_POINTER; *(BYTE *)a[1] = (BYTE)d; return S_OK; }
+    case 96: case 99: I(0); case 97: case 100: I(59); case 98: case 101: I(60); case 102: { char b[32]; wrt_language(b); return outs(a[1], b); } case 103: { int d = 0; zbias(c->t, 0, &d, c->zone); if (!a[1]) return E_POINTER; *(BYTE *)a[1] = (BYTE)d; return S_OK; }
     }
     return wrt_missing(h, a);
 }
 RAW(cz)
 {
     CALD *c = (CALD *)SELF->d; int s = SLOT(h), d, z; TIME_ZONE_INFORMATION i; if (!c) return E_FAIL; memset(&i, 0, sizeof i);
-    if (s == 7) { TK u; if ((z = zone_of((HS)a[1])) < 0) { char b[80]; hs_to_a((HS)a[1], b, sizeof b); wrt_once("a time zone other than the computer's own or UTC is not there:", b); return E_INVALIDARG; } u = to_utc(c->t, c->zone); c->zone = z; c->t = to_local(u, z, &d); return S_OK; }
-    if (c->zone) return outs(a[s == 9 ? 2 : 1], s == 6 ? "Etc/UTC" : "UTC"); GetTimeZoneInformation(&i); bias(c->t, 0, &d); return outw(a[s == 9 ? 2 : 1], d ? i.DaylightName : i.StandardName);
+    if (s == 7) { TK u; if ((z = zone_of((HS)a[1])) < 0) { char b[80]; hs_to_a((HS)a[1], b, sizeof b); wrt_once("a time zone that is not known:", b); return E_INVALIDARG; } u = to_utc(c->t, c->zone); c->zone = z; c->t = to_local(u, z, &d); return S_OK; }
+    if (s == 6) { z = c->zone ? c->zone : own_zone(); return outs(a[1], z == 1 ? "Etc/UTC" : ZN[z - 2].n); }
+    if (c->zone || s == 9) { char b[80]; zbias(c->t, 0, &d, c->zone); zone_name(c->zone ? c->zone : own_zone(), d, s == 9, b); return outs(a[s == 9 ? 2 : 1], b); } GetTimeZoneInformation(&i); bias(c->t, 0, &d); return outw(a[s == 9 ? 2 : 1], d ? i.DaylightName : i.StandardName);
 }
 RAW(cf)                                                      /* the factories; the languages asked for are not looked at: the user's own */
 {
@@ -157,11 +182,11 @@ static void make_pic(FMT *f)                                 /* from the parts t
     st(&o, d); if (d[0] && t[0]) ch(&o, ' '); st(&o, t); if (o.n > 198) o.b[198] = 0; memcpy(f->pic, o.b, (lstrlenW(o.b) + 1) * 2);
 }
 static void lit(OUTB *o, WCHAR c) { if (strchr("dMyhHmstg'", (char)c) && c < 128) { ch(o, '\''); ch(o, c); ch(o, '\''); } else ch(o, c); }
-static int pattern(FMT *f, const char *s)                    /* "{month.full} {day.integer}": as a picture; 0: something unknown in it */
+static int pattern(FMT *f, const WCHAR *s)                   /* "{month.full} {day.integer}": as a picture; 0: something unknown in it */
 {
     OUTB o; o.n = 0; o.b[0] = 0; while (*s) {
-        if (*s != '{') { lit(&o, (WCHAR)(BYTE)*s++); continue; }
-        { char t[60]; int n = 0, w = 0; for (s++; *s && *s != '}' && n < 59; s++) t[n++] = *s; t[n] = 0; if (*s) s++; { char *q = strchr(t, '('); if (q) w = atoi(q + 1); }
+        if (*s != '{') { lit(&o, *s++); continue; }          /* (as it is: often marks nobody sees stand there) */
+        { char t[60]; int n = 0, w = 0; for (s++; *s && *s != '}' && n < 59; s++) t[n++] = (char)*s; t[n] = 0; if (*s) s++; { char *q = strchr(t, '('); if (q) w = atoi(q + 1); }
 #define T(x) !strncmp(t, x, sizeof x - 1)
         if (T("year.abb")) as(&o, "yy"); else if (T("year")) as(&o, "yyyy"); else if (T("month.integer")) as(&o, w == 2 ? "MM" : "M"); else if (T("month.abb") || T("month.solo.abb")) as(&o, "MMM"); else if (T("month")) as(&o, "MMMM"); else if (T("dayofweek.abb") || T("dayofweek.solo.abb")) as(&o, "ddd"); else if (T("dayofweek")) as(&o, "dddd"); else if (T("day")) as(&o, w == 2 ? "dd" : "d");
         else if (T("hour")) as(&o, f->clock == 1 || (f->clock < 0 && h24()) ? w == 2 ? "HH" : "H" : w == 2 ? "hh" : "h"); else if (T("minute")) as(&o, w == 2 ? "mm" : "m"); else if (T("second")) as(&o, w == 2 ? "ss" : "s"); else if (T("period")) as(&o, "tt"); else if (T("openbrace")) ch(&o, '{'); else if (T("closebrace")) ch(&o, '}'); else if (T("era")) ; else return 0; }
@@ -170,7 +195,7 @@ static int pattern(FMT *f, const char *s)                    /* "{month.full} {d
 }
 static HRESULT templ(FMT *f, HS s)
 {
-    char b[300], *p, *q; hs_to_a(s, b, sizeof b); if (strchr(b, '{')) return pattern(f, b) ? S_OK : E_INVALIDARG;
+    char b[300], *p, *q; hs_to_a(s, b, sizeof b); if (strchr(b, '{')) return pattern(f, hs_raw(s, NULL)) ? S_OK : E_INVALIDARG;
     for (p = b; *p; ) { while (*p == ' ') p++; for (q = p; *p && *p != ' '; p++) ; if (*p) *p++ = 0; if (!*q) break;
         if (!strcmp(q, "longdate")) f->f[0] = 3, f->f[1] = 3, f->f[2] = 3, f->f[3] = 1; else if (!strcmp(q, "shortdate")) f->f[0] = 1, f->f[1] = 4, f->f[3] = 1; else if (!strcmp(q, "longtime")) f->f[4] = f->f[5] = f->f[6] = 1; else if (!strcmp(q, "shorttime")) f->f[4] = f->f[5] = 1;
         else if (!strncmp(q, "year", 4)) f->f[0] = strstr(q, "abb") ? 2 : strstr(q, "full") ? 3 : 1; else if (!strncmp(q, "month", 5)) f->f[1] = strstr(q, "abb") ? 2 : strstr(q, "num") ? 4 : strstr(q, "full") ? 3 : 1; else if (!strncmp(q, "dayofweek", 9)) f->f[2] = strstr(q, "abb") ? 2 : strstr(q, "full") ? 3 : 1; else if (!strcmp(q, "day")) f->f[3] = 1;
@@ -198,7 +223,7 @@ RAW(fm)
     }
     return wrt_missing(h, a);
 }
-RAW(fm2) { FMT *f = (FMT *)SELF->d; TK t; if (!f) return E_FAIL; (void)h; memcpy(&t, a + 1, 8); if (zone_of((HS)a[3]) == 1) { int d; t += (TK)bias(t, 1, &d) * 60 * SEC; } else return E_INVALIDARG; return format(f, (DWORD *)&t, (HS *)a[4]); }
+RAW(fm2) { FMT *f = (FMT *)SELF->d; TK t; if (!f) return E_FAIL; (void)h; memcpy(&t, a + 1, 8); { int d, z = zone_of((HS)a[3]); if (z < 0) return E_INVALIDARG; t = to_utc(to_local(t, z, &d), 0); } return format(f, (DWORD *)&t, (HS *)a[4]); }
 
 /* ---- Language ----------------------------------------------------------------------------------------------------- */
 RAW(lg_make) { WO *o; UINT n; HS s = (HS)a[1]; (void)h; if (!a[2]) return E_POINTER; *(void **)a[2] = NULL; hs_raw(s, &n); if (n < 2) return E_INVALIDARG; if ((o = wo_new(WG "Language")) == NULL) return E_OUTOFMEMORY; o->bag = 1; wrt_put_s(o, "LanguageTag", s); wrt_put_s(o, "DisplayName", s); wrt_put_s(o, "NativeName", s); { HS q = hs_a("Latn"); wrt_put_s(o, "Script", q); hs_del(q); } { WCHAR w[80]; char me[32], b[32]; hs_to_a(s, b, sizeof b); wrt_language(me); if (!strncmp(me, b, 2)) { HS q; li(2, w, 80); q = hs_new(w, -1); wrt_put_s(o, "DisplayName", q); hs_del(q); li(4, w, 80); q = hs_new(w, -1); wrt_put_s(o, "NativeName", q); hs_del(q); } } return wo_out(o, (void *)a[2]); }

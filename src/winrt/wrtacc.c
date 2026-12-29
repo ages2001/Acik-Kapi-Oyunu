@@ -70,7 +70,7 @@ static int words(WO *k, char *b)                             /* "Ctrl+Shift+S" *
 }
 void acc_text(WO *o)                                         /* before the template: it binds to this property */
 {
-    char b[80]; WO *v; HS s; if (wrt_get_s(o, "KeyboardAcceleratorTextOverride") || (v = accs(o)) == NULL || wrt_get_i(wo_of(wv_at(v, 0)), "Key", 0) == 0 || wrt_get_i(o, "KeyboardAcceleratorPlacementMode", 0) == 1 || !words(wo_of(wv_at(v, 0)), b)) return;
+    char b[80]; WO *v; HS s; if (wrt_get_s(o, "KeyboardAcceleratorTextOverride") || (v = accs(o)) == NULL || wrt_get_i(wo_of(wv_at(v, 0)), "Key", 0) == 0 || !words(wo_of(wv_at(v, 0)), b)) return;
     s = hs_a(b); wrt_put_s(o, "KeyboardAcceleratorTextOverride", s); hs_del(s); if (o->chg) o->chg(o, "KeyboardAcceleratorTextOverride");
 }
 void acc_show(XE *e) { if (wrt_get_s(e->o, "KeyboardAcceleratorTextOverride")) xt_goto_a(e, "KeyboardAcceleratorTextVisible"); }          /* after it */

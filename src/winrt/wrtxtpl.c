@@ -114,7 +114,7 @@ static int unset(void *v)                                    /* DependencyProper
 }
 static void set_to(BD *b, void *v)
 {
-    XV x; HRESULT hr; x.k = v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)v; b->busy = 1; hr = xa_set(b->t, b->owner, b->prop, &x); b->busy = 0;
+    XV x; HRESULT hr; x.k = v ? XK_OBJ : XK_NULL; x.v.u = (IUnknown *)v; b->busy = 1; if (!xa_under(b->t, b->owner, b->prop, &x, &hr)) hr = xa_set(b->t, b->owner, b->prop, &x); b->busy = 0;
     if (FAILED(hr)) { char m[200]; wsprintfA(m, "%.80s of %.90s: %08lX", b->prop, b->tw && b->tw->c ? NM(b->tw->c->name) : "", hr); wrt_once("a binding cannot set", m); }
 }
 static void *start(BD *b)                                    /* where the path begins; a reference; NULL: not there (yet) */
@@ -216,7 +216,7 @@ static void *value_of(XE *e, WO *bi)                         /* {Binding} as the
     BD b; void *cur, *nx, *c = NULL; int i; WO *p; HS s; char t[300]; memset(&b, 0, sizeof b); b.at = e; b.t = xe_me(e); b.tw = e->o; b.tp = e->o; b.b = bi; b.prop = "Value"; b.src = e->ctx; b.nsub = 9; t[0] = 0; if ((p = wo_of(wrt_get_o(bi, "Path"))) != NULL && (s = wrt_get_s(p, "Path")) != NULL) hs_to_a(s, t, sizeof t); path_of(&b.path, t);
     cur = start(&b); for (i = 0; i < b.path.n && cur; i++) { nx = NULL; if (FAILED(seg_get(cur, &b.path.s[i], &nx))) nx = NULL; RELEASE(cur); cur = nx; } if (conv(&b, 0, cur, "Object", &c)) { if (cur) RELEASE(cur); cur = c; } path_free(&b.path); return cur;
 }
-static void keep_sv(WO *grp, XSV *s) { if (!s) return; s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
+static void keep_sv(WO *grp, XSV *s) { if (!s) return; xa_hold(s); s->next = (XSV *)wrt_get_i(grp, "*sv", 0); wrt_put_i(grp, "*sv", (int)s); }
 static void change(WO *grp, WO *o, PATH *p, int from, void *v)          /* the property at the end of a path gets v, for as long as the state lasts */
 {
     void *cur = OBJ(o), *nx = NULL; int i; XV x; HRESULT hr; const char *ow; SEG *s; ADDREF(cur);
@@ -253,7 +253,8 @@ static void setter2(XE *e, WO *grp, WO *s, void *val)        /* Target: "Name.Pr
     WO *t = wo_of(wrt_get_o(s, "Target")), *pp, *o; PATH p; HS n; char b[200]; if (!t) return;
     if ((n = wrt_get_s(t, "*text")) == NULL) { pp = wo_of(wrt_get_o(t, "Path")); o = wo_inner(wrt_get_o(t, "Target")); if (!pp || !o) return; hs_to_a(wrt_get_s(pp, "Path"), b, sizeof b); path_of(&p, b); if (p.n) change(grp, o, &p, 0, val); path_free(&p); return; }
     hs_to_a(n, b, sizeof b); path_of(&p, b);
-    if (p.n > 1 && p.s[0].prop) { if ((o = part(e, p.s[0].prop)) != NULL) change(grp, o, &p, 1, val); else { hs_to_a(n, b, sizeof b); wrt_once("a visual state names what is not there:", b); } }
+    if (p.n > 1 && p.s[0].prop) { if ((o = part(e, p.s[0].prop)) != NULL) { if (p.n == 3 && p.s[1].prop && !p.s[1].own && p.s[2].prop && !p.s[2].own) { char y[200]; xa_type(OBJ(o), NULL, p.s[1].prop, y); if (!y[0] && xa_full(p.s[1].prop)) { p.s[1].own = p.s[1].prop; p.s[1].prop = p.s[2].prop; p.n = 2; } }          /* "Name.Grid.Column": of an attached property, without its brackets */
+        change(grp, o, &p, 1, val); } else { hs_to_a(n, b, sizeof b); wrt_once("a visual state names what is not there:", b); } }
     path_free(&p);
 }
 static void enter(XE *e, WO *grp, WO *st)
@@ -317,10 +318,10 @@ static void adapt(XW *w, XE *e)
 void xt_adapt(XW *w) { if (w->root) adapt(w, w->root); }
 
 /* ---- the template of a control ---------------------------------------------------------------------------------------------- */
-void xt_presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds */
+void xt_presenters(XE *e, WO *tp)                        /* a ContentPresenter that is not told what it shows, shows what the control holds; only those of the template (*tp), not one inside of what it shows */
 {
     XE *k; BD *b; const char *c = xa_key(NULL, "Content");
-    if ((e->type == ET_PRESENT || (e->type == ET_SCROLL && wo_is(e->o, WUC "ContentPresenter"))) && wo_is(tp, WUC "ContentControl") && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
+    if ((e->type == ET_PRESENT || (e->type == ET_SCROLL && wo_is(e->o, WUC "ContentPresenter"))) && wo_is(tp, WUC "ContentControl") && (WO *)wrt_get_i(e->o, "*tp", 0) == tp && !wrt_prop(e->o, "Content")) { for (b = e->bd; b && b->prop != c; b = b->next) ; if (!b) { xt_tbind(e, xe_me(e), NULL, "ContentTemplate", "ContentTemplate", tp); xt_tbind(e, xe_me(e), NULL, "Content", "Content", tp); } }
     if (!e->tpl) for (k = e->kid; k; k = k->next) xt_presenters(k, tp);
 }
 static void bar_ready(XE *e)                                 /* a CommandBar's buttons go into its two lists */
@@ -343,16 +344,31 @@ void xt_header(XE *e)                                        /* the line above a
     WO *o = e->o; if (!e->tpl) return;
     if ((wrt_get_o(o, "Header") || wrt_get_o(o, "HeaderTemplate")) && (wo_is(o, WUC "TextBox") || wo_is(o, WUC "PasswordBox") || wo_is(o, WUC "RichEditBox") || wo_is(o, WUC "ComboBox") || wo_is(o, WUC "AutoSuggestBox") || wo_is(o, WUC "CalendarDatePicker") || wo_is(o, WUC "DatePicker") || wo_is(o, WUC "TimePicker") || wo_is(o, WUC "Slider") || wo_is(o, WUC "ToggleSwitch"))) { WO *hp = wo_part(e, "HeaderContentPresenter"); if (!hp) { HS hn = hs_a("HeaderContentPresenter"); hp = xb_deferred(e, hn); hs_del(hn); } if (hp) { wrt_put_i(hp, "Visibility", 0); if (xe_of(hp)) xe_dirty(xe_of(hp)); } }
 }
+/* TwoPaneView: one pane, two beside each other, or two above each other, by the room there is */
+static void tp_len(XE *e, const char *part_, const char *prop, const float *v) { WO *o = part(e, part_); XV x; if (!o) return; x.k = XK_GRID; x.v.q[0] = v[0]; x.v.q[1] = v[1]; x.v.q[2] = x.v.q[3] = 0; xa_set(wo_def(o), NULL, prop, &x); }
+static void tp_int(XE *e, const char *part_, const char *owner, const char *prop, int v) { WO *o = part(e, part_); XV x; if (!o) return; x.k = XK_INT; x.v.i = v; xa_set(wo_def(o), owner, prop, &x); }
+void xt_panes(XE *e, float w, float h)
+{
+    typedef struct { double v; int kind, pad; } GLEN; WO *o = e->o; int wide = xe_i(e, "WideModeConfiguration", 1), tall = xe_i(e, "TallModeConfiguration", 1), first = xe_i(e, "PanePriority", 0), m, k, two, was = wrt_get_i(o, "Mode", 0); GLEN l1, l2; float all[2] = { 2, 1 }, no[2] = { 1, 0 }, p[2], q[2]; void *me;
+    m = wide && w < 1e29f && w >= xe_d(e, "MinWideModeWidth", 641) ? 1 : tall && h < 1e29f && h >= xe_d(e, "MinTallModeHeight", 641) ? 2 : 0; k = 0x1000 | m << 8 | wide << 6 | tall << 4 | (first & 1); if (!e->tpl || !part(e, "PART_Pane1")) return;
+    if (!wrt_get(o, "Pane1Length", &l1, sizeof l1)) { l1.v = 1; l1.kind = 2; } if (!wrt_get(o, "Pane2Length", &l2, sizeof l2)) { l2.v = 1; l2.kind = 2; }
+    if (wrt_get_i(o, "*panes", 0) == k) return; wrt_put_i(o, "*panes", k); p[0] = (float)l1.kind; p[1] = (float)l1.v; q[0] = (float)l2.kind; q[1] = (float)l2.v; two = (m == 1 && wide == 2) || (m == 2 && tall == 2);          /* two: the second pane comes first */
+    tp_len(e, "PART_C1", "Width", m != 1 ? all : two ? q : p); tp_len(e, "PART_C2", "Width", m != 1 ? no : two ? p : q); tp_len(e, "PART_R1", "Height", m != 2 ? all : two ? q : p); tp_len(e, "PART_R2", "Height", m != 2 ? no : two ? p : q);
+    tp_int(e, "PART_Pane1", WUC "Grid", "Column", m == 1 && two); tp_int(e, "PART_Pane1", WUC "Grid", "Row", m == 2 && two); tp_int(e, "PART_Pane2", WUC "Grid", "Column", m == 1 && !two); tp_int(e, "PART_Pane2", WUC "Grid", "Row", m == 2 && !two);
+    tp_int(e, "PART_Pane1", NULL, "Visibility", !m && first == 1); tp_int(e, "PART_Pane2", NULL, "Visibility", !m && first != 1); wrt_put(o, "Mode", 'e', &m, 4);
+    me = o->outer ? (void *)o->outer : wo_def(o); if (m != was) wrt_fire(o, "ModeChanged", me, me);
+}
 void xt_apply(XE *e)
 {
     WO *o = e->o, *t = wo_inner(wrt_get_o(o, "Template")), *names = NULL; void *r = NULL; XTC c; HRESULT hr; XE *k;
     if (!t) { xt_icon(e); return; } if (wrt_get_o(o, "*tdone") == wo_def(t)) return;
+    if (wrt_tracing) { char n[80]; HS h = wrt_get_s(o, "Name"); n[0] = 0; if (h) hs_to_a(h, n, 80); wrt_log("template for %s \"%s\" (stack at %p)", o->c ? NM(o->c->name) : "?", n, (void *)&k); }
     if (wo_is(o, WUC "MenuFlyoutItem")) acc_text(o); if (e->type == ET_SPLIT) split_set(e); wrt_put_o(o, "*tdone", wo_def(t)); wo_ref(o); e->tpl = 1; wrt_put_o(o, "*troot", NULL); xe_kids(e); c.tp = o; c.scope = o; hr = xb_template(t, &c, &names, &r);
     if (FAILED(hr) || !r || (k = xe_from(r)) == NULL) { wrt_log("the template of %s cannot be made: %08lX", o->c ? NM(o->c->name) : "?", hr); e->tpl = 0; if (r) RELEASE(r); wo_rel(names); xe_kids(e); wo_rel(o); return; }
     if (names) wrt_put_own(o, "*tnames", names);
     wrt_put_o(o, "*troot", r); RELEASE(r); xe_kids(e); xt_presenters(k, o);
     xt_header(e);
-    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (wo_is(o, WUC "MenuFlyoutItem")) acc_show(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
+    called_ready(o); xt_looks(e, 0); it_ready(e); bar_ready(e); if (wo_is(o, WUC "MenuFlyoutItem")) acc_show(e); if (wo_is(o, WUC "ContentDialog")) dlg_look(e); if (e->type == ET_SPLIT) split_prop(e); wo_rel(o);
 }
 
 /* ---- what programs call ---------------------------------------------------------------------------------------------------------- */

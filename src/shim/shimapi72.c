@@ -476,9 +476,11 @@ REXAPI DWORD WINAPI rex_GetPrivateProfileSectionA(LPCSTR sec, LPSTR out, DWORD s
     free72(ws); free72(wf); free72(wo);
     return r;
 }
+int rexsh_osf_wininit(const char *sec, const char *key, const char *val, const char *file);        /* shimapi460.c */
 REXAPI BOOL WINAPI rex_WritePrivateProfileStringA(LPCSTR sec, LPCSTR key, LPCSTR val, LPCSTR file)
 {
     WCHAR *ws, *wk, *wv, *wf; BOOL r; char fb[MAX_PATH * 2];
+    if (rexsh_osf_wininit(sec, key, val, file)) return TRUE;
     file = file72a(file, fb, 1);
     if (!file || !uni72(file, sec)) return WritePrivateProfileStringA(sec, key, val, file);
     ws = wide72(sec); wk = wide72(key); wv = wide72(val); wf = wide72(file);

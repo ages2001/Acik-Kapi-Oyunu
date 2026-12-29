@@ -73,6 +73,7 @@ static int alive66(DWORD pid)
     r = !GetExitCodeProcess(p, &c) || c == STILL_ACTIVE; CloseHandle(p);
     return r;
 }
+void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 void rexsh_pipe66_made(HANDLE h, LPCWSTR name, DWORD openmode)          /* CreateNamedPipe (shimapi194.c) */
 {
     E66 *t; HANDLE m; DWORD e = GetLastError(), me = GetCurrentProcessId(); int i, k, sweep;
@@ -105,7 +106,7 @@ void rexsh_pipe66_closed(HANDLE h)                                      /* Close
     int i; E66 *t, *x; HANDLE m;
     if (!h || h == INVALID_HANDLE_VALUE) return;
     if (g_nmine66) for (i = 0; i < N66; i++) if (g_mine66[i] == h) {
-        g_mine66[i] = NULL; InterlockedDecrement(&g_nmine66);
+        g_mine66[i] = NULL; InterlockedDecrement(&g_nmine66); rexsh_trace("the server's end of a pipe closed", "", (DWORD)(ULONG_PTR)h, 0);
         if ((t = tab66()) != NULL && (m = lock66()) != NULL) { x = find66(t, GetCurrentProcessId(), h); if (x) x->pid = 0; ReleaseMutex(m); }
         break;
     }

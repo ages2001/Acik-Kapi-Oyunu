@@ -315,6 +315,21 @@ REXAPI LONG WINAPI rex_NtQuerySymbolicLinkObject(HANDLE h, US206 *to, ULONG *ret
     memcpy(to->s, g_link206[i].n, (size_t)n); to->n = (USHORT)n; if (to->max >= n + 2) to->s[n / 2] = 0;
     return 0;
 }
+/* The directory of drive letters: "\\??" and, from Windows XP on, "\\GLOBAL??"; Windows NT 3.x has "\\DosDevices" and no other (AOMEI
+ * Partition Assistant, NT 3.1: "*:" for every drive).  A directory that is not there is not made up. */
+REXAPI LONG WINAPI rex_NtOpenDirectoryObject(HANDLE *h, DWORD acc, const OA206 *oa)
+{
+    typedef LONG (WINAPI *P)(HANDLE *, DWORD, const OA206 *); P f = (P)nt206("NtOpenDirectoryObject"); FIX206 x; LONG st; const OA206 *o; int n, v = os206(), k; US206 a;
+    if (!f) { if (h) *h = NULL; return S_NOTIMPL206; }
+    o = fix206(oa, &x, 0);
+    if (o == &x.oa && v < 0x501 && !o->root && o->name && o->name->s) {
+        n = o->name->n / 2; if (n > 1 && o->name->s[n - 1] == '\\') n--;
+        k = wpre206(o->name->s, n, "\\??"); if (k != n) k = wpre206(o->name->s, n, "\\GLOBAL??"); if (k != n) k = v < 0x400 ? 0 : wpre206(o->name->s, n, "\\DosDevices");
+        if (k == n) { a.s = (WCHAR *)(v < 0x400 ? L"\\DosDevices" : L"\\??"); a.n = (USHORT)(lstrlenW(a.s) * 2); a.max = (USHORT)(a.n + 2); x.oa.name = &a; }
+    }
+    st = f(h, acc, o); unfix206(&x);
+    return st;
+}
 REXAPI LONG WINAPI rex_NtOpenFile(HANDLE *h, DWORD acc, const OA206 *oa, IOSB206 *io, ULONG share, ULONG op)
 {
     POF f = (POF)nt206("NtOpenFile"); FIX206 x; LONG st; WCHAR w[80]; OA206 o; US206 u;
