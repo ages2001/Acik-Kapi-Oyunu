@@ -292,9 +292,11 @@ MOD *mod_load(const WCHAR *name, const WCHAR *from, int *err)
     EnterCriticalSection(&r64_cs); for (q = &r64_mods; *q; q = &(*q)->next) ; *q = m; LeaveCriticalSection(&r64_cs);
     ldr_entry(m); busy++;
     trace("%S at %I%s", path, m->base, hi ? " (window)" : had ? " (in common with the program that started this one)" : "");
-    if (!r64_main) { if (W16(h + pe + 22) & 0x2000) ; else r64_main = m; }
+    if (!r64_main) { if (W16(h + pe + 22) & 0x2000) ; else { r64_main = m; *(u64*)(r64_peb + 0x10) = m->base; shr_start(r64_peb); } }
     if (!bind(m, err)) { busy--; m->name[0] = 0; return 0; }
     if (W32(DIR(h, 9))) { THR *t; m->tlsdir = (u32)h + W32(DIR(h, 9)); m->tlsidx = ntls++; if (*(u64*)(m->tlsdir + 16)) shr_writable((void*)h32(*(u64*)(m->tlsdir + 16)), 4), *(u32*)h32(*(u64*)(m->tlsdir + 16)) = m->tlsidx; EnterCriticalSection(&r64_cs); for (t = r64_thrs; t; t = t->next) mod_tls(t, m); LeaveCriticalSection(&r64_cs); }
+    /* NTDLL's functions look at 7FFE0308h whether SYSCALL is there, as on Windows 10.  Where that page does not exist (NT 3.1, Windows 9x) they go on to INT 2Eh at once */
+    if (!xicmp(m->name, "NTDLL.DLL") && IsBadReadPtr((void*)0x7FFE0308, 1)) { static const u8 t[10] = { 0xF6, 4, 0x25, 8, 3, 0xFE, 0x7F, 1, 0x75, 3 }; for (i = 0x1000; i + 10 < size; i++) if (h[i] == 0xF6 && !xcmp(h + i, t, 10)) { shr_writable(h + i, 2); h[i] = 0xEB; h[i + 1] = 0x0B; } trace("no page 7FFE0000 on this Windows"); }
     protect(m); busy--;
     if (r64_main != m) {
         m->inited = 1; tls_calls(m, DLL_PROCESS_ATTACH);

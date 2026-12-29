@@ -15,6 +15,12 @@
 static const char *fields(const char *n, u32 k) { int i; for (i = 0; r64_str[i].n; i++) if (!xcmp(r64_str[i].n, n, k) && !r64_str[i].n[k]) return r64_str[i].f; return 0; }
 #define AL(v, a) (((v) + (a) - 1) & ~((a) - 1))
 static u32 num(const char **f) { u32 n = 0; while (**f >= '0' && **f <= '9') n = n * 10 + *(*f)++ - '0'; if (**f == ';') (*f)++; return n; }
+/* a security descriptor of the program: in one piece it is the same in both worlds, else its four pointers have 8 bytes there (dll/secdesc.c) */
+u32 sd32(u64 a)
+{
+    static u32 ring[256][5]; static LONG at; u8 *s = (u8*)h32(a); u32 *d; int i; if (!s || (*(u16*)(s + 2) & 0x8000)) return (u32)s;
+    d = ring[InterlockedIncrement(&at) & 255]; d[0] = *(u32*)s; for (i = 0; i < 4; i++) d[1 + i] = h32(*(u64*)(s + 8 + 8 * i)); return (u32)d;
+}
 /* sizes of both layouts */
 void str_size(const char *f, u32 *s64_, u32 *s32_)
 {
@@ -40,6 +46,7 @@ void str_to32(const char *f, const u8 *s, u8 *d)
     case 'b': d[b++] = s[a++]; break;
     case 'q': a = AL(a, 8); b = AL(b, 8); *(u64*)(d + b) = *(u64*)(s + a); a += 8; b += 8; break;
     case 'B': { u32 n = num(&f); xcpy(d + b, s + a, n); a += n; b += n; break; }
+    case 'S': a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = sd32(*(u64*)(s + a)); a += 8; b += 4; break;
     case 'N': a = AL(a, 8) + 8; b = AL(b, 4); *(u32*)(d + b) = 0; b += 4; break;        /* a function we do not give on */
     case 'F': case 'W': a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = cb_make(*(u64*)(s + a), c == 'W' ? 'W' : *f++ - '0'); a += 8; b += 4; break;
     default: a = AL(a, 8); b = AL(b, 4); *(u32*)(d + b) = c == 'h' ? mod_h32(*(u64*)(s + a)) : h32(*(u64*)(s + a)); a += 8; b += 4; break;
@@ -55,7 +62,7 @@ void str_to64(const char *f, const u8 *s, u8 *d)
     case 'b': d[a++] = s[b++]; break;
     case 'q': a = AL(a, 8); b = AL(b, 8); *(u64*)(d + a) = *(u64*)(s + b); a += 8; b += 8; break;
     case 'B': { u32 n = num(&f); xcpy(d + a, s + b, n); a += n; b += n; break; }
-    case 'N': a = AL(a, 8) + 8; b = AL(b, 4) + 4; break;
+    case 'N': case 'S': a = AL(a, 8) + 8; b = AL(b, 4) + 4; break;
     case 'F': f++; /* fall through */
     case 'W': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = proc64(*(u32*)(s + b)); a += 8; b += 4; break;
     case 's': a = AL(a, 8); b = AL(b, 4); *(u64*)(d + a) = *(u32*)(s + b); a += 8; b += 4; break;
@@ -168,6 +175,7 @@ void generic(CPU *c, API *a)
         x = ARG(c, i);
         switch (*s) {
         case 'l': case 'p': v[n++] = h32(x); break;
+        case 'S': v[n++] = sd32(x); break;                       /* a security descriptor that goes in */
         case '0': v[n++] = 0; break;                             /* something this Windows has no use for, or that cannot be handed on */
         case 'z': v[n++] = (u32)(x >> 32) ? 0xFFFFFFFFu : (u32)x; break;
         case 'q': v[n++] = (u32)x; v[n++] = (u32)(x >> 32); break;

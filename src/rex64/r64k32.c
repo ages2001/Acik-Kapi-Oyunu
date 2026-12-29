@@ -124,7 +124,6 @@ SYS(VirtualAlloc)
     if (r64_trace > 1) trace("VirtualAlloc(%I, %I, %x, %x) = %x", a, n, ty, pr, p);
     RET(g64((u32)p));
 }
-SYS(VirtualAllocEx) { u64 s[4]; int i; if ((u32)ARG(c, 0) != 0xffffffffu) { LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; } for (i = 0; i < 4; i++) s[i] = ARG(c, i + 1); c->r[RCX] = s[0]; c->r[RDX] = s[1]; c->r[R8] = s[2]; c->r[R9] = s[3]; sys_VirtualAlloc(c); }
 /* A hint, says its description: Windows may bring the pages in ahead, nothing else changes.  Without it Firefox reads its 182 MB library once
    from end to end before it loads it (on NT 3.1 minutes) */
 SYS(PrefetchVirtualMemory) { if ((u32)ARG(c, 0) != 0xffffffffu || !ARG(c, 1) || !ARG(c, 2) || ARG(c, 3)) { LE(ERROR_INVALID_PARAMETER); RET(0); } else RET(1); }
@@ -207,7 +206,7 @@ u32 *ov_find(u64 at) { OV *o; ov_lock(); for (o = ovs; o && !(o->busy && o->at =
 u64 ov_orig(OVERLAPPED *p) { OV *o; u64 a = 0; if (!p) return 0; ov_lock(); for (o = ovs; o; o = o->next) if (&o->o == p) { a = o->who; ov_out(o); o->pkt = 0; break; } LeaveCriticalSection(&ov_cs); return a ? a : g64((u32)p); }
 /* keys of completion ports are 64 bits wide: the large ones have a number */
 static u64 *pkeys; static u32 npkeys, mpkeys;
-static u32 pkey(u64 k)
+u32 pkey(u64 k)
 {
     u32 i; if (k < 0x80000000u) return (u32)k; ov_lock(); for (i = 0; i < npkeys; i++) if (pkeys[i] == k) goto out;
     if (npkeys == mpkeys) { u64 *n = xalloc(8 * (mpkeys + 256)); if (!n) { LeaveCriticalSection(&ov_cs); return (u32)k; } if (pkeys) { xcpy(n, pkeys, 8 * npkeys); xfree(pkeys); } pkeys = n; mpkeys += 256; } pkeys[npkeys++] = k;
@@ -328,13 +327,13 @@ SYS(FormatMessageW) { RET(fmsg(c, 1)); }
 SYS(FormatMessageA) { RET(fmsg(c, 0)); }
 
 /* programs started by the program: x64 ones through REX64.EXE again */
-static int is64(const WCHAR *p)                                 /* its subsystem (3: console), 0: no x64 program */
+int is64(const WCHAR *p)                                 /* its subsystem (3: console), 0: no x64 program */
 {
     HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0); u8 h[0x400]; DWORD n = 0; u32 pe;
     if (f == INVALID_HANDLE_VALUE) return 0; ReadFile(f, h, sizeof h, &n, 0); CloseHandle(f); if (n < 0x100 || h[0] != 'M' || h[1] != 'Z') return 0; pe = *(u32*)(h + 0x3C); return pe < 0x3f0 && *(u32*)(h + pe) == 0x4550 && *(u16*)(h + pe + 4) == 0x8664 ? *(u16*)(h + pe + 24 + 68) : 0;
 }
 /* a 32-bit program started by the program: its environment says x86, as Windows has it (r64_start says AMD64 for this one).  0: nothing to change */
-static WCHAR *env_x86(const WCHAR *given)
+WCHAR *env_x86(const WCHAR *given)
 {
     static const WCHAR k[] = L"PROCESSOR_ARCHITECTURE=AMD64"; WCHAR *b, *p; u32 n = 0, i;
     if (r64_ver() & 0x80000000u) return 0;
@@ -342,30 +341,7 @@ static WCHAR *env_x86(const WCHAR *given)
     for (p = b; *p; p += wlen(p) + 1) { for (i = 0; k[i] && (p[i] == k[i] || (p[i] ^ 32) == k[i]); i++) ; if (!k[i] && !p[i]) { xcpy(p + 23, L"x86", 6); xcpy(p + 26, p + 28, 2 * (n - (u32)(p + 28 - b))); return b; } }
     xfree(b); return 0;
 }
-SYS(CreateProcessW)
-{
-    BOOL (WINAPI *create)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");        /* (RetroExtender's: a 32-bit program is prepared first) */
-    WCHAR *app = PA(WCHAR, 0), *cmd = PA(WCHAR, 1), exe[MAX_PATH], full[MAX_PATH], *fp, *line = cmd, me[MAX_PATH]; STARTUPINFOW si; PROCESS_INFORMATION pi; u32 i = 0, k, fl = (u32)ARG(c, 5) & ~0x80000u; int w64 = 0; BOOL r; u64 *o = PA(u64, 9); u8 *s = PA(u8, 8);
-    xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
-    if (((u32)ARG(c, 5) & 0x80000u) && *(u32*)s == 112 && *(u64*)(s + 104)) {       /* the list of handles (KERNEL32's PTL).  Windows before Vista cannot choose: every handle marked for it is inherited, those of the list among them */
-        u32 *l = (u32*)h32(*(u64*)(s + 104)); if (l[0] != 0x4C415450) { LE(ERROR_INVALID_PARAMETER); RET(0); return; }
-        if (l[1]) { u32 z = l[6] / 8, bad = 0; u64 *hs = (u64*)h32(*(u64*)(l + 8)); DWORD hf; BOOL (WINAPI *info)(HANDLE, DWORD*) = k32("GetHandleInformation"); for (k = 0; k < z; k++) if (info && info((HANDLE)h32(hs[k]), &hf) && !(hf & HANDLE_FLAG_INHERIT)) bad++; trace("a list of %d handles to inherit (%d not marked): all marked ones are inherited", z, bad); if (bad) { LE(ERROR_INVALID_PARAMETER); RET(0); return; } } }
-    if (app) { xcpy(exe, app, 2 * wlen(app) + 2); }
-    else { WCHAR *p = cmd; if (*p == '"') { for (p++; *p && *p != '"' && i < MAX_PATH - 5; ) exe[i++] = *p++; } else while (*p && *p != ' ' && *p != '\t' && i < MAX_PATH - 5) exe[i++] = *p++; exe[i] = 0; }
-    if (!SearchPathW(0, exe, L".exe", MAX_PATH, full, &fp)) full[0] = 0;
-    if (full[0] && (k = is64(full)) != 0) {
-        w64 = 1;
-        u32 n = wlen(cmd ? cmd : full); line = xalloc(2 * (n + 2 * MAX_PATH + 20)); MultiByteToWideChar(CP_ACP, 0, r64_dir, -1, me, MAX_PATH - 14); wcat(me, k == 3 ? L"REX64.EXE" : L"REX64W.EXE"); wcat(line, L"\""); wcat(line, me); wcat(line, L"\" ");
-        if (cmd && !app) wcat(line, cmd); else { WCHAR *p = cmd; wcat(line, L"\""); wcat(line, full); wcat(line, L"\""); if (p) { if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ') p++; wcat(line, p); } }
-        app = 0;
-    }
-    { void *env = PA(void, 6); WCHAR *mine = !w64 && (!env || (fl & CREATE_UNICODE_ENVIRONMENT)) ? env_x86(env) : 0; if (mine) { env = mine; fl |= CREATE_UNICODE_ENVIRONMENT; }
-    r = create(app, line, 0, 0, (u32)ARG(c, 4), w64 ? fl | CREATE_SUSPENDED : fl, env, PA(WCHAR, 7), &si, &pi); if (!r) LE(GetLastError()); if (mine) xfree(mine); }
-    if (r && w64) { shr_give(pi.hProcess); if (!(fl & CREATE_SUSPENDED)) ResumeThread(pi.hThread); }
-    trace("CreateProcess(%S) = %d", line ? line : app, r);
-    if (r) { o[0] = (u32)pi.hProcess; o[1] = (u32)pi.hThread; ((u32*)o)[4] = pi.dwProcessId; ((u32*)o)[5] = pi.dwThreadId; }
-    if (line != cmd) xfree(line); RET(r);
-}
+/* (CreateProcess: r64sbx.c) */
 SYS(IsProcessorFeaturePresent) { static const u8 yes[] = { 2, 3, 6, 8, 10, 12, 13, 14, 23, 36, 37, 38 }; u32 f = (u32)ARG(c, 0), i; for (i = 0; i < sizeof yes; i++) if (yes[i] == f) { RET(1); return; } RET(0); }
 SYS(GetTickCount64)
 {

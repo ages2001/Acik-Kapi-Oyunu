@@ -88,7 +88,11 @@ def main():
         if d in OWN: lst = {n: lst[n] for n in lst if n in ex or n in sysf}
         for n in ex: lst.setdefault(n, ['-', ORD.get(n, 0)])
         s = ['.text']; de = ['LIBRARY "%s"' % f, 'EXPORTS']; have = set()
-        def thunk(n, k): s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k)); have.add(n)
+        def thunk(n, k):
+            have.add(n)
+            if d == 'NTDLL' and n[:2] in ('Nt', 'Zw') and n[2:3].isupper():      # byte for byte as in 64-bit Windows 10: programs look at these functions and put their own in front (sandboxes of browsers)
+                s.append('.globl "%s"\n"%s": .byte 0x4C,0x8B,0xD1,0xB8\n .long %d\n .byte 0xF6,0x04,0x25,0x08,0x03,0xFE,0x7F,0x01,0x75,0x03,0x0F,0x05,0xC3,0xCD,0x2E,0xC3\n .p2align 5' % (n, n, k)); return
+            s.append('.globl "%s"\n"%s": movq %%rcx,%%r10\n movl $%d,%%eax\n int $0x2E\n ret\n .p2align 3' % (n, n, k))
         for n in sorted(lst):
             sig, o = lst[n]; od = ' @%d' % o if o else ''
             if n in ex: de.append('"%s"%s%s' % (n, od, ' DATA' if n == 'RexBuild' else '')); continue

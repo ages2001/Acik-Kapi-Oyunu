@@ -29,7 +29,11 @@
 typedef struct { u32 sec, base, size, fsize, ftlo, fthi, key; } SHI;     /* one image; sec: this process' handle */
 typedef struct { u32 magic, n; SHI e[96]; } DIRY;                /* what a new program is given */
 #define MAGIC 0x34365253
-volatile struct { u32 magic, build, dir; } r64_share = { MAGIC, 0, 0 };          /* (the program that starts this one writes "dir") */
+/* The program that starts this one writes into it: dir, the images; ready, go: "stop when the image is there" (CreateProcess with CREATE_SUSPENDED);
+   parent: end with it (a job that ends with its last handle, on Windows 2000);
+   nochild: it may start no other program.  build and peb are this program's own */
+typedef struct { u32 magic, build, dir, ready, go, parent, peb, nochild; } SHARE;
+volatile SHARE r64_share = { MAGIC, 0, 0, 0, 0, 0, 0, 0 };
 static SHI shi[96]; static int nshi; static CRITICAL_SECTION cs; static int have = -1;
 static LONG (__stdcall *mk)(HANDLE*, u32, void*, u64*, u32, u32, HANDLE), (__stdcall *mp)(HANDLE, HANDLE, void**, u32, u32, u64*, u32*, u32, u32, u32), (__stdcall *um)(HANDLE, void*);
 
@@ -114,7 +118,7 @@ void shr_writable(void *at, u32 n) { MEMORY_BASIC_INFORMATION q; DWORD o; if (n 
 /* ---- from one program to the next ---- */
 void shr_give(HANDLE child)                                     /* it is suspended and has done nothing yet */
 {
-    HANDLE me = GetCurrentProcess(), s = 0, h; DIRY *d; u64 z = sizeof(DIRY); int i; struct { u32 magic, build, dir; } r; DWORD k;
+    HANDLE me = GetCurrentProcess(), s = 0, h; DIRY *d; u64 z = sizeof(DIRY); int i; SHARE r; DWORD k;
     if (!usable() || !nshi || !ReadProcessMemory(child, (void*)&r64_share, &r, sizeof r, &k) || k != sizeof r || r.magic != MAGIC || r.build != 0) return;
     if (mk(&s, SECTION_ALL_ACCESS, 0, &z, PAGE_READWRITE, SEC_COMMIT, 0) < 0) return; d = (DIRY*)view((u32)s, 0, 0, sizeof *d, PAGE_READWRITE); if (!d) { CloseHandle(s); return; }
     EnterCriticalSection(&cs); d->magic = r64_build;
@@ -128,4 +132,53 @@ void shr_take(void)                                             /* at the start 
     DIRY *d; u32 s = r64_share.dir; int i; if (!s || !usable()) return;
     if ((d = (DIRY*)view(s, 0, 0, sizeof *d, PAGE_READONLY)) != 0) { if (d->magic == r64_build) for (i = 0; i < (int)d->n && i < 96; i++) shi[nshi++] = d->e[i]; um((HANDLE)-1, d); }
     CloseHandle((HANDLE)s); r64_share.dir = 0; trace("%d images from the program that started this one", nshi);
+}
+
+/* ---- a suspended x64 program ----
+ * On 64-bit Windows a program that was started with CREATE_SUSPENDED has its image, NTDLL and its process block already, and who started it
+ * may write into them (the sandbox of Chromium and Firefox puts its data there and changes NTDLL's functions).  Here they come only when
+ * REX64.EXE has worked for a while: so it runs until they are there, tells so, and is suspended then. */
+static DWORD WINAPI with_parent(void *p) { WaitForSingleObject((HANDLE)p, INFINITE); TerminateProcess(GetCurrentProcess(), 0); return 0; }
+void shr_start(u32 peb)                                         /* in the new program: its image is mapped, nothing of it has run */
+{
+    HANDLE a = (HANDLE)r64_share.ready, b = (HANDLE)r64_share.go; DWORD id; r64_share.peb = peb; r64_share.build = r64_build; if (r64_share.nochild) sbx_nochild();
+    if (r64_share.parent) { CloseHandle(CreateThread(0, 0x10000, with_parent, (void*)r64_share.parent, 0, &id)); r64_share.parent = 0; }
+    if (!a) return; r64_share.ready = r64_share.go = 0; trace("waiting for the program that started this one"); SetEvent(a); WaitForSingleObject(b, INFINITE); CloseHandle(a); CloseHandle(b); trace("goes on");
+}
+/* in the one that starts it: until then.  tok: what the first thread shall be allowed meanwhile (0: what the process is).  0: it has ended */
+int shr_until(HANDLE process, HANDLE thread, HANDLE tok)
+{
+    HANDLE me = GetCurrentProcess(), w[2], b, x, y; SHARE r; DWORD k; int ok = 0; BOOL (WINAPI *st)(HANDLE*, HANDLE) = (void*)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "SetThreadToken");
+    w[0] = CreateEventA(0, 1, 0, 0); w[1] = process; b = CreateEventA(0, 1, 0, 0);
+    if (w[0] && b && ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && !r.build && DuplicateHandle(me, w[0], process, &x, 0, 0, DUPLICATE_SAME_ACCESS) && DuplicateHandle(me, b, process, &y, 0, 0, DUPLICATE_SAME_ACCESS)) {
+        u32 v[2]; v[0] = (u32)x; v[1] = (u32)y; if (tok && st && !st(&thread, tok)) trace("the first thread keeps the rights of its process (error %d)", GetLastError());
+        if (WriteProcessMemory(process, (void*)&r64_share.ready, v, 8, &k)) { ResumeThread(thread); ok = WaitForMultipleObjects(2, w, 0, 120000) == WAIT_OBJECT_0; if (ok) { SuspendThread(thread); SetEvent(b); } }
+        if (tok && st) st(&thread, 0);
+    }
+    if (w[0]) CloseHandle(w[0]); if (b) CloseHandle(b); return ok;
+}
+void shr_nochild(HANDLE process) { u32 v = 1; DWORD k; SHARE r; if (ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && !r.build) WriteProcessMemory(process, (void*)&r64_share.nochild, &v, 4, &k); }
+void shr_with(HANDLE process) { HANDLE h; DWORD k; SHARE r; if (ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && !r.build && DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), process, &h, SYNCHRONIZE, 0, 0)) WriteProcessMemory(process, (void*)&r64_share.parent, &h, 4, &k); }
+/* the 64-bit process block of another x64 program, 0: it is none (or its REX64.EXE another one) */
+u64 shr_peb(HANDLE process) { SHARE r; DWORD k; return ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && k == sizeof r && r.magic == MAGIC && r.build == r64_build ? r.peb : 0; }
+
+/* ---- the memory of another x64 program: its images are views there as well, and to make those writable would change them for everybody ---- */
+static BOOL (WINAPI *vpx)(HANDLE, void*, u32, u32, DWORD*); static DWORD (WINAPI *vqx)(HANDLE, void*, MEMORY_BASIC_INFORMATION*, u32);
+static int ex(void) { if (!vpx) { vqx = (void*)k32("VirtualQueryEx"); vpx = (void*)k32("VirtualProtectEx"); } return vpx && vqx; }
+BOOL shr_protect_in(HANDLE h, void *at, u32 n, u32 pr, DWORD *was)
+{
+    u32 a = (u32)at & ~0xfffu, e = ((u32)at + n + 0xfff) & ~0xfffu, z; MEMORY_BASIC_INFORMATION q; DWORD o, p, k; int first = 1; u8 v; if (!ex()) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
+    if (!shr_peb(h)) return vpx(h, at, n, pr, was);
+    for (; a < e; a = z) {
+        if (!vqx(h, (void*)a, &q, sizeof q)) return 0; z = (u32)q.BaseAddress + q.RegionSize; if (z > e) z = e; p = pr;
+        if (q.Type == MEM_MAPPED && (q.Protect & 0x32) && (pr & 0x44)) p = pr & 4 ? PAGE_WRITECOPY : PAGE_EXECUTE_WRITECOPY;
+        if (!vpx(h, (void*)a, z - a, p, &o)) return 0; if (p != pr) for (; a < z; a += 0x1000) if (ReadProcessMemory(h, (void*)a, &v, 1, &k)) WriteProcessMemory(h, (void*)a, &v, 1, &k);
+        if (first && was) *was = o == PAGE_WRITECOPY ? PAGE_READWRITE : o == PAGE_EXECUTE_WRITECOPY ? PAGE_EXECUTE_READWRITE : o; first = 0;
+    }
+    return 1;
+}
+BOOL shr_write(HANDLE h, u32 at, const void *s, u32 n, u32 *done)
+{
+    MEMORY_BASIC_INFORMATION q; DWORD o, x, k = 0; BOOL r; int ro = ex() && shr_peb(h) && vqx(h, (void*)at, &q, sizeof q) && q.Type == MEM_MAPPED && (q.Protect & 0x32);
+    if (ro && !shr_protect_in(h, (void*)at, n, PAGE_EXECUTE_READWRITE, &o)) return 0; r = WriteProcessMemory(h, (void*)at, s, n, &k); if (ro) { DWORD e = GetLastError(); shr_protect_in(h, (void*)at, n, o, &x); SetLastError(e); } if (done) *done = k; return r;
 }
