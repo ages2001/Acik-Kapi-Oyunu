@@ -219,8 +219,12 @@ tickhog user32.lib gdi32.lib
 maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
 pmlong user32.lib ole32.lib uuid.lib
+oaload user32.lib
 cmpflg
 shexerr
 ilstr user32.lib gdi32.lib comctl32.lib
 sectdir user32.lib gdi32.lib
 sectblt user32.lib gdi32.lib
+urlsave
+wtimer
+keepal ws2_32.lib

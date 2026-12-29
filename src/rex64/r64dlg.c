@@ -16,7 +16,7 @@ static void dlg(CPU *c, const char *fn, const char *f, u32 flagsat, u32 drop)
     if (!p || !s) { lasterr(ERROR_CALL_NOT_IMPLEMENTED); RET(0); return; }
     str_size(f, &z64, &z32); xset(b, 0, sizeof b); str_to32(f, s, (u8*)b);
     if (*(u32*)((u8*)b + flagsat) & drop) { trace("%s: its own additions are left out (flags %x)", fn, *(u32*)((u8*)b + flagsat)); *(u32*)((u8*)b + flagsat) &= ~drop; }
-    if (f[4] == 'd' && (u8)GetVersion() < 5) b[0] = 76;          /* OPENFILENAME before Windows 2000 */
+    if (f[4] == 'd' && (u8)r64_ver() < 5) b[0] = 76;          /* OPENFILENAME before Windows 2000 */
     r = p(b); str_to64(f, (u8*)b, s); RET(r);
 }
 #define OFN "cphppddpdpdppdwwppNppdd"

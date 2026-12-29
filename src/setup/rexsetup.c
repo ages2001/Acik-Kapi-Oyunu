@@ -397,6 +397,15 @@ static void copy_file(const char *s, const char *d)
         SetFileAttributesA(d, a ? a : FILE_ATTRIBUTE_NORMAL);
     }
 }
+/* x64 programs on Windows 95, 98 and ME: the interpreter only.  The driver of Windows NT stays away, the host for x64 drivers, and OpenGL
+ * (46 MB, which the interpreter would draw with for minutes) */
+static int not_9x(const char *dir, const char *name)
+{
+    static const char *const no[] = { "REX64.SYS", "REX64DRV.EXE", "OPENGL32.DLL", "REXGAL3.DLL", "REXGLA.DLL" }; int i; const char *d = rex_basename(dir);
+    if (rex_stricmp(d, "REX64") && rex_stricmp(d, "SYSTEM64")) return 0;
+    for (i = 0; i < 5; i++) if (!rex_stricmp(name, no[i])) return 1;
+    return 0;
+}
 static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
 {
     char pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
@@ -409,7 +418,7 @@ static void copy_tree2(const char *srcdir, const char *dstdir, int inplace)
         if (g_cancel) break;
         if (rex_stricmp(fd.cFileName, "PAYLOAD.RXA") == 0) continue;   /* unpacked separately */
         if (!inplace && g_tier != REX_TIER_NT31 && rex_stricmp(fd.cFileName, "FATWIN") == 0) continue;   /* (Windows NT 3.1's only) */
-        if (!inplace && g_tier == REX_TIER_WIN9X && rex_stricmp(fd.cFileName, "REX64") == 0) continue;   /* (x64 programs: Windows NT only) */
+        if (!inplace && g_tier == REX_TIER_WIN9X && not_9x(srcdir, fd.cFileName)) continue;
         rex_path_join(srcdir, fd.cFileName, s, MAX_PATH);
         rex_path_join(dstdir, fd.cFileName, d, MAX_PATH);
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
@@ -606,11 +615,29 @@ static void setup_mark(const char *instdir, int on)
     if (h == INVALID_HANDLE_VALUE) return;
     WriteFile(h, "RetroExtender's Setup did not come to its end. Please start it again.\r\n", 71, &n, NULL); FlushFileBuffers(h); CloseHandle(h);
 }
+/* when a driver file was built (its header says so); 0: cannot be told */
+static DWORD built_at(const char *f)
+{
+    BYTE b[1024]; DWORD n = 0, pe, r = 0; HANDLE h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, b, sizeof b, &n, NULL) && n > 0x40 && b[0] == 'M' && b[1] == 'Z' && (pe = *(DWORD *)(b + 0x3C)) + 12 <= n && *(DWORD *)(b + pe) == IMAGE_NT_SIGNATURE) r = *(DWORD *)(b + pe + 8);
+    CloseHandle(h); return r;
+}
+/* an older FATWIN in the place of Fastfat.sys gets the one of this package: before 29 December 2026 it did not notice another floppy disk */
+static int fatwin_old(const char *newer)
+{
+    char f[MAX_PATH]; DWORD a, b;
+    if (!fat_ours("fastfat.sys")) return 0;
+    GetSystemDirectoryA(f, MAX_PATH - 40); lstrcatA(f, "\\drivers\\fastfat.sys");
+    a = built_at(f); b = built_at(newer);
+    return a && b && a < b;
+}
 static int fatwin_step(const char *srcdir, const char *name, int consent)
 {
     char dir[MAX_PATH], exe[MAX_PATH], sys[MAX_PATH], cmd[MAX_PATH + 8], q[1400];
     STARTUPINFOA si; PROCESS_INFORMATION pi; DWORD rc = 1;
-    if (fatwin_there()) return FW_HAVE;
+    rex_path_join(srcdir, "FATWIN\\FATWIN.SYS", sys, MAX_PATH);
+    if (fatwin_there()) { if (!fatwin_old(sys)) return FW_HAVE; consent = 1; }
     if (!fat_drive()) return FW_NONE;
     rex_path_join(srcdir, "FATWIN", dir, MAX_PATH);
     rex_path_join(dir, "FATINST.EXE", exe, MAX_PATH);

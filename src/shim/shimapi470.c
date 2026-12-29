@@ -9,7 +9,7 @@
  * the updater gave that up ("Installer timed out").  With another window in front the installer had 80.
  *
  * So: a thread of the program in front that spends more than three quarters of a second in WM_TIMER and WM_PAINT goes one
- * step down (THREAD_PRIORITY_BELOW_NORMAL) and takes turns with the others (probe tickhog: one step is enough).  When there is less to do, or another program is in
+ * step down (THREAD_PRIORITY_BELOW_NORMAL) and takes turns with the others, and a second one when that does not help.  When there is less to do, or another program is in
  * front, it has its own priority again.  It never waits: alone it is as fast as before.  One thread of a program at a time;
  * a thread with a priority that the program chose is left alone.  (shimapi365.c looks after threads inside one program.)
  *
@@ -26,7 +26,7 @@ void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static volatile LONG g_tid;                                  /* the thread that is looked at */
 static DWORD g_from, g_busy; static int g_in, g_low;
 static int in_front470(void) { DWORD p = 0; HWND h = GetForegroundWindow(); if (h) GetWindowThreadProcessId(h, &p); return p == GetCurrentProcessId(); }
-static void back470(void) { HANDLE me = GetCurrentThread(); if (GetThreadPriority(me) == THREAD_PRIORITY_BELOW_NORMAL) SetThreadPriority(me, THREAD_PRIORITY_NORMAL); g_low = 0; }
+static void back470(void) { HANDLE me = GetCurrentThread(); if (GetThreadPriority(me) == (g_low == 2 ? THREAD_PRIORITY_LOWEST : THREAD_PRIORITY_BELOW_NORMAL)) SetThreadPriority(me, THREAD_PRIORITY_NORMAL); g_low = 0; }
 /* before a message is dispatched; 1: rexsh_turn_out has to follow */
 int rexsh_turn_in(UINT msg, DWORD *t)
 {
@@ -52,6 +52,9 @@ void rexsh_turn_out(DWORD t)
     if (span < 1000) return;
     hog = g_busy >= span / 4 * 3 && in_front470();
     if (hog && !g_low) { if (GetThreadPriority(me) == THREAD_PRIORITY_NORMAL && SetThreadPriority(me, THREAD_PRIORITY_BELOW_NORMAL)) { static int told; g_low = 1; if (told < 10) { told++; rexsh_trace("a window busy with its timer takes turns with the others", NULL, g_busy, span); } } }
+    /* busy still: the second step.  On equal terms the window's share is half, and what Windows does for its drawing - in a process of its
+     * own, above all others - comes on top (Chrome's updater, unpacking what it has loaded, had 16 of 100 beside its bar) */
+    else if (hog && g_low == 1 && GetThreadPriority(me) == THREAD_PRIORITY_BELOW_NORMAL && SetThreadPriority(me, THREAD_PRIORITY_LOWEST)) g_low = 2;
     else if (!hog && g_low) back470();
     g_from = now; g_busy = 0;
 }

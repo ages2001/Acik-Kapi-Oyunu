@@ -269,7 +269,7 @@ over the ones beside it.
 | "Cannot find ..." or half of the program is missing on NT 3.1 | It was installed on a FAT disk without long names. Start RetroExtender's Setup again and let it install FATWIN, or install the program on an NTFS or HPFS disk (chapter 1). |
 | Setup: "the file REXPKG.INI ... is missing" | `REXSETUP.EXE` was opened inside the zip file, or copied alone. Unpack the whole zip and start `REXSETUP.EXE` in its `SETUP` folder. |
 | "Not enough memory" | Give the machine more memory, or make the paging file bigger (Control Panel, System, *Virtual Memory*). |
-| "This is not a valid Win32 application" | It is a 64-bit program. Get the 32-bit (x86) version; 64-bit ones run on XP x64 only. |
+| "This is not a valid Win32 application" | It is a 64-bit program. Start it with RetroExtender: 64-bit programs run on 32-bit Windows NT 3.1 and later, at full speed when the processor has 64-bit mode, and on Windows 98 slowly. The 32-bit (x86) version is always the better choice. |
 | An icon in Program Manager looks plain | Program Manager of NT 3.x shows icons of 16 colours only. |
 
 **Still stuck?** Let RetroExtender write down what the program asks for:

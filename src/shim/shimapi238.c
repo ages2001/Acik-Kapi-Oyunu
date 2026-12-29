@@ -188,6 +188,7 @@ REXAPI HRESULT WINAPI rex_EndBufferedAnimation(HANDLE h, BOOL update)
 /*  UXTHEME: the rest                                                       */
 /* ======================================================================== */
 typedef struct { DWORD cb, fl; COLORREF text, border, shadow; int stype; POINT soff; int bsize, font, color, state; BOOL overlay; int glow; int (WINAPI *draw)(HDC, LPWSTR, int, RECT *, UINT, LPARAM); LPARAM lp; } DTT238;        /* DTTOPTS */
+int rexsh_istheme29(HANDLE t); HRESULT rexsh_text29(HDC dc, LPCWSTR s, int n, DWORD fl, RECT *rc, DWORD k, DWORD color);          /* shimapi429.c */
 /* Windows XP has DrawThemeText only.  (Without a theme - every system before
  * XP - there is no handle to come here with.) */
 REXAPI HRESULT WINAPI rex_DrawThemeTextEx(HANDLE th, HDC dc, int part, int state, LPCWSTR s, int n, DWORD fl, RECT *rc, const DTT238 *o)
@@ -195,6 +196,7 @@ REXAPI HRESULT WINAPI rex_DrawThemeTextEx(HANDLE th, HDC dc, int part, int state
     typedef HRESULT (WINAPI *P)(HANDLE, HDC, int, int, LPCWSTR, int, DWORD, RECT *, const DTT238 *); UX238(P, "DrawThemeTextEx");
     typedef HRESULT (WINAPI *PT)(HANDLE, HDC, int, int, LPCWSTR, int, DWORD, DWORD, const RECT *); typedef HRESULT (WINAPI *PE)(HANDLE, HDC, int, int, LPCWSTR, int, DWORD, const RECT *, RECT *); typedef HRESULT (WINAPI *PF)(HANDLE, HDC, int, int, int, LOGFONTW *);
     PT t; PE e; PF g; DWORD k = o ? o->fl : 0; HRESULT hr;
+    if (rexsh_istheme29(th)) return rexsh_text29(dc, s, n, fl, rc, k, o ? o->text : 0);
     if (f) return f(th, dc, part, state, s, n, fl, rc, o);
     if (!th) return EHANDLE238;
     if (!rc || (o && o->cb != sizeof *o)) return EARG238;

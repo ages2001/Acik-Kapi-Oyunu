@@ -50,7 +50,7 @@ XE  *xe_from(void *p);                                       /* also behind the 
 XW  *xe_win(XE *e);                                          /* the window it is in; NULL */
 XW  *xw_here(void);                                          /* of this thread */
 XW  *xw_make(CVIEW *v); XW *xw_for(WO *o); void xw_content(XW *w, void *p); void xw_first(XW *w, int last, int restore); void xw_redraw(XW *w); void xw_paint_popup(XW *w, XE *pop, HDC dc, const RECT *r, int x, int y);
-int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
+int  pop_light(XW *w); void isle_popups(XW *w); void isle_redraw(XW *w); COLORREF isle_ground(XW *w); int isle_room(XW *w, float *l, float *t, float *r, float *b); int isle_over(XW *w);          /* wrtisle.c */
 void xe_kids(XE *e);                                         /* its properties have changed: who is in it? */
 void xe_dirty(XE *e); void xw_dirty(XW *w); void xw_layout(XW *w); void xw_paint(XW *w, HDC dc, const RECT *r);
 void xe_changed(WO *o, const char *key);
@@ -69,7 +69,7 @@ HS   wrt_resource_quiet(const char *name);                   /* a text of resour
 typedef struct { int n, cap; float *p; BYTE *t; float x0, y0, x1, y1; } GEO;          /* t: 0 begins a figure, 1 a line, 2 a point of a curve (three of them), + 8 the figure is closed here */
 void xg_add(GEO *g, float x, float y, int t); void xg_free(GEO *g);
 void xg_arc(GEO *g, double x0, double y0, double rx, double ry, double rot, int large, int sweep, double x, double y);
-void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
+extern float xg_pen; void xg_draw(HDC dc, const GEO *g, const float *m, HBRUSH b, HPEN p, int wind);
 /* ---- wrtvexp.c: values that follow others, shapes ---- */
 void vx_start(WO *o, HS name, WO *an); void vx_stop(WO *o, HS name); void *vx_ctl(WO *o, HS name);
 int  vx_val(WO *o, const char *name, float *v, int depth);   /* a property's value at this moment; how many numbers, 0: it has none */

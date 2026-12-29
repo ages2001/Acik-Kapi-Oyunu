@@ -383,26 +383,33 @@ U DWORD WINAPI rexu_GetGlyphOutlineW(HDC dc, UINT ch, UINT fmt, LPGLYPHMETRICS g
 }
 U UINT WINAPI rexu_GetOutlineTextMetricsW(HDC dc, UINT cb, LPVOID otm)
 {
-    /* the header fields agree up to the string offsets; the strings stay ANSI */
-    UINT need = GetOutlineTextMetricsA(dc, 0, NULL);
-    BYTE *a;
+    /* the header fields agree up to the string offsets; the four names lie behind it */
+    UINT need = GetOutlineTextMetricsA(dc, 0, NULL), all = sizeof(OUTLINETEXTMETRICW), i, n; BYTE *a; const char *t[4]; UINT at[4];
     if (!need) return 0;
-    if (!otm) return need + 256;
-    a = (BYTE *)HeapAlloc(GetProcessHeap(), 0, need);
+    a = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, need + 1);
     if (!a) return 0;
     if (!GetOutlineTextMetricsA(dc, need, (LPOUTLINETEXTMETRICA)a)) { HeapFree(GetProcessHeap(), 0, a); return 0; }
     {
-        OUTLINETEXTMETRICA *oa = (OUTLINETEXTMETRICA *)a;
+        OUTLINETEXTMETRICA *oa = (OUTLINETEXTMETRICA *)a; const PSTR *names = &oa->otmpFamilyName;
         OUTLINETEXTMETRICW *ow = (OUTLINETEXTMETRICW *)otm;
+        for (i = 0; i < 4; i++) {
+            UINT o = (UINT)(UINT_PTR)names[i]; t[i] = o && o < need ? (const char *)a + o : ""; at[i] = all;
+            all += MultiByteToWideChar(CP_ACP, 0, t[i], -1, NULL, 0) * sizeof(WCHAR);
+        }
+        if (!otm) { HeapFree(GetProcessHeap(), 0, a); return all; }
         if (cb < sizeof(OUTLINETEXTMETRICW)) { HeapFree(GetProcessHeap(), 0, a); return 0; }
         memset(ow, 0, sizeof *ow);
-        ow->otmSize = sizeof *ow;
+        ow->otmSize = all;
         tma2w(&oa->otmTextMetrics, &ow->otmTextMetrics);
         memcpy(&ow->otmFiller, &oa->otmFiller,
                offsetof(OUTLINETEXTMETRICA, otmpFamilyName) - offsetof(OUTLINETEXTMETRICA, otmFiller));
+        if (cb >= all) for (i = 0; i < 4; i++) {
+            n = (i < 3 ? at[i + 1] : all) - at[i]; (&ow->otmpFamilyName)[i] = (PWSTR)(UINT_PTR)at[i];
+            MultiByteToWideChar(CP_ACP, 0, t[i], -1, (WCHAR *)((BYTE *)otm + at[i]), (int)(n / sizeof(WCHAR)));
+        } else all = sizeof(OUTLINETEXTMETRICW);              /* room for the structure only: the names have no place */
     }
     HeapFree(GetProcessHeap(), 0, a);
-    return sizeof(OUTLINETEXTMETRICW);
+    return all;
 }
 typedef int (CALLBACK *RX7_FEW)(const LOGFONTW *, const TEXTMETRICW *, DWORD, LPARAM);
 typedef struct { RX7_FEW fn; LPARAM lp; } RX7_FE;

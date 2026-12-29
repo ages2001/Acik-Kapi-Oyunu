@@ -130,5 +130,6 @@ int rexsh_utf8_override(const char *name)
 {
     if (host_utf8_82()) return 0;
     return !rexl_ncmp(name, "IsValidCodePage") || !rexl_ncmp(name, "GetCPInfo") ||
-           !rexl_ncmp(name, "GetCPInfoExA") || !rexl_ncmp(name, "GetCPInfoExW");
+           !rexl_ncmp(name, "GetCPInfoExA") || !rexl_ncmp(name, "GetCPInfoExW") ||
+           (!(GetVersion() & 0x80000000UL) && (!rexl_ncmp(name, "SetConsoleOutputCP") || !rexl_ncmp(name, "GetConsoleOutputCP") || !rexl_ncmp(name, "WriteConsoleA")));      /* shimapi513.c */
 }

@@ -485,8 +485,11 @@ REXAPI BOOL WINAPI rex_SetFileCompletionNotificationModes(HANDLE h, UCHAR m)
     typedef BOOL (WINAPI *P)(HANDLE, UCHAR); P f = (P)host11("KERNEL32.DLL", "SetFileCompletionNotificationModes"); int i, at = -1; DWORD t;
     if (f) return f(h, m);
     if (m & ~3) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-    SetLastError(0); t = GetFileType(h);
-    if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    /* a socket of REX's own (no TCP/IP) is no file for the system: GetFileType said "unknown", and libuv could not listen (Node.js 22: EBADF) */
+    if (!(host11("NTDLL.DLL", "NtSetIoCompletion") && rexsh_sock_is(h, &i))) {
+        SetLastError(0); t = GetFileType(h);
+        if (t == FILE_TYPE_UNKNOWN && GetLastError()) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    }
     /* 2 alone asks that a finished operation does not signal the file itself.  Nobody who asks for that waits on the file, and there is
      * nothing else to be seen of it (wepoll in Java's NIO.DLL asks so for its \Device\Afd and has no second way when the answer is no) */
     if (m == 2 && host11("NTDLL.DLL", "NtSetIoCompletion")) return TRUE;
@@ -556,7 +559,9 @@ static HANDLE sysport11(HANDLE file, HANDLE port, ULONG_PTR key, DWORD conc)    
     punlock11();
     if (i < RX_ASSOC_MAX) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (!port && (port = made = f(INVALID_HANDLE_VALUE, NULL, 0, conc)) == NULL) return NULL;
-    if (!ours) f(file, port, key, conc);                                              /* ReadFile and WriteFile on the system's socket report by themselves */
+    /* The system's own socket is not given to the port as well: from then on WSOCK32's window messages for it no longer say that data
+     * or a connection is there, and those are what the operations wait for (measured on NT 3.51 with TCP/IP: WS2TEST stopped at the
+     * first receive, Node.js at its first connection). */
     plock11();
     for (i = 0; i < RX_ASSOC_MAX && g_assoc[i].port; i++) ;
     if (i < RX_ASSOC_MAX) { g_assoc[i].h = file; g_assoc[i].port = (RX_PORT *)port; g_assoc[i].key = key; InterlockedIncrement((LONG *)&g_nassoc); }

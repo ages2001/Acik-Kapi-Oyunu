@@ -140,11 +140,11 @@ static void levels(COLORREF c, float *l)                     /* 0 to 16 covered:
     lum = f[0] * 0.30f + f[1] * 0.59f + f[2] * 0.11f; k = 3 - 4 * lum; if (k < 0) k = 0; if (k > 1) k = 1;
     for (i = 0; i <= 16; i++) { float a = i / 16.0f; a = a * (k + 1) / (a * k + 1); for (j = 0; j < 3; j++) { float x = a + a * (1 - a) * ((G[0] * f[j] + G[1]) * a + (G[2] * f[j] + G[3])); l[i * 3 + j] = x < 0 ? 0 : x > 1 ? 1 : x; } }
 }
-static void lay(HDC dc, const BYTE *cov, int w, int hh, int x, int y)         /* the colour of the texts, as much of it as is covered */
+static void lay(HDC dc, const BYTE *cov, int w, int hh, int x, int y, int even)         /* the colour of the texts, as much of it as is covered */
 {
     COLORREF c = GetTextColor(dc); float l[51]; BITMAPINFOHEADER h; HBITMAP bm; HGDIOBJ o; BYTE *b; int st, i, k, x0 = 0, x1 = w, y0 = 0, y1 = hh; RECT r;
     if (GetClipBox(dc, &r) != ERROR) { if (x + x0 < r.left) x0 = r.left - x; if (y + y0 < r.top) y0 = r.top - y; if (x + x1 > r.right) x1 = r.right - x; if (y + y1 > r.bottom) y1 = r.bottom - y; } if (x0 >= x1 || y0 >= y1) return;
-    levels(c, l); st = ((x1 - x0) * 3 + 3) & ~3; if ((b = (BYTE *)wrt_alloc((DWORD)st * (y1 - y0))) == NULL) return; if ((bm = CreateCompatibleBitmap(dc, x1 - x0, y1 - y0)) == NULL) { wrt_free(b); return; }
+    if (even) for (i = 0; i <= 16; i++) l[i * 3] = l[i * 3 + 1] = l[i * 3 + 2] = i / 16.0f; else levels(c, l); st = ((x1 - x0) * 3 + 3) & ~3; if ((b = (BYTE *)wrt_alloc((DWORD)st * (y1 - y0))) == NULL) return; if ((bm = CreateCompatibleBitmap(dc, x1 - x0, y1 - y0)) == NULL) { wrt_free(b); return; }
     o = SelectObject(g_dc, bm); BitBlt(g_dc, 0, 0, x1 - x0, y1 - y0, dc, x + x0, y + y0, SRCCOPY); SelectObject(g_dc, o); memset(&h, 0, sizeof h); h.biSize = sizeof h; h.biWidth = x1 - x0; h.biHeight = y1 - y0; h.biPlanes = 1; h.biBitCount = 24;
     if (GetDIBits(g_dc, bm, 0, y1 - y0, b, (BITMAPINFO *)&h, DIB_RGB_COLORS)) {
         int q[3]; q[0] = GetBValue(c); q[1] = GetGValue(c); q[2] = GetRValue(c);
@@ -153,13 +153,13 @@ static void lay(HDC dc, const BYTE *cov, int w, int hh, int x, int y)         /*
     }
     DeleteObject(bm); wrt_free(b);
 }
-static void soft(HDC dc, const TXF *t, int x, int y, const WCHAR *s, int n) { CV *v = cover(t, s, n); if (v) lay(dc, v->b, v->w, v->h, x - 1, y + t->base - t->asc / 4 - (t->h & ~3) / 4); }
+static void soft(HDC dc, const TXF *t, int x, int y, const WCHAR *s, int n) { CV *v = cover(t, s, n); if (v) lay(dc, v->b, v->w, v->h, x - 1, y + t->base - t->asc / 4 - (t->h & ~3) / 4, 0); }
 /* what F draws in black on a field W x H of four times the size, laid on DC smooth; 0: this display has too few colours for it */
 int tx_draw(HDC dc, int x, int y, int w, int h, void (*f)(HDC dc, void *p), void *p)
 {
     HBITMAP bm; HGDIOBJ o; BYTE *b, *c; int W = (w * 4 + 31) & ~31, H = h * 4, st = W / 8, i, k, ok = 0; begin(); if (g_bits < 15 || W > 16000 || H > 4000 || (bm = CreateBitmap(W, H, 1, 1, NULL)) == NULL) { end(); return 0; }
     o = SelectObject(g_dc, bm); PatBlt(g_dc, 0, 0, W, H, WHITENESS); SetTextColor(g_dc, 0); f(g_dc, p); SelectObject(g_dc, o); b = (BYTE *)wrt_alloc((DWORD)st * H); c = (BYTE *)wrt_alloc((DWORD)(W / 4) * h);
-    if (b && c && GetBitmapBits(bm, (LONG)st * H, b)) { for (i = 0; i < H; i++) for (k = 0; k < st; k++) { BYTE q = (BYTE)~b[(DWORD)i * st + k], *d = c + (DWORD)(i / 4) * (W / 4) + 2 * k; if (q) { d[0] = (BYTE)(d[0] + NB[q >> 4]); d[1] = (BYTE)(d[1] + NB[q & 15]); } } lay(dc, c, W / 4, h, x, y); ok = 1; }
+    if (b && c && GetBitmapBits(bm, (LONG)st * H, b)) { for (i = 0; i < H; i++) for (k = 0; k < st; k++) { BYTE q = (BYTE)~b[(DWORD)i * st + k], *d = c + (DWORD)(i / 4) * (W / 4) + 2 * k; if (q) { d[0] = (BYTE)(d[0] + NB[q >> 4]); d[1] = (BYTE)(d[1] + NB[q & 15]); } } lay(dc, c, W / 4, h, x, y, 1); ok = 1; }
     wrt_free(b); wrt_free(c); DeleteObject(bm); end(); return ok;
 }
 void tx_out(HDC dc, TXF *t, int x, int y, const WCHAR *s, int n)          /* y: the upper edge of the line (t->lh high) */

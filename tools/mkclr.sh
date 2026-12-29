@@ -16,5 +16,8 @@ one() {     # one TARGET FLAGS OUT BASE
         -Wl,-e,$E -Wl,--enable-stdcall-fixup -Wl,--image-base,$4 -Wl,--major-os-version,4 -Wl,--minor-os-version,0 -Wl,--major-subsystem-version,4 -Wl,--minor-subsystem-version,0 -s
     ls -l "$3"
 }
+mkdir -p "$HERE/runtime/clr/x86"      # CLR\MSCOREE.DLL (src/clr/cordoor.c)
+i686-w64-mingw32-gcc -march=i486 -Os -Wall -fno-asynchronous-unwind-tables -fno-builtin -shared -nostdlib -o "$HERE/runtime/clr/x86/MSCOREE.DLL" "$G/cordoor.c" "$G/cordoor.def" -lkernel32 -luser32 \
+    -Wl,-e,_door_main@12 -Wl,--enable-stdcall-fixup -Wl,--image-base,0x79000000 -Wl,--major-os-version,3 -Wl,--minor-os-version,10 -Wl,--major-subsystem-version,3 -Wl,--minor-subsystem-version,10 -s
 one i686-w64-mingw32 "-march=i586 -mtune=generic" "$HERE/runtime/rosrt/rxmscor.dll" 0x79000000
 one x86_64-w64-mingw32 "" "$HERE/runtime/clr/x64/RXMSCOR.DLL" 0x79000000

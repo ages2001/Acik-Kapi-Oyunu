@@ -1242,6 +1242,11 @@ static void nt31_pin(int all)
  * REXSHIM's fallback through GetProcAddress (measured on NT 3.1 under REX_TRACE:
  * from the third DLL on, REXLDR read 6.1 for its GetVersion, left setup.exe's
  * subsystem version at 4.0 and its SHELL32 imports on SHELL32). */
+static int rex_is_rex64(void)          /* what runs x64 programs: it wants our functions, but the true version (seen on 98: started by a prepared program it took 98 for Windows 7) */
+{
+    char f[MAX_PATH]; int n = (int)GetModuleFileNameA(NULL, f, MAX_PATH);
+    return (n > 10 && !lstrcmpiA(f + n - 10, "\\REX64.EXE")) || (n > 11 && !lstrcmpiA(f + n - 11, "\\REX64W.EXE"));
+}
 static int rex_own_tool(void)
 {
     char f[MAX_PATH];
@@ -1325,6 +1330,7 @@ static void install_hooks(void)
     HMODULE k32 = GetModuleHandleA("kernel32.dll");
     HMODULE main = GetModuleHandleA(NULL);
     if (rex_own_tool()) { g_spoof_on = 0; main = NULL; }
+    else if (rex_is_rex64()) g_spoof_on = 0;
     if (k32) {
         p_GetVersion    = (DWORD (WINAPI*)(void))GetProcAddress(k32, "GetVersion");
         p_GetVersionExA = (BOOL (WINAPI*)(LPOSVERSIONINFOA))GetProcAddress(k32, "GetVersionExA");
@@ -3536,7 +3542,7 @@ typedef struct { DWORD cb, mask; HWND hwnd; LPCSTR verb, file, params, dir; } RE
 typedef struct { REX_SEIW w; int show; HINSTANCE inst; void *idl; LPCWSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIWX;       /* SHELLEXECUTEINFO */
 typedef struct { REX_SEIA a; int show; HINSTANCE inst; void *idl; LPCSTR cls; HKEY key; DWORD hot; HANDLE icon, proc; } REX_SEIAX;
 static int has_dir_a(LPCSTR p);
-/* ---- x64 programs on a 32-bit Windows NT (REX64\\, docs/REX64.md) ----------
+/* ---- x64 programs on a 32-bit Windows (REX64\\, docs/REX64.md) ----------
  * A program here starts one: the system would say "not a valid Windows NT
  * application".  REX64.EXE (REX64W.EXE for a program with windows) runs it. */
 static int is_x64(const char *f)                         /* its subsystem, 0: no x64 program, or this system needs no help with it */
@@ -3545,7 +3551,6 @@ static int is_x64(const char *f)                         /* its subsystem, 0: no
     (void)f; return 0;
 #else
     BYTE b[0x400]; DWORD n = 0, o; int r = 0; HANDLE h; static int wow = -1;
-    if (GetVersion() & 0x80000000UL) return 0;
     h = CreateFileA(f, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) return 0;
     if (ReadFile(h, b, 0x40, &n, NULL) && n == 0x40 && *(WORD *)b == 0x5A4D && (o = *(DWORD *)(b + 0x3C)) < 0x10000000UL && SetFilePointer(h, (LONG)o, NULL, FILE_BEGIN) == o &&
@@ -3582,7 +3587,7 @@ static LPCWSTR behind_name(LPCWSTR p)
 static LPWSTR x64_line(LPCWSTR app, LPCWSTR cmd)          /* the command line that runs it (process heap), NULL: something else */
 {
     char a[MAX_PATH], c[1024], f[MAX_PATH], x[MAX_PATH]; int sub; LPWSTR r; LPCWSTR rest; DWORD e = GetLastError();
-    if (!follow_on() || (GetVersion() & 0x80000000UL)) return NULL;
+    if (!follow_on()) return NULL;
     a[0] = c[0] = 0;
     if (app) WideCharToMultiByte(CP_ACP, 0, app, -1, a, MAX_PATH, NULL, NULL);
     if (cmd) cmd_head(cmd, c, sizeof c);
@@ -4425,12 +4430,26 @@ static int younger(const char *a, const char *b)
     FindClose(h);
     return CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) > 0;
 }
+/* A program on coreclr.dll, .NET 5 and later: the older Windows wants MSCOREE.DLL for its DLLs, and must not get the .NET Framework's (src/clr/cordoor.c) */
+static void core_door(void)
+{
+    static int done; char f[MAX_PATH]; int n; DWORD v = GetVersion(), e = GetLastError(); HMODULE m;
+    if (done || !GetModuleHandleA("CORECLR.DLL")) return;
+    done = 1;
+    if ((!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) > 5 || (LOBYTE(LOWORD(v)) == 5 && HIBYTE(LOWORD(v))))) || GetModuleHandleA("MSCOREE.DLL") || !GetEnvironmentVariableA("REX_LDR", f, MAX_PATH - 20)) { SetLastError(e); return; }
+    for (n = lstrlenA(f); n > 0 && f[n - 1] != '\\'; n--) ;
+    lstrcpyA(f + n, "CLR\\MSCOREE.DLL");
+    m = (LoadLibraryA)(f);
+    rexc_trace("the door of .NET's own DLLs", f, (DWORD)(ULONG_PTR)m, m ? 0 : GetLastError());
+    SetLastError(e);
+}
 static void follow_pre_dll_a(LPCSTR name, DWORD flags)
 {
     static char seen[48][MAX_PATH]; static int nseen;
     static CRITICAL_SECTION cs; static long cs_st;
     char f[MAX_PATH], *fp; int i;
     if (!name || !name[0] || (flags & (0x2 | 0x20 | 0x40)) || !follow_on()) return;
+    core_door();
     if (GetModuleHandleA(name)) return;
     if (!SearchPathA(NULL, name, ".dll", MAX_PATH, f, &fp)) return;
     /* one thread at a time, and the others wait for it: a second thread
@@ -4453,6 +4472,24 @@ static void follow_pre_dll_a(LPCSTR name, DWORD flags)
  * name, rexldr.c deploy_rosrt) - asked for by its real bare name at run
  * time (Inno Setup's LoadLibrary("riched20.dll") on NT 3.51, whose RichEdit
  * 2.0 has no SF_USECODEPAGE): the alias in the program's folder, full path. */
+/* A Visual C++ runtime DLL with a long name lies beside the program under its short one (REXLDR deploy_vcrt: VCRUN140.DLL is
+ * vcruntime140.dll) and the imports point there.  A program asks for it by its own name too: PHP 8.6 wants the handle of
+ * "vcruntime140.dll", compares its linker version with its own and ends without it.  b: the name alone; al: the short one */
+static int vcrt_short(const char *b, char *al)
+{
+    char w[40], v[MAX_PATH]; int i, k;
+    for (i = 0; b[i] && b[i] != '.' && i < 32; i++) w[i] = b[i];
+    if (i < 9 || i > 31 || (b[i] && lstrcmpiA(b + i, ".dll"))) return 0;
+    for (k = 0; k < i && !(w[k] >= '1' && w[k] <= '9'); k++) ;
+    if (k == i) return 0;                                                       /* (each has its version in the name) */
+    lstrcpyA(w + i, ".dll");
+    k = (int)GetEnvironmentVariableA("REX_LDR", v, MAX_PATH);
+    if (k <= 0 || k >= MAX_PATH - 16) return 0;
+    while (k > 0 && v[k - 1] != '\\') k--;
+    lstrcpyA(v + k, "VCRT\\VCRT.INI");
+    k = (int)GetPrivateProfileStringA("copy", w, "", al, 16, v);
+    return k > 4 && k < 13 && lstrcmpiA(al, w) != 0;
+}
 static const char *ros_alias_a(const char *name, DWORD f, char *out)
 {
     char dir[MAX_PATH], al[16]; const char *q, *b = name, *dll; int i, n, k;
@@ -4495,7 +4532,11 @@ static const char *ros_alias_a(const char *name, DWORD f, char *out)
     for (q = dir + k; q > dir && q[-1] != '\\' && q[-1] != '/'; q--) ;
     if ((q - dir) + lstrlenA(al) >= MAX_PATH) return name;
     lstrcpyA(dir + (q - dir), al);
-    if (GetFileAttributesA(dir) == 0xFFFFFFFF) return name;
+    if (GetFileAttributesA(dir) == 0xFFFFFFFF) {
+        if (!vcrt_short(b, al) || (q - dir) + lstrlenA(al) >= MAX_PATH) return name;
+        lstrcpyA(dir + (q - dir), al);
+        if (GetFileAttributesA(dir) == 0xFFFFFFFF) return name;
+    }
     lstrcpyA(out, dir);
     return out;
 }
@@ -4986,6 +5027,17 @@ static void datamod(HMODULE m, LPCWSTR w, LPCSTR a, DWORD f)
     if (p) p(m, w);
     SetLastError(e);
 }
+/* While a process ends, NT's LoadLibrary hands out the DLLs that are still there and its FreeLibrary does nothing.  Windows
+ * 98 has run a DLL's "the process ends" code and starts the DLL once more when somebody asks for it by its name after
+ * that, with what it left behind (OLEAUT32.DLL, asked for by a C++ destructor in Firefox's XUL.DLL: "This program has
+ * performed an illegal operation" after its set-up; probe oaload.c).  The exit code says that the end has begun. */
+static int ending9x(void)
+{
+    DWORD c = STILL_ACTIVE;
+    return (GetVersion() & 0x80000000UL) && GetExitCodeProcess(GetCurrentProcess(), &c) && c != STILL_ACTIVE;
+}
+HMODULE WINAPI rexc_GetModuleHandleA(LPCSTR n);
+HMODULE WINAPI rexc_GetModuleHandleW(LPCWSTR n);
 HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
 {
     DWORD e = GetLastError(), f0 = f; UINT o; HMODULE m = NULL; char nb[MAX_PATH], fb[MAX_PATH], rn[MAX_PATH]; int n; LPCSTR want; char pb[MAX_PATH];
@@ -4993,6 +5045,7 @@ HMODULE WINAPI rexc_LoadLibraryExA(LPCSTR name, HANDLE h, DWORD f)
     while (n > 0 && name[n - 1] == ' ') n--;         /* "kernel32  " */
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n); nb[n] = 0; name = nb; }
+    if (!(f & 0x62) && ending9x() && (m = rexc_GetModuleHandleA(name)) != NULL) { SetLastError(e); return m; }
     o = em_on(); want = name;
     if (rel_name(name, rn)) name = rn;
     if (!lls_go(&name, &f, fb, &m)) { rt_fresh(name); m = load_ex_a(name, h, f); }
@@ -5006,6 +5059,7 @@ HMODULE WINAPI rexc_LoadLibraryExW(LPCWSTR name, HANDLE h, DWORD f)
     while (n > 0 && name[n - 1] == ' ') n--;
     if (!n) { SetLastError(ERROR_INVALID_PARAMETER); return NULL; }
     if (name[n] && n < MAX_PATH) { memcpy(nb, name, (size_t)n * sizeof(WCHAR)); nb[n] = 0; name = nb; }
+    if (!(f & 0x62) && ending9x() && (m = rexc_GetModuleHandleW(name)) != NULL) { SetLastError(e); return m; }
     for (i = 0; name[i] && i < MAX_PATH - 1 && name[i] < 0x80; i++) an[i] = (char)name[i];
     an[i] = 0; i = !name[i];                         /* (the search is done with ANSI names: a name with other letters goes on as it is) */
     o = em_on();
@@ -5130,7 +5184,7 @@ static HMODULE alias_module(const char *n)
     char al[MAX_PATH]; const char *r, *b;
     if (!n || has_dir_a(n)) return NULL;
     r = ros_alias_a(n, 0, al);
-    if (r != al) return NULL;
+    if (r != al) return vcrt_short(n, al) ? GetModuleHandleA(al) : NULL;       /* (beside a DLL in another folder) */
     for (b = al + lstrlenA(al); b > al && b[-1] != '\\'; b--) ;
     return GetModuleHandleA(b);
 }
@@ -5347,7 +5401,7 @@ static void detach_first(HMODULE m)
     (void)m;
 #endif
 }
-BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = TRUE; if (!data_free(m)) { m = shadow_real(m); detach_first(m); r = FreeLibrary(m); } if (r) dlls_changed(); return r; }
+BOOL WINAPI rexc_FreeLibrary(HMODULE m) { BOOL r = TRUE; if (!data_free(m) && !ending9x()) { m = shadow_real(m); detach_first(m); r = FreeLibrary(m); } if (r) dlls_changed(); return r; }
 static HMODULE load_ex_w(LPCWSTR name, HANDLE h, DWORD f)
 {
     static REX_LLW real = NULL;
