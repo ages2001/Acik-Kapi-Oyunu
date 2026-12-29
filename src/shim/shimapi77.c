@@ -235,13 +235,43 @@ static int file77(LPCOLESTR path, REFIID iid, LPVOID *out, HRESULT *hr)       /*
     return *hr >= 0;
 }
 
+/* A file of this computer, whatever kind of picture it holds, read here and given to OleLoadPicture.  OLE
+ * Automation of NT 4.0 answers E_ABORT for one (it asks URLMON, which is Internet Explorer's), that of
+ * Windows 95 has no OleLoadPicturePath. */
+static int plain77(LPCOLESTR path, REFIID iid, LPVOID *out, HRESULT *hr)
+{
+    WCHAR u[MAX_PATH], f[MAX_PATH], *x; HANDLE h; HGLOBAL g; DWORD n, k; BYTE *d; int i; HANDLE WINAPI rex_CreateFileW(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
+    static const char pre[] = "file:///";
+    if (!path) return 0;
+    for (i = 0; pre[i] && (path[i] | (i < 4 ? 32 : 0)) == pre[i]; i++) ;
+    if (!pre[i]) {
+        for (path += i, i = 0; path[i] && i < MAX_PATH - 1; i++) { if (path[i] == '%') return 0; u[i] = (WCHAR)(path[i] == '/' ? '\\' : path[i]); }
+        if (path[i]) return 0;
+        u[i] = 0; path = u;
+    }
+    if (!SearchPathW(NULL, path, NULL, MAX_PATH, f, &x)) return 0;
+    h = rex_CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    n = GetFileSize(h, NULL); g = n && n < 0x8000000UL ? GlobalAlloc(GMEM_MOVEABLE, n) : NULL; d = g ? (BYTE *)GlobalLock(g) : NULL; i = 0;
+    if (d) { i = ReadFile(h, d, n, &k, NULL) && k == n; GlobalUnlock(g); }
+    CloseHandle(h);
+    if (i) { *hr = mem77((BYTE *)g, n, FALSE, iid, out); i = *hr >= 0; }        /* it takes the memory over */
+    else if (g) GlobalFree(g);
+    if (i) rexsh_trace("OleLoadPicturePath: the file read here", NULL, n, 0);
+    return i;
+}
+
 REXAPI HRESULT WINAPI rex_OleLoadPicturePath(LPOLESTR path, LPUNKNOWN unk, DWORD res, COLORREF clr, REFIID iid, LPVOID *out)
 {
-    P_OLPP f = (P_OLPP)host77("OleLoadPicturePath");
+    P_OLPP f = (P_OLPP)host77("OleLoadPicturePath"); HRESULT hr, r2;
     if (out) *out = NULL;
-    if (!f) return E_NOTIMPL;
-    { HRESULT hr; if (file77(path, iid, out, &hr)) return wrap77(hr, iid, out); if (out) *out = NULL; }
-    return wrap77(f(path, unk, res, clr, iid, out), iid, out);
+    if (file77(path, iid, out, &hr)) return wrap77(hr, iid, out);
+    if (out) *out = NULL;
+    hr = f ? f(path, unk, res, clr, iid, out) : E_NOTIMPL;
+    if (hr < 0 && out && hr != E_OUTOFMEMORY && hr != E_NOINTERFACE) {
+        *out = NULL;
+        if (plain77(path, iid, out, &r2)) hr = r2; else *out = NULL;
+    }
+    return wrap77(hr, iid, out);
 }
 REXAPI HRESULT WINAPI rex_OleLoadPicture(LPVOID stream, LONG size, BOOL runmode, REFIID iid, LPVOID *out)
 {

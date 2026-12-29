@@ -1032,6 +1032,35 @@ static int reg_str(HKEY root, const char *key, const char *val, char *out)
     if (ok) out[MAX_PATH - 1] = 0; else out[0] = 0;
     return ok;
 }
+/* What names one of these variables had to wait for it: a set-up puts GOPATH = "%USERPROFILE%\\go" into the registry (Go 1.27),
+ * and Windows NT 3.x, which has no USERPROFILE, hands it on as it stands ("GOPATH entry is relative"). */
+static void env_resolve(void)
+{
+    static const char *const nm[] = { "%USERPROFILE%", "%APPDATA%", "%LOCALAPPDATA%", "%ALLUSERSPROFILE%", "%PROGRAMDATA%", "%PROGRAMFILES%", "%COMMONPROGRAMFILES%", "%SYSTEMDRIVE%", "%WINDIR%" };
+    HMODULE k32 = GetModuleHandleA("KERNEL32.DLL"); LPSTR (WINAPI *get)(void) = (LPSTR (WINAPI *)(void))GetProcAddress(k32, "GetEnvironmentStrings");     /* (NT 3.1 has this one alone) */
+    BOOL (WINAPI *fr)(LPSTR) = (BOOL (WINAPI *)(LPSTR))GetProcAddress(k32, "FreeEnvironmentStringsA"); LPSTR all = get ? get() : NULL; const char *e; char *b = (char *)HeapAlloc(GetProcessHeap(), 0, 40 * 64 + 3 * 8192), *v, *x; int n = 0, i, k, j;
+    if (!all || !b) { if (b) HeapFree(GetProcessHeap(), 0, b); return; }
+    v = b + 40 * 64; x = v + 8192;
+    for (e = all; *e && n < 40; e += lstrlenA(e) + 1) {          /* first the names: setting one may move the block */
+        for (k = 1; e[k] && e[k] != '='; k++) ;
+        if (*e == '=' || !e[k] || k >= 64) continue;
+        for (i = k + 1; e[i]; i++) {
+            if (e[i] != '%') continue;
+            for (j = 0; j < (int)(sizeof nm / sizeof nm[0]); j++) if (!rexl_strnicmp(e + i, nm[j], lstrlenA(nm[j]))) break;
+            if (j < (int)(sizeof nm / sizeof nm[0])) break;
+        }
+        if (!e[i]) continue;
+        for (j = 0; j < k; j++) b[n * 64 + j] = e[j];
+        b[n++ * 64 + k] = 0;
+    }
+    if (fr) fr(all);
+    for (i = 0; i < n; i++) {
+        DWORD c = GetEnvironmentVariableA(b + i * 64, v, 8192);
+        if (!c || c >= 8192 || !(c = ExpandEnvironmentStringsA(v, x, 2 * 8192)) || c > 2 * 8192) continue;
+        SetEnvironmentVariableA(b + i * 64, x);
+    }
+    HeapFree(GetProcessHeap(), 0, b);
+}
 static void later_env(void)
 {
     static const char CV[] = "Software\\Microsoft\\Windows\\CurrentVersion";
@@ -1079,6 +1108,7 @@ static void later_env(void)
     GetSystemInfo(&si);
     wsprintfA(v, "%lu", si.dwNumberOfProcessors); env_def("NUMBER_OF_PROCESSORS", v, 0);
     env_def("PROCESSOR_ARCHITECTURE", "x86", 0);
+    env_resolve();
 }
 
 /* ---- NT-layout PEB for Windows 9x --------------------------------------
@@ -2664,12 +2694,17 @@ static int front_first(FRONT1 *f)
     typedef BOOL (WINAPI *SFW)(HWND);
     DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    DWORD pause = 200, t, e;                   /* less and less often: a twentieth of the time waited, ten times what a look takes, 3 seconds at most.
+        * Every child of a program is waited for like this, also the many that never have a window: on NT 3.51 two thirds of all calls
+        * to the window manager were these looks, five a second for each process of Chrome 159, and its threads for the network came
+        * too late for the server's patience (measured) */
     f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
-        if (!f->proc) Sleep(200);
-        else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
-        EnumWindows(front_enum1, (LPARAM)f);
+        if (!f->proc) Sleep(pause);
+        else if (WaitForSingleObject(f->proc, pause) == WAIT_OBJECT_0) break;
+        t = GetTickCount(); EnumWindows(front_enum1, (LPARAM)f); t = (GetTickCount() - t) * 10; e = (GetTickCount() - t0) / 20;
+        pause = e > t ? e : t; if (pause < 200) pause = 200; if (pause > 3000) pause = 3000;
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
@@ -4280,7 +4315,10 @@ static HMODULE ll_standin(LPCSTR name, DWORD flags)
        * RoGetParameterizedTypeInstanceIID") */
       if (g_spoof_on && g_os.plat == 2 && (g_os.major < 6 || (g_os.major == 6 && g_os.minor < 2)) && (ll_same(base, "combase.dll") || !rexl_strnicmp(base, "api-ms-win-core-winrt-", 22))) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }
       {   const char *h = rex_set_host(base);                  /* ... or another DLL's (rexdlls.h) */
-          if (h && h[0] != 'K') { HMODULE u = rexc_NeedDll(h); if (u) return u; }
+          /* loaded like any other, also when it is there already: the use counts, for the caller may free it.  (Chrome 159 on NT 3.51:
+           * CommandLineToArgvW through "api-ms-win-downlevel-shell32-l1-1-0"; SHELL32 was there for VERSION.DLL alone, got no second
+           * use, went with Chrome's FreeLibrary, and the next question for a file's version called what had gone.) */
+          if (h && h[0] != 'K') { HMODULE u = rexc_LoadLibraryA(h); if (u) return u; }
           if (h && ll_same(base, "kernelbase.dll")) return GetModuleHandleA("kernel32.dll"); }
       pre[11] = 0;
       if (ll_same(pre, "ext-ms-win-") && !rex_set_host(base)) { SetLastError(ERROR_MOD_NOT_FOUND); return NULL; }      /* KERNEL32 for "...-ntuser-dialogbox-..." told today's C runtime that there are no message boxes: a failed assertion ended Rufus without a word */
@@ -5908,6 +5946,7 @@ LPVOID WINAPI rexc_VirtualAlloc(LPVOID a, SIZE_T n, DWORD type, DWORD prot)
      * whole call (GetWriteWatch then names every page, shimapi170.c) */
     if (!r && (type & 0x00300000UL) && GetLastError() == ERROR_INVALID_PARAMETER) r = real(a, n, type & ~0x00300000UL, prot);
     if (!r && pg_more(real, a, n, type)) r = real(a, n, type & ~0x00300000UL, prot);
+    if (!r && n >= 0x10000 && !(type & 0x00080000UL)) { DWORD e = GetLastError(); static LONG told; if (told < 40) { MEMORYSTATUS m; told++; m.dwLength = sizeof m; GlobalMemoryStatus(&m); rexc_trace("VirtualAlloc refused: bytes, how", "", (DWORD)n, type); rexc_trace("  MB free: paging file and memory, address space", "", (DWORD)(m.dwAvailPageFile >> 20), (DWORD)(m.dwAvailVirtual >> 20)); } SetLastError(e); }
     /* MEM_RESET (the contents may go, the pages stay committed) on a system
      * that refuses it: private pages are decommitted and committed again with
      * the protection each had - zero-filled, which a reset allows.  Pages only
@@ -6374,7 +6413,7 @@ static void tab_fix(HWND w, DWORD st, HINSTANCE inst, const void *title, BOOL wi
     static P f; static int asked;
     DWORD v = GetVersion();
     if (!w || (!(st & WS_CHILD) && (st & WS_CAPTION) != WS_CAPTION)) return;
-    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit")))) return;      /* (later ones: shimapi337.c, 338.c) */
+    if (((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) && !((st & WS_CHILD) && LOBYTE(LOWORD(v)) < 6 && (is_class(cls, wide, "button") || is_class(cls, wide, "edit") || (LOWORD(v) == 4 && is_class(cls, wide, "static"))))) return;      /* (later ones: shimapi337.c, 338.c; NT 4.0: 187.c) */
     if (!asked) {
         asked = 1;
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");

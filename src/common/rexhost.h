@@ -734,6 +734,7 @@ static int rexh_defsub(const char *dll, const char *fn)
 static int rexh_menu(const char *fn)
 {
     DWORD v = GetVersion();
+    if (LOWORD(v) == 4 && !(v & 0x80000000UL)) return !rexl_ncmp(fn, "InsertMenuW") || !rexl_ncmp(fn, "AppendMenuW") || !rexl_ncmp(fn, "ModifyMenuW");      /* (dots and dashes) */
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 4) return 0;
     return !rexl_ncmp(fn, "InsertMenuW") || !rexl_ncmp(fn, "InsertMenuA") || !rexl_ncmp(fn, "AppendMenuW") ||
            !rexl_ncmp(fn, "AppendMenuA") || !rexl_ncmp(fn, "ModifyMenuW") || !rexl_ncmp(fn, "ModifyMenuA") ||

@@ -22,6 +22,21 @@ int rexsh_sysproc(ULONG_PTR a);                                        /* shimap
 BOOL WINAPI rex_TrackPopupMenuEx(HMENU m, UINT f, int x, int y, HWND w, const void *t);
 
 static int nt3_452(void) { static int is = -1; if (is < 0) { DWORD v = GetVersion(); is = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3; } return is; }
+/* NT 3.51's DefWindowProc sends it for the right button, not for the keys (src/test/ctxm.c): 1 there.  The system's own controls need nothing
+ * from here for the button then, only an edit field its menu.  Asked of a window that is never shown. */
+static int g_got452;
+static LRESULT CALLBACK ask452(HWND h, UINT m, WPARAM w, LPARAM l) { if (m == CTX452) { g_got452 = 1; return 0; } return DefWindowProcA(h, m, w, l); }
+static int button452(void)
+{
+    static int is = -1;
+    if (is < 0) {
+        WNDCLASSA c; HWND h; ZeroMemory(&c, sizeof c); c.lpfnWndProc = ask452; c.hInstance = GetModuleHandleA(NULL); c.lpszClassName = "RexAsksForContextMenu"; RegisterClassA(&c);
+        g_got452 = 0; h = CreateWindowA(c.lpszClassName, "", WS_POPUP, 0, 0, 1, 1, NULL, NULL, c.hInstance, NULL);
+        if (h) { SendMessageA(h, WM_RBUTTONUP, 0, 0); DestroyWindow(h); }
+        UnregisterClassA(c.lpszClassName, c.hInstance); is = g_got452;
+    }
+    return is;
+}
 /* does this message ask for a menu?  *l: where */
 static int asks452(HWND h, UINT m, WPARAM w, LPARAM l, LPARAM *at)
 {
@@ -103,6 +118,7 @@ void rexsh_ctx_called(WNDPROC to, HWND h, UINT m, WPARAM w, LPARAM l, LRESULT *r
     WNDPROC p[2]; int k; LPARAM at;
     if (m != CTX452 && m != WM_RBUTTONUP && m != WM_KEYUP && m != WM_SYSKEYDOWN) return;
     if (!nt3_452() || !IsWindow(h) || !(k = control452(h, p)) || !to || (to != p[0] && to != p[1])) return;
+    if ((m == CTX452 || m == WM_RBUTTONUP) && button452()) { if (k == 1 && m == CTX452) { edit452(h, l); *r = 0; } return; }
     if (m == CTX452) { if (k == 1) { edit452(h, l); *r = 0; } else *r = menu452(h, w, l); }
     else if (asks452(h, m, w, l, &at)) SendMessageA(h, CTX452, (WPARAM)h, at);
 }
@@ -123,6 +139,7 @@ void rexsh_ctx_sent(const MSG *m)
         c = (WNDPROC)(ULONG_PTR)GetWindowLongPtrW(m->hwnd, -4);
         if (c != p[0] && c != p[1] && !ours452((ULONG_PTR)c)) return;
     }
+    if (k == 2 && (m->message == CTX452 || m->message == WM_RBUTTONUP) && button452()) return;
     if (m->message == CTX452) at = m->lParam; else if (!asks452(m->hwnd, m->message, m->wParam, m->lParam, &at)) return;
     if (k == 1) edit452(m->hwnd, at); else menu452(m->hwnd, m->message == CTX452 ? m->wParam : (WPARAM)m->hwnd, at);
 }

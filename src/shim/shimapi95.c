@@ -620,7 +620,7 @@ static void svcfix95(const WCHAR *name)
 }
 #define STARTS95(acc) (((acc) & (SERVICE_START | GENERIC_EXECUTE | GENERIC_ALL | MAXIMUM_ALLOWED)) != 0)
 SC_HANDLE rexsh_rpcss_open(SC_HANDLE h, const WCHAR *n); int rexsh_rpcss_start(SC_HANDLE h, BOOL *r);      /* shimapi360.c: "RpcSs" on NT 3.1 */
-REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (old95() && STARTS95(acc)) svcfix95(n); return note95(rexsh_rpcss_open(OpenServiceW(m, n, acc), n), n); }
+REXAPI SC_HANDLE WINAPI rex_OpenServiceW(SC_HANDLE m, LPCWSTR n, DWORD acc) { if (GetVersion() & 0x80000000UL) return rexsh_rpcss_open(NULL, n); /* (9x: OpenServiceW is REXUNI's, and that one asks here) */ if (old95() && STARTS95(acc)) svcfix95(n); return note95(rexsh_rpcss_open(OpenServiceW(m, n, acc), n), n); }
 REXAPI SC_HANDLE WINAPI rex_OpenServiceA(SC_HANDLE m, LPCSTR n, DWORD acc)
 { WCHAR w[260]; SC_HANDLE h; if (!n || !MultiByteToWideChar(CP_ACP, 0, n, -1, w, 260)) w[0] = 0; if (old95() && STARTS95(acc) && w[0]) svcfix95(w); h = OpenServiceA(m, n, acc); return notea95(rexsh_rpcss_open(h, w), n); }
 

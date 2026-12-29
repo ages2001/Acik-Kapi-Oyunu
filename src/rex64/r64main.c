@@ -84,6 +84,15 @@ u32 h32(u64 v)
     if (big_of(v)) return (u32)v | 0x80000000u;                  /* reserved only: an address where nothing of this process can be */
     return (u32)v;
 }
+/* Memory that stands for addresses above 4 GB lies as high as there is room: a 32-bit value which comes back from Windows in it is taken for an
+ * address.  Low down there are many that are none - at 00CE0000h a mouse at y = 206, a colour, a handle, the time since the start. */
+void *r64_high(u32 size, u32 type, u32 prot)
+{
+    void *p = VirtualAlloc(0, size, type | MEM_TOP_DOWN, prot); u32 a;
+    if ((u32)p >= 0x10000000) return p; if (p) VirtualFree(p, 0, MEM_RELEASE);      /* (Windows 9x does not know the flag) */
+    if (size < 0x60000000) for (a = (0x7E000000 - size) & ~0xffffu; a >= 0x10000000; a -= 0x100000) if ((p = VirtualAlloc((void*)a, size, type, prot)) != 0) return p;
+    return VirtualAlloc(0, size, type, prot);
+}
 u64 g64(u32 p)
 {
     int i; for (i = 0; i < r64_nwin; i++) if (p >= r64_win[i].host && p - r64_win[i].host < (u32)(r64_win[i].hi - r64_win[i].lo)) return r64_win[i].lo + (p - r64_win[i].host);
@@ -129,7 +138,7 @@ void thr_free(THR *t)                                           /* its own stack
 {
     THR **p; u32 i, *a;
     EnterCriticalSection(&r64_cs); for (p = &r64_thrs; *p; p = &(*p)->next) if (*p == t) { *p = t->next; break; } LeaveCriticalSection(&r64_cs);
-    if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { for (i = 0; i < 128; i++) if (a[256 + i]) xfree((void*)a[256 + i]); xfree(a); }
+    if ((a = (u32*)TEB64(t, 0x58, u32)) != 0) { extern u32 *tls_raw(u32 *arr); u32 *w = tls_raw(a), z = *(u32*)((u8*)a - 16), k; for (k = 0; k < z; k++) if (w[k]) xfree((void*)w[k]); while (a) { u32 *o = *(u32**)((u8*)a - 12); xfree((u8*)a - 16); a = o; } }       /* (r64ldr.c: mod_tls) */
     if (TEB64(t, 0x1780, u32)) xfree((void*)TEB64(t, 0x1780, u32));
     TlsSetValue(tls_thr, 0); CloseHandle(t->event); if (t->stk0 && t->stk0 != t->stk) VirtualFree((void*)t->stk0, 0, MEM_RELEASE); VirtualFree((void*)t->stk, 0, MEM_RELEASE); VirtualFree((void*)t->teb, 0, MEM_RELEASE); xfree(t);
 }
@@ -268,7 +277,7 @@ SYS(ExitProcess)
 {
     static LONG once; MOD *m; u32 code = (u32)ARG(c, 0);
     if (!InterlockedExchange(&once, 1)) for (m = r64_mods; m; m = m->next) if (m->inited && m->entry && m != r64_main) gcall(m->entry, m->base, DLL_PROCESS_DETACH, 1, 0);
-    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); drv_stats(); ExitProcess(code);
+    trace("ExitProcess(%d), %d calls", code, thr_cur()->calls); drv_stats(); mod_gone9(); ExitProcess(code);
 }
 SYS(RexUnhandled)                                               /* nobody wanted the exception: say it and end */
 {
@@ -341,6 +350,8 @@ static void look(void)
     a = mk(&x); if (a == INVALID_HANDLE_VALUE || !on(a, &ck)) trace("no Common Controls 6 (error %d)", GetLastError()); else trace("Common Controls 6");
 }
 
+#include "rexwide9.h"
+HMODULE r64_uni;                                                /* REXUNI.DLL on Windows 9x */
 static int opt_list; int look_list(const WCHAR *path);
 void __cdecl r64_start(void)
 {
@@ -349,6 +360,8 @@ void __cdecl r64_start(void)
     GetModuleFileNameA(0, r64_dir, MAX_PATH); for (i = xlen(r64_dir); i && r64_dir[i - 1] != '\\'; i--) ; r64_dir[i] = 0;
     /* RetroExtender's other files: in the folder above (REX64\ is a folder of it), or here */
     { char k[MAX_PATH]; lstrcpyA(r64_rex, r64_dir); fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_dir); if (GetFileAttributesA(k) == 0xffffffff && i > 1) { for (i--; i && r64_rex[i - 1] != '\\'; i--) ; r64_rex[i] = 0; } }
+    /* Windows 95 / 98 / ME: the W functions of KERNEL32, USER32 ... are empty there: REXUNI's, for this program as well (before the first of them is called) */
+    if (GetVersion() & 0x80000000u) { char k[MAX_PATH]; HMODULE u; fmt(k, MAX_PATH, "%sREXUNI.DLL", r64_rex); u = LoadLibraryA(k); if (u) rexw9_bind(GetModuleHandleA(0)); r64_uni = u; }
     if (*p == '"') { for (p++; *p && *p != '"'; p++) ; if (*p) p++; } else while (*p && *p != ' ' && *p != '\t') p++;
     if (GetEnvironmentVariableA("REX64_TRACE", v, MAX_PATH)) {
         tr_file = CreateFileA(v, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, 0, 0); if (tr_file != INVALID_HANDLE_VALUE) { SetFilePointer(tr_file, 0, 0, FILE_END); r64_trace = 1; if (GetEnvironmentVariableA("REX64_LEVEL", v, 20)) r64_trace = v[0] - '0'; }
@@ -373,7 +386,7 @@ void __cdecl r64_start(void)
        DLLs ask for comes from REXSHIM / REXUNI where this Windows has it not, or not right */
     /* (REXSHIM first: REXCORE asks for it by its name alone, which Windows finds only when it is loaded already or beside this
        program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
-    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXSHIM.DLL (error %d)", GetLastError()); }
+    { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); for (i = 0; i < 6 && !LoadLibraryA(k); i++) { trace("REXSHIM.DLL is not loaded (error %d)", GetLastError()); r64_fresh(k); Sleep(50 << i); } if (i == 6) trace("no REXSHIM.DLL"); }       /* (NT 3.1, about one start of 15 directly after its files were copied: error 998.  The driver showed what it is: an image made from the disk before the cache was written) */
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXCORE.DLL", r64_rex); if (!LoadLibraryA(k)) trace("no REXCORE.DLL (error %d)", GetLastError()); }
     if (opt_list) ExitProcess(look_list(prog_path));
     if (!GetEnvironmentVariableA("GALLIUM_DRIVER", v, 4) && GetLastError() == ERROR_ENVVAR_NOT_FOUND) SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");       /* SYSTEM64\\OPENGL32.DLL: the driver of Mesa that needs no graphics card */
@@ -386,6 +399,8 @@ void __cdecl r64_start(void)
     { MOD *m = mod_load(prog_path, 0, &err); if (!m) die("%S cannot be loaded (error %d)", prog_path, err); r64_main = m; }
     h = (const u8*)r64_main->host; pe = *(u32*)(h + 0x3C); *(u64*)(r64_peb + 0x10) = r64_main->base; *(u32*)(r64_peb + 0x128) = *(u16*)(h + pe + 24 + 68);
     peb_modules();
+    /* NT 3.1 asks before a program loads a driver (REXSHIM): it shall name the program, not REX64.EXE */
+    if ((GetVersion() & 0xff) < 5) { extern HMODULE r64_shim(void); HMODULE sh = r64_shim(); void (WINAPI *sp)(const char*) = sh ? (void*)GetProcAddress(sh, "RexSetProgram") : 0; char pa[MAX_PATH]; if (sp) { u32 z; w2a(pa, prog_path, MAX_PATH); z = xlen(pa); sp(z > 13 && !xicmp(pa + z - 13, "\\REX64DRV.EXE") ? 0 : pa); } }
     trace("command line: %S", prog_cmd); trace("start %S at %I, entry %I", prog_path, r64_main->base, r64_main->entry);
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }

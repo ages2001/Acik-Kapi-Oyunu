@@ -13,6 +13,8 @@
  * until its event is set and "running" as long as the event is there.  Nothing
  * else is answered: a control code goes to the service controller and fails.
  * The same on NT 3.5 and 3.51 for a program that has REX's OLE32 beside it: their own RpcSs answers at neither endpoint.
+ * And on Windows 9x for such a program: there are no services at all (REXUNI's functions ask here for this one), and a
+ * class one program offered was not found by another (COMSRV on 95: 80040154).
  */
 #include <windows.h>
 #include "rex.h"
@@ -22,22 +24,23 @@
 int rexsh_ldrpath(char *out);                                   /* shimapi95.c */
 static SC_HANDLE g_h[8]; static int g_n; static HANDLE g_proc; static DWORD g_t0;
 
-static int nt31_360(void) { DWORD v = GetVersion(); return !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && (HIBYTE(LOWORD(v)) < 50 || GetModuleHandleA("RXOLE32.DLL") != NULL || GetModuleHandleA("RXRPCRT4.DLL") != NULL); }
+static int nt31_360(void) { DWORD v = GetVersion(); int own = GetModuleHandleA("RXOLE32.DLL") != NULL || GetModuleHandleA("RXRPCRT4.DLL") != NULL; return v & 0x80000000UL ? own : LOBYTE(LOWORD(v)) == 3 && (HIBYTE(LOWORD(v)) < 50 || own); }
 static int running(void)
 {
     HANDLE e = OpenEventA(SYNCHRONIZE, FALSE, "RexRpcssReady"); int r = e && WaitForSingleObject(e, 0) == WAIT_OBJECT_0;
     if (e) CloseHandle(e);
     return r;
 }
+static int is_rpcss(const WCHAR *n) { static const char w[] = "rpcss"; int i; for (i = 0; i < 5; i++) if ((n[i] | 32) != w[i]) return 0; return !n[5]; }      /* (lstrcmpiW does nothing on 9x) */
 /* a handle OpenService gave (m: its result, the last error is OpenService's) */
 SC_HANDLE rexsh_rpcss_open(SC_HANDLE h, const WCHAR *n)
 {
     int i; DWORD e = GetLastError();
     if (!nt31_360()) return h;
     for (i = 0; i < 8; i++) if (h && g_h[i] == h) g_h[i] = NULL;             /* (a closed one's number, given again) */
-    if (n && !lstrcmpiW(n, L"RpcSs")) {
+    if (n && is_rpcss(n)) {
         /* (a handle of the controller itself: CloseServiceHandle takes it) */
-        if (!h) h = OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT);
+        if (!h) h = GetVersion() & 0x80000000UL ? (SC_HANDLE)&g_h[0] /* (no controller there; REXUNI closes it) */ : OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT);
         if (h) { g_h[g_n++ & 7] = h; e = 0; rexsh_trace("RpcSs: RetroExtender's own", NULL, 0, 0); }
     }
     SetLastError(e);

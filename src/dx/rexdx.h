@@ -44,7 +44,7 @@ int   rx_has_sse2(void);                        /* the processor has SSE2 and th
 #define RXN 256                                 /* longest run of pixels handled at once */
 
 /* nearest integer, without the C library's rounding mode changes */
-#if defined(__GNUC__) && defined(__i386__) && defined(__SSE2_MATH__)      /* the second build of dxras.c in OPENGL32.DLL (tools/mkgl.sh) */
+#if defined(__GNUC__) && ((defined(__i386__) && defined(__SSE2_MATH__)) || defined(__x86_64__))      /* the second build of dxras.c in OPENGL32.DLL (tools/mkgl.sh); REX64's REXDX.DLL (src/rex64/build64.sh) */
 #define RX_F2I_INLINE 1
 #include <emmintrin.h>
 static __inline__ int rx_f2if(float v) { return _mm_cvtss_si32(_mm_set_ss(v)); }

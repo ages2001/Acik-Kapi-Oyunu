@@ -673,16 +673,19 @@ U DWORD WINAPI rexu_SetClassLongW(HWND h, int i, LONG v)
 
 /* ---- windows -------------------------------------------------------------------- */
 HMENU rexu4_class_menu(HINSTANCE h, LPCSTR n);              /* rexuni4.c */
+LPCWSTR rexu_plain(LPCWSTR s, WCHAR *b, int cap);           /* rexuni10.c */
 U HWND WINAPI rexu_CreateWindowExW(DWORD ex, LPCWSTR cls, LPCWSTR title, DWORD style,
     int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE inst, LPVOID param)
 {
-    UBUFA c, t; PEND p, **q; HWND r; LPCSTR ca, ta; char ord[4]; HMENU cm = NULL;
+    UBUFA c, t; PEND p, **q; HWND r; LPCSTR ca, ta; char ord[4]; HMENU cm = NULL; WCHAR plain[1024];
     ca = name_a(&c, cls);
     t.heap = NULL;
     p.name = NULL; p.an = NULL;
     if (!is_ptr((LPARAM)title)) ta = (LPCSTR)title;           /* a static control's picture by its number */
     else if (title[0] == 0xFFFF) { ord[0] = (char)0xFF; ord[1] = (char)LOBYTE(title[1]); ord[2] = (char)HIBYTE(title[1]); ord[3] = 0; ta = ord; }
-    else { ta = rexu8_a(&t, title, -1); p.name = title; p.an = ta; }
+    else {
+        if ((is_ptr((LPARAM)ca) && (!lstrcmpiA(ca, "Button") || !lstrcmpiA(ca, "Static"))) || (ULONG_PTR)ca == 0x80 || (ULONG_PTR)ca == 0x82) title = rexu_plain(title, plain, 1024);
+        ta = rexu8_a(&t, title, -1); p.name = title; p.an = ta; }
     p.tid = GetCurrentThreadId();
     lock8(); p.next = g_pend; g_pend = &p; unlock8();
     if (!menu && !(style & WS_CHILD)) {                       /* the class's menu, when it has characters the code page lacks */
@@ -931,11 +934,15 @@ U int WINAPI rexu_GetWindowTextW(HWND h, LPWSTR buf, int cch)
     mfree8(a);
     return n;
 }
+/* a text that is only shown: a button's or a label's (rexuni10.c, rexu_plain) */
+LPCWSTR rexu_plain(LPCWSTR s, WCHAR *b, int cap);
+static int shown8(HWND h) { char c[16]; DWORD e = GetLastError(); c[0] = 0; GetClassNameA(h, c, sizeof c); SetLastError(e); return !lstrcmpiA(c, "Button") || !lstrcmpiA(c, "Static"); }
 U BOOL WINAPI rexu_SetWindowTextW(HWND h, LPCWSTR s)
 {
-    UBUFA b; BOOL r;
+    UBUFA b; BOOL r; WCHAR w[1024];
     if (!IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
     if (wide_top(h)) return rexu_SendMessageW(h, WM_SETTEXT, 0, (LPARAM)s) != 0;
+    if (shown8(h)) s = rexu_plain(s, w, 1024);
     r = SetWindowTextA(h, rexu8_a(&b, s, -1));
     if (s) rexu8_fa(&b);
     return r;

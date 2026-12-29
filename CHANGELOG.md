@@ -25,7 +25,11 @@ Consortium; its initial development was done by ages2001.
 - **COM between two programs on NT 3.5x** did not work with RetroExtender's OLE32 (error 80040155): services such as Chrome's
   updater, and set-ups that start one.
 - Windows Installer: "Remove" in a package's own maintenance page said "Completed" and removed nothing.
-- **The menus of the right mouse button on NT 3.x**: these systems do not know WM_CONTEXTMENU, and programs that wait for it showed
+- **Uninstalling RetroExtender** (NT 3.x): its drivers REXK.SYS and WINSIMD.SYS go as well, and on NT 3.1 it asks whether the FAT
+  driver of Windows comes back in the place of FATWIN. A new installation right after it, without a restart, stays complete.
+- NT 3.1: programs that were installed before FATWIN are found under their long names after it too.
+- COM between two programs on Windows 95 and 98.
+- **The menus of the right mouse button on NT 3.x**: NT 3.1 does not know WM_CONTEXTMENU (3.51 sends it for the mouse only), and programs that wait for it showed
   no menu at all. Windows, dialogs, controls and MDI windows get it now (Shift+F10 too), edit fields have their menu (Undo, Cut,
   Copy, Paste, Delete, Select All), the title bar its system menu.
 - **Pop-up menus on NT 3.1** follow the pointer without a button held down, open their submenus by themselves and take arrows,
@@ -211,6 +215,16 @@ Consortium; its initial development was done by ages2001.
   NT 3.51, exit code 80h). The test for the XMM registers caught the exception it was handing on, again and again.
 - REX64.SYS: an NMI while the registers of Windows were put back could stop a machine with several processors (seen with WINSIMD on NT 3.1).
 - x64 programs on XP: bold dialog text, icons stored as PNG, Windows' own cursors.
+- x64 programs: a number that Windows gave back (a colour, a handle, the time) could be taken for an address of the program and
+  changed; seen as patches behind the labels of HWiNFO64. GetOutlineTextMetrics, PolyTextOut, any number of modules with
+  thread-local data, files and pipes on completion ports on NT 3.1, icons with alpha on 2000.
+- NT 3.1: a driver file is on the disk before Windows makes its image (STOP 1E in REX64.SYS, seen once).
+- Seven Uniscribe functions left the caller's stack damaged where Windows has none of them (32-bit programs too).
+- **VLC 3** ended on NT 3.1: WaitOnAddress was offered in KERNEL32, where no Windows has it.
+- **Visual Basic 6 programs** ("Out of memory") on NT 3.1: texts are compared in languages and with flags the system refuses.
+- Dots, dashes and quotation marks on buttons, labels and menus were bars on NT 3.x, 4.0, 95 and 98.
+- NT 3.x: list and combo boxes show texts in any script (Russian, Korean, Chinese ...).
+- Setup without pages (/Q, /S) takes the drive with room, and ends before the first file when there is none.
 - GetSystemMetricsForDpi on NT 3.1 gave the system's 800000h for SM_CYEDGE and others: it asks REXSHIM's GetSystemMetrics.
 - REXUNINS removes RetroExtender's own folders RT, RUND and ROSRT\_REX.
 
@@ -225,6 +239,8 @@ Consortium; its initial development was done by ages2001.
   docs/REX64.md says what cannot work that way.
 - REX64: `REX64.EXE /L program` lists the functions an x64 program needs and which are missing. The idea, the lists of functions and
   several tests come from a contributor's REX64-M3 package; its driver was not taken.
+- x64 programs: DirectX up to 9 (Direct3D 7 to 9, DirectDraw, DirectSound, DirectInput) as x64 code. Seen: VLC 3.0.24 x64 plays a
+  film through Direct3D 9 on NT 3.1, 2000 and XP; no sound was heard, the test machines have no sound card.
 - **x64 programs on 32-bit Windows (REX64)**: directly on the processor when it has x64, by an interpreter when it has not. No HAL
   or kernel is changed. docs/REX64.md says what was seen on which system, HAL and number of processors, and what is missing.
 - **RetroExtender's Windows Installer on Windows 2000 and XP** for packages newer than the system's own can open.

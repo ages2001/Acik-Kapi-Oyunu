@@ -11,6 +11,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * media.c: every opening of a cabinet inside a package has its own position (the CABINET.DLL of Windows opens
   it twice; Wine's once), a path that is not NULL and no complaint about fdintENUMERATE.
 * custom.c: a custom action server that cannot be started is an error, not a wait for ever.
+  One that connects before it is waited for (ERROR_PIPE_CONNECTED) is none.
 * action.c, files.c: the space on each drive is looked at before files are copied (error 1601 with the numbers, Retry).
 * dialog.c: the texts beside the tree of features (description, size with the UIText table, place) from the
   first moment on and after a change in its menu; SelectionSize and SelectionPathOn, "Visible".
@@ -21,6 +22,11 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
 * dialog.c, action.c, msipriv.h: "Remove All" and the like in any case ("All" is what WiX writes: the maintenance page's
   Remove did nothing and said "Completed"); a component's state is worked out anew at the second costing; what is removed there is handed on as the property REMOVE; a button does not
   set Preselected any more (the set-up went on with its page for resumed installations).
+* action.c: a package whose launch condition asks for Windows 8 to 11 (VersionNT >= 603) is told that version; the message of a
+  condition that is not met, and those of custom actions, belong to the page (they lay behind it).
+* action.c, msipriv.h: components, files and folders are found by a hash of their names.
+* action.c, msipriv.h: the registration of removed components and features goes at the end; after a removal that failed the next one
+  found nothing to remove.
 * install.c: MsiGetFeatureCost went through the list of subfeatures as if it held the features themselves.
 
 --- a/action.c
@@ -47,7 +53,110 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      if (arc == ERROR_FUNCTION_NOT_CALLED && needs_ui_sequence(package))
      {
-@@ -1645,7 +1651,7 @@
+@@ -546,14 +552,22 @@
+     return arc;
+ }
+ 
++static unsigned int name_hash( const WCHAR *s )
++{
++    unsigned int h = 0;
++    while (*s) h = h * 33 + *s++;
++    return (h ^ (h >> 11) ^ (h >> 22)) & 2047;
++}
++#define ADD_HASHED( table, item, name ) do { \
++    if (name) { for (item->same = NULL, where = &(table)[name_hash( name )]; *where; where = &(*where)->same) ; *where = item; } } while (0)
++
+ MSICOMPONENT *msi_get_loaded_component( MSIPACKAGE *package, const WCHAR *Component )
+ {
+     MSICOMPONENT *comp;
+ 
+-    LIST_FOR_EACH_ENTRY( comp, &package->components, MSICOMPONENT, entry )
+-    {
++    if (!Component) return NULL;
++    for (comp = package->component_hash[name_hash( Component )]; comp; comp = comp->same)
+         if (!wcscmp( Component, comp->Component )) return comp;
+-    }
+     return NULL;
+ }
+ 
+@@ -572,10 +586,9 @@
+ {
+     MSIFILE *file;
+ 
+-    LIST_FOR_EACH_ENTRY( file, &package->files, MSIFILE, entry )
+-    {
++    if (!key) return NULL;
++    for (file = package->file_hash[name_hash( key )]; file; file = file->same)
+         if (!wcscmp( key, file->File )) return file;
+-    }
+     return NULL;
+ }
+ 
+@@ -583,10 +596,9 @@
+ {
+     MSIFOLDER *folder;
+ 
+-    LIST_FOR_EACH_ENTRY( folder, &package->folders, MSIFOLDER, entry )
+-    {
++    if (!dir) return NULL;
++    for (folder = package->folder_hash[name_hash( dir )]; folder; folder = folder->same)
+         if (!wcscmp( dir, folder->Directory )) return folder;
+-    }
+     return NULL;
+ }
+ 
+@@ -776,7 +788,7 @@
+ static UINT load_component( MSIRECORD *row, LPVOID param )
+ {
+     MSIPACKAGE *package = param;
+-    MSICOMPONENT *comp;
++    MSICOMPONENT *comp, **where;
+ 
+     comp = calloc( 1, sizeof(MSICOMPONENT) );
+     if (!comp)
+@@ -786,6 +798,7 @@
+ 
+     /* fill in the data */
+     comp->Component = msi_dup_record_field( row, 1 );
++    ADD_HASHED( package->component_hash, comp, comp->Component );
+ 
+     TRACE("Loading Component %s\n", debugstr_w(comp->Component));
+ 
+@@ -1031,7 +1044,7 @@
+ {
+     MSIPACKAGE* package = param;
+     LPCWSTR component;
+-    MSIFILE *file;
++    MSIFILE *file, **where;
+ 
+     /* fill in the data */
+ 
+@@ -1089,6 +1102,7 @@
+     TRACE("File loaded (file %s sequence %u)\n", debugstr_w(file->File), file->Sequence);
+ 
+     list_add_tail( &package->files, &file->entry );
++    ADD_HASHED( package->file_hash, file, file->File );
+     return ERROR_SUCCESS;
+ }
+ 
+@@ -1276,7 +1290,7 @@
+     MSIPACKAGE *package = param;
+     static WCHAR szEmpty[] = L"";
+     LPWSTR p, tgt_short, tgt_long, src_short, src_long;
+-    MSIFOLDER *folder;
++    MSIFOLDER *folder, **where;
+ 
+     if (!(folder = calloc( 1, sizeof(*folder) ))) return ERROR_NOT_ENOUGH_MEMORY;
+     list_init( &folder->children );
+@@ -1324,6 +1338,7 @@
+     load_folder_persistence( package, folder );
+ 
+     list_add_tail( &package->folders, &folder->entry );
++    ADD_HASHED( package->folder_hash, folder, folder->Directory );
+     return ERROR_SUCCESS;
+ }
+ 
+@@ -1645,7 +1660,7 @@
  
      level = msi_get_property_int(package->db, L"INSTALLLEVEL", 1);
  
@@ -56,7 +165,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      {
          LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry )
          {
-@@ -1754,6 +1760,14 @@
+@@ -1754,6 +1769,14 @@
          follow_parent( feature );
      }
  
@@ -71,7 +180,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      /* now we want to set component state based based on feature state */
      LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry )
      {
-@@ -2683,6 +2697,32 @@
+@@ -2683,6 +2706,32 @@
      return ret;
  }
  
@@ -104,7 +213,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT ITERATE_WriteRegistryValues(MSIRECORD *row, LPVOID param)
  {
      MSIPACKAGE *package = param;
-@@ -2764,6 +2804,7 @@
+@@ -2764,6 +2813,7 @@
              free( new_value );
              new_value = new;
          }
@@ -112,7 +221,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          if (!check_first)
          {
              TRACE( "setting value %s of %s type %lu\n", debugstr_w(deformated), debugstr_w(uikey), type );
-@@ -2809,6 +2850,10 @@
+@@ -2809,6 +2859,10 @@
      if (rc != ERROR_SUCCESS)
          return ERROR_SUCCESS;
  
@@ -123,7 +232,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      rc = MSI_IterateRecords(view, NULL, ITERATE_WriteRegistryValues, package);
      msiobj_release(&view->hdr);
      return rc;
-@@ -2948,7 +2993,9 @@
+@@ -2948,7 +3002,9 @@
  
      deformat_string( package, name, &deformated_name );
  
@@ -134,7 +243,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else delete_value( comp, hkey_root, deformated_key, deformated_name );
      free( deformated_key );
  
-@@ -3059,6 +3106,76 @@
+@@ -3059,6 +3115,76 @@
  }
  
  
@@ -211,16 +320,163 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT ACTION_InstallValidate(MSIPACKAGE *package)
  {
      MSICOMPONENT *comp;
-@@ -3093,7 +3210,7 @@
+@@ -3093,7 +3219,35 @@
                debugstr_w(feature->Feature), feature->Installed,
                feature->ActionRequest, feature->Action);
      }
 -    return ERROR_SUCCESS;
 +    return check_disk_space( package );
++}
++
++/* RetroExtender: a package that wants Windows 8 to 11 by its launch condition ("VersionNT >= 603": Windows 8.1, 10 and 11 all say 603)
++ * is told what it asks for, as set-up programs made with Inno Setup or WiX bundles are (REXLDR).  Go 1.27, Node.js 22. */
++static void tell_asked_version( MSIPACKAGE *package, const WCHAR *cond )
++{
++    const WCHAR *p = cond;
++    int have = msi_get_property_int( package->db, L"VersionNT", 0 ), want = 0;
++
++    if (have < 600) return;
++    while (p && (p = wcsstr( p, L"VersionNT" )))
++    {
++        int more = 0, n = 0;
++
++        p += 9;
++        while (*p == ' ') p++;
++        if (*p != '>') continue;
++        p++;
++        if (*p == '=') p++; else more = 1;
++        while (*p == ' ' || *p == '"') p++;
++        while (*p >= '0' && *p <= '9' && n < 100000) n = n * 10 + *p++ - '0';
++        if (n + more > want && n + more <= 603) want = n + more;
++    }
++    if (want <= have || want < 602) return;
++    WARN( "the package asks for Windows %d.%d: told so\n", want / 100, want % 100 );
++    msi_set_property( package->db, L"VersionNT", want == 602 ? L"602" : L"603", -1 );
++    msi_set_property( package->db, L"WindowsBuild", want == 602 ? L"9200" : L"9600", -1 );
++    msi_set_property( package->db, L"ServicePackLevel", L"0", -1 );
  }
  
  static UINT ITERATE_LaunchConditions(MSIRECORD *row, LPVOID param)
-@@ -5349,12 +5466,31 @@
+@@ -3103,6 +3257,7 @@
+     UINT r;
+ 
+     cond = MSI_RecordGetString(row, 1);
++    tell_asked_version( package, cond );
+     r = MSI_EvaluateConditionW(package, cond);
+     if (r == MSICONDITION_FALSE)
+     {
+@@ -3111,7 +3266,7 @@
+             WCHAR *deformated;
+             message = MSI_RecordGetString(row, 2);
+             deformat_string(package, message, &deformated);
+-            MessageBoxW(NULL, deformated, L"Install Failed", MB_OK);
++            MessageBoxW(msi_dialog_hwnd( package ), deformated, L"Install Failed", MB_OK | MB_ICONERROR); /* (without an owner it lay behind the page) */
+             free(deformated);
+         }
+ 
+@@ -3391,36 +3546,7 @@
+             }
+             RegCloseKey(hkey);
+         }
+-        else if (action == INSTALLSTATE_ABSENT)
+-        {
+-            if (comp->num_clients <= 0)
+-            {
+-                if (package->Context == MSIINSTALLCONTEXT_MACHINE)
+-                    rc = MSIREG_DeleteUserDataComponentKey( comp->ComponentId, L"S-1-5-18" );
+-                else
+-                    rc = MSIREG_DeleteUserDataComponentKey( comp->ComponentId, NULL );
+-
+-                if (rc != ERROR_SUCCESS) WARN( "failed to delete component key %u\n", rc );
+-            }
+-            else
+-            {
+-                LONG res;
+-
+-                if (package->Context == MSIINSTALLCONTEXT_MACHINE)
+-                    rc = MSIREG_OpenUserDataComponentKey( comp->ComponentId, L"S-1-5-18", &hkey, FALSE );
+-                else
+-                    rc = MSIREG_OpenUserDataComponentKey( comp->ComponentId, NULL, &hkey, FALSE );
+-
+-                if (rc != ERROR_SUCCESS)
+-                {
+-                    WARN( "failed to open component key %u\n", rc );
+-                    continue;
+-                }
+-                res = RegDeleteValueW( hkey, squashed_pc );
+-                RegCloseKey(hkey);
+-                if (res) WARN( "failed to delete component value %ld\n", res );
+-            }
+-        }
++        else if (action == INSTALLSTATE_ABSENT) package->components_left = 1; /* RetroExtender: finish_removal() */
+ 
+         /* UI stuff */
+         uirow = MSI_CreateRecord(3);
+@@ -4861,21 +4987,48 @@
+     return ERROR_SUCCESS;
+ }
+ 
+-static UINT ACTION_UnpublishFeatures(MSIPACKAGE *package)
++/* RetroExtender: what Windows Installer knows about the components and features that were removed goes last, when all the rest
++ * was done.  It went first, and a removal that failed (and was rolled back) left the files without it: the next one said
++ * "done" and removed nothing (Go 1.27 on Windows NT 3.51). */
++static void finish_removal( MSIPACKAGE *package )
+ {
++    WCHAR squashed_pc[SQUASHED_GUID_SIZE];
++    const WCHAR *user = package->Context == MSIINSTALLCONTEXT_MACHINE ? L"S-1-5-18" : NULL;
++    MSICOMPONENT *comp;
+     MSIFEATURE *feature;
+ 
++    squash_guid( package->ProductCode, squashed_pc );
++    if (package->components_left) LIST_FOR_EACH_ENTRY( comp, &package->components, MSICOMPONENT, entry )
++    {
++        HKEY hkey;
++        LONG res;
++
++        if (!comp->ComponentId || msi_get_component_action( package, comp ) != INSTALLSTATE_ABSENT) continue;
++        if (comp->num_clients <= 0)
++        {
++            if ((res = MSIREG_DeleteUserDataComponentKey( comp->ComponentId, user ))) WARN( "failed to delete component key %ld\n", res );
++        }
++        else if ((res = MSIREG_OpenUserDataComponentKey( comp->ComponentId, user, &hkey, FALSE ))) WARN( "failed to open component key %ld\n", res );
++        else
++        {
++            if ((res = RegDeleteValueW( hkey, squashed_pc ))) WARN( "failed to delete component value %ld\n", res );
++            RegCloseKey( hkey );
++        }
++    }
++    if (package->features_left) LIST_FOR_EACH_ENTRY( feature, &package->features, MSIFEATURE, entry )
++        unpublish_feature( package, feature );
++    package->components_left = package->features_left = 0;
++}
++
++static UINT ACTION_UnpublishFeatures(MSIPACKAGE *package)
++{
+     if (package->script == SCRIPT_NONE)
+         return msi_schedule_action(package, SCRIPT_INSTALL, L"UnpublishFeatures");
+ 
+     if (!check_unpublish(package))
+         return ERROR_SUCCESS;
+ 
+-    LIST_FOR_EACH_ENTRY(feature, &package->features, MSIFEATURE, entry)
+-    {
+-        unpublish_feature(package, feature);
+-    }
+-
++    package->features_left = 1; /* RetroExtender: finish_removal() */
+     return ERROR_SUCCESS;
+ }
+ 
+@@ -5202,6 +5355,8 @@
+     if (rc != ERROR_SUCCESS)
+         return rc;
+ 
++    finish_removal( package );
++
+     if (is_full_uninstall(package))
+         rc = ACTION_UnpublishProduct(package);
+ 
+@@ -5349,12 +5504,31 @@
      return rc;
  }
  
@@ -252,7 +508,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      MSI_RecordSetStringW(uirow, 0, L"Property(S): [1] = [2]");
      MSI_ProcessMessage(param, INSTALLMESSAGE_INFO|MB_ICONHAND, uirow);
      msiobj_release(&uirow->hdr);
-@@ -5362,6 +5498,37 @@
+@@ -5362,6 +5536,37 @@
      return ERROR_SUCCESS;
  }
  
@@ -290,7 +546,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  static UINT ACTION_ExecuteAction(MSIPACKAGE *package)
  {
      WCHAR *productname, *action, *info_template;
-@@ -5429,6 +5596,8 @@
+@@ -5429,6 +5634,8 @@
      /* Perform the action. Top-level actions trigger a sequence. */
      if (!wcscmp(action, L"INSTALL") || !wcscmp(action, L"ADMIN"))
      {
@@ -299,7 +555,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          /* Send ACTIONSTART/INFO and INSTALLSTART. */
          ui_actionstart(package, action, NULL, NULL);
          ui_actioninfo(package, action, TRUE, 0);
-@@ -5449,7 +5618,7 @@
+@@ -5449,7 +5656,7 @@
          rc = ACTION_ProcessExecSequence(package, exec_sequence);
  
          /* Send return value and INSTALLEND. */
@@ -308,7 +564,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          uirow = MSI_CreateRecord(3);
          if (!uirow)
          {
-@@ -5830,7 +5999,8 @@
+@@ -5830,7 +6037,8 @@
  
      if (!service)
      {
@@ -318,7 +574,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              WARN( "failed to create service %s (%lu)\n", debugstr_w(name), GetLastError() );
              if (is_vital)
-@@ -6229,6 +6399,12 @@
+@@ -6229,6 +6437,12 @@
          free( name );
          return ERROR_SUCCESS;
      }
@@ -331,7 +587,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      stop_service( name );
  
      scm = OpenSCManagerW( NULL, NULL, SC_MANAGER_ALL_ACCESS );
-@@ -7561,7 +7737,7 @@
+@@ -7561,7 +7775,7 @@
          TRACE("product is installed, skipping action\n");
          return ERROR_SUCCESS;
      }
@@ -340,7 +596,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      {
          TRACE("Preselected property is set, not migrating feature states\n");
          return ERROR_SUCCESS;
-@@ -7792,7 +7968,7 @@
+@@ -7792,7 +8006,7 @@
              {
                  ui_actioninfo( package, action, TRUE, 0 );
                  rc = StandardActions[i].handler( package );
@@ -349,7 +605,13 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
                  if (StandardActions[i].action_rollback && !package->need_rollback)
                  {
-@@ -7974,7 +8150,10 @@
+@@ -7969,12 +8183,16 @@
+     }
+ 
+     rc = ACTION_PerformAction(package, action);
++    if (rc == ERROR_SUCCESS) finish_removal( package ); /* (a sequence without InstallFinalize) */
+ 
+     /* process the ending type action */
      if (rc == ERROR_SUCCESS)
          ACTION_PerformEndAction(package, action, -1);
      else if (rc == ERROR_INSTALL_USEREXIT)
@@ -360,7 +622,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      else if (rc == ERROR_INSTALL_SUSPEND)
          ACTION_PerformEndAction(package, action, -4);
      else  /* failed */
-@@ -7993,12 +8172,16 @@
+@@ -7993,12 +8211,16 @@
      {
          WARN("installation failed, running rollback script\n");
          execute_script( package, SCRIPT_ROLLBACK );
@@ -508,7 +770,25 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      if (token) CloseHandle(token);
  
      CloseHandle(pi.hThread);
-@@ -791,7 +813,9 @@
+@@ -642,10 +664,13 @@
+         package->custom_server_64_pipe = pipe;
+     }
+ 
+-    if (!ConnectNamedPipe(pipe, NULL))
+-    {
+-        ERR("failed to connect to custom action server: %lu\n", GetLastError());
+-        return GetLastError();
++    /* RetroExtender: 535, "a process is on the other end of the pipe already": it was quicker, that is no failure
++     * (the removal of Go 1.27 was given up and rolled back) */
++    if (!ConnectNamedPipe(pipe, NULL) && GetLastError() != ERROR_PIPE_CONNECTED)
++    {
++        DWORD err = GetLastError();
++        ERR("failed to connect to custom action server: %lu\n", err);
++        return err;
+     }
+ 
+     return ERROR_SUCCESS;
+@@ -791,7 +816,9 @@
          swprintf(endpoint, ARRAY_SIZE(endpoint), L"msi%x", GetCurrentProcessId());
          status = RpcServerUseProtseqEpW((WCHAR *)L"ncalrpc", RPC_C_PROTSEQ_MAX_REQS_DEFAULT,
              endpoint, NULL);
@@ -519,7 +799,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              ERR("RpcServerUseProtseqEp failed: %#lx\n", status);
              return NULL;
-@@ -799,7 +823,7 @@
+@@ -799,7 +826,7 @@
  
          status = RpcServerRegisterIfEx(s_IWineMsiRemote_v0_0_s_ifspec, NULL, NULL,
              RPC_IF_AUTOLISTEN, RPC_C_LISTEN_MAX_CALLS_DEFAULT, NULL);
@@ -528,7 +808,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
          {
              ERR("RpcServerRegisterIfEx failed: %#lx\n", status);
              return NULL;
-@@ -819,7 +843,11 @@
+@@ -819,7 +846,11 @@
          return NULL;
      }
  
@@ -541,6 +821,20 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  
      info->handle = CreateThread(NULL, 0, custom_client_thread, info, 0, NULL);
      if (!info->handle)
+@@ -985,11 +1016,11 @@
+     {
+         LPCWSTR error = MSI_RecordGetString( row, 1 );
+         if ((package->ui_level & INSTALLUILEVEL_MASK) != INSTALLUILEVEL_NONE)
+-            MessageBoxW( NULL, error, NULL, MB_OK );
++            MessageBoxW( msi_dialog_hwnd( package ), error, NULL, MB_OK );
+         msiobj_release( &row->hdr );
+     }
+     else if ((package->ui_level & INSTALLUILEVEL_MASK) != INSTALLUILEVEL_NONE)
+-        MessageBoxW( NULL, deformated, NULL, MB_OK );
++        MessageBoxW( msi_dialog_hwnd( package ), deformated, NULL, MB_OK );
+ 
+     free( deformated );
+ 
 --- a/database.c
 +++ b/database.c
 @@ -180,6 +180,15 @@
@@ -917,7 +1211,20 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      dialog_evaluate_control_conditions( dialog );
      dialog_set_tab_order( dialog, MSI_RecordGetString( rec, 8 ) );
      msiobj_release( &rec->hdr );
-@@ -4355,10 +4448,10 @@
+@@ -4035,6 +4128,12 @@
+     }
+ }
+ 
++/* RetroExtender: the page a message belongs to */
++HWND msi_dialog_hwnd( MSIPACKAGE *package )
++{
++    return package->dialog && IsWindow( package->dialog->hwnd ) ? package->dialog->hwnd : gUIhwnd;
++}
++
+ void msi_dialog_destroy( msi_dialog *dialog )
+ {
+     struct font *font, *next;
+@@ -4355,10 +4454,10 @@
  
      LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
      {
@@ -930,7 +1237,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
              MSI_SetFeatureStateW( dialog->package, feature->Feature, INSTALLSTATE_LOCAL );
          }
      }
-@@ -4371,10 +4464,10 @@
+@@ -4371,10 +4470,10 @@
  
      LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
      {
@@ -943,7 +1250,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
              MSI_SetFeatureStateW( dialog->package, feature->Feature, INSTALLSTATE_ABSENT );
          }
      }
-@@ -4387,10 +4480,10 @@
+@@ -4387,10 +4486,10 @@
  
      LIST_FOR_EACH_ENTRY( feature, &dialog->package->features, MSIFEATURE, entry )
      {
@@ -1380,7 +1687,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  WCHAR sysdir[MAX_PATH];
 --- a/msipriv.h
 +++ b/msipriv.h
-@@ -469,12 +469,14 @@
+@@ -469,12 +469,21 @@
      struct list sourcelist_info;
      struct list sourcelist_media;
  
@@ -1390,12 +1697,51 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
      unsigned char rollback_action_running : 1;
      unsigned char need_reboot_at_end : 1;
      unsigned char need_reboot_now : 1;
++    /* RetroExtender: components, files and folders by name; the lists were searched from their beginning for every
++     * one of them (Go 1.27 has 15674 files, each with a component) */
++    struct tagMSICOMPONENT *component_hash[2048];
++    struct tagMSIFILE *file_hash[2048];
++    struct tagMSIFOLDER *folder_hash[2048];
      unsigned char need_rollback : 1;
++    unsigned char components_left : 1; /* RetroExtender: registrations to be taken away at the end */
++    unsigned char features_left : 1;
 +    unsigned char selected_in_dialog : 1;   /* RetroExtender: features chosen by a button (AddLocal, Remove, AddSource) */
      unsigned char rpc_server_started : 1;
  } MSIPACKAGE;
  
-@@ -1009,6 +1011,7 @@
+@@ -527,6 +536,7 @@
+ typedef struct tagMSICOMPONENT
+ {
+     struct list entry;
++    struct tagMSICOMPONENT *same; /* RetroExtender: the next of this hash value */
+     LPWSTR Component;
+     LPWSTR ComponentId;
+     LPWSTR Directory;
+@@ -578,6 +588,7 @@
+ typedef struct tagMSIFOLDER
+ {
+     struct list entry;
++    struct tagMSIFOLDER *same;
+     struct list children;
+     LPWSTR Directory;
+     LPWSTR Parent;
+@@ -609,6 +620,7 @@
+ typedef struct tagMSIFILE
+ {
+     struct list entry;
++    struct tagMSIFILE *same;
+     LPWSTR File;
+     MSICOMPONENT *Component;
+     LPWSTR FileName;
+@@ -975,6 +987,7 @@
+ /* msi dialog interface */
+ extern void msi_dialog_check_messages( HANDLE );
+ extern void msi_dialog_destroy( msi_dialog* );
++extern HWND msi_dialog_hwnd( MSIPACKAGE * );
+ extern void msi_dialog_unregister_class( void );
+ 
+ /* summary information */
+@@ -1009,6 +1022,7 @@
  extern LPVOID gUIContext;
  extern LPVOID gUIContextRecord;
  extern WCHAR *gszLogFile;
@@ -1403,7 +1749,7 @@ msi.patch - changes of RetroExtender (Retro Driver Consortium; initial developme
  extern HINSTANCE msi_hInstance;
  
  /* action related functions */
-@@ -1106,9 +1109,19 @@
+@@ -1106,9 +1120,19 @@
  extern HANDLE msi_find_first_file( MSIPACKAGE *, const WCHAR *, WIN32_FIND_DATAW * );
  extern BOOL msi_find_next_file( MSIPACKAGE *, HANDLE, WIN32_FIND_DATAW * );
  extern BOOL msi_move_file( MSIPACKAGE *, const WCHAR *, const WCHAR *, DWORD );

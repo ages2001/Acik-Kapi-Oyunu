@@ -14,6 +14,7 @@ void __stdcall start(void)
     j = (JOB*)(((DWORD)raw + 511) & ~511); e = (ENT*)((BYTE*)j + SEC); d = (DONE*)((BYTE*)j + SEC * 20);
     GetModuleFileNameA(0, me, MAX_PATH); CreateDirectoryA("C:\\J", 0);
     if (me[0] == 'A' || me[0] == 'a') { STARTUPINFOA s; PROCESS_INFORMATION q; for (i = 0; i < sizeof s; i++) ((BYTE*)&s)[i] = 0; s.cb = sizeof s; CopyFileA(me, "C:\\J\\AGENT.EXE", 0); if (CreateProcessA("C:\\J\\AGENT.EXE", 0, 0, 0, 0, DETACHED_PROCESS, 0, "C:\\J", &s, &q)) ExitProcess(0); }
+    CreateMutexA(0, 0, "REX64VXAGENT"); if (GetLastError() == ERROR_ALREADY_EXISTS) ExitProcess(0);      /* (vx.py starts it again when the first one is slow: then every command would run twice) */
     for (i = 1;; i++) {
         if (i > 3) { Sleep(1000); i = 1; }
         cp(p, "\\\\.\\PhysicalDrive0"); p[17] = (char)('0' + i); dk = CreateFileA(p, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
