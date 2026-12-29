@@ -2646,12 +2646,17 @@ static int front_first(FRONT1 *f)
     typedef BOOL (WINAPI *SFW)(HWND);
     DWORD t0 = GetTickCount(); HWND was = GetForegroundWindow();
     SFW sfw = (SFW)GetProcAddress(GetModuleHandleA("USER32.DLL"), "SetForegroundWindow");
+    DWORD pause = 200, t, e;                   /* less and less often: a twentieth of the time waited, ten times what a look takes, 3 seconds at most.
+        * Every child of a program is waited for like this, also the many that never have a window: on NT 3.51 two thirds of all calls
+        * to the window manager were these looks, five a second for each process of Chrome 159, and its threads for the network came
+        * too late for the server's patience (measured) */
     f->found = NULL;
     while (GetTickCount() - t0 < 600000) {       /* (preparing its files can take a program two minutes on NT 3.1, a WPF window as long again) */
         if (GetTickCount() - t0 > 120000 && IsWindow(was) && GetForegroundWindow() != was) break;      /* the user has gone on to something else */
-        if (!f->proc) Sleep(200);
-        else if (WaitForSingleObject(f->proc, 200) == WAIT_OBJECT_0) break;
-        EnumWindows(front_enum1, (LPARAM)f);
+        if (!f->proc) Sleep(pause);
+        else if (WaitForSingleObject(f->proc, pause) == WAIT_OBJECT_0) break;
+        t = GetTickCount(); EnumWindows(front_enum1, (LPARAM)f); t = (GetTickCount() - t) * 10; e = (GetTickCount() - t0) / 20;
+        pause = e > t ? e : t; if (pause < 200) pause = 200; if (pause > 3000) pause = 3000;
         if (f->found) {                          /* (see bring_front() in rexldr.c) */
             if (sfw) { sfw(f->found); Sleep(100); }
             if (!sfw || GetForegroundWindow() != f->found) BringWindowToTop(f->found);
