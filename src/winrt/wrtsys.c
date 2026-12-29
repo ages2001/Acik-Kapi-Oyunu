@@ -250,9 +250,33 @@ static HRESULT WINAPI ad_tf(WF *t, void **out) { (void)t; return folder_of(2, ou
 static HRESULT WINAPI ad_cf(WF *t, void **out) { (void)t; return folder_of(3, out); }
 static int g_adver = -1;
 static HRESULT WINAPI ad_ver(WF *t, DWORD *out) { (void)t; if (g_adver < 0) { HS k = hs_a("*version"); void **p = (void **)wmap_find((WO *)settings(0)->d, &k); int v = 0; if (p) wrt_unbox(*p, PT_I4, &v); g_adver = v; hs_del(k); } OUTP((DWORD)g_adver); }
+/* SetVersionAsync: the program's handler brings its data to the new version; the number is kept when it is through, also when it takes its time (GetDeferral) */
+typedef struct { WO *op; LONG open; DWORD want; } SVR;
+static void sv_end(SVR *v) { HS k; void *b = NULL; int n = (int)v->want; if (rexl_add(&v->open, -1) != 0) return; k = hs_a("*version"); wrt_box(PT_I4, &n, &b); if (b) { wmap_put((WO *)settings(0)->d, &k, &b); RELEASE(b); } hs_del(k); g_adver = n; set_note((WO *)settings(0)->d, 1, 0); wa_done(v->op, S_OK, NULL); wo_rel(v->op); wrt_free(v); }
+static HRESULT WINAPI svd_done(WF *t) { SVR *v = (SVR *)t->o->d; t->o->d = NULL; if (v) sv_end(v); return S_OK; }
+static HRESULT WINAPI svr_defer(WF *t, void **out) { SVR *v = (SVR *)t->o->d; WO *o; if (!out) return E_POINTER; *out = NULL; if (!v) return (HRESULT)0x8000000EL; if ((o = wo_new("Windows.Storage.SetVersionDeferral")) == NULL) return E_OUTOFMEMORY; o->d = v; rexl_add(&v->open, 1); return wo_out(o, out); }
+static const WM M_SVR[] = { { "GetDeferral", (void *)svr_defer }, { NULL, NULL } };
+static const WM M_SVD[] = { { "Complete", (void *)svd_done }, { NULL, NULL } };
+static HRESULT WINAPI ad_setver(WF *t, DWORD want, IUnknown *h, void **out)
+{
+    SVR *v; WO *r; DWORD now = 0; HRESULT hr; if (!out) return E_POINTER; *out = NULL; ad_ver(t, &now); if ((v = (SVR *)wrt_alloc(sizeof *v)) == NULL) return E_OUTOFMEMORY;
+    if ((v->op = wa_op(NULL)) == NULL || (r = wo_new("Windows.Storage.SetVersionRequest")) == NULL) { if (v->op) wo_rel(v->op); wrt_free(v); return E_OUTOFMEMORY; }
+    v->want = want; v->open = 1; wo_ref(v->op); hr = wo_out(v->op, out); if (FAILED(hr)) { wo_rel(v->op); wo_rel(r); wrt_free(v); return hr; }
+    wrt_put(r, "CurrentVersion", 'i', &now, 4); wrt_put(r, "DesiredVersion", 'i', &want, 4); r->d = v;
+    if (h) hr = ((HRESULT (WINAPI *)(void *, void *))VT(h)[3])(h, wo_def(r)); r->d = NULL; wo_rel(r);
+    if (FAILED(hr)) { wa_done(v->op, hr, NULL); wo_rel(v->op); if (v->open == 1) wrt_free(v); return S_OK; } sv_end(v); return S_OK;
+}
 static HRESULT WINAPI ad_quota(WF *t, LONGLONG *out) { (void)t; OUTP(0); }                /* KB that go to the user's other computers: none do */
 static HRESULT WINAPI ad_signal(WF *t) { wrt_fire_own(t->o, "DataChanged", NULL); return S_OK; }
-static const WM M_AD[] = { { "get_Version", (void *)ad_ver }, { "get_LocalSettings", (void *)ad_lset }, { "get_RoamingSettings", (void *)ad_rset }, { "get_LocalFolder", (void *)ad_lf }, { "get_RoamingFolder", (void *)ad_rf }, { "get_TemporaryFolder", (void *)ad_tf }, { "get_RoamingStorageQuota", (void *)ad_quota }, { "SignalDataChanged", (void *)ad_signal }, { NULL, NULL } };
+static const WM M_AD[] = { { "get_Version", (void *)ad_ver }, { "get_LocalSettings", (void *)ad_lset }, { "get_RoamingSettings", (void *)ad_rset }, { "get_LocalFolder", (void *)ad_lf }, { "get_RoamingFolder", (void *)ad_rf }, { "get_TemporaryFolder", (void *)ad_tf }, { "get_RoamingStorageQuota", (void *)ad_quota }, { "SignalDataChanged", (void *)ad_signal }, { "SetVersionAsync", (void *)ad_setver }, { NULL, NULL } };
+static HRESULT WINAPI ad_pub(WF *t, HS name, void **out)       /* shared by the programs of one publisher; only what the manifest names (PublisherCacheFolders) */
+{
+    WCHAR w[MAX_PATH + 80]; const WCHAR *f = wrt_datadirw(0), *u; int n, k; char id[80], b[80]; const char *fam = wrt_package()->family, *q = strrchr(fam, '_'); HS h; WO *o; (void)t; if (!out) return E_POINTER; *out = NULL; u = hs_raw(name, NULL); if (!name || hs_isa(name, "..") || !q) return E_INVALIDARG;
+    for (k = 0; u[k]; k++) if (u[k] == '\\' || u[k] == '/' || u[k] == ':') return E_INVALIDARG; hs_to_a(name, b, sizeof b); for (n = 0; f[n] && n < MAX_PATH - 1; n++) w[n] = f[n]; w[n] = 0; for (k = 0; n > 0 && k < 3; n--) if (w[n - 1] == '\\') k++;          /* ...\Packages\FAMILY\LocalState */
+    w[n] = 0; wsprintfA(id, "\\Publishers\\%.40s", q + 1); for (k = 0; id[k]; k++) { w[n++] = (WCHAR)(BYTE)id[k]; w[n] = 0; if (id[k + 1] == '\\' || !id[k + 1]) CreateDirectoryW(w, NULL); } w[n++] = '\\'; for (k = 0; u[k] && k < 60; k++) w[n++] = u[k]; w[n] = 0; CreateDirectoryW(w, NULL);
+    h = hs_new(w, -1); o = wrt_folder(h); hs_del(h); return wo_out(o, out);
+}
+static const WM M_AD3[] = { { "GetPublisherCacheFolder", (void *)ad_pub }, { NULL, NULL } };
 static const WM M_AD2[] = { { "get_LocalCacheFolder", (void *)ad_cf }, { NULL, NULL } };
 static const WM M_ADS[] = { { "get_Current", (void *)ad_cur }, { NULL, NULL } };
 
@@ -389,6 +413,61 @@ int wrt_to8(const WCHAR *w, int n, BYTE *b)                  /* at most 3 bytes 
     }
     return k;
 }
+
+/* ---- PasswordVault: names and passwords of this package, for this user; the passwords as CryptProtectData gives them ------------ */
+#define PWC "Windows.Security.Credentials.PasswordCredential"
+#define NO_ELEMENT ((HRESULT)0x80070490L)
+typedef struct { DWORD cb; BYTE *pb; } BLOB_;
+typedef struct PWE { struct PWE *next; HS res, user; BLOB_ pw; } PWE;
+static PWE *g_pw; static int g_pwread;
+static int seal(int open_, const BLOB_ *in, BLOB_ *out)
+{
+    typedef BOOL (WINAPI *P)(BLOB_ *, LPCWSTR, BLOB_ *, PVOID, PVOID, DWORD, BLOB_ *); typedef BOOL (WINAPI *U)(BLOB_ *, LPWSTR *, BLOB_ *, PVOID, PVOID, DWORD, BLOB_ *); BLOB_ i = *in, o; BOOL ok; FARPROC f = wrt_shim(open_ ? "CryptUnprotectData" : "CryptProtectData"); memset(out, 0, sizeof *out); o.cb = 0; o.pb = NULL; if (!f) return 0;
+    ok = open_ ? ((U)f)(&i, NULL, NULL, NULL, NULL, 1, &o) : ((P)f)(&i, L"", NULL, NULL, NULL, 1, &o); if (!ok || !o.pb) return 0;
+    if ((out->pb = (BYTE *)wrt_alloc(o.cb + 2)) != NULL) { memcpy(out->pb, o.pb, o.cb); out->cb = o.cb; } memset(o.pb, 0, o.cb); LocalFree(o.pb); return out->pb != NULL;
+}
+static HANDLE pw_file(DWORD acc, DWORD disp) { char a[MAX_PATH]; HS d = hs_new(wrt_datadirw(5), -1); hs_to_a(d, a, MAX_PATH - 12); hs_del(d); lstrcatA(a, "\\VAULT.DAT"); return CreateFileA(a, acc, 0, NULL, disp, 0, NULL); }
+static void pw_read(void)
+{
+    BUF b; HANDLE h; char m[4]; DWORD r, n; if (g_pwread) return; g_pwread = 1; memset(&b, 0, sizeof b); if ((h = pw_file(GENERIC_READ, OPEN_EXISTING)) == INVALID_HANDLE_VALUE) return;
+    b.n = GetFileSize(h, NULL); if (b.n >= 4 && b.n < 0x1000000UL && (b.b = (BYTE *)wrt_alloc(b.n)) != NULL && ReadFile(h, b.b, b.n, &r, NULL) && r == b.n && bget(&b, m, 4) && !memcmp(m, "RWV1", 4))
+        while (b.at < b.n && !b.bad) { PWE *e = (PWE *)wrt_alloc(sizeof *e); if (!e) break; e->res = bgets(&b); e->user = bgets(&b); bget(&b, &n, 4); if (b.bad || n > b.n - b.at || (e->pw.pb = (BYTE *)wrt_alloc(n + 1)) == NULL) { hs_del(e->res); hs_del(e->user); wrt_free(e); break; } bget(&b, e->pw.pb, n); e->pw.cb = n; e->next = g_pw; g_pw = e; }
+    CloseHandle(h); wrt_free(b.b);
+}
+static HRESULT pw_write(void)
+{
+    BUF b; PWE *e; HANDLE h; DWORD w = 0; int ok; memset(&b, 0, sizeof b); bput(&b, "RWV1", 4); for (e = g_pw; e; e = e->next) { bputs(&b, e->res); bputs(&b, e->user); bput(&b, &e->pw.cb, 4); bput(&b, e->pw.pb, e->pw.cb); }
+    ok = !b.bad && (h = pw_file(GENERIC_WRITE, CREATE_ALWAYS)) != INVALID_HANDLE_VALUE; if (ok) { ok = WriteFile(h, b.b, b.n, &w, NULL) && w == b.n; CloseHandle(h); } wrt_free(b.b); return ok ? S_OK : HRESULT_FROM_WIN32(GetLastError() ? GetLastError() : ERROR_WRITE_FAULT);
+}
+static PWE **pw_at(HS res, HS user) { PWE **p; pw_read(); for (p = &g_pw; *p; p = &(*p)->next) if (hs_same((*p)->res, res) && hs_same((*p)->user, user)) break; return p; }
+static void pw_free(PWE *e) { hs_del(e->res); hs_del(e->user); if (e->pw.pb) memset(e->pw.pb, 0, e->pw.cb); wrt_free(e->pw.pb); wrt_free(e); }
+static WO *pw_obj(PWE *e, int with)
+{
+    WO *o = wo_new(PWC); BLOB_ c; if (!o) return NULL; wrt_put_s(o, "Resource", e->res); wrt_put_s(o, "UserName", e->user);
+    if (with && seal(1, &e->pw, &c)) { HS s = hs_new((const WCHAR *)c.pb, (int)(c.cb / 2)); wrt_put_s(o, "Password", s); hs_del(s); memset(c.pb, 0, c.cb); wrt_free(c.pb); } return o;
+}
+static HRESULT pw_list(HS res, HS user, void **out)
+{
+    WO *v, *o; PWE *e; int n = 0; if (!out) return E_POINTER; *out = NULL; wrt_lock(); pw_read(); if ((v = wv_view(PWC)) == NULL) { wrt_unlock(); return E_OUTOFMEMORY; }
+    for (e = g_pw; e; e = e->next) if ((!res || hs_same(e->res, res)) && (!user || hs_same(e->user, user)) && (o = pw_obj(e, 0)) != NULL) { void *u = wo_def(o); wv_add(v, &u); wo_rel(o); n++; }
+    wrt_unlock(); if (!n && (res || user)) { wo_rel(v); return wrt_error(NO_ELEMENT, "Element not found."); } return wo_out(v, out);
+}
+static HRESULT WINAPI pv_add(WF *t, void *c)
+{
+    WO *o = wo_of(c); PWE **p, *e; BLOB_ in, sealed; UINT n; HS r, u; HRESULT hr; (void)t; if (!o) return E_POINTER; r = wrt_get_s(o, "Resource"); u = wrt_get_s(o, "UserName"); in.pb = (BYTE *)hs_raw(wrt_get_s(o, "Password"), &n); in.cb = n * 2; if (!n || !r || !u) return E_INVALIDARG;
+    if (!seal(0, &in, &sealed)) return wrt_error(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED), "Passwords cannot be protected on this system."); wrt_lock(); p = pw_at(r, u); if ((e = *p) == NULL) { if ((e = (PWE *)wrt_alloc(sizeof *e)) == NULL) { wrt_unlock(); wrt_free(sealed.pb); return E_OUTOFMEMORY; } e->res = hs_dup(r); e->user = hs_dup(u); *p = e; } else wrt_free(e->pw.pb);
+    e->pw = sealed; hr = pw_write(); wrt_unlock(); return hr;
+}
+static HRESULT WINAPI pv_remove(WF *t, void *c) { WO *o = wo_of(c); PWE **p, *e; HRESULT hr; (void)t; if (!o) return E_POINTER; wrt_lock(); p = pw_at(wrt_get_s(o, "Resource"), wrt_get_s(o, "UserName")); if ((e = *p) == NULL) hr = NO_ELEMENT; else { *p = e->next; pw_free(e); hr = pw_write(); } wrt_unlock(); return hr; }
+static HRESULT WINAPI pv_get(WF *t, HS res, HS user, void **out) { PWE **p; WO *o; (void)t; if (!out) return E_POINTER; *out = NULL; wrt_lock(); p = pw_at(res, user); o = *p ? pw_obj(*p, 1) : NULL; wrt_unlock(); return o ? wo_out(o, out) : wrt_error(NO_ELEMENT, "Element not found."); }
+static HRESULT WINAPI pv_byres(WF *t, HS res, void **out) { (void)t; return res ? pw_list(res, NULL, out) : E_INVALIDARG; }
+static HRESULT WINAPI pv_byuser(WF *t, HS user, void **out) { (void)t; return user ? pw_list(NULL, user, out) : E_INVALIDARG; }
+static HRESULT WINAPI pv_all(WF *t, void **out) { (void)t; return pw_list(NULL, NULL, out); }
+static const WM M_PV[] = { { "Add", (void *)pv_add }, { "Remove", (void *)pv_remove }, { "Retrieve", (void *)pv_get }, { "FindAllByResource", (void *)pv_byres }, { "FindAllByUserName", (void *)pv_byuser }, { "RetrieveAll", (void *)pv_all }, { NULL, NULL } };
+static HRESULT WINAPI pc_make(WF *t, HS res, HS user, HS pw, void **out) { WO *o; (void)t; if (!out) return E_POINTER; *out = NULL; if ((o = wo_new(PWC)) == NULL) return E_OUTOFMEMORY; wrt_put_s(o, "Resource", res); wrt_put_s(o, "UserName", user); wrt_put_s(o, "Password", pw); return wo_out(o, out); }
+static HRESULT WINAPI pc_fill(WF *t) { PWE **p; WO *o; wrt_lock(); p = pw_at(wrt_get_s(t->o, "Resource"), wrt_get_s(t->o, "UserName")); o = *p ? pw_obj(*p, 1) : NULL; wrt_unlock(); if (!o) return NO_ELEMENT; wrt_put_s(t->o, "Password", wrt_get_s(o, "Password")); wo_rel(o); return S_OK; }
+static const WM M_PCF[] = { { "CreatePasswordCredential", (void *)pc_make }, { NULL, NULL } };
+static const WM M_PCR[] = { { "RetrievePassword", (void *)pc_fill }, { NULL, NULL } };
 
 /* ---- Launcher --------------------------------------------------------------------------------------------------- */
 typedef struct { HS s; } LNC;
@@ -546,10 +625,10 @@ static const WM M_RLS[] = { { "GetForCurrentView#6", (void *)rl_cur }, { "GetFor
 
 const WI wrt_i_sys[] = {
     { WSE "IProtectionPolicyManagerStatics*", M_PPM, 1 }, { WSE "IFileProtectionManagerStatics*", M_FPM, 1 },
-    { "Windows.ApplicationModel.IPackageStatics", M_PKS, 0 }, { "Windows.ApplicationModel.IPackage3", M_PK3, 0 }, { "Windows.Storage.IApplicationDataContainer", M_AC, 0 }, { "Windows.Storage.IApplicationData", M_AD, 0 }, { "Windows.Storage.IApplicationData2", M_AD2, 0 }, { "Windows.Storage.IApplicationDataStatics", M_ADS, 0 },
+    { "Windows.ApplicationModel.IPackageStatics", M_PKS, 0 }, { "Windows.ApplicationModel.IPackage3", M_PK3, 0 }, { "Windows.Storage.IApplicationDataContainer", M_AC, 0 }, { "Windows.Storage.IApplicationData", M_AD, 0 }, { "Windows.Storage.ISetVersionRequest", M_SVR, 0 }, { "Windows.Security.Credentials.IPasswordVault", M_PV, 0 }, { "Windows.Security.Credentials.ICredentialFactory", M_PCF, 0 }, { "Windows.Security.Credentials.IPasswordCredential", M_PCR, 0 }, { "Windows.Storage.ISetVersionDeferral", M_SVD, 0 }, { "Windows.Storage.IApplicationData2", M_AD2, 0 }, { "Windows.Storage.IApplicationData3", M_AD3, 0 }, { "Windows.Storage.IApplicationDataStatics", M_ADS, 0 },
     { "Windows.Foundation.IUriRuntimeClass", M_U, 0 }, { "Windows.Foundation.IUriRuntimeClassWithAbsoluteCanonicalUri", M_U2, 0 }, { "Windows.Foundation.IUriRuntimeClassFactory", M_UF, 0 }, { "Windows.Foundation.IUriEscapeStatics", M_UE, 0 }, { "Windows.Foundation.IStringable", M_SB, 0 },
     { "Windows.System.ILauncherStatics", M_LN, 0 }, { "Windows.System.ILauncherStatics3", M_LN3, 0 }, { "Windows.Foundation.Metadata.IApiInformationStatics", M_AI, 0 }, { "Windows.System.Profile.IAnalyticsInfoStatics", M_AN, 0 }, { "Windows.System.IMemoryManagerStatics", M_MM, 0 }, { "Windows.System.IMemoryManagerStatics2", M_MM2, 0 }, { "Windows.System.Power.IPowerManagerStatics", M_PWR, 1 }, { "Windows.ApplicationModel.ILimitedAccessFeaturesStatics", M_LAF, 0 }, { "Windows.Foundation.IGuidHelperStatics", M_GH, 0 },
     { "Windows.Globalization.IApplicationLanguagesStatics", M_AL, 0 }, { "Windows.Globalization.IGeographicRegionFactory", M_GRF, 0 }, { "Windows.Globalization.IGeographicRegionStatics", M_GRS, 0 }, { "Windows.Networking.Connectivity.INetworkInformationStatics", M_NI, 0 }, { "Windows.Networking.Connectivity.IConnectionProfile", M_CP, 0 },
     { "Windows.ApplicationModel.Resources.IResourceLoader", M_RL, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderFactory", M_RLF, 0 }, { "Windows.ApplicationModel.Resources.IResourceLoaderStatics2", M_RLS, 0 }, { NULL, NULL, 0 } };
-const WC wrt_c_sys[] = { { "Windows.ApplicationModel.Package", pk_init, 0 }, { "Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation", ea_init, 0 }, { "Windows.Globalization.GeographicRegion", gr_init, 0 }, { "Windows.System.LauncherOptions", NULL, 1 }, { "Windows.System.FolderLauncherOptions", NULL, 1 },
+const WC wrt_c_sys[] = { { "Windows.ApplicationModel.Package", pk_init, 0 }, { "Windows.Security.ExchangeActiveSyncProvisioning.EasClientDeviceInformation", ea_init, 0 }, { "Windows.Globalization.GeographicRegion", gr_init, 0 }, { "Windows.System.LauncherOptions", NULL, 1 }, { "Windows.Storage.SetVersionRequest", NULL, 1 }, { PWC, NULL, 1 }, { "Windows.Storage.SetVersionDeferral", NULL, 1 }, { "Windows.System.FolderLauncherOptions", NULL, 1 },
     { "Windows.Storage.ApplicationDataContainerSettings", wmap_init, 0 }, { "Windows.Storage.ApplicationDataCompositeValue", wmap_init, 0 }, { NULL, NULL, 0 } };
