@@ -142,17 +142,18 @@ REXAPI int WINAPI rex_CompareStringA(LCID lc, DWORD f, LPCSTR a, int na, LPCSTR 
     PA ha = (PA)K32("CompareStringA"); PW hw = (PW)K32("CompareStringW");
     LPWSTR wa, wb; int la, lb, r;
     extern int rexsh_cmp_fold_w(LCID lc, DWORD f, const WCHAR *a, int na, const WCHAR *b, int nb);    /* shimapi73.c */
-    int refine;
+    int refine; LCID l0 = lc; DWORD f0 = f; extern int rexsh_cmp65(LCID l, DWORD fl, LPCWSTR a, int na, LPCWSTR b, int nb);      /* shimapi65.c */
     extern LCID rexsh_lcid_map(LCID lc); extern DWORD rexsh_cmpflags_map(DWORD f);     /* shimapi83.c */
     lc = rexsh_lcid_map(lc); f = rexsh_cmpflags_map(f);
     refine = !(GetVersion() & 0x80000000UL) && (f & NORM_IGNORECASE);
     if (ha) {
         r = ha(lc, f, a, na, b, nb);
-        if (r != 2 || !refine || !a || !b) return r;
+        if ((r && (r != 2 || !refine)) || !a || !b) return r;
     } else if (!hw || !a || !b) { SetLastError(ERROR_INVALID_PARAMETER); return 0; }
     wa = a2w12(a, na < 0 ? al12(a) : na, &la); wb = a2w12(b, nb < 0 ? al12(b) : nb, &lb);
-    if (ha) r = 2;
+    if (ha) { if (!r && wa && wb) { r = rexsh_cmp65(l0, f0, wa, la, wb, lb); refine = 0; } }
     else r = (wa && wb) ? hw(lc, f, wa, la, wb, lb) : 0;
+    if (!ha && !r && wa && wb) { r = rexsh_cmp65(l0, f0, wa, la, wb, lb); refine = 0; }
     /* NT 3.1: equal without regard to case is checked again with case (shimapi73.c) */
     if (r == 2 && refine && wa && wb) { int c = rexsh_cmp_fold_w(lc, f, wa, la, wb, lb); if (c) r = c; }
     free12(wa); free12(wb);

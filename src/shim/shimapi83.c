@@ -58,8 +58,10 @@ DWORD rexsh_cmpflags_map(DWORD f)
 /* Upper and lower case may be written over the source (the documentation allows it and
  * Burn, the WiX set-up engine, does it); NT 3.x answers ERROR_INVALID_PARAMETER for that
  * (measured on NT 3.51 with LCM.EXE).  The source is copied first there. */
+int rexsh_map65(LCID l, DWORD fl, LPCWSTR s, int ns, LPWSTR d, int nd);       /* shimapi65.c: a language the system has not got */
 REXAPI int WINAPI rex_LCMapStringW(LCID lc, DWORD f, LPCWSTR s, int ns, LPWSTR d, int nd)
 {
+    LCID l0 = lc; DWORD f0 = f; int r0;
     lc = rexsh_lcid_map(lc);
     if (rexsh_noinv()) f &= ~0x01000000UL;                     /* LCMAP_LINGUISTIC_CASING */
     if (s && s == d && nd > 0 && !(f & 0x00000400UL) && !(GetVersion() & 0x80000000UL)) {
@@ -69,12 +71,14 @@ REXAPI int WINAPI rex_LCMapStringW(LCID lc, DWORD f, LPCWSTR s, int ns, LPWSTR d
         if (t) {
             for (r = 0; r < n; r++) t[r] = s[r];
             r = LCMapStringW(lc, f, t, n, d, nd); e = GetLastError();
+            if (!r) { SetLastError(e); r = rexsh_map65(l0, f0, t, n, d, nd); e = GetLastError(); }
             HeapFree(GetProcessHeap(), 0, t);
             if (!r) SetLastError(e);
             return r;
         }
     }
-    return LCMapStringW(lc, f, s, ns, d, nd);
+    r0 = LCMapStringW(lc, f, s, ns, d, nd);
+    return r0 ? r0 : rexsh_map65(l0, f0, s, ns, d, nd);
 }
 
 int rexsh_lcid_override(const char *name)
