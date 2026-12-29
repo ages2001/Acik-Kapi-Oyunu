@@ -3830,6 +3830,39 @@ static BOOL open_ex(LPCSTR ca, LPCWSTR cw, DWORD mask, INT show, HINSTANCE *inst
 }
 /* SEE_MASK_CLASSNAME: NT 3.x has no ShellExecuteEx, and REXSHIM's asks ShellExecute, which takes no class */
 #define NAMED(m, x) (((m) & 3) == 1 && (x)->cls && (x)->cls[0])
+/* A document that is not there.  Windows 95 and later look for the file before they start the program registered for it, and answer 2 or 3;
+ * NT 3.x starts it with the name of nothing and says all went well (probe shexerr.c: Notepad for "NOTHERE.TXT").  Programs (.exe ...) are looked
+ * for by the system itself; addresses, class names and item lists are no files.  0: it is there, or that cannot be said */
+static DWORD gone_a(LPCSTR file, LPCSTR dir)
+{
+    char f[MAX_PATH], t[MAX_PATH * 2 + 2], l[MAX_PATH * 2]; const char *x = NULL, *q; char *w; int n, i, slash = 0; DWORD e;
+    static const char *const run[] = { ".exe", ".com", ".bat", ".cmd", ".pif" };
+    if (!nt3x() || !file || address_a(file)) return 0;
+    if (*file == '"') file++;
+    n = lstrlenA(file); if (n >= MAX_PATH) return 0;
+    lstrcpyA(f, file); while (n && (f[n - 1] == ' ' || f[n - 1] == '"')) f[--n] = 0;
+    for (q = f; *q; q++) { if (*q == '\\' || *q == '/') { x = NULL; slash = 1; } else if (*q == '.') x = q; else if (*q == '"' || *q == '*' || *q == '?' || *q == '%' || (*q == '@' && !slash)) return 0; }
+    if (!x || !x[1] || f[0] == ':' || !_strnicmp(f, "www.", 4) || !_strnicmp(f, "shell:", 6)) return 0;
+    for (i = 0; i < 5; i++) if (!lstrcmpiA(x, run[i])) return 0;
+    if (GetFileAttributesA(lfn_a(f, l) ? l : f) != 0xFFFFFFFFUL) return 0;
+    if ((e = GetLastError()) != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) return 0;
+    if (f[1] != ':' && f[0] != '\\' && f[0] != '/') {
+        if (dir && *dir && lstrlenA(dir) < MAX_PATH - 1) {
+            lstrcpyA(t, dir); i = lstrlenA(t); if (t[i - 1] != '\\' && t[i - 1] != '/') lstrcatA(t, "\\"); lstrcatA(t, f);
+            if (GetFileAttributesA(lfn_a(t, l) ? l : t) != 0xFFFFFFFFUL) return 0;
+        }
+        if (SearchPathA(NULL, f, NULL, sizeof t, t, &w)) return 0;
+    }
+    rexc_trace("ShellExecute: the document is not there", f, e, 0);
+    return e;
+}
+static DWORD gone_w(LPCWSTR file, LPCWSTR dir)
+{
+    char f[MAX_PATH], d[MAX_PATH]; BOOL u = FALSE; d[0] = 0;
+    if (!nt3x() || !file || lstrlenW(file) >= MAX_PATH / 2 || !WideCharToMultiByte(CP_ACP, 0, file, -1, f, MAX_PATH, NULL, &u) || u) return 0;      /* (letters the code page has not: not said) */
+    if (dir && !WideCharToMultiByte(CP_ACP, 0, dir, -1, d, MAX_PATH, NULL, NULL)) d[0] = 0;
+    return gone_a(f, d);
+}
 BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
 {
     typedef BOOL (WINAPI *P)(REX_SEIW *);
@@ -3842,8 +3875,9 @@ BOOL WINAPI rexc_ShellExecuteExW(REX_SEIW *e)
         if (b) {
             LPCWSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_w(b, &e->file, &e->dir, &e->params);
-            {   REX_SEIWX *x = e->cb >= sizeof(REX_SEIWX) ? (REX_SEIWX *)e : NULL; int named = x && NAMED(e->mask, x);
-                if (named && nt3x() && verb_runs_w(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
+            {   REX_SEIWX *x = e->cb >= sizeof(REX_SEIWX) ? (REX_SEIWX *)e : NULL; int named = x && NAMED(e->mask, x); DWORD no = e->mask & 4 /* SEE_MASK_IDLIST */ || named ? 0 : gone_w(f, d);
+                if (no) { SetLastError(no); if (x) x->inst = (HINSTANCE)(ULONG_PTR)no; r = FALSE; x = NULL; }
+                else if (named && nt3x() && verb_runs_w(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
                 if (!r && x) r = open_ex(NULL, named ? x->cls : NULL, e->mask, x->show, &x->inst, &x->proc, NULL, NULL, NULL, e->verb, e->file, e->dir);
             }
             e->file = f; e->dir = d; e->params = p;
@@ -3865,8 +3899,9 @@ BOOL WINAPI rexc_ShellExecuteExA(REX_SEIA *e)
         if (b) {
             LPCSTR f = e->file, d = e->dir, p = e->params; BOOL r;
             shl_a(b, &e->file, &e->dir, &e->params);
-            {   REX_SEIAX *x = e->cb >= sizeof(REX_SEIAX) ? (REX_SEIAX *)e : NULL; int named = x && NAMED(e->mask, x);
-                if (named && nt3x() && verb_runs_a(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
+            {   REX_SEIAX *x = e->cb >= sizeof(REX_SEIAX) ? (REX_SEIAX *)e : NULL; int named = x && NAMED(e->mask, x); DWORD no = e->mask & 4 /* SEE_MASK_IDLIST */ || named ? 0 : gone_a(f, d);
+                if (no) { SetLastError(no); if (x) x->inst = (HINSTANCE)(ULONG_PTR)no; r = FALSE; x = NULL; }
+                else if (named && nt3x() && verb_runs_a(e->verb)) { SetLastError(ERROR_NO_ASSOCIATION); x->inst = (HINSTANCE)(ULONG_PTR)31; r = FALSE; } else r = real(e);
                 if (!r && x) r = open_ex(named ? x->cls : NULL, NULL, e->mask, x->show, &x->inst, &x->proc, e->verb, e->file, e->dir, NULL, NULL, NULL);
             }
             e->file = f; e->dir = d; e->params = p;
@@ -3885,6 +3920,7 @@ HINSTANCE WINAPI rexc_ShellExecuteW(HWND h, LPCWSTR verb, LPCWSTR file, LPCWSTR 
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     {
         SHL_W *b = (SHL_W *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); LPCWSTR f0 = file; HINSTANCE r;
+        { DWORD no = gone_w(file, dir); if (no) { if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(no); return (HINSTANCE)(ULONG_PTR)no; } }
         if (b) shl_w(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
         if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class_w(NULL, verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
@@ -3907,6 +3943,7 @@ HINSTANCE WINAPI rexc_ShellExecuteA(HWND h, LPCSTR verb, LPCSTR file, LPCSTR par
     if (!real) return (HINSTANCE)(ULONG_PTR)31 /* SE_ERR_NOASSOC */;
     {
         SHL_A *b = (SHL_A *)HeapAlloc(GetProcessHeap(), 0, sizeof *b); HINSTANCE r;
+        { DWORD no = gone_a(file, dir); if (no) { if (b) HeapFree(GetProcessHeap(), 0, b); SetLastError(no); return (HINSTANCE)(ULONG_PTR)no; } }
         if (b) shl_a(b, &file, &dir, &params);
         r = real(h, verb, file, params, dir, show);
         if ((INT_PTR)r <= 32) { DWORD le = GetLastError(); if (open_class(NULL, verb, file, dir, show, NULL)) r = (HINSTANCE)(ULONG_PTR)42; else SetLastError(le); }
