@@ -219,7 +219,7 @@ shico user32.lib gdi32.lib shell32.lib comctl32.lib
 tickhog user32.lib gdi32.lib
 maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
-pmlong user32.lib ole32.lib uuid.lib
+pmlong user32.lib ole32.lib uuid.lib advapi32.lib
 oaload user32.lib
 cmpflg
 shexerr

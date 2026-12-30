@@ -95,6 +95,46 @@ static int pmdde_exec(PMDDE *d, const char *cmd)
     if (!PostMessageA(d->srv, WM_DDE_EXECUTE, (WPARAM)d->me, (LPARAM)g)) { GlobalFree(g); return 0; }
     pmdde_wait(d, 10000); return d->answer == 1;
 }
+/* A group as Windows NT 3.5x keeps it in the registry (HKEY_CURRENT_USER\UNICODE Program Groups\<name>, the common ones under
+ * HKEY_LOCAL_MACHINE\SOFTWARE\Program Groups), read without a word to Program Manager: it reads too far when it answers for a group whose
+ * items have a working directory (the entry is so many bytes long, and it copies as many characters).  At the end of its heap it crashed,
+ * and the desktop was gone (NT 3.51, Internet Download Manager's set-up: 14 links one after the other).
+ * "PMUC"; 30h: number of slots; 38h: a DWORD for each, the item's offset, 0 = free; an item has its name's offset at 14h; the rest is
+ * not used here.  A new item is there at once, a deleted one stays until Program Manager writes the group again (probe pmlong): good for the
+ * names, not for the number.  (That is asked for when a group's folder was deleted: without items there is nothing to read too far.)
+ * Returns the number of items, -1: not there or not like that (then Program Manager is asked). */
+static int pmreg_text(const BYTE *b, DWORD n, DWORD at, char *out, int cb)
+{
+    WCHAR w[128]; DWORD i;
+    if (at < 0x38 || at + 2 > n || (at & 1)) return 0;
+    for (i = 0; i < 127 && at + 2 * i + 2 <= n; i++) if ((w[i] = *(const WCHAR *)(b + at + 2 * i)) == 0) break;
+    if (i == 127 || at + 2 * i + 2 > n) return 0;
+    w[i] = 0; return WideCharToMultiByte(CP_ACP, 0, w, -1, out, cb, NULL, NULL) > 0;
+}
+static int pmreg_one(HKEY root, const char *where, const char *group, PMDDE *d)
+{
+    char k[320], t[200]; HKEY h; DWORD ty = 0, n = 0, i, c, it; BYTE *b; int items = -1, w;
+    if (lstrlenA(where) + lstrlenA(group) + 2 > (int)sizeof k || strchr(group, '\\')) return -1;
+    lstrcpyA(k, where); lstrcatA(k, "\\"); lstrcatA(k, group);
+    if (RegOpenKeyExA(root, k, 0, KEY_READ, &h)) return -1;
+    if (!RegQueryValueExA(h, NULL, 0, &ty, NULL, &n) && ty == REG_BINARY && n > 0x40 && n < 0x400000UL && (b = (BYTE *)HeapAlloc(GetProcessHeap(), 0, n)) != NULL) {
+        if (!RegQueryValueExA(h, NULL, 0, &ty, b, &n) && !memcmp(b, "PMUC", 4) && (c = *(WORD *)(b + 0x30)) < 1024 && 0x38 + 4 * c <= n) {
+            for (i = 0, items = 0; i < c && items >= 0; i++) {
+                if ((it = *(DWORD *)(b + 0x38 + 4 * i)) == 0) continue;
+                if (it + 0x18 > n || !pmreg_text(b, n, *(DWORD *)(b + it + 0x14), t, sizeof t)) { items = -1; break; }
+                items++; w = lstrlenA(t);
+                if (d->want && w < (int)sizeof d->found && (w == lstrlenA(d->want) || (w >= 24 && w < lstrlenA(d->want))) && !strncmp(t, d->want, (size_t)w) && w > lstrlenA(d->found)) lstrcpyA(d->found, t);
+            }
+        }
+        HeapFree(GetProcessHeap(), 0, b);
+    }
+    RegCloseKey(h); return items;
+}
+static int pmreg_items(PMDDE *d, const char *group)
+{
+    int u = pmreg_one(HKEY_CURRENT_USER, "UNICODE Program Groups", group, d), c = pmreg_one(HKEY_LOCAL_MACHINE, "SOFTWARE\\Program Groups", group, d);
+    return u >= 0 && c >= 0 ? -1 : u >= 0 ? u : c;            /* (one of each: which is meant only Program Manager knows) */
+}
 /* the number of items in a group (its name without quotation marks); -1: no such group, or not to be learnt */
 static int pmdde_items(PMDDE *d, const char *group)
 {
@@ -106,7 +146,10 @@ static int pmdde_items(PMDDE *d, const char *group)
 /* the name an item has in a group (both without quotation marks): the one it was made with, or the beginning of it that was kept */
 static const char *pmdde_stored(PMDDE *d, const char *group, const char *name)
 {
-    d->want = name; d->found[0] = 0; pmdde_items(d, group); d->want = NULL;
+    if (lstrlenA(name) < 24) return name;                 /* (never cut) */
+    d->want = name; d->found[0] = 0;
+    if (pmreg_items(d, group) < 0) { d->found[0] = 0; pmdde_items(d, group); }
+    d->want = NULL;
     return d->found[0] ? d->found : name;
 }
 static void pmdde_close(PMDDE *d)
