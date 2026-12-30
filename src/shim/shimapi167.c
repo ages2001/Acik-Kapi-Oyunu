@@ -126,12 +126,21 @@ static int puthere167(const WCHAR *p, WCHAR *f)       /* f: the folder */
     int k = base167(p), r; if (k < 4 || k + 16 >= CAP167) return 0;
     memcpy(f, p, k * sizeof(WCHAR)); lstrcpyW(f + k, L"REXSHIM.DLL"); r = GetFileAttributesW(f) != 0xFFFFFFFFUL; f[k - 1] = 0; return r;
 }
+/* A file that was open elsewhere has its prepared copy in _REX\INUSE (rexldr.c): it goes too, or at the next start of Windows while
+ * it is loaded.  Office 2007's set-up left 16 MB of them in TEMP: Microsoft Help's Hx*.tmp, on Windows NT 4.0. */
+static void inuse167(const WCHAR *p)
+{
+    WCHAR o[CAP167]; int k = kept167(p, o), n = lstrlenW(p); if (!k || n + 18 >= CAP167) return;
+    lstrcpyW(o + k, L"INUSE\\"); lstrcpyW(o + k + 6, p + base167(p)); if (GetFileAttributesW(o) == 0xFFFFFFFFUL) return;
+    SetFileAttributesW(o, FILE_ATTRIBUTE_NORMAL); if (DeleteFileW(o)) { o[k + 5] = 0; RemoveDirectoryW(o); return; }
+    MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); o[k + 5] = 0; MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+}
 /* p was deleted: so is what REX kept of it, and the folder when that was the last */
 void rexsh_orig_deleted(const WCHAR *p)
 {
     WCHAR o[CAP167]; DWORD e = GetLastError(); int k = kept167(p, o);
     if (k && GetFileAttributesW(p) == 0xFFFFFFFFUL) {
-        SetFileAttributesW(o, FILE_ATTRIBUTE_NORMAL); DeleteFileW(o); marks167(o, 1, NULL);
+        SetFileAttributesW(o, FILE_ATTRIBUTE_NORMAL); DeleteFileW(o); marks167(o, 1, NULL); inuse167(p);
         o[k - 1] = 0; RemoveDirectoryW(o);
     }
     if (p && puthere167(p, o)) alone167(o);
@@ -143,7 +152,7 @@ void rexsh_orig_later(const WCHAR *p)
 {
     static const char *const t[] = { "TR", "NP", "UP", "NW" }; WCHAR o[CAP167], w[CAP167]; char a[CAP167], m[CAP167]; DWORD e = GetLastError(); int i, k = kept167(p, o);
     if (k && GetFileAttributesW(o) != 0xFFFFFFFFUL && has167(p) == 1) {
-        MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
+        MoveFileExW(o, NULL, MOVEFILE_DELAY_UNTIL_REBOOT); inuse167(p);
         if (WideCharToMultiByte(CP_ACP, 0, o, -1, a, CAP167, NULL, NULL)) for (i = 0; i < 4; i++) {
             rexl_mark83(a, t[i], m, CAP167);
             if (m[0] && MultiByteToWideChar(CP_ACP, 0, m, -1, w, CAP167) && GetFileAttributesW(w) != 0xFFFFFFFFUL) MoveFileExW(w, NULL, MOVEFILE_DELAY_UNTIL_REBOOT);
