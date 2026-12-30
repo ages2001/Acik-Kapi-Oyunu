@@ -26,9 +26,10 @@ static void cl_name(const CLH *h, char *b) { if (h->fn) wsprintfA(b, "%.24s!%.60
 static DWORD __cdecl cl_in(DWORD i, DWORD *st)               /* st: the return address, then the arguments */
 {
     DWORD e = GetLastError(); CLS *s = cl_st(); const CLH *h = &g_clh[i]; char b[900], *o = b; int k;
-    for (k = s ? s->n : 0; k > 0; k--) *o++ = '.';
+    k = s ? s->n : 0; if (k > 20) o += wsprintfA(o, "[%d]", k); else for (; k > 0; k--) *o++ = '.';
     cl_name(h, o); o += lstrlenA(o); *o++ = '(';
     for (k = 1; k <= 8; k++) { if (IsBadReadPtr(st + k, 4)) break; if (!cl_text(st[k], o)) wsprintfA(o, " %lX", st[k]); o += lstrlenA(o); }
+    if (!IsBadReadPtr(st + 2, 12) && st[2] == WM_NOTIFY && !IsBadReadPtr((void *)st[4], 12)) { const DWORD *q = (const DWORD *)st[4]; wsprintfA(o, " {from %lX id %lX code %ld}", q[0], q[1], (LONG)q[2]); o += lstrlenA(o); }
     lstrcpyA(o, " ..."); if (lstrlenA(b) > 240) b[240] = 0; rexc_trace(b, "", 0, 0);
     if (s && s->n < 200) { s->s[s->n].ret = st[0]; s->s[s->n].at = (DWORD)st; s->s[s->n].i = i; s->n++; st[0] = (DWORD)g_clret; }
     SetLastError(e); return (DWORD)h->real;
@@ -37,7 +38,7 @@ static DWORD __cdecl cl_out(DWORD r, DWORD sp)
 {
     DWORD e = GetLastError(), ret = 0, i = 0; CLS *s = cl_st(); char b[400], *o = b, t[80]; int k;
     while (s->n > 0 && s->s[s->n - 1].at < sp) { s->n--; ret = s->s[s->n].ret; i = s->s[s->n].i; }          /* (calls left by a jump go with it) */
-    for (k = s->n; k > 0; k--) *o++ = '.';
+    k = s->n; if (k > 20) o += wsprintfA(o, "[%d]", k); else for (; k > 0; k--) *o++ = '.';
     cl_name(&g_clh[i], o); o += lstrlenA(o); wsprintfA(o, " = %lX", r); o += lstrlenA(o); if (cl_text(r, t)) lstrcpyA(o, t);
     SetLastError(e); rexc_trace(b, "", 0, 0); SetLastError(e); return ret;
 }

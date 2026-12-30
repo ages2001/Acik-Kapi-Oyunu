@@ -2930,6 +2930,7 @@ int rexsh_ros_caller(const void *ra)
     }
     return (const BYTE *)ra >= g_rosb && (const BYTE *)ra < g_rose;
 }
+int rexsh_ros_here(void) { rexsh_ros_caller(NULL); return !g_rosb || g_rose > g_rosb; }
 HBITMAP rexsh_ros_bitmap(int w, int h)
 {
     BITMAPINFO bi; void *bits = NULL; HBITMAP b;
