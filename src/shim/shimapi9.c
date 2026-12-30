@@ -1101,6 +1101,20 @@ REXAPI BOOL WINAPI rex_ChangeWindowMessageFilterEx(HWND h, UINT m, DWORD a, PVOI
 
 /* COM apartment of the calling thread, probed with CoInitializeEx */
 int rexsh_apt_get(void);   /* shimapi11.c */
+int rexsh_apt_mta(void);
+/* A thread without an apartment of its own, in a process that has the multithreaded one: it belongs to that
+ * (APTTYPEQUALIFIER_IMPLICIT_MTA).  e3k's Firefox 164 makes sure of it in its helper process and stopped at a breakpoint. */
+/* Who called the system's CoInitializeEx itself is not in REXSHIM's record, so OLE32 is asked: for a class nobody has it says
+ * "not registered" to a thread of the multithreaded apartment, also to an implicit one, and CO_E_NOTINITIALIZED to one without. */
+static HRESULT implicit9(int *type, int *qual)
+{
+    typedef HRESULT (WINAPI *PG)(const GUID *, DWORD, LPVOID, const GUID *, LPVOID *);
+    static const GUID none = { 0x52455830UL, 0x4150, 0x5454, { 0x80, 0, 0x4E, 0x4F, 0x43, 0x4C, 0x41, 0x53 } }, unk = { 0, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    PG g = (PG)proc9("OLE32.DLL", "CoGetClassObject"); void *o = NULL; int in = rexsh_apt_mta();
+    if (!in && g) { HRESULT h = g(&none, 1 /* in this process */, NULL, &unk, &o); in = h == (HRESULT)0x80040154L; }
+    if (!in) return (HRESULT)0x800401F0L;
+    *type = 1; *qual = 1; return S_OK;
+}
 REXAPI HRESULT WINAPI rex_CoGetApartmentType(int *type, int *qual)
 {
     typedef HRESULT (WINAPI *PI)(LPVOID, DWORD);
@@ -1114,11 +1128,11 @@ REXAPI HRESULT WINAPI rex_CoGetApartmentType(int *type, int *qual)
         int a = rexsh_apt_get();
         if (a) { *type = a == 2 ? 1 /* APTTYPE_MTA */ : 0 /* APTTYPE_STA */; return S_OK; }
     }
-    if (!ci || !cu) return (HRESULT)0x800401F0L;             /* CO_E_NOTINITIALIZED */
+    if (!ci || !cu) return implicit9(type, qual);            /* or CO_E_NOTINITIALIZED */
     h = ci(NULL, 0 /* COINIT_MULTITHREADED */);
     if (h == (HRESULT)0x80010106L) { *type = 0; return S_OK; }   /* RPC_E_CHANGED_MODE: STA */
     if (h == S_FALSE) { cu(); *type = 1; return S_OK; }        /* already MTA */
-    if (h == S_OK) { cu(); return (HRESULT)0x800401F0L; }      /* was not initialised */
+    if (h == S_OK) { cu(); return implicit9(type, qual); }     /* was not initialised */
     return h;
 }
 

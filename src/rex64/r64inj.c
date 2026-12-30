@@ -33,7 +33,7 @@ int inj_system(const WCHAR *path)                               /* an x64 DLL: o
     char a[MAX_PATH], d[MAX_PATH]; u32 n = xlen(r64_dir); w2a(a, path, MAX_PATH); xcpy(d, r64_dir, n); xcpy(d + n, "SYSTEM64\\", 10); return under(a, d, n + 9);
 }
 /* what USER32, IMM32 and WS2_32 load for themselves */
-static int own(const char *p) { static const char *const k[] = { "IMM32.DLL", "LPK.DLL", "USP10.DLL", "UXTHEME.DLL", "USER32.DLL", "GDI32.DLL", "ADVAPI32.DLL", "KERNEL32.DLL", "NTDLL.DLL", "OLE32.DLL", "WINSTA.DLL", "MSWSOCK.DLL", "RSVPSP.DLL", "WINRNR.DLL", "RNR20.DLL", "WS2HELP.DLL", "WSHTCPIP.DLL", "DNSAPI.DLL", "RASADHLP.DLL", "HNETCFG.DLL", "WSOCK32.DLL" }; u32 i; if (!p[0]) return 1; if (!ofsystem(p)) return 0;
+static int own(const char *p) { static const char *const k[] = { "IMM32.DLL", "LPK.DLL", "USP10.DLL", "UXTHEME.DLL", "USER32.DLL", "GDI32.DLL", "ADVAPI32.DLL", "KERNEL32.DLL", "NTDLL.DLL", "OLE32.DLL", "WINSTA.DLL", "MSWSOCK.DLL", "MSAFD.DLL", "WSHNETBS.DLL", "WSHQOS.DLL", "RSVPSP.DLL", "WINRNR.DLL", "RNR20.DLL", "WS2HELP.DLL", "WSHTCPIP.DLL", "DNSAPI.DLL", "RASADHLP.DLL", "HNETCFG.DLL", "WSOCK32.DLL" }; u32 i; if (!p[0]) return 1; if (!ofsystem(p)) return 0;
     if (!under(p, sysdir, nsys)) return 1; for (i = 0; i < sizeof k / sizeof *k; i++) if (!xicmp(leaf(p), k[i])) return 1; return 0; }
 static int brought(const WCHAR *w)                              /* asked for by the user interface or the network: brought in by somebody? */
 {

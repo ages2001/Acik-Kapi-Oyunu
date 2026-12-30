@@ -412,6 +412,7 @@ static int cpu_586(void)                                        /* CPUID, a copr
     u32 a, b, d; __asm__ __volatile__("pushfl; popl %0; movl %0,%1; xorl $0x200000,%0; pushl %0; popfl; pushfl; popl %0; pushl %1; popfl" : "=&r"(a), "=&r"(b)); if (!((a ^ b) & 0x200000)) return 0;
     __asm__ __volatile__("cpuid" : "=a"(a) : "0"(0) : "ebx", "ecx", "edx"); if (!a) return 0; __asm__ __volatile__("cpuid" : "=d"(d), "=a"(a) : "1"(1) : "ebx", "ecx"); return (d & 0x101) == 0x101;
 }
+void hnd_mark(int started);
 void __cdecl r64_start(void)
 {
     const WCHAR *p = GetCommandLineW(); WCHAR *q; int err = 0, i; u32 pe; THR *t; u64 r; char v[MAX_PATH]; const u8 *h;
@@ -444,6 +445,7 @@ void __cdecl r64_start(void)
     if (!cpu_id()) die("this processor has no CPUID instruction (a Pentium or later is needed)");
     /* RetroExtender itself for the 32-bit side: REXCORE replaces this program's own GetProcAddress, so everything the 64-bit
        DLLs ask for comes from REXSHIM / REXUNI where this Windows has it not, or not right */
+    hnd_mark(0);
     /* (REXSHIM first: REXCORE asks for it by its name alone, which Windows finds only when it is loaded already or beside this
        program - seen on NT 3.1: without it Notepad++ x64 had no tabs) */
     { char k[MAX_PATH]; fmt(k, MAX_PATH, "%sREXSHIM.DLL", r64_rex); for (i = 0; i < 6 && !LoadLibraryA(k); i++) { trace("REXSHIM.DLL is not loaded (error %d)", GetLastError()); r64_fresh(k); Sleep(50 << i); } if (i == 6) trace("no REXSHIM.DLL"); }       /* (NT 3.1, about one start of 15 directly after its files were copied: error 998.  The driver showed what it is: an image made from the disk before the cache was written) */
@@ -470,7 +472,7 @@ void __cdecl r64_start(void)
     if (!r64_main->entry) die("the program has no entry point");
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_WATCH", w, 4)) CreateThread(0, 0x20000, watch, 0, 0, &id); }
     { char w[4]; DWORD id; if (r64_trace && GetEnvironmentVariableA("REX64_PROF", w, 4) && (prof = VirtualAlloc(0, r64_napi * sizeof *prof, MEM_COMMIT, PAGE_READWRITE)) != 0) CreateThread(0, 0x20000, prof_say, 0, 0, &id); }
-    mod_thread(DLL_PROCESS_ATTACH);
+    mod_thread(DLL_PROCESS_ATTACH); hnd_mark(1);
     r = gcall(r64_main->entry, r64_peb, 0, 0, 0);
     c_exit: { CPU *c = t->c; c->r[RCX] = r; sys_ExitProcess(c); goto c_exit; }
 }

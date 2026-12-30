@@ -2624,6 +2624,15 @@ REXAPI BOOL WINAPI rex_RestoreDC(HDC dc, int n)
  * value themselves (cmp eax,19h in 3.51, 1Ch in 2000); here it is translated
  * for every host, including the colours a host does not have. */
 HBRUSH WINAPI rex_GetSysColorBrush(int i);                           /* shimapi11.c */
+/* Is that small number a colour?  The handles of Windows NT 3.5x's own brushes are small as well, just above the colours it knows: WHITE_BRUSH is
+ * 27, and was taken for COLOR_HOTLIGHT + 1 - Firefox 10 filled the ground for its text with dark blue instead of white, a black bar came out */
+int rexsh_colour_brush(HBRUSH b)
+{
+    static const int S[6] = { WHITE_BRUSH, LTGRAY_BRUSH, GRAY_BRUSH, DKGRAY_BRUSH, BLACK_BRUSH, NULL_BRUSH }; int i;
+    if ((ULONG_PTR)b < 1 || (ULONG_PTR)b > 31) return 0;
+    if ((ULONG_PTR)b > 25) for (i = 0; i < 6; i++) if ((HBRUSH)GetStockObject(S[i]) == b) return 0;
+    return 1;
+}
 HBRUSH rexsh_dcbrush(HDC dc, HBRUSH b);                              /* shimapi81.c: DC_BRUSH in the DC's colour */
 REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
 {
@@ -2632,7 +2641,7 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
     if (!f) f = U17("FillRect");
     if (!f) return 0;
     GTR("FillRect", dc, NULL, 2, rc);
-    if ((ULONG_PTR)br >= 1 && (ULONG_PTR)br <= 31) {
+    if (rexsh_colour_brush(br)) {
         HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)br - 1);
         if (sb) br = sb;
     } else br = rexsh_dcbrush(dc, br);
@@ -2645,7 +2654,7 @@ REXAPI int WINAPI rex_FillRect(HDC dc, const RECT *rc, HBRUSH br)
 REXAPI A WINAPI rex_FrameRect(HDC dc, A a, A b)
 {
     RX17_DIB *d; A r; REAL17(f, "USER32.DLL", "FrameRect") GTR("FrameRect", dc, NULL, 2, a);
-    if ((ULONG_PTR)b >= 1 && (ULONG_PTR)b <= 31) { HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)b - 1); if (sb) b = (A)sb; }
+    if (rexsh_colour_brush((HBRUSH)b)) { HBRUSH sb = rex_GetSysColorBrush((int)(ULONG_PTR)b - 1); if (sb) b = (A)sb; }
     else b = (A)rexsh_dcbrush(dc, (HBRUSH)b);
     d = pre17(dc, NULL); r = ((A (WINAPI *)(HDC, A, A))f)(dc, a, b); post17(d);
     return r;
@@ -2781,6 +2790,30 @@ static int section17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy
     g_nomix17 = 0; unlock17();
     return down;
 }
+/* From a section with a colour table to a monochrome bitmap: Windows looks for the background colour's nearest entry in the
+ * section's own table, and the pixels with that number become 1.  The bitmap that stands for the section has the display's colours;
+ * GDI compared those with the colour itself.  COMCTL32 of Windows 2000 gives a section a table of black and white for a moment, white
+ * for the transparent colour, and copies it with that colour (magenta) as the background: no pixel was magenta, the images of
+ * Explorer's toolbar had no mask (NT 3.1). */
+static int mono17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy)
+{
+    RX17_DIB *s; HBITMAP b; BITMAP bm; BYTE *m = NULL; const RGBQUAD *q; DWORD st; int i, k, best = 0; long off = 0x7FFFFFFF; COLORREF c; HDC t; HGDIOBJ o;
+    if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || !by_dc(src) || by_dc(dc) || GetObjectType(dc) != OBJ_MEMDC) return 0;
+    if (!(b = (HBITMAP)GetCurrentObject(dc, OBJ_BITMAP)) || !GetObjectA(b, sizeof bm, &bm) || bm.bmPlanes * bm.bmBitsPixel != 1) return 0;
+    c = GetBkColor(src); st = (((DWORD)w + 15) >> 4) << 1;
+    lock17(); s = by_dc(src);
+    if (s && s->bpp <= 8 && s->bpp > 1 && plain17(src, NULL) && sx + s->pdx >= 0 && sy + s->pdy >= 0 && sx + s->pdx + w <= s->w && sy + s->pdy + h <= s->h && (m = (BYTE *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, st * (DWORD)h)) != NULL) {
+        if (s->gdi_drawn) sync17(s);
+        q = ct17(s); for (i = 0; i < nct17(s); i++) { long r = (long)q[i].rgbRed - GetRValue(c), g = (long)q[i].rgbGreen - GetGValue(c), v = (long)q[i].rgbBlue - GetBValue(c); r = r * r + g * g + v * v; if (r < off) { off = r; best = i; } }
+        for (k = 0; k < h; k++) { const BYTE *l = row17(s, s->bits, sy + s->pdy + k); BYTE *z = m + st * (DWORD)k; for (i = 0; i < w; i++) if (IDX17(l, s->bpp, sx + s->pdx + i) == best) z[i >> 3] |= (BYTE)(0x80 >> (i & 7)); }
+    }
+    unlock17();
+    if (!m) return 0;
+    b = CreateBitmap(w, h, 1, 1, m); HeapFree(GetProcessHeap(), 0, m); t = b ? CreateCompatibleDC(NULL) : NULL; k = 0;
+    if (t) { o = SelectObject(t, b); k = BitBlt(dc, x, y, w, h, t, 0, 0, SRCCOPY); SelectObject(t, o); DeleteDC(t); }
+    if (b) DeleteObject(b);
+    return k;
+}
 static BOOL blt17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     RX17_DIB *d; BOOL r; int direct = 0;
@@ -2789,6 +2822,7 @@ static BOOL blt17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, D
     if (rop == SRCCOPY && !g_n && !nine17() && section17(dc, x, y, w, h, src, sx, sy)) return TRUE;
     if (src && nine17() && (rexsh_blit9(dc, x, y, w, h, src, sx, sy, rop) || rexsh_mono95(dc, x, y, w, h, src, sx, sy, rop))) return TRUE;
     if (g_n && blit17(dc, x, y, w, h, src, sx, sy, rop)) return TRUE;
+    if (g_n && rop == SRCCOPY && src && mono17(dc, x, y, w, h, src, sx, sy)) return TRUE;
     if (g_n && rop == SRCCOPY && onto17(dc, x, y, w, h, src, sx, sy, &direct)) return TRUE;
     if (direct) return ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, rop);
     d = pre17(dc, src);
@@ -2797,10 +2831,21 @@ static BOOL blt17(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, D
     if (r && rop == SRCCOPY && src && nine17() && !rexsh_src32_9(src)) rexsh_nofourth9(dc, NULL, x, y, w, h);
     return r;
 }
+/* Windows NT 3.5 and 3.51 keep blits together and do them later (measured, probe blitlate.c: 100 of 100); NT 4.0 and later do them before the
+ * call returns, and programs rely on it when they draw in a section's memory themselves.  cairo in Firefox 10 copies a piece of the window into one,
+ * draws a picture over it and copies it back: the first copy came last, and no picture was ever seen, neither its buttons'. */
+static BOOL now17(BOOL r)
+{
+    static int late = -1; if (late < 0) { DWORD v = GetVersion(); late = !(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && HIBYTE(LOWORD(v)) >= 50; }
+    if (late) { DWORD e = GetLastError(); GdiFlush(); SetLastError(e); }
+    return r;
+}
+void rexsh_text_now(HDC dc) { if (GetObjectType(dc) == OBJ_MEMDC) now17(TRUE); }                 /* text into memory, which the program reads next (shimapi18.c) */
 int rexsh_show_in(int w, int h, DWORD *t); void rexsh_show_out(DWORD t);            /* shimapi470.c: who draws all the time leaves some to others */
 REXAPI BOOL WINAPI rex_BitBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, DWORD rop)
 {
     DWORD t; int in = src != NULL && rexsh_show_in(w, h, &t) && GetObjectType(dc) == OBJ_DC; BOOL r = blt17(dc, x, y, w, h, src, sx, sy, rop);
+    if (src) now17(r);
     if (in) rexsh_show_out(t);
     return r;
 }
@@ -2832,7 +2877,7 @@ REXAPI BOOL WINAPI rex_StretchBlt(HDC dc, int x, int y, int w, int h, HDC src, i
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, sw, sh, rop);
     post17(d);
     if (r && rop == SRCCOPY && src && nine17() && !rexsh_src32_9(src)) rexsh_nofourth9(dc, NULL, x, y, w, h);
-    return r;
+    return now17(r);
 }
 REXAPI BOOL WINAPI rex_MaskBlt(HDC dc, int x, int y, int w, int h, HDC src, int sx, int sy, HBITMAP mask, int mx, int my, DWORD rop)
 {
@@ -2842,7 +2887,7 @@ REXAPI BOOL WINAPI rex_MaskBlt(HDC dc, int x, int y, int w, int h, HDC src, int 
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, int, int, int, int, HDC, int, int, HBITMAP, int, int, DWORD))f)(dc, x, y, w, h, src, sx, sy, mask, mx, my, rop);
     post17(d);
-    return r;
+    return now17(r);
 }
 REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, int sw, int sh, HBITMAP mask, int mx, int my)
 {
@@ -2851,7 +2896,7 @@ REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, i
     d = pre17(dc, src);
     r = ((BOOL (WINAPI *)(HDC, const POINT *, HDC, int, int, int, int, HBITMAP, int, int))f)(dc, p, src, sx, sy, sw, sh, mask, mx, my);
     post17(d);
-    return r;
+    return now17(r);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -2866,6 +2911,12 @@ REXAPI BOOL WINAPI rex_PlgBlt(HDC dc, const POINT *p, HDC src, int sx, int sy, i
  * screen-compatible bitmaps RXCOMCTL makes are 32-bit DIB sections here. */
 static BYTE *g_rosb, *g_rose;
 void rexsh_ros_patch(BYTE *b, DWORD size);              /* shimapi339.c */
+static int ros_made17(const BYTE *b, const BYTE *e)           /* ReactOS's own words for its source stand in it */
+{
+    static const char w[] = "dll/win32/comctl32"; const BYTE *p;
+    for (p = b; p + sizeof w < e; p++) { if (!((ULONG_PTR)p & 4095) && IsBadReadPtr(p, 4096)) { p += 4095; continue; } if (*p == 'd' && !memcmp(p, w, sizeof w - 1)) return 1; }
+    return 0;
+}
 int rexsh_ros_caller(const void *ra)
 {
     if (!g_rosb) {
@@ -2874,10 +2925,12 @@ int rexsh_ros_caller(const void *ra)
         if (!m) return 0;
         g_rose = (BYTE *)m + ((const IMAGE_NT_HEADERS *)((const BYTE *)m + dh->e_lfanew))->OptionalHeader.SizeOfImage;
         g_rosb = (BYTE *)m;
+        if (!ros_made17(g_rosb, g_rose)) { g_rose = g_rosb; return 0; }        /* (PROGRAM.LOC: Microsoft's own, from the program's folder) */
         rexsh_ros_patch(g_rosb, (DWORD)(g_rose - g_rosb));
     }
     return (const BYTE *)ra >= g_rosb && (const BYTE *)ra < g_rose;
 }
+int rexsh_ros_here(void) { rexsh_ros_caller(NULL); return !g_rosb || g_rose > g_rosb; }
 HBITMAP rexsh_ros_bitmap(int w, int h)
 {
     BITMAPINFO bi; void *bits = NULL; HBITMAP b;

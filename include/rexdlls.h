@@ -71,6 +71,7 @@ static const char *const REX_MISSING_DLLS[][2] = {
     { "cryptnet.dll", "REXSHIM.DLL" }, { "normaliz.dll", "REXSHIM.DLL" },
     { "utildll.dll",  "REXSHIM.DLL" },   /* (Task Manager of XP: shimapi335.c) */
     { "winsta.dll",   "REXSHIM.DLL" },   /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
+    { "batmeter.dll",   "REXSHIM.DLL" },   /* Terminal Services: NT 4.0 TSE / 2000+ (shimapi78.c) */
     /* shimapi171.c: font embedding, directory services, dial-up networking, tracing, file protection */
     { "t2embed.dll",  "REXSHIM.DLL" }, { "ntdsapi.dll",  "REXSHIM.DLL" }, { "activeds.dll", "REXSHIM.DLL" },
     { "rasdlg.dll",   "REXSHIM.DLL" }, { "rasapi32.dll", "REXSHIM.DLL" }, { "mprapi.dll",   "REXSHIM.DLL" },

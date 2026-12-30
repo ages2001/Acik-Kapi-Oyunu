@@ -56,6 +56,10 @@ const char *rexsh_lfn_a(const char *in, char *out, int cap, int create);        
 REXAPI HRESULT WINAPI rex_SHGetFolderPathW(HWND h, int csidl, HANDLE tok, DWORD fl, LPWSTR out);   /* shimapi10.c */
 LPVOID WINAPI rex_CoTaskMemAlloc(SIZE_T n);                                  /* shimapi11.c */
 
+#define REXICON_ONLY2
+#define REXICON_WHOLE
+#include "../setup/rexicon.h"
+int rexsh_home(char *out);                               /* shimapi140.c */
 static const GUID clsid51_link = { 0x00021401, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID iid51_unk    = { 0x00000000, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
 static const GUID iid51_linkw  = { 0x000214F9, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
@@ -699,6 +703,8 @@ static void back51(HWND was)         /* it comes to the front by itself, sometim
         if (now != was && isprogman51(now)) { SetForegroundWindow(was); break; }
     }
 }
+int rexsh_x64_file(const char *f);                       /* shimapi530.c: an x64 program on a 32-bit Windows */
+static int x64_51(const WCHAR *w) { char f[MAX_PATH]; return w && WideCharToMultiByte(CP_ACP, 0, w, -1, f, MAX_PATH, NULL, NULL) && rexsh_x64_file(f); }
 static void prep51(const WCHAR *path)
 {
     char ldr[MAX_PATH], f[MAX_PATH], cmd[2 * MAX_PATH + 16], win[MAX_PATH];
@@ -706,7 +712,7 @@ static void prep51(const WCHAR *path)
     if (!path || !GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH)) return;
     if (!WideCharToMultiByte(CP_ACP, 0, path, -1, f, MAX_PATH, NULL, NULL)) return;
     n = lstrlenA(f);
-    if (n < 5 || lstrcmpiA(f + n - 4, ".exe") || GetFileAttributesA(f) == 0xFFFFFFFFUL) return;
+    if (n < 5 || lstrcmpiA(f + n - 4, ".exe") || GetFileAttributesA(f) == 0xFFFFFFFFUL || rexsh_x64_file(f)) return;      /* (an x64 program is not prepared, REX64 runs it) */
     n = (int)GetWindowsDirectoryA(win, MAX_PATH);
     if (n > 0 && lstrlenA(f) > n) { char c = f[n]; int same; f[n] = 0; same = !lstrcmpiA(f, win); f[n] = c; if (same) return; }
     {   /* REXLDR works with the system's names: the 8.3 form on NT 3.1's FAT (shimapi90.c) */
@@ -737,15 +743,87 @@ static void prep51(const WCHAR *path)
  * that makes its links first) waits for the next link.  Only in programs of RetroExtender's: Explorer saves links too. */
 typedef HRESULT (WINAPI *WSAVE51)(void *, LPCOLESTR, BOOL); static WSAVE51 g_wsave51; static void **g_wsavevt51;
 static WCHAR *g_wlate51[32]; static int g_nwlate51;
-static void wlater51(const WCHAR *w)                  /* NULL: those that waited */
+/* A link of ours that starts an x64 program: "REXLDR "program" arguments" (relink51).  The program that made it, or its uninstaller, looks for its own
+ * program in it: the target and the arguments are told as they were given (Mozilla's uninstaller left the icon on the desktop: the link was not its) */
+typedef HRESULT (WINAPI *GPW51)(void *, LPWSTR, int, void *, DWORD); typedef HRESULT (WINAPI *GPA51)(void *, LPSTR, int, void *, DWORD); typedef HRESULT (WINAPI *GAW51)(void *, LPWSTR, int); typedef HRESULT (WINAPI *GAA51)(void *, LPSTR, int);
+static GPW51 g_gpw51; static GPA51 g_gpa51; static GAW51 g_gaw51; static GAA51 g_gaa51;
+static int ours51(const char *path, const char *args, char *prog, const char **rest)      /* PROG: MAX_PATH */
+{
+    char ldr[MAX_PATH], sh[MAX_PATH]; int n;
+    if (!GetEnvironmentVariableA("REX_LDR", ldr, MAX_PATH) || args[0] != '"') return 0;
+    if (lstrcmpiA(ldr, path) && (!rex_GetShortPathNameA(ldr, sh, MAX_PATH) || lstrcmpiA(sh, path)) && (!rex_GetShortPathNameA(path, sh, MAX_PATH) || lstrcmpiA(sh, ldr))) return 0;
+    for (n = 0; args[n + 1] && args[n + 1] != '"' && n < MAX_PATH - 1; n++) prog[n] = args[n + 1]; prog[n] = 0;
+    if (n < 7 || args[n + 1] != '"' || lstrcmpiA(prog + n - 4, ".exe")) return 0;
+    args += n + 2; if (*args == ' ') args++; *rest = args; return 1;
+}
+static HRESULT WINAPI gpa51(void *l, LPSTR b, int n, void *fd, DWORD fl)
+{
+    char p[MAX_PATH], a[L51_ARGS], g[MAX_PATH]; const char *r; HRESULT hr = g_gpa51(l, b, n, fd, fl);
+    p[0] = a[0] = 0; if (b && n > 0 && g_gpa51(l, p, MAX_PATH, NULL, 0) >= 0 && p[0] && g_gaa51(l, a, L51_ARGS) >= 0 && ours51(p, a, g, &r) && lstrlenA(g) < n) { lstrcpyA(b, g); if (fd) memset(fd, 0, sizeof(WIN32_FIND_DATAA)); return S_OK; }
+    return hr;
+}
+static HRESULT WINAPI gaa51(void *l, LPSTR b, int n)
+{
+    char p[MAX_PATH], a[L51_ARGS], g[MAX_PATH]; const char *r;
+    p[0] = a[0] = 0; if (b && n > 0 && g_gpa51(l, p, MAX_PATH, NULL, 0) >= 0 && p[0] && g_gaa51(l, a, L51_ARGS) >= 0 && ours51(p, a, g, &r)) { rexl_strcpyn(b, r, n); return S_OK; }
+    return g_gaa51(l, b, n);
+}
+static HRESULT WINAPI gpw51(void *l, LPWSTR b, int n, void *fd, DWORD fl)
+{
+    WCHAR pw[MAX_PATH], aw[L51_ARGS]; char p[MAX_PATH], a[L51_ARGS * 2], g[MAX_PATH]; const char *r; HRESULT hr = g_gpw51(l, b, n, fd, fl);
+    pw[0] = aw[0] = 0; if (b && n > 0 && g_gpw51(l, pw, MAX_PATH, NULL, 0) >= 0 && pw[0] && g_gaw51(l, aw, L51_ARGS) >= 0) { w2a51(pw, p, sizeof p); w2a51(aw, a, sizeof a);
+        if (ours51(p, a, g, &r)) { WCHAR gw[MAX_PATH]; int k; for (k = 0; aw[k + 1] && aw[k + 1] != '"' && k < MAX_PATH - 1; k++) gw[k] = aw[k + 1]; gw[k] = 0; if (k < n) { lstrcpyW(b, gw); if (fd) memset(fd, 0, sizeof(WIN32_FIND_DATAW)); return S_OK; } } }
+    return hr;
+}
+static HRESULT WINAPI gaw51(void *l, LPWSTR b, int n)
+{
+    WCHAR pw[MAX_PATH], aw[L51_ARGS]; char p[MAX_PATH], a[L51_ARGS * 2], g[MAX_PATH]; const char *r;
+    pw[0] = aw[0] = 0; if (b && n > 0 && g_gpw51(l, pw, MAX_PATH, NULL, 0) >= 0 && pw[0] && g_gaw51(l, aw, L51_ARGS) >= 0) { w2a51(pw, p, sizeof p); w2a51(aw, a, sizeof a);
+        if (ours51(p, a, g, &r)) { int k, j = 0; for (k = 1; aw[k] && aw[k] != '"'; k++) ; if (aw[k]) k++; if (aw[k] == ' ') k++; for (; aw[k] && j < n - 1; k++) b[j++] = aw[k]; b[j] = 0; return S_OK; } }
+    return g_gaw51(l, b, n);
+}
+static void patch51(void **vt, int i, void *f, void **was) { DWORD o; if (vt[i] != f && VirtualProtect(&vt[i], sizeof(void *), PAGE_READWRITE, &o)) { *was = vt[i]; vt[i] = f; VirtualProtect(&vt[i], sizeof(void *), o, &o); } }
+/* An x64 program: Windows cannot start it from its icon.  The link starts REXLDR with it (which gives it to REX64), with the program's icon; the set-up's
+ * own object keeps what the set-up wrote into it.  L: the IShellLinkW, T: its IPersistFile */
+static HRESULT relink51(void *l, void *t, LPCOLESTR file, BOOL keep, const WCHAR *w)
+{
+    typedef HRESULT (WINAPI *GS)(void *, LPWSTR, int); typedef HRESULT (WINAPI *SS)(void *, LPCWSTR); typedef HRESULT (WINAPI *GI)(void *, LPWSTR, int, int *); typedef HRESULT (WINAPI *SI)(void *, LPCWSTR, int);
+    void **v = *(void ***)l; WCHAR ldr[MAX_PATH], ico[MAX_PATH], *a, *b; char la[MAX_PATH]; int n = 0; HRESULT hr = E_FAIL;
+    if (!GetEnvironmentVariableA("REX_LDR", la, MAX_PATH) || !MultiByteToWideChar(CP_ACP, 0, la, -1, ldr, MAX_PATH)) return hr;
+    a = (WCHAR *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 2 * (2 * L51_ARGS + MAX_PATH + 8)); if (!a) return hr; b = a + L51_ARGS; ico[0] = 0;
+    ((GS)v[10])(l, a, L51_ARGS - 1); ((GI)v[16])(l, ico, MAX_PATH, &n);
+    b[0] = '"'; lstrcpyW(b + 1, w); lstrcatW(b, L"\""); if (a[0]) { lstrcatW(b, L" "); lstrcatW(b, a); }
+    if (((SS)v[20])(l, ldr) >= 0 && ((SS)v[11])(l, b) >= 0) {
+        const WCHAR *src = ico[0] ? ico : w; char f[MAX_PATH], home[MAX_PATH], ic[MAX_PATH + 24]; WCHAR wi[MAX_PATH + 24]; int k;
+        if (x64_51(src) && WideCharToMultiByte(CP_ACP, 0, src, -1, f, MAX_PATH, NULL, NULL) && rexsh_home(home) && (k = lstrlenA(home)) > 1 && k < MAX_PATH - 24) {      /* Explorer reads no icon out of an x64 file */
+            if (home[k - 1] == '\\') home[k - 1] = 0;
+            rex_icon_name(home, f, n + 0x10000, ic); if (rex_icon_whole(f, n, ic) && MultiByteToWideChar(CP_ACP, 0, ic, -1, wi, MAX_PATH)) ((SI)v[17])(l, wi, 0); else if (!ico[0]) ((SI)v[17])(l, w, 0);
+        } else if (!ico[0]) ((SI)v[17])(l, w, 0);
+        hr = g_wsave51(t, file, keep);
+    }
+    ((SS)v[20])(l, w); ((SS)v[11])(l, a); ((SI)v[17])(l, ico, n);
+    { char f[MAX_PATH]; if (WideCharToMultiByte(CP_ACP, 0, w, -1, f, MAX_PATH, NULL, NULL)) rexsh_trace("shell link: an x64 program, started through REXLDR", f, (DWORD)hr, 0); }
+    HeapFree(GetProcessHeap(), 0, a); return hr;
+}
+/* the program came after its link: the link is read again */
+static void latelink51(const WCHAR *w, const WCHAR *file)
+{
+    static const GUID linkw = { 0x000214F9, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, pfile = { 0x0000010B, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } };
+    typedef HRESULT (WINAPI *CCI)(const GUID *, void *, DWORD, const GUID *, void **); typedef HRESULT (WINAPI *QI)(void *, const GUID *, void **); typedef HRESULT (WINAPI *LD)(void *, LPCOLESTR, DWORD); typedef ULONG (WINAPI *RL)(void *);
+    HMODULE m = GetModuleHandleA("OLE32.DLL"); CCI f = m ? (CCI)GetProcAddress(m, "CoCreateInstance") : NULL; void *l = NULL, *t = NULL; if (!f || !file[0]) return;
+    if (f(&clsid51_link, NULL, 1, &linkw, &l) < 0 || !l) return;
+    if (((QI)(*(void ***)l)[0])(l, &pfile, &t) >= 0 && t) { if (((LD)(*(void ***)t)[5])(t, file, 2 /* STGM_READWRITE */) >= 0) relink51(l, t, file, TRUE, w); ((RL)(*(void ***)t)[2])(t); }
+    ((RL)(*(void ***)l)[2])(l);
+}
+static void wlater51(const WCHAR *w, const WCHAR *file)                  /* NULL: those that waited.  Kept: the program, then the link */
 {
     int i; WCHAR *p;
     if (w) {
-        for (i = 0; i < g_nwlate51; i++) if (!lstrcmpiW(g_wlate51[i], w)) return;
-        if (g_nwlate51 < 32 && (p = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (DWORD)(lstrlenW(w) + 1) * sizeof(WCHAR))) != NULL) { lstrcpyW(p, w); g_wlate51[g_nwlate51++] = p; }
+        for (i = 0; i < g_nwlate51; i++) if (!lstrcmpiW(g_wlate51[i], w) && !lstrcmpiW(g_wlate51[i] + lstrlenW(g_wlate51[i]) + 1, file)) return;
+        if (g_nwlate51 < 32 && (p = (WCHAR *)HeapAlloc(GetProcessHeap(), 0, (DWORD)(lstrlenW(w) + lstrlenW(file) + 2) * sizeof(WCHAR))) != NULL) { lstrcpyW(p, w); lstrcpyW(p + lstrlenW(p) + 1, file); g_wlate51[g_nwlate51++] = p; }
         return;
     }
-    for (i = 0; i < g_nwlate51; i++) if (GetFileAttributesW(g_wlate51[i]) != 0xFFFFFFFFUL) { p = g_wlate51[i]; g_wlate51[i--] = g_wlate51[--g_nwlate51]; prep51(p); HeapFree(GetProcessHeap(), 0, p); }
+    for (i = 0; i < g_nwlate51; i++) if (GetFileAttributesW(g_wlate51[i]) != 0xFFFFFFFFUL) { p = g_wlate51[i]; g_wlate51[i--] = g_wlate51[--g_nwlate51]; if (x64_51(p)) latelink51(p, p + lstrlenW(p) + 1); else prep51(p); HeapFree(GetProcessHeap(), 0, p); }
 }
 static HRESULT WINAPI wsave51(void *t, LPCOLESTR file, BOOL keep)
 {
@@ -755,11 +833,11 @@ static HRESULT WINAPI wsave51(void *t, LPCOLESTR file, BOOL keep)
     if (((HRESULT (WINAPI *)(void *, const GUID *, void **))(*(void ***)t)[0])(t, &linkw, &l) >= 0 && l) {
         w[0] = 0;
         if (((HRESULT (WINAPI *)(void *, LPWSTR, int, void *, DWORD))(*(void ***)l)[3])(l, w, MAX_PATH, NULL, 0) == 0 && (n = lstrlenW(w)) > 4 && !lstrcmpiW(w + n - 4, L".exe")) {
-            if (GetFileAttributesW(w) != 0xFFFFFFFFUL) prep51(w); else wlater51(w);
+            if (GetFileAttributesW(w) == 0xFFFFFFFFUL) wlater51(w, file ? file : L""); else if (x64_51(w)) { if (file) relink51(l, t, file, keep, w); } else prep51(w);
         }
         ((ULONG (WINAPI *)(void *))(*(void ***)l)[2])(l);
     }
-    wlater51(NULL);
+    wlater51(NULL, NULL);
     return hr;
 }
 void rexsh_link_watch(const GUID *clsid, void *obj)     /* a shell link of the system's, just made (shimapi11.c, rexcore.c) */
@@ -772,6 +850,10 @@ void rexsh_link_watch(const GUID *clsid, void *obj)     /* a shell link of the s
     if (!g_wsavevt51 && vt[6] != (void *)wsave51 && VirtualProtect(&vt[6], sizeof(void *), PAGE_READWRITE, &o)) {
         g_wsave51 = (WSAVE51)vt[6]; g_wsavevt51 = vt; vt[6] = (void *)wsave51; VirtualProtect(&vt[6], sizeof(void *), o, &o);
         rexsh_trace("the targets of shell links saved here are prepared", NULL, 0, 0);
+        {   static const GUID w = { 0x000214F9, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }, a = { 0x000214EE, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *l = NULL; typedef HRESULT (WINAPI *QI)(void *, const GUID *, void **); typedef ULONG (WINAPI *RL)(void *);
+            if (((QI)(*(void ***)obj)[0])(obj, &w, &l) >= 0 && l) { patch51(*(void ***)l, 10, (void *)gaw51, (void **)&g_gaw51); patch51(*(void ***)l, 3, (void *)gpw51, (void **)&g_gpw51); ((RL)(*(void ***)l)[2])(l); } l = NULL;
+            if (((QI)(*(void ***)obj)[0])(obj, &a, &l) >= 0 && l) { patch51(*(void ***)l, 10, (void *)gaa51, (void **)&g_gaa51); patch51(*(void ***)l, 3, (void *)gpa51, (void **)&g_gpa51); ((RL)(*(void ***)l)[2])(l); }
+        }
     }
     ((ULONG (WINAPI *)(void *))(*(void ***)p)[2])(p);
 }
@@ -836,8 +918,6 @@ static void group_deleted_here(const WCHAR *dir)
         back51(fg);
     }
 }
-#define REXICON_ONLY2
-#include "../setup/rexicon.h"
 int rexsh_foreign_win(const char *f);                    /* shimapi95.c */
 int rexsh_home(char *out);                               /* shimapi140.c: RetroExtender's folder, with the backslash */
 static void progman51_here(L51 *o, const WCHAR *file)
@@ -872,7 +952,7 @@ static void progman51_here(L51 *o, const WCHAR *file)
     if (strchr(v->tmp, ' ')) wsprintfA(v->tgt, "\"%s\"", v->tmp); else strcpy(v->tgt, v->tmp);
     /* a product's program in the Windows folder is not prepared there: through REXLDR, which runs its own copy (UsbTray.exe of
      * Inside Out Networks in SYSTEM32: Windows NT 3.51 runs it as it is, but has no place for its only surface, the tray icon) */
-    if (rexsh_foreign_win(v->tmp) && GetEnvironmentVariableA("REX_LDR", v->ar, MAX_PATH) && rex_GetShortPathNameA(v->ar, v->cmdraw, MAX_PATH) && v->cmdraw[0]
+    if ((rexsh_foreign_win(v->tmp) || rexsh_x64_file(v->tmp)) && GetEnvironmentVariableA("REX_LDR", v->ar, MAX_PATH) && rex_GetShortPathNameA(v->ar, v->cmdraw, MAX_PATH) && v->cmdraw[0]
         && !strchr(v->cmdraw, ' ') && lstrlenA(v->cmdraw) + lstrlenA(v->tgt) + 2 < MAX_PATH) { lstrcatA(v->cmdraw, " "); lstrcatA(v->cmdraw, v->tgt); lstrcpyA(v->tgt, v->cmdraw); }
     w2a51(o->args, v->ar, sizeof v->ar);
     if (v->ar[0]) wsprintfA(v->cmdraw, "%s %s", v->tgt, v->ar); else strcpy(v->cmdraw, v->tgt);

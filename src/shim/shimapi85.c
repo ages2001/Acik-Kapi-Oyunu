@@ -103,12 +103,24 @@ static void mark85(HWND h, HDC dc, HBRUSH br, int y, int height)
     DeleteObject(b);
 }
 
+/* The caption in its own letters: through the system's code page Russian became "?????" on an English Windows NT, while the push buttons beside it,
+ * which the system draws, were right (the set-up of Firefox 10, Russian).  Windows 9x keeps no others than its code page's. */
+static int capt85(HWND h, WCHAR *w, int cap)
+{
+    char a[1024]; int n; if (!(GetVersion() & 0x80000000UL)) return GetWindowTextW(h, w, cap);
+    n = GetWindowTextA(h, a, sizeof a); w[0] = 0; n = n ? MultiByteToWideChar(CP_ACP, 0, a, n, w, cap - 1) : 0; w[n] = 0; return n;
+}
+static int line85(HDC dc, const WCHAR *w, int n, RECT *r, UINT f)
+{
+    char a[2048]; if (!(GetVersion() & 0x80000000UL)) return DrawTextW(dc, w, n, r, f);
+    n = n ? WideCharToMultiByte(CP_ACP, 0, w, n, a, sizeof a, NULL, NULL) : 0; return DrawTextA(dc, a, n, r, f);
+}
 static void text85(HWND h)
 {
     RECT rc, tr, cr; HDC dc; HFONT f, of = NULL; HBRUSH br; HWND par = GetParent(h);
     DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE); UINT fmt = st & RX_BS_MULTILINE ? DT_WORDBREAK : DT_SINGLELINE;
-    char buf[1024]; int n, tall, x;
-    n = GetWindowTextA(h, buf, sizeof buf);
+    WCHAR buf[1024]; int n, tall, x;
+    n = capt85(h, buf, 1024);
     GetClientRect(h, &rc);
     x = box85() + 4;
     if (x >= rc.right) return;
@@ -128,7 +140,7 @@ static void text85(HWND h)
     else if (st & 0x200) fmt |= DT_RIGHT;
     cr = tr; cr.right -= 1;
     if (n > 0) {
-        DrawTextA(dc, buf, n, &cr, fmt | DT_CALCRECT);
+        line85(dc, buf, n, &cr, fmt | DT_CALCRECT);
         tall = cr.bottom - cr.top;
         if ((st & 0xC00) == 0x400) tr.top = 0;                                   /* BS_TOP */
         else if ((st & 0xC00) == 0x800) tr.top = rc.bottom - tall;               /* BS_BOTTOM */
@@ -136,7 +148,7 @@ static void text85(HWND h)
         if (tr.top < 0) tr.top = 0;
         tr.bottom = tr.top + tall;
         tr.right -= 1;
-        DrawTextA(dc, buf, n, &tr, fmt);
+        line85(dc, buf, n, &tr, fmt);
         if (GetFocus() == h) {
             RECT fr = tr;
             fr.right = fr.left + (cr.right - cr.left);
@@ -215,20 +227,20 @@ static void pic85(HWND h, BX85 *b)                              /* over the text
 /* a push button with BS_MULTILINE whose text has more lines than one, or is wider than the button (FurMark's "Preset:2160 (4K/UHD)") */
 static void push85(HWND h)
 {
-    RECT rc, at, r; HDC dc; HFONT f, of = NULL; HBRUSH br; char buf[1024]; DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE); UINT fmt = DT_WORDBREAK; int t = (int)(st & 0x0F), n = GetWindowTextA(h, buf, sizeof buf), i, d = 3 + t, down, tall;
+    RECT rc, at, r; HDC dc; HFONT f, of = NULL; HBRUSH br; WCHAR buf[1024]; DWORD st = (DWORD)GetWindowLongA(h, GWL_STYLE); UINT fmt = DT_WORDBREAK; int t = (int)(st & 0x0F), n = capt85(h, buf, 1024), i, d = 3 + t, down, tall;
     if (n <= 0 || (dc = GetDC(h)) == NULL) return;
     GetClientRect(h, &rc); f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); if (f) of = (HFONT)SelectObject(dc, f);
     for (i = 0; i < n && buf[i] != '\n'; i++) ;
-    SetRect(&at, 0, 0, 0, 0); DrawTextA(dc, buf, n, &at, DT_SINGLELINE | DT_CALCRECT);
+    SetRect(&at, 0, 0, 0, 0); line85(dc, buf, n, &at, DT_SINGLELINE | DT_CALCRECT);
     if (i < n || at.right > rc.right - 2 * d) {
         down = (int)(SendMessageA(h, BM_GETSTATE, 0, 0) & 4) != 0; br = CreateSolidBrush(GetSysColor(COLOR_BTNFACE));
         r = rc; InflateRect(&r, -1 - t, -1 - t); FillRect(dc, &r, br); DeleteObject(br); edge85(dc, rc, t, down);
         InflateRect(&rc, -d, -d); if (down) OffsetRect(&rc, 1, 1);
         IntersectClipRect(dc, rc.left, rc.top, rc.right, rc.bottom);
         if ((st & 0x300) == 0 || (st & 0x300) == 0x300) fmt |= DT_CENTER; else if (st & 0x200) fmt |= DT_RIGHT;
-        at = rc; DrawTextA(dc, buf, n, &at, fmt | DT_CALCRECT); tall = at.bottom - at.top; r = rc;
+        at = rc; line85(dc, buf, n, &at, fmt | DT_CALCRECT); tall = at.bottom - at.top; r = rc;
         if ((st & 0xC00) == 0x800) r.top = rc.bottom - tall; else if ((st & 0xC00) != 0x400 && tall < rc.bottom - rc.top) r.top += (rc.bottom - rc.top - tall) / 2;
-        SetBkMode(dc, TRANSPARENT); SetTextColor(dc, GetSysColor(IsWindowEnabled(h) ? COLOR_BTNTEXT : COLOR_GRAYTEXT)); DrawTextA(dc, buf, n, &r, fmt);
+        SetBkMode(dc, TRANSPARENT); SetTextColor(dc, GetSysColor(IsWindowEnabled(h) ? COLOR_BTNTEXT : COLOR_GRAYTEXT)); line85(dc, buf, n, &r, fmt);
         if (GetFocus() == h) { SetBkMode(dc, OPAQUE); SetBkColor(dc, GetSysColor(COLOR_BTNFACE)); SetTextColor(dc, 0); InflateRect(&rc, -1, -1); DrawFocusRect(dc, &rc); }
     }
     if (of) SelectObject(dc, of);
@@ -236,7 +248,7 @@ static void push85(HWND h)
 }
 static void like85(HWND h, BX85 *b, HDC dc)                     /* BS_PUSHLIKE */
 {
-    RECT rc, r, at; int st = (int)SendMessageA(h, BM_GETSTATE, 0, 0), on = (st & 3) != 0, down = (st & 4) != 0, dis = !IsWindowEnabled(h), n, k; char buf[1024];
+    RECT rc, r, at; int st = (int)SendMessageA(h, BM_GETSTATE, 0, 0), on = (st & 3) != 0, down = (st & 4) != 0, dis = !IsWindowEnabled(h), n, k; WCHAR buf[1024];
     COLORREF face = GetSysColor(COLOR_BTNFACE), lo = GetSysColor(COLOR_BTNSHADOW), hi = RGB(255, 255, 255); HBRUSH br, bb = (HBRUSH)GetStockObject(BLACK_BRUSH); HFONT f, of = NULL;
     GetClientRect(h, &rc); r = rc;
     SetRect(&at, 1, 0, rc.right - 1, 1); FillRect(dc, &at, bb); SetRect(&at, 1, rc.bottom - 1, rc.right - 1, rc.bottom); FillRect(dc, &at, bb);      /* a frame without its corners */
@@ -259,10 +271,10 @@ static void like85(HWND h, BX85 *b, HDC dc)                     /* BS_PUSHLIKE *
     SetBkMode(dc, TRANSPARENT); SetTextColor(dc, GetSysColor(dis ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
     if (b->on && b->pic) draw85(dc, b, &r, -1, dis, &at);
     else {
-        n = GetWindowTextA(h, buf, sizeof buf); f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); if (f) of = (HFONT)SelectObject(dc, f);
+        n = capt85(h, buf, 1024); f = (HFONT)SendMessageA(h, WM_GETFONT, 0, 0); if (f) of = (HFONT)SelectObject(dc, f);
         at = r;
-        if (GetWindowLongA(h, GWL_STYLE) & RX_BS_MULTILINE) { DrawTextA(dc, buf, n, &at, DT_WORDBREAK | DT_CENTER | DT_CALCRECT); k = (r.bottom - r.top - (at.bottom - at.top)) / 2; at = r; if (k > 0) at.top += k; DrawTextA(dc, buf, n, &at, DT_WORDBREAK | DT_CENTER); }
-        else DrawTextA(dc, buf, n, &at, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+        if (GetWindowLongA(h, GWL_STYLE) & RX_BS_MULTILINE) { line85(dc, buf, n, &at, DT_WORDBREAK | DT_CENTER | DT_CALCRECT); k = (r.bottom - r.top - (at.bottom - at.top)) / 2; at = r; if (k > 0) at.top += k; line85(dc, buf, n, &at, DT_WORDBREAK | DT_CENTER); }
+        else line85(dc, buf, n, &at, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
         if (of) SelectObject(dc, of);
     }
     if (GetFocus() == h) { InflateRect(&r, -1, -1); SetBkColor(dc, face); SetTextColor(dc, 0); DrawFocusRect(dc, &r); }

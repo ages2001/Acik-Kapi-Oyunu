@@ -87,6 +87,16 @@ static unsigned long cpuid1_edx35(void)
 #endif
 #endif
 
+/* a leaf of the processor's extended functions (80000001h ...): EDX, 0 where there is none (shimapi530.c) */
+DWORD rexsh_cpu_ext(DWORD leaf)
+{
+#if !defined(_WIN64)
+    unsigned long r[4]; if (!cpuid_ok35()) return 0;
+    cpuid35(0x80000000UL, r); if (r[0] < leaf || r[0] > 0x8000FFFFUL) return 0; cpuid35(leaf, r); return (DWORD)r[3];
+#else
+    (void)leaf; return 0;
+#endif
+}
 /* the processor clock in MHz: the registry (NT 4.0 and later), else measured */
 static DWORD mhz35(void)
 {

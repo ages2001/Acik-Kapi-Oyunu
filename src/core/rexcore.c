@@ -355,6 +355,7 @@ static char g_standin_last[64];
 #define REX_CALLER __builtin_return_address(0)
 #endif
 static void rexc_trace(const char *what, const char *detail, DWORD a, DWORD b);
+#include "rexcalls.h"
 static void dlst_go(void); static int modof(DWORD a, char *name, int cb, DWORD *off);
 static void home_init(void);
 static FARPROC my_GetProcAddress0(HMODULE mod, LPCSTR name);
@@ -592,9 +593,9 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
     const char *n; DWORD v;
-    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's (rexhost.h, rexh_isos) */
+    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's, and for "a 64-bit Windows?" (rexhost.h, rexh_isos; by number: NSIS) */
     if ((((ULONG_PTR)name >> 16) == 0 ? (unsigned)(ULONG_PTR)name == 437 : !rexl_ncmp(name, "IsOS")) && mod && mod == GetModuleHandleA("SHLWAPI.DLL") &&
-        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5)) {
+        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < (sizeof(void *) == 8 ? 5 : 6))) {
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
     }
@@ -1149,6 +1150,9 @@ static void later_env(void)
 typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } REX_USTR;
 typedef struct { BYTE raw[0x2A0]; } REX_PEB;
 REX_PEB RexPeb;
+/* Windows NT: this process's PEB as it is after REXCORE's start, with the version the
+ * program is told (rexpe.c, scan_peb: a place that reads a version field and nothing else) */
+REX_PEB RexPebV;
 static BYTE g_params[0x2A0];
 static BYTE g_ldr[0x30];
 static WCHAR g_imgpath[MAX_PATH], g_cmdline[2048], g_curdir[MAX_PATH];
@@ -1236,6 +1240,21 @@ static void nt31_peb(void)
     if (!*(ULONG *)(p + 0xA4)) {
         *(ULONG *)(p + 0xA4) = g_spoof_on ? g_os.major : LOBYTE(LOWORD(v)); *(ULONG *)(p + 0xA8) = g_spoof_on ? g_os.minor : HIBYTE(LOWORD(v));
         *(USHORT *)(p + 0xAC) = (USHORT)(g_spoof_on ? g_os.build : HIWORD(v)); *(ULONG *)(p + 0xB0) = 2;
+    }
+}
+static void peb_told(void)
+{
+    BYTE *p, *q = RexPebV.raw; DWORD v = GetVersion(); int i;
+    if (v & 0x80000000UL) { memcpy(q, RexPeb.raw, sizeof RexPebV.raw); return; }
+#if defined(__WATCOMC__)
+    p = rexc_peb();
+#else
+    __asm__("movl %%fs:0x30,%0" : "=r"(p));
+#endif
+    if (p) for (i = 0; i < (int)sizeof RexPebV.raw && !IsBadReadPtr(p + i, 16); i += 16) memcpy(q + i, p + i, 16);
+    if (g_spoof_on) {
+        *(ULONG *)(q + 0xA4) = g_os.major; *(ULONG *)(q + 0xA8) = g_os.minor;
+        *(USHORT *)(q + 0xAC) = (USHORT)g_os.build; *(ULONG *)(q + 0xB0) = g_os.plat;
     }
 }
 /* Windows NT 3.1 counts the users of each DLL of a program, those the program was started with too.  Every later NT
@@ -1720,7 +1739,9 @@ static void ldr_from_registry(void)
  * A console program keeps its console and its files: it is prepared here
  * (REXLDR /PREP) and started from this process, which waits for it and passes
  * its exit code on.  Services are left alone (their manager waits for the very
- * process it started), and so is Windows 9x, where this was not tried. */
+ * process it started), and so are console programs on Windows 9x: a DLL in use cannot be moved aside there (REXLDR keeps
+ * their files as they are then, kept_dir).  Measured on 98: without this Firefox 13 ended in "illegal operation" at every
+ * start from its icon after an update. */
 static int older_rex(const char *f);
 static DWORD run_ldr(const char *verb, const char *arg);
 static int home_path(const char *f, char *out);
@@ -1750,13 +1771,15 @@ static void update_start(const char *ldr)
     char exe[MAX_PATH], sh[MAX_PATH], *c; const char *a = GetCommandLineA(); const BYTE *b = (const BYTE *)GetModuleHandleA(NULL);
     STARTUPINFOA si; PROCESS_INFORMATION pi; int k; DWORD code = 0;
     CPA cpa = (CPA)GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "CreateProcessA");
-    if ((GetVersion() & 0x80000000UL) || !cpa || !a || !b) return;
+    int is9x = (GetVersion() & 0x80000000UL) != 0, newer = 0;
+    if (!cpa || !a || !b) return;
+    if (is9x && *(const WORD *)(b + *(const DWORD *)(b + 0x3C) + 24 + 68) == IMAGE_SUBSYSTEM_WINDOWS_CUI) return;
     k = (int)GetModuleFileNameA(NULL, exe, MAX_PATH);
     if (k <= 0 || k >= MAX_PATH - 14) return;
     lstrcpyA(sh, exe);
     while (k > 0 && sh[k - 1] != '\\') k--;
     lstrcpyA(sh + k, "REXSHIM.DLL");
-    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL || !older_rex(sh)) return;
+    if (GetFileAttributesA(sh) == 0xFFFFFFFFUL) return;
     {   /* the very file of RetroExtender's folder is as new as it can be, whatever REXPREP.TXT says (it is written by the first
          * REXLDR after an update, later than any file of RetroExtender was built: every start from an icon went round
          * through REXLDR, and Node.js, started by Visual Studio Code's debugger, came a second time in a console window) */
@@ -1765,10 +1788,12 @@ static void update_start(const char *ldr)
         lstrcpyA(src + n, "REXSHIM.DLL"); h = n + 12 < MAX_PATH ? FindFirstFileA(src, &x) : INVALID_HANDLE_VALUE;
         if (h != INVALID_HANDLE_VALUE) {
             FindClose(h); h = FindFirstFileA(sh, &y);
-            if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (x.nFileSizeLow == y.nFileSizeLow && !CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime)) return; }
+            if (h != INVALID_HANDLE_VALUE) { FindClose(h); if (x.nFileSizeLow == y.nFileSizeLow && !CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime)) return;
+                newer = CompareFileTime(&x.ftLastWriteTime, &y.ftLastWriteTime) > 0; }         /* (the first start after an update: REXPREP.TXT is not written yet) */
         }
     }
-    if (service_exe(exe + k)) return;
+    if (!newer && !older_rex(sh)) return;
+    if (!is9x && service_exe(exe + k)) return;
     rexc_trace("RetroExtender is newer than the one beside this program: brought up to date first", exe, 0, 0);
     memset(&si, 0, sizeof si); memset(&pi, 0, sizeof pi);
     GetStartupInfoA(&si); si.cb = sizeof si;
@@ -1792,8 +1817,9 @@ static void update_start(const char *ldr)
         if (!c) return;
         lstrcpyA(c, "\""); lstrcatA(c, ldr); lstrcatA(c, "\" \""); lstrcatA(c, exe); lstrcatA(c, "\" "); lstrcatA(c, a);
         SetEnvironmentVariableA("REX_LDR", NULL);             /* (REXLDR would wait for the program's end) */
+        SetEnvironmentVariableA("REX_UPD", "1");              /* (it waits until this process is gone and its runtime can be replaced) */
         k = cpa(ldr, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
-        if (!k) { SetEnvironmentVariableA("REX_LDR", ldr); HeapFree(GetProcessHeap(), 0, c); return; }
+        if (!k) { SetEnvironmentVariableA("REX_UPD", NULL); SetEnvironmentVariableA("REX_LDR", ldr); HeapFree(GetProcessHeap(), 0, c); return; }
     }
     TerminateProcess(GetCurrentProcess(), code);
 }
@@ -2070,6 +2096,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         fill_peb();
 #ifndef _WIN64
         nt31_peb();
+        peb_told();
         nt31_pin(reserved != NULL);
 #endif
         install_hooks();
@@ -2084,7 +2111,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         front_self();
         shown_first(inst);
         uninst_new(0);
-        { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); dlst_go(); }
+        { char f[MAX_PATH]; if (GetModuleFileNameA(NULL, f, MAX_PATH)) rexc_trace("process start", f, g_spoof_on ? (DWORD)((g_os.major << 8) | g_os.minor) : 0, GetCurrentProcessId()); dlst_go(); calls_go(); }
 #ifndef _WIN64
         tls_startup();          /* thread notifications stay on: TLS of DLLs loaded at run time */
         first_thread(reserved);
@@ -2105,7 +2132,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (own_msi() || uninst_new(1)) {             /* what it installed is removed by RetroExtender's MSIEXEC, and by programs that are prepared (REXLDR msi_uninst_fix, uninst_prep) */
             char c[MAX_PATH + 40]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
             if (n > 0 && n < MAX_PATH) {
-                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); memset(&si, 0, sizeof si); si.cb = sizeof si;
+                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); rexc_trace("removal entries were written: REXLDR looks at them", c, 0, 0); memset(&si, 0, sizeof si); si.cb = sizeof si;
                 if ((CreateProcessA)(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
             }
         }
@@ -3430,19 +3457,29 @@ static int rt_name(const char *b)
     if (n < 64) { lstrcpyA(seen[n], b); is[n] = (signed char)i; n++; }
     return i;
 }
+static int same_image(const char *path, HMODULE m)          /* the file is the module's: time stamp and size of the code */
+{
+    const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C); BYTE d[1024]; DWORD got = 0, k; int r = 0;
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4))
+        r = *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28);
+    CloseHandle(h); return r;
+}
 static const char *loaded_twin(const char *path, char *out)
 {
-    const char *b = rex_basename(path); HMODULE m; HANDLE h; BYTE d[1024]; DWORD got = 0, e = GetLastError(), k; const char *res = NULL;
+    const char *b = rex_basename(path); HMODULE m; DWORD e = GetLastError(), k; const char *res = NULL;
+    /* a DLL that lies beside the program under RX + six letters, because the system has one of its name (REXLDR's own_names): the
+     * program's imports went to that one.  Asked for by its path (a COM server's, say), it would be there twice (measured: SHELL32.DLL
+     * of Windows 2000's Explorer on NT 3.1). */
+    if (!has_dir_a(path) || (b[0] == 'R' && b[1] == 'X')) m = NULL;
+    else {
+        char al[16]; int i; lstrcpyA(al, "RX"); for (i = 0; b[i] && b[i] != '.' && i < 6; i++) { al[2 + i] = b[i]; al[3 + i] = 0; } lstrcatA(al, ".DLL"); m = GetModuleHandleA(al);
+        if (m && (k = GetModuleFileNameA(m, out, MAX_PATH)) > 0 && k < MAX_PATH && (int)(rex_basename(out) - out) == (int)(b - path) && !rexl_strnicmp(out, path, (int)(b - path)) && same_image(path, m)) { SetLastError(e); return out; }
+    }
     if (!has_dir_a(path) || (m = GetModuleHandleA(b)) == NULL || !rt_name(b)) { SetLastError(e); return NULL; }
     k = GetModuleFileNameA(m, out, MAX_PATH);
     if (k && k < MAX_PATH && lstrcmpiA(out, path)) {
-        h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-        if (h != INVALID_HANDLE_VALUE) {
-            const BYTE *q = (const BYTE *)m + *(const DWORD *)((const BYTE *)m + 0x3C);
-            if (ReadFile(h, d, sizeof d, &got, NULL) && got > 0x40 && d[0] == 'M' && d[1] == 'Z' && (k = *(DWORD *)(d + 0x3C)) + 64 < got && !memcmp(d + k, "PE\0\0", 4) &&
-                *(DWORD *)(d + k + 8) == *(const DWORD *)(q + 8) && *(DWORD *)(d + k + 28) == *(const DWORD *)(q + 28)) res = out;          /* TimeDateStamp, SizeOfCode */
-            CloseHandle(h);
-        }
+        if (same_image(path, m)) res = out;
         if (res) rexc_trace("RetroExtender's own, loaded already from another folder", out, 0, 0);
     }
     SetLastError(e);
@@ -5175,7 +5212,7 @@ static HMODULE ll_done(HMODULE m, DWORD e, UINT o, const char *name)
         if (t != INVALID_HANDLE_VALUE) { CloseHandle(t); SetLastError(ERROR_GEN_FAILURE); } else if (GetLastError() == ERROR_FILE_NOT_FOUND) SetLastError(ERROR_GEN_FAILURE);
     }
     em_off(o);
-    if (m) { dlls_changed(); SetLastError(e); }
+    if (m) { dlls_changed(); calls_go(); SetLastError(e); }
     return m;
 }
 /* "\\\\?\\C:\\..." and "\\\\?\\UNC\\server\\...": the path without what only says
@@ -7512,7 +7549,11 @@ static LONG reg_create(REX_RCK real, HKEY k, const void *sub, int wide, DWORD re
     if (user_class(ERROR_FILE_NOT_FOUND, k, sub, wide, sam, out) == ERROR_SUCCESS) { if (disp) *disp = REG_OPENED_EXISTING_KEY; return ERROR_SUCCESS; }
     if (pre_xp()) sam &= ~RX_WOW64_KEYS;
     if (!disp && nt3_host()) disp = &dd;
-    return real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+    {
+        LONG r = real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+        if (r) { char t[MAX_PATH]; t[0] = 0; if (sub && !wide) rex_strlcpy(t, (const char *)sub, MAX_PATH); else if (sub) WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, t, MAX_PATH, NULL, NULL); rexc_trace("a registry key was not made", t, (DWORD)r, sam); }
+        return r;
+    }
 }
 /* Java, .NET, Go, Qt and ICU read the list of time zones from the registry.  NT
  * 3.1 has none (measured), older systems than Windows 10 lack today's zones
@@ -7554,6 +7595,37 @@ static LONG class_folder(LONG r, HKEY k, const void *sub, int wide, REGSAM sam, 
     if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a + i, (int)sizeof a - i, NULL, NULL)) return r; } else { if (lstrlenA((const char *)sub) + i >= (int)sizeof a) return r; lstrcpyA(a + i, (const char *)sub); }
     return RegOpenKeyExA(HKEY_CURRENT_USER, a, 0, sam & ~RX_WOW64_KEYS, out) == ERROR_SUCCESS ? ERROR_SUCCESS : r;
 }
+/* HKEY_CURRENT_USER\Software\Classes is there for every user since Windows 2000; before, only when something was written in it.  2GIS 3.16 opens
+ * it with all rights and gives up ("you need full access to HKEY_CURRENT_USER/Software/Classes", a tester on NT 3.51): it is made then */
+static int user_classes_root(const void *sub, int wide)
+{
+    static const char N[] = "software\\classes"; int i, c; HKEY h; DWORD d;
+    if (!sub || !rexl_pre2k()) return 0;
+    for (i = 0; ; i++) {
+        c = wide ? (int)((const WCHAR *)sub)[i] : (int)((const BYTE *)sub)[i]; if (c >= 'A' && c <= 'Z') c |= 32;
+        if (!N[i]) { if (c == '\\') c = wide ? (int)((const WCHAR *)sub)[i + 1] : (int)((const BYTE *)sub)[i + 1]; if (c) return 0; break; }
+        if (c != N[i]) return 0;
+    }
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Classes", 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, &h, &d) != ERROR_SUCCESS) return 0;
+    RegCloseKey(h); rexc_trace("the user's own classes: the key is made", NULL, 0, 0);
+    return 1;
+}
+/* RegOverridePredefKey (since Windows 2000): one of the great keys means another key for this process.  Set-ups register "for this user" with it */
+static struct { HKEY k, to; } g_ovk[6]; static volatile LONG g_ovn;
+static HKEY ovk(HKEY k) { int i; if (g_ovn) for (i = 0; i < 6; i++) if (g_ovk[i].to && g_ovk[i].k == k) return g_ovk[i].to; return k; }
+LONG WINAPI rexc_RegOverridePredefKey(HKEY k, HKEY to)
+{
+    typedef LONG (WINAPI *P)(HKEY, HKEY); static P real; static int asked; static const HKEY G[6] = { HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS, HKEY_PERFORMANCE_DATA, (HKEY)(ULONG_PTR)0x80000005UL };
+    int i; HKEY d = NULL, old; LONG r;
+    if (!asked) { HMODULE a = GetModuleHandleA("ADVAPI32.DLL"); real = a && p_GetProcAddress ? (P)p_GetProcAddress(a, "RegOverridePredefKey") : NULL; asked = 1; }
+    if (real) return real(k, to);
+    for (i = 0; i < 6 && G[i] != k; i++) ;
+    if (i == 6) return ERROR_INVALID_HANDLE;
+    if (to && (r = RegOpenKeyExA(to, "", 0, KEY_READ | KEY_WRITE, &d)) != ERROR_SUCCESS && (r = RegOpenKeyExA(to, "", 0, KEY_READ, &d)) != ERROR_SUCCESS) return r;      /* (its own: the caller may close his) */
+    g_ovk[i].k = k; old = g_ovk[i].to; g_ovk[i].to = d; if (!old && d) InterlockedIncrement((LONG *)&g_ovn); else if (old && !d) InterlockedDecrement((LONG *)&g_ovn);
+    if (old) RegCloseKey(old);
+    return ERROR_SUCCESS;
+}
 static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt, REGSAM sam, PHKEY out)
 {
     WCHAR nb[512]; LONG r; const void *name; REGSAM mask;
@@ -7561,22 +7633,58 @@ static LONG reg_open(REX_ROK real, HKEY k, const void *sub, int wide, DWORD opt,
     name = nt9_name(k, sub, wide, nb, 512); mask = pre_xp() ? (sam & ~RX_WOW64_KEYS) : sam;
     r = real(k, name, opt, mask, out);
     if (r == ERROR_FILE_NOT_FOUND && zones_made(name, wide)) r = real(k, name, opt, mask, out);
+    if (r == ERROR_FILE_NOT_FOUND && k == HKEY_CURRENT_USER && user_classes_root(sub, wide)) r = real(k, name, opt, mask, out);
     return class_folder(user_class(r, k, sub, wide, sam, out), k, sub, wide, sam, out);
 }
 LONG WINAPI rexc_RegCreateKeyExW(HKEY k, LPCWSTR sub, DWORD res, LPWSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
-{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, k, sub, 1, res, cls, opt, sam, sa, out, disp); }
+{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExW", 1); return reg_create(real, ovk(k), sub, 1, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegCreateKeyExA(HKEY k, LPCSTR sub, DWORD res, LPSTR cls, DWORD opt, REGSAM sam, LPSECURITY_ATTRIBUTES sa, PHKEY out, LPDWORD disp)
-{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, k, sub, 0, res, cls, opt, sam, sa, out, disp); }
+{ static REX_RCK real; if (!real) real = (REX_RCK)adv_fn("RegCreateKeyExA", 0); return reg_create(real, ovk(k), sub, 0, res, cls, opt, sam, sa, out, disp); }
 LONG WINAPI rexc_RegOpenKeyExW(HKEY k, LPCWSTR sub, DWORD opt, REGSAM sam, PHKEY out)
-{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1); return reg_open(real, k, sub, 1, opt, sam, out); }
+{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExW", 1); return reg_open(real, ovk(k), sub, 1, opt, sam, out); }
 LONG WINAPI rexc_RegOpenKeyExA(HKEY k, LPCSTR sub, DWORD opt, REGSAM sam, PHKEY out)
-{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0); return reg_open(real, k, sub, 0, opt, sam, out); }
+{ static REX_ROK real; if (!real) real = (REX_ROK)adv_fn("RegOpenKeyExA", 0); return reg_open(real, ovk(k), sub, 0, opt, sam, out); }
 /* the calls of Windows 3.1, which programs and SHLWAPI still use */
 typedef LONG (WINAPI *REX_RO3)(HKEY, const void *, PHKEY);
 LONG WINAPI rexc_RegOpenKeyW(HKEY k, LPCWSTR sub, PHKEY out)
-{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); return real ? user_class(real(k, nt9_name(k, sub, 1, nb, 512), out), k, sub, 1, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyW", 1); k = ovk(k); return real ? user_class(real(k, nt9_name(k, sub, 1, nb, 512), out), k, sub, 1, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
 LONG WINAPI rexc_RegOpenKeyA(HKEY k, LPCSTR sub, PHKEY out)
-{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); return real ? user_class(real(k, nt9_name(k, sub, 0, nb, 512), out), k, sub, 0, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+{ static REX_RO3 real; WCHAR nb[512]; if (!real) real = (REX_RO3)adv_fn("RegOpenKeyA", 0); k = ovk(k); return real ? user_class(real(k, nt9_name(k, sub, 0, nb, 512), out), k, sub, 0, KEY_READ, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+
+typedef LONG (WINAPI *REX_RDK)(HKEY, const void *); typedef LONG (WINAPI *REX_RQ3)(HKEY, const void *, void *, PLONG); typedef LONG (WINAPI *REX_RS3)(HKEY, const void *, DWORD, const void *, DWORD);
+/* a class of this user only is taken out where it is */
+static LONG reg_delete(REX_RDK real, HKEY k, const void *sub, int wide)
+{
+    LONG r; char a[400]; int n; HKEY o = ovk(k);
+    if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    r = real(o, sub);
+    if (r != ERROR_FILE_NOT_FOUND || o != HKEY_CLASSES_ROOT || !sub || !rexl_pre2k()) return r;
+    lstrcpyA(a, "Software\\Classes\\"); n = lstrlenA(a);
+    if (wide) { if (!WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, a + n, (int)sizeof a - n, NULL, NULL)) return r; } else { if (lstrlenA((const char *)sub) + n >= (int)sizeof a) return r; lstrcpyA(a + n, (const char *)sub); }
+    return RegDeleteKeyA(HKEY_CURRENT_USER, a) == ERROR_SUCCESS ? ERROR_SUCCESS : r;
+}
+LONG WINAPI rexc_RegDeleteKeyW(HKEY k, LPCWSTR sub) { static REX_RDK real; if (!real) real = (REX_RDK)adv_fn("RegDeleteKeyW", 1); return reg_delete(real, k, sub, 1); }
+LONG WINAPI rexc_RegDeleteKeyA(HKEY k, LPCSTR sub) { static REX_RDK real; if (!real) real = (REX_RDK)adv_fn("RegDeleteKeyA", 0); return reg_delete(real, k, sub, 0); }
+LONG WINAPI rexc_RegCreateKeyW(HKEY k, LPCWSTR sub, PHKEY out)
+{ static REX_RO3 real; if (!real) real = (REX_RO3)adv_fn("RegCreateKeyW", 1); if (sub && *sub && ovk(k) != k) return rexc_RegCreateKeyExW(k, sub, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, out, NULL); return real ? real(k, sub, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegCreateKeyA(HKEY k, LPCSTR sub, PHKEY out)
+{ static REX_RO3 real; if (!real) real = (REX_RO3)adv_fn("RegCreateKeyA", 0); if (sub && *sub && ovk(k) != k) return rexc_RegCreateKeyExA(k, sub, 0, NULL, 0, KEY_READ | KEY_WRITE, NULL, out, NULL); return real ? real(k, sub, out) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegQueryValueW(HKEY k, LPCWSTR sub, LPWSTR v, PLONG n)
+{
+    static REX_RQ3 real; HKEY h; LONG r; if (!real) real = (REX_RQ3)adv_fn("RegQueryValueW", 1); if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!sub || !*sub || (ovk(k) == k && (k != HKEY_CLASSES_ROOT || !rexl_pre2k()))) return real(ovk(k), sub, v, n);
+    if ((r = rexc_RegOpenKeyExW(k, sub, 0, KEY_READ, &h)) != ERROR_SUCCESS) return r;
+    r = real(h, NULL, v, n); RegCloseKey(h); return r;
+}
+LONG WINAPI rexc_RegQueryValueA(HKEY k, LPCSTR sub, LPSTR v, PLONG n)
+{
+    static REX_RQ3 real; HKEY h; LONG r; if (!real) real = (REX_RQ3)adv_fn("RegQueryValueA", 0); if (!real) return ERROR_CALL_NOT_IMPLEMENTED;
+    if (!sub || !*sub || (ovk(k) == k && (k != HKEY_CLASSES_ROOT || !rexl_pre2k()))) return real(ovk(k), sub, v, n);
+    if ((r = rexc_RegOpenKeyExA(k, sub, 0, KEY_READ, &h)) != ERROR_SUCCESS) return r;
+    r = real(h, NULL, v, n); RegCloseKey(h); return r;
+}
+LONG WINAPI rexc_RegSetValueW(HKEY k, LPCWSTR sub, DWORD t, LPCWSTR v, DWORD n) { static REX_RS3 real; if (!real) real = (REX_RS3)adv_fn("RegSetValueW", 1); return real ? real(ovk(k), sub, t, v, n) : ERROR_CALL_NOT_IMPLEMENTED; }
+LONG WINAPI rexc_RegSetValueA(HKEY k, LPCSTR sub, DWORD t, LPCSTR v, DWORD n) { static REX_RS3 real; if (!real) real = (REX_RS3)adv_fn("RegSetValueA", 0); return real ? real(ovk(k), sub, t, v, n) : ERROR_CALL_NOT_IMPLEMENTED; }
 
 /* CoCreateInstance: COM classes of newer Windows versions that REXSHIM
  * implements itself (the Vista file dialogs, application associations - see
@@ -7629,6 +7737,40 @@ static HMODULE com_ready(const GUID *c, DWORD ctx)
     SetLastError(e);
     return m;
 }
+/* A class registered for this user only: OLE32 before Windows 2000 looks in the computer's classes alone.  Servers that are DLLs; for programs see user_program */
+static int user_server(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
+{
+    char k[120], v[MAX_PATH], f[MAX_PATH]; DWORD n = sizeof v - 1, t = 0; HKEY h; HMODULE m; REX_RCI g; LONG r;
+    if (!c || !out || !rexl_pre2k()) return 0;
+    wsprintfA(k, "Software\\Classes\\CLSID\\{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}\\InprocServer32", c->Data1, c->Data2, c->Data3, c->Data4[0], c->Data4[1], c->Data4[2], c->Data4[3], c->Data4[4], c->Data4[5], c->Data4[6], c->Data4[7]);
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, k, 0, KEY_READ, &h) != ERROR_SUCCESS) return 0;
+    r = RegQueryValueExA(h, "", NULL, &t, (BYTE *)v, &n); RegCloseKey(h); if (r != ERROR_SUCCESS || !n || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0;
+    v[n] = 0; if (t == REG_SZ) lstrcpyA(f, v); else if (!ExpandEnvironmentStringsA(v, f, sizeof f)) return 0;
+    if (f[0] == '"') { lstrcpyA(v, f + 1); for (n = 0; v[n] && v[n] != '"'; n++) ; v[n] = 0; lstrcpyA(f, v); }
+    m = rexc_LoadLibraryExA(f, NULL, LOAD_WITH_ALTERED_SEARCH_PATH); g = m ? (REX_RCI)GetProcAddress(m, "DllGetClassObject") : NULL;
+    *out = NULL; *hr = g ? g(c, iid, out) : (HRESULT)0x800401F9L /* CO_E_ERRORINDLL */; rexc_trace("a class of this user", f, c->Data1, (DWORD)*hr);
+    return 1;
+}
+/* ... and one that is a program: started here as OLE would, then OLE is asked again until the program has said it is there (two minutes, as OLE waits) */
+static int user_program(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
+{
+    char k[120], v[MAX_PATH * 2], f[MAX_PATH * 2 + 16]; DWORD n = sizeof v - 1, t = 0, t0; HKEY h; LONG r; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    if (!c || !out || !g_gco || !rexl_pre2k()) return 0;
+    wsprintfA(k, "Software\\Classes\\CLSID\\{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}\\LocalServer32", c->Data1, c->Data2, c->Data3, c->Data4[0], c->Data4[1], c->Data4[2], c->Data4[3], c->Data4[4], c->Data4[5], c->Data4[6], c->Data4[7]);
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, k, 0, KEY_READ, &h) != ERROR_SUCCESS) return 0;
+    r = RegQueryValueExA(h, "", NULL, &t, (BYTE *)v, &n); RegCloseKey(h); if (r != ERROR_SUCCESS || !n || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0;
+    v[n] = 0; if (t == REG_SZ) lstrcpyA(f, v); else if (!ExpandEnvironmentStringsA(v, f, MAX_PATH * 2)) return 0;
+    lstrcatA(f, " -Embedding"); memset(&si, 0, sizeof si); si.cb = sizeof si;
+    if (!rexc_CreateProcessA(NULL, f, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { *hr = (HRESULT)0x80080005L /* CO_E_SERVER_EXEC_FAILURE */; return 1; }
+    CloseHandle(pi.hThread);
+    for (t0 = GetTickCount();;) {
+        *hr = g_gco(c, 4 /* CLSCTX_LOCAL_SERVER */, NULL, iid, out); if (*hr >= 0) break;
+        if (WaitForSingleObject(pi.hProcess, 150) == WAIT_OBJECT_0 && GetTickCount() - t0 > 10000) break;           /* (a second copy of a program may hand over to the first and end) */
+        if (GetTickCount() - t0 > 120000) { *hr = (HRESULT)0x80080005L; break; }
+    }
+    CloseHandle(pi.hProcess); rexc_trace("a class of this user, its program", f, c->Data1, (DWORD)*hr);
+    return 1;
+}
 HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, const GUID *iid, void **out)
 {
     HRESULT hr; HMODULE srv;
@@ -7645,6 +7787,13 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
      * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
     if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
     if (srv) (FreeLibrary)(srv);
+    if (hr == (HRESULT)0x80040154L && out && (ctx & 5)) {
+        static const GUID fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *cf = NULL; HRESULT h2;
+        if (((ctx & 1) && user_server(clsid, &fac, &cf, &h2)) || ((ctx & 4) && user_program(clsid, &fac, &cf, &h2))) {
+            if (h2 < 0) return h2;
+            h2 = ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))(*(void ***)cf)[3])(cf, outer, iid, out); ((ULONG (WINAPI *)(void *))(*(void ***)cf)[2])(cf); return h2;
+        }
+    }
     if (hr >= 0 && out && g_linkw) g_linkw(clsid, *out);                           /* a shell link: its target is prepared when it is saved */
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
@@ -7669,6 +7818,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
     if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
     if (srv) (FreeLibrary)(srv);
+    if (hr == (HRESULT)0x80040154L && !server && out && (ctx & 5)) { HRESULT h2; if (((ctx & 1) && user_server(clsid, iid, out, &h2)) || ((ctx & 4) && user_program(clsid, iid, out, &h2))) return h2; }
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;
@@ -7734,6 +7884,15 @@ static const struct { const char *n; FARPROC f; } g_over[] = {
     { "RegOpenKeyExA", (FARPROC)rexc_RegOpenKeyExA },
     { "RegOpenKeyW", (FARPROC)rexc_RegOpenKeyW },
     { "RegOpenKeyA", (FARPROC)rexc_RegOpenKeyA },
+    { "RegDeleteKeyA", (FARPROC)rexc_RegDeleteKeyA },
+    { "RegDeleteKeyW", (FARPROC)rexc_RegDeleteKeyW },
+    { "RegCreateKeyA", (FARPROC)rexc_RegCreateKeyA },
+    { "RegCreateKeyW", (FARPROC)rexc_RegCreateKeyW },
+    { "RegQueryValueA", (FARPROC)rexc_RegQueryValueA },
+    { "RegQueryValueW", (FARPROC)rexc_RegQueryValueW },
+    { "RegSetValueA", (FARPROC)rexc_RegSetValueA },
+    { "RegSetValueW", (FARPROC)rexc_RegSetValueW },
+    { "RegOverridePredefKey", (FARPROC)rexc_RegOverridePredefKey },
 };
 static const struct { const char *n; FARPROC f; } g_over_cc[] = {                    /* (REX_CC_APIS, rexcorel.h) */
     { "RegisterClassW", (FARPROC)rexc_RegisterClassW }, { "RegisterClassExW", (FARPROC)rexc_RegisterClassExW }, { "UnregisterClassW", (FARPROC)rexc_UnregisterClassW },

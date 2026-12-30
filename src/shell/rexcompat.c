@@ -43,6 +43,16 @@ static void load_net(HWND dlg, rex_ini *ini)
     SendDlgItemMessageA(dlg, IDC_NETWORK, CB_SETCURSEL, sel, 0);
 }
 
+/* what a set-up is told that asks whether this is a 64-bit Windows: shimapi530.c */
+static const struct { const char *key, *text; } X64S[] = { { "ask", "ask me, if it is for a set-up" }, { "yes", "yes: x64 set-ups (REX64)" }, { "no", "no, the truth" } };
+static void load_x64(HWND dlg, rex_ini *ini)
+{
+    const char *v = ini ? rex_ini_get(ini, REX_PROFILE_SECTION, "X64", "") : ""; int i, sel = 0;
+    SendDlgItemMessageA(dlg, IDC_X64, CB_RESETCONTENT, 0, 0);
+    for (i = 0; i < 3; i++) { SendDlgItemMessageA(dlg, IDC_X64, CB_ADDSTRING, 0, (LPARAM)X64S[i].text); if (!lstrcmpiA(v, X64S[i].key)) sel = i; }
+    SendDlgItemMessageA(dlg, IDC_X64, CB_SETCURSEL, sel, 0);
+}
+
 /* "now: Windows XP" below the list, so "default" is not a riddle */
 static void show_global(HWND dlg)
 {
@@ -82,7 +92,7 @@ void rex_compat_load(HWND dlg, const char *profile)
     CheckDlgButton(dlg, IDC_HIDPI,     (flags & REX_FLAG_HIDPI)?BST_CHECKED:BST_UNCHECKED);
     CheckDlgButton(dlg, IDC_WINSXS,    (flags & REX_FLAG_WINSXS)?BST_CHECKED:BST_UNCHECKED);
     SendDlgItemMessageA(dlg, IDC_SPOOF, CB_SETCURSEL, sel, 0);
-    load_net(dlg, ini);
+    load_net(dlg, ini); load_x64(dlg, ini);
     if (ini) rex_ini_free(ini);
     SetDlgItemTextA(dlg, IDC_PATH, profile);
     show_global(dlg);
@@ -173,6 +183,7 @@ int rex_compat_save(HWND dlg, const char *profile)
     lstrcpyA(mode, sel == 0 ? "default" : sel == 1 ? "none" : REX_OSVERS[sel - 2].key);
     if (!profile_write(profile, IsDlgButtonChecked(dlg, IDC_AUTOREDIR), IsDlgButtonChecked(dlg, IDC_FORCECORE), mode, flags)) return 0;
     sel = (int)SendDlgItemMessageA(dlg, IDC_NETWORK, CB_GETCURSEL, 0, 0);
+    { int x = (int)SendDlgItemMessageA(dlg, IDC_X64, CB_GETCURSEL, 0, 0); if (x >= 0 && x < 3) WritePrivateProfileStringA(REX_PROFILE_SECTION, "X64", x ? X64S[x].key : NULL, profile); }
     if (sel >= 0 && sel < 3) { WritePrivateProfileStringA(REX_PROFILE_SECTION, "Network", sel ? NETS[sel].key : NULL, profile); WritePrivateProfileStringA(NULL, NULL, NULL, profile); }
     return 1;
 }

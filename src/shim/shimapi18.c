@@ -416,6 +416,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
 /* the opaque rectangle on a DIB section: in its own colour (shimapi17.c) */
 int rexsh_dib_fill(HDC dc, const RECT *rc, COLORREF c);
 static UINT opaque18(HDC dc, UINT opt, const RECT *rc) { return (opt & ETO_OPAQUE) && rc && rexsh_dib_fill(dc, rc, GetBkColor(dc)) ? opt & ~(UINT)ETO_OPAQUE : opt; }
+void rexsh_text_now(HDC dc);            /* shimapi17.c: NT 3.5x does text later, a program that reads the section found none (Firefox 10: black bars) */
 static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WORD *g, UINT n, const INT *dx)
 {
     P_ETOW f = (P_ETOW)p18("ExtTextOutW");
@@ -431,7 +432,7 @@ static BOOL eto_glyphs(HDC dc, int x, int y, UINT opt, const RECT *rc, const WOR
     d = rexsh_dib_pre(dc);
     if (rexsh_fb_needed(dc, b, (int)n)) ok = rexsh_fb_out(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
     else ok = f(dc, x, y, opt & RX_ETO_KNOWN_NT3, rc, b, n, dx);
-    rexsh_dib_post(d);
+    rexsh_dib_post(d); if (n) rexsh_text_now(dc);
     if (b != w) HeapFree(GetProcessHeap(), 0, b);
     return ok;
 }
@@ -481,7 +482,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutW(HDC dc, int x, int y, UINT opt, const RECT *r
     d = rexsh_dib_pre(dc);
     if (s && n && n < 65536 && rexsh_fb_needed(dc, s, (int)n)) ok = rexsh_fb_out(dc, x, y, opt, rc, s, n, dx);
     else ok = f(dc, x, y, opt, rc, s, n, dx);
-    rexsh_dib_post(d);
+    rexsh_dib_post(d); if (n) rexsh_text_now(dc);
     return ok;
 }
 REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *rc, LPCSTR s, UINT n, const INT *dx)
@@ -502,7 +503,7 @@ REXAPI BOOL WINAPI rex_ExtTextOutA(HDC dc, int x, int y, UINT opt, const RECT *r
         if (s && n && n < 65536 && rexsh_fb_ansi(dc, s, (int)n, &w, &wn)) { ok = rexsh_fb_out(dc, x, y, opt, rc, w, (UINT)wn, dx); HeapFree(GetProcessHeap(), 0, w); }
         else ok = f(dc, x, y, opt, rc, s, n, dx);
     }
-    rexsh_dib_post(d);
+    rexsh_dib_post(d); if (n) rexsh_text_now(dc);
     return ok;
 }
 

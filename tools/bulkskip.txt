@@ -21,7 +21,6 @@ advapi32.dll   BuildTrusteeWithObjectsAndSidW               returns void
 advapi32.dll   CancelOverlappedAccess                       no prototype in the headers
 advapi32.dll   CloseCodeAuthzLevel                          no prototype in the headers
 advapi32.dll   CloseThreadWaitChainSession                  no prototype in the headers
-advapi32.dll   CommandLineFromMsiDescriptor                 no prototype in the headers
 advapi32.dll   ComputeAccessTokenFromCodeAuthzLevel         no prototype in the headers
 advapi32.dll   ConvertAccessToSecurityDescriptorA           no prototype in the headers
 advapi32.dll   ConvertAccessToSecurityDescriptorW           no prototype in the headers
@@ -109,7 +108,6 @@ advapi32.dll   I_ScSetServiceBitsA                          no prototype in the 
 advapi32.dll   I_ScSetServiceBitsW                          no prototype in the headers
 advapi32.dll   I_ScValidatePnPService                       no prototype in the headers
 advapi32.dll   IdentifyCodeAuthzLevelW                      no prototype in the headers
-advapi32.dll   InstallApplication                           no prototype in the headers
 advapi32.dll   IsProcessRestricted                          no prototype in the headers
 advapi32.dll   IsValidRelativeSecurityDescriptor            no prototype in the headers
 advapi32.dll   LogonUserExExW                               no prototype in the headers
@@ -246,7 +244,6 @@ advapi32.dll   UninstallApplication                         no prototype in the 
 advapi32.dll   UnregisterIdleTask                           no prototype in the headers
 advapi32.dll   UsePinForEncryptedFilesA                     no prototype in the headers
 advapi32.dll   UsePinForEncryptedFilesW                     no prototype in the headers
-advapi32.dll   WmiCloseBlock                                no prototype in the headers
 advapi32.dll   WmiDevInstToInstanceNameA                    no prototype in the headers
 advapi32.dll   WmiDevInstToInstanceNameW                    no prototype in the headers
 advapi32.dll   WmiEnumerateGuids                            no prototype in the headers
@@ -259,7 +256,6 @@ advapi32.dll   WmiMofEnumerateResourcesA                    no prototype in the 
 advapi32.dll   WmiMofEnumerateResourcesW                    no prototype in the headers
 advapi32.dll   WmiNotificationRegistrationA                 no prototype in the headers
 advapi32.dll   WmiNotificationRegistrationW                 no prototype in the headers
-advapi32.dll   WmiOpenBlock                                 no prototype in the headers
 advapi32.dll   WmiQueryAllDataA                             no prototype in the headers
 advapi32.dll   WmiQueryAllDataMultipleA                     no prototype in the headers
 advapi32.dll   WmiQueryAllDataMultipleW                     no prototype in the headers
@@ -270,7 +266,6 @@ advapi32.dll   WmiQuerySingleInstanceMultipleA              no prototype in the 
 advapi32.dll   WmiQuerySingleInstanceMultipleW              no prototype in the headers
 advapi32.dll   WmiQuerySingleInstanceW                      no prototype in the headers
 advapi32.dll   WmiReceiveNotificationsA                     no prototype in the headers
-advapi32.dll   WmiReceiveNotificationsW                     no prototype in the headers
 advapi32.dll   WmiSetSingleInstanceA                        no prototype in the headers
 advapi32.dll   WmiSetSingleInstanceW                        no prototype in the headers
 advapi32.dll   WmiSetSingleItemA                            no prototype in the headers
@@ -1798,7 +1793,6 @@ gdi32.dll      PATHOBJ_vEnumStart                           no prototype in the 
 gdi32.dll      PATHOBJ_vEnumStartClipLines                  no prototype in the headers
 gdi32.dll      PATHOBJ_vGetBounds                           no prototype in the headers
 gdi32.dll      PolyPatBlt                                   no prototype in the headers
-gdi32.dll      QueryFontAssocStatus                         no prototype in the headers
 gdi32.dll      RemoveFontResourceTracking                   no prototype in the headers
 gdi32.dll      STROBJ_bEnum                                 no prototype in the headers
 gdi32.dll      STROBJ_bEnumPositionsOnly                    no prototype in the headers
@@ -1811,8 +1805,6 @@ gdi32.dll      SelectBrushLocal                             no prototype in the 
 gdi32.dll      SelectFontLocal                              no prototype in the headers
 gdi32.dll      SetBitmapAttributes                          no prototype in the headers
 gdi32.dll      SetBrushAttributes                           no prototype in the headers
-gdi32.dll      SetLayoutWidth                               no prototype in the headers
-gdi32.dll      SetMagicColors                               no prototype in the headers
 gdi32.dll      SetOPMSigningKeyAndSequenceNumbers           no prototype in the headers
 gdi32.dll      SetRelAbs                                    no prototype in the headers
 gdi32.dll      SetVirtualResolution                         no prototype in the headers
@@ -2714,7 +2706,6 @@ mfplay.dll     MFPCreateMediaPlayerEx                       no prototype in the 
 mgmtapi.dll    SnmpMgrRequest                               int-like result, no uniform convention
 mgmtapi.dll    serverTrapThread                             no prototype in the headers
 mpr.dll        MultinetGetConnectionPerformanceA            must work (not stubbed)
-mpr.dll        MultinetGetConnectionPerformanceW            must work (not stubbed)
 mpr.dll        RestoreConnectionA0                          no prototype in the headers
 mpr.dll        WNetClearConnections                         no prototype in the headers
 mpr.dll        WNetConnectionDialog2                        no prototype in the headers
@@ -2725,7 +2716,6 @@ mpr.dll        WNetFMXEditPerm                              no prototype in the 
 mpr.dll        WNetFMXGetPermCaps                           no prototype in the headers
 mpr.dll        WNetFMXGetPermHelp                           no prototype in the headers
 mpr.dll        WNetFormatNetworkNameA                       no prototype in the headers
-mpr.dll        WNetFormatNetworkNameW                       no prototype in the headers
 mpr.dll        WNetGetConnection2A                          no prototype in the headers
 mpr.dll        WNetGetConnection2W                          no prototype in the headers
 mpr.dll        WNetGetDirectoryTypeA                        no prototype in the headers
@@ -3086,7 +3076,6 @@ netapi32.dll   I_NetLogonUasLogoff                          no prototype in the 
 netapi32.dll   I_NetLogonUasLogon                           no prototype in the headers
 netapi32.dll   I_NetNameCanonicalize                        no prototype in the headers
 netapi32.dll   I_NetNameCompare                             no prototype in the headers
-netapi32.dll   I_NetNameValidate                            no prototype in the headers
 netapi32.dll   I_NetPathCanonicalize                        no prototype in the headers
 netapi32.dll   I_NetPathCompare                             no prototype in the headers
 netapi32.dll   I_NetPathType                                no prototype in the headers
@@ -3408,8 +3397,6 @@ oleaut32.dll   LPSAFEARRAY_UserSize                         int-like result, no 
 oleaut32.dll   OACleanup                                    no prototype in the headers
 oleaut32.dll   OACreateTypeLib2                             no prototype in the headers
 oleaut32.dll   OaBuildVersion                               int-like result, no uniform convention
-oleaut32.dll   OaEnablePerUserTLibRegistration              no prototype in the headers
-oleaut32.dll   RegisterTypeLibForUser                       no prototype in the headers
 oleaut32.dll   SafeArrayCopyData                            must work (not stubbed)
 oleaut32.dll   SafeArrayCreateEx                            must work (not stubbed)
 oleaut32.dll   SafeArrayCreateVectorEx                      must work (not stubbed)
@@ -3418,7 +3405,6 @@ oleaut32.dll   SafeArrayGetRecordInfo                       must work (not stubb
 oleaut32.dll   SafeArraySetIID                              must work (not stubbed)
 oleaut32.dll   SafeArraySetRecordInfo                       must work (not stubbed)
 oleaut32.dll   SetVarConversionLocaleSetting                no prototype in the headers
-oleaut32.dll   UnRegisterTypeLibForUser                     no prototype in the headers
 oleaut32.dll   UserBSTR_free_inst                           no prototype in the headers
 oleaut32.dll   UserBSTR_free_local                          no prototype in the headers
 oleaut32.dll   UserBSTR_from_local                          no prototype in the headers
@@ -3835,10 +3821,8 @@ powrprof.dll   DevicePowerClose                             no prototype in the 
 powrprof.dll   DevicePowerEnumDevices                       no prototype in the headers
 powrprof.dll   DevicePowerOpen                              no prototype in the headers
 powrprof.dll   DevicePowerSetDeviceState                    no prototype in the headers
-powrprof.dll   EnumPwrSchemes                               no prototype in the headers
 powrprof.dll   GUIDFormatToGlobalPowerPolicy                no prototype in the headers
 powrprof.dll   GUIDFormatToPowerPolicy                      no prototype in the headers
-powrprof.dll   GetActivePwrScheme                           no prototype in the headers
 powrprof.dll   GetCurrentPowerPolicies                      no prototype in the headers
 powrprof.dll   GetPwrDiskSpindownRange                      no prototype in the headers
 powrprof.dll   IsAdminOverrideActive                        no prototype in the headers
@@ -3943,13 +3927,10 @@ powrprof.dll   PowerWriteValueIncrement                     no prototype in the 
 powrprof.dll   PowerWriteValueMax                           no prototype in the headers
 powrprof.dll   PowerWriteValueMin                           no prototype in the headers
 powrprof.dll   PowerWriteValueUnitsSpecifier                no prototype in the headers
-powrprof.dll   ReadGlobalPwrPolicy                          no prototype in the headers
 powrprof.dll   ReadProcessorPwrScheme                       no prototype in the headers
 powrprof.dll   ReadPwrScheme                                no prototype in the headers
-powrprof.dll   SetActivePwrScheme                           no prototype in the headers
 powrprof.dll   Sysprep_Generalize_Power                     no prototype in the headers
 powrprof.dll   ValidatePowerPolicies                        no prototype in the headers
-powrprof.dll   WriteGlobalPwrPolicy                         no prototype in the headers
 powrprof.dll   WriteProcessorPwrScheme                      no prototype in the headers
 powrprof.dll   WritePwrScheme                               no prototype in the headers
 propsys.dll    ClearPropVariantArray                        no prototype in the headers
@@ -5047,7 +5028,6 @@ urlmon.dll     GetAddSitesFileUrl                           no prototype in the 
 urlmon.dll     GetIDNFlagsForUri                            no prototype in the headers
 urlmon.dll     GetIUriPriv2                                 no prototype in the headers
 urlmon.dll     GetLabelsFromNamedHost                       no prototype in the headers
-urlmon.dll     GetMarkOfTheWeb                              no prototype in the headers
 urlmon.dll     GetPortFromUrlScheme                         no prototype in the headers
 urlmon.dll     GetPropertyFromName                          no prototype in the headers
 urlmon.dll     GetPropertyName                              no prototype in the headers
@@ -5074,7 +5054,6 @@ urlmon.dll     UnregisterWebPlatformPermanentSecurityManager no prototype in the
 urlmon.dll     UrlmonCleanupCurrentThread                   no prototype in the headers
 urlmon.dll     ZonesReInit                                  no prototype in the headers
 user32.dll     AddVisualIdentifier                          no prototype in the headers
-user32.dll     AlignRects                                   no prototype in the headers
 user32.dll     AllowForegroundActivation                    no prototype in the headers
 user32.dll     BuildReasonArray                             no prototype in the headers
 user32.dll     CalcChildScroll                              no prototype in the headers
@@ -5107,7 +5086,6 @@ user32.dll     DialogBoxIndirectParamAorW                   no prototype in the 
 user32.dll     DisplayExitWindowsWarnings                   no prototype in the headers
 user32.dll     DoSoundConnect                               no prototype in the headers
 user32.dll     DoSoundDisconnect                            no prototype in the headers
-user32.dll     DrawMenuBarTemp                              no prototype in the headers
 user32.dll     DwmGetDxRgn                                  no prototype in the headers
 user32.dll     DwmGetDxSharedSurface                        no prototype in the headers
 user32.dll     DwmGetRemoteSessionOcclusionEvent            no prototype in the headers
@@ -5126,7 +5104,6 @@ user32.dll     FrostCrashedWindow                           no prototype in the 
 user32.dll     GetAppCompatFlags                            no prototype in the headers
 user32.dll     GetAppCompatFlags2                           no prototype in the headers
 user32.dll     GetClipboardAccessToken                      no prototype in the headers
-user32.dll     GetCursorFrameInfo                           no prototype in the headers
 user32.dll     GetDesktopID                                 no prototype in the headers
 user32.dll     GetDpiForMonitorInternal                     no prototype in the headers
 user32.dll     GetExtendedPointerDeviceProperty             no prototype in the headers
@@ -5272,7 +5249,6 @@ user32.dll     SetMirrorRendering                           no prototype in the 
 user32.dll     SetPointerDeviceInputSpace                   no prototype in the headers
 user32.dll     SetProcessDpiAwarenessInternal               no prototype in the headers
 user32.dll     SetShellChangeNotifyWindow                   no prototype in the headers
-user32.dll     SetSysColorsTemp                             no prototype in the headers
 user32.dll     SetSystemMenu                                no prototype in the headers
 user32.dll     SetThreadInputBlocked                        no prototype in the headers
 user32.dll     SetWindowBand                                no prototype in the headers

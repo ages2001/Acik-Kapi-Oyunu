@@ -63,6 +63,22 @@ static int shadow227(WCHAR *f)
     }
     return 0;
 }
+/* A prepared copy of a DLL of the system folder, beside the program (REXLDR's prep_sysdll leaves _REX\\NAME.dSY): such a DLL looks for its own files where
+ * it is, in the system folder.  Windows' ODBCCP32.DLL beside our MSIEXEC said "ODBC can't load the resource \\REXAPPS\\REX\\MSI\\" at every package
+ * (a tester, NT 3.51 with Office): its texts are in another file there. */
+static int system227(WCHAR *f)
+{
+    char a[MAX_PATH], m[MAX_PATH], t[MAX_PATH + 24], sd[MAX_PATH]; char *b; int n;
+    if (lstrlenW(f) >= MAX_PATH || !WideCharToMultiByte(CP_ACP, 0, f, -1, a, sizeof a, NULL, NULL)) return 0;
+    for (b = a + lstrlenA(a); b > a && b[-1] != '\\'; b--) ;
+    if (b == a || lstrlenA(a) > MAX_PATH - 8) return 0;
+    rexl_strcpyn(t, a, (int)(b - a) + 1); lstrcatA(t, "_REX\\"); lstrcatA(t, b); rexl_mark83(t, "SY", m, sizeof m);
+    if (!m[0] || GetFileAttributesA(m) == 0xFFFFFFFFUL) return 0;
+    n = (int)GetSystemDirectoryA(sd, sizeof sd); if (!n || n + lstrlenA(b) + 2 > MAX_PATH) return 0;
+    if (sd[n - 1] != '\\') sd[n++] = '\\';
+    lstrcpyA(sd + n, b); if (GetFileAttributesA(sd) == 0xFFFFFFFFUL) return 0;
+    return MultiByteToWideChar(CP_ACP, 0, sd, -1, f, MAX_PATH) > 0;
+}
 /* the whole name of a module as the program knows it; its length, 0: no such module */
 static int name227(HMODULE m, WCHAR *f)
 {
@@ -72,7 +88,7 @@ static int name227(HMODULE m, WCHAR *f)
         char a[MAX_PATH]; r = (GetModuleFileNameA)(m, a, sizeof a);
         if (!r || r >= sizeof a) return 0;
         r = (DWORD)MultiByteToWideChar(CP_ACP, 0, a, -1, f, NAME227) - 1;
-        return shadow227(f) ? lstrlenW(f) : (int)r;
+        return shadow227(f) || system227(f) ? lstrlenW(f) : (int)r;
     }
     r = (GetModuleFileNameW)(m, s, NAME227);
     if (!r || r >= NAME227) return 0;
@@ -82,7 +98,7 @@ static int name227(HMODULE m, WCHAR *f)
         InterlockedExchange(&busy, 0);
         if (f[0]) return lstrlenW(f);
     }
-    if (shadow227(s)) f[0] = 0;
+    if (shadow227(s) || system227(s)) f[0] = 0;
     l = rexsh_lfn_long(s, f, NAME227);
     if (l != f) lstrcpyW(f, l ? l : s);
     r = (DWORD)lstrlenW(f);

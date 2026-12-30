@@ -830,6 +830,7 @@ REXAPI HWND WINAPI rex_CreateDialogParamW(HINSTANCE hi, LPCWSTR name, HWND par, 
 }
 
 /* ---- MENUEX ---- */
+void rexsh_mi_note(HMENU m, int pos, const UINT *id, int own, const ULONG_PTR *data, const WCHAR *text);        /* shimapi154.c */
 static const BYTE *menuex25(HMENU m, const BYTE *p, const BYTE *base)
 {
     for (;;) {
@@ -851,7 +852,7 @@ static const BYTE *menuex25(HMENU m, const BYTE *p, const BYTE *base)
             if (!sub) return NULL;
             p = menuex25(sub, p, base);
             if (!p) { DestroyMenu(sub); return NULL; }
-            AppendMenuW(m, f | MF_POPUP, (UINT_PTR)sub, text);
+            if (AppendMenuW(m, f | MF_POPUP, (UINT_PTR)sub, text) && id) { UINT n = id; rexsh_mi_note(m, GetMenuItemCount(m) - 1, &n, -1, NULL, NULL); }      /* (NT 3.x has no place for it: Windows 2000's SHELL32 finds File and Edit by it) */
         } else AppendMenuW(m, f, id, (f & MF_SEPARATOR) ? NULL : text);
         if (res & 0x80) return p;                        /* the last item of this level */
     }

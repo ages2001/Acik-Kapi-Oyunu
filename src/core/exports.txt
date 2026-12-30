@@ -55,6 +55,15 @@ RegCreateKeyExW rexc_RegCreateKeyExW
 RegCreateKeyExA rexc_RegCreateKeyExA
 RegOpenKeyExW rexc_RegOpenKeyExW
 RegOpenKeyExA rexc_RegOpenKeyExA
+RegDeleteKeyA rexc_RegDeleteKeyA
+RegDeleteKeyW rexc_RegDeleteKeyW
+RegCreateKeyA rexc_RegCreateKeyA
+RegCreateKeyW rexc_RegCreateKeyW
+RegQueryValueA rexc_RegQueryValueA
+RegQueryValueW rexc_RegQueryValueW
+RegSetValueA rexc_RegSetValueA
+RegSetValueW rexc_RegSetValueW
+RegOverridePredefKey rexc_RegOverridePredefKey
 RegOpenKeyW rexc_RegOpenKeyW
 RegOpenKeyA rexc_RegOpenKeyA
 CoCreateInstance rexc_CoCreateInstance
@@ -64,6 +73,7 @@ ShellExecuteA rexc_ShellExecuteA
 ShellExecuteExW rexc_ShellExecuteExW
 ShellExecuteExA rexc_ShellExecuteExA
 RexPeb RexPeb
+RexPebV RexPebV
 RexHostVersion  RexHostVersion
 RexMixedImage   RexMixedImage
 RegisterClassW rexc_RegisterClassW

@@ -16,7 +16,7 @@ static int ntls, busy;
 static WORD W16(const u8 *p) { return *(const WORD*)p; }
 static u32 W32(const u8 *p) { return *(const u32*)p; }
 #define OPT(h) ((h) + W32((h) + 0x3C) + 24)
-#define DIR(h, n) (OPT(h) + 112 + 8 * (n))
+#define DIR(h, n) (OPT(h) + (W16(OPT(h)) == 0x10B ? 96 : 112) + 8 * (n))      /* (a 32-bit file can be here for its resources) */
 
 /* names longer than 8.3 as they are called in the folder SYSTEM64 */
 static const struct { const char *l, *s; } shortn[] = {
@@ -81,7 +81,12 @@ u64 mod_proc(MOD *m, const char *name, u32 ord, int depth)
     return m->base + f;
 }
 
-static int exists(const WCHAR *p) { u32 a = GetFileAttributesW(p); return a != 0xffffffff && !(a & FILE_ATTRIBUTE_DIRECTORY); }
+static int exists(const WCHAR *p)
+{
+    u32 a = GetFileAttributesW(p), e; HANDLE h; if (a != 0xffffffff) return !(a & FILE_ATTRIBUTE_DIRECTORY);
+    e = GetLastError(); if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return 0;
+    h = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); trace("%S: its attributes are not told (error %d), opened: %d", p, e, h != INVALID_HANDLE_VALUE); if (h == INVALID_HANDLE_VALUE) return 0; CloseHandle(h); return 1;
+}
 static void dirof(WCHAR *d, const WCHAR *p) { u32 i = 0, k = 0; for (; p[i]; i++) { d[i] = p[i]; if (p[i] == '\\' || p[i] == '/') k = i + 1; } d[k] = 0; }
 static void a2w(WCHAR *d, const char *s) { while ((*d++ = (u8)*s++)) ; }
 static int locate(const WCHAR *name, const char *up, const WCHAR *from, WCHAR *out)
@@ -331,17 +336,21 @@ bad: if (f) CloseHandle(f); return 0;
 }
 
 /* An x64 file opened for its resources only, on a Windows whose loader refuses it (before 2000; NT 3.1 even with a box): its sections in memory, nothing of it runs */
+static int under(const char *p, const char *d) { for (; *d; p++, d++) if ((*p | 32) != (*d | 32)) return 0; return 1; }
+static int samepath(const WCHAR *a, const WCHAR *b) { for (; *a && (*a | (*a - 'A' < 26u ? 32 : 0)) == (*b | (*b - 'A' < 26u ? 32 : 0)); a++, b++) ; return *a == *b; }
 static MOD *mod_data(const WCHAR *name, const char *up)
 {
-    WCHAR path[MAX_PATH]; u8 hd[0x1000], *o, *s, *h = 0; u32 pe, n, i, size, hs; DWORD k; HANDLE f; MOD *m, **q; if (!locate(name, up, 0, path)) return 0;
-    f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) return 0; xset(hd, 0, sizeof hd);
-    if (!ReadFile(f, hd, sizeof hd, &k, 0) || k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550 || W16(hd + pe + 4) != 0x8664) goto bad;
-    o = hd + pe + 24; size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6); if (!size || size >= 0x40000000 || hs > size || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) goto bad;
+    WCHAR path[MAX_PATH]; char us[MAX_PATH]; u8 hd[0x1000], *o, *s, *h = 0; u32 pe, n, i, size, hs; DWORD k; HANDLE f; MOD *m, **q; if (!locate(name, up, 0, path)) { trace("%S: not found, for its resources", name); return 0; }
+    EnterCriticalSection(&r64_cs); for (m = r64_mods; m && !(m->data && m->host && samepath(m->path, path)); m = m->next) ; if (m) m->refs++; LeaveCriticalSection(&r64_cs); if (m) return m;
+    f = CreateFileW(path, GENERIC_READ, 7, 0, OPEN_EXISTING, 0, 0); if (f == INVALID_HANDLE_VALUE) f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (f == INVALID_HANDLE_VALUE) { trace("%S: not opened for its resources (error %d)", path, GetLastError()); return 0; } xset(hd, 0, sizeof hd);
+    if (!ReadFile(f, hd, sizeof hd, &k, 0) || k < 0x100 || W16(hd) != 0x5A4D || (pe = W32(hd + 0x3C)) > 0xC00 || W32(hd + pe) != 0x4550 || W16(o = hd + pe + 24) != (W16(hd + pe + 4) == 0x8664 ? 0x20B : 0x10B)) goto bad;
+    size = (W32(o + 56) + 0xfff) & ~0xfffu; hs = W32(o + 60); n = W16(hd + pe + 6); if (!size || size >= 0x40000000 || hs > size || pe + 24 + W16(hd + pe + 20) + 40 * n > sizeof hd) goto bad;
     h = VirtualAlloc(0, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); if (!h || !rd(f, 0, h, hs)) goto bad; s = o + W16(hd + pe + 20);
     for (i = 0; i < n; i++, s += 40) { u32 v = W32(s + 8), r = W32(s + 16), va = W32(s + 12); if (!v) v = r; if (va >= size || v > size - va) goto bad; if (r > v) r = v; if (r && W32(s + 20) && !rd(f, W32(s + 20), h + va, r)) goto bad; }
-    CloseHandle(f); m = xalloc(sizeof *m); if (!m) { VirtualFree(h, 0, MEM_RELEASE); return 0; } xcpy(m->path, path, 2 * wlen(path) + 2); m->host = (u32)h; m->size = size; m->refs = 1; m->base = (u32)h; m->tlsidx = -1; m->nothread = 1;      /* (without a name: GetModuleHandle does not find it) */
+    CloseHandle(f); m = xalloc(sizeof *m); if (!m) { VirtualFree(h, 0, MEM_RELEASE); return 0; } w2a(us, path, MAX_PATH); m->data = under(us, r64_dir) ? 2 : 1; /* (2: ours, stays; Firefox asks for the versions of all DLLs again and again) */ xcpy(m->path, path, 2 * wlen(path) + 2); m->host = (u32)h; m->size = size; m->refs = 1; m->base = (u32)h; m->tlsidx = -1; m->nothread = 1;      /* (without a name: GetModuleHandle does not find it) */
     EnterCriticalSection(&r64_cs); for (q = &r64_mods; *q; q = &(*q)->next) ; *q = m; LeaveCriticalSection(&r64_cs); trace("%S at %I, for its resources", path, m->base); return m;
-bad: if (h) VirtualFree(h, 0, MEM_RELEASE); CloseHandle(f); return 0;
+bad: trace("%S: not laid out as an image (error %d)", path, GetLastError()); if (h) VirtualFree(h, 0, MEM_RELEASE); CloseHandle(f); return 0;
 }
 
 /* ---- the functions of KERNEL32 about modules ---- */
@@ -352,8 +361,11 @@ static void load(CPU *c, const WCHAR *w, u32 fl)
     if (!w || !*w) { lasterr(ERROR_INVALID_PARAMETER); RET(0); return; }
     if (fl & (LOAD_LIBRARY_AS_DATAFILE | 0x20 | 0x40)) {         /* for its resources only: any image, Windows does it */
         HMODULE h; u32 k; char up[64]; upname(up, w); m = mod_find(up); if (m) { RET(m->base); return; }
+        /* 0x20 = "as an image": the sections where they lie in memory, bit 1 in the handle says so.  Windows before Vista has no such flag and would hand
+         * out the plain file (bit 0), where a program that walks the headers itself runs past the end (Firefox 164 looks for a DLL's version that way) */
+        if ((fl & 0x20) && (m = mod_data(w, up)) != 0) { RET(m->base | 2); return; }
         if ((r64_ver() & 0xff) < 5 && (m = mod_data(w, up)) != 0) { RET(m->base); return; }
-        { UINT em = SetErrorMode(1); SetErrorMode(em | 1); h = LoadLibraryExW(w, 0, LOAD_LIBRARY_AS_DATAFILE); k = GetLastError(); SetErrorMode(em); } if (!h) lasterr(k); RET((u32)h); return; }
+        { UINT em = SetErrorMode(1); SetErrorMode(em | 1); h = LoadLibraryExW(w, 0, LOAD_LIBRARY_AS_DATAFILE); k = GetLastError(); SetErrorMode(em); } if (!h) lasterr(k); trace("%S (flags %x): at %x as it is in the file", w, fl, h); RET((u32)h); return; }
     InterlockedIncrement(&dyn); m = mod_load(w, 0, &err); InterlockedDecrement(&dyn); if (!m) { trace("LoadLibrary(%S): error %d", w, err); lasterr(err); RET(0); } else RET(m->base);
 }
 static void loada(CPU *c, const char *a, u32 fl) { WCHAR w[MAX_PATH]; if (!a) { load(c, 0, 0); return; } MultiByteToWideChar(CP_ACP, 0, a, -1, w, MAX_PATH); load(c, w, fl); }
@@ -361,7 +373,13 @@ SYS(LoadLibraryW) { load(c, PA(WCHAR, 0), 0); }
 SYS(LoadLibraryA) { loada(c, PA(char, 0), 0); }
 SYS(LoadLibraryExW) { load(c, PA(WCHAR, 0), (u32)ARG(c, 2)); }
 SYS(LoadLibraryExA) { loada(c, PA(char, 0), (u32)ARG(c, 2)); }
-SYS(FreeLibrary) { MOD *m; u64 h = ARG(c, 0); for (m = r64_mods; m; m = m->next) if (m->base == h) { if (m->refs > 1) m->refs--; RET(1); return; } RET(FreeLibrary((HMODULE)(u32)h)); }      /* (a module stays loaded) */
+SYS(FreeLibrary)                                                 /* (a module stays loaded; a file that was opened for its resources goes) */
+{
+    MOD *m; u64 h = ARG(c, 0); u32 at = 0, r32 = 0; EnterCriticalSection(&r64_cs); for (m = r64_mods; m && m->base != (h & ~2ull); m = m->next) ;
+    if (m) { if (m->refs > 1) m->refs--; else if (m->data == 1) { at = m->host; r32 = m->res32; m->size = 0; m->base = ~2ull; m->host = m->res32 = 0; m->path[0] = 0; } }
+    LeaveCriticalSection(&r64_cs); if (at) VirtualFree((void*)at, 0, MEM_RELEASE); if (r32 && r32 != at && !(r64_ver() >> 31)) VirtualFree((void*)r32, 0, MEM_RELEASE);
+    if (m) RET(1); else RET(FreeLibrary((HMODULE)(u32)h));
+}
 SYS(FreeLibraryAndExitThread) { c->r[RCX] = c->r[RDX]; sys_ExitThread(c); }
 SYS(DisableThreadLibraryCalls) { MOD *m = mod_byaddr(ARG(c, 0)); if (m && !m->tlsdir) m->nothread = 1; RET(m != 0); }
 static void getmod(CPU *c, const WCHAR *w)
@@ -405,7 +423,7 @@ static int late(u64 from, const char *dll, const char *fn)
 SYS(GetProcAddress)
 {
     u64 h = ARG(c, 0), n = ARG(c, 1), a, was; MOD *m; const char *s = n >> 16 ? (char*)h32(n) : 0; const API *x;
-    if (!h) m = r64_main; else for (m = r64_mods; m && m->base != h; m = m->next) ;
+    if (!h) m = r64_main; else for (m = r64_mods; m && m->base != (h & ~2ull); m = m->next) ;
     was = a = m ? mod_proc(m, s, s ? 0 : (u32)n, 0) : 0; if (a && s && only_base(m, s)) was = a = 0;
     if (a && m->own && (x = api_of(a)) != 0 && !api_there((API*)x)) a = 0;       /* this Windows has it not, and RetroExtender has none of its own */
     if (!a && was && s && late(*(u64*)(u32)c->r[RSP], m->name, s)) a = was;
@@ -415,7 +433,7 @@ SYS(GetProcAddress)
 static void modname(CPU *c, int wide)
 {
     u64 h = ARG(c, 0); MOD *m; u32 n = (u32)ARG(c, 2), k; char *a = PA(char, 1); WCHAR *w = PA(WCHAR, 1);
-    if (!h) m = r64_main; else for (m = r64_mods; m && m->base != h; m = m->next) ;
+    if (!h) m = r64_main; else for (m = r64_mods; m && m->base != (h & ~2ull); m = m->next) ;
     if (!m) { RET(wide ? GetModuleFileNameW((HMODULE)(u32)h, w, n) : GetModuleFileNameA((HMODULE)(u32)h, a, n)); return; }
     k = wlen(m->path); if (!n) { RET(0); return; }
     if (wide) { if (k >= n) { xcpy(w, m->path, 2 * n - 2); w[n - 1] = 0; lasterr(ERROR_INSUFFICIENT_BUFFER); k = n; } else { xcpy(w, m->path, 2 * k + 2); lasterr(0); } }

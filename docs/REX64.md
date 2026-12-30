@@ -124,10 +124,14 @@ heap and memory before, beside and after x64 programs.
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 2 | direct | TEST64, STATE32 (0 wrong), 7-Zip with 2 threads (benchmark, pack, test, unpack, SHA-256), 7-Zip File Manager, PuTTY 0.85, Notepad++ 8.6.9, HWMonitor 1.68, HWiNFO64 8.30, CrystalDiskInfo 9.9.5, OpenGL 4.5 (GL3TEST /T: 23 of 23) |
 | XP SP3 | ACPI multiprocessor | 1 | interpreter | HELLO64 |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | Firefox 162.0.2 x64 (one process, see 4): About with "up to date", pages over HTTPS; AIDA64 Extreme 8.50 x64 (trial): main window, Summary; WIC64, IP64, NCTEST (own tests) |
+| 2000 SP4 | ACPI | 1 | direct | Firefox 162 x64, sandbox on, five to seven processes: www.example.com over HTTPS, a second tab with Settings (640 MB committed with one tab, 810 MB with two); all probes of "Sandbox"; 7-Zip File Manager started |
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162.0.2 x64: About |
 | NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 162.0.2 x64: About (about 9 minutes until it stands, in this virtual machine) |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | NT64 (own test) 91 of 91; VLC 3.0.24 x64: a film through DirectDraw and through Direct3D 9 (see 5); HWiNFO64 8.30: first window |
 | 2000 | ACPI multiprocessor (halmacpi) | 1 | direct | Firefox 162 x64 with several processes and its sandbox on: www.example.com over HTTPS (512 MB, about 620 MB committed); NT64 121 of 121; VLC 3.0.24 x64 (Direct3D 9), 7-Zip File Manager 23.01, Notepad++ 8.6.9, HWiNFO64 8.30 (first window), CrystalDiskInfo 9.9.5 (values, fields and pictures right), Teeworlds 0.7.5 (first menu, OpenGL) |
+| 2000 SP4 | ACPI | 1 | direct | Firefox 153.10 and 164.0a1 x64 (e3k's builds for Windows XP), sandbox on: www.example.com over HTTPS |
+| XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | Firefox 164.0a1 x64 (e3k), sandbox on: www.example.com over HTTPS (512 MB is little: 730 MB committed) |
+| NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 164.0a1 x64 (e3k), several processes, its sandbox switched off (this kernel has no restricted tokens; with it on only the window comes): a local page with script and canvas; about 690 MB of RAM and paging files needed; four files of the package left out for room |
 | NT 3.1 | Standard PC (8259) | 1 | direct | NT64 90 of 90; VLC 3.0.24 x64: a film of two minutes to its end, through DirectDraw and through Direct3D 9; HWMonitor 1.68; DRV64 40 of 40 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
@@ -287,6 +291,28 @@ beside a DOS box that plays sound; then the rest.
 **How it would be tested:** STATE32 (registers, FPU, MMX, XMM, segments, debug registers) before, beside and after x64 programs, a DOS box
 with a timer of its own, a 16-bit program, the floppy (DMA and IRQ 6), WINSIMD loaded and not loaded, 95 and 98 SE and ME; QEMU's TCG and, as
 soon as there is one, a real machine: TLB faults do not show in TCG.
+
+## Set-ups of x64 programs
+
+The set-up of an x64 program is a 32-bit program. It asks whether Windows is a 64-bit one and stops, although REX64 runs what it brings.
+RetroExtender's answer stays "no" for every program except one: a set-up that brings an x64 program, when the folder REX64 is there and the
+user says so (`src/shim/shimapi530.c`).
+
+- Profile key `X64=yes|no|ask`, the page "RetroExtender Compatibility", `REXCFG setup.exe /X64=yes`. Without the key: ask.
+- Asked is once, and only when the name of the set-up has `win64`, `x64`, `amd64` ... in it, or it was unpacked into the folder for temporary
+  files with an x64 program beside it or one folder below. A set-up that was told to be silent (`/S`, `/quiet` ...) is not asked for: no.
+- The answer holds for what the set-up starts. A program that removes another (`unins*.exe`, `helper.exe`) and has an x64 program beside it or
+  one folder above gets yes.
+- With yes these agree: `IsWow64Process`, `IsWow64Process2`, `GetNativeSystemInfo`, `IsOS(OS_WOW6432)` (NSIS: without it the set-up wrote nothing
+  into the registry), `GetSystemWow64Directory` (the system folder), `Wow64Disable/Revert/EnableWow64FsRedirection` (nothing is redirected), the
+  variables `PROCESSOR_ARCHITEW6432`, `ProgramW6432`, `ProgramFiles(x86)`. There is one registry and one "Program Files", for the set-up and for the
+  x64 program in REX64: `KEY_WOW64_64KEY` and `KEY_WOW64_32KEY` are taken and change nothing.
+- Links the set-up makes to x64 programs start REXLDR with the program, which gives it to REX64. Their icon is an .ICO in `ICONS\`: Explorer of
+  Windows 2000 finds none in an x64 file. The set-up and its uninstaller read the target and the arguments they wrote.
+
+Seen: Firefox 164.0a1 x64 (e3k's build for Windows XP), its own set-up on 2000 SP4: question, pages, files, icon on the desktop, started from the last
+page. With a shortened copy of it (without xul.dll) on 2000 SP4 and XP SP3: registry entries, start from the icon (XP), uninstaller: links and
+entries gone. Not seen: Windows Installer packages for x64 (`Template` x64), Inno Setup, NT 3.x, 4.0 and 9x with a real set-up.
 
 ## Sandbox
 What a browser (or any program) sets up to lock its own processes in. A call says yes only where the thing is enforced; everything else is
