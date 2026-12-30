@@ -27,6 +27,15 @@ In short:
 - **64-bit Firefox 164** shows pages on 2000 SP4 and XP with its sandbox on, and on NT 3.1 with it off.
 - **Chrome's "About" page** looks for updates (0x800401F0 before).
 - **Firefox 10 on NT 3.51** shows its pictures: NT 3.5x does blits later than the call returns; they are finished at once now.
+- **Program Manager of NT 3.51** ended while a set-up made its icons (Internet Download Manager): RetroExtender no longer asks it for the
+  whole group with every icon.
+- **Free Download Manager 3.9.7** starts on NT 3.51; lists drawn by the program itself have no boxes behind the selected line.
+- **e3k's Firefox 164 (32-bit)** opens its window on 2000 SP4; it is not usable yet.
+- **A full drive**: REXSETUP checks the room before a package is installed, says so when it runs out, and takes away what was half done.
+- **A DLL taken away beside a program** (by a cleaner or a virus scanner) is put back at the next start.
+- **Jobs and tokens**: "end with the last handle" works on Windows 2000, NT 3.1 and 98; limits that nobody would keep to are refused; the
+  SID of the logon session is answered before Vista. "One process at most" is kept to at any moment, for x64 programs too.
+- NT 3.1: type libraries can be written (CreateTypeLib); programs register themselves per user completely.
 - Texts of check boxes and radio buttons in other scripts than the system's (Russian on an English NT).
 - **For fun: the Explorer of Windows 2000 on NT 3.1**, as a folder window and as the shell with taskbar and Start menu (your own files,
   see MANUAL.md). At its first start it registers itself.
@@ -292,6 +301,13 @@ In short:
 
 ### Added
 
+- **The Explorer of Windows XP** on Windows NT 3.1 (first version; Microsoft's own files, not part of RetroExtender): folder windows, and as
+  the shell with desktop, Start button and Start menu. Faults: STATUS.TXT.
+- **Visual styles** before Windows XP: where the user has a style file (`*.MSSTYLES`, for example Luna of Windows XP), programs that ask
+  for the common controls 6 are drawn in it (Wine's UXTHEME.DLL, LGPL). It is the program's alone: the system's colours stay as they are.
+- **Set-ups that bring an x64 program** are told of a 64-bit Windows after a question (profile key X64; `REXCFG setup.exe /X64=yes|no|ask`). Seen
+  with the set-up of e3k's Firefox 164 x64 on 2000 SP4.
+- **Programs that cannot update themselves** (Chrome 0.2) say so once, with where to get a newer one.
 - **Direct2D 1.1**: devices and device contexts that draw into Direct3D 11 textures, geometries combined, outlined, widened and cut into
   triangles; Win2D (Microsoft.Graphics.Canvas) loads. Not there: effects, command lists, printing.
 - **Store programs**: SVG pictures, visual states that hold their values above bindings, dialogs of XAML islands; only what has changed

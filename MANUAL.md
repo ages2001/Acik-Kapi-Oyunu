@@ -336,6 +336,14 @@ copy from your Windows 2000: `EXPLORER.EXE`, and from `SYSTEM32`: `SHELL32.DLL`,
 Put an empty `EXPLORER.LOC` beside them and start `REXLDR C:\EX2K\EXPLORER.EXE C:\` once: this registers its parts (some minutes).
 Then step 4 with `C:\EX2K\EXPLORER.EXE`. Do not use a leaked or changed set of files; the original ones are what was tried.
 
+**The Explorer of Windows XP** (first version, tried on Windows NT 3.1) goes the same way, folder for example `C:\EXXP`. Files of
+Windows XP SP3: `EXPLORER.EXE`; from SYSTEM32 `SHELL32 SHLWAPI BROWSEUI BROWSELC SHDOCVW SHDOCLC MYDOCS NTSHRUI LINKINFO WEBVW WEBCHECK
+STOBJECT THEMEUI` (.DLL); as `COMCTL32.DLL` the one of version 6 (`WINDOWS\WinSxS\x86_Microsoft.Windows.Common-Controls_..._6.0.2600.5512...`);
+from RetroExtender's folder `ROSRT\ADVPACK.DLL`; an empty file `EXPLORER.LOC`. For its blue look also the folder
+`WINDOWS\Resources\Themes\Luna` as `C:\EXXP\Resources\Themes\Luna`: at its first start the Explorer takes that style for this user. Other
+programs that ask for the common controls 6 are then drawn in it too. To switch styles off: `ThemeActive` = `0` in
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ThemeManager`. What is still wrong stands in STATUS.TXT.
+
 ## 13. What to expect
 
 RetroExtender supplies the functions of newer Windows that a program asks for
