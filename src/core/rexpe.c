@@ -217,6 +217,8 @@ static int pe_open2(const char *path, PEV *v, char *err, int es, int lazy)
                 u32 po = v->sec[i].PointerToRawData, rs = v->sec[i].SizeOfRawData;
                 if (rs && po < (u32)n && po + rs > e) e = po + rs > (u32)n ? (u32)n : po + rs;
             }
+            if (v->nrva > 4 && v->dd[4].VirtualAddress >= e && v->dd[4].VirtualAddress - e < 0x1000 && v->dd[4].Size < 0x20000 && v->dd[4].VirtualAddress < (u32)n && v->dd[4].Size <= (u32)n - v->dd[4].VirtualAddress)
+                e = v->dd[4].VirtualAddress + v->dd[4].Size;     /* the signature with them: pe_grow may move all of it */
             v->mem = (long)e;
         }                                                        /* else an odd image: read it all */
         if (!mem_use(v, 0, (u32)v->mem)) { pe_close(v); return REXPE_ERR_MEM; }
@@ -253,7 +255,8 @@ static void move_sec(PEV *v, int i)
  * alignment.  In memory nothing changes: the header has a page of its own,
  * and it may fill it.  Not where data follows the last section - who put it
  * there may look for it at a fixed place - unless it is GCC's symbol table and
- * its names (BlastEm), which the header points to.  1: there is room (now). */
+ * its names (BlastEm), or the signature (DiskGenius 6: 12 sections, not a byte
+ * free), which the header points to.  1: there is room (now). */
 static int pe_grow(PEV *v)
 {
     u32 a = v->filealign ? v->filealign : 0x200, h = v->sizeofheaders, lo = 0xFFFFFFFFUL, end = 0; int i; DDIR *g;
@@ -268,6 +271,8 @@ static int pe_grow(PEV *v)
         u32 t = v->fh->PointerToSymbolTable + 18 * v->fh->NumberOfSymbols;
         if (t + 4 <= (u32)v->size && *(u32 *)(v->base + t) >= 4 && *(u32 *)(v->base + t) <= (u32)v->size - t) end = t + *(u32 *)(v->base + t);
     }
+    if (v->nrva > 4 && v->dd[4].Size && v->dd[4].VirtualAddress >= end && v->dd[4].VirtualAddress <= alignup(end, a) && v->dd[4].Size <= (u32)v->size && v->dd[4].VirtualAddress <= (u32)v->size - v->dd[4].Size)
+        end = v->dd[4].VirtualAddress + v->dd[4].Size;
     if (a > PE_ROOM || h + a > lo || h > (u32)v->size || v->lf || v->mem != v->size || (u32)v->size > alignup(end, a) || v->headers_end + sizeof(SECH) > h + a) return 0;
     g = v->nrva > 6 ? &v->dd[6] : NULL;                               /* the debug directory names places in the file */
     if (g && g->VirtualAddress && g->Size) {
