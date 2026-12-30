@@ -2,7 +2,29 @@ uxtheme.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
 * uxtheme.spec: RexThemeHooks, RexThemeColor, RexThemeMetrics (src/wine/uxtheme_late.c)
 * system.c, msstyles.c: a visual style is that of the program it was loaded into.  Wine gives its colours, fonts and sizes to the
   whole system and writes them into the user's settings; on the Windows this runs on the other programs know nothing of styles.
+* system.c: HitTestThemeBackground says whether a point is on the part (the Start button of Windows XP asks at every step of the mouse).
+* draw.c: a part without a background is transparent; DrawThemeParentBackground places the parent's picture by the window, not by
+  the rectangle asked for.
 
+--- a/draw.c	2026-12-30 07:40:52.053560629 +0300
++++ b/draw.c	2026-12-30 07:40:52.053722318 +0300
+@@ -125,6 +125,8 @@
+         MapWindowPoints(hwnd, hParent, (LPPOINT)&rt, 2);
+     }
+ 
++    rt.left = rt.top = 0;                         /* (where the window lies in its parent, not where the part asked for does) */
++    MapWindowPoints(hwnd, hParent, (LPPOINT)&rt, 1);
+     OffsetViewportOrgEx(hdc, -rt.left, -rt.top, &org);
+ 
+     SendMessageW(hParent, WM_ERASEBKGND, (WPARAM)hdc, 0);
+@@ -2247,6 +2249,7 @@
+ 
+     GetThemeEnumValue(hTheme, iPartId, iStateId, TMT_BGTYPE, &bgtype);
+ 
++    if (bgtype == BT_NONE) return TRUE;           /* (nothing is drawn: what lies behind is seen) */
+     if (bgtype != BT_IMAGEFILE) return FALSE;
+ 
+     if (FAILED(UXTHEME_LoadImage(hTheme, iPartId, iStateId, &rect, FALSE, &bmpSrc, &rcSrc,
 --- a/msstyles.c	2026-12-30 05:37:21.501062635 +0300
 +++ b/msstyles.c	2026-12-30 05:37:21.526428577 +0300
 @@ -45,6 +45,11 @@
@@ -58,7 +80,7 @@ uxtheme.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
  		    else if ((iPropertyId >= TMT_FIRSTFONT) 
  			&& (iPropertyId <= TMT_LASTFONT))
 --- a/system.c	2026-12-30 05:37:21.494332651 +0300
-+++ b/system.c	2026-12-30 05:37:21.526276107 +0300
++++ b/system.c	2026-12-30 07:40:52.055322775 +0300
 @@ -237,181 +237,8 @@
  
  #define NUM_SYS_COLORS     (COLOR_MENUBAR+1)
@@ -271,6 +293,35 @@ uxtheme.patch - changes of RetroExtender (Retro Driver Consortium; initial devel
      return hr;
  }
  
+@@ -788,10 +607,26 @@
+                                      const RECT *pRect, HRGN hrgn,
+                                      POINT ptTest, WORD *pwHitTestCode)
+ {
+-    FIXME("%d %d 0x%08lx: stub\n", iPartId, iStateId, dwOptions);
++    HRGN rgn = NULL; BOOL in;
++
++    TRACE("%d %d 0x%08lx\n", iPartId, iStateId, dwOptions);
+     if(!hTheme)
+         return E_HANDLE;
+-    return E_NOTIMPL;
++    if(!pRect || !pwHitTestCode)
++        return E_POINTER;
++    if(dwOptions)                                 /* (sizing edges and captions: not made) */
++        return E_NOTIMPL;
++    in = PtInRect(pRect, ptTest);
++    if(in && hrgn)
++        in = PtInRegion(hrgn, ptTest.x, ptTest.y);
++    else if(in && IsThemeBackgroundPartiallyTransparent(hTheme, iPartId, iStateId)
++            && SUCCEEDED(GetThemeBackgroundRegion(hTheme, hdc, iPartId, iStateId, pRect, &rgn)) && rgn)
++    {
++        in = PtInRegion(rgn, ptTest.x, ptTest.y);
++        DeleteObject(rgn);
++    }
++    *pwHitTestCode = in ? HTCLIENT : HTNOWHERE;
++    return S_OK;
+ }
+ 
+ /***********************************************************************
 --- a/uxtheme.spec	2026-12-30 05:37:21.489073626 +0300
 +++ b/uxtheme.spec	2026-12-30 05:37:21.526464823 +0300
 @@ -120,3 +120,6 @@

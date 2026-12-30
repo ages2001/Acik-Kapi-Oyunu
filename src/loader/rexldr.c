@@ -2930,6 +2930,20 @@ static int old_exe(const char *path)
     CloseHandle(h);
     return r;
 }
+/* a DLL a prepared program imports is neither beside it nor in the system's folders: taken away since (by a cleaner, a scanner) */
+static int lost_dll(const char *path, const char *dir)
+{
+    char *im = rexpe_import_dlls(path), *q, f[MAX_PATH], s[MAX_PATH], w[MAX_PATH]; int r = 0;
+    if (!GetSystemDirectoryA(s, MAX_PATH) || !GetWindowsDirectoryA(w, MAX_PATH)) { free(im); return 0; }
+    for (q = im; q && *q && !r; q += lstrlenA(q) + 1) {
+        if (GetModuleHandleA(q) || in_pdir(dir, q)) continue;
+        rex_path_join(dir, q, f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        rex_path_join(s, q, f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        rex_path_join(w, q, f, MAX_PATH); if (GetFileAttributesA(f) != 0xFFFFFFFFUL) continue;
+        ldr_trace("REXLDR: a DLL beside the program is gone, once more", q, 0, 0); r = 1;
+    }
+    free(im); return r;
+}
 static int prep_locked(const char *instdir, const char *arg)
 {
     char path[MAX_PATH], dir[MAX_PATH], base[MAX_PATH], bdir[MAX_PATH], backup[MAX_PATH], tmp[MAX_PATH], thin[MAX_PATH];
@@ -3029,7 +3043,7 @@ static int prep_locked(const char *instdir, const char *arg)
         if (is9x) deploy(instdir, dir, "REXUNI.DLL");
         /* (copies of an older REX are renewed.  A prepared program that was copied to another folder, without _REX and the DLLs, gets them
          * anew: measured on NT 3.1, "ole32.dll could not be found") */
-        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, GetFileAttributesA(backup) == 0xFFFFFFFF ? path : NULL);
+        if (rex_stricmp(dir, instdir)) deploy_rosrt(instdir, dir, tier, is9x, GetFileAttributesA(backup) == 0xFFFFFFFF ? path : lost_dll(path, dir) ? backup : NULL);
         if (g_full) {                            /* its runtime is missing and does not fit: such a program says "REXSHIM.DLL could not be found" */
             if (GetFileAttributesA(backup) != 0xFFFFFFFFUL) rm_add(RM_PUT, path, backup, 0);
             return 2;
