@@ -143,10 +143,7 @@ REXAPI PVOID WINAPI rex_DecodePointer(PVOID p)
 /* ======================================================================== */
 /*  System information / timing                                             */
 /* ======================================================================== */
-REXAPI void WINAPI rex_GetNativeSystemInfo(LPSYSTEM_INFO si)
-{
-    GetSystemInfo(si);                  /* faithful enough for 32-bit hosts  */
-}
+/* GetNativeSystemInfo: shimapi530.c */
 
 static LONGLONG g_tick_hi = 0;
 static DWORD    g_tick_last = 0;

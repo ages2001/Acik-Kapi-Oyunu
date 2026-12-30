@@ -43,7 +43,7 @@ static void driver_load(HWND dlg)
     char exe[MAX_PATH]; int i, r;
     if (!drvr_host()) {                                          /* no such line on other systems: what is below it moves up */
         static const int below[] = { IDC_PATH, IDOK, IDCANCEL }; RECT a, b; int d;
-        GetWindowRect(GetDlgItem(dlg, IDC_DRIVER), &a); GetWindowRect(GetDlgItem(dlg, IDC_NETWORK), &b); d = a.top - b.top;
+        GetWindowRect(GetDlgItem(dlg, IDC_DRIVER), &a); GetWindowRect(GetDlgItem(dlg, IDC_X64), &b); d = a.top - b.top;
         ShowWindow(GetDlgItem(dlg, IDC_DRIVER), SW_HIDE); ShowWindow(GetDlgItem(dlg, IDC_DRVNOTE), SW_HIDE);
         for (i = 0; i < 3; i++) {
             HWND h = GetDlgItem(dlg, below[i]); POINT p; GetWindowRect(h, &a); p.x = a.left; p.y = a.top - d; ScreenToClient(dlg, &p);
@@ -143,6 +143,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
                 rex_strlcpy(g_profile, tmp, MAX_PATH);
             }
             return rex_compat_setmode(g_profile, mode);
+        }
+    }
+    {   /* ... /X64=yes|no|ask: what a set-up is told that asks for a 64-bit Windows (shimapi530.c) */
+        char *m = g_profile, a[8]; int i = 0;
+        for (; *m; m++) if (m[0] == '/' && !_strnicmp(m, "/X64=", 5)) break;
+        if (*m) {
+            char *c = m; for (m += 5; *m && *m != ' ' && i < 7; m++) a[i++] = *m; a[i] = 0; *c = 0; while (c > g_profile && c[-1] == ' ') *--c = 0;
+            if (!g_profile[0] || (lstrcmpiA(a, "yes") && lstrcmpiA(a, "no") && lstrcmpiA(a, "ask"))) return 1;
+            if (!rex_ends_with(g_profile, REX_PROFILE_EXT)) { char tmp[MAX_PATH]; rex_replace_ext(g_profile, REX_PROFILE_EXT, tmp, MAX_PATH); rex_strlcpy(g_profile, tmp, MAX_PATH); }
+            return WritePrivateProfileStringA(REX_PROFILE_SECTION, "X64", a, g_profile) ? 0 : 2;
         }
     }
     {   /* ... /DRIVER=yes|no|ask */

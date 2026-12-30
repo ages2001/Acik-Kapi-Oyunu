@@ -9,7 +9,7 @@
  *   kernel32  interlocked SLists, activation contexts, vectored exception
  *             handler registration, RtlCaptureContext/StackBackTrace,
  *             TzSpecificLocalTimeToSystemTime, HeapQueryInformation,
- *             SetDllDirectory, IsWow64Process, GetProcessHandleCount,
+ *             SetDllDirectory, GetProcessHandleCount,
  *             geo-location queries, AttachConsole
  *   advapi32  CreateWellKnownSid, SystemFunction036 (RtlGenRandom)
  *   user32    PrintWindow, GetWindowRgnBox, the raw-input family
@@ -251,23 +251,7 @@ REXAPI BOOL WINAPI rex_GetProcessHandleCount(HANDLE h, PDWORD count)
     return FALSE;
 }
 
-REXAPI BOOL WINAPI rex_IsWow64Process(HANDLE h, PBOOL wow)
-{ (void)h; if (wow) *wow = FALSE; return TRUE; }   /* no WOW64 below XP x64 */
-/* (Windows 10 1709) the same answer: no emulation, the machine an x86 one.
- * NSIS's RunningX64 asks this first; a stub's FALSE with the machine left
- * at 0 made Notepad++'s installer take NT 3.1 for 64-bit Windows (it ran
- * "C:\WINNT31\SysWOW64\regsvr32.exe") */
-REXAPI BOOL WINAPI rex_IsWow64Process2(HANDLE h, USHORT *proc, USHORT *native)
-{
-    (void)h;
-    if (proc) *proc = 0;                             /* IMAGE_FILE_MACHINE_UNKNOWN: not a WOW64 process */
-#ifdef _WIN64
-    if (native) *native = 0x8664;
-#else
-    if (native) *native = 0x014C;                    /* IMAGE_FILE_MACHINE_I386 */
-#endif
-    return TRUE;
-}
+/* IsWow64Process, IsWow64Process2: shimapi530.c */
 
 REXAPI BOOL WINAPI rex_HeapQueryInformation(HANDLE h, int cls, PVOID info, SIZE_T len, PSIZE_T ret)
 {

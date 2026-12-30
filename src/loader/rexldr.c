@@ -2215,6 +2215,15 @@ static void old_mode(const char *instdir, const char *exe, const char *prof)
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", md, prof); WritePrivateProfileStringA(REX_PROFILE_SECTION, "Format", "2", prof);
     ldr_trace("REXLDR: 'none' in this profile was a fault of an older RetroExtender, made right", prof, 0, 0); ldr_trace("  the Windows it is told of now", md, 0, 0);
 }
+/* no profile, or one with nothing but the answer to a single question in it (REXCFG set-up.exe /X64=yes before the first start) */
+static int no_profile(const char *prof)
+{
+    static const char *const K[] = { "CompatMode", "AutoRedirect", "ForceCore", "SpoofVersion", "SpoofVersionOff", "Flags", "Format" }; char v[16]; int i;
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) return 1;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "X64", "", v, sizeof v, prof); if (!v[0]) return 0;
+    for (i = 0; i < 7; i++) { GetPrivateProfileStringA(REX_PROFILE_SECTION, K[i], "", v, sizeof v, prof); if (v[0]) return 0; }
+    return 1;
+}
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024]; int known;
@@ -2253,6 +2262,7 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
         char nw[16]; known_get(app, "Network", nw, sizeof nw);
         if (!nw[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", nw, sizeof nw, par);
         if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Network", nw, prof);
+        if (par[0]) { GetPrivateProfileStringA(REX_PROFILE_SECTION, "X64", "", nw, sizeof nw, par); if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "X64", nw, prof); }      /* a 64-bit Windows? what the set-up was told (shimapi530.c) */
     }
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
     if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
@@ -2911,7 +2921,7 @@ static int prep_locked(const char *instdir, const char *arg)
         mc = prep_mscoree(instdir, dir, tier, is9x);
         ldr_trace("REXLDR .NET program", path, (DWORD)ch, (DWORD)mc);
         rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
-        if (GetFileAttributesA(prof) == 0xFFFFFFFF) make_profile(instdir, path, prof, tier);
+        if (no_profile(prof)) make_profile(instdir, path, prof, tier);
         return ch ? 0 : 1;
     }
     if (!rexpe_is_dll(path)) { rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH); if (GetFileAttributesA(prof) != 0xFFFFFFFF) old_mode(instdir, path, prof); }
@@ -4651,7 +4661,7 @@ shell_ready:
 
     /* profile <target>.RXP */
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
-    if (GetFileAttributesA(profile) == 0xFFFFFFFF) {
+    if (no_profile(profile)) {
         /* a program started through REXLDR with no profile of its own gets
          * one: its description's settings if RetroExtender knows the
          * program, else the defaults (make_profile).  The programs this one

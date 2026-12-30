@@ -701,12 +701,14 @@ REXAPI BOOL WINAPI rex_GetDefaultPrinterW(LPWSTR buf, LPDWORD pcch)
 DWORD WINAPI rex_NetGetJoinInformation(LPCWSTR server, LPWSTR *name, int *status);          /* shimapi171.c */
 DWORD WINAPI rex_NetApiBufferFree(LPVOID p);
 BOOL WINAPI rex_GetVersionExW(LPOSVERSIONINFOW v);
+int rexsh_says64(void);                                  /* shimapi530.c */
 REXAPI BOOL WINAPI rex_IsOS(DWORD q)
 {
     typedef BOOL (WINAPI *P)(DWORD); typedef DWORD (WINAPI *PF)(void *);
     struct { OSVERSIONINFOW v; WORD spmaj, spmin, suite; BYTE type, res; } o; DWORD v = GetVersion(), ver; int nt, server, home, own = is_nt14() && LOBYTE(LOWORD(v)) >= 5;
     P h = own ? (P)host14("SHLWAPI.DLL", "IsOS") : NULL;
     if (own && !h) { HMODULE m = GetModuleHandleA("SHLWAPI.DLL"); h = m ? (P)GetProcAddress(m, (LPCSTR)437) : NULL; }
+    if (q == 30) return (h && h(q)) || rexsh_says64();      /* OS_WOW6432: NSIS asks this, and without it writes nothing into the 64-bit view of the registry (shimapi530.c) */
     if (h) return h(q);
     memset(&o, 0, sizeof o); o.v.dwOSVersionInfoSize = sizeof o;
     if (!rex_GetVersionExW((LPOSVERSIONINFOW)&o)) { memset(&o, 0, sizeof o); o.v.dwOSVersionInfoSize = sizeof o.v; rex_GetVersionExW(&o.v); }
@@ -742,7 +744,7 @@ REXAPI BOOL WINAPI rex_IsOS(DWORD q)
         return st == 3;
     }
     }
-    return FALSE;                                          /* sessions, tablets, WOW64: there are none here */
+    return FALSE;                                          /* sessions, tablets: there are none here */
 }
 
 /* Windows Installer: none on these systems */
