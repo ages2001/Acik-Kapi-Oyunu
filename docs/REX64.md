@@ -132,6 +132,8 @@ heap and memory before, beside and after x64 programs.
 | 2000 SP4 | ACPI | 1 | direct | Firefox 153.10 and 164.0a1 x64 (e3k's builds for Windows XP), sandbox on: www.example.com over HTTPS |
 | XP SP3, PAE kernel | ACPI multiprocessor (APIC) | 1 | direct | Firefox 164.0a1 x64 (e3k), sandbox on: www.example.com over HTTPS (512 MB is little: 730 MB committed) |
 | NT 3.1 | Standard PC (8259) | 1 | direct | Firefox 164.0a1 x64 (e3k), several processes, its sandbox switched off (this kernel has no restricted tokens; with it on only the window comes): a local page with script and canvas; about 690 MB of RAM and paging files needed; four files of the package left out for room |
+| NT 3.51 | MPS (HALMPS) | 1 | direct | all probes of "Sandbox"; NT64 143 of 143 |
+| 95 (4.00.950) | - | 1 | REX64.VXD (REX64_VXD=1) and interpreter | HELLO64 with both, TEST64; NT64 126 of 139 (13 functions this Windows has not); MITT as on 98 |
 | NT 3.1 | Standard PC (8259) | 1 | direct | NT64 90 of 90; VLC 3.0.24 x64: a film of two minutes to its end, through DirectDraw and through Direct3D 9; HWMonitor 1.68; DRV64 40 of 40 |
 
 1. With eight busy threads new programs starve on NT 3.1 with 2 processors - without REX64 too.
@@ -317,34 +319,36 @@ entries gone. Not seen: Windows Installer packages for x64 (`Template` x64), Inn
 ## Sandbox
 What a browser (or any program) sets up to lock its own processes in. A call says yes only where the thing is enforced; everything else is
 refused, and the trace names it. Each line was tested with a program that asks for the protection and then tries what is forbidden
-(src/rex64/test: mitt64, ilt64, sbxt64, uit64); "seen" columns only, nothing is taken from one system for another.
+(src/rex64/test: mitt64, ilt64, sbxt64, uit64, job64); "seen" columns only, nothing is taken from one system for another.
+
+NT 4.0 and ME: not tested, no machine for it here.
 
 **K**: Windows' kernel or the page tables of REX64.SYS enforce it. **R**: REX64 enforces it in the process of the x64 program. **-**: refused.
 
-| | NT 3.1 | 2000 (without a service pack, and SP4) | XP SP3 | 98 |
-|---|---|---|---|---|
-| Restricted token, groups without use, restricting SIDs | - | K | K | - |
-| Privileges taken away for good | - | K + R (2000 only switches them off, REX64 keeps them off) | K | - |
-| Window station and desktop of its own | - | K | K | - |
-| Job: at most one process | R | K | K | not tested |
-| Job: ends with its last handle, or with the program that has it | R | R | K | - |
-| Job: time, memory, more than one process | - | K | K | - |
-| Job: clipboard, system parameters, display, desktops, shutdown | R | R | R | - |
-| Job: windows and atoms of others | R | K (then with all limits of the line above) | K (the same) | - |
-| Integrity levels: no writing upwards (files, registry, objects, processes, windows) | R | R, the token below it K | R, the token below it K | - |
-| Data does not run (DEP) | K, interpreter R | K, interpreter R | K, interpreter R | - |
-| Images and memory at changing addresses (ASLR) | R | R | R | R |
-| No code at run time | R | R | R | R |
-| Handles are checked | R | R | R | R |
-| No user interface (USER32, GDI32) | R | R | R | R |
-| No FSCTL | R | R | R | R |
-| Only DLLs of the system ("signatures") | R | R | R | - |
-| No extension points (hooks, input methods, network providers of others) | R | R | R | - |
-| Only fonts of Windows | R | R | R | R |
-| Images: not from other computers, not from low integrity, SYSTEM64 first | R | R | R | R |
-| No child processes | R | R | R | R |
-| A damaged heap ends the program | R | R | R | R |
-| Control flow guard, shadow stacks (CET), side channels, high entropy, system call filter, payload restrictions | - | - | - | - |
+| | NT 3.1 | NT 3.51 | 2000 (without a service pack, and SP4) | XP SP3 | 95, 98 |
+|---|---|---|---|---|---|
+| Restricted token, groups without use, restricting SIDs | - | - | K | K | - |
+| Privileges taken away for good | - | - | K + R (2000 only switches them off, REX64 keeps them off) | K | - |
+| Window station and desktop of its own | - | K | K | K | - |
+| Job: at most one process | R | R | K | K | R (98) |
+| Job: ends with its last handle, or with the program that has it | R | not tested (waits do not end on that test machine, without REX too) | R | K | R (98) |
+| Job: time, memory, more than one process | - | - | K | K | - |
+| Job: clipboard, system parameters, display, desktops, shutdown | R | R | R | R | - |
+| Job: windows and atoms of others | R | R | K (then with all limits of the line above) | K (the same) | - |
+| Integrity levels: no writing upwards (files, registry, objects, processes, windows) | R | R | R, the token below it K | R, the token below it K | - |
+| Data does not run (DEP) | K, interpreter R | K | K, interpreter R | K, interpreter R | - |
+| Images and memory at changing addresses (ASLR) | R | R | R | R | R |
+| No code at run time | R | R | R | R | R |
+| Handles are checked | R | R | R | R | R |
+| No user interface (USER32, GDI32) | R | R | R | R | R |
+| No FSCTL | R | R | R | R | R |
+| Only DLLs of the system ("signatures") | R | R | R | R | - |
+| No extension points (hooks, input methods, network providers of others) | R | R | R | R | - |
+| Only fonts of Windows | R | R | R | R | R |
+| Images: not from other computers, not from low integrity, SYSTEM64 first | R | R | R | R | R |
+| No child processes | R | R | R | R | R |
+| A damaged heap ends the program | R | R | R | R | R |
+| Control flow guard, shadow stacks (CET), side channels, high entropy, system call filter, payload restrictions | - | - | - | - | - |
 
 NT 3.5, 3.51, 4.0, 95 and ME: not tested. A processor without NX: no DEP.
 

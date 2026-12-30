@@ -309,14 +309,14 @@ REXAPI BOOL WINAPI rex_CreateWellKnownSid(int type, PSID domain, PSID sid, DWORD
     if (h) { if (h(type, domain, sid, cb)) return TRUE; if (GetLastError() != ERROR_INVALID_PARAMETER) return FALSE; }
     for (i = 0; i < (int)(sizeof g_wks / sizeof g_wks[0]); i++) {
         if (g_wks[i].type == type) {
-            SID_IDENTIFIER_AUTHORITY a = {{0, 0, 0, 0, 0, 0}};
-            DWORD need = GetSidLengthRequired(g_wks[i].n);
+            DWORD need = 8 + 4 * (DWORD)g_wks[i].n;
             int k;
             if (!cb) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
             if (!sid || *cb < need) { *cb = need; SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
-            a.Value[5] = g_wks[i].auth;
-            InitializeSid(sid, &a, g_wks[i].n);
-            for (k = 0; k < g_wks[i].n; k++) *GetSidSubAuthority(sid, k) = g_wks[i].sub[k];
+            {   /* by hand: Windows 95 to Me have the functions for it in name only */
+                BYTE *b = (BYTE *)sid; b[0] = 1; b[1] = g_wks[i].n; for (k = 0; k < 6; k++) b[2 + k] = 0; b[7] = g_wks[i].auth;
+                for (k = 0; k < g_wks[i].n; k++) ((DWORD *)b)[2 + k] = g_wks[i].sub[k];
+            }
             *cb = need;
             return TRUE;
         }
