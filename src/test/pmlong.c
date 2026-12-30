@@ -30,7 +30,12 @@ static HRESULT make(const WCHAR *f)
     h = ((QI)VT(l, 0))(l, &pi, &p); if (!h) { h = ((SAVE)VT(p, 6))(p, f, TRUE); ((REL)VT(p, 2))(p); }
     ((REL)VT(l, 2))(l); return h;
 }
-static int count(void) { PMDDE d; int n = -9; if (pmdde_open(&d)) { n = pmdde_items(&d, "REX TEST LONG"); pmdde_close(&d); } return n; }
+static int g_other;
+static int count(void) {   /* as Program Manager says; the registry must know as many or, after deletions, more */
+    PMDDE d; int n = -9, r;
+    if (pmdde_open(&d)) { r = pmreg_items(&d, "REX TEST LONG"); n = pmdde_items(&d, "REX TEST LONG"); if (r < n) { g_other++; printf("registry %d, Program Manager %d\n", r, n); } pmdde_close(&d); }
+    return n;
+}
 int main(int argc, char **argv)
 {
     typedef HRESULT (WINAPI *GF)(HWND, int, HANDLE, DWORD, LPWSTR); FILE *f = argc > 1 ? fopen(argv[1], "w") : stdout; HMODULE sh = LoadLibraryA("SHELL32.DLL"); GF gf = (GF)GetProcAddress(sh, "SHGetFolderPathW");
@@ -47,6 +52,6 @@ int main(int argc, char **argv)
     fprintf(f, "all made again: items %d\n", count());
     for (i = 0; i < 7; i++) { DeleteFileW(n[i]); k = count(); fprintf(f, "name of %2d: deleted, items %d %s\n", len[i], k, k == 6 - i ? "right" : "WRONG"); if (k != 6 - i) bad++; }
     RemoveDirectoryW(d); k = count(); fprintf(f, "folder deleted: items %d %s\n", k, k == -1 ? "right (no group)" : "WRONG"); if (k != -1) bad++;
-    fprintf(f, "%d wrong\n", bad); if (f != stdout) fclose(f); CoUninitialize();
+    fprintf(f, "%d wrong; %d times the registry knew fewer\n", bad, g_other); if (f != stdout) fclose(f); CoUninitialize();
     return bad;
 }
