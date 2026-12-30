@@ -374,6 +374,18 @@ static void count_tree(const char *dir)
  * update of RetroExtender could not write over it).  A file that cannot be
  * written because a program has it open is named, not left as it was. */
 static int g_cancel;
+/* The drive became full while files were prepared or the runtime was put beside them: such a program would say "a DLL could not be
+ * found" later, so Setup does not call that installed.  How many files, and the first of them. */
+static int g_lack; static char g_lackf[MAX_PATH];
+static void lacks(const char *f) { if (!g_lack++) rex_strlcpy(g_lackf, f, MAX_PATH); logline("NOROOM", f); }
+static int disk_full(DWORD e) { return e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL; }
+static int room_for(const char *f, DWORD bytes)
+{
+    char r[4]; DWORD a, b, c, d;
+    if (f[1] != ':') return 1;
+    r[0] = f[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
+    return !GetDiskFreeSpaceA(r, &a, &b, &c, &d) || (double)a * b * c > (double)bytes + 262144.0;
+}
 static void copy_file(const char *s, const char *d)
 {
     DWORD a, e; char q[2 * MAX_PATH + 200];
@@ -383,10 +395,11 @@ static void copy_file(const char *s, const char *d)
         if (CopyFileA(s, d, FALSE)) break;
         e = GetLastError();
         logline("COPYFAIL", d);
-        if (g_silent) return;
+        if (disk_full(e)) DeleteFileA(d);                             /* (half a file) */
+        if (g_silent) { if (disk_full(e)) { lacks(d); g_cancel = 1; } return; }
         wsprintfA(q, e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED || e == ERROR_USER_MAPPED_FILE ?
                      "%s\nis in use and cannot be replaced.\n\nClose the programs that run with RetroExtender, then choose Retry." :
-                     e == ERROR_DISK_FULL || e == ERROR_HANDLE_DISK_FULL ? "%s\ncould not be written: the drive is full.\n\nMake room on it, then choose Retry." :
+                     disk_full(e) ? "%s\ncould not be written: the drive is full.\n\nMake room there, then choose Retry." :
                      "%s\ncould not be written (error %lu).", d, (unsigned long)e);
         rexg_end();
         if (MessageBoxA(wiz.w, q, REX_NAME " - Setup", MB_RETRYCANCEL | MB_ICONEXCLAMATION) != IDRETRY) { g_cancel = 1; return; }
@@ -870,7 +883,7 @@ static void apply_rosrt(const char *instdir)
             char al[16], line[64];
             alias_name(k, al);
             rex_path_join(instdir, al, dst, MAX_PATH);
-            if (!CopyFileA(src, dst, FALSE)) continue;
+            if (!CopyFileA(src, dst, FALSE)) { if (disk_full(GetLastError())) { DeleteFileA(dst); lacks(dst); } continue; }
             rex_strlcpy(g_alias[g_nalias][0], k, 16);
             rex_strlcpy(g_alias[g_nalias][1], al, 16); g_nalias++;
             wsprintfA(line, "%s as %s", k, al);
@@ -878,6 +891,7 @@ static void apply_rosrt(const char *instdir)
             continue;
         }
         if (CopyFileA(src, dst, FALSE)) { logline("FILE", dst); logline("ROSRT", k); }
+        else if (disk_full(GetLastError())) { DeleteFileA(dst); lacks(dst); }
     }
 }
 
@@ -1042,6 +1056,11 @@ static int named_in(const char *list, const char *dll)
  * (REXSHIM, host-checked) plus the *W layer on 9x (REXUNI; the 9x stubs do
  * export the names, so no host filter), repoint whole DLLs the host does not
  * have, and lower an EXE's subsystem version to what this loader accepts. */
+static DWORD size_of(const char *f)                       /* a file's size and what preparing adds */
+{
+    WIN32_FIND_DATAA d; HANDLE h = FindFirstFileA(f, &d); if (h == INVALID_HANDLE_VALUE) return 0;
+    FindClose(h); return d.nFileSizeLow + d.nFileSizeLow / 32 + 65536UL;
+}
 static void patch_image(const char *file)
 {
     char tmp[MAX_PATH], e[160];
@@ -1142,10 +1161,11 @@ static void patch_image(const char *file)
     }
 #endif
     if (ng > 0 || nr > 0 || np > 0) {
+        int prc = REXPE_ERR_WRITE;
         rex_replace_ext(file, ".$$$", tmp, MAX_PATH);
-        if (rexpe_patch_ex2(file, tmp, grp, ng, (const char *const (*)[2])ren, nr,
+        if (room_for(tmp, size_of(file)) && (prc = rexpe_patch_ex2(file, tmp, grp, ng, (const char *const (*)[2])ren, nr,
                             (const char *const (*)[2])pre, np,
-                            &nred, &nrn, e, sizeof e) == REXPE_OK) {
+                            &nred, &nrn, e, sizeof e)) == REXPE_OK) {
             SetFileAttributesA(file, FILE_ATTRIBUTE_NORMAL);
             DeleteFileA(file); if (!MoveFileA(tmp, file)) DeleteFileA(tmp);
             g_npatched++;
@@ -1154,7 +1174,7 @@ static void patch_image(const char *file)
                 if (GetVersion() & 0x80000000UL) rexpe_tls_hide(file);          /* Windows 95 loads no DLL with a TLS directory later */
                 logline("TLSENTRY", base_name(file));
             }
-        } else DeleteFileA(tmp);        /* NOTFOUND or error: leave as is  */
+        } else { DeleteFileA(tmp); if (prc == REXPE_ERR_WRITE) lacks(file); }        /* NOTFOUND or error: leave as is  */
     }
     {   int rc, ma, mi, f = rexf_fit(file, &rc, &ma, &mi, &ch);          /* what this Windows needs in every file */
         if (f & REXFIT_RESID) logline("RESID", file);
@@ -1593,11 +1613,12 @@ again:
         if (wiz.w) wiz_progress("Installing", buf);
     }
     else if (!patchone[0]) {     /* without pages: the same drive as with them, and an end before the first file when there is no room */
-        unsigned long need; char r[4];
+        unsigned long need, there; char r[4];
+        g_work = 0; g_npe = 0; count_tree(instdir); there = (unsigned long)g_work;        /* (written over, or the package lies there already) */
         g_work = 0; g_npe = 0; count_tree(srcdir); need = (unsigned long)g_work; need += need / 3 + 2048;
         if (usual) room_elsewhere(instdir, need, longnames);
         r[0] = instdir[0]; r[1] = ':'; r[2] = '\\'; r[3] = 0;
-        if (instdir[1] == ':' && GetFileAttributesA(instdir) == 0xFFFFFFFF && free_kb(r) && free_kb(r) < need) {
+        if (instdir[1] == ':' && free_kb(r) && free_kb(r) + there < need) {
             wsprintfA(buf, "%.80s needs %lu MB on drive %c:, and there are %lu MB.\n\nMake room there, or name another folder: REXSETUP REXPKG.INI d:\\folder", name, need / 1024 + 1, instdir[0], free_kb(r) / 1024);
             err(buf); rex_ini_free(pkg); return 7;
         }
@@ -1825,6 +1846,11 @@ bind:
             }
             rebase_tree(instdir, skip);
         }
+    }
+
+    if (g_lack) {
+        wsprintfA(buf, "Drive %c: is full. %d files could not be prepared, the first is\n%s\n\n%.80s would not work like that and is not completely installed. Make room there, then start this Setup again.", g_lackf[0], g_lack, g_lackf, name);
+        close_log(logpath); err(buf); rex_ini_free(pkg); return 7;
     }
 
     /* write the profile <appbase>.RXP */

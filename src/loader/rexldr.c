@@ -1860,7 +1860,11 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
         rex_path_join(apps, fd.cFileName, d, MAX_PATH);
         rex_path_join(d, "REXPKG.INI", ini, MAX_PATH);
         if (ini_str("Package", "Match", "", app, sizeof app, ini) && app[0]) {
-            if (match_file(dir, app)) { rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1; }     /* it says exactly what it is */
+            if (match_file(dir, app)) {                      /* it says exactly what it is; ExactMajor=1: and the program is of that main version (Version=) */
+                char x[8]; ini_str("Package", "ExactMajor", "", x, sizeof x, ini); ini_str("Package", "Version", "0", ver, sizeof ver, ini);
+                if (x[0] == '1' && exe && file_major(exe) != atoi(ver)) continue;
+                rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1;
+            }
             continue;
         }
         if (!ini_str("Package", "AppExe", "", app, sizeof app, ini) || !app[0]) continue;
@@ -2241,6 +2245,10 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof); WritePrivateProfileStringA(REX_PROFILE_SECTION, "Format", "2", prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
+    if (app[0]) {                       /* what its description has to say to the user (rexnote.h) */
+        char ip[MAX_PATH], n1[8]; rex_path_join(app, "REXPKG.INI", ip, MAX_PATH);
+        if (ini_str("Package", "Note1", "", n1, sizeof n1, ip) && n1[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Note", rex_basename(app), prof);
+    }
     {   /* whose Internet functions: rex, system, or nothing (by the program's age, shimapi385.c); a description says, else the starting program's profile */
         char nw[16]; known_get(app, "Network", nw, sizeof nw);
         if (!nw[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", nw, sizeof nw, par);
@@ -2284,6 +2292,7 @@ static int replace_file(const char *tmp, const char *path)
     return MoveFileA(tmp, path);
 }
 static int prep_inplace(const char *instdir, const char *arg);
+#include "rexnote.h"
 int rexsys_prep(const char *instdir, const char *path);              /* rexsys.c: REXLDR /PREPSYS */
 int rexwatch(DWORD pid, const char *name);                           /* rexwatch.c: REXLDR /SVCWATCH */
 void rexldr_wait(HANDLE h);
@@ -3187,18 +3196,25 @@ static void say_room(const char *path, char drive, DWORD need)
     rexg_end(); MessageBoxA(NULL, m, REX_NAME, MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
 #endif
 }
+static int g_beside;                                       /* 1: REXLDR looks after its own parts, nobody waits for them */
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r; static int deep; DWORD need = 0; char drive = 0;
     if (m) WaitForSingleObject(m, 600000);
     deep++; r = prep_locked(instdir, arg); deep--;
     if (!deep) {
-        if (g_full) { r = 2; g_nofit = 1; need = rm_back(&drive); }
+        if (g_full) {
+            r = 2; need = rm_back(&drive);
+            /* what is renewed beside a start (COM servers, the installer service) is no matter of the program, which goes on (NT 4.0: a
+             * box about MSIEXEC.EXE, for a program on another drive).  A part that the program asks for is (REXNET.DLL, /PREP) */
+            if (g_beside) { ldr_trace("REXLDR: drive full, renewed another time", arg, need, 0); need = 0; }
+            else g_nofit = 1;
+        }
         else while (g_rm) { rm_ent *e = g_rm; g_rm = e->next; free(e); }
     }
     if (!r) goes_with_it(arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
-    if (need) say_room(arg, drive, need); else if (r == 2 && !deep) say_full(arg);
+    if (need) say_room(arg, drive, need); else if (r == 2 && !deep && !g_beside) say_full(arg);
     return r;
 }
 
@@ -4382,6 +4398,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         while (*p == ' ' || *p == '\t') p++;
         if (rexl_strnicmp(p, "/CPL", 4) == 0 && (!p[4] || p[4] == ' ')) { cpl_standins(instdir, self); ExitProcess(0); }
     }
+    {   /* REXLDR /NOTE <id>: see rexnote.h */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/NOTE ", 6) == 0) {
+            char f[16]; int n = 0;
+            for (p += 6; *p == ' '; p++) ;
+            while (*p && *p != ' ' && n < 15) f[n++] = *p++;
+            f[n] = 0; ExitProcess((UINT)note_box(instdir, f));
+        }
+    }
     {   /* REXLDR /RT <name.dll>: called by REXCORE, see runtime_dll() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -4726,7 +4752,7 @@ launch:
             SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
         }
     }
-    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
+    if (!nested) { g_beside = 1; com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); g_beside = 0; }
     if (!nested) explorer_set(self, instdir, target, targdir);
     rexg_end();
     if (!nested) {
@@ -4775,6 +4801,7 @@ launch:
          * ended, and looks at its exit code */
         if (inh || console_exe(twin)) nested = 1;
     }
+    if (!nested) note_start_box(self, profile);
     bring_front(&pi);
     CloseHandle(pi.hThread);
     {
