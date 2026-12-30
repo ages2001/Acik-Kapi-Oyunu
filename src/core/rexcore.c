@@ -7608,10 +7608,31 @@ static void com_init(void)
     }
     init = 1;
 }
+/* OLE32 loads the DLL of a class itself, past REXCORE: one that is not prepared came with Windows' own box (GrooveMonitor.exe of
+ * Office 2007 on Windows NT 4.0 SP6a: "GetSystemWindowsDirectoryW could not be located in KERNEL32.dll", of the program's
+ * GrooveShellExtensions.dll).  So an installed program's DLL is loaded the way every other one is; OLE32 finds it there. */
+static HMODULE com_ready(const GUID *c, DWORD ctx)
+{
+    char key[80], v[MAX_PATH + 2], p[MAX_PATH]; HKEY k; DWORD n = sizeof v - 1, ty = 0, e = GetLastError(); LONG r; char *q = v, *x; HMODULE m = NULL;
+    if (!c || !(ctx & 1)) return NULL;
+    wsprintfA(key, "CLSID\\{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}\\InprocServer32", (DWORD)c->Data1, c->Data2, c->Data3, c->Data4[0], c->Data4[1], c->Data4[2], c->Data4[3], c->Data4[4], c->Data4[5], c->Data4[6], c->Data4[7]);
+    if (rexl_class_key(key, KEY_READ, &k) == ERROR_SUCCESS) {
+        r = RegQueryValueExA(k, NULL, NULL, &ty, (BYTE *)v, &n); RegCloseKey(k);
+        if (r == ERROR_SUCCESS && (ty == REG_SZ || ty == REG_EXPAND_SZ)) {
+            v[n < sizeof v ? n : sizeof v - 1] = 0;
+            if (*q == '"') { for (x = ++q; *x && *x != '"'; x++) ; *x = 0; }
+            n = ExpandEnvironmentStringsA(q, p, MAX_PATH);
+            if (n && n <= MAX_PATH && p[0] && p[1] == ':' && !rexl_windows_file(p) && !(GetModuleHandleA)(p) && GetFileAttributesA(p) != 0xFFFFFFFFUL)
+                m = rexc_LoadLibraryExA(p, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+        }
+    }
+    SetLastError(e);
+    return m;
+}
 HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, const GUID *iid, void **out)
 {
-    HRESULT hr;
-    com_init();
+    HRESULT hr; HMODULE srv;
+    com_init(); srv = com_ready(clsid, ctx);
     if ((GetVersion() & 0x80000000UL) && g_cciown && !outer && out && clsid && clsid->Data1 == 0x00021401UL && clsid->Data4[0] == 0xC0) {
         /* CLSID_ShellLink on Windows 9x: the shell's object has no
          * IShellLinkW; REXSHIM's works through it (shimapi51.c) */
@@ -7623,6 +7644,7 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
     /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
      * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
     if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
+    if (srv) (FreeLibrary)(srv);
     if (hr >= 0 && out && g_linkw) g_linkw(clsid, *out);                           /* a shell link: its target is prepared when it is saved */
     if (hr < 0 && g_cciown && out) {
         HRESULT h2 = (HRESULT)0x80040154L;
@@ -7642,10 +7664,11 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
 }
 HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server, const GUID *iid, void **out)
 {
-    HRESULT hr;
-    com_init();
+    HRESULT hr; HMODULE srv;
+    com_init(); srv = server ? NULL : com_ready(clsid, ctx);
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
     if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
+    if (srv) (FreeLibrary)(srv);
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;

@@ -3912,6 +3912,64 @@ static int wants_later(const char *f)
     CloseHandle(h);
     return r;
 }
+/* The program a command line names */
+static void cmd_prog(const char *p, char *f)
+{
+    int n;
+    while (*p == ' ') p++;
+    if (*p == '"') { for (p++, n = 0; p[n] && p[n] != '"' && n < MAX_PATH - 1; n++) f[n] = p[n]; f[n] = 0; return; }
+    for (n = 0, f[0] = 0; p[n] && n < MAX_PATH - 1; ) {         /* (a path with blanks and no quotation marks: up to the first program there is) */
+        f[n] = p[n]; f[++n] = 0;
+        if ((p[n] == ' ' || !p[n]) && n > 4 && !lstrcmpiA(f + n - 4, ".exe") && GetFileAttributesA(f) != 0xFFFFFFFFUL) break;
+    }
+}
+/* an installed program (not the system's, not RetroExtender's) */
+static int own_prog(const char *f, const char *win, const char *instdir)
+{
+    int n = lstrlenA(f);
+    return n >= 7 && f[1] == ':' && !lstrcmpiA(f + n - 4, ".exe") && GetFileAttributesA(f) != 0xFFFFFFFFUL && !under_dir(f, win) && !under_dir(f, instdir);
+}
+/* It, or a DLL beside it, asks for a library or a function this Windows does not have (a prepared file asks RetroExtender for them) */
+static int lacks_here(const char *f, int depth)
+{
+    char *im = rexpe_import_dlls(f), *n, *q, *p, dir[MAX_PATH], x[MAX_PATH]; HMODULE m; int r = 0;
+    rex_dirname(f, dir, MAX_PATH);
+    for (q = im; q && *q && !r; q += lstrlenA(q) + 1) {
+        if (rex_runtime(q)) continue;
+        rex_path_join(dir, q, x, MAX_PATH);
+        if (GetFileAttributesA(x) != 0xFFFFFFFFUL) { if (depth < 3 && !has_rex_section(x)) r = lacks_here(x, depth + 1); continue; }
+        m = GetModuleHandleA(q); if (!m) m = rexh_probe_load(q, 1);
+        if (!m) { r = 1; break; }
+        n = rexpe_import_names(f, q);
+        for (p = n; p && *p && !r; p += lstrlenA(p) + 1) if (!GetProcAddress(m, *p == '#' ? (LPCSTR)(ULONG_PTR)atoi(p + 1) : p)) r = 1;
+        free(n);
+    }
+    free(im);
+    return r;
+}
+/* The programs that shall start with Windows: Office 2007's GrooveMonitor.exe came with "SHGetFolderLocation could not be located in
+ * SHELL32.dll" at every start of Windows NT 4.0.  Looked at when the key was written since the installation began: a file that is new,
+ * or that cannot start here (Windows Installer gives its files the time of creation the package has). */
+static void run_prep(const char *instdir, const char *win, const FILETIME *from)
+{
+    static const char *const keys[] = { "Run", "RunOnce", "RunServices" }; char sub[80], name[260], v[1024], f[MAX_PATH]; HKEY k; DWORD i, cn, cv, ty; int t, j, q; FILETIME at;
+    for (t = 0; t < 2; t++) for (j = 0; j < 3; j++) {
+        wsprintfA(sub, "Software\\Microsoft\\Windows\\CurrentVersion\\%s", keys[j]);
+        if (RegOpenKeyExA(t ? HKEY_CURRENT_USER : HKEY_LOCAL_MACHINE, sub, 0, KEY_READ | KEY_SET_VALUE, &k) != ERROR_SUCCESS) continue;
+        memset(&at, 0, sizeof at); RegQueryInfoKeyA(k, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &at);     /* (no time on Windows 9x) */
+        for (i = 0; !(at.dwHighDateTime && CompareFileTime(&at, from) < 0) && (cn = sizeof name, cv = sizeof v - 1, ty = 0, RegEnumValueA(k, i, name, &cn, NULL, &ty, (BYTE *)v, &cv) == ERROR_SUCCESS); i++) {
+            WIN32_FIND_DATAA d; HANDLE h;
+            if (ty != REG_SZ && ty != REG_EXPAND_SZ) continue;
+            v[cv] = 0; cmd_prog(v, f);
+            if (!own_prog(f, win, instdir) || (h = FindFirstFileA(f, &d)) == INVALID_HANDLE_VALUE) continue;
+            FindClose(h);
+            if (has_rex_section(f) || !((from->dwHighDateTime && CompareFileTime(&d.ftCreationTime, from) >= 0) || wants_later(f) || lacks_here(f, 0))) continue;
+            prep_window(f, 0); q = prep_inplace(instdir, f);
+            ldr_trace("REXLDR: a program that starts with Windows is prepared", f, (DWORD)q, 0);
+        }
+        RegCloseKey(k);
+    }
+}
 static void uninst_prep(const char *instdir, const char *since)
 {
     static const char *const vals[] = { "UninstallString", "ModifyPath" }; char win[MAX_PATH], sub[260], v[1024], f[MAX_PATH]; HKEY root, k; DWORD i, cb, ty; int t, j, n; FILETIME from, at;
@@ -3927,16 +3985,10 @@ static void uninst_prep(const char *instdir, const char *since)
             if (at.dwHighDateTime && CompareFileTime(&at, &from) < 0) continue;
             if (RegOpenKeyExA(root, sub, 0, KEY_READ, &k) != ERROR_SUCCESS) continue;
             for (j = 0; j < 2; j++) {
-                const char *p = v; cb = sizeof v - 1; ty = 0;
+                cb = sizeof v - 1; ty = 0;
                 if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
-                v[cb] = 0; while (*p == ' ') p++;
-                if (*p == '"') { for (p++, n = 0; p[n] && p[n] != '"' && n < MAX_PATH - 1; n++) f[n] = p[n]; f[n] = 0; }
-                else for (n = 0, f[0] = 0; p[n] && n < MAX_PATH - 1; ) {         /* (a path with blanks and no quotation marks: up to the first program there is) */
-                    f[n] = p[n]; f[++n] = 0;
-                    if ((p[n] == ' ' || !p[n]) && n > 4 && !lstrcmpiA(f + n - 4, ".exe") && GetFileAttributesA(f) != 0xFFFFFFFFUL) break;
-                }
-                n = lstrlenA(f);
-                if (n < 7 || f[1] != ':' || lstrcmpiA(f + n - 4, ".exe") || GetFileAttributesA(f) == 0xFFFFFFFFUL || under_dir(f, win) || under_dir(f, instdir) || has_rex_section(f)) continue;
+                v[cb] = 0; cmd_prog(v, f);
+                if (!own_prog(f, win, instdir) || has_rex_section(f)) continue;
                 if (!at.dwHighDateTime && !wants_later(f)) continue;
                 prep_window(f, 0); n = prep_inplace(instdir, f);
                 ldr_trace("REXLDR: the program a removal entry names is prepared", f, (DWORD)n, 0);
@@ -3945,6 +3997,7 @@ static void uninst_prep(const char *instdir, const char *since)
         }
         RegCloseKey(root);
     }
+    run_prep(instdir, win, &from);
 }
 
 /* a console program (subsystem 3)? */
