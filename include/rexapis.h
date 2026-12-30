@@ -1270,6 +1270,8 @@ static const char *const REX_SHIM_APIS[] = {
     "RegisterTypeLibForUser", "UnRegisterTypeLibForUser", "OaEnablePerUserTLibRegistration",
     "ApphelpCheckShellObject", "RatingEnabledQuery", "GetMarkOfTheWeb", "WNetRestoreConnectionA", "WNetRestoreConnectionW", "WNetRestoreConnection2W", "WNetGetProviderTypeW", "WNetFormatNetworkNameW", "MultinetGetConnectionPerformanceW", "MultinetGetErrorTextW",
     "CreateColorSpaceW", "QueryFontAssocStatus", "SetLayoutWidth", "SetMagicColors", "GetCursorFrameInfo", "AlignRects", "SetSysColorsTemp", "DrawMenuBarTemp", "InstallApplication", "CommandLineFromMsiDescriptor", "WmiOpenBlock", "WmiCloseBlock", "WmiReceiveNotificationsW", "WNetGetConnection3W", "I_NetNameValidate", "EnumPwrSchemes", "GetActivePwrScheme", "SetActivePwrScheme", "ReadGlobalPwrPolicy", "WriteGlobalPwrPolicy", "CreateBatMeter", "DestroyBatMeter", "UpdateBatMeter", "BatMeterCapabilities", "PowerCapabilities", "CryptUIDlgViewSignerInfoW", "WinStationRegisterConsoleNotification", "WinStationUnRegisterConsoleNotification", "WinStationSetInformationW",
+    /* batch 462: names of NTDLL that came with Windows XP to 7 */
+    "NtRenameKey",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

@@ -26,6 +26,23 @@ static DWORD WINAPI th(LPVOID x)
     if ((int)x == 2 && ri && ru) { h = ri(1); say("RoInitialize(MULTITHREADED)", h, 2); ru(); say("RoUninitialize", 0, 0); }
     return 0;
 }
+/* a thread sits in the multithreaded apartment: one without any of its own belongs to it ("implicit": type 1, qualifier 1) as
+ * long as that lasts - also when the holder ends without CoUninitialize */
+static HANDLE rdy, stop;
+static DWORD WINAPI holder(LPVOID x) { HRESULT h = ix(NULL, 0); SetEvent(rdy); WaitForSingleObject(stop, 20000); if (SUCCEEDED(h) && !x) un(); return 0; }
+static DWORD WINAPI asks(LPVOID x)
+{
+    int k = -9, q = -9, ok; HRESULT h = ty(&k, &q); ok = x ? h == 0 && k == 1 && q == 1 : h < 0;
+    if (!ok) bad++;
+    printf("%-34s %08lx type %d qualifier %d  %s\n", x ? "no COM here, but in the process" : "nobody has COM any more", h, k, q, ok ? "right" : "WRONG"); fflush(stdout); return 0;
+}
+static void in_thread(LPTHREAD_START_ROUTINE f, int x) { DWORD id; HANDLE t = CreateThread(NULL, 0, f, (LPVOID)x, 0, &id); WaitForSingleObject(t, 20000); CloseHandle(t); }
+static void implicit(int how)
+{
+    DWORD id; HANDLE t; rdy = CreateEventA(NULL, FALSE, FALSE, NULL); stop = CreateEventA(NULL, FALSE, FALSE, NULL);
+    t = CreateThread(NULL, 0, holder, (LPVOID)how, 0, &id); WaitForSingleObject(rdy, 20000);
+    in_thread(asks, 1); SetEvent(stop); WaitForSingleObject(t, 20000); CloseHandle(t); in_thread(asks, 0);
+}
 int main(void)
 {
     HMODULE m = LoadLibraryA("OLE32.DLL"); DWORD id; HANDLE t; int i;
@@ -34,5 +51,6 @@ int main(void)
     if (!ix || !un) { printf("no CoInitializeEx\n"); return 1; }
     { HMODULE w = LoadLibraryA("COMBASE.DLL"); ri = w ? (ROI)GetProcAddress(w, "RoInitialize") : NULL; ru = w ? (UNI)GetProcAddress(w, "RoUninitialize") : NULL; if (!ri) printf("(no RoInitialize)\n"); }
     for (i = 0; i < 3; i++) { t = CreateThread(NULL, 0, th, (LPVOID)i, 0, &id); WaitForSingleObject(t, 20000); CloseHandle(t); }
+    if (ty) { implicit(0); implicit(1); }
     printf("%d wrong\n", bad); return bad;
 }
