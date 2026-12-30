@@ -1274,6 +1274,8 @@ static const char *const REX_SHIM_APIS[] = {
     "NtRenameKey",
     /* batch 494: type libraries of one user */
     "CreateTypeLib",
+    /* batch 463: levels of integrity on Windows 2000 and XP, held by restricted tokens */
+    "SetTokenInformation", "DuplicateToken", "SetThreadToken",
     /* batch 42: directory changes */
     "ReadDirectoryChangesW",
     /* batch 41: LoadImage, icon directories */

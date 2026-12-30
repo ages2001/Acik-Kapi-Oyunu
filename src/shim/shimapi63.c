@@ -258,11 +258,15 @@ REXAPI LONG WINAPI rex_NtQueryInformationProcess(HANDLE h, int cls, PVOID buf, U
     if (ret && st != S_CLASS63) *ret = need;
     return st;
 }
+HANDLE rexsh_low_use(HANDLE t, HANDLE *mine); void rexsh_low_done(HANDLE mine);
 REXAPI LONG WINAPI rex_NtSetInformationProcess(HANDLE h, int cls, PVOID buf, ULONG len)
 {
     SIP63 s = GetVersion() & 0x80000000UL ? NULL : (SIP63)rexl_proc("NTDLL.DLL", "NtSetInformationProcess"); QIP63 q = (QIP63)rexl_proc("NTDLL.DLL", "NtQueryInformationProcess"); PB63 b; LONG st; ULONG v, n;
     memset(&b, 0, sizeof b);
     if (s && q) {
+        if (cls == 9 && buf && len == 2 * sizeof(HANDLE)) {                            /* ProcessAccessToken: the token, a thread (shimapi463.c) */
+            HANDLE m, u[2]; u[0] = rexsh_low_use(((HANDLE *)buf)[0], &m); u[1] = ((HANDLE *)buf)[1]; if (!u[0] && m) return (LONG)0xC0000022L; st = s(h, cls, u, len); rexsh_low_done(m); return st;
+        }
         st = s(h, cls, buf, len); if (st != S_CLASS63 || cls < 7) return st;
         st = q(h, 0, &b, sizeof b, &n); if (st < 0) return st;
     } else { if (!me63(h, 0)) return S_NOT63; b.pid = GetCurrentProcessId(); }

@@ -48,13 +48,14 @@ typedef struct { ULONG len; HANDLE root; PVOID name; ULONG attr; PVOID sd; PVOID
 typedef struct { DWORD len; int level; BOOLEAN dyn, eff; } QOS231;
 /* NtDuplicateToken makes a token of either kind from the first Windows NT on;
  * ADVAPI32 of NT 3.x only has DuplicateToken, for tokens to impersonate with */
+HANDLE rexsh_low_use(HANDLE t, HANDLE *mine); void rexsh_low_done(HANDLE mine);       /* shimapi463.c */
 DWORD rexsh_token_rights(DWORD acc);                                                 /* shimapi64.c */
 REXAPI BOOL WINAPI rex_DuplicateTokenEx(HANDLE t, DWORD acc, LPSECURITY_ATTRIBUTES sa, int level, int type, PHANDLE out)
 {
     typedef BOOL (WINAPI *P)(HANDLE, DWORD, LPSECURITY_ATTRIBUTES, int, int, PHANDLE); typedef LONG (WINAPI *PN)(HANDLE, ACCESS_MASK, OA231 *, BOOLEAN, int, PHANDLE);
     P f = (P)rexl_proc("ADVAPI32.DLL", "DuplicateTokenEx"); PN n; OA231 oa; QOS231 q; HANDLE h = NULL; LONG st;
     acc = rexsh_token_rights(acc);
-    if (f) return f(t, acc, sa, level, type, out);
+    if (f) { HANDLE m, u = rexsh_low_use(t, &m); BOOL r; if (!u && m) return FALSE; r = f(u, acc, sa, level, type, out); rexsh_low_done(m); return r; }
     n = nine231() ? NULL : (PN)rexl_proc("NTDLL.DLL", "NtDuplicateToken"); if (!n) { if (out) *out = NULL; return no231(ERROR_CALL_NOT_IMPLEMENTED); }
     if (!out) return no231(ERROR_INVALID_PARAMETER);
     q.len = sizeof q; q.level = level; q.dyn = FALSE; q.eff = FALSE;
@@ -66,7 +67,7 @@ REXAPI BOOL WINAPI rex_DuplicateTokenEx(HANDLE t, DWORD acc, LPSECURITY_ATTRIBUT
 REXAPI BOOL WINAPI rex_ImpersonateLoggedOnUser(HANDLE t)
 {
     typedef BOOL (WINAPI *P)(HANDLE); typedef BOOL (WINAPI *PS)(PHANDLE, HANDLE); P f = (P)rexl_proc("ADVAPI32.DLL", "ImpersonateLoggedOnUser"); PS s; DWORD type = 0, n; HANDLE h = NULL; BOOL r;
-    if (f) return f(t);
+    if (f) { HANDLE m, u = rexsh_low_use(t, &m); if (!u && m) return FALSE; r = f(u); rexsh_low_done(m); return r; }
     s = nine231() ? NULL : (PS)rexl_proc("ADVAPI32.DLL", "SetThreadToken"); if (!s) return no231(ERROR_CALL_NOT_IMPLEMENTED);
     if (!GetTokenInformation(t, (TOKEN_INFORMATION_CLASS)8 /* TokenType */, &type, sizeof type, &n)) return FALSE;
     if (type != 1) return s(NULL, t);
@@ -223,7 +224,7 @@ static int same231(HANDLE t)
 REXAPI BOOL WINAPI rex_CreateProcessWithTokenW(HANDLE tok, DWORD lf, LPCWSTR app, LPWSTR cmd, DWORD cf, LPVOID env, LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
     typedef BOOL (WINAPI *P)(HANDLE, DWORD, LPCWSTR, LPWSTR, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION); P f = (P)rexl_proc("ADVAPI32.DLL", "CreateProcessWithTokenW"); DWORD n, type;
-    if (f) return f(tok, lf, app, cmd, cf, env, dir, si, pi);
+    if (f) { HANDLE m, u = rexsh_low_use(tok, &m); BOOL r; if (!u && m) return FALSE; r = f(u, lf, app, cmd, cf, env, dir, si, pi); rexsh_low_done(m); return r; }
     if (nine231()) return no231(ERROR_CALL_NOT_IMPLEMENTED);
     if ((!app && !cmd) || !si || !pi || lf > 2) return no231(ERROR_INVALID_PARAMETER);
     if (!GetTokenInformation(tok, (TOKEN_INFORMATION_CLASS)8, &type, sizeof type, &n)) return FALSE;

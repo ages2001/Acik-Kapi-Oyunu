@@ -32,6 +32,11 @@ static const struct { const char *fn; unsigned char on; } REX_FIXES[] = {
     /* a read from a pipe that CancelSynchronousIo can end (shimapi367.c; Windows NT 3.x and 9x: rexhost.h has it) */
     { "ReadFile", FX_NT4 | FX_W2K | FX_XP },
     /* adds into *hash without a look at the pointer: Firefox 115 passes none and ended in its first LoadLibrary (measured: NT 3.51, NTDLL+17F25; shimapi4.c) */
+    /* the sandbox of browsers: levels held by restricted tokens, labels (shimapi463.c, probe SBXASK) */
+    { "SetTokenInformation", FX_W2K | FX_XP }, { "CreateRestrictedToken", FX_W2K | FX_XP }, { "DuplicateToken", FX_W2K | FX_XP }, { "DuplicateTokenEx", FX_W2K | FX_XP }, { "SetThreadToken", FX_W2K | FX_XP },
+    { "ImpersonateLoggedOnUser", FX_W2K | FX_XP }, { "SetSecurityInfo", FX_W2K | FX_XP }, { "SetNamedSecurityInfoW", FX_W2K | FX_XP }, { "SetNamedSecurityInfoA", FX_W2K | FX_XP }, { "GetTokenInformation", FX_W2K | FX_XP },
+    { "CreateWellKnownSid", FX_W2K | FX_XP }, { "CreateProcessAsUserW", FX_W2K | FX_XP }, { "CreateProcessAsUserA", FX_W2K | FX_XP }, { "CreateProcessWithTokenW", FX_XP },
+    { "NtSetInformationThread", FX_W2K | FX_XP }, { "NtSetInformationProcess", FX_W2K | FX_XP }, { "ZwSetInformationProcess", FX_W2K | FX_XP }, { "NtDuplicateToken", FX_W2K | FX_XP },
     { "RtlCaptureStackBackTrace", FX_OLDNT }, { "CaptureStackBackTrace", FX_OLDNT },
     { "LoadResource", FX_OLDNT | FX_W2K },                                /* large ones of a program too large for the kernel (shimapi390.c) */
     { "FindWindowExW", FX_PRE2K }, { "FindWindowExA", FX_PRE2K },          /* HWND_MESSAGE (shimapi142.c) */

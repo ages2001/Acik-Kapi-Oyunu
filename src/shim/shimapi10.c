@@ -488,8 +488,12 @@ REXAPI BOOL WINAPI rex_CheckTokenMembership(HANDLE t, PSID sid, PBOOL is)
     return TRUE;
 }
 REXAPI BOOL WINAPI rex_IsTokenRestricted(HANDLE t) { (void)t; SetLastError(ERROR_SUCCESS); return FALSE; }
+int rexsh_low_here(void); BOOL WINAPI rexsh_restrict463(HANDLE t, DWORD f, DWORD n1, PVOID a, DWORD n2, PVOID b, DWORD n3, PVOID c, PHANDLE o);
 REXAPI BOOL WINAPI rex_CreateRestrictedToken(HANDLE t, DWORD f, DWORD n1, PVOID a, DWORD n2, PVOID b, DWORD n3, PVOID c, PHANDLE o)
-{ (void)t; (void)f; (void)n1; (void)a; (void)n2; (void)b; (void)n3; (void)c; if (o) *o = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE; }
+{
+    if (rexsh_low_here()) return rexsh_restrict463(t, f, n1, a, n2, b, n3, c, o);                    /* Windows 2000 and XP (shimapi463.c) */
+    if (o) *o = NULL; SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return FALSE;
+}
 /* the SDDL functions: shimapi38.c */
 /* QueryServiceStatusEx: shimapi234.c; ChangeServiceConfig2: shimapi118.c; RegisterTraceGuids: shimapi231.c */
 REXAPI LONG WINAPI rex_RegDisablePredefinedCache(void) { return ERROR_SUCCESS; }

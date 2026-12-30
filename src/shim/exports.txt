@@ -5905,6 +5905,10 @@ MultinetGetErrorTextW                    rex_MultinetGetErrorTextW
 NtRenameKey                              rex_NtRenameKey
 # shimapi494.c: type libraries of one user
 CreateTypeLib                            rex_CreateTypeLib
+# shimapi463.c: levels of integrity on Windows 2000 and XP, held by restricted tokens
+SetTokenInformation                      rex_SetTokenInformation
+DuplicateToken                           rex_DuplicateToken
+SetThreadToken                           rex_SetThreadToken
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData

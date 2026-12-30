@@ -87,7 +87,13 @@ REXAPI LONG WINAPI rex_NtUnlockFile(HANDLE h, IOSB244 *io, LARGE_INTEGER *off, L
 REXAPI LONG WINAPI rex_NtAdjustPrivilegesToken(HANDLE t, BOOLEAN off, PVOID n, ULONG cb, PVOID o, PULONG need) { (void)t; (void)off; (void)n; (void)cb; (void)o; if (need) *need = 0; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_NtQueryInformationToken(HANDLE t, ULONG c, PVOID b, ULONG n, PULONG need) { (void)t; (void)c; (void)b; (void)n; if (need) *need = 0; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_NtSetInformationToken(HANDLE t, ULONG c, PVOID b, ULONG n) { (void)t; (void)c; (void)b; (void)n; return S_NOTIMPL244; }
-REXAPI LONG WINAPI rex_NtDuplicateToken(HANDLE t, DWORD acc, const OA244 *oa, BOOLEAN eff, ULONG ty, HANDLE *o) { (void)t; (void)acc; (void)oa; (void)eff; (void)ty; if (o) *o = NULL; return S_NOTIMPL244; }
+HANDLE rexsh_low_use(HANDLE t, HANDLE *mine); void rexsh_low_done(HANDLE mine);
+REXAPI LONG WINAPI rex_NtDuplicateToken(HANDLE t, DWORD acc, const OA244 *oa, BOOLEAN eff, ULONG ty, HANDLE *o)
+{   /* NT has it; a sandbox's low token is copied as the one that is held (shimapi463.c) */
+    typedef LONG (WINAPI *P)(HANDLE, DWORD, const OA244 *, BOOLEAN, ULONG, HANDLE *); P f = (P)rexl_proc("NTDLL.DLL", "NtDuplicateToken"); HANDLE m, u; LONG st;
+    if (!f) { if (o) *o = NULL; return S_NOTIMPL244; }
+    u = rexsh_low_use(t, &m); if (!u && m) return (LONG)0xC0000022L; st = f(u, acc, oa, eff, ty, o); rexsh_low_done(m); return st;
+}
 REXAPI LONG WINAPI rex_NtPrivilegeCheck(HANDLE t, PVOID set, BOOLEAN *r) { (void)t; (void)set; if (r) *r = FALSE; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_NtAccessCheck(PVOID sd, HANDLE t, DWORD want, PVOID map, PVOID ps, PULONG pn, PULONG got, LONG *st) { (void)sd; (void)t; (void)want; (void)map; (void)ps; (void)pn; if (got) *got = 0; if (st) *st = S_NOTIMPL244; return S_NOTIMPL244; }
 REXAPI LONG WINAPI rex_RtlAdjustPrivilege(ULONG p, BOOLEAN on, BOOLEAN th, BOOLEAN *was) { (void)p; (void)on; (void)th; if (was) *was = FALSE; return S_NOTIMPL244; }

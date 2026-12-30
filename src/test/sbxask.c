@@ -64,7 +64,7 @@ static int run(const char *what, HANDLE tok, HANDLE job, const char *file, const
 }
 int main(int n, char **v)
 {
-    HANDLE t = NULL, r = NULL, j; BOOL ok; DWORD k, i, m = 0; static BYTE b[8192], sid[68], su[68], sw[68], sr[68], sl[68], si4[68]; char file[MAX_PATH], low[MAX_PATH], s[200]; HDESK d; HKEY hk; STARTUPINFOA si; PROCESS_INFORMATION op;
+    HANDLE t = NULL, r = NULL, j, j2; BOOL ok; DWORD k, i, m = 0; static BYTE b[8192], sid[68], su[68], sw[68], sr[68], sl[68], si4[68]; char file[MAX_PATH], low[MAX_PATH], s[200]; HDESK d; HKEY hk; STARTUPINFOA si; PROCESS_INFORMATION op;
     BOOL (WINAPI *ws)(int, PSID, PSID, DWORD *); BOOL (WINAPI *crt)(HANDLE, DWORD, DWORD, PSID_AND_ATTRIBUTES, DWORD, PLUID_AND_ATTRIBUTES, DWORD, PSID_AND_ATTRIBUTES, HANDLE *);
     HANDLE (WINAPI *cj)(LPSECURITY_ATTRIBUTES, LPCSTR); BOOL (WINAPI *sj)(HANDLE, int, void *, DWORD); BOOL (WINAPI *ma)(PACL, DWORD, DWORD, DWORD, PSID); HDESK (WINAPI *cd)(LPCSTR, LPCSTR, void *, DWORD, ACCESS_MASK, void *); BOOL (WINAPI *xd)(HDESK);
     GetModuleFileNameA(NULL, me, MAX_PATH);
@@ -103,9 +103,22 @@ int main(int n, char **v)
     lstrcpyA(low, file); lstrcatA(file, "\\sbx.tst"); lstrcatA(low, "\\sbxlow.tst");
     { HANDLE h = CreateFileA(file, GENERIC_WRITE | READ_CONTROL, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { sddl("a file of the user's", h, 0); CloseHandle(h); } h = CreateFileA(low, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) CloseHandle(h); }
     {   /* labelled low, as a program does for its folder of temporary files */
-        DWORD (WINAPI *ss)(LPSTR, int, SECURITY_INFORMATION, PSID, PSID, PACL, PACL) = f("ADVAPI32.DLL", "SetNamedSecurityInfoA"); DWORD e = 1; InitializeAcl((ACL *)b, 1000, 2); if (ma && ma((ACL *)b, 2, 0, 1, sid) && ss) e = ss(low, 1 /* a file */, 0x10 /* LABEL */, NULL, NULL, NULL, (PACL)b); SetLastError(e); say("  a file labelled low", e == 0, "");
+        DWORD (WINAPI *ss)(LPSTR, int, SECURITY_INFORMATION, PSID, PSID, PACL, PACL) = f("ADVAPI32.DLL", "SetNamedSecurityInfoA"); DWORD e = 1; InitializeAcl((ACL *)b, 1000, 2); if (ma && ma((ACL *)b, 2, 0, 1, sid) && ss) e = ss(low, 1 /* a file */, 0x10 /* LABEL */, NULL, NULL, NULL, (PACL)b); SetLastError(e); say("  a file labelled low", e == 0, ""); { HANDLE h = CreateFileA(low, READ_CONTROL, 7, NULL, OPEN_EXISTING, 0, NULL); if (h != INVALID_HANDLE_VALUE) { sddl("it grants", h, 0); CloseHandle(h); } }
+        if (r && GetTokenInformation(r, (TOKEN_INFORMATION_CLASS)11, b, sizeof b, &k)) { TOKEN_GROUPS *g = (TOKEN_GROUPS *)b; fprintf(o, "  the restricting SIDs of the token:"); for (i = 0; i < g->GroupCount; i++) { BYTE *q = g->Groups[i].Sid; fprintf(o, " S-1-%d-%lu", q[7], ((DWORD *)q)[1 + q[1]]); } fprintf(o, "\n"); }
     }
     memset(&si, 0, sizeof si); si.cb = sizeof si; sprintf(s, "\"%s\" /w", me); memset(&op, 0, sizeof op); CreateProcessA(me, s, NULL, NULL, FALSE, 0, NULL, NULL, &si, &op);
     fprintf(o, "children\n"); run("  an ordinary one (for comparison)", NULL, NULL, file, low, op.dwProcessId, 0); if (r) run("  one with the token", r, j, file, low, op.dwProcessId, 1); else bad++;
+    if (crt) {
+        /* the first token of a sandboxed process: all of the user's own SIDs restrict it, so nothing is held - until it is set to the low level.  "Yes" to that must be kept */
+        static BYTE g[8192], us[256]; SID_AND_ATTRIBUTES a[200]; TOKEN_GROUPS *q = (TOKEN_GROUPS *)g; HANDLE all = NULL; TOKEN_MANDATORY_LABEL l; memset(a, 0, sizeof a); m = 0;
+        GetTokenInformation(t, TokenGroups, g, sizeof g, &k); GetTokenInformation(t, TokenUser, us, sizeof us, &k); a[m++].Sid = ((TOKEN_USER *)us)->User.Sid; for (i = 0; i < q->GroupCount && m < 200; i++) if (!(q->Groups[i].Attributes & 0x20)) a[m++].Sid = q->Groups[i].Sid;
+        ok = crt(t, 0, 0, NULL, 0, NULL, m, a, &all); say("  a token restricted to all of the user's own SIDs", ok, ""); if (ok) run("  one with it, before (for comparison)", all, NULL, file, low, op.dwProcessId, 0);
+        memset(&l, 0, sizeof l); l.Label.Sid = sid; l.Label.Attributes = 0x20;
+        if (ok && SetTokenInformation(all, (TOKEN_INFORMATION_CLASS)25, &l, sizeof l + 12)) { say("  it is set to the low level", 1, ""); j2 = cj(NULL, NULL); { JOBOBJECT_EXTENDED_LIMIT_INFORMATION x; memset(&x, 0, sizeof x); x.BasicLimitInformation.ActiveProcessLimit = 1; x.BasicLimitInformation.LimitFlags = 8; sj(j2, 9, &x, sizeof x); } run("  one with it now", all, j2, file, low, op.dwProcessId, 1);
+            k = 0; if (GetTokenInformation(all, (TOKEN_INFORMATION_CLASS)25, g, sizeof g, &k)) fprintf(o, "  its level is said to be %lx\n", ((DWORD *)((TOKEN_MANDATORY_LABEL *)g)->Label.Sid)[2]); }
+        else say("  it is set to the low level", 0, "");
+        ok = SetTokenInformation(t, (TOKEN_INFORMATION_CLASS)25, &l, sizeof l + 12); say("  this process's own token, set to the low level", ok, ok ? "" : "(right before Vista: nobody can exchange it)");
+        if (ok) { HKEY z; ok = !RegOpenKeyExA(HKEY_CURRENT_USER, "Software", 0, KEY_SET_VALUE, &z); if (ok) { fprintf(o, "    IT STILL WRITES THE REGISTRY   WRONG\n"); bad++; } }
+    }
     if (op.hProcess) TerminateProcess(op.hProcess, 0); DeleteFileA(file); DeleteFileA(low); if (d && xd) xd(d); fprintf(o, "%d wrong\n", bad); fclose(o); return bad;
 }

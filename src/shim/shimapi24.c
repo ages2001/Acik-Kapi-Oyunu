@@ -959,8 +959,14 @@ static WCHAR *name_w24(LPCSTR a, WCHAR *buf, int cap)
 { if (!a) return NULL; MultiByteToWideChar(CP_ACP, 0, a, -1, buf, cap); buf[cap - 1] = 0; return buf; }
 REXAPI DWORD WINAPI rex_GetSecurityInfo(HANDLE h, int t, DWORD si, PSID *o, PSID *g, PACL *d, PACL *s, PVOID *sd)
 { return sec_get(h, NULL, t, si, o, g, d, s, sd); }
+int rexsh_label463(HANDLE h, LPWSTR name, int type, DWORD si, PSID o, PSID g, PACL d, PACL s, DWORD *err);      /* shimapi463.c */
 REXAPI DWORD WINAPI rex_SetSecurityInfo(HANDLE h, int t, DWORD si, PSID o, PSID g, PACL d, PACL s)
-{ return sec_set(h, NULL, t, si, o, g, d, s); }
+{
+    typedef DWORD (WINAPI *SSI)(HANDLE, int, DWORD, PSID, PSID, PACL, PACL); SSI f; DWORD e, v = GetVersion();
+    if (rexsh_label463(h, NULL, t, si, o, g, d, s, &e)) return e;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5 && (f = (SSI)adv24("SetSecurityInfo")) != NULL) return f(h, t, si, o, g, d, s);
+    return sec_set(h, NULL, t, si, o, g, d, s);
+}
 REXAPI DWORD WINAPI rex_GetNamedSecurityInfoW(LPCWSTR n, int t, DWORD si, PSID *o, PSID *g, PACL *d, PACL *s, PVOID *sd)
 { if (!n) return ERROR_INVALID_PARAMETER; return sec_get(NULL, n, t, si, o, g, d, s, sd); }
 REXAPI DWORD WINAPI rex_SetNamedSecurityInfoW(LPWSTR n, int t, DWORD si, PSID o, PSID g, PACL d, PACL s)
@@ -968,7 +974,9 @@ REXAPI DWORD WINAPI rex_SetNamedSecurityInfoW(LPWSTR n, int t, DWORD si, PSID o,
     /* Windows NT 4.0 has its own, which knows more kinds of objects but not UNPROTECTED_* */
     typedef DWORD (WINAPI *SNS)(LPWSTR, int, DWORD, PSID, PSID, PACL, PACL);
     SNS f = (si & SI_UNPROTECTED) ? NULL : (SNS)adv24("SetNamedSecurityInfoW");
+    { DWORD e; if (n && rexsh_label463(NULL, n, t, si, o, g, d, s, &e)) return e; }
     if (!n) return ERROR_INVALID_PARAMETER;
+    if (!f && LOBYTE(LOWORD(GetVersion())) >= 5 && !(GetVersion() & 0x80000000UL)) f = (SNS)adv24("SetNamedSecurityInfoW");      /* (Windows 2000 knows the bit) */
     return f ? f(n, t, si, o, g, d, s) : sec_set(NULL, n, t, si, o, g, d, s);
 }
 REXAPI DWORD WINAPI rex_GetNamedSecurityInfoA(LPCSTR n, int t, DWORD si, PSID *o, PSID *g, PACL *d, PACL *s, PVOID *sd)

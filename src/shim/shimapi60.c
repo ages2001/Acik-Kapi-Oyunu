@@ -172,13 +172,14 @@ static BOOL put_sid(void *buf, DWORD len, PDWORD ret, const BYTE *sid, DWORD sl,
  * NT 3.1: "This product must be installed using an administrator account").
  * The answers are those of a Vista with user account control switched off:
  * elevated is who belongs to the administrators. */
-BOOL WINAPI rex_CheckTokenMembership(HANDLE t, PSID sid, PBOOL is);
+BOOL WINAPI rex_CheckTokenMembership(HANDLE t, PSID sid, PBOOL is); DWORD rexsh_low_level(HANDLE t);
 static BOOL nt5tok60(HANDLE tok, int cls, LPVOID buf, DWORD len, PDWORD ret)
 {
     static const BYTE SID_MEDIUM[12] = { 1, 1, 0, 0, 0, 0, 0, 16, 0, 0x20, 0, 0 };      /* S-1-16-8192 */
     BOOL adm = FALSE; DWORD v = 0, e, n; TOKEN_STATISTICS ts;
     if (GetTokenInformation(tok, (TOKEN_INFORMATION_CLASS)cls, buf, len, ret)) return TRUE;
     e = GetLastError();
+    if (cls == 25 && LOBYTE(LOWORD(GetVersion())) == 5 && (v = rexsh_low_level(tok)) != 0) { BYTE s[12]; memcpy(s, SID_MEDIUM, 12); *(DWORD *)(s + 8) = v == 1 ? 0 : v; return put_sid(buf, len, ret, s, 12, 0x20, 1); }      /* a sandbox's: low (shimapi463.c) */
     if (LOBYTE(LOWORD(GetVersion())) >= 6 || cls < 18 || cls > 29 || cls == 22 || cls == 27 || cls == 28) { SetLastError(e); return FALSE; }
     if (!GetTokenInformation(tok, TokenStatistics, &ts, sizeof ts, &n)) return FALSE;              /* no token, or no right to ask */
     if (!rex_CheckTokenMembership(tok, (PSID)SID_ADMINS, &adm)) return FALSE;
