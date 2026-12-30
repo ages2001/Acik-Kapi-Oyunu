@@ -21,13 +21,20 @@
  *   TerminateJobObject, IsProcessInJob, OpenJobObject;
  *   QueryInformationJobObject  basic accounting (process counts; times from
  *       GetProcessTimes), the limits as set, the process id list;
- *   SetInformationJobObject  basic and extended limits, UI restrictions and
- *       the completion port association are recorded; JOB_OBJECT_MSG_EXIT_PROCESS
- *       and JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO are posted to that port by a
- *       watcher thread.  Memory, time and priority limits are recorded but
- *       not enforced - these systems have no means to.
+ *   SetInformationJobObject  "one process at most", "ends with its last
+ *       handle" and the flags that allow something; the completion port:
+ *       JOB_OBJECT_MSG_EXIT_PROCESS and JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO are
+ *       posted to it by a watcher thread.  Everything else that a job can
+ *       limit (time, memory, more than one process, priority, the user
+ *       interface) is refused with ERROR_NOT_SUPPORTED: nobody would keep to it.
+ *
+ * Windows 2000 has jobs, but not the one that ends with its last handle:
+ * src/common/rexjob.h.
  */
 #include <windows.h>
+#define RJB_OWNER
+#define RJB_ONE
+#include "../common/rexjob.h"
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
@@ -48,6 +55,9 @@ static FARPROC host40(const char *fn)
     return f;
 }
 
+int rexsh_ldrpath(char *out);                           /* shimapi95.c */
+void rexsh_trace(const char *what, const char *name, DWORD a, DWORD b);
+
 /* JOBOBJECT_BASIC_LIMIT_INFORMATION and the extended form, natural alignment as Windows' */
 typedef struct { LARGE_INTEGER usr, jobusr; DWORD flags; SIZE_T minws, maxws; DWORD active; ULONG_PTR aff; DWORD prio, sched; } RX_JBLI;
 typedef struct { RX_JBLI b; BYTE io[48]; SIZE_T procmem, jobmem, peakproc, peakjob; } RX_JELI;
@@ -55,7 +65,9 @@ typedef struct { RX_JBLI b; BYTE io[48]; SIZE_T procmem, jobmem, peakproc, peakj
 #define JOBPROCS_MAX 64
 typedef struct {
     HANDLE h;                                   /* the event that is the job's handle */
-    HANDLE dups[8]; int ndup;                   /* other handles to the same job (DuplicateHandle is not seen) */
+    int helped;                                 /* a helper sees to its end (rexjob.h) */
+    HANDLE dups[8]; int ndup;                   /* other handles to the same job, in this process */
+    int out;                                    /* another process has one too: the helper (rexjob.h) sees to the job's end */
     RX_JELI limits;                             /* as set */
     char name[64];
     DWORD ui;
@@ -213,6 +225,8 @@ REXAPI BOOL WINAPI rex_AssignProcessToJobObject(HANDLE job, HANDLE proc)
         junlock(); return FALSE;
     }
     pid = rex_GetProcessId(proc);
+    if ((lim & 8) && !rjb_one(d, pid)) { DWORD e = GetLastError(); junlock(); CloseHandle(d); SetLastError(e); return FALSE; }     /* it starts no other */
+    if ((lim & RJB_KILL) && !rjb_add((HANDLE)j, d)) { junlock(); CloseHandle(d); SetLastError(ERROR_NOT_ENOUGH_QUOTA); return FALSE; }
     j->proc[j->nproc] = d; j->pid[j->nproc] = pid; j->nproc++;
     j->total++; j->zero_sent = 0;
     jpost(j, 6 /* JOB_OBJECT_MSG_NEW_PROCESS */, pid);
@@ -252,16 +266,51 @@ REXAPI BOOL WINAPI rex_IsProcessInJob(HANDLE proc, HANDLE job, PBOOL res)
     junlock();
     return TRUE;
 }
+/* Windows 2000: a job that ends with its last handle (rexjob.h) */
+static BOOL nt5set(BOOL (WINAPI *f)(HANDLE, int, LPVOID, DWORD), HANDLE job, int cls, LPVOID info, DWORD n)
+{
+    BYTE b[256]; DWORD e, v = GetVersion(), fl; char ldr[MAX_PATH + 16]; BOOL r = f(job, cls, info, n);
+    if (sizeof(void *) != 4 || LOWORD(v) != 5 || (cls != 2 && cls != 9) || !info || n < 20 || n > sizeof b) return r;
+    e = GetLastError(); memcpy(b, info, n); fl = *(DWORD *)(b + 16);
+    if (r) { jlock(); rjb_free(job); junlock(); SetLastError(e); return r; }                          /* set without it: it does not end by itself any more */
+    if (e != ERROR_INVALID_PARAMETER || !(fl & RJB_KILL)) { SetLastError(e); return FALSE; }
+    *(DWORD *)(b + 16) = fl & ~RJB_KILL;
+    if (!f(job, cls, b, n)) return FALSE;
+    jlock(); r = rexsh_ldrpath(ldr) && rjb_guard(job, ldr, NULL); junlock();
+    rexsh_trace(r ? "a job that ends with its last handle: by a helper" : "a job that ends with its last handle: refused, no helper", "", (DWORD)(ULONG_PTR)job, r ? 0 : GetLastError());
+    if (!r) SetLastError(e);
+    return r;
+}
+static BOOL nt5get(BOOL (WINAPI *f)(HANDLE, int, LPVOID, DWORD, LPDWORD), HANDLE job, int cls, LPVOID info, DWORD n, LPDWORD ret)
+{
+    BOOL r = f(job, cls, info, n, ret); DWORD e;
+    if (!r || sizeof(void *) != 4 || LOWORD(GetVersion()) != 5 || (cls != 2 && cls != 9) || !job) return r;
+    e = GetLastError(); jlock(); if (rjb_find(job) >= 0) *(DWORD *)((BYTE *)info + 16) |= RJB_KILL; junlock(); SetLastError(e);
+    return r;
+}
 REXAPI BOOL WINAPI rex_SetInformationJobObject(HANDLE job, int cls, LPVOID info, DWORD n)
 {
     typedef BOOL (WINAPI *P)(HANDLE, int, LPVOID, DWORD);
     P f = (P)host40("SetInformationJobObject");
     RX_JOB *j; BOOL ok = TRUE;
-    if (f) return f(job, cls, info, n);
+    if (f) return nt5set(f, job, cls, info, n);
     if (!info) { SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
+    if ((cls == 2 && n == sizeof(RX_JBLI)) || (cls == 9 && n == sizeof(RX_JELI))) {
+        const RX_JBLI *b = (const RX_JBLI *)info;
+        if ((b->flags & ~0x3C08u) || ((b->flags & 8) && b->active > 1)) { rexsh_trace("job limits: this Windows has no jobs, refused", "", b->flags, b->active); SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+    }
+    if ((cls == 4 && n >= 4 && *(DWORD *)info) || cls == 5) { rexsh_trace("job limits on the user interface or security: refused", "", (DWORD)cls, *(DWORD *)info); SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
     jlock();
     j = jfind(job);
     if (!j) { junlock(); SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
+    if ((cls == 2 && n == sizeof(RX_JBLI)) || (cls == 9 && n == sizeof(RX_JELI))) {
+        if (!(((const RX_JBLI *)info)->flags & RJB_KILL)) { if (j->helped) rjb_free((HANDLE)j); j->helped = 0; }
+        else if (!j->helped) {                            /* ends with its last handle, and when this program is ended by force: a helper */
+            char ldr[MAX_PATH + 16]; int i;
+            if (!rexsh_ldrpath(ldr) || !rjb_guard(job, ldr, j)) { junlock(); rexsh_trace("a job that ends with its last handle: refused, no helper", "", (DWORD)(ULONG_PTR)job, 0); SetLastError(ERROR_NOT_SUPPORTED); return FALSE; }
+            j->helped = 1; for (i = 0; i < j->nproc; i++) rjb_add((HANDLE)j, j->proc[i]);
+        }
+    }
     switch (cls) {
     case 2:                                             /* JobObjectBasicLimitInformation */
         if (n != sizeof(RX_JBLI)) { ok = FALSE; break; }
@@ -281,11 +330,11 @@ REXAPI BOOL WINAPI rex_SetInformationJobObject(HANDLE job, int cls, LPVOID info,
         j->port = (HANDLE)((PVOID *)info)[1];
         break;
     case 6:                                             /* JobObjectEndOfJobTimeInformation */
-    case 5:                                             /* JobObjectSecurityLimitInformation */
         break;
     default:
         junlock(); SetLastError(ERROR_INVALID_PARAMETER); return FALSE;
     }
+    if (ok && (cls == 2 || cls == 9) && (jflags(j) & 8)) { int i; for (i = 0; i < j->nproc; i++) rjb_one(j->proc[i], j->pid[i]); }
     junlock();
     if (!ok) SetLastError(ERROR_BAD_LENGTH);
     return ok;
@@ -295,7 +344,7 @@ REXAPI BOOL WINAPI rex_QueryInformationJobObject(HANDLE job, int cls, LPVOID inf
     typedef BOOL (WINAPI *P)(HANDLE, int, LPVOID, DWORD, LPDWORD);
     P f = (P)host40("QueryInformationJobObject");
     RX_JOB *j; DWORD need = 0; BYTE *o = (BYTE *)info; int i;
-    if (f) return f(job, cls, info, n, ret);
+    if (f) return nt5get(f, job, cls, info, n, ret);
     jlock();
     if (!job) {                                         /* the job of the calling process: none */
         junlock(); SetLastError(ERROR_INVALID_HANDLE); return FALSE;
@@ -359,12 +408,22 @@ int rexsh_job_close(HANDLE h)
     }
     if (!j) { junlock(); return 0; }
     if (j->ndup) { j->h = j->dups[--j->ndup]; junlock(); return 0; }   /* another handle still names it */
-    if (jflags(j) & 0x00002000) jkill(j, 0);            /* JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE */
+    if ((jflags(j) & RJB_KILL) && !j->out) jkill(j, 0); /* JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE */
+    if (j->helped) { if (j->out) rjb_leave((HANDLE)j); else rjb_free((HANDLE)j); }
     for (k = 0; k < j->nproc; k++) CloseHandle(j->proc[k]);
     g_jobs[i - 1] = NULL;
     junlock();
     HeapFree(GetProcessHeap(), 0, j);
     return 0;                                           /* the event itself is closed by the caller */
+}
+/* DuplicateHandle (shimapi222.c) tells: th is another handle of what sh is; own: in this process */
+void rexsh_job_dup(HANDLE sh, HANDLE th, int own)
+{
+    RX_JOB *j;
+    if (!g_jcs_st) return;                              /* no job was ever made */
+    jlock(); j = jfind(sh);
+    if (j) { if (own && th && j->ndup < 8) j->dups[j->ndup++] = th; else j->out = 1; }
+    junlock();
 }
 /* the process that made the jobs ends: its handles close, kill-on-close applies */
 void rexsh_job_exit(void)
@@ -372,5 +431,11 @@ void rexsh_job_exit(void)
     int i;
     if (!g_jcs_st) return;
     for (i = 0; i < JOBS_MAX; i++)
-        if (g_jobs[i] && (jflags(g_jobs[i]) & 0x00002000)) jkill(g_jobs[i], 0);
+        if (g_jobs[i] && (jflags(g_jobs[i]) & RJB_KILL) && !g_jobs[i]->out) jkill(g_jobs[i], 0);
+}
+/* asked by RexWantsOverride (shimapi17.c): Windows 2000 has these, without the job that ends with its last handle */
+int rexsh_job40_override(const char *name)
+{
+    DWORD v = GetVersion();
+    return sizeof(void *) == 4 && !(v & 0x80000000UL) && LOWORD(v) == 5 && (!rexl_ncmp(name, "SetInformationJobObject") || !rexl_ncmp(name, "QueryInformationJobObject"));
 }

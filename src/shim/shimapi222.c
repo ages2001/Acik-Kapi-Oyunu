@@ -174,11 +174,21 @@ DWORD rexsh_duprights222(HANDLE sp, HANDLE h, DWORD acc, DWORD opt)
     return k == 'P' ? process222(acc) : k == 'T' ? thread222(acc) : acc;
 }
 void rexsh_append_dup(HANDLE from, HANDLE to);
+/* a job where the kernel has none is REXSHIM's (shimapi40.c): it knows its handles */
+void rexsh_job_dup(HANDLE sh, HANDLE th, int own); int rexsh_job_close(HANDLE h);
+static void jobdup222(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE th, DWORD opt)
+{
+    DWORD e = GetLastError();
+    if (sp != GetCurrentProcess()) return;
+    if (th) rexsh_job_dup(sh, *th, tp == sp);
+    if (opt & DUPLICATE_CLOSE_SOURCE) rexsh_job_close(sh);
+    SetLastError(e);
+}
 REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE th, DWORD access, BOOL inh, DWORD opt)
 {
     if (GetVersion() & 0x80000000UL) {
         HKEY k = NULL; DWORD e = GetLastError();
-        if ((DuplicateHandle)(sp, sh, tp, th, access, inh, opt)) return TRUE;
+        if ((DuplicateHandle)(sp, sh, tp, th, access, inh, opt)) { jobdup222(sp, sh, tp, th, opt); return TRUE; }
         if (GetLastError() != ERROR_INVALID_HANDLE || (DWORD)(ULONG_PTR)sh < 0x80000000UL || (DWORD)(ULONG_PTR)sh >= 0xFFFF0000UL || sp != tp || sp != GetCurrentProcess() || !th) return FALSE;
         if (RegOpenKeyExA((HKEY)sh, NULL, 0, KEY_READ, &k) != ERROR_SUCCESS) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }
         if (opt & DUPLICATE_CLOSE_SOURCE) RegCloseKey((HKEY)sh);
@@ -186,6 +196,7 @@ REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE
     }
     if (rexsh_syskey(sp, sh)) { SetLastError(ERROR_ACCESS_DENIED); return FALSE; }
     if (!(DuplicateHandle)(sp, sh, tp, th, rexsh_duprights222(sp, sh, access, opt), inh, opt)) return FALSE;
+    jobdup222(sp, sh, tp, th, opt);
     if (th && sp == GetCurrentProcess() && tp == sp) rexsh_append_dup(sh, *th);          /* (a file that is written at its end only: shimapi26.c) */
     return TRUE;
 }

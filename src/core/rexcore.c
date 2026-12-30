@@ -48,6 +48,8 @@ static int rexc_cmpia(LPCSTR a, LPCSTR b)
 #include "rexosver.h"
 #include "rexbat.h"
 #include "rexsep.h"
+#define RJB_CHILD
+#include "../common/rexjob.h"
 
 static int  follow_on(void);                                   /* REX_LDR: see below */
 static int  child_exe_a(LPCSTR app, LPCSTR cmd, char *out);
@@ -3036,6 +3038,7 @@ BOOL WINAPI rexc_CreateProcessA(LPCSTR app, LPSTR cmd, LPSECURITY_ATTRIBUTES pa,
                                 LPCSTR dir, LPSTARTUPINFOA si, LPPROCESS_INFORMATION pi)
 {
     STARTUPINFOA plain; void *st, *pty; BOOL ok;
+    if (!rjb_may()) return FALSE;                           /* in a job for one process (Windows without jobs) */
     if (!(flags & 0x00080000UL) || LOBYTE(LOWORD(GetVersion())) >= 6 || !si) return cp_a(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
     if (!attr_before(si, &inh, &st)) return FALSE;
     memcpy(&plain, si, sizeof plain); plain.cb = sizeof plain;
@@ -4101,7 +4104,9 @@ BOOL WINAPI rexc_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES p
                                 LPSECURITY_ATTRIBUTES ta, BOOL inh, DWORD flags, LPVOID env,
                                 LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    void *ln = line_before(cmd); BOOL ok;
+    void *ln; BOOL ok;
+    if (!rjb_may()) return FALSE;                           /* in a job for one process (Windows without jobs) */
+    ln = line_before(cmd);
     if (ln) { ok = cp3_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi); line_after(ln, ok, pi); return ok; }
     return cp3_w(app, cmd, pa, ta, inh, flags, env, dir, si, pi);
 }

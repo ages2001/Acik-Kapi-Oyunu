@@ -70,10 +70,11 @@ REXAPI BOOL WINAPI rex_OpenThreadToken(HANDLE thr, DWORD acc, BOOL self, PHANDLE
     SetLastError(ERROR_NO_TOKEN);
     return FALSE;
 }
+static int remove60(HANDLE tok, BOOL all, PTOKEN_PRIVILEGES ns, DWORD len, PTOKEN_PRIVILEGES prev, PDWORD ret);
 BOOL rexsh_adjust490(HANDLE tok, BOOL all, PTOKEN_PRIVILEGES ns, DWORD len, PTOKEN_PRIVILEGES prev, PDWORD ret);
 REXAPI BOOL WINAPI rex_AdjustTokenPrivileges(HANDLE tok, BOOL all, PTOKEN_PRIVILEGES ns, DWORD len, PTOKEN_PRIVILEGES prev, PDWORD ret)
 {
-    if (!is9x60()) return rexsh_adjust490(tok, all, ns, len, prev, ret);       /* shimapi490.c */
+    if (!is9x60()) { int r = remove60(tok, all, ns, len, prev, ret); return r >= 0 ? r : rexsh_adjust490(tok, all, ns, len, prev, ret); }       /* shimapi490.c */
     if (prev) {
         if (len < sizeof(DWORD)) { if (ret) *ret = sizeof(DWORD); SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
         prev->PrivilegeCount = 0;
@@ -173,12 +174,95 @@ static BOOL put_sid(void *buf, DWORD len, PDWORD ret, const BYTE *sid, DWORD sl,
  * The answers are those of a Vista with user account control switched off:
  * elevated is who belongs to the administrators. */
 BOOL WINAPI rex_CheckTokenMembership(HANDLE t, PSID sid, PBOOL is);
+/* SE_PRIVILEGE_REMOVED came with XP SP2 and 2003 SP1.  Systems before say yes and leave the privilege in the token, where the
+ * program can switch it on again (measured on 2000 SP4).  Here the privilege is switched off, and this process keeps in mind that
+ * it is gone from that token: it is not listed and not switched on any more.  In other processes it is only off. */
+#define GONE60 256
+static struct { LUID tok, priv; } g_gone60[GONE60]; static LONG volatile g_ngone60;
+static CRITICAL_SECTION g_gcs60; static LONG volatile g_gcs60_st;
+static int old_removed60(void)
+{
+    static int o = -1; OSVERSIONINFOEXA v; DWORD g = GetVersion();
+    BOOL (WINAPI *gv)(void *) = (BOOL (WINAPI *)(void *))GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "GetVersionExA");      /* (NT 3.1 has none) */
+    if (o < 0) {
+        if ((g & 0x80000000UL) || LOBYTE(LOWORD(g)) >= 6) o = 0;
+        else if (LOBYTE(LOWORD(g)) < 5 || HIBYTE(LOWORD(g)) == 0) o = 1;
+        else { memset(&v, 0, sizeof v); v.dwOSVersionInfoSize = sizeof v; o = gv && gv(&v) && v.wServicePackMajor < (HIBYTE(LOWORD(g)) == 1 ? 2 : 1); }
+    }
+    return o;
+}
+static BOOL tokid60(HANDLE tok, LUID *id)
+{
+    TOKEN_STATISTICS ts; DWORD n; HANDLE q; BOOL r = GetTokenInformation(tok, TokenStatistics, &ts, sizeof ts, &n);
+    if (!r && DuplicateHandle(GetCurrentProcess(), tok, GetCurrentProcess(), &q, TOKEN_QUERY, FALSE, 0)) { r = GetTokenInformation(q, TokenStatistics, &ts, sizeof ts, &n); CloseHandle(q); }
+    if (r) *id = ts.TokenId;
+    return r;
+}
+static int gone60(const LUID *t, const LUID *p)
+{
+    LONG i, n = g_ngone60;
+    for (i = 0; i < n; i++) if (!memcmp(&g_gone60[i].tok, t, sizeof *t) && !memcmp(&g_gone60[i].priv, p, sizeof *p)) return 1;
+    return 0;
+}
+/* AdjustTokenPrivileges on such a system; -1: nothing here to do, the caller asks Windows */
+static int remove60(HANDLE tok, BOOL all, PTOKEN_PRIVILEGES ns, DWORD len, PTOKEN_PRIVILEGES prev, PDWORD ret)
+{
+    DWORD i, k = 0, gone = 0, kept = 0, e; TOKEN_PRIVILEGES *q; LUID id; BOOL r;
+    if (all || !ns || !old_removed60()) return -1;
+    for (i = 0; i < ns->PrivilegeCount; i++) if (ns->Privileges[i].Attributes & 4) gone++;
+    if (!gone && !g_ngone60) return -1;
+    if (!tokid60(tok, &id)) { if (!gone) return -1; SetLastError(ERROR_NOT_SUPPORTED); return 0; }        /* which token?  Then it could not be kept to */
+    if (ns->PrivilegeCount > 1024 || !(q = (TOKEN_PRIVILEGES *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof *q + ns->PrivilegeCount * sizeof q->Privileges[0]))) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; }
+    rexl_cs_once(&g_gcs60_st, &g_gcs60); EnterCriticalSection(&g_gcs60);
+    if (gone && g_ngone60 + (LONG)gone > GONE60) { LeaveCriticalSection(&g_gcs60); HeapFree(GetProcessHeap(), 0, q); SetLastError(ERROR_NOT_ENOUGH_MEMORY); return 0; }
+    for (i = 0; i < ns->PrivilegeCount; i++) {
+        LUID_AND_ATTRIBUTES x; memcpy(&x, &ns->Privileges[i], sizeof x);
+        if (gone60(&id, &x.Luid)) { if (!(x.Attributes & 4)) kept++; continue; }                         /* the token does not have it any more */
+        if (x.Attributes & 4) x.Attributes = 0;
+        memcpy(&q->Privileges[k++], &x, sizeof x);
+    }
+    q->PrivilegeCount = k;
+    r = AdjustTokenPrivileges(tok, FALSE, q, len, prev, ret); e = GetLastError();
+    if (r) for (i = 0; i < ns->PrivilegeCount; i++) {
+        LUID l; memcpy(&l, &ns->Privileges[i].Luid, sizeof l);
+        if ((ns->Privileges[i].Attributes & 4) && !gone60(&id, &l)) { g_gone60[g_ngone60].tok = id; g_gone60[g_ngone60].priv = l; g_ngone60++; }
+    }
+    LeaveCriticalSection(&g_gcs60);
+    HeapFree(GetProcessHeap(), 0, q);
+    if (r && kept) e = ERROR_NOT_ALL_ASSIGNED;
+    SetLastError(e);
+    return r != 0;
+}
 static BOOL nt5tok60(HANDLE tok, int cls, LPVOID buf, DWORD len, PDWORD ret)
 {
     static const BYTE SID_MEDIUM[12] = { 1, 1, 0, 0, 0, 0, 0, 16, 0, 0x20, 0, 0 };      /* S-1-16-8192 */
     BOOL adm = FALSE; DWORD v = 0, e, n; TOKEN_STATISTICS ts;
-    if (GetTokenInformation(tok, (TOKEN_INFORMATION_CLASS)cls, buf, len, ret)) return TRUE;
+    if (GetTokenInformation(tok, (TOKEN_INFORMATION_CLASS)cls, buf, len, ret)) {
+        if (cls == 3 && g_ngone60 && buf) {                                                       /* TokenPrivileges: without those taken away */
+            TOKEN_PRIVILEGES *p = (TOKEN_PRIVILEGES *)buf; LUID id; DWORD i, k = 0;
+            if (tokid60(tok, &id)) {
+                for (i = 0; i < p->PrivilegeCount; i++) { LUID_AND_ATTRIBUTES x; memcpy(&x, &p->Privileges[i], sizeof x); if (!gone60(&id, &x.Luid)) memcpy(&p->Privileges[k++], &x, sizeof x); }
+                p->PrivilegeCount = k; if (ret) *ret = 4 + k * sizeof(LUID_AND_ATTRIBUTES);
+            }
+        }
+        return TRUE;
+    }
     e = GetLastError();
+    if (cls == 28 && LOBYTE(LOWORD(GetVersion())) < 6) {                                          /* TokenLogonSid: the group that names the logon session */
+        TOKEN_GROUPS *g, *o = (TOKEN_GROUPS *)buf; DWORD i, sl; BOOL r = FALSE;
+        if (GetTokenInformation(tok, TokenGroups, NULL, 0, &n) || GetLastError() != ERROR_INSUFFICIENT_BUFFER) return FALSE;
+        if (!(g = (TOKEN_GROUPS *)HeapAlloc(GetProcessHeap(), 0, n))) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+        if (GetTokenInformation(tok, TokenGroups, g, n, &n)) {
+            for (i = 0; i < g->GroupCount && (g->Groups[i].Attributes & 0xC0000000UL) != 0xC0000000UL; i++) ;
+            if (i == g->GroupCount) e = 1168 /* ERROR_NOT_FOUND: a service, for example */;
+            else {
+                sl = GetLengthSid(g->Groups[i].Sid); if (ret) *ret = sizeof *o + sl;
+                if (!o || len < sizeof *o + sl) e = ERROR_INSUFFICIENT_BUFFER;
+                else { o->GroupCount = 1; o->Groups[0].Sid = (PSID)(o + 1); o->Groups[0].Attributes = g->Groups[i].Attributes; memcpy(o + 1, g->Groups[i].Sid, sl); r = TRUE; }
+            }
+        } else e = GetLastError();
+        HeapFree(GetProcessHeap(), 0, g); SetLastError(e); return r;
+    }
     if (LOBYTE(LOWORD(GetVersion())) >= 6 || cls < 18 || cls > 29 || cls == 22 || cls == 27 || cls == 28) { SetLastError(e); return FALSE; }
     if (!GetTokenInformation(tok, TokenStatistics, &ts, sizeof ts, &n)) return FALSE;              /* no token, or no right to ask */
     if (!rex_CheckTokenMembership(tok, (PSID)SID_ADMINS, &adm)) return FALSE;
@@ -257,7 +341,7 @@ int rexsh_tok9x_override(const char *name)
         "OpenProcessToken", "OpenThreadToken", "AdjustTokenPrivileges", "LookupPrivilegeValueA",
         "LookupPrivilegeValueW", "LookupPrivilegeNameA", "LookupPrivilegeNameW", "GetTokenInformation" };
     int i;
-    if (!is9x60()) return 0;
+    if (!is9x60()) return LOBYTE(LOWORD(GetVersion())) < 6 && (!rexl_ncmp(name, "GetTokenInformation") || !rexl_ncmp(name, "AdjustTokenPrivileges"));
     for (i = 0; i < (int)(sizeof names / sizeof names[0]); i++) if (!rexl_ncmp(name, names[i])) return 1;
     return 0;
 }

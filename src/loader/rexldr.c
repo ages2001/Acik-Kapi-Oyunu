@@ -81,6 +81,8 @@ static void no_start(const char *prog)
  * started again (rexfresh.h has the measurements). */
 #include "../common/rexfresh.h"
 #include "../common/rexboot9.h"
+#define RJB_HELPER
+#include "../common/rexjob.h"
 static void ldr_trace(const char *what, const char *path, DWORD a, DWORD b);
 static void to_disk(const char *f)
 {
@@ -4309,6 +4311,11 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     rex_tier_t tier;
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     (void)prev; (void)show;
+    {   /* REXLDR /JOBEND: called by REXSHIM and REX64, src/common/rexjob.h */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/JOBEND ", 8) == 0) ExitProcess((UINT)rjb_main(p + 8));
+    }
     note_starter();
 
     GetModuleFileNameA(NULL, self, MAX_PATH);
