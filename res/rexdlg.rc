@@ -27,7 +27,7 @@ BEGIN
     PUSHBUTTON      "System-wide default...", IDC_GLOBAL, 153, 146, 85, 14
     LTEXT           "Internet and TLS functions:", -1, 14, 176, 92, 10
     COMBOBOX        IDC_NETWORK, 108, 174, 130, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Tell it that Windows is 64-bit:", -1, 14, 193, 92, 10
+    LTEXT           "Say it is 64-bit Windows:", -1, 14, 193, 92, 10
     COMBOBOX        IDC_X64, 108, 191, 130, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
 #ifdef REXCFG_DRIVER
     LTEXT           "Its own device drivers:", IDC_DRVNOTE, 14, 210, 92, 10
