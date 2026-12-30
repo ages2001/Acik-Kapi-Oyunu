@@ -377,9 +377,9 @@ static LONG edge80(HWND h, int i, LONG *v)
 REXAPI LONG WINAPI rex_SetWindowLongW(HWND h, int i, LONG v)  { ULONG_PTR in; LONG o, e = edge80(h, i, &v); if (i == -4 && rexsh_layer_proc(h, 1, 1, (ULONG_PTR)fix80(h, i, v, 0), &in)) return (LONG)rexsh_wndproc_unthunk(in); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 1); if (styles80(h, i)) return style80(h, i, v, 1) | e; return e | back80(i, SetWindowLongW(h, i, fix80(h, i, v, 0))); }
 REXAPI LONG WINAPI rex_SetWindowLongA(HWND h, int i, LONG v)  { ULONG_PTR in; LONG o, e = edge80(h, i, &v); if (i == -4 && rexsh_layer_proc(h, 0, 1, (ULONG_PTR)fix80(h, i, v, 0), &in)) return (LONG)rexsh_wndproc_unthunk(in); if (i == 4 && rexsh_dlgproc(h, v, 1, &o)) return o; if (i == GWL_STYLE) return style_80(h, v, 0); if (styles80(h, i)) return style80(h, i, v, 0) | e; return e | back80(i, SetWindowLongA(h, i, fix80(h, i, v, 0))); }
 #define GCL_BG80 (-10)                                       /* GCL_HBRBACKGROUND */
-static HBRUSH bgset80(HBRUSH b); HBRUSH rexsh_class_bg(HBRUSH b);
-REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongW(h, i, (LONG)(ULONG_PTR)bgset80((HBRUSH)(ULONG_PTR)v))); return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
-REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { if (i == GCL_BG80) return (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongA(h, i, (LONG)(ULONG_PTR)bgset80((HBRUSH)(ULONG_PTR)v))); return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
+static HBRUSH bgset80(HBRUSH b); HBRUSH rexsh_class_bg(HBRUSH b); void rexsh_class_brush_of(HWND h, HBRUSH b);
+REXAPI DWORD WINAPI rex_SetClassLongW(HWND h, int i, LONG v)  { if (i == GCL_BG80) { HBRUSH n = bgset80((HBRUSH)(ULONG_PTR)v); DWORD o = (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongW(h, i, (LONG)(ULONG_PTR)n)); rexsh_class_brush_of(h, n); return o; } return (DWORD)back80(i, (LONG)SetClassLongW(h, i, fix80(h, i, v, 1))); }
+REXAPI DWORD WINAPI rex_SetClassLongA(HWND h, int i, LONG v)  { if (i == GCL_BG80) { HBRUSH n = bgset80((HBRUSH)(ULONG_PTR)v); DWORD o = (DWORD)(ULONG_PTR)rexsh_class_bg((HBRUSH)(ULONG_PTR)SetClassLongA(h, i, (LONG)(ULONG_PTR)n)); rexsh_class_brush_of(h, n); return o; } return (DWORD)back80(i, (LONG)SetClassLongA(h, i, fix80(h, i, v, 1))); }
 /* GCL_WNDPROC is the program's own procedure, never the thunk: Excel 2007
  * knows the parts of its window by it (GetClassLongW == its procedure) and
  * gave none of them a place, 0 pixels wide each, when it read the thunk. */
@@ -500,19 +500,20 @@ void rexsh_class_fix(WNDCLASSW *c)
     c->lpfnWndProc = (WNDPROC)rexsh_wndproc_thunk((ULONG_PTR)c->lpfnWndProc);
 }
 
+void rexsh_class_brush(ATOM a, HBRUSH b); void rexsh_class_brush_of(HWND h, HBRUSH b);       /* shimapi474.c */
 REXAPI ATOM WINAPI rex_RegisterClassW(const WNDCLASSW *c)
 {
-    WNDCLASSW w;
+    WNDCLASSW w; ATOM a;
     if (!c) return RegisterClassW(c);
-    w = *c; rexsh_class_fix(&w);
-    return RegisterClassW(&w);
+    w = *c; rexsh_class_fix(&w); a = RegisterClassW(&w); if (a) rexsh_class_brush(a, w.hbrBackground);
+    return a;
 }
 REXAPI ATOM WINAPI rex_RegisterClassA(const WNDCLASSA *c)
 {
-    WNDCLASSA w;
+    WNDCLASSA w; ATOM a;
     if (!c) return RegisterClassA(c);
-    w = *c; rexsh_class_fix((WNDCLASSW *)&w);
-    return RegisterClassA(&w);
+    w = *c; rexsh_class_fix((WNDCLASSW *)&w); a = RegisterClassA(&w); if (a) rexsh_class_brush(a, w.hbrBackground);
+    return a;
 }
 
 /* DefWindowProc on NT 3.x: messages it predates.

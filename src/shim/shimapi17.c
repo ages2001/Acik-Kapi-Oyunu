@@ -1373,6 +1373,7 @@ void rexsh_font_gone(HGDIOBJ o);                         /* shimapi18.c */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
 static int asked17(HGDIOBJ b, COLORREF *c, int drop);
 int rexsh_is_stock(HGDIOBJ o);                            /* shimapi81.c */
+void rexsh_brush_goes(HGDIOBJ o);                                    /* shimapi474.c */
 REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
 {
     typedef BOOL (WINAPI *P)(HGDIOBJ);
@@ -1391,6 +1392,7 @@ REXAPI BOOL WINAPI rex_DeleteObject(HGDIOBJ o)
         }
     }
     asked17(o, NULL, 1);
+    rexsh_brush_goes(o);                                 /* (a window class had it) */
     if (o == (HGDIOBJ)g_brh) g_brh = NULL;               /* (solid17: its number may come back with another colour) */
     rexsh_font_gone(o);
     /* a bitmap still selected into a DC: DeleteObject answers TRUE, the DC

@@ -180,6 +180,7 @@ REXAPI BOOL WINAPI rex_IsTextUnicode(const void *buf, int cb, LPINT res)
 /* ======================================================================== */
 /* WNDCLASSEXA = { UINT cbSize; WNDCLASSA; HICON hIconSm } */
 void rexsh_class_fix(WNDCLASSW *c);       /* shimapi80.c: NT 3.x class fields */
+void rexsh_class_brush(ATOM a, HBRUSH b);              /* shimapi474.c */
 REXAPI ATOM WINAPI rex_RegisterClassExA(const BYTE *wc)
 {
     typedef ATOM (WINAPI *P)(const BYTE *);
@@ -189,7 +190,11 @@ REXAPI ATOM WINAPI rex_RegisterClassExA(const BYTE *wc)
     memcpy(cp, wc, sizeof cp);
     rexsh_class_fix((WNDCLASSW *)(cp + sizeof(UINT)));
     if (n) return n(cp);
-    return RegisterClassA((const WNDCLASSA *)(cp + sizeof(UINT)));       /* no small icon before 95 / NT 3.51 */
+    {   /* no small icon before 95 / NT 3.51 */
+        const WNDCLASSA *c = (const WNDCLASSA *)(cp + sizeof(UINT)); ATOM a = RegisterClassA(c);
+        if (a) rexsh_class_brush(a, c->hbrBackground);
+        return a;
+    }
 }
 void rexsh_class_told(void *wc, int uni);              /* shimapi80.c */
 LPCSTR rexsh_class_name_a(LPCSTR cls, char *b);      /* shimapi80.c: a class atom's name (NT 3.x) */

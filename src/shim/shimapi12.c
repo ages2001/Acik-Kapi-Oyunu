@@ -1105,6 +1105,7 @@ REXAPI BOOL WINAPI rex_FlashWindowEx(const UINT *fwi)
  * hbrBackground, lpszMenuName, lpszClassName, hIconSm  ==  UINT + WNDCLASSW + HICON */
 void rexsh_class_fix(WNDCLASSW *c);       /* shimapi80.c: NT 3.x class fields */
 void rexsh_trace(const char *what, const char *detail, DWORD a, DWORD b);
+void rexsh_class_brush(ATOM a, HBRUSH b);                   /* shimapi474.c */
 REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
 {
     typedef ATOM (WINAPI *P)(const BYTE *);
@@ -1116,6 +1117,7 @@ REXAPI ATOM WINAPI rex_RegisterClassExW(const BYTE *wc)
     if (n) return n(cp);
     {
         const WNDCLASSW *c = (const WNDCLASSW *)(cp + sizeof(UINT)); ATOM a = RegisterClassW(c);
+        if (a) rexsh_class_brush(a, c->hbrBackground);
         if (!a) {   /* REX_TRACE: why a class could not be registered */
             char nm[64]; int i; DWORD e = GetLastError();
             nm[0] = 0;
