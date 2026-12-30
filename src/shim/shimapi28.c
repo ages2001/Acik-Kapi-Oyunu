@@ -709,6 +709,7 @@ REXAPI BOOL WINAPI rex_UpdateLayeredWindow(HWND h, HDC d, POINT *p, SIZE *s, HDC
         const BYTE *b = (const BYTE *)bf;             /* BLENDFUNCTION: op, flags, constant alpha, format */
         e->calpha = b[2]; e->peralpha = (BYTE)((b[3] & 1 /* AC_SRC_ALPHA */) && alpha);
     }
+    { static int told; if (told < 60) { char t[60]; told++; wsprintfA(t, "alpha %d%s, %dx%d", (int)e->calpha, e->peralpha ? " and per point" : "", nw, nh); rexsh_trace("UpdateLayeredWindow", t, (DWORD)(ULONG_PTR)h, f); } }
     was = e->shade; e->shade = (BYTE)(e->peralpha && shade28(pic, (DWORD)nw * (DWORD)nh)); is = e->shade;
     if (is && !was) e->wanted = (BYTE)IsWindowVisible(h);
     wanted = e->wanted;
