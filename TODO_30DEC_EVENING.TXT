@@ -1,0 +1,37 @@
+TO DO, from the user's message of 30 Dec 2026, 22:06.  SAVED ONLY: he sends more pictures first; do not start before he says so.
+Stays version 1.0-prerelease2.  Update CHANGELOG, STATUS, MANUAL with it.  Base: STAND_30DEC.TXT.
+Files: /home/claude/keep/up/n30b (pictures, 3 traces, TitanEngine.dll), archive /mnt/user-data/uploads/MORE.7z (untrusted, test VMs only).
+
+A. PICTURES / TRACES
+ 1. xtreger: REXSETUP.EXE "Cannot read the package descriptor (REXPKG.INI)". Cause not known (started inside the zip, or alone?). Find it, and say in
+    the message what to do.
+ 2. xtreger (address 01b7: = Windows 9x): Firefox Setup 115.9.1esr by RetroExtender: exception 40000015H in FIREFOX SETUP 115.9.1ESR.EXE at 01b7:004198c1; after
+    Close the box comes again without end, each time another address; only a restart helps.
+ 3. Roti-Poulet, 2000 SP4, VMware, Ryzen 5 2600, 4 GB (3,145,136 KB seen):
+    - BeamNG: "needs libcef.dll, which was not found (error 193)"; libcef.dll (262 MB) lies beside it, on a VMware shared folder (Z:).
+    - BeamNG 0.41 (trace BNG041) and x64dbg (trace X64DBG): both end in OUR code, c0000005 write at REX64W.EXE+2ca8c, ebp=0. Same cause likely.
+    - x64dbg 2026: ntdll!NtAdjustPrivilegesToken missing (TITANENGINE.DLL). x64dbg 2016 (Qt 4): crash at the window for choosing the EXE.
+    - Firefox 162 x64: unstable; c0000005 read at REX64W.EXE+2ab60, address 51c57000 (trace FF162; the message box shows the same place).
+      Also in it: children are refused \\.\pipe\gecko-crash-server-pipe (err 5); "a job that ends with its last handle" answers err 87 the 2nd time;
+      "this program ended twice with a prepared DLL in it" (WINSIMD/other DLL?) for every child.
+    - BeamNG 0.14: "There is no valid rendering device available" (WineD3D + Mesa OpenGL32 beside the exe).
+    - BeamNG 0.40: ntdll!RtlQueryEnvironmentVariable missing (MIMALLOC-REDIRECT.DLL); then d3d12.dll missing; DRACO.DLL needs MSVCP140.dll; steam_api64
+      needs xinput1_4; then unhandled c0000409 at BEAMNG.DRIVE.X64.EXE+1cc7111, or it freezes.
+ 4. me5c_, XP x64 SP2: Notepad++ 8.6.9 (64-bit) "REXSHIM.DLL was not found" though it lies in the folder (32-bit DLL for a 64-bit program?).
+ 5. kryptik (NT 3.x look, real machine): qBittorrent 3.3.16 works, no text is drawn (Qt).
+
+B. MORE.7z (something.txt; the system is not named there; earlier reports of these came from NT 3.51)
+ 1. ChromeSetup.exe: "process could not be created ... not a valid Windows NT application".
+ 2. 2GISShell-3.16.3.0.msi does not open.  3. 2gis\3.0\grym.exe: no access to HKCU\Software\Classes; sometimes starts, then crashes.
+ 4. ExplorerSuite.exe (CFF Explorer): installs, may crash.  5. flashplayer32_0r0_465_win_sa.exe: does not work.
+ 6. chrome_installer.exe (Chrome 0.2): set-up unreliable; chrome.exe must be moved into 0.2.149.27 by hand; crashes after the first set-up.
+ 7. FNaF 1 (Steam, no file): black picture, sound works (Direct3D 8).
+
+C. bin has only i386 and amd64; what to do follows from detecting the OS at run time. x64 file on an x86 OS or the reverse: a good error message.
+   The Windows folder is never assumed (WINNT, WINDOWS): the folder Windows is really installed in is detected.
+   (Stands between the RetroExtender and WINSIMD points; he did not say which project. RetroExtender's bin is x86 / x64 now. ASK before starting.)
+D. WINSIMD, version number stays the same:
+ 1. XP: "There is a issue with Winsimd, with chromium cef, it crashes". Repair completely.
+ 2. New: instruction sets the CPU lacks are EMULATED, on all systems; what the CPU has stays native at full speed (SSE present, SSE2 and later not:
+    SSE native, SSE2+ emulated).
+E. All Qt versions supported; text must be drawn (A5 belongs to it).
