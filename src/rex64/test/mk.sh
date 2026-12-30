@@ -23,3 +23,4 @@ x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/WIC64.EXE wic64.c -lwindowscodecs -lole32 -luser32 -lkernel32 -luuid -lgcc
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/IP64.EXE ip64.c -liphlpapi -lpowrprof -luser32 -lkernel32 -lmsvcrt -lgcc
 x86_64-w64-mingw32-gcc -O1 -w -nostdlib -fno-builtin -mno-stack-arg-probe -Wl,-e,start,--subsystem,console -o $O/EC64.EXE ec64.c -luser32 -lkernel32 -lgcc
+x86_64-w64-mingw32-gcc -O1 -w -s -o $O/JOB64.EXE job64.c -lshell32

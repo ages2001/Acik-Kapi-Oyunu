@@ -118,6 +118,8 @@ static int number(const char *n) { static const char *const k[] = { "GetSystemMe
 int mit_call(CPU *c, API *a)
 {
     const char *d = r64_dlls[a->dll];
+    if ((*r64_alone || (NOW->f[MP_CHILD] & MF_CHILD_NONE)) && (!xcmp(a->name, "ShellExecute", 12) || !xicmp(a->name, "WinExec") || !xicmp(a->name, "LoadModule"))) {      /* the other ways to start a program (CreateProcess: r64sbx.c) */
+        int ex = !xcmp(a->name, "ShellExecuteEx", 14); u8 *s = ex ? PA(u8, 0) : 0; trace("%s: this program may start no other", a->name); if (s) *(u64*)(s + 56) = 5 /* SE_ERR_ACCESSDENIED */; LE(ERROR_ACCESS_DENIED); RET(ex ? 0 : 5); return 1; }
     if ((r64_ui & UIL_WINDOWS) && !xicmp(d, "USER32.DLL")) {    /* windows of others: there are none (as the kernel of 2000 says it) */
         int k, two = !xicmp(a->name, "SetParent") || !xicmp(a->name, "MapWindowPoints") || !xicmp(a->name, "FindWindowExW") || !xicmp(a->name, "FindWindowExA"); for (k = 0; k <= two; k++) { u32 w = h32(ARG(c, k)); DWORD p = 0; if ((w == 0xffff || w == 0xffffffffu) && (!xcmp(a->name, "Send", 4) || !xcmp(a->name, "Post", 4))) p = 1; else if (w > 15 && (w >= 0x10000 || !number(a->name)) && IsWindow((HWND)w)) GetWindowThreadProcessId((HWND)w, &p); if (!p || p == GetCurrentProcessId()) continue; if (r64_trace > 1) trace("%s: a window outside of this job", a->name); LE(ERROR_INVALID_WINDOW_HANDLE); RET(0); return 1; } }
     if ((r64_ui & UIL_ATOMS) && !xicmp(d, "KERNEL32.DLL") && !xcmp(a->name, "Global", 6) && a->name[xlen(a->name) - 1] != 'x') {        /* atoms of its own */

@@ -234,7 +234,7 @@ static void run(THR *t, u64 *ret)
             if (n >= (u32)r64_napi) { trace("call number %x at %I?", n, c->rip); raise64(c, 0xC000001C, 0, 0, 0, 0); break; }
             a = &r64_api[n]; t->api = a; t->calls++;
             { u32 t0 = prof ? clock10() : 0, was = 0, e0 = 0; u64 h0 = c->r[RCX]; int strict = r64_mit_on >> 3 & 1;
-            if (r64_mit_on && mit_call(c, a)) goto done;
+            if ((r64_mit_on || *r64_alone) && mit_call(c, a)) goto done;
             if (il_low() && il_before(c, a, &was)) goto done;
             if (strict) { e0 = TEB64(t, 0x68, u32); TEB64(t, 0x68, u32) = 0; }
             if (a->sys) { if (r64_trace > 1) trace("%s(%I, %I, %I, %I)", a->name, c->r[RCX], c->r[RDX], c->r[R8], c->r[R9]); a->sys(c); if (r64_trace > 2) trace("  = %I", c->r[RAX]); }

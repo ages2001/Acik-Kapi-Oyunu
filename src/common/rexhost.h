@@ -781,6 +781,8 @@ static int rexh_path31(const char *fn)
         "LZOpenFileW", "LZOpenFileA", "LZClose", NULL                                                                                              /* shimapi113.c */
     };
     DWORD v = GetVersion(); int i;
+    /* 3.5 and 3.51 too: their fonts lie in SYSTEM, and "<Windows>\\FONTS\\ARIAL.TTF" is there for files only (shimapi90.c, fonts90) */
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 3 && (!rexl_strnicmp(fn, "AddFontResource", 15) || !rexl_strnicmp(fn, "RemoveFontResource", 18)) && fn[lstrlenA(fn) - 3] != 'E') return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 3 || HIBYTE(LOWORD(v)) >= 50) return 0;
     for (i = 0; n[i]; i++) if (!rexl_ncmp(n[i], fn)) return 1;
     return 0;
