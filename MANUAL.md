@@ -330,6 +330,12 @@ registry editor or repair the value with the emergency repair disk; try step 3 b
 Known: the folder Printers does not open, and minimized windows are icons on the desktop as well.
 Double clicks on `.EXE` and `.BAT` files need the file types of NT 4.0 in the registry.
 
+**The Explorer of Windows 2000** goes the same way (first version, tried on Windows NT 3.1). Folder of its own, for example `C:\EX2K`;
+copy from your Windows 2000: `EXPLORER.EXE`, and from `SYSTEM32`: `SHELL32.DLL`, `SHLWAPI.DLL`, `BROWSEUI.DLL`, `BROWSELC.DLL`,
+`SHDOCVW.DLL`, `SHDOCLC.DLL`, `COMCTL32.DLL`, `MYDOCS.DLL`, `NTSHRUI.DLL`, `LINKINFO.DLL`, `WEBVW.DLL`, `WEBCHECK.DLL` and `STOBJECT.DLL`.
+Put an empty `EXPLORER.LOC` beside them and start `REXLDR C:\EX2K\EXPLORER.EXE C:\` once: this registers its parts (some minutes).
+Then step 4 with `C:\EX2K\EXPLORER.EXE`. Do not use a leaked or changed set of files; the original ones are what was tried.
+
 ## 13. What to expect
 
 RetroExtender supplies the functions of newer Windows that a program asks for

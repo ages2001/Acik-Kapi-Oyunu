@@ -1,6 +1,6 @@
 RetroExtender (REX) 1.0-prerelease2 - what is done, what is open, what is missing
 by the Retro Driver Consortium (initial development: ages2001)
-State of: 2026-12-30, 02:00.  1.0 is not released yet; this is its second
+State of: 2026-12-30, 04:30.  1.0 is not released yet; this is its second
 prerelease.  On top of 1.0-prerelease1 (24 December 2026).
 
 "Seen" below means: run in QEMU on that system and looked at (pictures,
@@ -224,14 +224,13 @@ C. KNOWN FAULTS
   * Windows 95 and 98: testers say Firefox starts once, and the second time
     with an xul.dll error, until its folder is renamed.  One such fault is
     repaired (98, Firefox 13, after an update of RetroExtender: seen 6 of 6
-    right).  Whether it was theirs is not known; 95 was not tested.
+    right; 95: 3 of 3).  Whether it was theirs is not known.
   * NT 3.51: Google's newest Chrome set-up needs room on the system drive (it
-    unpacks and installs to C:\Program Files); its end was not seen yet.
-    Firefox 10 shows no pictures on its buttons.  2GIS: causes measured with
-    probes are repaired, the tester's two messages were not seen here.
+    unpacks and installs to C:\Program Files).
+    2GIS: causes measured with probes are repaired, the tester's two messages
+    were not seen here.
   * Firefox 115 on 98: a start while the last one is still ending does
     nothing, without a word.
-  * Windows 2000 SP4: the 32-bit Firefox 153.10 made by e3k does not start.
   * 32-bit Firefox runs with its sandbox off.
   * Java 8's set-up on 98 takes everything back at its end (it needs folder
     links, which 98 has not); java -version works.
@@ -257,6 +256,9 @@ C. KNOWN FAULTS
   * NT 4.0's Explorer as the shell of NT 3.1: the folder Printers says "not
     enough storage", minimized windows are icons on the desktop as well, the
     lower edge of the Run box lies under the taskbar.
+  * Windows 2000's Explorer on NT 3.1: first version, tried for one evening.
+    Folders sometimes grey in 256 colours; icons on the desktop, submenus and
+    property pages not looked at.  Not tried on 3.5, 3.51.
   * Q-Dir 12.92 on NT 3.1: a black square at the lower left of each pane; not
     known whether it is the program's own mark.  Its Edit menu ends with two
     lines that divide nothing.
