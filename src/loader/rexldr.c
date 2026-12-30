@@ -3120,18 +3120,25 @@ static void say_room(const char *path, char drive, DWORD need)
     rexg_end(); MessageBoxA(NULL, m, REX_NAME, MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
 #endif
 }
+static int g_beside;                                       /* 1: REXLDR looks after its own parts, nobody waits for them */
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r; static int deep; DWORD need = 0; char drive = 0;
     if (m) WaitForSingleObject(m, 600000);
     deep++; r = prep_locked(instdir, arg); deep--;
     if (!deep) {
-        if (g_full) { r = 2; g_nofit = 1; need = rm_back(&drive); }
+        if (g_full) {
+            r = 2; need = rm_back(&drive);
+            /* what is renewed beside a start (COM servers, the installer service) is no matter of the program, which goes on (NT 4.0: a
+             * box about MSIEXEC.EXE, for a program on another drive).  A part that the program asks for is (REXNET.DLL, /PREP) */
+            if (g_beside) { ldr_trace("REXLDR: drive full, renewed another time", arg, need, 0); need = 0; }
+            else g_nofit = 1;
+        }
         else while (g_rm) { rm_ent *e = g_rm; g_rm = e->next; free(e); }
     }
     if (!r) goes_with_it(arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
-    if (need) say_room(arg, drive, need); else if (r == 2 && !deep) say_full(arg);
+    if (need) say_room(arg, drive, need); else if (r == 2 && !deep && !g_beside) say_full(arg);
     return r;
 }
 
@@ -4665,7 +4672,7 @@ launch:
             SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
         }
     }
-    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
+    if (!nested) { g_beside = 1; com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); g_beside = 0; }
     rexg_end();
     if (!nested) {
         int simd = rex_simd_start();
