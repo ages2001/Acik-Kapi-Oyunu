@@ -30,6 +30,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+int WINAPI rex_GetSystemMetrics(int i);                       /* shimapi19.c: NT 3.1 reads past its table */
 #include "rexfix.h"
 HANDLE WINAPI rex_CreateWindowStationA(LPCSTR n, DWORD f, DWORD a, LPSECURITY_ATTRIBUTES sa); HANDLE WINAPI rex_CreateDesktopA(LPCSTR n, LPCSTR d, LPVOID dm, DWORD f, DWORD a, LPSECURITY_ATTRIBUTES sa); HANDLE WINAPI rex_OpenDesktopA(LPCSTR n, DWORD f, BOOL inh, DWORD a);
 #include "rexlegacy.h"
@@ -722,7 +723,7 @@ REXAPI BOOL WINAPI rex_IsOS(DWORD q)
     case 9:  return nt && ver == 500 && server && !(o.suite & 0x82);
     case 10: return nt && ver == 500 && server && (o.suite & 0x82) == 2;
     case 11: return nt && ver == 500 && server && (o.suite & 0x80);
-    case 14: return nt && GetSystemMetrics(0x1000) != 0;   /* OS_TERMINALCLIENT: SM_REMOTESESSION */
+    case 14: return nt && rex_GetSystemMetrics(0x1000) != 0;   /* OS_TERMINALCLIENT: SM_REMOTESESSION */
     case 16: return !nt && ver == 400;                     /* OS_WIN95_GOLD */
     case 17: return !nt && ver >= 490;                     /* OS_MEORGREATER */
     case 18: return nt && ver >= 501;                      /* OS_XPORGREATER */

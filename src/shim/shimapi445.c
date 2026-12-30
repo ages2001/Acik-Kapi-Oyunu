@@ -15,6 +15,7 @@
 #include "rex.h"
 #include "shimhost.h"
 #include "rexlegacy.h"
+int WINAPI rex_GetSystemMetrics(int i);                       /* shimapi19.c: NT 3.1 reads past its table */
 
 HBRUSH WINAPI rex_GetSysColorBrush(int i);
 int WINAPI rex_DrawTextW(HDC dc, LPCWSTR s, int n, LPRECT r, UINT f);
@@ -132,7 +133,7 @@ REXAPI BOOL WINAPI rex_DrawCaptionTempW(HWND h, HDC dc, const RECT *r, HFONT fon
     t = *r; br = rex_GetSysColorBrush(btn ? COLOR_BTNFACE : act ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION);
     FillRect(dc, &t, br);
     if (fl & 4 /* DC_ICON */) {
-        k = GetSystemMetrics(49 /* SM_CXSMICON */); if (k < 8) k = 16;
+        k = rex_GetSystemMetrics(49 /* SM_CXSMICON */); if (k < 8) k = 16;
         if (k > t.bottom - t.top) k = t.bottom - t.top;
         if (!ic && h) { ic = (HICON)SendMessageA(h, 0x7F /* WM_GETICON */, 0, 0); if (!ic) ic = (HICON)GetClassLongPtrA(h, GCLP_HICON); }
         if (ic && k > 0) { rex_DrawIconEx(dc, t.left + 2, t.top + (t.bottom - t.top - k) / 2, ic, k, k, 0, NULL, 3); t.left += k + 2; }
@@ -171,7 +172,7 @@ REXAPI UINT WINAPI rex_PrivateExtractIconExW(LPCWSTR file, int idx, HICON *big, 
     if (f && !(GetVersion() & 0x80000000UL)) return f(file, idx, big, sm, n);
     if (idx == -1 || (!big && !sm)) return rex_PrivateExtractIconsW(file, 0, 0, 0, NULL, NULL, 0, 0);       /* how many there are */
     if (big) { a = rex_PrivateExtractIconsW(file, idx, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), big, NULL, n, 0); if (a == 0xFFFFFFFFU) a = 0; }
-    if (sm) { k = GetSystemMetrics(49); if (k < 8) k = 16; b = rex_PrivateExtractIconsW(file, idx, k, k, sm, NULL, n, 0); if (b == 0xFFFFFFFFU) b = 0; }
+    if (sm) { k = rex_GetSystemMetrics(49); if (k < 8) k = 16; b = rex_PrivateExtractIconsW(file, idx, k, k, sm, NULL, n, 0); if (b == 0xFFFFFFFFU) b = 0; }
     return a > b ? a : b;
 }
 REXAPI UINT WINAPI rex_PrivateExtractIconExA(LPCSTR file, int idx, HICON *big, HICON *sm, UINT n) { LPWSTR w = wide445(file); UINT r = w ? rex_PrivateExtractIconExW(w, idx, big, sm, n) : 0; drop445(w); return r; }

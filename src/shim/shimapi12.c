@@ -37,6 +37,7 @@
 #include <string.h>
 #include "rex.h"
 #include "shimhost.h"
+int WINAPI rex_GetSystemMetrics(int i);                       /* shimapi19.c: NT 3.1 reads past its table */
 LCID rexsh_lcid_map(LCID lc);             /* shimapi83.c */
 int rexsh_noinv(void);
 #include "rexlegacy.h"
@@ -2130,8 +2131,8 @@ REXAPI HICON WINAPI rex_LoadIconW(HINSTANCE hi, LPCWSTR n);
 /* comctl32 #381 / #380 (Vista): an icon at the system's small / large size */
 REXAPI HRESULT WINAPI rex_LoadIconMetric(HINSTANCE hi, LPCWSTR name, int lims, HICON *out)
 {
-    int cx = GetSystemMetrics(lims ? SM_CXICON : 49 /* SM_CXSMICON */);
-    int cy = GetSystemMetrics(lims ? SM_CYICON : 50 /* SM_CYSMICON */);
+    int cx = rex_GetSystemMetrics(lims ? SM_CXICON : 49 /* SM_CXSMICON */);
+    int cy = rex_GetSystemMetrics(lims ? SM_CYICON : 50 /* SM_CYSMICON */);
     if (!out) return E_INVALIDARG;
     if (!cx) { cx = lims ? 32 : 16; cy = cx; }
     *out = (HICON)rex_LoadImageW(hi, name, IMAGE_ICON, cx, cy, 0);   /* (alpha, PNG images) */
