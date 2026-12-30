@@ -706,9 +706,11 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
     msgtrace22x("WM_NOTIFY to a toolbar: passed to its parent", n->hwndFrom, p);
     return p;
 }
+int rexsh_lvdraw(UINT m, LPARAM l, LRESULT *r, HDC *back); void rexsh_lvdrawn(HDC back);      /* shimapi473.c */
 REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
 {
-    LRESULT r; int sv; RECT er;
+    LRESULT r; int sv; RECT er; HDC lv = NULL;
+    if ((m == WM_DRAWITEM || m == WM_NOTIFY) && rexsh_lvdraw(m, l, &r, &lv)) return r;
     if (m == CB_GETEDITSEL && editsel22(h, w, l, 1, &r)) return r;
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editrect(h, m, &l, &er, 0);
     msgtrace22(h, m, w); msgtrace22n(h, m, l); msgtrace22s(h, m, l, 1);
@@ -728,6 +730,7 @@ REXAPI LRESULT WINAPI rex_SendMessageW(HWND h, UINT m, WPARAM w, LPARAM l)
     /* STM_SETIMAGE, STM_GETIMAGE and the button's two, sent wide to a procedure that is not: NT 3.51 does not know them on that way
      * and hands over 0 for the picture (measured: the pages of Windows Installer stayed white).  There is no text in them */
     r = (m == 0x0172 || m == 0x0173 || m == 0x00F6 || m == 0x00F7) && !IsWindowUnicode(h) ? SendMessageA(h, m, w, l) : SendMessageW(h, m, w, l);
+    if (lv) rexsh_lvdrawn(lv);
     if (sv) RestoreDC((HDC)w, sv);
     if (m == EM_SETRECT || m == EM_SETRECTNP) rexsh_editlow(h, m, l);
     return m == RX_WM_NOTIFYFORMAT ? format22(h, r, m, l) : r;

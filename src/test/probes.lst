@@ -221,6 +221,7 @@ maskdib user32.lib gdi32.lib
 ilgrow user32.lib gdi32.lib
 pmlong user32.lib ole32.lib uuid.lib advapi32.lib
 bardata user32.lib
+lvod user32.lib gdi32.lib comctl32.lib
 oaload user32.lib
 cmpflg
 shexerr
