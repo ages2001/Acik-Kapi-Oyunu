@@ -26,5 +26,11 @@ Up to the "Yes" nothing is written to the volume. After it a power cut leaves an
 Refused: the volume of Windows, of its boot files, of a paging file, of the copy, of the program; dynamic and GPT disks; sectors other than 512 bytes.
 Lost in any case: permissions, owners, compression, hard links (each name becomes a file).
 
-It stays a TEST version until power cuts in steps 4 and 5 have been passed on Windows NT 3.1, 3.51, 4.0 and XP.
+It is a TEST version. Tested on virtual disks with volumes of 96 MB only: power cuts while writing (step 4) and before the end of step 5 on
+Windows NT 3.1, 3.51, 4.0 and XP (step 5 on NT 3.1 with version 0.1 only); 5129 files, the disk of the copy full to the last byte, on NT 4.0.
+Refusals seen on NT 4.0: copy on the same volume, current folder or program on it, boot file, paging file (in the registry; really there), names that differ
+in capitals only, a name with a dot at its end, a file held by a program, too little room, room gone while copying, an open file at the lock, a file changed
+since the copy; on XP also: extra stream, encrypted file, mount point (but not: names in capitals, too little room, a changed file, a real paging file).
+Not tested: the volume of Windows itself (all test systems had Windows on FAT), the same refusals on NT 3.1 and 3.51, Windows 2000 and XP x64, volumes larger than 96 MB,
+files of 4 GB, real disks. `src/test/n2ftest.c` makes the cases, `tools/n2fmany.py` checks the files from outside.
 A file that changes between the last look and the lock (a moment) would not be noticed: close all programs first.
