@@ -4129,6 +4129,14 @@ static void msi_uninst_fix(const char *self, const char *instdir)
             continue;
         }
         if (RegOpenKeyExA(root, sub, 0, KEY_READ | KEY_WRITE, &k) != ERROR_SUCCESS) continue;
+        /* Add/Remove Programs before Windows 2000 does not know SystemComponent and lists every entry that has a name and an
+         * UninstallString: the 18 part packages of Office 2007 stood there on Windows NT 4.0 */
+        cb = sizeof j; j = 0; ty = 0;
+        if (LOBYTE(LOWORD(GetVersion())) < 5 && RegQueryValueExA(k, "SystemComponent", NULL, &ty, (BYTE *)&j, &cb) == ERROR_SUCCESS && ty == REG_DWORD && j &&
+            (cb = sizeof v - 1, RegQueryValueExA(k, vals[0], NULL, &ty, (BYTE *)v, &cb) == ERROR_SUCCESS) && (ty == REG_SZ || ty == REG_EXPAND_SZ)) {
+            v[cb] = 0;
+            if ((!rexl_strnicmp(v, "MsiExec.exe ", 12) && (!old || msi_not_for_system(sub))) || strstr(v, tool)) { RegDeleteValueA(k, vals[0]); ldr_trace("REXLDR: a part of a product, not in the list", sub, 0, 0); }
+        }
         for (j = 0; j < 2; j++) {
             cb = sizeof v - 1; ty = 0;               /* (REG_EXPAND_SZ, written without its end mark) */
             if (RegQueryValueExA(k, vals[j], NULL, &ty, (BYTE *)v, &cb) != ERROR_SUCCESS || (ty != REG_SZ && ty != REG_EXPAND_SZ)) continue;
