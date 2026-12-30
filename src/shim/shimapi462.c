@@ -132,3 +132,12 @@ REXAPI ST462 WINAPI rex_RtlWow64EnableFsRedirection(BOOLEAN on) { (void)on; retu
 REXAPI ST462 WINAPI rex_RtlWow64EnableFsRedirectionEx(ULONG off, ULONG *was) { (void)off; if (was) *was = 0; return (ST462)0xC0000002L; }
 /* Microsoft's statistics on how programs are used: nobody takes part here, and nothing is written down */
 REXAPI BOOL WINAPI rex_WinSqmIsOptedIn(void) { return FALSE; }
+
+/* Windows XP's kernel gives an open key another name.  An older one cannot, and a copy under the new name would leave the caller's
+ * handle on a key that is gone: refused (e3k's Firefox 164 imports it by name; ADVAPI32's RegRenameKey, which gets the key's
+ * place in words, is done by copying: shimapi211.c) */
+REXAPI ST462 WINAPI rex_NtRenameKey(HANDLE key, US462 *name)
+{
+    typedef ST462 (NTAPI *P)(HANDLE, US462 *); P f = (P)nt462("NtRenameKey");
+    return f ? f(key, name) : (ST462)0xC00000BBL;
+}

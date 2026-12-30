@@ -105,6 +105,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         rexsh_xmm_init();                 /* shimapi229.c */
         rexsh_fonts_attach(inst);
     } else if (reason == DLL_THREAD_DETACH) {
+        { void rexsh_apt_thread_end(void); rexsh_apt_thread_end(); }
         rexsh_fls_thread();
         rexsh_desc_thread(); rexsh_stack_thread(); rexsh_raw_thread();
         rexsh_apc_thread();

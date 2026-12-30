@@ -1162,11 +1162,21 @@ static FARPROC ole11(const char *fn)
     if (!GetModuleHandleA("OLE32.DLL") && (c = GetModuleHandleA("REXCORE.DLL")) != NULL && (nd = (ND)GetProcAddress(c, "RexNeedDll")) != NULL && (m = nd("OLE32.DLL")) != NULL) return GetProcAddress(m, fn);
     return host11("OLE32.DLL", fn);
 }
+/* threads in the multithreaded apartment: while there is one, every thread without an apartment of its own belongs to it */
+static LONG g_mta11;
+int rexsh_apt_mta(void) { return g_mta11 > 0; }
+/* a thread ends without CoUninitialize: OLE32 takes it out of its apartment by itself */
+void rexsh_apt_thread_end(void)
+{
+    DWORD t = apt_slot(); ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t);
+    if (v >> 2) { if ((v & 3) == 2) InterlockedDecrement(&g_mta11); TlsSetValue(t, NULL); }
+}
 static void apt_count11(int by, ULONG_PTR want)
 {
     DWORD t = apt_slot(); ULONG_PTR v = t == 0xFFFFFFFF ? 0 : (ULONG_PTR)TlsGetValue(t), n;
     if (t == 0xFFFFFFFF || (by < 0 && !(v >> 2))) return;
     n = (v >> 2) + by;
+    if (!(v >> 2) && by > 0 && want == 2) InterlockedIncrement(&g_mta11); else if (!n && (v & 3) == 2) InterlockedDecrement(&g_mta11);
     TlsSetValue(t, n ? (LPVOID)((n << 2) | (by > 0 ? want : v & 3)) : NULL);
 }
 REXAPI HRESULT WINAPI rex_CoInitializeEx(LPVOID r, DWORD m)

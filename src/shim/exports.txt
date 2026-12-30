@@ -5861,6 +5861,8 @@ EtwTraceMessageVa                        rex_TraceMessageVa
 RegisterTypeLibForUser                   rex_RegisterTypeLibForUser
 UnRegisterTypeLibForUser                 rex_UnRegisterTypeLibForUser
 OaEnablePerUserTLibRegistration          rex_OaEnablePerUserTLibRegistration
+# shimapi462.c: names of NTDLL that came with Windows XP to 7
+NtRenameKey                              rex_NtRenameKey
 # generated bulk stubs (tools/mkbulk.py)
 ADsBuildEnumerator                               rexb_ADsBuildEnumerator
 ADsDecodeBinaryData                              rexb_ADsDecodeBinaryData
