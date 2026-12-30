@@ -673,6 +673,8 @@ static int rexh_token(const char *fn)
     DWORD v = GetVersion();
     /* what a program that takes the system for Windows Vista or later asks of a token: elevated? (shimapi60.c) */
     if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !rexl_ncmp(fn, "GetTokenInformation")) return 1;
+    /* known accounts that came with Vista to 8 (integrity labels, "all packages"): shimapi4.c asks Windows first */
+    if (!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 2)) && !rexl_ncmp(fn, "CreateWellKnownSid")) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
     return !rexl_ncmp(fn, "OpenProcessToken") || !rexl_ncmp(fn, "OpenThreadToken");
 }
