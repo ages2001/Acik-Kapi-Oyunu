@@ -53,11 +53,12 @@ static const char g_old85[] = "RexMlProc", g_x85[] = "RexBtnX";
 typedef struct { HANDLE pic; int icon, on, like; } BX85;     /* the picture, what it is, the style asks for it; BS_PUSHLIKE */
 BOOL WINAPI rex_DrawStateA(HDC, HBRUSH, FARPROC, LPARAM, WPARAM, int, int, int, int, UINT);
 #ifdef _WIN64
-#define SETPROC85(h, p) SetWindowLongPtrA((h), GWLP_WNDPROC, (LONG_PTR)(p))
-#define GETPROC85(h) GetWindowLongPtrA((h), GWLP_WNDPROC)
+/* (a window stays what it is: taken over with the A form a Unicode button gives its text through the code page, Russian became "?????") */
+#define SETPROC85(h, p) (IsWindowUnicode(h) ? SetWindowLongPtrW((h), GWLP_WNDPROC, (LONG_PTR)(p)) : SetWindowLongPtrA((h), GWLP_WNDPROC, (LONG_PTR)(p)))
+#define GETPROC85(h) (IsWindowUnicode(h) ? GetWindowLongPtrW((h), GWLP_WNDPROC) : GetWindowLongPtrA((h), GWLP_WNDPROC))      /* (the A form names the ANSI one of the system's two button procedures) */
 #else
-#define SETPROC85(h, p) SetWindowLongA((h), GWL_WNDPROC, (LONG)(p))
-#define GETPROC85(h) (LONG_PTR)GetWindowLongA((h), GWL_WNDPROC)
+#define SETPROC85(h, p) (IsWindowUnicode(h) ? SetWindowLongW((h), GWL_WNDPROC, (LONG)(p)) : SetWindowLongA((h), GWL_WNDPROC, (LONG)(p)))
+#define GETPROC85(h) (LONG_PTR)(IsWindowUnicode(h) ? GetWindowLongW((h), GWL_WNDPROC) : GetWindowLongA((h), GWL_WNDPROC))
 #endif
 
 static int nt3x85(void)
@@ -299,7 +300,8 @@ static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     WNDPROC old = (WNDPROC)GetPropA(h, g_old85); BX85 *b = (BX85 *)GetPropA(h, g_x85);
     LRESULT r;
-    if (!old) return DefWindowProcA(h, m, w, l);
+    int u = IsWindowUnicode(h);
+    if (!old) return u ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);
     if (b) {
         if (m == RX_BM_GETIMAGE) return b->pic && (w == 1) == b->icon ? (LRESULT)b->pic : 0;
         if (m == RX_BM_SETIMAGE) {
@@ -317,9 +319,9 @@ static LRESULT CALLBACK ml85(HWND h, UINT m, WPARAM w, LPARAM l)
         RemovePropA(h, g_old85);
         if (b) { RemovePropA(h, g_x85); HeapFree(GetProcessHeap(), 0, b); }
         SETPROC85(h, old);
-        return rex_CallWindowProcA(old, h, m, w, l);
+        return u ? rex_CallWindowProcW(old, h, m, w, l) : rex_CallWindowProcA(old, h, m, w, l);
     }
-    r = rex_CallWindowProcA(old, h, m, w, l);
+    r = u ? rex_CallWindowProcW(old, h, m, w, l) : rex_CallWindowProcA(old, h, m, w, l);
     switch (m) {
     case WM_PAINT:
         again85(h, b);

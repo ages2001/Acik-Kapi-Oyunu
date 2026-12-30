@@ -69,7 +69,7 @@ static BOOL job_into(HANDLE j, HANDLE p)
 {
     BOOL (WINAPI *as)(HANDLE, HANDLE) = k32("AssignProcessToJobObject"), (WINAPI *si)(HANDLE, u32, void*, u32) = k32("SetInformationJobObject"); u32 f = job_ui(j) | UIL_INJOB, lim[12]; BOOL (WINAPI *qi)(HANDLE, u32, void*, u32, DWORD*) = k32("QueryInformationJobObject"); if (!as) { SetLastError(ERROR_CALL_NOT_IMPLEMENTED); return 0; }
     if (!shr_ui(p, f) && (f &= ~UIL_INJOB)) { if (nojobs()) { trace("the job %x: its limits cannot be given to a program that runs or is not x64: refused", j); SetLastError(ERROR_ACCESS_DENIED); return 0; } if (!si || !si(j, 4, &f, 4)) return 0; job_setui(j, 0); trace("the job %x: limits %x by the kernel", j, f); }
-    if (nojobs() && qi && qi(j, 2, lim, 48, 0) && (lim[4] & 8) && lim[7] <= 1) shr_nochild(p);        /* (at most one process) */
+    if (nojobs() && qi && qi(j, 2, lim, 48, 0) && (lim[4] & 8) && lim[7] <= 1 && !shr_nochild(p)) { trace("the job %x: a program that is not x64 cannot be kept from starting others: refused", j); SetLastError(ERROR_ACCESS_DENIED); return 0; }        /* (at most one process) */
     if (nojobs() && qi && qi(j, 2, lim, 48, 0) && (lim[4] & KILL)) shr_with(p);
     return as(j, p);
 }
@@ -174,7 +174,7 @@ static void create(CPU *c, int at)
     BOOL (WINAPI *cp)(const WCHAR*, WCHAR*, void*, void*, BOOL, DWORD, void*, const WCHAR*, STARTUPINFOW*, PROCESS_INFORMATION*) = k32("CreateProcessW");        /* (RetroExtender's: a 32-bit program is prepared first) */
     WCHAR *app = P_(WCHAR, 0), *cmd = P_(WCHAR, 1), *line = cmd, *exe, *full, *me, *fp, *own = 0; STARTUPINFOW si; PROCESS_INFORMATION pi; BOOL r; u64 *o = P_(u64, 9), *jl = 0; u8 *s = P_(u8, 8); void *env = P_(void, 6); DWORD e = 0;
     u32 i = 0, k, w64 = 0, single = 0, jobs = 0, rules[18], fl = (u32)AR(5) & ~0x80000u, asked = fl;
-    if (!o || !s || (!app && !cmd)) { LE(ERROR_INVALID_PARAMETER); RET(0); return; } if (nochild) { trace("this program may start no other"); LE(ERROR_ACCESS_DENIED); RET(0); return; }
+    if (!o || !s || (!app && !cmd)) { LE(ERROR_INVALID_PARAMETER); RET(0); return; } if (nochild || shr_alone()) { trace("this program may start no other"); LE(ERROR_ACCESS_DENIED); RET(0); return; }
     if (at && !(asu = (void*)GetProcAddress(LoadLibraryA("ADVAPI32.DLL"), "CreateProcessAsUserW"))) { no(c, "CreateProcessAsUserW"); return; }
     xset(rules, 0, sizeof rules); xset(&si, 0, sizeof si); str_to32("cpppddddddddwwpppp", s, (u8*)&si); si.cb = sizeof si;
     if (((u32)AR(5) & 0x80000u) && *(u32*)s == 112 && *(u64*)(s + 104)) {       /* the list of attributes (KERNEL32's PTL) */

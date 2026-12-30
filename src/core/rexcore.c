@@ -6999,6 +6999,24 @@ static void cc_first(const void *cls, int wide)
 typedef ATOM (WINAPI *RX_RCW)(const WNDCLASSW *); typedef BOOL (WINAPI *RX_GCW)(HINSTANCE, LPCWSTR, LPWNDCLASSW); typedef BOOL (WINAPI *RX_UCW)(LPCWSTR, HINSTANCE);
 static RX_RCW cc_rcw(void) { static RX_RCW f; if (!f) f = (RX_RCW)cc_next("RegisterClassW"); return f; }
 static RX_GCW cc_gcw(void) { static RX_GCW f; if (!f) f = (RX_GCW)cc_next("GetClassInfoW"); return f; }
+/* BUTTON, EDIT, STATIC, LISTBOX, COMBOBOX, SCROLLBAR of the common controls 6, which draw themselves in the visual style: only with
+ * one (Wine's UXTHEME.DLL beside the program and a style active in it); without, the program keeps USER32's. */
+static int cc_std(const void *cls, int wide)
+{
+    static const char *const std[] = { "button", "edit", "static", "listbox", "combobox", "scrollbar" }; static BOOL (WINAPI *act)(void); static int asked; int i, k;
+    if (!((ULONG_PTR)cls >> 16)) return 0;
+    if (!asked) { HMODULE m = GetModuleHandleA("UXTHEME.DLL"); if (m) { asked = 1; if (GetProcAddress(m, "RexThemeColor")) *(FARPROC *)&act = GetProcAddress(m, "IsThemeActive"); } }
+    if (!act) return 0;
+    for (i = 0; i < 6; i++) {
+        for (k = 0; k < 12; k++) {
+            WCHAR a = wide ? ((const WCHAR *)cls)[k] : (WCHAR)((const BYTE *)cls)[k];
+            if (a >= 'A' && a <= 'Z') a += 32;
+            if (a != (WCHAR)(BYTE)std[i][k]) break;
+            if (!a) return act() != FALSE;
+        }
+    }
+    return 0;
+}
 /* the module whose class is meant when INST wants a window of class CLS:
  * INST itself, with the class registered for it, or RXCOMCTL.DLL */
 HINSTANCE WINAPI RexCcInst(HINSTANCE inst, const void *cls, int wide)
@@ -7009,7 +7027,7 @@ HINSTANCE WINAPI RexCcInst(HINSTANCE inst, const void *cls, int wide)
     if (k < 0) return inst;
     if (!inst || inst == (HINSTANCE)g_ccm || !reg || !get) return (HINSTANCE)g_ccm;
     memset(&w, 0, sizeof w);
-    if (get(inst, g_ccls[k].n, &w) && (w.lpfnWndProc == g_ccls[k].c.lpfnWndProc || !(w.style & CS_GLOBALCLASS))) return inst;      /* there, or the program's own of that name */
+    if (get(inst, g_ccls[k].n, &w) && (w.lpfnWndProc == g_ccls[k].c.lpfnWndProc || (!(w.style & CS_GLOBALCLASS) && (w.hInstance == inst || !cc_std(cls, wide))))) return inst;      /* there, or the program's own of that name */
     w = g_ccls[k].c; w.hInstance = inst; w.lpszClassName = g_ccls[k].n;
     if (!reg(&w)) { rexc_trace("a control class could not be registered for this module", "", (DWORD)(ULONG_PTR)inst, GetLastError()); return (HINSTANCE)g_ccm; }
     for (i = 0; i < g_ncci2 && g_cci2[i] != inst; i++) ;

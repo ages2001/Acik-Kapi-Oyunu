@@ -1134,9 +1134,11 @@ static int young_file(const char *f)                                          /*
     CloseHandle(h);
     return r;
 }
+static int style_for(const char *file);
 static int system_will_do(const char *file, const char *dll, const char *rini)
 {
     char *n, *q; HMODULE m; int i, r = 1;
+    if (!rex_stricmp(dll, "UXTHEME.DLL") && !style_for(file)) return 1;      /* (no visual style: REXSHIM answers as Windows XP does without one) */
     /* a set-up program of today brings a package for Windows Installer 3 or later ("1613", measured with Java 8u513 on 2000, whose
      * installer is 2.0): it works with RetroExtender's, as on the systems that have none */
     if (!rex_stricmp(dll, "MSI.DLL") && old_installer() && (young_file(file) || !rex_stricmp(rex_basename(file), "MSIEXEC.EXE") || GetEnvironmentVariableA("REX_MSI", NULL, 0))) { ldr_trace("REXLDR: the system's Windows Installer is too old for it", file, (DWORD)old_installer(), 0); return 0; }

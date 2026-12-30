@@ -181,7 +181,10 @@ int shr_until(HANDLE process, HANDLE thread, HANDLE tok)
     }
     if (w[0]) CloseHandle(w[0]); if (b) CloseHandle(b); return ok;
 }
-void shr_nochild(HANDLE process) { u32 v = 1; DWORD k; SHARE r; if (ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && !r.build) WriteProcessMemory(process, (void*)&r64_share.nochild, &v, 4, &k); }
+/* it may start no other program, from now on: it looks here each time (it may have begun long ago).  0: it is no x64 program, nothing was done */
+int shr_nochild(HANDLE process) { u32 v = 1; DWORD k = 0; SHARE r; return ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && WriteProcessMemory(process, (void*)&r64_share.nochild, &v, 4, &k) && k == 4; }
+int shr_alone(void) { return r64_share.nochild != 0; }
+volatile u32 *const r64_alone = (volatile u32*)&r64_share.nochild;
 void shr_with(HANDLE process) { HANDLE h; DWORD k; SHARE r; if (ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && r.magic == MAGIC && !r.build && DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), process, &h, SYNCHRONIZE, 0, 0)) WriteProcessMemory(process, (void*)&r64_share.parent, &h, 4, &k); }
 /* the 64-bit process block of another x64 program, 0: it is none (or its REX64.EXE another one) */
 u64 shr_peb(HANDLE process) { SHARE r; DWORD k; return ReadProcessMemory(process, (void*)&r64_share, &r, sizeof r, &k) && k == sizeof r && r.magic == MAGIC && r.build == r64_build ? r.peb : 0; }

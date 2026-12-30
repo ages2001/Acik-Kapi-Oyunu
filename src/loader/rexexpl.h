@@ -16,6 +16,17 @@ static void xp_key(const char *key, const char *name, const char *val, int alway
     if (always || RegQueryValueExA(k, name, NULL, NULL, NULL, NULL) != ERROR_SUCCESS) RegSetValueExA(k, name, 0, REG_SZ, (const BYTE *)val, (DWORD)lstrlenA(val) + 1);
     RegCloseKey(k);
 }
+/* the desktop as a web page (Active Desktop: bit 6 of ShellState's flags) is off with a new Explorer, as Windows XP's and 2000's set-up
+ * leave it: left to itself the shell drew the desktop's ground with MSHTML, on every start, for no more than a wallpaper */
+static void explorer_nohtml(void)
+{
+    static const BYTE std[36] = { 0x24,0,0,0, 0x30,0x28,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0, 13,0,0,0, 0,0,0,0, 2,0,0,0 };
+    BYTE b[256]; DWORD n = sizeof b, ty, d; HKEY k;
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer", 0, "", 0, KEY_ALL_ACCESS, NULL, &k, &d) != ERROR_SUCCESS) return;
+    if (RegQueryValueExA(k, "ShellState", NULL, &ty, b, &n) != ERROR_SUCCESS || n < 8 || ty != REG_BINARY) RegSetValueExA(k, "ShellState", 0, REG_BINARY, std, sizeof std);
+    else if (b[4] & 0x40) { b[4] &= (BYTE)~0x40; RegSetValueExA(k, "ShellState", 0, REG_BINARY, b, n); }
+    RegCloseKey(k);
+}
 static void explorer_set(const char *self, const char *instdir, const char *target, const char *dir)
 {
     static const char *const dl[] = { "SHELL32.DLL", "BROWSEUI.DLL", "SHDOCVW.DLL", "MYDOCS.DLL", "NTSHRUI.DLL", "WEBVW.DLL", "WEBCHECK.DLL" };
@@ -49,7 +60,7 @@ static void explorer_set(const char *self, const char *instdir, const char *targ
     wsprintfA(want, "%s /idlist,%%I,%%L", ex); have[0] = 0;
     if (RegOpenKeyExA(HKEY_CLASSES_ROOT, "Folder\\shell\\open\\command", 0, KEY_READ, &k) == ERROR_SUCCESS) { if (RegQueryValueExA(k, "", NULL, &ty, (BYTE *)have, &n) != ERROR_SUCCESS) have[0] = 0; RegCloseKey(k); }
     if (!lstrcmpiA(want, have)) return;                      /* done */
-    ldr_trace("REXLDR: the classes of this Explorer are registered", ex, 0, 0);
+    ldr_trace("REXLDR: the classes of this Explorer are registered", ex, 0, 0); explorer_nohtml();
     rex_path_join(instdir, "REXRUND.EXE", src, MAX_PATH); rex_path_join(dir, "REXREG.EXE", rr, MAX_PATH);
     if (!CopyFileA(src, rr, FALSE)) return;
     wsprintfA(cmd, "\"%s\" \"%s\" /REGSVR32 /s /i", self, rr);
