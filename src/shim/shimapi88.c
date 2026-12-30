@@ -277,6 +277,23 @@ static void changed88(HMENU h, UINT p, UINT f, UINT_PTR id, const void *s)
         if (!sub && !(f & MF_POPUP) && (UINT)id != cur) { UINT n = (UINT)id; rexsh_mi_note(h, (int)p, &n, 1, NULL, NULL); }
     } else if (rexsh_mi_get(h, (int)p, NULL, NULL, &own, NULL, 0) && own) rexsh_mi_note(h, (int)p, NULL, 0, NULL, NULL);
 }
+/* An item of a menu bar stays text on NT 3.x (it has no height there else and
+ * gets a submenu's arrow, shimapi154.c).  What the program said of it is kept
+ * all the same: the item's data - GetMenuItemInfo gave 0 back, and Free
+ * Download Manager 3.9 reads its own object through it (null pointer at its
+ * start) - and a new identifier, state or submenu.  *f and *s: what is to be
+ * written instead; 0 = nothing, the item is as the program wants it */
+static int barown88(HMENU h, UINT p, UINT *f, UINT_PTR id, const void **s, WCHAR *t, int cap)
+{
+    ULONG_PTR d = (ULONG_PTR)*s; HMENU sub; UINT st, want = *f & (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBREAK | MF_MENUBARBREAK);
+    if (!(*f & MF_BYPOSITION) || (st = GetMenuState(h, p, MF_BYPOSITION)) == 0xFFFFFFFFUL) return -1;
+    rexsh_mi_note(h, (int)p, NULL, 0, &d, NULL);
+    sub = GetSubMenu(h, (int)p); st &= MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBREAK | MF_MENUBARBREAK;
+    if (st == want && ((*f & MF_POPUP) ? (UINT_PTR)sub == id : sub != NULL || GetMenuItemID(h, (int)p) == (UINT)id)) return 0;
+    t[0] = 0; GetMenuStringW(h, p, t, cap, MF_BYPOSITION);
+    *f &= ~(UINT)MF_OWNERDRAW; *s = t;
+    return 1;
+}
 REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWSTR s)
 {
     WCHAR b[256], ty[256]; const WCHAR *t; RX_MISIG q; BOOL r;
@@ -284,7 +301,12 @@ REXAPI BOOL WINAPI rex88_ModifyMenuW(HMENU h, UINT p, UINT f, UINT_PTR id, LPCWS
     if (nt40_88()) return ModifyMenuW(h, p, f, id, s);
     mtrace88("menu ModifyMenuW", f, id, s);
     bycmd88(&h, &p, &f);
-    if ((f & MF_OWNERDRAW) && isbar88(h)) { mtrace88("menu bar item kept as text", f, id, NULL); return TRUE; }
+    if ((f & MF_OWNERDRAW) && isbar88(h)) {
+        const void *v = s; int k = barown88(h, p, &f, id, &v, ty, 256);
+        mtrace88("menu bar item kept as text", f, id, NULL);
+        if (k <= 0) { if (k < 0) SetLastError(ERROR_INVALID_PARAMETER); return k == 0; }
+        s = (LPCWSTR)v;
+    }
     if (nt3x88() && isstr88(f) && (t = text88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     changed88(h, p, f, id, s); q.pos = -1;
@@ -297,6 +319,11 @@ REXAPI BOOL WINAPI rex88_ModifyMenuA(HMENU h, UINT p, UINT f, UINT_PTR id, LPCST
 {
     char b[256]; const char *t; RX_MISIG q; BOOL r;
     bycmd88(&h, &p, &f);
+    if (nt3x88() && (f & MF_OWNERDRAW) && isbar88(h)) {
+        WCHAR w[256]; const void *v = s; int k = barown88(h, p, &f, id, &v, w, 256);
+        if (k <= 0) { if (k < 0) SetLastError(ERROR_INVALID_PARAMETER); return k == 0; }
+        return rex88_ModifyMenuW(h, p, f, id, w);
+    }
     if (nt3x88() && isstr88(f) && (t = texta88(s, b, 256, (f & RX_MFT_RIGHTJUSTIFY) && noright88())) != NULL) s = t;
     if (noright88()) f &= ~RX_MFT_RIGHTJUSTIFY;
     changed88(h, p, f, id, s); q.pos = -1;
