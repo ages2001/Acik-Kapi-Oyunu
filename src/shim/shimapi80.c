@@ -737,14 +737,29 @@ static HRGN ownframe80(HWND h, UINT m, WPARAM w, int *none)
     if (k == ERROR || k == NULLREGION) { if (a) DeleteObject(a); *none = k == NULLREGION; return NULL; }
     return a;
 }
-/* From NT 4.0 and 95 on a change of the style is told to the window; WM_SETREDRAW does the same to the painting code in silence.
+/* From NT 4.0 and 95 on a change of the style is told to the window: another window procedure stands there meanwhile, which keeps
+ * it to itself.  WM_SETREDRAW would hide the window in silence, but it throws away what waits to be painted in the window and in all
+ * below it (measured on NT 4.0 SP6a, src/test/vistog.c): when a dialog of Word 2007 went, its picture stayed on Word's window, because
+ * the window became the active one right then.  SetWindowLong keeps all that.
  * 00AEh and 00AFh: the themes of Windows XP draw a title bar with them. */
+static LRESULT CALLBACK muteW80(HWND h, UINT m, WPARAM w, LPARAM l) { return m == 0x007C || m == 0x007D ? 0 : DefWindowProcW(h, m, w, l); }
+static LRESULT CALLBACK muteA80(HWND h, UINT m, WPARAM w, LPARAM l) { return m == 0x007C || m == 0x007D ? 0 : DefWindowProcA(h, m, w, l); }
+static void seen80(HWND h, int on)
+{
+    LONG_PTR p; LONG st = GetWindowLongA(h, GWL_STYLE); BOOL u = IsWindowUnicode(h); DWORD e = GetLastError();
+    st = on ? st | WS_VISIBLE : st & ~WS_VISIBLE;
+    p = u ? SetWindowLongPtrW(h, GWLP_WNDPROC, (LONG_PTR)muteW80) : SetWindowLongPtrA(h, GWLP_WNDPROC, (LONG_PTR)muteA80);
+    if (u) SetWindowLongW(h, GWL_STYLE, st); else SetWindowLongA(h, GWL_STYLE, st);
+    if (p) { if (u) SetWindowLongPtrW(h, GWLP_WNDPROC, p); else SetWindowLongPtrA(h, GWLP_WNDPROC, p); }
+    SetLastError(e);
+}
 static LRESULT quiet80(HWND h, UINT m, WPARAM w, LPARAM l, int wide)
 {
     LRESULT r;
     if (m == 0x00AE || m == 0x00AF) return 0;
-    if (wide) { DefWindowProcW(h, WM_SETREDRAW, FALSE, 0); r = DefWindowProcW(h, m, w, l); DefWindowProcW(h, WM_SETREDRAW, TRUE, 0); }
-    else { DefWindowProcA(h, WM_SETREDRAW, FALSE, 0); r = DefWindowProcA(h, m, w, l); DefWindowProcA(h, WM_SETREDRAW, TRUE, 0); }
+    seen80(h, 0);
+    r = wide ? DefWindowProcW(h, m, w, l) : DefWindowProcA(h, m, w, l);
+    if (IsWindow(h)) seen80(h, 1);
     return r;
 }
 REXAPI LRESULT WINAPI rex_DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l)
