@@ -331,7 +331,7 @@ NT 4.0 and ME: not tested, no machine for it here.
 | Privileges taken away for good | - | - | K + R (2000 only switches them off, REX64 keeps them off) | K | - |
 | Window station and desktop of its own | - | K | K | K | - |
 | Job: at most one process | R | R | K | K | R (98) |
-| Job: ends with its last handle, or with the program that has it | R | not tested (waits do not end on that test machine, without REX too) | R | K | R (98) |
+| Job: ends with its last handle, or with the program that has it | R | not tested (waits do not end on that test machine, without REX too) | R (helper) | K | R (98) |
 | Job: time, memory, more than one process | - | - | K | K | - |
 | Job: clipboard, system parameters, display, desktops, shutdown | R | R | R | R | - |
 | Job: windows and atoms of others | R | R | K (then with all limits of the line above) | K (the same) | - |
@@ -350,7 +350,21 @@ NT 4.0 and ME: not tested, no machine for it here.
 | A damaged heap ends the program | R | R | R | R | R |
 | Control flow guard, shadow stacks (CET), side channels, high entropy, system call filter, payload restrictions | - | - | - | - | - |
 
-NT 3.5, 3.51, 4.0, 95 and ME: not tested. A processor without NX: no DEP.
+NT 3.5, 4.0 and ME: not tested. A processor without NX: no DEP.
+
+**32-bit programs under RetroExtender** (src/test/job32.c, 0 wrong on NT 3.1, 98, 2000 SP4 and XP SP3; other systems not tested):
+
+| | NT 3.1, 98 | 2000 SP4 | XP SP3 |
+|---|---|---|---|
+| Job: ends with its last handle, also when the program is ended by force | helper | helper | K |
+| Job: at most one process | programs under RetroExtender only | K | K |
+| Job: time, memory, more than one process, user interface | refused | K | K |
+| A privilege taken away for good | in the process itself | in the process itself (elsewhere only switched off) | K |
+| The SID of the logon session (class 28) | NT 3.1 yes, 98 refused | yes | yes |
+
+"Helper" is REXLDR /JOBEND (src/common/rexjob.h): it counts the handles the kernel has of the job, four times a second, and ends the processes
+when its own is the last. On Windows 9x nobody tells the number; a job whose handle was given to another process ends there with the program
+that made it. x64 programs on 2000 use the same helper. A program that such a job's process starts belongs to the job only where the kernel has jobs.
 
 **What R is worth.** An x64 program reaches Windows only through REX64, so R stops every call it makes, and mistakes and ordinary malicious
 calls with it. But REX64.EXE lies in the same process, in memory the program can write to. Somebody who has already taken over the program

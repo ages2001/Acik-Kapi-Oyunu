@@ -19,6 +19,7 @@ int r64_lacks(const char *dll, const char *fn)
     if (b[0] && ((fn[0] | 32) < b[0] || (fn[0] | 32) > b[1])) return 0;
     /* code pages: REXSHIM asks the system first and has tables for those that are not installed.  Seen on 98: no 20127 (ASCII), and MSVCRT did not start */
     if ((r64_ver() & 0xff) < 5) { static const char *const f[] = { "GetCPInfo", "GetCPInfoExA", "GetCPInfoExW", "IsValidCodePage", "MultiByteToWideChar", "WideCharToMultiByte" }; int i; for (i = 0; i < 6; i++) if (!lstrcmpA(fn, f[i])) return 1; }
+    if ((r64_ver() & 0xff) < 5 && !lstrcmpA(fn, "DuplicateHandle")) return 1;       /* jobs are REXSHIM's there: it has to know every handle of one (shimapi40.c) */
     return rexh_lacks(dll, fn, 0);
 }
 int r64_stub9(const char *n, void *p) { return rexh_9x_stub(n, (FARPROC)p); }       /* a function of Windows 9x that says "not implemented" */

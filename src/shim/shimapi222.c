@@ -188,6 +188,8 @@ REXAPI BOOL WINAPI rex_DuplicateHandle(HANDLE sp, HANDLE sh, HANDLE tp, LPHANDLE
 {
     if (GetVersion() & 0x80000000UL) {
         HKEY k = NULL; DWORD e = GetLastError();
+        if (sp == (HANDLE)-1) sp = GetCurrentProcess();             /* (NT's number for it; 9x has 7FFFFFFFh) */
+        if (tp == (HANDLE)-1) tp = GetCurrentProcess();
         if ((DuplicateHandle)(sp, sh, tp, th, access, inh, opt)) { jobdup222(sp, sh, tp, th, opt); return TRUE; }
         if (GetLastError() != ERROR_INVALID_HANDLE || (DWORD)(ULONG_PTR)sh < 0x80000000UL || (DWORD)(ULONG_PTR)sh >= 0xFFFF0000UL || sp != tp || sp != GetCurrentProcess() || !th) return FALSE;
         if (RegOpenKeyExA((HKEY)sh, NULL, 0, KEY_READ, &k) != ERROR_SUCCESS) { SetLastError(ERROR_INVALID_HANDLE); return FALSE; }

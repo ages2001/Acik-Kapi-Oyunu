@@ -80,7 +80,15 @@ REXAPI BOOL WINAPI rex_AdjustTokenPrivileges(HANDLE tok, BOOL all, PTOKEN_PRIVIL
         prev->PrivilegeCount = 0;
     }
     if (ret) *ret = prev ? sizeof(DWORD) : 0;
-    (void)tok; (void)all; (void)ns;
+    (void)tok;
+    {   /* there are no rights here to take away; but what a program has given up for good stays given up for it */
+        static DWORD gone[2]; DWORD i, l;
+        for (i = 0; !all && ns && i < ns->PrivilegeCount; i++) {
+            const LUID_AND_ATTRIBUTES *x = &ns->Privileges[i]; l = x->Luid.LowPart; if (x->Luid.HighPart || l > 63) continue;
+            if (x->Attributes & 4) gone[l >> 5] |= 1u << (l & 31);
+            else if ((x->Attributes & SE_PRIVILEGE_ENABLED) && (gone[l >> 5] >> (l & 31) & 1)) { SetLastError(ERROR_NOT_ALL_ASSIGNED); return TRUE; }
+        }
+    }
     SetLastError(ERROR_SUCCESS);             /* "all assigned": callers test GetLastError() */
     return TRUE;
 }
