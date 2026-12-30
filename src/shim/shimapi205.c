@@ -39,6 +39,7 @@
 #ifndef REXAPI
 #define REXAPI
 #endif
+int rexsh_says64(void);                                  /* shimapi530.c */
 #define HOST205(P, n) P f = (P)rexl_proc("KERNEL32.DLL", n)
 #ifndef ERROR_NOT_SUPPORTED
 #define ERROR_NOT_SUPPORTED 50
@@ -453,14 +454,16 @@ REXAPI LONG WINAPI rex_WerGetFlags(HANDLE h, PDWORD fl)
 /* ---- the 32-bit system on a 64-bit one: there is none here ------------------------ */
 REXAPI UINT WINAPI rex_GetSystemWow64DirectoryA(LPSTR b, UINT n)
 {
-    typedef UINT (WINAPI *P)(LPSTR, UINT); HOST205(P, "GetSystemWow64DirectoryA");
+    typedef UINT (WINAPI *P)(LPSTR, UINT); HOST205(P, "GetSystemWow64DirectoryA"); UINT r = f ? f(b, n) : 0;
+    if (r) return r; if (rexsh_says64()) return GetSystemDirectoryA(b, n);                /* (one folder for both: shimapi530.c) */
     if (f) return f(b, n);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);                                        /* (documented for 32-bit Windows) */
     return 0;
 }
 REXAPI UINT WINAPI rex_GetSystemWow64DirectoryW(LPWSTR b, UINT n)
 {
-    typedef UINT (WINAPI *P)(LPWSTR, UINT); HOST205(P, "GetSystemWow64DirectoryW");
+    typedef UINT (WINAPI *P)(LPWSTR, UINT); HOST205(P, "GetSystemWow64DirectoryW"); UINT r = f ? f(b, n) : 0;
+    if (r) return r; if (rexsh_says64()) return GetSystemDirectoryW(b, n);                /* (one folder for both: shimapi530.c) */
     if (f) return f(b, n);
     SetLastError(ERROR_CALL_NOT_IMPLEMENTED);
     return 0;
@@ -468,16 +471,19 @@ REXAPI UINT WINAPI rex_GetSystemWow64DirectoryW(LPWSTR b, UINT n)
 REXAPI BOOL WINAPI rex_Wow64DisableWow64FsRedirection(PVOID *old)
 {
     typedef BOOL (WINAPI *P)(PVOID *); HOST205(P, "Wow64DisableWow64FsRedirection");
+    if (f && f(old)) return TRUE; if (rexsh_says64()) { if (old) *old = NULL; return TRUE; }     /* (nothing is redirected: shimapi530.c) */
     return f ? f(old) : no205(ERROR_INVALID_FUNCTION);                               /* (what 32-bit Windows answers) */
 }
 REXAPI BOOL WINAPI rex_Wow64RevertWow64FsRedirection(PVOID old)
 {
     typedef BOOL (WINAPI *P)(PVOID); HOST205(P, "Wow64RevertWow64FsRedirection");
+    if (f && f(old)) return TRUE; if (rexsh_says64()) return TRUE;
     return f ? f(old) : no205(ERROR_INVALID_FUNCTION);
 }
 REXAPI BOOLEAN WINAPI rex_Wow64EnableWow64FsRedirection(BOOLEAN on)
 {
     typedef BOOLEAN (WINAPI *P)(BOOLEAN); HOST205(P, "Wow64EnableWow64FsRedirection");
+    if (f && f(on)) return TRUE; if (rexsh_says64()) return TRUE;
     return f ? f(on) : (BOOLEAN)no205(ERROR_INVALID_FUNCTION);
 }
 

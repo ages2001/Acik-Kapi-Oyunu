@@ -678,6 +678,20 @@ static int rexh_token(const char *fn)
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;
     return !rexl_ncmp(fn, "OpenProcessToken") || !rexl_ncmp(fn, "OpenThreadToken");
 }
+/* Is this a 64-bit Windows?  2000 with a service pack and XP answer themselves; a set-up of an x64 program may be told yes (shimapi530.c, which asks the
+ * system first) */
+static int rexh_wow(const char *fn)
+{
+#ifdef _WIN64
+    (void)fn; return 0;
+#else
+    static const char *const f[] = { "IsWow64Process", "GetNativeSystemInfo", "GetSystemWow64DirectoryA", "GetSystemWow64DirectoryW", "Wow64DisableWow64FsRedirection",
+        "Wow64RevertWow64FsRedirection", "Wow64EnableWow64FsRedirection" }; DWORD v = GetVersion(); int i;
+    if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 5) return 0;
+    for (i = 0; i < 7; i++) if (!rexl_ncmp(fn, f[i])) return 1;
+    return 0;
+#endif
+}
 /* Privilege names newer than the system (shimapi48.c): every NT before 10 */
 static int rexh_priv(const char *fn)
 {
@@ -938,6 +952,9 @@ static int rexh_dlglook(const char *fn)
 static int rexh_isos(const char *dll, const char *fn)
 {
     DWORD v = GetVersion();
+#ifndef _WIN64
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) == 5) return (!rexl_ncmp(fn, "#437") || !rexl_ncmp(fn, "IsOS")) && !rexl_strnicmp(dll, "shlwapi", 7);      /* "a 64-bit Windows?" (rexh_wow) */
+#endif
     if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) >= 5) return 0;
     return (!rexl_ncmp(fn, "#437") || !rexl_ncmp(fn, "IsOS") || !rexl_ncmp(fn, "SHAutoComplete") /* without BROWSEUI: shimapi79.c */) && !rexl_strnicmp(dll, "shlwapi", 7);
 }
@@ -1006,6 +1023,7 @@ static int rexh_lacks(const char *dll, const char *fn, void *ctx)
     if (fn[0] != '#' && rexh_9x_drives(fn)) return 1;      /* shimapi247.c, shimapi213.c, shimapi26.c */
     if (fn[0] != '#' && rexh_token(fn)) return 1;
     if (fn[0] != '#' && rexh_priv(fn)) return 1;
+    if (fn[0] != '#' && rexh_wow(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_jobs(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pipe9x(fn)) return 1;
     if (fn[0] != '#' && ctx != REXH_BULK && rexh_pid9x(fn)) return 1;

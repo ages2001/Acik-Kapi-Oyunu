@@ -592,9 +592,9 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
     const char *n; DWORD v;
-    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's (rexhost.h, rexh_isos) */
+    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's, and for "a 64-bit Windows?" (rexhost.h, rexh_isos; by number: NSIS) */
     if ((((ULONG_PTR)name >> 16) == 0 ? (unsigned)(ULONG_PTR)name == 437 : !rexl_ncmp(name, "IsOS")) && mod && mod == GetModuleHandleA("SHLWAPI.DLL") &&
-        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5)) {
+        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < (sizeof(void *) == 8 ? 5 : 6))) {
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
     }
@@ -2105,7 +2105,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (own_msi() || uninst_new(1)) {             /* what it installed is removed by RetroExtender's MSIEXEC, and by programs that are prepared (REXLDR msi_uninst_fix, uninst_prep) */
             char c[MAX_PATH + 40]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
             if (n > 0 && n < MAX_PATH) {
-                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); memset(&si, 0, sizeof si); si.cb = sizeof si;
+                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); rexc_trace("removal entries were written: REXLDR looks at them", c, 0, 0); memset(&si, 0, sizeof si); si.cb = sizeof si;
                 if ((CreateProcessA)(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
             }
         }
@@ -7462,7 +7462,11 @@ static LONG reg_create(REX_RCK real, HKEY k, const void *sub, int wide, DWORD re
     if (user_class(ERROR_FILE_NOT_FOUND, k, sub, wide, sam, out) == ERROR_SUCCESS) { if (disp) *disp = REG_OPENED_EXISTING_KEY; return ERROR_SUCCESS; }
     if (pre_xp()) sam &= ~RX_WOW64_KEYS;
     if (!disp && nt3_host()) disp = &dd;
-    return real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+    {
+        LONG r = real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+        if (r) { char t[MAX_PATH]; t[0] = 0; if (sub && !wide) rex_strlcpy(t, (const char *)sub, MAX_PATH); else if (sub) WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, t, MAX_PATH, NULL, NULL); rexc_trace("a registry key was not made", t, (DWORD)r, sam); }
+        return r;
+    }
 }
 /* Java, .NET, Go, Qt and ICU read the list of time zones from the registry.  NT
  * 3.1 has none (measured), older systems than Windows 10 lack today's zones
