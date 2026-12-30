@@ -305,6 +305,7 @@ for M in "$@"; do
     done
     unset SPEC_IMPORT
     case "$M" in
+    uxtheme)  LIBS="-lmsimg32 $LIBS"; OWNLIB="";;                 # (its hooks into Wine's USER32: src/wine/uxtheme_late.c)
     msvcrt)   CF="$FL -fno-builtin"; CLIB="$MUSL"; OWNLIB="$MUSL";;
     riched32) ilib riched20; OWNLIB="";;                         # (the window procedure is RICHED20.DLL's)
     riched20) LIBS="-lusp10 $LIBS"; OWNLIB="$O/we_uuid.o";;       # (Wine's GDI32 has Uniscribe's functions)

@@ -25,6 +25,7 @@
 #define IDC_NETWORK    1015
 #define IDC_DRIVER     1016       /* REXCFG only: the program's own device driver, Windows NT 3.1 (rexdrvr.h) */
 #define IDC_DRVNOTE    1017
+#define IDC_X64        1018       /* what a set-up is told that asks for a 64-bit Windows (shimapi530.c) */
 #define IDI_APP        1
 
 #ifndef RC_INVOKED

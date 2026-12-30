@@ -19,7 +19,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "rexhash.h"
-#define VER "0.1 TEST"
+#define VER "0.2 TEST"
 char g_copy[MAX_PATH]; BYTE *g_io; volatile LONG g_break; static volatile LONG g_noBreak;
 static HANDLE g_log = INVALID_HANDLE_VALUE; static STATE g_st; static LST g_l; static char g_drv = 0; static int g_long, g_old, g_lose; static WCHAR g_label[MAX_PATH]; static char g_labelo[MAX_PATH];
 static DWORD g_nstream, g_nea, g_nlink, g_ncomp, g_bad, g_shown, g_nopen;
@@ -300,6 +300,16 @@ static void marker(BYTE *s)                                                     
     memset(s, 0, 512); memcpy(s, "NTFS2FAT unfinished", 19); memcpy(s + 32, g_st.id, 16); wsprintfA((char *)s + 64, "\r\nThis volume is being converted. Its files are safe in %s. Do not format it. Enter: NTFS2FAT /RESUME %s\r\n", g_copy, g_copy);
 }
 static int lockit(HANDLE h) { DWORD g; int i; for (i = 0; i < 10; i++) { if (DeviceIoControl(h, 0x00090018UL, NULL, 0, NULL, 0, &g, NULL)) return 1; if (i < 9) Sleep(500); } return 0; }
+/* The copy must be on its disk whole - the folders and the FAT, too, which Windows writes some seconds after the files - before the volume is touched.
+ * (Seen in a power cut during the copying: STATE.N2F was there without its contents.)  Flushing the volume's own handle writes everything. */
+static int copysafe(void)
+{
+    HANDLE h; int r; char n[MAX_PATH + 32]; DWORD i;
+    h = vopen(g_copy[0], GENERIC_READ | GENERIC_WRITE); if (h == INVALID_HANDLE_VALUE) return 0;
+    r = FlushFileBuffers(h) != 0; CloseHandle(h); if (!r) return 0;
+    Sleep(1000); inner("STATE.N2F", n); h = CreateFileA(n, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    r = GetFileSize(h, NULL) == 1024 && ReadFile(h, g_io, 4096, &i, NULL) && i == 1024; CloseHandle(h); return r;
+}
 static void writing(int touched)
 {
     HANDLE h; DWORD g, e; BYTE *s = g_io, m[512]; PART p; LST now; int k;
@@ -308,9 +318,10 @@ static void writing(int touched)
         memset(&now, 0, sizeof now); say("Step 4: has anything changed on %c: since it was copied?\n", g_drv); walk(&now, 0);
         if (!samelist(&g_l, &now)) STOP(("The volume has changed since it was copied. Delete %s and start again.", g_copy))
     }
+    if (!copysafe()) { e = GetLastError(); say("The disk of the copy (%c:) cannot be flushed (Windows error %lu).\n", g_copy[0], e); if (touched) unfinished(); finish(1); }
     if (!lockit(h)) { e = GetLastError(); say("The volume cannot be locked (Windows error %lu): a program or a window uses it. Close it and enter:  NTFS2FAT /RESUME %s\n", e, g_copy); if (touched) unfinished(); finish(1); }
     if (!part(h, &p) || p.start != g_st.start || p.len != g_st.length) { say("The partition is not where it was. Nothing is written.\n"); if (touched) unfinished(); finish(1); }
-    if (!savestate(ST_WRITING)) { say("The state cannot be written to %s (Windows error %lu).\n", g_copy, GetLastError()); if (touched) unfinished(); finish(1); }
+    if (!savestate(ST_WRITING) || !copysafe()) { say("The state cannot be written to %s (Windows error %lu).\n", g_copy, GetLastError()); if (touched) unfinished(); finish(1); }
     InterlockedExchange((LONG *)&g_noBreak, 1);
     DeviceIoControl(h, 0x00090020UL /* FSCTL_DISMOUNT_VOLUME */, NULL, 0, NULL, 0, &g, NULL);
     marker(s); if (!wr(h, 0, s, 512)) { say("Sector 0 cannot be written (Windows error %lu).\n", GetLastError()); unfinished(); }
@@ -391,7 +402,7 @@ int main(int c, char **v)
     }
     say("NTFS2FAT " VER ", Retro Driver Consortium. Windows %lu.%lu\n\n", (DWORD)LOBYTE(LOWORD(V)), (DWORD)HIBYTE(LOWORD(V)));
     if (resume) {
-        if (!loadstate()) STOP(("%s holds no state of this program.", g_copy)) g_drv = (char)g_st.drive;
+        if (!loadstate()) STOP(("%s holds no complete state of this program. If the power failed while the files were being copied, they are all still on their volume:\ndelete %s and start again.", g_copy, g_copy)) g_drv = (char)g_st.drive;
         memcpy(g_labelo, g_st.l.label, 11); for (g_labelo[11] = 0, i = 10; i >= 0 && g_labelo[i] == ' '; i--) g_labelo[i] = 0;
         { WCHAR w[8]; w[0] = '\\'; w[1] = '\\'; w[2] = '?'; w[3] = '\\'; w[4] = (WCHAR)g_drv; w[5] = ':'; w[6] = '\\'; w[7] = 0; a = GetFileAttributesW(w); g_long = a != 0xFFFFFFFFUL || !(LOBYTE(LOWORD(V)) == 3 && HIBYTE(LOWORD(V)) < 50); }
         if (g_st.stage == ST_COPYING) STOP(("The copy was not finished. Your files are still on %c:. Delete %s and start again.", g_drv, g_copy))

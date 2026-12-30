@@ -129,6 +129,41 @@ static int rex_icon_file2(const char *exe, int ix, const char *ico)
 #ifndef REXICON_ONLY2
 static int rex_icon_file(const char *exe, const char *ico) { return rex_icon_file2(exe, 0, ico); }
 #endif
+#ifdef REXICON_WHOLE
+/* the whole icon as it is, every size and depth, but no PNG (Windows before Vista reads none): Explorer of Windows 2000 finds no icon in an x64 program.  1: written */
+static int rex_icon_whole(const char *exe, int ix, const char *ico)
+{
+    HANDLE h, m = NULL, t; const BYTE *b = NULL; RXI x; int ok = 0; DWORD n;
+    h = CreateFileA(exe, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (h == INVALID_HANDLE_VALUE) return 0;
+    x.n = GetFileSize(h, NULL); if (x.n != 0xFFFFFFFFUL && x.n > 0x400) m = CreateFileMappingA(h, NULL, PAGE_READONLY, 0, 0, NULL); if (m) b = (const BYTE *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
+    x.b = b; x.rs = x.rn = 0;
+    if (b && b[0] == 'M' && b[1] == 'Z' && RXD(b + 60) < x.n - 0x200 && RXD(b + RXD(b + 60)) == 0x4550UL) {
+        const BYTE *pe = b + RXD(b + 60), *opt = pe + 24, *sec = opt + RXW(pe + 20), *s = sec; WORD ns = RXW(pe + 6), i, k, c = 0; DWORD rr = RXD(opt + (RXW(opt) == 0x20B ? 112 : 96) + 16), len = 0, g = 0, id = 0, off[32], sz[32], at; WORD en[32];
+        if ((DWORD)(sec - b) + 40UL * ns <= x.n) for (i = 0; i < ns; i++, s += 40) if (rr && rr >= RXD(s + 12) && rr - RXD(s + 12) < RXD(s + 16) && RXD(s + 20) + RXD(s + 16) <= x.n) { x.rs = RXD(s + 20) + rr - RXD(s + 12); x.rn = RXD(s + 16) - (rr - RXD(s + 12)); }
+        if (x.rs) { if (ix < 0) id = (DWORD)-ix; else if (ix > 0) { DWORD e = rxi_find(&x, 0, 14); id = e & 0x80000000UL ? rxi_nth(&x, e, (DWORD)ix) : 0; } if (!ix || id) g = rxi_data(&x, 14, id, sec, ns, &len); }
+        if (g && len >= 20) {
+            k = RXW(b + g + 4); for (i = 0; i < k && c < 32 && 6 + 14UL * (i + 1) <= len; i++) { DWORD l = 0, o = rxi_data(&x, 3, RXW(b + g + 6 + 14 * i + 12), sec, ns, &l); if (o && l > 48 && RXD(b + o) == 40) { off[c] = o; sz[c] = l; en[c++] = i; } }
+            t = c ? CreateFileA(ico, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL) : INVALID_HANDLE_VALUE;
+            if (t != INVALID_HANDLE_VALUE) {
+                BYTE f[16]; ZeroMemory(f, 6); f[2] = 1; f[4] = (BYTE)c; ok = WriteFile(t, f, 6, &n, NULL) && n == 6; at = 6 + 16UL * c;
+                for (i = 0; ok && i < c; i++) { CopyMemory(f, b + g + 6 + 14 * en[i], 12); *(DWORD *)(f + 8) = sz[i]; *(DWORD *)(f + 12) = at; at += sz[i]; ok = WriteFile(t, f, 16, &n, NULL) && n == 16; }
+                for (i = 0; ok && i < c; i++) {
+                    /* before Windows XP nobody looks at the alpha channel: what it makes invisible goes into the mask (Firefox's leave that empty) */
+                    DWORD v = GetVersion(); const BYTE *p = b + off[i]; BYTE *q = NULL; int w = (int)RXD(p + 4), xx, yy, any = 0, ms = (w + 31) / 32 * 4;
+                    if (RXW(p + 14) == 32 && w > 0 && w <= 256 && RXD(p + 8) == 2UL * w && 40UL + 4UL * w * w + (DWORD)ms * w <= sz[i] && ((v & 0x80000000UL) || LOWORD(v) == 5 || LOBYTE(LOWORD(v)) < 5)) q = (BYTE *)GlobalAlloc(GMEM_FIXED, sz[i]);
+                    if (q) {
+                        BYTE *px = q + 40, *mk = px + 4UL * w * w; CopyMemory(q, p, sz[i]); for (xx = 0; xx < w * w && !any; xx++) any = px[4 * xx + 3] != 0;
+                        if (any) for (yy = 0; yy < w; yy++) for (xx = 0; xx < w; xx++) { BYTE *z = px + 4 * (yy * w + xx); if (z[3] < 128) { mk[ms * yy + (xx >> 3)] |= (BYTE)(0x80 >> (xx & 7)); z[0] = z[1] = z[2] = 0; } }
+                    }
+                    ok = WriteFile(t, q ? q : p, sz[i], &n, NULL) && n == sz[i]; if (q) GlobalFree((HGLOBAL)q);
+                }
+                CloseHandle(t); if (!ok) DeleteFileA(ico);
+            }
+        }
+    }
+    if (b) UnmapViewOfFile((LPVOID)b); if (m) CloseHandle(m); CloseHandle(h); return ok;
+}
+#endif
 /* <home>\ICONS\<number made of the file's name and ix>.ICO; home without the last backslash */
 static void rex_icon_name(const char *home, const char *file, int ix, char *out)
 {

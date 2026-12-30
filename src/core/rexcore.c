@@ -593,9 +593,9 @@ static FARPROC sock11_proc(HMODULE mod, LPCSTR name)
 static FARPROC rxcc_proc(HMODULE mod, LPCSTR name)
 {
     const char *n; DWORD v;
-    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's (rexhost.h, rexh_isos) */
+    /* SHLWAPI's IsOS: REXSHIM's, where the DLL is not the system's, and for "a 64-bit Windows?" (rexhost.h, rexh_isos; by number: NSIS) */
     if ((((ULONG_PTR)name >> 16) == 0 ? (unsigned)(ULONG_PTR)name == 437 : !rexl_ncmp(name, "IsOS")) && mod && mod == GetModuleHandleA("SHLWAPI.DLL") &&
-        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < 5)) {
+        (((v = GetVersion()) & 0x80000000UL) || LOBYTE(LOWORD(v)) < (sizeof(void *) == 8 ? 5 : 6))) {
         if (g_shim == NULL) g_shim = LoadLibraryA("REXSHIM.DLL");
         return g_shim ? p_GetProcAddress(g_shim, "IsOS") : NULL;
     }
@@ -2132,7 +2132,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
         if (own_msi() || uninst_new(1)) {             /* what it installed is removed by RetroExtender's MSIEXEC, and by programs that are prepared (REXLDR msi_uninst_fix, uninst_prep) */
             char c[MAX_PATH + 40]; STARTUPINFOA si; PROCESS_INFORMATION pi; int n = (int)GetEnvironmentVariableA("REX_LDR", c + 1, MAX_PATH);
             if (n > 0 && n < MAX_PATH) {
-                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); memset(&si, 0, sizeof si); si.cb = sizeof si;
+                c[0] = '"'; wsprintfA(c + n + 1, "\" /MSIFIX %08lX%08lX", g_born.dwHighDateTime, g_born.dwLowDateTime); rexc_trace("removal entries were written: REXLDR looks at them", c, 0, 0); memset(&si, 0, sizeof si); si.cb = sizeof si;
                 if ((CreateProcessA)(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { CloseHandle(pi.hThread); CloseHandle(pi.hProcess); }
             }
         }
@@ -7543,7 +7543,11 @@ static LONG reg_create(REX_RCK real, HKEY k, const void *sub, int wide, DWORD re
     if (user_class(ERROR_FILE_NOT_FOUND, k, sub, wide, sam, out) == ERROR_SUCCESS) { if (disp) *disp = REG_OPENED_EXISTING_KEY; return ERROR_SUCCESS; }
     if (pre_xp()) sam &= ~RX_WOW64_KEYS;
     if (!disp && nt3_host()) disp = &dd;
-    return real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+    {
+        LONG r = real(k, nt9_name(k, sub, wide, nb, 512), res, cls, opt, sam, sa, out, disp);
+        if (r) { char t[MAX_PATH]; t[0] = 0; if (sub && !wide) rex_strlcpy(t, (const char *)sub, MAX_PATH); else if (sub) WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)sub, -1, t, MAX_PATH, NULL, NULL); rexc_trace("a registry key was not made", t, (DWORD)r, sam); }
+        return r;
+    }
 }
 /* Java, .NET, Go, Qt and ICU read the list of time zones from the registry.  NT
  * 3.1 has none (measured), older systems than Windows 10 lack today's zones
@@ -7706,8 +7710,7 @@ static void com_init(void)
     }
     init = 1;
 }
-/* A class registered for this user only: OLE32 before Windows 2000 looks in the computer's classes alone.  Servers that are DLLs; one that is a program
- * is not started this way (it answers "not registered", as before). */
+/* A class registered for this user only: OLE32 before Windows 2000 looks in the computer's classes alone.  Servers that are DLLs; for programs see user_program */
 static int user_server(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
 {
     char k[120], v[MAX_PATH], f[MAX_PATH]; DWORD n = sizeof v - 1, t = 0; HKEY h; HMODULE m; REX_RCI g; LONG r;
@@ -7719,6 +7722,26 @@ static int user_server(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
     if (f[0] == '"') { lstrcpyA(v, f + 1); for (n = 0; v[n] && v[n] != '"'; n++) ; v[n] = 0; lstrcpyA(f, v); }
     m = rexc_LoadLibraryExA(f, NULL, LOAD_WITH_ALTERED_SEARCH_PATH); g = m ? (REX_RCI)GetProcAddress(m, "DllGetClassObject") : NULL;
     *out = NULL; *hr = g ? g(c, iid, out) : (HRESULT)0x800401F9L /* CO_E_ERRORINDLL */; rexc_trace("a class of this user", f, c->Data1, (DWORD)*hr);
+    return 1;
+}
+/* ... and one that is a program: started here as OLE would, then OLE is asked again until the program has said it is there (two minutes, as OLE waits) */
+static int user_program(const GUID *c, const GUID *iid, void **out, HRESULT *hr)
+{
+    char k[120], v[MAX_PATH * 2], f[MAX_PATH * 2 + 16]; DWORD n = sizeof v - 1, t = 0, t0; HKEY h; LONG r; STARTUPINFOA si; PROCESS_INFORMATION pi;
+    if (!c || !out || !g_gco || !rexl_pre2k()) return 0;
+    wsprintfA(k, "Software\\Classes\\CLSID\\{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}\\LocalServer32", c->Data1, c->Data2, c->Data3, c->Data4[0], c->Data4[1], c->Data4[2], c->Data4[3], c->Data4[4], c->Data4[5], c->Data4[6], c->Data4[7]);
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, k, 0, KEY_READ, &h) != ERROR_SUCCESS) return 0;
+    r = RegQueryValueExA(h, "", NULL, &t, (BYTE *)v, &n); RegCloseKey(h); if (r != ERROR_SUCCESS || !n || (t != REG_SZ && t != REG_EXPAND_SZ)) return 0;
+    v[n] = 0; if (t == REG_SZ) lstrcpyA(f, v); else if (!ExpandEnvironmentStringsA(v, f, MAX_PATH * 2)) return 0;
+    lstrcatA(f, " -Embedding"); memset(&si, 0, sizeof si); si.cb = sizeof si;
+    if (!rexc_CreateProcessA(NULL, f, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { *hr = (HRESULT)0x80080005L /* CO_E_SERVER_EXEC_FAILURE */; return 1; }
+    CloseHandle(pi.hThread);
+    for (t0 = GetTickCount();;) {
+        *hr = g_gco(c, 4 /* CLSCTX_LOCAL_SERVER */, NULL, iid, out); if (*hr >= 0) break;
+        if (WaitForSingleObject(pi.hProcess, 150) == WAIT_OBJECT_0 && GetTickCount() - t0 > 10000) break;           /* (a second copy of a program may hand over to the first and end) */
+        if (GetTickCount() - t0 > 120000) { *hr = (HRESULT)0x80080005L; break; }
+    }
+    CloseHandle(pi.hProcess); rexc_trace("a class of this user, its program", f, c->Data1, (DWORD)*hr);
     return 1;
 }
 HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, const GUID *iid, void **out)
@@ -7736,9 +7759,9 @@ HRESULT WINAPI rexc_CoCreateInstance(const GUID *clsid, void *outer, DWORD ctx, 
     /* OLE32 before DCOM (Windows NT 3.5, 3.51) refuses every flag above 0Fh, and CLSCTX_ALL has one, CLSCTX_REMOTE_SERVER:
      * the usual call of today's programs was E_INVALIDARG there (measured: Java 8's set-up on NT 3.51) */
     if (hr == (HRESULT)0x80070057L && g_cci && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_cci(clsid, outer, ctx & 0xFUL, iid, out);
-    if (hr == (HRESULT)0x80040154L && out && (ctx & 1)) {
+    if (hr == (HRESULT)0x80040154L && out && (ctx & 5)) {
         static const GUID fac = { 1, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *cf = NULL; HRESULT h2;
-        if (user_server(clsid, &fac, &cf, &h2)) {
+        if (((ctx & 1) && user_server(clsid, &fac, &cf, &h2)) || ((ctx & 4) && user_program(clsid, &fac, &cf, &h2))) {
             if (h2 < 0) return h2;
             h2 = ((HRESULT (WINAPI *)(void *, void *, const GUID *, void **))(*(void ***)cf)[3])(cf, outer, iid, out); ((ULONG (WINAPI *)(void *))(*(void ***)cf)[2])(cf); return h2;
         }
@@ -7766,7 +7789,7 @@ HRESULT WINAPI rexc_CoGetClassObject(const GUID *clsid, DWORD ctx, void *server,
     com_init();
     hr = g_gco ? g_gco(clsid, ctx, server, iid, out) : (HRESULT)0x80040154L;
     if (hr == (HRESULT)0x80070057L && g_gco && !server && (ctx & ~0xFUL) && (ctx & 0xFUL)) hr = g_gco(clsid, ctx & 0xFUL, NULL, iid, out);       /* (as above) */
-    if (hr == (HRESULT)0x80040154L && !server && out && (ctx & 1)) { HRESULT h2; if (user_server(clsid, iid, out, &h2)) return h2; }
+    if (hr == (HRESULT)0x80040154L && !server && out && (ctx & 5)) { HRESULT h2; if (((ctx & 1) && user_server(clsid, iid, out, &h2)) || ((ctx & 4) && user_program(clsid, iid, out, &h2))) return h2; }
     if (hr < 0 && g_gcoown && !server && out) {
         if (g_gcoown(clsid, iid, out) >= 0) return S_OK;
         *out = NULL;

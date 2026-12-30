@@ -389,6 +389,7 @@ static HRESULT make_ddh(const GUID *iid, void **out)
     return hr;
 }
 HRESULT rexsh_taskbar_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi405.c */
+HRESULT rexsh_globalopt_create(const GUID *clsid, const GUID *iid, void **out);   /* shimapi472.c */
 HRESULT rexsh_class_object(const GUID *clsid, const GUID *iid, void **out);
 REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid, void **out)
 {
@@ -412,6 +413,8 @@ REXAPI HRESULT WINAPI rex_RexCoCreateInstance(const GUID *clsid, const GUID *iid
     hr = rexsh_dshow_create(clsid, iid, out);                    /* DirectShow (shimapi280.c) */
     if (hr != RX_NOCLASS) return hr;
     hr = rexsh_taskbar_create(clsid, iid, out);                  /* CLSID_TaskbarList (shimapi405.c) */
+    if (hr != RX_NOCLASS) return hr;
+    hr = rexsh_globalopt_create(clsid, iid, out);                /* CLSID_GlobalOptions (shimapi472.c) */
     if (hr != RX_NOCLASS) return hr;
     return rexsh_nlm_create(clsid, iid, out);                    /* CLSID_NetworkListManager (shimapi147.c) */
 }

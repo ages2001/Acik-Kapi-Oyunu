@@ -20,6 +20,17 @@ In short:
 
 ### Fixed
 
+- **The picture of a closed dialog stayed on the window behind it** (Office 2007 on NT 4.0; in the prerelease2 of 30 December, 01:50):
+  hiding the system's title bar threw away what was waiting to be painted.
+- **Firefox 153.10 (e3k's 32-bit build) on Windows 2000 SP4** starts with its own MOZGLUE.DLL: a program that reads Windows' version from
+  the process block is told the same version as by GetVersion.
+- **64-bit Firefox 164** shows pages on 2000 SP4 and XP with its sandbox on, and on NT 3.1 with it off.
+- **Chrome's "About" page** looks for updates (0x800401F0 before).
+- **Firefox 10 on NT 3.51** shows its pictures: NT 3.5x does blits later than the call returns; they are finished at once now.
+- Texts of check boxes and radio buttons in other scripts than the system's (Russian on an English NT).
+- **For fun: the Explorer of Windows 2000 on NT 3.1**, as a folder window and as the shell with taskbar and Start menu (your own files,
+  see MANUAL.md). At its first start it registers itself.
+- REX_CALLS=MODULE,MODULE with REX_TRACE writes down the functions a module calls, for programs that end without a word.
 - **Google's newest Chrome set-up on NT 3.51** said "your version of Windows is not supported" when an older Windows was set for all
   programs: a program that asks for a newer one in its own file is told of that one.
 - **A full drive**: a program was prepared although RetroExtender's DLLs did not fit beside it ("REXSHIM.DLL could not be found"), or

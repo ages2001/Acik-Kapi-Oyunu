@@ -692,6 +692,7 @@ static void msgtrace22x(const char *what, HWND a, HWND b)
     if (on < 0) { char v[4]; on = GetEnvironmentVariableA("REX_MSGTRACE", v, sizeof v) > 0; }
     if (on) rexsh_trace(what, "", (DWORD)(ULONG_PTR)a, (DWORD)(ULONG_PTR)b);
 }
+int rexsh_ros_here(void);                                      /* shimapi17.c: RXCOMCTL.DLL is ReactOS's */
 static HWND tbfwd22(HWND h, UINT m, LPARAM l)
 {
     char c[24]; NMHDR *n = (NMHDR *)l; HWND p;
@@ -699,6 +700,7 @@ static HWND tbfwd22(HWND h, UINT m, LPARAM l)
     if (!n->hwndFrom || n->hwndFrom == h || ((int)n->code <= -520 && (int)n->code >= -549)) return NULL;   /* TTN_* */
     c[0] = 0; GetClassNameA(h, c, sizeof c);
     if (lstrcmpiA(c, "ToolbarWindow32")) return NULL;
+    if (!rexsh_ros_here() || IsChild(n->hwndFrom, h)) return NULL;        /* (Microsoft's own does it itself; a pager asks the toolbar in it for its size: Explorer's quick launch of Windows 2000 went round for ever) */
     { char k[24]; k[0] = 0; GetClassNameA(n->hwndFrom, k, sizeof k); if (!lstrcmpiA(k, "tooltips_class32")) return NULL; }
     p = GetParent(h);
     msgtrace22x("WM_NOTIFY to a toolbar: passed to its parent", n->hwndFrom, p);

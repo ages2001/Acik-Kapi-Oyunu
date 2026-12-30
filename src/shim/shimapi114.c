@@ -312,9 +312,11 @@ REXAPI LONG WINAPI rex_NtSetSystemInformation(int cls, PVOID p, ULONG n)
  * (mrt100_app.dll) catches it and nothing else, and takes its own collector
  * then.  (Visual C++'s helper in the program itself raises C06D007E / 7F.) */
 static DWORD WINAPI delayfail114(void) { RaiseException(1285, 0, 0, NULL); return 0; }
+FARPROC rexsh_nofn(const char *dll, const char *fn);      /* shimapi523.c */
 REXAPI FARPROC WINAPI rex_DelayLoadFailureHook(LPCSTR dll, LPCSTR fn)
 {
     rexsh_trace("delay load failed", ((ULONG_PTR)fn >> 16) ? fn : dll ? dll : "", (DWORD)(ULONG_PTR)fn, 0);
+    { FARPROC f = rexsh_nofn(dll, fn); if (f) return f; }
     return (FARPROC)delayfail114;
 }
 

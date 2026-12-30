@@ -525,15 +525,26 @@ UINT rexsh_shell_icon(int idx)
     return idx < (int)sizeof shico142 ? shico142[idx] : 0;
 }
 const WCHAR *rexsh_lfn(const WCHAR *in, WCHAR *out, int cap, int create);         /* shimapi90.c */
+/* An Explorer with its own SHELL32 (PROGRAM.LOC: that one is loaded as RXSHELL3.DLL): the registry of its Windows names the icons of
+ * SYSTEM32\SHELL32.DLL and of EXPLORER.EXE in the Windows folder; here they are the program's */
+static int ownshell142(LPCWSTR file, LPWSTR out)
+{
+    HMODULE m = GetModuleHandleA("RXSHELL3.DLL"); int i, b = 0; WCHAR e[MAX_PATH]; if (!m || !file || HIWORD((ULONG_PTR)file) == 0) return 0;
+    for (i = 0; file[i]; i++) if (file[i] == '\\' || file[i] == '/') b = i + 1;
+    if (!lstrcmpiW(file + b, L"shell32.dll")) return GetModuleFileNameW(m, out, MAX_PATH) > 0;
+    if (lstrcmpiW(file + b, L"explorer.exe") || !(i = (int)GetModuleFileNameW(NULL, e, MAX_PATH)) || i < 13 || lstrcmpiW(e + i - 12, L"explorer.exe")) return 0;
+    lstrcpyW(out, e); return 1;
+}
 REXAPI UINT WINAPI rex_PrivateExtractIconsW(LPCWSTR file, int idx, int cx, int cy, HICON *out, UINT *ids, UINT n, UINT fl)
 {
-    typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], lfn[MAX_PATH * 2], *fp; PEI142 q; BOOL (WINAPI *fr)(HMODULE); HOST142(P, "PrivateExtractIconsW");
+    typedef UINT (WINAPI *P)(LPCWSTR, int, int, int, HICON *, UINT *, UINT, UINT); HMODULE m; UINT got = 0, k; int len; WCHAR full[MAX_PATH], lfn[MAX_PATH * 2], *fp; PEI142 q; int own; BOOL (WINAPI *fr)(HMODULE); HOST142(P, "PrivateExtractIconsW");
     if (f) return f(file, idx, cx, cy, out, ids, n, fl);
     /* (a long name on an 8.3 drive: SearchPath of NT 3.1 does not find it - the icons of Office 2007's documents are in Installer\{90120000-...}) */
-    if (!file || !SearchPathW(NULL, rexsh_lfn(file, lfn, MAX_PATH * 2, 0), NULL, MAX_PATH, full, &fp)) return 0xFFFFFFFF;
+    own = ownshell142(file, full);
+    if (!own && (!file || !SearchPathW(NULL, rexsh_lfn(file, lfn, MAX_PATH * 2, 0), NULL, MAX_PATH, full, &fp))) return 0xFFFFFFFF;
     q.cx = LOWORD(cx); q.cy = LOWORD(cy);                                    /* (the high words: a second size, not given) */
     len = lstrlenW(full);
-    if (len > 11 && out && n && rexsh_shell_icon(idx) && !lstrcmpiW(full + len - 12, L"\\shell32.dll")) {
+    if (!own && len > 11 && out && n && rexsh_shell_icon(idx) && !lstrcmpiW(full + len - 12, L"\\shell32.dll")) {
         for (k = 0; k < n && idx + (int)k < (int)sizeof shico142; k++) {
             UINT id = rexsh_shell_icon(idx < 0 ? idx - (int)k : idx + (int)k);
             out[k] = id ? (HICON)rex_LoadImageW(GetModuleHandleA("REXSHIM.DLL"), (LPCWSTR)(ULONG_PTR)id, IMAGE_ICON, q.cx, q.cy, 0) : NULL;

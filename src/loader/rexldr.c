@@ -1190,6 +1190,52 @@ static const char *rx_key(const char *q, const char *rini)
     }
     return q;
 }
+static int file_names(const char *path, int what);
+/* A visual style is chosen (HKCU ... ThemeManager, as Windows XP writes it: ThemeActive, DllName = a *.MSSTYLES file the user has)
+ * and the system has no UXTHEME.DLL: Wine's goes beside the programs that ask for the common controls 6, as Windows XP does it. */
+static int style_on(char *msst, int cb)
+{
+    static int r = -1; static char f[MAX_PATH]; char t[MAX_PATH], a[8]; HKEY k; DWORD n = sizeof a, m = sizeof t, ty;
+    if (r < 0) {
+        r = 0; f[0] = 0;
+        if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "ThemeActive", NULL, &ty, (BYTE *)a, &n) == ERROR_SUCCESS && a[0] == '1' && RegQueryValueExA(k, "DllName", NULL, &ty, (BYTE *)t, &m) == ERROR_SUCCESS && m && ExpandEnvironmentStringsA(t, f, MAX_PATH)) r = GetFileAttributesA(f) != 0xFFFFFFFFUL;
+            RegCloseKey(k);
+        }
+    }
+    if (msst) rex_strlcpy(msst, f, (size_t)cb);
+    return r;
+}
+/* The Explorer of Windows XP with its RESOURCES folder beside it, and no visual style ever chosen by this user: that one, as
+ * the set-up of Windows XP does it.  (ThemeActive = 0 is a choice: it stays.) */
+static void explorer_style(const char *exe)
+{
+    static const char *const w[4] = { "RESO*", "THEMES", "LUNA", "*.MSS*" }; char d[MAX_PATH], f[MAX_PATH]; HKEY k; DWORD n; int i; WIN32_FIND_DATAA fd; HANDLE h;
+    if (rex_stricmp(rex_basename(exe), "EXPLORER.EXE")) return;
+    rex_dirname(exe, d, MAX_PATH); if (!rex_stricmp(rex_basename(d), "_REX")) d[lstrlenA(d) - 5] = 0;
+    for (i = 0; i < 4; i++) {                                 /* (found, not named: on a drive with 8.3 names it is RESOUR~1 ... LUNA~1.MSS) */
+        rex_path_join(d, w[i], f, MAX_PATH); h = FindFirstFileA(f, &fd); if (h == INVALID_HANDLE_VALUE) return; FindClose(h);
+        rex_strlcpy(f, d, MAX_PATH); rex_path_join(f, fd.cFileName, d, MAX_PATH);
+    }
+    rex_strlcpy(f, d, MAX_PATH);
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager", 0, "", 0, KEY_ALL_ACCESS, NULL, &k, &n) != ERROR_SUCCESS) return;
+    if (RegQueryValueExA(k, "ThemeActive", NULL, NULL, NULL, NULL) != ERROR_SUCCESS) {
+        RegSetValueExA(k, "DllName", 0, REG_SZ, (const BYTE *)f, (DWORD)lstrlenA(f) + 1); RegSetValueExA(k, "ColorName", 0, REG_SZ, (const BYTE *)"NormalColor", 12);
+        RegSetValueExA(k, "SizeName", 0, REG_SZ, (const BYTE *)"NormalSize", 11); RegSetValueExA(k, "ThemeActive", 0, REG_SZ, (const BYTE *)"1", 2); ldr_trace("REXLDR: visual style of this Explorer", f, 0, 0);
+    }
+    RegCloseKey(k);
+}
+static int style_for(const char *file)
+{
+    char x[MAX_PATH]; DWORD n; static char last[MAX_PATH]; static int lr;
+    if (!file) return 0;
+    if (rexpe_is_dll(file) == 1) { n = GetEnvironmentVariableA("REX_EXE", x, MAX_PATH); if (!n || n >= MAX_PATH) return 0; } else rex_strlcpy(x, file, MAX_PATH);
+    if (!rex_stricmp(last, x)) return lr;
+    rex_strlcpy(last, x, MAX_PATH); lr = 0;
+    explorer_style(x); if (!style_on(NULL, 0)) return 0;
+    if (file_names(x, 0)) { lr = 1; ldr_trace("REXLDR: visual style for", x, 0, 0); }
+    return lr;
+}
 static int rosrt_need(const char *file, const char *dir, const char *rdir, const char *rini, char (*set)[40])
 {
     int n = 0, i; char *im, *q, f[MAX_PATH];
@@ -1198,6 +1244,7 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
     for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, rx_key(q, rini), rini);
     free(im);
     if (file && rexpe_is_dll(file) == 0) n = rosrt_local(file, dir, rini, set, n, 0);
+    if (style_for(file)) n = rosrt_add(set, n, "UXTHEME.DLL", rini);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
      * type libraries), more than REXSHIM's own OLE32 has */
     if (file && (!rex_stricmp(rex_basename(file), "MSCORWKS.DLL") || !rex_stricmp(rex_basename(file), "CLR.DLL"))) {
@@ -1511,9 +1558,13 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 }
             }
             for (ik = 0, k = keys; *k && ik < 160; k += lstrlenA(k) + 1, ik++) {
-                char s[MAX_PATH], d[MAX_PATH];
+                char s[MAX_PATH], d[MAX_PATH]; int own;
                 if (!as[ik][0]) continue;
-                rosrt_file(rdir, rini, k, s);
+                rosrt_file(rdir, rini, k, s); own = 0;
+                if (rex_stricmp(as[ik], k) && own_first(dir)) {              /* PROGRAM.LOC: the folder's own (Windows 2000's COMCTL32 beside its Explorer) */
+                    char p[MAX_PATH], q[MAX_PATH]; rex_path_join(dir, k, p, MAX_PATH); wsprintfA(q, "%s\\_REX\\%s", dir, k);
+                    if (GetFileAttributesA(q) != 0xFFFFFFFFUL && !has_rex_section(q)) { rex_strlcpy(s, q, MAX_PATH); own = 1; } else if (GetFileAttributesA(p) != 0xFFFFFFFFUL && !has_rex_section(p)) { rex_strlcpy(s, p, MAX_PATH); own = 1; }
+                }
                 rex_path_join(dir, as[ik], d, MAX_PATH);
                 if (GetFileAttributesA(d) != 0xFFFFFFFF) {
                     /* the program's own - or a copy patched by an older REX (it has REX's
@@ -1532,7 +1583,7 @@ static void deploy_rosrt(const char *instdir, const char *dir, rex_tier_t tier, 
                 {
                     char cf[MAX_PATH];
                     rexg_file(shown_name(d)); rexg_pos(ik, nk);
-                    store_name(s, instdir, dir, tier, cf);
+                    if (own) cf[0] = 0; else store_name(s, instdir, dir, tier, cf);
                     if (cf[0] && CopyFileA(cf, d, FALSE)) ldr_trace("REXLDR: runtime DLL, patched before", d, 0, 0);
                     else {
                         int ok = patch_one(s, d, NULL, instdir, dir, 1, 1, is9x, tier, err, sizeof err) == REXPE_OK;
@@ -1856,7 +1907,11 @@ static int known_app(const char *instdir, const char *dir, const char *exe, char
         rex_path_join(apps, fd.cFileName, d, MAX_PATH);
         rex_path_join(d, "REXPKG.INI", ini, MAX_PATH);
         if (ini_str("Package", "Match", "", app, sizeof app, ini) && app[0]) {
-            if (match_file(dir, app)) { rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1; }     /* it says exactly what it is */
+            if (match_file(dir, app)) {                      /* it says exactly what it is; ExactMajor=1: and the program is of that main version (Version=) */
+                char x[8]; ini_str("Package", "ExactMajor", "", x, sizeof x, ini); ini_str("Package", "Version", "0", ver, sizeof ver, ini);
+                if (x[0] == '1' && exe && file_major(exe) != atoi(ver)) continue;
+                rex_strlcpy(out, d, MAX_PATH); FindClose(h); return 1;
+            }
             continue;
         }
         if (!ini_str("Package", "AppExe", "", app, sizeof app, ini) || !app[0]) continue;
@@ -2207,6 +2262,15 @@ static void old_mode(const char *instdir, const char *exe, const char *prof)
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", md, prof); WritePrivateProfileStringA(REX_PROFILE_SECTION, "Format", "2", prof);
     ldr_trace("REXLDR: 'none' in this profile was a fault of an older RetroExtender, made right", prof, 0, 0); ldr_trace("  the Windows it is told of now", md, 0, 0);
 }
+/* no profile, or one with nothing but the answer to a single question in it (REXCFG set-up.exe /X64=yes before the first start) */
+static int no_profile(const char *prof)
+{
+    static const char *const K[] = { "CompatMode", "AutoRedirect", "ForceCore", "SpoofVersion", "SpoofVersionOff", "Flags", "Format" }; char v[16]; int i;
+    if (GetFileAttributesA(prof) == 0xFFFFFFFFUL) return 1;
+    GetPrivateProfileStringA(REX_PROFILE_SECTION, "X64", "", v, sizeof v, prof); if (!v[0]) return 0;
+    for (i = 0; i < 7; i++) { GetPrivateProfileStringA(REX_PROFILE_SECTION, K[i], "", v, sizeof v, prof); if (v[0]) return 0; }
+    return 1;
+}
 static void make_profile(const char *instdir, const char *exe, const char *prof, rex_tier_t tier)
 {
     char dir[MAX_PATH], app[MAX_PATH], par[MAX_PATH], mode[64], env[2048], te[1024], de[1024], key[32], ca[1024]; int known;
@@ -2237,10 +2301,15 @@ static void make_profile(const char *instdir, const char *exe, const char *prof,
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "ForceCore", "1", prof);
     WritePrivateProfileStringA(REX_PROFILE_SECTION, "CompatMode", mode, prof); WritePrivateProfileStringA(REX_PROFILE_SECTION, "Format", "2", prof);
     if (ca[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "ChildArgs", ca, prof);
+    if (app[0]) {                       /* what its description has to say to the user (rexnote.h) */
+        char ip[MAX_PATH], n1[8]; rex_path_join(app, "REXPKG.INI", ip, MAX_PATH);
+        if (ini_str("Package", "Note1", "", n1, sizeof n1, ip) && n1[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Note", rex_basename(app), prof);
+    }
     {   /* whose Internet functions: rex, system, or nothing (by the program's age, shimapi385.c); a description says, else the starting program's profile */
         char nw[16]; known_get(app, "Network", nw, sizeof nw);
         if (!nw[0] && par[0]) GetPrivateProfileStringA(REX_PROFILE_SECTION, "Network", "", nw, sizeof nw, par);
         if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Network", nw, prof);
+        if (par[0]) { GetPrivateProfileStringA(REX_PROFILE_SECTION, "X64", "", nw, sizeof nw, par); if (nw[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "X64", nw, prof); }      /* a 64-bit Windows? what the set-up was told (shimapi530.c) */
     }
     if (env[0]) WritePrivateProfileStringA(REX_PROFILE_SECTION, "Env", env, prof);
     if (app[0]) {                       /* the start switches a package's shortcut has: here the program's own shortcut starts it */
@@ -2280,6 +2349,7 @@ static int replace_file(const char *tmp, const char *path)
     return MoveFileA(tmp, path);
 }
 static int prep_inplace(const char *instdir, const char *arg);
+#include "rexnote.h"
 int rexsys_prep(const char *instdir, const char *path);              /* rexsys.c: REXLDR /PREPSYS */
 int rexwatch(DWORD pid, const char *name);                           /* rexwatch.c: REXLDR /SVCWATCH */
 void rexldr_wait(HANDLE h);
@@ -2898,7 +2968,7 @@ static int prep_locked(const char *instdir, const char *arg)
         mc = prep_mscoree(instdir, dir, tier, is9x);
         ldr_trace("REXLDR .NET program", path, (DWORD)ch, (DWORD)mc);
         rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH);
-        if (GetFileAttributesA(prof) == 0xFFFFFFFF) make_profile(instdir, path, prof, tier);
+        if (no_profile(prof)) make_profile(instdir, path, prof, tier);
         return ch ? 0 : 1;
     }
     if (!rexpe_is_dll(path)) { rex_replace_ext(path, REX_PROFILE_EXT, prof, MAX_PATH); if (GetFileAttributesA(prof) != 0xFFFFFFFF) old_mode(instdir, path, prof); }
@@ -3183,18 +3253,25 @@ static void say_room(const char *path, char drive, DWORD need)
     rexg_end(); MessageBoxA(NULL, m, REX_NAME, MB_OK | MB_ICONSTOP | MB_SETFOREGROUND);
 #endif
 }
+static int g_beside;                                       /* 1: REXLDR looks after its own parts, nobody waits for them */
 static int prep_inplace(const char *instdir, const char *arg)
 {
     HANDLE m = rexl_share_mutex("RetroExtenderPrepare"); int r; static int deep; DWORD need = 0; char drive = 0;
     if (m) WaitForSingleObject(m, 600000);
     deep++; r = prep_locked(instdir, arg); deep--;
     if (!deep) {
-        if (g_full) { r = 2; g_nofit = 1; need = rm_back(&drive); }
+        if (g_full) {
+            r = 2; need = rm_back(&drive);
+            /* what is renewed beside a start (COM servers, the installer service) is no matter of the program, which goes on (NT 4.0: a
+             * box about MSIEXEC.EXE, for a program on another drive).  A part that the program asks for is (REXNET.DLL, /PREP) */
+            if (g_beside) { ldr_trace("REXLDR: drive full, renewed another time", arg, need, 0); need = 0; }
+            else g_nofit = 1;
+        }
         else while (g_rm) { rm_ent *e = g_rm; g_rm = e->next; free(e); }
     }
     if (!r) goes_with_it(arg);
     if (m) { ReleaseMutex(m); CloseHandle(m); }
-    if (need) say_room(arg, drive, need); else if (r == 2 && !deep) say_full(arg);
+    if (need) say_room(arg, drive, need); else if (r == 2 && !deep && !g_beside) say_full(arg);
     return r;
 }
 
@@ -4378,6 +4455,16 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
         while (*p == ' ' || *p == '\t') p++;
         if (rexl_strnicmp(p, "/CPL", 4) == 0 && (!p[4] || p[4] == ' ')) { cpl_standins(instdir, self); ExitProcess(0); }
     }
+    {   /* REXLDR /NOTE <id>: see rexnote.h */
+        const char *p = cmdline;
+        while (*p == ' ' || *p == '\t') p++;
+        if (rexl_strnicmp(p, "/NOTE ", 6) == 0) {
+            char f[16]; int n = 0;
+            for (p += 6; *p == ' '; p++) ;
+            while (*p && *p != ' ' && n < 15) f[n++] = *p++;
+            f[n] = 0; ExitProcess((UINT)note_box(instdir, f));
+        }
+    }
     {   /* REXLDR /RT <name.dll>: called by REXCORE, see runtime_dll() */
         const char *p = cmdline;
         while (*p == ' ' || *p == '\t') p++;
@@ -4621,7 +4708,7 @@ shell_ready:
 
     /* profile <target>.RXP */
     rex_replace_ext(target, REX_PROFILE_EXT, profile, MAX_PATH);
-    if (GetFileAttributesA(profile) == 0xFFFFFFFF) {
+    if (no_profile(profile)) {
         /* a program started through REXLDR with no profile of its own gets
          * one: its description's settings if RetroExtender knows the
          * program, else the defaults (make_profile).  The programs this one
@@ -4722,7 +4809,7 @@ launch:
             SetCurrentDirectoryA(targdir); ldr_trace("REXLDR: the program's own folder is the current one", targdir, 0, 0);
         }
     }
-    if (!nested) { com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); }
+    if (!nested) { g_beside = 1; com_servers(instdir); type_libs(instdir); perf_libs(); msi_service(instdir, 0); g_beside = 0; }
     if (!nested) explorer_set(self, instdir, target, targdir);
     rexg_end();
     if (!nested) {
@@ -4771,6 +4858,7 @@ launch:
          * ended, and looks at its exit code */
         if (inh || console_exe(twin)) nested = 1;
     }
+    if (!nested) note_start_box(self, profile);
     bring_front(&pi);
     CloseHandle(pi.hThread);
     {

@@ -14,6 +14,7 @@
  */
 #include <windows.h>
 #include "rex.h"
+int WINAPI rex_GetSystemMetrics(int i);                       /* shimapi19.c: NT 3.1 reads past its table */
 
 #ifndef SM_CXDRAG
 #define SM_CXDRAG 68
@@ -22,7 +23,7 @@
 
 BOOL WINAPI rex406_DragDetect(HWND h, POINT at)
 {
-    MSG m; RECT r; int cx = GetSystemMetrics(SM_CXDRAG), cy = GetSystemMetrics(SM_CYDRAG), idle = 0;
+    MSG m; RECT r; int cx = rex_GetSystemMetrics(SM_CXDRAG), cy = rex_GetSystemMetrics(SM_CYDRAG), idle = 0;
     if (!IsWindow(h)) { SetLastError(ERROR_INVALID_WINDOW_HANDLE); return FALSE; }
     if (cx <= 0) cx = 4;                                       /* (Windows 95's; NT 3.x has no such value) */
     if (cy <= 0) cy = 4;
