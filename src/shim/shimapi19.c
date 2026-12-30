@@ -810,12 +810,15 @@ static int syscolors19(void)
 
 int rexsh_syscolors(void) { return syscolors19(); }
 
+int rexsh_stylecolor(int i, COLORREF *c);                             /* shimapi5.c */
 REXAPI DWORD WINAPI rex_GetSysColor(int i)
 {
+    COLORREF sc;
     typedef DWORD (WINAPI *P)(int);
     static P r;
     if (!r) r = (P)host19("USER32.DLL", "GetSysColor");
     if (!r) return 0;
+    if (rexsh_stylecolor(i, &sc)) return sc;
     if (i >= 0 && i < syscolors19()) return r(i);
     switch (i) {
     case 21: return RGB(0, 0, 0);                            /* COLOR_3DDKSHADOW */

@@ -92,7 +92,7 @@ ROSRT_SET = [("rpcrt4.dll", "NdrClientCall2"),
              ("dbghelp.dll", "SymSetSearchPathW,MiniDumpWriteDump"), ("imagehlp.dll", "SymInitialize"),
              # Wine's: accessibility, XML in a stream, code pages and languages by name
              ("oleacc.dll", ""), ("xmllite.dll", ""), ("mlang.dll", ""),
-             ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", "glBindTexture"), ("glu32.dll", ""),
+             ("uxtheme.dll", ""), ("hlink.dll", ""), ("rxsetup.dll", ""), ("atl.dll", ""), ("atl80.dll", ""), ("atl100.dll", ""), ("actxprxy.dll", ""), ("opengl32.dll", "glBindTexture"), ("glu32.dll", ""),
              # OpenGL 3.x for OPENGL32.DLL (tools/mkgl3.sh, not in the repository)
              ("rexgl3.dll", ""), ("rexgal3.dll", ""), ("rexgla.dll", ""),
              # DirectShow (REXSHIM batch 280 registers them on a system without)
@@ -125,7 +125,7 @@ ROSRT_OWN = ["rexnls.dll", "rexdbcs.dat"]
 # of these (Windows Installer and COM: MBs each) - REXLDR deploy_rosrt - or
 # into RetroExtender's RT\ when a program loads them at run time (REXLDR /RT)
 ROSRT_DEMAND = ["rpcrt4.dll", "ole32.dll", "oleaut32.dll", "olepro32.dll", "riched32.dll", "cabinet.dll", "advpack.dll", "sxs.dll", "msi.dll", "mspatcha.dll",
-                "windowscodecs.dll", "prntvpt.dll", "dbghelp.dll", "imagehlp.dll", "oleacc.dll", "xmllite.dll", "mlang.dll", "hlink.dll", "rxsetup.dll",
+                "windowscodecs.dll", "prntvpt.dll", "dbghelp.dll", "imagehlp.dll", "oleacc.dll", "xmllite.dll", "mlang.dll", "uxtheme.dll", "hlink.dll", "rxsetup.dll",
                 "atl.dll", "atl80.dll", "atl100.dll", "actxprxy.dll", "opengl32.dll", "glu32.dll",
                 "rexgl3.dll", "rexgal3.dll", "rexgla.dll",
                 "quartz.dll", "devenum.dll", "msdmo.dll", "rexmedia.dll", "qedit.dll", "qcap.dll", "amstream.dll", "qasf.dll", "wmvcore.dll",

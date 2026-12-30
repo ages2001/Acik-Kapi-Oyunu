@@ -1190,6 +1190,52 @@ static const char *rx_key(const char *q, const char *rini)
     }
     return q;
 }
+static int file_names(const char *path, int what);
+/* A visual style is chosen (HKCU ... ThemeManager, as Windows XP writes it: ThemeActive, DllName = a *.MSSTYLES file the user has)
+ * and the system has no UXTHEME.DLL: Wine's goes beside the programs that ask for the common controls 6, as Windows XP does it. */
+static int style_on(char *msst, int cb)
+{
+    static int r = -1; static char f[MAX_PATH]; char t[MAX_PATH], a[8]; HKEY k; DWORD n = sizeof a, m = sizeof t, ty;
+    if (r < 0) {
+        r = 0; f[0] = 0;
+        if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager", 0, KEY_READ, &k) == ERROR_SUCCESS) {
+            if (RegQueryValueExA(k, "ThemeActive", NULL, &ty, (BYTE *)a, &n) == ERROR_SUCCESS && a[0] == '1' && RegQueryValueExA(k, "DllName", NULL, &ty, (BYTE *)t, &m) == ERROR_SUCCESS && m && ExpandEnvironmentStringsA(t, f, MAX_PATH)) r = GetFileAttributesA(f) != 0xFFFFFFFFUL;
+            RegCloseKey(k);
+        }
+    }
+    if (msst) rex_strlcpy(msst, f, (size_t)cb);
+    return r;
+}
+/* The Explorer of Windows XP with its RESOURCES folder beside it, and no visual style ever chosen by this user: that one, as
+ * the set-up of Windows XP does it.  (ThemeActive = 0 is a choice: it stays.) */
+static void explorer_style(const char *exe)
+{
+    static const char *const w[4] = { "RESO*", "THEMES", "LUNA", "*.MSS*" }; char d[MAX_PATH], f[MAX_PATH]; HKEY k; DWORD n; int i; WIN32_FIND_DATAA fd; HANDLE h;
+    if (rex_stricmp(rex_basename(exe), "EXPLORER.EXE")) return;
+    rex_dirname(exe, d, MAX_PATH); if (!rex_stricmp(rex_basename(d), "_REX")) d[lstrlenA(d) - 5] = 0;
+    for (i = 0; i < 4; i++) {                                 /* (found, not named: on a drive with 8.3 names it is RESOUR~1 ... LUNA~1.MSS) */
+        rex_path_join(d, w[i], f, MAX_PATH); h = FindFirstFileA(f, &fd); if (h == INVALID_HANDLE_VALUE) return; FindClose(h);
+        rex_strlcpy(f, d, MAX_PATH); rex_path_join(f, fd.cFileName, d, MAX_PATH);
+    }
+    rex_strlcpy(f, d, MAX_PATH);
+    if (RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager", 0, "", 0, KEY_ALL_ACCESS, NULL, &k, &n) != ERROR_SUCCESS) return;
+    if (RegQueryValueExA(k, "ThemeActive", NULL, NULL, NULL, NULL) != ERROR_SUCCESS) {
+        RegSetValueExA(k, "DllName", 0, REG_SZ, (const BYTE *)f, (DWORD)lstrlenA(f) + 1); RegSetValueExA(k, "ColorName", 0, REG_SZ, (const BYTE *)"NormalColor", 12);
+        RegSetValueExA(k, "SizeName", 0, REG_SZ, (const BYTE *)"NormalSize", 11); RegSetValueExA(k, "ThemeActive", 0, REG_SZ, (const BYTE *)"1", 2); ldr_trace("REXLDR: visual style of this Explorer", f, 0, 0);
+    }
+    RegCloseKey(k);
+}
+static int style_for(const char *file)
+{
+    char x[MAX_PATH]; DWORD n; static char last[MAX_PATH]; static int lr;
+    if (!file) return 0;
+    if (rexpe_is_dll(file) == 1) { n = GetEnvironmentVariableA("REX_EXE", x, MAX_PATH); if (!n || n >= MAX_PATH) return 0; } else rex_strlcpy(x, file, MAX_PATH);
+    if (!rex_stricmp(last, x)) return lr;
+    rex_strlcpy(last, x, MAX_PATH); lr = 0;
+    explorer_style(x); if (!style_on(NULL, 0)) return 0;
+    if (file_names(x, 0)) { lr = 1; ldr_trace("REXLDR: visual style for", x, 0, 0); }
+    return lr;
+}
 static int rosrt_need(const char *file, const char *dir, const char *rdir, const char *rini, char (*set)[40])
 {
     int n = 0, i; char *im, *q, f[MAX_PATH];
@@ -1198,6 +1244,7 @@ static int rosrt_need(const char *file, const char *dir, const char *rdir, const
     for (q = im; q && *q; q += lstrlenA(q) + 1) if (!system_will_do(file, q, rini)) n = rosrt_add(set, n, rx_key(q, rini), rini);
     free(im);
     if (file && rexpe_is_dll(file) == 0) n = rosrt_local(file, dir, rini, set, n, 0);
+    if (style_for(file)) n = rosrt_add(set, n, "UXTHEME.DLL", rini);
     /* the CLR delay-loads COM and uses all of it (apartments, marshalling,
      * type libraries), more than REXSHIM's own OLE32 has */
     if (file && (!rex_stricmp(rex_basename(file), "MSCORWKS.DLL") || !rex_stricmp(rex_basename(file), "CLR.DLL"))) {
