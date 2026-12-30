@@ -92,16 +92,20 @@ static void same463(HANDLE from, HANDLE to)
     if (d) { SetTokenInformation(to, TokenDefaultDacl, d, sizeof *d); free463(d); }
     if (GetKernelObjectSecurity(from, DACL_SECURITY_INFORMATION, sd, sizeof sd, &n)) SetKernelObjectSecurity(to, DACL_SECURITY_INFORMATION, sd);
 }
-/* a token like t, held to a low level.  Made of the process's own one, with the groups for denying only and without the privileges t has
+int rexsh_gone60(HANDLE tok, LUID *out, int max);                        /* shimapi60.c: privileges taken away that the system left in it */
+/* a token like t, held to a low level (low), without the privileges that were taken from it.  Made of the process's own one, with the groups for denying only and without the privileges t has
  * lost: Windows starts a program only with a child of the caller's own token (a child of a child: error 1314) */
-static HANDLE make463(HANDLE t)
+static HANDLE make463(HANDLE t, int low)
 {
-    SID_AND_ATTRIBUTES a[8], *dn = NULL; LUID_AND_ATTRIBUTES *lp = NULL; DWORD i, k, n = 0, nd = 0, np = 0, e; HANDLE h = NULL, me = NULL, from = t; BOOL ok = FALSE; CRT463 f = crt463();
+    SID_AND_ATTRIBUTES own[8], *a = own, *dn = NULL; LUID gone[64]; int ng = rexsh_gone60(t, gone, 64), q; TOKEN_GROUPS *rg = NULL; LUID_AND_ATTRIBUTES *lp = NULL; DWORD i, k, n = 0, nd = 0, np = 0, e; HANDLE h = NULL, me = NULL, from = t; BOOL ok = FALSE; CRT463 f = crt463();
     TOKEN_GROUPS *g = (TOKEN_GROUPS *)info463(t, TokenGroups), *mg = NULL; TOKEN_PRIVILEGES *p = (TOKEN_PRIVILEGES *)info463(t, TokenPrivileges), *mp = NULL; TOKEN_STATISTICS s1, s2; DWORD c; TOKEN_USER *u1 = (TOKEN_USER *)info463(t, TokenUser), *u2;
     if (!f || !g || !p || !u1) { e = f ? GetLastError() : ERROR_CALL_NOT_IMPLEMENTED; goto out; }
-    memset(a, 0, sizeof a);
+    memset(own, 0, sizeof own); if (ng > 64) { e = ERROR_NOT_SUPPORTED; goto out; }
+    if (!low || held463(t)) { rg = (TOKEN_GROUPS *)info463(t, 11); if (rg) { a = rg->Groups; n = rg->GroupCount; for (i = 0; i < n; i++) a[i].Attributes = 0; } }       /* its own restricting SIDs, if it has any */
+    else {
     a[n++].Sid = (PSID)&S_USERS; a[n++].Sid = (PSID)&S_ALL; a[n++].Sid = (PSID)&S_RC; a[n++].Sid = (PSID)&S_INTER; a[n++].Sid = (PSID)&S_AUTH; a[n++].Sid = (PSID)&S_LOW;
     for (i = 0; i < g->GroupCount; i++) if (logon463(g->Groups[i].Sid)) { a[n++].Sid = g->Groups[i].Sid; break; }
+    }
     if (OpenProcessToken(GetCurrentProcess(), TOKEN_DUPLICATE | TOKEN_ASSIGN_PRIMARY | TOKEN_QUERY | TOKEN_IMPERSONATE | TOKEN_ADJUST_DEFAULT | READ_CONTROL | WRITE_DAC, &me) &&
         GetTokenInformation(t, TokenStatistics, &s1, sizeof s1, &c) && GetTokenInformation(me, TokenStatistics, &s2, sizeof s2, &c) && !memcmp(&s1.AuthenticationId, &s2.AuthenticationId, sizeof(LUID)) &&
         (mg = (TOKEN_GROUPS *)info463(me, TokenGroups)) != NULL && (mp = (TOKEN_PRIVILEGES *)info463(me, TokenPrivileges)) != NULL) {
@@ -109,24 +113,25 @@ static HANDLE make463(HANDLE t)
         if (!dn || !lp) { e = ERROR_NOT_ENOUGH_MEMORY; goto out; }
         for (i = 0; i < mg->GroupCount; i++) { for (k = 0; k < g->GroupCount; k++) if (EqualSid(g->Groups[k].Sid, mg->Groups[i].Sid)) break; if ((k == g->GroupCount || (g->Groups[k].Attributes & 0x10 /* for denying only */)) && !(mg->Groups[i].Attributes & 0x10)) dn[nd++].Sid = mg->Groups[i].Sid; }
         if ((u2 = u1)->User.Attributes & 0x10) dn[nd++].Sid = u2->User.Sid;
-        for (i = 0; i < mp->PrivilegeCount; i++) { for (k = 0; k < p->PrivilegeCount; k++) if (!memcmp(&p->Privileges[k].Luid, &mp->Privileges[i].Luid, sizeof(LUID))) break; if (k == p->PrivilegeCount) lp[np++].Luid = mp->Privileges[i].Luid; }
+        for (i = 0; i < mp->PrivilegeCount; i++) { for (k = 0; k < p->PrivilegeCount; k++) if (!memcmp(&p->Privileges[k].Luid, &mp->Privileges[i].Luid, sizeof(LUID))) break; for (q = 0; q < ng; q++) if (!memcmp(&gone[q], &mp->Privileges[i].Luid, sizeof(LUID))) k = p->PrivilegeCount; if (k == p->PrivilegeCount) lp[np++].Luid = mp->Privileges[i].Luid; }
         from = me;
     }
-    ok = f(from, 0, nd, nd ? dn : NULL, np, np ? lp : NULL, n, a, &h); e = GetLastError();
-    if (ok && !held463(h)) { (CloseHandle)(h); h = NULL; e = ERROR_ACCESS_DENIED; }      /* (what was asked for is looked at, not believed) */
+    ok = f(from, 0, nd, nd ? dn : NULL, np, np ? lp : NULL, n, n ? a : NULL, &h); e = GetLastError();
+    if (ok && ((low && !held463(h)) || (from == t && ng))) { (CloseHandle)(h); h = NULL; e = ERROR_ACCESS_DENIED; }      /* (what was asked for is looked at, not believed) */
     if (h) same463(t, h);
 out:
-    if (me) (CloseHandle)(me); free463(g); free463(mg); free463(p); free463(mp); free463(u1); free463(dn); free463(lp);
+    if (me) (CloseHandle)(me); free463(g); free463(mg); free463(p); free463(mp); free463(u1); free463(rg); free463(dn); free463(lp);
     SetLastError(h ? 0 : e); return h;
 }
 /* the token to use in the place of t: *mine is to be closed */
 HANDLE rexsh_low_use(HANDLE t, HANDLE *mine)
 {
     T463 *x; HANDLE h = NULL; DWORD e = GetLastError();
-    *mine = NULL; if (!t || !on463() || !g_i463) return t;
+    *mine = NULL; if (!t || !on463() || (!g_i463 && !rexsh_gone60(t, NULL, 0))) return t;
     rexl_cs_once(&g_i463, &g_cs463); EnterCriticalSection(&g_cs463);
     x = find463(t, 0);
-    if (x && x->sub) { DuplicateHandle(GetCurrentProcess(), x->sub, GetCurrentProcess(), &h, 0, FALSE, DUPLICATE_SAME_ACCESS); if (h) same463(t, h); rexsh_trace("token: its place takes the one that is held", "", (DWORD)(ULONG_PTR)t, (DWORD)(ULONG_PTR)h); if (!h) { LeaveCriticalSection(&g_cs463); *mine = INVALID_HANDLE_VALUE; return NULL; } }
+    if (x && x->sub) { if (rexsh_gone60(t, NULL, 0)) h = make463(t, 1); else DuplicateHandle(GetCurrentProcess(), x->sub, GetCurrentProcess(), &h, 0, FALSE, DUPLICATE_SAME_ACCESS); if (h) same463(t, h); rexsh_trace("token: its place takes the one that is held", "", (DWORD)(ULONG_PTR)t, (DWORD)(ULONG_PTR)h); if (!h) { LeaveCriticalSection(&g_cs463); *mine = INVALID_HANDLE_VALUE; return NULL; } }
+    else if (rexsh_gone60(t, NULL, 0)) { h = make463(t, 0); rexsh_trace("token: in its place one without the privileges taken away", "", (DWORD)(ULONG_PTR)t, (DWORD)(ULONG_PTR)h); if (!h) { LeaveCriticalSection(&g_cs463); *mine = INVALID_HANDLE_VALUE; return NULL; } }
     LeaveCriticalSection(&g_cs463); SetLastError(e);
     if (!h) return t;
     *mine = h; return h;
@@ -154,7 +159,7 @@ REXAPI BOOL WINAPI rex_SetTokenInformation(HANDLE t, TOKEN_INFORMATION_CLASS cls
     h1 = held463(t);
     if (!h1) {
         if (own463(t)) { rexsh_trace("token: the program's own one cannot be held to a low level", "", want, 0); SetLastError(ERROR_INVALID_PARAMETER); return FALSE; }
-        h = make463(t);
+        h = make463(t, 1);
         if (!h) { DWORD e = GetLastError(); rexsh_trace("token: no low one can be made", "", want, e); SetLastError(e ? e : ERROR_ACCESS_DENIED); return FALSE; }
     }
     rexl_cs_once(&g_i463, &g_cs463); EnterCriticalSection(&g_cs463);

@@ -625,6 +625,8 @@ static int rexh_img(const char *fn)
 static int rexh_jobs(const char *fn)
 {
     DWORD v = GetVersion();
+    /* 2000 has jobs, but none that ends with its last handle (rexjob.h) */
+    if (LOWORD(v) == 5 && !(v & 0x80000000UL)) return !rexl_ncmp(fn, "SetInformationJobObject") || !rexl_ncmp(fn, "QueryInformationJobObject");
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) != 4 || rexl_ncmp(fn, "CloseHandle")) return 0;
     return GetProcAddress(GetModuleHandleA("KERNEL32.DLL"), "CreateJobObjectW") == NULL;
 }
@@ -672,7 +674,7 @@ static int rexh_token(const char *fn)
 {
     DWORD v = GetVersion();
     /* what a program that takes the system for Windows Vista or later asks of a token: elevated? (shimapi60.c) */
-    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && !rexl_ncmp(fn, "GetTokenInformation")) return 1;
+    if (!(v & 0x80000000UL) && LOBYTE(LOWORD(v)) < 6 && (!rexl_ncmp(fn, "GetTokenInformation") || !rexl_ncmp(fn, "AdjustTokenPrivileges"))) return 1;     /* (privileges taken away for good) */
     /* known accounts that came with Vista to 8 (integrity labels, "all packages"): shimapi4.c asks Windows first */
     if (!(v & 0x80000000UL) && (LOBYTE(LOWORD(v)) < 6 || (LOBYTE(LOWORD(v)) == 6 && HIBYTE(LOWORD(v)) < 2)) && !rexl_ncmp(fn, "CreateWellKnownSid")) return 1;
     if ((v & 0x80000000UL) || LOBYTE(LOWORD(v)) >= 5) return 0;

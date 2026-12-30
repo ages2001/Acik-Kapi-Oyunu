@@ -10,6 +10,8 @@
 #include "r64.h"
 #include "../common/rexuilim.h"
 #include "../common/rexpid.h"
+#define RJB_OWNER
+#include "../common/rexjob.h"
 #define LE(e) lasterr(e)
 static void *adv(const char *n) { static HMODULE h; if (!h) h = LoadLibraryA("ADVAPI32.DLL"); return h ? own_proc(h, n) : 0; }
 static void no(CPU *c, const char *n) { trace("%s: not there on this Windows", n); LE(ERROR_CALL_NOT_IMPLEMENTED); RET(0); }
@@ -53,10 +55,16 @@ SYS(SetTokenInformation)
 }
 
 /* ---- jobs ---- */
-/* Windows 2000 does not know "end the processes with the last handle of the job" (XP).  Two things do the same there: the program that has the job ends
- * its processes when it closes the handle; and a program started into such a job ends with the one that started it (r64shr.c). */
+/* Windows 2000 does not know "end the processes with the last handle of the job" (XP).  A helper of ours sees to it (src/common/rexjob.h: REXLDR /JOBEND).  Without REXLDR two things do nearly the same: the program that has the job ends its processes when it closes the handle; and
+ * a program started into such a job ends with the one that started it (r64shr.c). */
 #define KILL 0x2000
 static struct { HANDLE h; } kills[64]; static int nkills;
+static BOOL guard(HANDLE h)
+{
+    char p[MAX_PATH + 16]; BOOL r; fmt(p, MAX_PATH, "%sREXLDR.EXE", r64_rex); if (GetFileAttributesA(p) == 0xffffffffu) return 0;
+    EnterCriticalSection(&r64_cs); r = rjb_guard(h, p, NULL); LeaveCriticalSection(&r64_cs); return r;
+}
+static int guarded(HANDLE h) { int r; EnterCriticalSection(&r64_cs); r = rjb_find(h) >= 0; LeaveCriticalSection(&r64_cs); return r; }
 int job_kills(HANDLE h) { int i; for (i = 0; i < nkills; i++) if (kills[i].h == h) return 1; return 0; }
 /* limits on the user interface that the kernel does not get (rexuilim.h): kept with the job's handle, given to every x64 program that is put into it */
 static struct { HANDLE h; u32 f; } uis[64]; static int nuis;
@@ -88,7 +96,8 @@ SYS(SetInformationJobObject)
         /* without jobs in the kernel nobody counts time, memory or more than one process: only "one process", "end with the job" and what allows something */
         if (nojobs() && ((*(u32*)(p + 16) & ~0x3C08u) || ((*(u32*)(p + 16) & 8) && *(u32*)(p + 40) > 1))) { trace("job limits %x: this Windows has no jobs, not enforced here, refused", *(u32*)(p + 16)); LE(ERROR_NOT_SUPPORTED); RET(0); return; } lim32(p, b); if (cl == 9) { u64 *q = (u64*)(p + 112); xcpy(b + 48, p + 64, 48); *(u32*)(b + 96) = cut(q[0]); *(u32*)(b + 100) = cut(q[1]); *(u32*)(b + 104) = cut(q[2]); *(u32*)(b + 108) = cut(q[3]); }
         r = f(h, cl, b, cl == 2 ? 48 : 112); kill = (*(u32*)(b + 16) & KILL) != 0;
-        if (!r && kill && GetLastError() == ERROR_INVALID_PARAMETER && LOWORD(r64_ver()) == 5) { *(u32*)(b + 16) &= ~KILL; if ((r = f(h, cl, b, cl == 2 ? 48 : 112)) != 0 && !job_kills(h)) { int i; EnterCriticalSection(&r64_cs); for (i = 0; i < nkills && kills[i].h; i++) ; if (i < 64) { kills[i].h = h; if (i == nkills) nkills++; } else r = 0; LeaveCriticalSection(&r64_cs); if (!r) SetLastError(ERROR_NOT_ENOUGH_MEMORY); trace("a job that ends with its last handle: by REX64"); } }
+        if (!r && kill && GetLastError() == ERROR_INVALID_PARAMETER && LOWORD(r64_ver()) == 5) { *(u32*)(b + 16) &= ~KILL; if ((r = f(h, cl, b, cl == 2 ? 48 : 112)) != 0 && !job_kills(h) && !guard(h)) { int i; EnterCriticalSection(&r64_cs); for (i = 0; i < nkills && kills[i].h; i++) ; if (i < 64) { kills[i].h = h; if (i == nkills) nkills++; } else r = 0; LeaveCriticalSection(&r64_cs); if (!r) SetLastError(ERROR_NOT_ENOUGH_MEMORY); trace("a job that ends with its last handle: by REX64"); } }
+        else if (r && !kill && LOWORD(r64_ver()) == 5) { int i; EnterCriticalSection(&r64_cs); rjb_free(h); for (i = 0; i < nkills; i++) if (kills[i].h == h) kills[i].h = 0; LeaveCriticalSection(&r64_cs); }      /* asked for no longer */
         break;
     case 4: if (n == 4 && *(u32*)p && (r64_ver() >> 31)) { trace("limits %x on the user interface: Windows 9x has nothing to enforce them with, refused", *(u32*)p); LE(ERROR_NOT_SUPPORTED); RET(0); return; } if (n == 4 && *(u32*)p && (nojobs() ? !(*(u32*)p & ~0xffu) : uil_ours(*(u32*)p)) && !(r64_ver() >> 31)) { u32 zero = 0; r = f(h, cl, &zero, 4) && job_setui(h, *(u32*)p); } else { r = f(h, cl, p, n); if (r) job_setui(h, 0); } break;     /* the user interface: flags */
     case 6: r = f(h, cl, p, n); break;                          /* what happens at the end of its time */
@@ -103,7 +112,7 @@ SYS(QueryInformationJobObject)
     if (!f) { no(c, "QueryInformationJobObject"); return; } if (!p) { LE(ERROR_NOACCESS); RET(0); return; }
     switch (cl) {
     case 1: case 4: case 6: case 8: r = f(h, cl, p, n, &k); z = k; if (!r && cl == 4 && !h && n >= 4 && (r64_ui & UIL_INJOB)) { r = 1; z = 4; *(u32*)p = 0; } if (r && cl == 4) *(u32*)p |= h ? job_ui(h) : r64_ui & 0xff; break;       /* times and numbers */
-    case 2: case 9: z = cl == 2 ? 64 : 144; if (n < z) { LE(ERROR_BAD_LENGTH); RET(0); return; } r = f(h, cl, b, cl == 2 ? 48 : 112, &k); if (!r) break; lim64(b, p); if (job_kills(h)) *(u32*)(p + 16) |= KILL;
+    case 2: case 9: z = cl == 2 ? 64 : 144; if (n < z) { LE(ERROR_BAD_LENGTH); RET(0); return; } r = f(h, cl, b, cl == 2 ? 48 : 112, &k); if (!r) break; lim64(b, p); if (job_kills(h) || guarded(h)) *(u32*)(p + 16) |= KILL;
         if (cl == 9) { xcpy(p + 64, b + 48, 48); for (i = 0; i < 4; i++) *(u64*)(p + 112 + 8 * i) = *(u32*)(b + 96 + 4 * i); } break;
     case 3: { u32 m = n < 16 ? 0 : (n - 8) / 8, *t; DWORD e; if (!m || m > 65536 || !(t = xalloc(8 + 4 * m))) { LE(ERROR_BAD_LENGTH); RET(0); return; } r = f(h, cl, t, 8 + 4 * m, &k); e = GetLastError();
         if (r || e == ERROR_MORE_DATA) { *(u32*)p = t[0]; *(u32*)(p + 4) = t[1]; for (i = 0; i < t[1] && i < m; i++) *(u64*)(p + 8 + 8 * i) = t[2 + i]; z = 8 + 8 * t[1]; } xfree(t); SetLastError(e); break; }
