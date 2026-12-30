@@ -107,3 +107,13 @@ int rexsh_user_typelib(const GUID *id, WORD maj, WORD mnr, LCID lc, WCHAR *path,
     }
     RegCloseKey(h); return 0;
 }
+/* The OLEAUT32 RetroExtender brings for Windows that has none (NT 3.1) makes libraries with CreateTypeLib2 only, its CreateTypeLib fails.
+ * ICreateTypeLib2 begins with ICreateTypeLib */
+REXAPI HRESULT WINAPI rex_CreateTypeLib(int sys, const WCHAR *file, void **out)
+{
+    typedef HRESULT (WINAPI *P)(int, const WCHAR *, void **); P a = (P)rexl_proc("OLEAUT32.DLL", "CreateTypeLib"), b = (P)rexl_proc("OLEAUT32.DLL", "CreateTypeLib2"); HRESULT hr;
+    if (!a) a = (P)rexl_proc("RXOLEAUT.DLL", "CreateTypeLib"); if (!b) b = (P)rexl_proc("RXOLEAUT.DLL", "CreateTypeLib2");
+    if (!out) return (HRESULT)0x80070057L;
+    *out = NULL; hr = a ? a(sys, file, out) : (HRESULT)0x80004005L;
+    return hr == (HRESULT)0x80004005L && b ? b(sys, file, out) : hr;
+}
