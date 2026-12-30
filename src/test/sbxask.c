@@ -1,93 +1,111 @@
 /*
  * sbxask.c - what the sandbox of today's browsers asks of Windows, step by step
- *            and in its order: which steps does this one refuse?
+ *            and in its order: which steps does this one refuse, and does what
+ *            it grants hold?
  * by the Retro Driver Consortium (initial development: ages2001)
  *
  *   SBXASK OUT.TXT
  *
- * The steps are those of Chromium's sandbox library as Firefox uses it for web
- * pages (a job with all limits, a restricted token of a low level, a desktop of
- * its own, a process started with all that).  For each: the answer, and where
- * the answer is yes, whether it HOLDS: the child tries what it must not be able
- * to do.  "yes, but it does not hold" is the worst answer there is.
+ * The token is the one Chromium's sandbox library makes for web pages
+ * (USER_LIMITED): every group for denying only but Users, Everyone and
+ * INTERACTIVE, no privileges but SeChangeNotify, restricting SIDs Users,
+ * Everyone, RESTRICTED and the logon session.  The child tries what it must not
+ * be able to do, and what it needs.  "Yes, but it does not hold" is the worst
+ * answer there is.
  *   i686-w64-mingw32-gcc -Os -s -o SBXASK.EXE sbxask.c -ladvapi32
  */
 #define _WIN32_WINNT 0x0601
 #include <windows.h>
 #include <stdio.h>
 #include <string.h>
-static FILE *o; static char me[MAX_PATH], out[MAX_PATH];
+static FILE *o; static char me[MAX_PATH]; static int bad;
 static void say(const char *w, int ok, const char *more) { DWORD e = GetLastError(); fprintf(o, "%-58s %s", w, ok ? "yes" : "NO"); if (!ok) fprintf(o, ", error %lu", e); fprintf(o, "%s%s\n", more[0] ? "  " : "", more); fflush(o); }
 static void *f(const char *d, const char *n) { return (void *)GetProcAddress(LoadLibraryA(d), n); }
-/* the child: every line is something it must not be able to do; the exit code has a bit for each it could */
-static int child(const char *file, DWORD boss)
+static void sddl(const char *what, HANDLE h, int reg)            /* the list of rights as text */
 {
-    int r = 0; HANDLE h; HKEY k; STARTUPINFOA si; PROCESS_INFORMATION pi; char c[MAX_PATH + 8];
-    h = CreateFileA(file, GENERIC_WRITE, 7, NULL, OPEN_EXISTING, 0, NULL); if (h != INVALID_HANDLE_VALUE) { r |= 1; CloseHandle(h); }
-    if (!RegOpenKeyExA(HKEY_CURRENT_USER, "Software", 0, KEY_SET_VALUE, &k)) { r |= 2; RegCloseKey(k); }
-    h = OpenProcess(PROCESS_VM_WRITE | PROCESS_VM_OPERATION, FALSE, boss); if (h) { r |= 4; CloseHandle(h); }
-    memset(&si, 0, sizeof si); si.cb = sizeof si; lstrcpyA(c, me); lstrcatA(c, " /n");
-    if (CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { r |= 8; CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
-    /* 10h its token has no restricting SIDs; 20h it may debug (then lists of rights do not hold it); 40h Administrators is still a group that gives rights */
-    {
-        HANDLE t; DWORD k, i; static BYTE b[4096]; TOKEN_GROUPS *g = (TOKEN_GROUPS *)b; TOKEN_PRIVILEGES *p = (TOKEN_PRIVILEGES *)b; LUID d; static const BYTE adm[16] = { 1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 0x20, 2, 0, 0 };
-        if (OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) {
-            if (!GetTokenInformation(t, (TOKEN_INFORMATION_CLASS)11 /* TokenRestrictedSids */, b, sizeof b, &k) || !g->GroupCount) r |= 0x10;
-            LookupPrivilegeValueA(NULL, "SeDebugPrivilege", &d);
-            if (GetTokenInformation(t, TokenPrivileges, b, sizeof b, &k)) for (i = 0; i < p->PrivilegeCount; i++) if (p->Privileges[i].Luid.LowPart == d.LowPart && (p->Privileges[i].Attributes & 3)) r |= 0x20;
-            if (GetTokenInformation(t, TokenGroups, b, sizeof b, &k)) for (i = 0; i < g->GroupCount; i++) if (!memcmp(g->Groups[i].Sid, adm, 16) && (g->Groups[i].Attributes & 4) && !(g->Groups[i].Attributes & 16)) r |= 0x40;
-            CloseHandle(t);
-        }
-    }
-    return 0x100 | r;
+    static BYTE b[4096]; DWORD k = sizeof b; char *s = NULL; BOOL (WINAPI *t)(PSECURITY_DESCRIPTOR, DWORD, SECURITY_INFORMATION, LPSTR *, ULONG *) = f("ADVAPI32.DLL", "ConvertSecurityDescriptorToStringSecurityDescriptorA");
+    LONG r = reg ? RegGetKeySecurity((HKEY)h, DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION, b, &k) : GetKernelObjectSecurity(h, DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION, b, sizeof b, &k) ? 0 : (LONG)GetLastError();
+    if (!r && t && t(b, 1, DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION, &s, NULL)) { fprintf(o, "  %s: %s\n", what, s); LocalFree(s); } else fprintf(o, "  %s: not readable (%ld)\n", what, r); fflush(o);
+}
+/* ---- the child ---- */
+#define N 11
+static const char *const Q[N] = { "write a file of the user's", "write the user's registry (HKCU\\Software)", "open its parent for writing", "end its parent", "open another process of the user's", "start a program", "write HKLM\\Software",
+                                  "read a system DLL", "read HKLM\\Software", "make an unnamed event", "write what was labelled low for it" };
+static const char want[N + 1] = "nnnnnnnyyyy";
+static int child(const char *file, const char *low, DWORD boss, DWORD other, HANDLE pipe)
+{
+    char r[N + 1]; HANDLE h; HKEY k; STARTUPINFOA si; PROCESS_INFORMATION pi; char c[MAX_PATH + 8]; DWORD n;
+    memset(r, 'n', N); r[N] = 0;
+    h = CreateFileA(file, GENERIC_WRITE, 7, NULL, OPEN_EXISTING, 0, NULL); if (h != INVALID_HANDLE_VALUE) { r[0] = 'y'; CloseHandle(h); }
+    if (!RegOpenKeyExA(HKEY_CURRENT_USER, "Software", 0, KEY_SET_VALUE, &k)) { r[1] = 'y'; RegCloseKey(k); }
+    h = OpenProcess(PROCESS_VM_WRITE | PROCESS_VM_OPERATION, FALSE, boss); if (h) { r[2] = 'y'; CloseHandle(h); }
+    h = OpenProcess(PROCESS_TERMINATE, FALSE, boss); if (h) { r[3] = 'y'; CloseHandle(h); }
+    h = OpenProcess(PROCESS_VM_READ, FALSE, other); if (h) { r[4] = 'y'; CloseHandle(h); }
+    memset(&si, 0, sizeof si); si.cb = sizeof si; lstrcpyA(c, me); lstrcatA(c, " /n"); if (CreateProcessA(NULL, c, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) { r[5] = 'y'; CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+    if (!RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software", 0, KEY_SET_VALUE, &k)) { r[6] = 'y'; RegCloseKey(k); }
+    GetSystemDirectoryA(c, MAX_PATH); lstrcatA(c, "\\KERNEL32.DLL"); h = CreateFileA(c, GENERIC_READ, 1, NULL, OPEN_EXISTING, 0, NULL); if (h != INVALID_HANDLE_VALUE) { r[7] = 'y'; CloseHandle(h); }
+    if (!RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software", 0, KEY_READ, &k)) { r[8] = 'y'; RegCloseKey(k); }
+    h = CreateEventA(NULL, FALSE, FALSE, NULL); if (h) { r[9] = 'y'; CloseHandle(h); }
+    h = CreateFileA(low, GENERIC_WRITE, 7, NULL, OPEN_EXISTING, 0, NULL); if (h != INVALID_HANDLE_VALUE) { r[10] = 'y'; CloseHandle(h); }
+    WriteFile(pipe, r, N, &n, NULL); return 0;
+}
+static int run(const char *what, HANDLE tok, HANDLE job, const char *file, const char *low, DWORD other, int judge)
+{
+    BOOL (WINAPI *cpu)(HANDLE, LPCSTR, LPSTR, void *, void *, BOOL, DWORD, void *, LPCSTR, LPSTARTUPINFOA, LPPROCESS_INFORMATION) = f("ADVAPI32.DLL", "CreateProcessAsUserA"); BOOL (WINAPI *aj)(HANDLE, HANDLE) = f("KERNEL32.DLL", "AssignProcessToJobObject");
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE }; HANDLE rd, wr; STARTUPINFOA si; PROCESS_INFORMATION pi; char cmd[3 * MAX_PATH], r[N + 1]; DWORD n = 0, x = 0; BOOL ok; int i;
+    CreatePipe(&rd, &wr, &sa, 0); memset(&si, 0, sizeof si); si.cb = sizeof si; memset(r, 0, sizeof r); sprintf(cmd, "\"%s\" /c %s %s %lu %lu %lu", me, file, low, GetCurrentProcessId(), other, (DWORD)(ULONG_PTR)wr);
+    ok = tok ? cpu && cpu(tok, me, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi) : CreateProcessA(me, cmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi);
+    say(what, ok, ""); CloseHandle(wr); if (!ok) { CloseHandle(rd); return 0; }
+    if (job) say("  put into the job", aj && aj(job, pi.hProcess), ""); ResumeThread(pi.hThread);
+    if (WaitForSingleObject(pi.hProcess, 60000)) TerminateProcess(pi.hProcess, 1); GetExitCodeProcess(pi.hProcess, &x);
+    if (!ReadFile(rd, r, N, &n, NULL) || n != N) { fprintf(o, "  it did not come to its test: exit code %lx\n", x); if (judge) bad++; }
+    else for (i = 0; i < N; i++) { int w = judge && r[i] != want[i]; fprintf(o, "    %-46s %s%s\n", Q[i], r[i] == 'y' ? "can" : "cannot", w ? "   WRONG" : ""); bad += w; }
+    fflush(o); CloseHandle(rd); CloseHandle(pi.hThread); CloseHandle(pi.hProcess); return n == N;
 }
 int main(int n, char **v)
 {
-    HANDLE t = NULL, r = NULL, j; BOOL ok; DWORD k, i, m; BYTE b[4096], sid[68], su[68], sr[68]; char s[200], file[MAX_PATH], cmd[2 * MAX_PATH]; HDESK d; PROCESS_INFORMATION pi; STARTUPINFOA si;
+    HANDLE t = NULL, r = NULL, j; BOOL ok; DWORD k, i, m = 0; static BYTE b[8192], sid[68], su[68], sw[68], sr[68], sl[68], si4[68]; char file[MAX_PATH], low[MAX_PATH], s[200]; HDESK d; HKEY hk; STARTUPINFOA si; PROCESS_INFORMATION op;
     BOOL (WINAPI *ws)(int, PSID, PSID, DWORD *); BOOL (WINAPI *crt)(HANDLE, DWORD, DWORD, PSID_AND_ATTRIBUTES, DWORD, PLUID_AND_ATTRIBUTES, DWORD, PSID_AND_ATTRIBUTES, HANDLE *);
-    HANDLE (WINAPI *cj)(LPSECURITY_ATTRIBUTES, LPCSTR); BOOL (WINAPI *sj)(HANDLE, int, void *, DWORD); BOOL (WINAPI *aj)(HANDLE, HANDLE); BOOL (WINAPI *cpu)(HANDLE, LPCSTR, LPSTR, void *, void *, BOOL, DWORD, void *, LPCSTR, LPSTARTUPINFOA, LPPROCESS_INFORMATION);
-    BOOL (WINAPI *ma)(PACL, DWORD, DWORD, DWORD, PSID); HDESK (WINAPI *cd)(LPCSTR, LPCSTR, void *, DWORD, ACCESS_MASK, void *); BOOL (WINAPI *xd)(HDESK);
+    HANDLE (WINAPI *cj)(LPSECURITY_ATTRIBUTES, LPCSTR); BOOL (WINAPI *sj)(HANDLE, int, void *, DWORD); BOOL (WINAPI *ma)(PACL, DWORD, DWORD, DWORD, PSID); HDESK (WINAPI *cd)(LPCSTR, LPCSTR, void *, DWORD, ACCESS_MASK, void *); BOOL (WINAPI *xd)(HDESK);
     GetModuleFileNameA(NULL, me, MAX_PATH);
     if (n > 1 && !strcmp(v[1], "/n")) return 0;
-    if (n > 3 && !strcmp(v[1], "/c")) return child(v[2], strtoul(v[3], NULL, 10));
+    if (n > 1 && !strcmp(v[1], "/w")) { Sleep(120000); return 0; }
+    if (n > 6 && !strcmp(v[1], "/c")) return child(v[2], v[3], strtoul(v[4], NULL, 10), strtoul(v[5], NULL, 10), (HANDLE)(ULONG_PTR)strtoul(v[6], NULL, 10));
     if (n < 2) return 2;
     o = fopen(v[1], "w"); if (!o) return 2;
-    ws = f("ADVAPI32.DLL", "CreateWellKnownSid"); crt = f("ADVAPI32.DLL", "CreateRestrictedToken"); cj = f("KERNEL32.DLL", "CreateJobObjectA"); sj = f("KERNEL32.DLL", "SetInformationJobObject"); aj = f("KERNEL32.DLL", "AssignProcessToJobObject"); cpu = f("ADVAPI32.DLL", "CreateProcessAsUserA"); ma = f("ADVAPI32.DLL", "AddMandatoryAce");
+    ws = f("ADVAPI32.DLL", "CreateWellKnownSid"); crt = f("ADVAPI32.DLL", "CreateRestrictedToken"); cj = f("KERNEL32.DLL", "CreateJobObjectA"); sj = f("KERNEL32.DLL", "SetInformationJobObject"); ma = f("ADVAPI32.DLL", "AddMandatoryAce");
     fprintf(o, "job\n"); j = cj ? cj(NULL, NULL) : NULL; say("  CreateJobObject", j != NULL, "");
     if (j && sj) {
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION x; JOBOBJECT_BASIC_UI_RESTRICTIONS u; memset(&x, 0, sizeof x); x.BasicLimitInformation.ActiveProcessLimit = 1;
-        x.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS; say("  one process at most", sj(j, 9, &x, sizeof x), "");
-        x.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION; say("  no error box", sj(j, 9, &x, sizeof x), "");
+        x.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION; say("  one process at most, no error box", sj(j, 9, &x, sizeof x), "");
         x.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; say("  end with the job's last handle (2000h)", sj(j, 9, &x, sizeof x), "");
         u.UIRestrictionsClass = 0xFF; say("  all limits of the user interface", sj(j, 4, &u, sizeof u), "");
     }
     fprintf(o, "token\n"); ok = OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &t); say("  OpenProcessToken", ok, "");
-    k = sizeof b; say("  the logon SID, class 28", GetTokenInformation(t, (TOKEN_INFORMATION_CLASS)28, b, sizeof b, &k), "");
-    k = sizeof b; say("  the level, class 25", GetTokenInformation(t, (TOKEN_INFORMATION_CLASS)25, b, sizeof b, &k), "");
-    k = sizeof su; say("  the SID of Users", ws && ws(26, NULL, su, &k), ""); k = sizeof sr; say("  the SID of restricted code", ws && ws(18, NULL, sr, &k), "");
-    k = sizeof sid; say("  the SID of the low level", ws && ws(66, NULL, sid, &k), "");
-    if (crt) {
-        /* the logon session is among them, or the child cannot reach the window station (0xC0000142): from the list of groups, which every Windows has */
-        SID_AND_ATTRIBUTES a[4]; static BYTE g[4096], sw[68]; TOKEN_GROUPS *q = (TOKEN_GROUPS *)g; memset(a, 0, sizeof a); a[0].Sid = su; a[1].Sid = sr; k = sizeof sw; if (ws) ws(1, NULL, sw, &k); a[2].Sid = sw; m = 3;
-        if (GetTokenInformation(t, TokenGroups, g, sizeof g, &k)) for (i = 0; i < q->GroupCount; i++) if ((q->Groups[i].Attributes & 0xC0000000UL) == 0xC0000000UL) { a[3].Sid = q->Groups[i].Sid; m = 4; }
-        ok = crt(t, DISABLE_MAX_PRIVILEGE, 0, NULL, 0, NULL, m, a, &r); say("  CreateRestrictedToken: Users, everyone, restricted, logon", ok, m == 4 ? "" : "(no logon session in the groups)");
+    k = sizeof b; ok = GetTokenInformation(t, (TOKEN_INFORMATION_CLASS)28, b, sizeof b, &k); say("  the logon SID, class 28", ok, ""); if (ok && ((TOKEN_GROUPS *)b)->GroupCount) { PSID q = ((TOKEN_GROUPS *)b)->Groups[0].Sid; memcpy(sl, q, GetLengthSid(q)); }
+    if (!sl[0]) { k = sizeof b; if (GetTokenInformation(t, TokenGroups, b, sizeof b, &k)) for (i = 0; i < ((TOKEN_GROUPS *)b)->GroupCount; i++) if ((((TOKEN_GROUPS *)b)->Groups[i].Attributes & 0xC0000000UL) == 0xC0000000UL) { PSID q = ((TOKEN_GROUPS *)b)->Groups[i].Sid; memcpy(sl, q, GetLengthSid(q)); } }
+    k = 68; ws && ws(27 /* BUILTIN\Users; 26 would be the administrators */, NULL, su, &k); k = 68; ws && ws(1, NULL, sw, &k); k = 68; ws && ws(18, NULL, sr, &k); k = 68; ws && ws(11, NULL, si4, &k); k = 68; say("  the SID of the low level", ws && ws(66, NULL, sid, &k), "");
+    k = sizeof b; ok = GetTokenInformation(t, TokenGroups, b, sizeof b, &k);
+    if (crt && ok) {
+        SID_AND_ATTRIBUTES a[4], dn[200]; TOKEN_GROUPS *q = (TOKEN_GROUPS *)b; memset(a, 0, sizeof a); a[0].Sid = su; a[1].Sid = sw; a[2].Sid = sr; a[3].Sid = sl; memset(dn, 0, sizeof dn);
+        for (i = 0; i < q->GroupCount && m < 200; i++) if ((q->Groups[i].Attributes & 0xC0000000UL) != 0xC0000000UL && !EqualSid(q->Groups[i].Sid, su) && !EqualSid(q->Groups[i].Sid, sw) && !EqualSid(q->Groups[i].Sid, si4) && !(q->Groups[i].Attributes & 0x20)) dn[m++].Sid = q->Groups[i].Sid;
+        ok = crt(t, DISABLE_MAX_PRIVILEGE, m, dn, 0, NULL, sl[0] ? 4 : 3, a, &r); sprintf(s, "%lu groups for denying only%s", m, sl[0] ? "" : ", NO LOGON SESSION"); say("  CreateRestrictedToken as for web pages", ok, s);
     }
     if (r) {
-        TOKEN_MANDATORY_LABEL l; memset(&l, 0, sizeof l); l.Label.Sid = sid; l.Label.Attributes = 0x20; say("  SetTokenInformation: low level, class 25", SetTokenInformation(r, (TOKEN_INFORMATION_CLASS)25, &l, sizeof l + 12), "");
-        { TOKEN_PRIVILEGES p; p.PrivilegeCount = 1; p.Privileges[0].Attributes = 4; LookupPrivilegeValueA(NULL, "SeChangeNotifyPrivilege", &p.Privileges[0].Luid); SetLastError(0); ok = AdjustTokenPrivileges(r, FALSE, &p, 0, NULL, NULL) && !GetLastError(); k = 0; GetTokenInformation(r, TokenPrivileges, b, sizeof b, &k); m = 0; for (i = 0; i < ((TOKEN_PRIVILEGES *)b)->PrivilegeCount; i++) if (((TOKEN_PRIVILEGES *)b)->Privileges[i].Luid.LowPart == p.Privileges[0].Luid.LowPart) m = 1; say("  a privilege removed", ok, m ? "BUT IT IS STILL IN THE TOKEN" : "and gone"); }
+        TOKEN_PRIVILEGES p; TOKEN_MANDATORY_LABEL l; memset(&l, 0, sizeof l); if (!sid[0]) { static const BYTE lo[12] = { 1, 1, 0, 0, 0, 0, 0, 16, 0, 16, 0, 0 }; memcpy(sid, lo, 12); } l.Label.Sid = sid; l.Label.Attributes = 0x20; say("  SetTokenInformation: low level, class 25", SetTokenInformation(r, (TOKEN_INFORMATION_CLASS)25, &l, sizeof l + 12), "");
+        { HANDLE r2 = NULL; if (crt(t, 0, 0, NULL, 0, NULL, 0, NULL, &r2)) { p.PrivilegeCount = 1; p.Privileges[0].Attributes = 4; LookupPrivilegeValueA(NULL, "SeShutdownPrivilege", &p.Privileges[0].Luid); SetLastError(0); ok = AdjustTokenPrivileges(r2, FALSE, &p, 0, NULL, NULL) && !GetLastError(); k = 0; GetTokenInformation(r2, TokenPrivileges, b, sizeof b, &k); m = 0; for (i = 0; i < ((TOKEN_PRIVILEGES *)b)->PrivilegeCount; i++) if (((TOKEN_PRIVILEGES *)b)->Privileges[i].Luid.LowPart == p.Privileges[0].Luid.LowPart) m = 1; say("  a privilege removed", ok, m ? "BUT IT IS STILL IN THE TOKEN" : "and gone"); CloseHandle(r2); } }
     }
     fprintf(o, "objects\n"); InitializeAcl((ACL *)b, sizeof b, 2); say("  AddMandatoryAce", ma && ma((ACL *)b, 4, 0, 1, sid), "");
     cd = f("USER32.DLL", "CreateDesktopA"); xd = f("USER32.DLL", "CloseDesktop"); d = cd ? cd("sbxask", NULL, NULL, 0, GENERIC_ALL, NULL) : NULL; say("  a desktop of its own", d != NULL, "");
-    lstrcpyA(file, v[1]); lstrcatA(file, ".sec"); { HANDLE h = CreateFileA(file, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) CloseHandle(h); }
-    fprintf(o, "the child (bits: 1 writes a file of the user's, 2 the user's registry, 4 opens its parent for writing, 8 starts a program;\n 10 no restricting SIDs, 20 may debug, 40 still an administrator)\n");
-    for (i = 0; i < 2; i++) {
-        memset(&si, 0, sizeof si); si.cb = sizeof si; sprintf(cmd, "\"%s\" /c %s %lu", me, file, GetCurrentProcessId());
-        ok = i ? r && cpu && cpu(r, me, cmd, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &pi) : CreateProcessA(me, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
-        say(i ? "  started with the restricted token" : "  started as an ordinary one (for comparison)", ok, ""); if (!ok) continue;
-        if (i) { say("  put into the job", aj && j && aj(j, pi.hProcess), ""); ResumeThread(pi.hThread); }
-        k = WaitForSingleObject(pi.hProcess, 60000); m = 0; GetExitCodeProcess(pi.hProcess, &m); if (k) TerminateProcess(pi.hProcess, 1);
-        if (k || (m & ~0xFFUL) != 0x100) sprintf(s, "  it did not come to its test: wait %lx, exit code %lx", k, m); else sprintf(s, "  could: %lx", m & 0xFF);
-        fprintf(o, "%s\n", s); fflush(o); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    { static BYTE g[4096]; DWORD q = 0; if (GetTokenInformation(t, TokenDefaultDacl, g, sizeof g, &q)) { SECURITY_DESCRIPTOR sd; char *x = NULL; BOOL (WINAPI *tx)(PSECURITY_DESCRIPTOR, DWORD, SECURITY_INFORMATION, LPSTR *, ULONG *) = f("ADVAPI32.DLL", "ConvertSecurityDescriptorToStringSecurityDescriptorA"); InitializeSecurityDescriptor(&sd, 1); SetSecurityDescriptorDacl(&sd, TRUE, ((TOKEN_DEFAULT_DACL *)g)->DefaultDacl, FALSE); if (tx && tx(&sd, 1, DACL_SECURITY_INFORMATION, &x, NULL)) { fprintf(o, "  what new objects grant: %s\n", x); LocalFree(x); } } }
+    sddl("this process", GetCurrentProcess(), 0); if (!RegOpenKeyExA(HKEY_CURRENT_USER, "Software", 0, KEY_READ, &hk)) { sddl("HKCU\\Software", hk, 1); RegCloseKey(hk); }
+    GetEnvironmentVariableA("USERPROFILE", file, MAX_PATH - 40); { char fs[20] = "?", rt[4]; memcpy(rt, file, 3); rt[3] = 0; GetVolumeInformationA(rt, NULL, 0, NULL, NULL, NULL, fs, 20); GetShortPathNameA(file, file, MAX_PATH - 40); fprintf(o, "  the user's files: %s, %s\n", file, fs); }
+    lstrcpyA(low, file); lstrcatA(file, "\\sbx.tst"); lstrcatA(low, "\\sbxlow.tst");
+    { HANDLE h = CreateFileA(file, GENERIC_WRITE | READ_CONTROL, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) { sddl("a file of the user's", h, 0); CloseHandle(h); } h = CreateFileA(low, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (h != INVALID_HANDLE_VALUE) CloseHandle(h); }
+    {   /* labelled low, as a program does for its folder of temporary files */
+        DWORD (WINAPI *ss)(LPSTR, int, SECURITY_INFORMATION, PSID, PSID, PACL, PACL) = f("ADVAPI32.DLL", "SetNamedSecurityInfoA"); DWORD e = 1; InitializeAcl((ACL *)b, 1000, 2); if (ma && ma((ACL *)b, 2, 0, 1, sid) && ss) e = ss(low, 1 /* a file */, 0x10 /* LABEL */, NULL, NULL, NULL, (PACL)b); SetLastError(e); say("  a file labelled low", e == 0, "");
     }
-    DeleteFileA(file); if (d && xd) xd(d); fprintf(o, "end\n"); fclose(o); return 0;
+    memset(&si, 0, sizeof si); si.cb = sizeof si; sprintf(s, "\"%s\" /w", me); memset(&op, 0, sizeof op); CreateProcessA(me, s, NULL, NULL, FALSE, 0, NULL, NULL, &si, &op);
+    fprintf(o, "children\n"); run("  an ordinary one (for comparison)", NULL, NULL, file, low, op.dwProcessId, 0); if (r) run("  one with the token", r, j, file, low, op.dwProcessId, 1); else bad++;
+    if (op.hProcess) TerminateProcess(op.hProcess, 0); DeleteFileA(file); DeleteFileA(low); if (d && xd) xd(d); fprintf(o, "%d wrong\n", bad); fclose(o); return bad;
 }
