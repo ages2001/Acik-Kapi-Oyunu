@@ -1,0 +1,7 @@
+Stand 30 Dec 2026, 08:15. Stopped on the user's wish.
+wk-me ef903c99 = zip RetroExtender-1.0-prerelease2 of 07:51, md5 aa488402dc3dee1020341c54c4346ad6 (unsigned).
+Tested: built and verified; Setup over an older REX ran on NT 3.1, result page NOT looked at. NOT tested on 98 / 2000.
+Not merged: wk-os 2425c89f (integrity levels: XP test first), wk-x64 8cf18d5f (JOB64/NT64 on NT 3.1 first),
+wk-usb 5a01fb0f (big signed programs first), wk-apps 417ff45c (never run), wk-lang-wip (whole branch, 2000 SP4 + 98 first).
+Next, mine: XP's Explorer (rebar beige, clock, user pane black, Shut Down text, DUSER pane), then 98, Vista, 7, 8.x, 10, 11.
+VM uwp: Winlogon Shell = D:\S\EXPLORER.EXE (XP); xshell.sh / xwin.sh / xwine.sh. Workers' states: status/*.md
