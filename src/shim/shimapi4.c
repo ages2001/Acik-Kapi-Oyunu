@@ -312,13 +312,17 @@ static const struct { int type; BYTE auth; BYTE n; DWORD sub[2]; } g_wks[] = {
     {33, 5, 2, {32, 551} }, {34, 5, 2, {32, 552} },
     {65, 16, 1, {0} },  {66, 16, 1, {0x1000} }, {67, 16, 1, {0x2000} },
     {68, 16, 1, {0x3000} }, {69, 16, 1, {0x4000} },     /* integrity labels */
-    {70, 5, 1, {33} }, {71, 3, 1, {4} }, {79, 16, 1, {0x2100} }, {84, 15, 2, {2, 1} }      /* write restricted, owner rights, medium plus, all packages */
+    {70, 5, 1, {33} }, {71, 3, 1, {4} }, {79, 16, 1, {0x2100} }, {84, 15, 2, {2, 1} },     /* write restricted, owner rights, medium plus, all packages */
+    {85, 15, 2, {3, 1} }, {86, 15, 2, {3, 2} }, {87, 15, 2, {3, 3} }, {88, 15, 2, {3, 4} }, {89, 15, 2, {3, 5} }, {90, 15, 2, {3, 6} }, {91, 15, 2, {3, 7} },
+    {92, 15, 2, {3, 9} }, {93, 15, 2, {3, 8} }, {94, 15, 2, {3, 10} }      /* what a package may do */
 };
 
 REXAPI BOOL WINAPI rex_CreateWellKnownSid(int type, PSID domain, PSID sid, DWORD *cb)
 {
-    int i;
-    (void)domain;
+    /* Windows' own first (XP and later; it knows the domain's too).  What came after it was made it calls a wrong parameter: then the table (Firefox 164 on XP) */
+    typedef BOOL (WINAPI *P)(int, PSID, PSID, DWORD *); static P h; static int t; int i;
+    if (!t) { h = (P)proc("ADVAPI32.DLL", "CreateWellKnownSid"); if ((FARPROC)h == (FARPROC)rex_CreateWellKnownSid) h = NULL; t = 1; }
+    if (h) { if (h(type, domain, sid, cb)) return TRUE; if (GetLastError() != ERROR_INVALID_PARAMETER) return FALSE; }
     for (i = 0; i < (int)(sizeof g_wks / sizeof g_wks[0]); i++) {
         if (g_wks[i].type == type) {
             SID_IDENTIFIER_AUTHORITY a = {{0, 0, 0, 0, 0, 0}};
