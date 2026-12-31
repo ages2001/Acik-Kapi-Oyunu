@@ -1,0 +1,31 @@
+TO DO, second part, from the user's message of 31 Dec 2026, 22:33.  SAVED ONLY: still more is coming; do not start before he says so.
+Goes with TODO_30DEC_EVENING.TXT.  Files: /home/claude/keep/up/n31 (19 pictures, Logs.7z unpacked in logs/).
+
+DECIDED: point C of the first list (only i386 and amd64) is for RETROEXTENDER ONLY, not WINSIMD. No separate builds for NT 3.5, 2000 etc.: one
+build per architecture, differences by detecting the OS.
+
+A. PICTURES
+ 1. matthewbs10, NT 4.0: Firefox 52 ESR loads URLs at its first start only, later starts do not. Firefox 115 and others do not start (his sentence is
+    unclear about which): firefox.exe exception 0xc06d007e (delay-loaded DLL not found) at 77f1d479.
+ 2. Omores, Windows 98: menus of Firefox 115 do not work, the program freezes.
+ 3. overdos2161, NT 3.1 (French, C: NTFS, folder WINNT310): SETUP ends right after copying, no Program Manager group. Repairing: boxes
+    "entry point not found", titled "RetroExtender - Setup: REXSETUP.EXE": CompareStringA, DisableThreadLibraryCalls (KERNEL32), CStdStubBuffer_AddRef
+    (RPCRT4), vDbgPrintExWithPrefix (ntdll), ImageRvaToVa (dbghelp). HIGH PRIORITY (nothing works without Setup). Which zip he had is not known.
+ 4. matthewbs10, NT 4.0: Chrome 0.2: status bubble / window parts small and broken, texts of the start page are only tiny lines (pages from the net are
+    right), most buttons do not work. Chrome 4 and Supermium: c0000005 at 77f64d7b (ntdll!RtlFreeHeap from ChromeMain, logs).
+ 5. matthewbs10, NT 4.0: Firefox rework (162): Dr. Watson "could not attach to the application", error 87.
+ 6. matthewbs10, 2000 SP4: Office 2007 "encountered an error during setup" near the end; no log. Steam and Chromium browsers do not start.
+    (Our branch wk-lang-wip has Office repairs seen on NT 4.0 only.)
+ 7. "Windows 2000 User": Super Meat Boy 1.2.5 WORKS on 2000 with REX; only its sound is not right.
+ 8. a134, 2000: Firefox 162.0.2 32-bit WORKS; no codecs (needs Media Foundation / WMF from us). Pale Moon 35.1 very unstable, no live streams.
+ 9. Roti-Poulet, 2000: Firefox 162 x64 unstable (see the first list).
+10. overdos2161, NT 3.1: GoldWave 5.70 set-up opens (Browse for Folder too), GoldWave itself does not run. a134: Audacity wished (2.3.x; 2.4+, 4.0 = Qt).
+11. Logs.7z: NT 4.0 Chrome4.log and Supermium.log have the SAME back trace (perhaps the same crash logged twice: check); 98: Chrome 5 faults in
+    REXSHIM.DLL, Mypal 78.1.2 in XUL.DLL; 2000 Firefox.log: 14 crashes of its processes (9 x 80000003, 5 x c0000005).
+
+B. WISHES
+ 1. Sandbox and all other modern APIs of Windows 8+ and 10+ fully supported. (Kernel limits are said honestly, see MANUAL; never a false yes.)
+ 2. Rust: programs written in Rust and ALL versions of Rust; very important to him ("a first").
+ 3. Programs: VLC 3.0.x and newer, WinRAR, Brave, Opera, Chromium / Firefox Rework, Supermium, LibreOffice, all MS Office, Office alternatives;
+    old SWF with Pale Moon 35 + NPAPI Flash Player 32, all ActionScript versions, all of Flash / Macromedia / Adobe content.
+ 4. All Visual C++ redistributables, all .NET Framework, .NET Core and .NET versions, none forgotten.
