@@ -29,3 +29,8 @@ B. WISHES
  3. Programs: VLC 3.0.x and newer, WinRAR, Brave, Opera, Chromium / Firefox Rework, Supermium, LibreOffice, all MS Office, Office alternatives;
     old SWF with Pale Moon 35 + NPAPI Flash Player 32, all ActionScript versions, all of Flash / Macromedia / Adobe content.
  4. All Visual C++ redistributables, all .NET Framework, .NET Core and .NET versions, none forgotten.
+
+FIRST READING OF THE LOGS (nothing repaired yet)
+ - Chrome4.log and Supermium.log: two crashes, 14:33 and 14:46 on 31 Dec, same code and stack: RtlFreeHeap called with heap 0. So Chrome's own code
+   frees with a heap handle that is NULL (HeapCreate / GetProcessHeap answer in its start?). Supermium.log shows Chrome 4's modules, not Supermium's.
+ - Firefox.log (2000): 14 crashes; the ones with a date looked at are of 27 Dec, older than prerelease2, and some are Chromium's (ChromeMain, GetHandleVerifier).
